@@ -202,6 +202,11 @@ pair to `INTL_FALLBACKS` in `src/translations/intl-locales.ts` and they read in 
 instead. Every `Intl` call takes its locales from `intlLocales` in that file, which is what
 keeps the rule the same everywhere; `tests/intl-fallback.test.ts` fails on one that does not.
 
+Other relative times, "in 3 days" or "a month ago", are Day.js's. Where Day.js words your
+language wrongly, as it wrote "za 21 dana" in Croatian for "in 21 days", compare its output with
+`new Intl.RelativeTimeFormat('xx').format(21, 'day')` and add your language to `INTL_WORDED` in
+`src/translations/dayjs.ts`. The browser then words them, for the unit and count Day.js chose.
+
 :::
 
 ::: details Dates in a Sentence
