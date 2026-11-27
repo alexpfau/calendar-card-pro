@@ -3241,6 +3241,13 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
+  /* Wrapping between a label's words, never inside one. The events area hyphenates, which in a
+     language with hyphenation lets a narrow row shrink a label below its widest word: "Da- / vid"
+     in a slim Grid block, the title beside it squeezed to nothing all the same. */
+  .summary-scroll > .calendar-label {
+    hyphens: manual;
+  }
+
   /* The label hanging indent above is for wrapped lines and does nothing useful on
      a flex row; neutralize the padding it adds so the scrolling title keeps its
      full width. Matched at the same specificity as the :has rules it overrides, and
@@ -6306,6 +6313,41 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
+  /* A day with nothing in any lane says so quietly: its words alone, without the accent bar or
+     the tint an event row has, since the notice is no event and belongs to no lane's color. The
+     same in Columns' lanes below. A row of an event whose lane is not drawn keeps its look. */
+  .lane-matrix > .lane-day > .lane-across .event:has(.empty-day-title),
+  .column-grid.with-lanes .column-lanes > .lane-across .event:has(.empty-day-title) {
+    background-color: transparent !important;
+  }
+
+  .lane-matrix > .lane-day > .lane-across .event:has(.empty-day-title) > .event-accent-bar,
+  .column-grid.with-lanes
+    .column-lanes
+    > .lane-across
+    .event:has(.empty-day-title)
+    > .event-accent-bar {
+    display: none;
+  }
+
+  /* While the lanes scroll, the notice keeps beside the dates rather than sliding under them with
+     the lanes, and no wider than what the events area shows beside them, short of the 24px fade
+     at its edge (data-lanes-beyond below), so a long text wraps there. The card writes where the
+     dates end and how wide the area is (_pinLaneNotice). */
+  .lane-matrix-scrolls > .lane-day > .lane-over > .day-table {
+    position: sticky;
+    inset-inline-start: calc(
+      var(--calendar-card-lane-date-end, 0px) + var(--calendar-card-lane-gap)
+    );
+    width: max-content;
+    max-width: calc(
+      var(--calendar-card-lane-room, 100%) - var(--calendar-card-lane-date-end, 0px) - var(
+          --calendar-card-lane-gap
+        ) -
+        24px
+    );
+  }
+
   /* While the lanes scroll, the dates stay at the area's start on their own ground, and the
      events area takes the sideways scroll: one scroller for both directions, so the dates stay
      put across it and the header row up it. The area fades at the edge more lanes lie past,
@@ -6327,6 +6369,16 @@ export const cardStyles = css`
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
+  }
+
+  /* A title keeps room at its inline edges for marks that lean past it (see Marks above and below
+     the line), which past the last lane the scrolling events area turned into scroll range of its
+     own, and a fade left over the last lane until that room too had scrolled by. Cut where the
+     lanes end, as the area's overflow-x: hidden cuts it in every layout that does not scroll. */
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .lane-matrix-scrolls {
+      overflow-x: clip;
+    }
   }
 
   ha-card.lanes-scroll .content-container[data-lanes-beyond] {

@@ -79,8 +79,10 @@ lanes: true
   accent color, or its initial in a circle of its color where it has none, then its name. A
   header too narrow for the name shows the label alone.
 - A day with nothing on in any lane, under
-  [`show_empty_days`](/features/event-content#calendar-events-display), shows its notice across the
-  lanes.
+  [`show_empty_days`](/features/event-content#calendar-events-display), shows its notice once,
+  beside its date and across the lanes: its words alone, without the accent bar and tint an
+  event has, and still beside the date while the lanes scroll. A lane that is empty on a day
+  others have events stays blank.
 - On a card with a height of its own, such as
   [`card_height`](/features/layout-appearance#card-dimensions-scrolling), the row of headers stays at the top
   while the days scroll under it.
@@ -101,6 +103,8 @@ lanes: true
 - The headers stand in a narrow track before the first day, each with its lane's label or
   initial over its name, which is shortened to fit.
 - Each row is as tall as its fullest day, so a lane's events line up across the week.
+- A day with nothing on in any lane says so once, down its lanes, in the same quiet words as
+  in list view.
 - That track takes 72px of the card's width, so a narrow card shows one column fewer a little
   sooner; see [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
