@@ -623,6 +623,11 @@ export class CalendarCardProEditor extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Back from the code editor, which Home Assistant opens by removing the editor and closes by
+    // putting it back without a new configuration: Lit draws a reattached element only when
+    // asked, and `updated` is where the editor writes an upgrade the code editor's YAML needs,
+    // watches its sizes and shows the layout it edits in the preview.
+    if (this.hasUpdated) this.requestUpdate();
     // Back from the code editor with the warm-up still drawn, or drawn while it was away: it is
     // searched again, afresh.
     if (this._warmKey) void this._finishWarmUp(this._endWarmUp());
@@ -9121,8 +9126,9 @@ export class CalendarCardProEditor extends LitElement {
       : undefined;
     if (conditions === undefined) {
       // Defined before this editor opens wherever Home Assistant's card editor is; should it
-      // arrive later, it takes over the YAML box then.
-      awaitConditionsEditor(this);
+      // arrive later, it takes over the YAML box then. A removed editor, which the code editor
+      // still renders, waits only once it is back (`connectedCallback`).
+      if (this.isConnected) awaitConditionsEditor(this);
       return this._renderEntryField(field, key, data, ctx, show);
     }
     const wrapper = html`<div

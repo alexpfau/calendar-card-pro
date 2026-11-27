@@ -965,9 +965,11 @@ describe('Follow Home Assistant', () => {
 
     editor.remove();
     expect(off).toHaveBeenCalledTimes(1);
-    // Nothing renders it on the way back: Lit draws a reattached element only when asked.
+    // Taken back once, whether by `connectedCallback` or by the render it asks for, never twice.
     document.body.appendChild(editor);
     await vi.waitFor(() => expect(subscribeEvents).toHaveBeenCalledTimes(2));
+    await settle();
+    expect(subscribeEvents).toHaveBeenCalledTimes(2);
 
     editor.remove();
     expect(off).toHaveBeenCalledTimes(2);

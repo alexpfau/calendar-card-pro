@@ -229,9 +229,21 @@ describe("which editor a calendar entry's page shows", () => {
   });
 
   it('takes over from the YAML box once Home Assistant defines it, with the stored conditions', async () => {
-    // An editor closed before then is let go of, never redrawn.
+    // An editor closed before then is let go of, never redrawn, even one the code editor renders
+    // after it was removed: Home Assistant hands its hidden visual editor each edit.
     const closed = await render([ANNA]);
+    expect(await closed.editorOn(0)).toBeNull();
     closed.element.remove();
+    (closed.element as unknown as { setConfig(config: unknown): void }).setConfig({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: [ANNA],
+      title: 'Family',
+    });
+    await closed.element.updateComplete;
+    // The denominator: the removed editor drew Anna's page again, with its YAML box.
+    expect(
+      closed.element.shadowRoot!.querySelector('.entry-page [data-field="calendar:visibility"]'),
+    ).not.toBeNull();
     const redrawn = vi.spyOn(closed.element as unknown as LitElement, 'requestUpdate');
 
     const editor = await render([{ entity: ANNA, visibility: CONDITIONS }, BEN]);
