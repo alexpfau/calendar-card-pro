@@ -554,8 +554,8 @@ describe('column view DOM', () => {
       // that A3-D ruled the per-entity cap column-safe because rebasing it per column would
       // multiply it by `days_to_show`. That reasoning is sound for the rebase, but it was
       // read as license to leave the cap live, and the version of this test that encoded it
-      // carried its own refutation in a warning comment: the bucket key is
-      // `entityId__configIdx` — one budget per entity for the whole *card*, not per day — so
+      // carried its own refutation in a warning comment: the limit counts per entry — one
+      // budget per entry for the whole *card*, not per day — so
       // on a single-entity card a cap of 1 leaves one event in the entire grid and collapses
       // every column but the first. That is the same defect as the global cap, reached by a
       // narrower door. A3-D:262-264 is corrected; all four compact keys are now inert in
