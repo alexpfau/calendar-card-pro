@@ -662,6 +662,29 @@ export function memoizeLast<Args extends readonly unknown[], Result>(
 }
 
 /**
+ * Wraps a function of an object and a key so it computes once per object and key, for as long as
+ * the object lives.
+ *
+ * 🚨 Only for objects nothing changes once they have been read: a change made later is never
+ * seen. The result is handed to every caller, so none may change it either.
+ *
+ * @param fn - Function to memoize
+ * @returns A function returning `fn`'s first result for this object and key
+ */
+export function memoizeByIdentity<O extends object, K, R>(
+  fn: (object: O, key: K) => R,
+): (object: O, key: K) => R {
+  const results = new WeakMap<O, Map<K, R>>();
+
+  return (object: O, key: K): R => {
+    let byKey = results.get(object);
+    if (!byKey) results.set(object, (byKey = new Map()));
+    if (!byKey.has(key)) byKey.set(key, fn(object, key));
+    return byKey.get(key) as R;
+  };
+}
+
+/**
  * Where `time_position` can put an event's time row: under the title, as every release before
  * it drew it, or at the end of the title's line, on a row with a time or a countdown to put there.
  */

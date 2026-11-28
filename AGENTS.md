@@ -274,6 +274,15 @@ harmless there, as such a calendar stays hidden until an answer comes, which is 
 those conditions expects anyway; to make one show, push an answer, as `withCore` in
 `tests/visibility-card.test.ts` does.
 
+🚨 **A configuration is never changed once it has been resolved, and neither is the answer.**
+`resolveEffectiveConfig` remembers its answer per configuration object and view, and
+`resolveViewOption` reads it, so an edit made in place afterwards is never seen: the next caller
+gets the answer for a configuration that no longer exists. Build a new object instead, as every
+caller in `src/` does. `tests/setup/freeze-remembered.ts` freezes every remembered configuration,
+the view blocks it holds and its answer for the whole suite, so code or a test that edits one
+throws where it does. Seven tests edited one when the memo arrived, and one of them failed on the
+stale answer.
+
 🚨 **A test that walks a table's own keys cannot notice a key leaving it.** The idiom
 `for (const key of Object.keys(TABLE)) expect(somethingAbout(key)).toBeDefined()` reads
 like coverage and is not: delete an entry and the loop runs one fewer time, so the suite
@@ -2801,15 +2810,17 @@ different artifacts.
   sweep at all — it is costing a proposed change.** A green result invites the suspicion this
   rule is built on; a small non-zero result invites confidence, because it reads as a complete
   measurement of a cheap change. Pricing a candidate fix to `resolveViewOption` gave **2 of
-  4,354** failing, which was reported as the whole blast radius. `resolveEffectiveConfig` is a
-  second, independent implementation of the same rule — it seeds `{ ...block.defaultOverrides }`
-  and returns `{ ...config, ...applied }`, so the view defaults spread _last_ and win by a
+  4,354** failing, which was reported as the whole blast radius. `resolveEffectiveConfig` was a
+  second, independent implementation of the same rule — it seeded `{ ...block.defaultOverrides }`
+  and returned `{ ...config, ...applied }`, so the view defaults spread _last_ and won by a
   different mechanism, with no `??` to grep for — and it is the one the card itself calls.
   Patching both gave **25 across 7 files**, adding the rendered-DOM suite the single-site figure
   had missed entirely. So the first number was not merely 12× low; it was the wrong _kind_ of
   answer, describing a resolver nicety where the change alters what users see. **Before quoting
   a cost, ask whether the behavior you edited is implemented once** — a rule expressed both
-  per-key and in bulk is two sites, and the bulk one is usually the one production takes.
+  per-key and in bulk is two sites, and the bulk one is usually the one production takes. That
+  pair is one site now (`resolveViewOption` reads `resolveEffectiveConfig`); the question is not
+  about that pair.
 
 - **"Already fixed at the tip" does not establish that a report was stale.** A triage run
   against a tip that has already absorbed the report cannot detect the report: it reports

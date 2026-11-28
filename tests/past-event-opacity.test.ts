@@ -104,8 +104,8 @@ describe('past-event opacity normalization and view inheritance', () => {
     expect(View.resolveEffectiveConfig(config, 'list').past_event_opacity).toBe(1);
     expect(View.resolveEffectiveConfig(config, 'column').past_event_opacity).toBe(100);
     expect(View.resolveEffectiveConfig(config, 'grid').past_event_opacity).toBe(60);
-    config.time_grid!.show_now_line = true;
-    expect(View.resolveEffectiveConfig(config, 'grid').past_event_opacity).toBe(60);
+    const nowLine = { ...config, time_grid: { ...config.time_grid, show_now_line: true } };
+    expect(View.resolveEffectiveConfig(nowLine, 'grid').past_event_opacity).toBe(60);
   });
 });
 

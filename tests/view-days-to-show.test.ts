@@ -63,14 +63,14 @@ describe('each view draws its own count', () => {
     expect(ViewConfig.appliesToSharedBase('days_to_show')).toBe(true);
   });
 
-  // Both resolvers, because the card reads both: `resolveViewOption` per key, and
-  // `resolveEffectiveConfig` in bulk for every renderer. Pinning only one would leave the
-  // other free to disagree.
+  // Both entry points, because the card reads both: `resolveViewOption` per key, and
+  // `resolveEffectiveConfig` in bulk for every renderer. The first reads the second, so this
+  // pins the count each caller gets rather than two implementations.
   it.each([
     ['list', 14],
     ['column', 5],
     ['grid', 7],
-  ] as const)('resolves %s to %i in both resolvers', (view, days) => {
+  ] as const)('resolves %s to %i through either entry point', (view, days) => {
     const resolved = config();
 
     expect(ViewConfig.resolveViewOption(resolved, 'days_to_show', view)).toBe(days);

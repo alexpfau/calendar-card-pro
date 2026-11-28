@@ -347,7 +347,7 @@ describe('what month keeps at its shipped values', () => {
     }
   });
 
-  it('wins over the card and the month block, in both resolvers, and nowhere but Month', () => {
+  it('wins over the card and the month block, through either entry point, and nowhere but Month', () => {
     const config = buildConfig({ ...everything, month: everything } as Partial<Types.Config>);
     const month = ViewConfig.resolveEffectiveConfig(config, 'month');
     const list = ViewConfig.resolveEffectiveConfig(config, 'list');
