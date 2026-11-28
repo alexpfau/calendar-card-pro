@@ -6374,7 +6374,11 @@ export const cardStyles = css`
   /* A title keeps room at its inline edges for marks that lean past it (see Marks above and below
      the line), which past the last lane the scrolling events area turned into scroll range of its
      own, and a fade left over the last lane until that room too had scrolled by. Cut where the
-     lanes end, as the area's overflow-x: hidden cuts it in every layout that does not scroll. */
+     lanes end, as the area's overflow-x: hidden cuts it in every layout that does not scroll.
+     Behind the same gate as the boxes below that cut one axis, since Safari 16 paints no text in
+     such a box, and with no hidden overflow outside it: that would make the matrix a scroll
+     container, and the dates and the notice would stick to it rather than to the area. Without
+     the gate the 2px still scroll, as they always did. */
   @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
     .lane-matrix-scrolls {
       overflow-x: clip;
