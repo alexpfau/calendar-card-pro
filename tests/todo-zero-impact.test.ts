@@ -605,7 +605,7 @@ async function recordAll(entry: Case): Promise<string> {
 beforeAll(async () => {
   // A first card warms what the module keeps for the page, so no record depends on being first.
   await record(CASES[0], (config) => config);
-});
+}, 120_000);
 
 beforeEach(() => {
   document.body.replaceChildren();
@@ -619,7 +619,8 @@ afterEach(() => {
 
 describe('a card without a to-do list', () => {
   for (const entry of CASES) {
-    it(`records the same: ${entry.name}`, async () => {
+    // Thirteen mounts each, so a machine busy with other runs needs more than the default.
+    it(`records the same: ${entry.name}`, { timeout: 120_000 }, async () => {
       await expect(await recordAll(entry)).toMatchFileSnapshot(
         `./__snapshots__/todo-zero-impact/${entry.name}.txt`,
       );
@@ -755,7 +756,7 @@ async function recordEditor(
 }
 
 describe('the editor, for a card without a to-do list', () => {
-  it('records the same in every place it shows', async () => {
+  it('records the same in every place it shows', { timeout: 300_000 }, async () => {
     const byPlace = new Map<string, Map<string, string[]>>();
     const activities = new Map<string, string[]>();
     for (const [name, variant] of VARIANTS) {

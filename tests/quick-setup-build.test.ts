@@ -11,6 +11,7 @@ import {
   type QuickSetupAnswers,
   answersForStory,
   buildQuickSetupConfig,
+  carryTodoChoices,
   initialAnswers,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
@@ -345,5 +346,80 @@ describe('answersForStory', () => {
       eventDetails: false,
       dayAdds: false,
     });
+  });
+});
+
+/**
+ * A story replaces the card's look, its toolbar among it, and keeps the card's to-do lists and
+ * the choices made for them (spec §18.7): `todo_lists` and `todos` as written, the sidebar
+ * button's `toolbar.todos`, and whether the switcher offers To-dos.
+ */
+describe('buildQuickSetupConfig on a card with to-do lists', () => {
+  const LISTS = {
+    todo_lists: ['todo.chores', { entity: 'todo.groceries', show_in_calendar: false }],
+    todos: { sidebar: 'open', sidebar_mode: 'today' },
+  };
+  const build = (opening: Record<string, unknown>) =>
+    buildQuickSetupConfig(opening, initialAnswers(opening, 'family_hub', ONE_WEATHER));
+  const toolbarOf = (config: Record<string, unknown>) =>
+    config.toolbar as Record<string, unknown> | undefined;
+
+  it('keeps the lists and the todos: block, a partial one included, as written', () => {
+    const built = build({ ...OPENING, ...LISTS });
+    expect(built.todo_lists).toEqual(LISTS.todo_lists);
+    expect(built.todos).toEqual(LISTS.todos);
+  });
+
+  it('keeps the sidebar button as written, whatever toolbar the story brings', () => {
+    const built = build({ ...OPENING, ...LISTS, toolbar: { show: false, todos: false } });
+    expect(toolbarOf(built)?.todos).toBe(false);
+  });
+
+  // No story writes a switcher list yet, so the rule is driven directly with one that does.
+  it.each([
+    ['the card offered To-dos', {}, ['month', 'list', 'todos']],
+    [
+      'the card started on To-dos',
+      { view: 'todos', toolbar: { view_switcher_layouts: ['grid'] } },
+      ['month', 'list', 'todos'],
+    ],
+    [
+      'the card had left To-dos out',
+      { toolbar: { view_switcher_layouts: ['grid'] } },
+      ['month', 'list'],
+    ],
+  ])('keeps a story’s own switcher list where %s', (_name, card, layouts) => {
+    const desired: Record<string, unknown> = {
+      toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
+    };
+    carryTodoChoices({ ...OPENING, ...LISTS, ...card }, desired);
+    expect(toolbarOf(desired)?.view_switcher_layouts).toEqual(layouts);
+  });
+
+  it('writes the story’s layouts without To-dos where the card had left it out', () => {
+    const opening = {
+      ...OPENING,
+      ...LISTS,
+      toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
+    };
+    for (const story of STORIES) {
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, story.id, ONE_WEATHER));
+      const layouts = toolbarOf(built)?.view_switcher_layouts as unknown[];
+      expect(Array.isArray(layouts), story.id).toBe(true);
+      expect(layouts, story.id).not.toContain('todos');
+    }
+  });
+
+  it('lets a story’s view replace view: todos', () => {
+    const built = build({ ...OPENING, ...LISTS, view: 'todos' });
+    expect(built.view).toBe('grid');
+  });
+
+  it('changes nothing for a card without lists, whatever to-do keys it holds', () => {
+    const without = { ...OPENING, todo_lists: [], todos: { sidebar: 'open' } };
+    const built = build({ ...without, toolbar: { show: true, todos: true } });
+    expect(toolbarOf(built)).toEqual({ show: true, legend: 'chips', reset: true });
+    expect(built.todo_lists).toEqual([]);
+    expect(built.todos).toEqual({ sidebar: 'open' });
   });
 });

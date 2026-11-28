@@ -19,6 +19,7 @@ const CONFIG_TS = join(ROOT, 'src/config/config.ts');
 const VIEW_TS = join(ROOT, 'src/config/view.ts');
 const CONSTANTS_TS = join(ROOT, 'src/config/constants.ts');
 const TYPES_TS = join(ROOT, 'src/config/types.ts');
+const TODO_CONFIG_TS = join(ROOT, 'src/config/todo-config.ts');
 const DOCS_DIR = join(ROOT, 'docs');
 const REFERENCE_DOC = join(DOCS_DIR, 'reference/configuration.md');
 
@@ -112,7 +113,47 @@ function readDefaults() {
     out.set(m[1], { raw: m[2].replace(/,\s*$/, '').trim(), comment: (m[4] || '').trim() });
   }
   assertFound(out, 'DEFAULT_CONFIG keys', CONFIG_TS);
+  // The to-do options' defaults live beside the to-do code rather than in DEFAULT_CONFIG, so
+  // that merging them never touches a card without lists (`todo-config.ts` › TODO_DEFAULTS).
+  // They are reconciled exactly as DEFAULT_CONFIG's; `toolbar` is DEFAULT_CONFIG's own block.
+  for (const [key, raw] of readTodoDefaults().top) {
+    if (key !== 'toolbar') out.set(key, { raw, comment: '' });
+  }
   return out;
+}
+
+/**
+ * `TODO_DEFAULTS` in `src/config/todo-config.ts`, read as `DEFAULT_CONFIG` is: its top-level keys,
+ * and the members of its `todos` and `toolbar` blocks.
+ *
+ * @returns The three maps, each from key to the value as written
+ */
+function readTodoDefaults() {
+  const src = readFileSync(TODO_CONFIG_TS, 'utf8');
+  const block = src.match(/TODO_DEFAULTS\s*=\s*\{([\s\S]*?)\n\}\s*as const;/);
+  if (!block) {
+    console.error(
+      `\n✗ FATAL: could not locate TODO_DEFAULTS in ${relative(ROOT, TODO_CONFIG_TS)}.\n`,
+    );
+    process.exit(2);
+  }
+  const top = new Map();
+  const nested = { todos: new Map(), toolbar: new Map() };
+  let open = null;
+  for (const line of block[1].split('\n')) {
+    const key = line.match(/^ {2}([a-z0-9_]+):\s*(.*?),?\s*$/);
+    if (key) {
+      top.set(key[1], key[2]);
+      open = key[2] === '{' ? nested[key[1]] : null;
+      continue;
+    }
+    const member = line.match(/^ {4}([a-z0-9_]+):\s*(.+?),?\s*$/);
+    if (member && open) open.set(member[1], member[2]);
+  }
+  assertFound(top, 'TODO_DEFAULTS keys', TODO_CONFIG_TS);
+  assertFound(nested.todos, 'TODO_DEFAULTS.todos members', TODO_CONFIG_TS);
+  assertFound(nested.toolbar, 'TODO_DEFAULTS.toolbar members', TODO_CONFIG_TS);
+  return { top, todos: nested.todos, toolbar: nested.toolbar };
 }
 
 /**
@@ -129,6 +170,8 @@ const USER_FACING_INTERFACES = [
   'WeatherConfig',
   'ToolbarConfig',
   'ActionConfig',
+  'TodoListConfig',
+  'TodosConfig',
 ];
 
 function readConfigFields() {
@@ -272,6 +315,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // config/overlay.ts `overlayConfig` — absent, the overlay opens on the card's own options and
   // `OVERLAY_DEFAULTS` alone; there is no block to fall back to.
   ['overlay', '-'],
+  // config/todo-config.ts `normalizeTodoLists` — absent is no list, and a card without one is the
+  // card it always was; there is nothing to fall back to.
+  ['todo_lists', '-'],
   // utils/weather-position.ts `weatherEntityOf` — absent, and no top-level `weather:` naming an
   // entity as written before v6, means no layout draws weather; there is nothing to fall back to.
   ['weather_entity', '-'],
@@ -512,6 +558,30 @@ function checkFences(docs) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Whether a top-level key of a YAML block holds a non-empty list.
+ *
+ * @param {string} block - The fenced block
+ * @param {string} key - The top-level key
+ * @returns {boolean | undefined} `undefined` where the block has no such key
+ */
+function sequenceAt(block, key) {
+  const decl = block.match(new RegExp(`^([ \\t]*)${key}:[ \\t]*(.*)$`, 'm'));
+  if (!decl) return undefined;
+  const [matched, indent, inline] = decl;
+  const value = inline.replace(/(?:^|\s)#.*$/, '').trim();
+  // A flow sequence on the same line, and a non-empty one: `[]` is as useless as a scalar.
+  if (value) return /^\[\s*\S[\s\S]*]$/.test(value);
+  // A block sequence: the next meaningful line must be a `- ` item indented at least as far as
+  // the key (YAML permits both `entities:\n- x` and `\n  - x`).
+  for (const line of block.slice(decl.index + matched.length).split('\n')) {
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const item = line.match(/^([ \t]*)-\s+\S/);
+    return Boolean(item && item[1].length >= indent.length);
+  }
+  return false;
+}
+
+/**
  * Deliberately asymmetric. A fragment showing two options is good documentation and is
  * not flagged. But a block carrying `type: custom:calendar-card-pro` is announcing
  * itself as copy-pasteable, so it has to work — which means it needs `entities:`.
@@ -548,34 +618,17 @@ function checkCopyableExamples(docs) {
           topLevel.set(key[1], lineNumber);
         }
       });
-      const decl = block.match(/^([ \t]*)entities:[ \t]*(.*)$/m);
-      if (!decl) {
+      // A card shows calendars, to-do lists or both: a to-do-only card names no `entities:`.
+      const entities = sequenceAt(block, 'entities');
+      const lists = entities === undefined ? sequenceAt(block, 'todo_lists') : undefined;
+      if (entities === undefined && lists === undefined) {
         error(
-          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but has no \`entities:\` — it reads as copy-pasteable but will not render`,
+          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but has neither \`entities:\` nor \`todo_lists:\` — it reads as copy-pasteable but will not render`,
         );
-        return;
-      }
-      const [matched, indent, inline] = decl;
-      const value = inline.replace(/(?:^|\s)#.*$/, '').trim();
-      let isSequence;
-      if (value) {
-        // A flow sequence on the same line, and a non-empty one: `[]` is as useless
-        // as a scalar.
-        isSequence = /^\[\s*\S[\s\S]*]$/.test(value);
-      } else {
-        // A block sequence: the next meaningful line must be a `- ` item indented at
-        // least as far as the key (YAML permits both `entities:\n- x` and `\n  - x`).
-        isSequence = false;
-        for (const line of block.slice(decl.index + matched.length).split('\n')) {
-          if (!line.trim() || /^\s*#/.test(line)) continue;
-          const item = line.match(/^([ \t]*)-\s+\S/);
-          isSequence = Boolean(item && item[1].length >= indent.length);
-          break;
-        }
-      }
-      if (!isSequence) {
+      } else if (entities === false || lists === false) {
+        const key = entities === false ? 'entities' : 'todo_lists';
         error(
-          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but \`entities:\` is not a non-empty list — a scalar or empty value normalizes to no calendars and renders an empty card`,
+          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but \`${key}:\` is not a non-empty list — a scalar or empty value normalizes to nothing and renders an empty card`,
         );
       }
     });
@@ -1606,6 +1659,8 @@ function readToolbarDefaults() {
     if (m) out.set(m[1], m[2].replace(/,\s*$/, '').trim());
   }
   assertFound(out, 'DEFAULT_CONFIG.toolbar keys', CONFIG_TS);
+  // The sidebar button's default lives in TODO_DEFAULTS.toolbar; see readDefaults.
+  for (const [key, raw] of readTodoDefaults().toolbar) out.set(key, raw);
   return out;
 }
 
@@ -1640,6 +1695,63 @@ function checkToolbarDefaults(toolbarDefaults, toolbarRows) {
         `toolbar → ${key}: documented in the reference but not in DEFAULT_CONFIG.toolbar — stale row`,
       );
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Check 36 — the `todos:` block's rows match TODO_DEFAULTS.todos, and `view` names `todos`
+// ---------------------------------------------------------------------------
+
+/**
+ * The `todos:` block is documented a row per member, `todos → sidebar`, as the toolbar's is, and
+ * reconciled the same way in both directions: a member without a row ships undocumented, and a
+ * row without a member documents an option that does not exist.
+ */
+function readTodosRows() {
+  const doc = readFileSync(REFERENCE_DOC, 'utf8');
+  const out = new Map();
+  for (const line of doc.split('\n')) {
+    const m = line.match(/^\|\s*`todos\s*→\s*([a-z0-9_]+)`\s*\|([^|]*)\|([^|]*)\|/);
+    if (m) out.set(m[1], { type: m[2].trim(), def: m[3].trim() });
+  }
+  assertFound(out, 'todos option rows', REFERENCE_DOC);
+  return out;
+}
+
+function checkTodosDefaults(defaults, rows) {
+  for (const [key, raw] of defaults) {
+    if (!rows.has(key)) {
+      error(
+        `todos → ${key}: in TODO_DEFAULTS.todos but has no row in docs/reference/configuration.md`,
+      );
+    } else if (normalise(rows.get(key).def) !== normalise(raw)) {
+      error(`todos → ${key}: docs say ${rows.get(key).def} but TODO_DEFAULTS.todos has \`${raw}\``);
+    }
+  }
+  for (const key of rows.keys()) {
+    if (!defaults.has(key)) {
+      error(
+        `todos → ${key}: documented in the reference but not in TODO_DEFAULTS.todos — stale row`,
+      );
+    }
+  }
+}
+
+/**
+ * `view` is typed as the four layouts, which is what the card renders from, so check 21 reads
+ * only those; `todos` is accepted as written (`StartingEntry`, a raw type no merged configuration
+ * holds). Its row has to name it all the same, or a reader cannot learn the card can start on
+ * the To-dos view. Only the top-level row: the overlay's `view` reads `todos` as Grid.
+ */
+function checkStartingEntries() {
+  const row = readFileSync(REFERENCE_DOC, 'utf8')
+    .split('\n')
+    .find((line) => /^\|\s*`view`\s*\|/.test(line));
+  if (!row) error('`view`: no row in docs/reference/configuration.md');
+  else if (!/`todos`/.test(row)) {
+    error(
+      '`view`: its row never mentions `todos`, which starts a card with a to-do list on the To-dos view',
+    );
   }
 }
 
@@ -4177,6 +4289,8 @@ async function main() {
   );
   checkWeatherScopes(readWeatherScopeDefaults(), readWeatherScopeRows(), fields);
   checkToolbarDefaults(readToolbarDefaults(), readToolbarRows());
+  checkTodosDefaults(readTodoDefaults().todos, readTodosRows());
+  checkStartingEntries();
   checkCoverage(fields, docs);
   checkFences(docs);
   checkSilentMarkdown(docs);

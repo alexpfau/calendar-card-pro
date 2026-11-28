@@ -23,6 +23,7 @@ import { type Story, type StoryId, storyById } from './stories';
 import * as Synthetic from './synthetic';
 import * as Value from './value';
 import * as Config from '../../config/config';
+import { resolveTodoSetup } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as Helpers from '../../utils/helpers';
@@ -313,12 +314,54 @@ export function buildQuickSetupConfig(
     };
   }
 
+  // `todo_lists` and `todos` are kept below with the user's keys: their defaults live outside
+  // `DEFAULT_CONFIG`, so the card does not own them here.
   for (const [key, value] of Object.entries(opening)) {
     if (key !== 'type' && !ownedByCard(key)) desired[key] = structuredClone(value);
   }
+  carryTodoChoices(opening, desired);
 
   const merged = { ...Config.DEFAULT_CONFIG, ...desired } as unknown as Types.Config;
   return Value.toStoredConfig(merged, new Set(Object.keys(desired)), desired);
+}
+
+/**
+ * What a card with to-do lists keeps through a story, which replaces its toolbar: the sidebar
+ * button's `toolbar.todos` as written, and whether the switcher offers To-dos. Where To-dos was
+ * reachable and the story writes its own layouts, `todos` joins them; where the card had left
+ * To-dos out of its switcher, the story's layouts are written without it, so that choice
+ * survives a story that writes none (spec §18.7). A card without lists keeps exactly what it
+ * did before.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param desired - The configuration being built, changed in place
+ */
+export function carryTodoChoices(
+  opening: Readonly<Record<string, unknown>>,
+  desired: Record<string, unknown>,
+): void {
+  const setup = resolveTodoSetup(
+    opening,
+    Config.mergeConfig(
+      Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
+      opening as Record<string, unknown>,
+    ) as unknown as Types.Config,
+  );
+  if (setup.kind === 'none') return;
+  const toolbar: Record<string, unknown> = Helpers.isConfigBlock(desired.toolbar)
+    ? { ...desired.toolbar }
+    : {};
+  const written = Helpers.isConfigBlock(opening.toolbar) ? opening.toolbar.todos : undefined;
+  if (written !== undefined) toolbar.todos = structuredClone(written);
+  const layouts = toolbar.view_switcher_layouts;
+  if (Array.isArray(layouts)) {
+    if (setup.reachable && !layouts.includes('todos')) {
+      toolbar.view_switcher_layouts = [...layouts, 'todos'];
+    }
+  } else if (!setup.reachable) {
+    toolbar.view_switcher_layouts = [...ViewConfig.VIEWS];
+  }
+  if (Object.keys(toolbar).length > 0) desired.toolbar = toolbar;
 }
 
 /**

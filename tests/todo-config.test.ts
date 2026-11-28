@@ -1,0 +1,347 @@
+/**
+ * `src/config/todo-config.ts`: which lists a configuration names, what its `todos:` block
+ * resolves to, and the setup every to-do reader takes them from (spec §2.2, §8.1).
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import * as Config from '../src/config/config';
+import {
+  NO_TODOS,
+  TODO_DEFAULTS,
+  filterableIds,
+  hasTodoLists,
+  normalizeTodoLists,
+  resolveTodoSetup,
+  resolveTodos,
+} from '../src/config/todo-config';
+import type * as Types from '../src/config/types';
+import * as Logger from '../src/utils/logger';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  deprecation: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+afterEach(() => vi.mocked(Logger.warn).mockClear());
+
+/** A configuration as `setConfig` merges it. */
+function merged(raw: Record<string, unknown>): Types.Config {
+  return Config.mergeConfig(
+    Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
+    raw,
+  ) as unknown as Types.Config;
+}
+
+const setupOf = (raw: Record<string, unknown>) => resolveTodoSetup(raw, merged(raw));
+
+describe('normalizeTodoLists', () => {
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+    ['empty', []],
+    ['a calendar id', ['calendar.family']],
+    ['an entry naming nothing', [{ name: 'x' }]],
+    ['an id with capitals', ['todo.Chores']],
+    ['a number', [7]],
+  ])('reads %s as no list', (_name, value) => {
+    expect(normalizeTodoLists(value)).toEqual([]);
+  });
+
+  it('reads a single string as one list, and the object form as written', () => {
+    expect(normalizeTodoLists('todo.chores')).toEqual([
+      { entity: 'todo.chores', name: undefined, color: undefined, show_in_calendar: true },
+    ]);
+    expect(
+      normalizeTodoLists([
+        { entity: 'todo.groceries', name: 'Groceries', color: 'teal', show_in_calendar: false },
+      ]),
+    ).toEqual([
+      { entity: 'todo.groceries', name: 'Groceries', color: 'teal', show_in_calendar: false },
+    ]);
+  });
+
+  it('keeps the first of a repeated list and the order written', () => {
+    expect(
+      normalizeTodoLists(['todo.ben', { entity: 'todo.anna', name: 'Anna' }, 'todo.ben']).map(
+        (list) => list.entity,
+      ),
+    ).toEqual(['todo.ben', 'todo.anna']);
+  });
+
+  it('reads a member of the wrong type as its default, with a warning', () => {
+    expect(
+      normalizeTodoLists([{ entity: 'todo.anna', name: '  ', color: 3, show_in_calendar: 'no' }]),
+    ).toEqual([{ entity: 'todo.anna', name: undefined, color: undefined, show_in_calendar: true }]);
+    expect(Logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns about an entry it drops, or a value that is no list, and is silent when asked', () => {
+    normalizeTodoLists(['calendar.family', { entity: 'todo.anna' }]);
+    normalizeTodoLists({ entity: 'todo.anna' });
+    expect(Logger.warn).toHaveBeenCalledTimes(2);
+    vi.mocked(Logger.warn).mockClear();
+    normalizeTodoLists(['calendar.family', { name: 'x', color: 1 }], false);
+    expect(Logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolveTodos', () => {
+  it('reads an absent block as the defaults, silently', () => {
+    expect(resolveTodos(undefined)).toEqual({
+      show_completed: true,
+      sidebar: 'auto',
+      sidebar_mode: 'lists',
+      sidebar_min_rows: 2,
+      allow_edit: true,
+      allow_delete: true,
+    });
+    expect(Logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps what is written where it is valid, silently', () => {
+    const written = {
+      show_completed: false,
+      sidebar: 'closed',
+      sidebar_mode: 'today',
+      sidebar_min_rows: 5,
+      allow_edit: false,
+      allow_delete: false,
+    };
+    expect(resolveTodos(written)).toEqual(written);
+    expect(Logger.warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [7.9, 7],
+    [0, 1],
+    [14, 10],
+    [-3, 1],
+    ['3', 2],
+    [Number.NaN, 2],
+  ])('reads sidebar_min_rows %s as %s, with a warning where it changes', (value, read) => {
+    expect(resolveTodos({ sidebar_min_rows: value }).sidebar_min_rows).toBe(read);
+    expect(Logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a malformed lock as on, with a warning, so a wall card never looks locked', () => {
+    const read = resolveTodos({ allow_edit: 'no', allow_delete: 0 });
+    expect([read.allow_edit, read.allow_delete]).toEqual([true, true]);
+    expect(Logger.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads an unknown sidebar or mode as its default, with a warning', () => {
+    const read = resolveTodos({ sidebar: 'wide', sidebar_mode: 'week', show_completed: 1 });
+    expect([read.sidebar, read.sidebar_mode, read.show_completed]).toEqual(['auto', 'lists', true]);
+    expect(Logger.warn).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores a block that is no block', () => {
+    expect(resolveTodos(['open'])).toEqual(TODO_DEFAULTS.todos);
+  });
+});
+
+describe('resolveTodoSetup', () => {
+  // Only a dropped entry is named in the log; nothing else is read or said for such a card.
+  it.each([
+    ['no key', {}, 0],
+    ['todo_lists: []', { todo_lists: [] }, 0],
+    ['todo_lists: null', { todo_lists: null }, 0],
+    ['a calendar id', { todo_lists: ['calendar.family'] }, 1],
+    ['a nameless entry', { todo_lists: [{ name: 'x' }] }, 1],
+    ['a todos: block', { todos: { sidebar: 'open', sidebar_mode: 'today', allow_edit: false } }, 0],
+    ['toolbar.todos', { toolbar: { show: true, todos: true } }, 0],
+    ['the overlay’s lists', { overlay: { todo_lists: ['todo.chores'] } }, 0],
+    ['view: todos', { view: 'todos' }, 0],
+    ['a switcher naming todos', { toolbar: { view_switcher_layouts: ['list', 'todos'] } }, 0],
+  ])('gives a card without lists the frozen no-list setup: %s', (_name, raw, warnings) => {
+    const setup = setupOf({ entities: ['calendar.anna'], ...raw });
+    expect(setup).toBe(NO_TODOS);
+    expect(hasTodoLists(setup)).toBe(false);
+    expect(Object.isFrozen(setup)).toBe(true);
+    expect(Logger.warn).toHaveBeenCalledTimes(warnings);
+  });
+
+  it('tells a mixed card from a to-do-only one by its calendars alone', () => {
+    expect(setupOf({ entities: ['calendar.anna'], todo_lists: ['todo.chores'] }).kind).toBe(
+      'mixed',
+    );
+    expect(setupOf({ todo_lists: ['todo.chores'] }).kind).toBe('todo-only');
+    expect(setupOf({ entities: [], todo_lists: ['todo.chores'] }).kind).toBe('todo-only');
+  });
+
+  /** Spec §8.1's table, on a mixed card. */
+  it.each([
+    ['no list written', {}, { reachable: true, startsOnTodos: false, returnLayout: 'list' }],
+    [
+      'a list naming todos',
+      { toolbar: { view_switcher_layouts: ['list', 'todos'] } },
+      { reachable: true, startsOnTodos: false, returnLayout: 'list' },
+    ],
+    [
+      'a list without todos: calendar-only',
+      { view: 'month', toolbar: { view_switcher_layouts: ['list', 'grid', 'month'] } },
+      { reachable: false, startsOnTodos: false, returnLayout: 'month' },
+    ],
+    [
+      'view: todos beside a list without todos, Month written first',
+      { view: 'todos', toolbar: { view_switcher_layouts: ['month', 'list'] } },
+      { reachable: true, startsOnTodos: true, returnLayout: 'month' },
+    ],
+    [
+      'view: todos beside a list naming no layout',
+      { view: 'todos', toolbar: { view_switcher_layouts: ['todos', 'agenda'] } },
+      { reachable: true, startsOnTodos: true, returnLayout: 'list' },
+    ],
+    [
+      'an empty list: authored, calendar-only',
+      { toolbar: { view_switcher_layouts: [] } },
+      { reachable: false, startsOnTodos: false, returnLayout: 'list' },
+    ],
+    [
+      'a list of the wrong kind reads as not written',
+      { toolbar: { view_switcher_layouts: 'list' } },
+      { reachable: true, startsOnTodos: false, returnLayout: 'list' },
+    ],
+  ])('%s', (_name, raw, expected) => {
+    const setup = setupOf({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], ...raw });
+    expect({
+      reachable: setup.reachable,
+      startsOnTodos: setup.startsOnTodos,
+      returnLayout: setup.returnLayout,
+    }).toEqual(expected);
+  });
+
+  it('keeps the written list as written, members it cannot draw and order included', () => {
+    const setup = setupOf({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+      toolbar: { view_switcher_layouts: ['month', 'agenda', 'todos'] },
+    });
+    expect(setup.rawSwitcher).toEqual(['month', 'agenda', 'todos']);
+    expect(setupOf({ todo_lists: ['todo.chores'] }).rawSwitcher).toBeUndefined();
+  });
+
+  it('reaches the To-dos view on a to-do-only card whatever its switcher says', () => {
+    const setup = setupOf({
+      todo_lists: ['todo.chores'],
+      toolbar: { view_switcher_layouts: ['list'] },
+    });
+    expect(setup.reachable).toBe(true);
+    expect(setup.startsOnTodos).toBe(false);
+  });
+
+  it('carries the block and the lock', () => {
+    const setup = setupOf({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+      todos: { sidebar: 'open', allow_delete: false },
+    });
+    expect(setup.todos.sidebar).toBe('open');
+    expect([setup.todos.allow_edit, setup.todos.allow_delete]).toEqual([true, false]);
+  });
+
+  it('gives the overlay’s card its opener’s setup, and none without one', () => {
+    const opener = setupOf({ entities: ['calendar.anna'], todo_lists: ['todo.chores'] });
+    const raw = { entities: ['calendar.anna'], todo_lists: ['todo.ben'] };
+    expect(resolveTodoSetup(raw, merged(raw), {})).toBe(NO_TODOS);
+    expect(
+      resolveTodoSetup(raw, merged(raw), {
+        todos: {
+          setup: opener,
+          openerCardId: 'card-1',
+          surface: 'calendar',
+          destination: 'all',
+          sidebarOpen: false,
+          sidebarMode: 'lists',
+          railOpen: true,
+          addMode: 'event',
+          hiddenLists: [],
+        },
+      }),
+    ).toBe(opener);
+  });
+});
+
+describe('filterableIds', () => {
+  it('lists the calendars, then every configured list', () => {
+    const setup = setupOf({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores', { entity: 'todo.groceries', show_in_calendar: false }],
+    });
+    expect(filterableIds(['calendar.anna', 'calendar.ben'], setup)).toEqual([
+      'calendar.anna',
+      'calendar.ben',
+      'todo.chores',
+      'todo.groceries',
+    ]);
+    expect(filterableIds(['calendar.anna'], NO_TODOS)).toEqual(['calendar.anna']);
+  });
+});
+
+describe('the defaults', () => {
+  it('stay out of DEFAULT_CONFIG, so a card without lists merges what it always did', () => {
+    expect(Object.keys(Config.DEFAULT_CONFIG)).not.toContain('todo_lists');
+    expect(Object.keys(Config.DEFAULT_CONFIG)).not.toContain('todos');
+    expect(Object.keys(Config.DEFAULT_CONFIG.toolbar ?? {})).not.toContain('todos');
+  });
+
+  it('read the toolbar’s sidebar button as on, unless written off', () => {
+    expect(TODO_DEFAULTS.toolbar.todos).toBe(true);
+    expect(Config.resolveToolbar({ toolbar: {} }).todos).toBe(true);
+    expect(Config.resolveToolbar({ toolbar: { todos: false } }).todos).toBe(false);
+    expect(Config.resolveToolbar({ toolbar: { todos: 'no' as never } }).todos).toBe(true);
+  });
+});
+
+describe('the card reading its to-do lists', () => {
+  interface Card extends HTMLElement {
+    setConfig(config: Record<string, unknown>): void;
+    readonly config: Types.Config;
+    readonly requestedView: Types.EffectiveView;
+  }
+
+  const card = (config: Record<string, unknown>): Card => {
+    const element = document.createElement('calendar-card-pro-dev') as Card;
+    element.setConfig({ type: 'custom:calendar-card-pro', ...config });
+    return element;
+  };
+
+  it('starts view: todos on a card with lists over the first layout its switcher names', async () => {
+    await import('../src/calendar-card-pro');
+    const element = card({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+      view: 'todos',
+      toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
+    });
+    expect(element.config.view).toBe('month');
+    expect(element.requestedView).toBe('month');
+  });
+
+  it('reads view: todos on a card without lists as any unknown layout, with the same warning', async () => {
+    await import('../src/calendar-card-pro');
+    const element = card({ entities: ['calendar.anna'], view: 'todos' });
+    expect(element.requestedView).toBe('list');
+  });
+
+  it('names todos in the switcher list only on a card without lists, as needing one', async () => {
+    await import('../src/calendar-card-pro');
+    const toolbar = { show: true, view_switcher_layouts: ['list', 'todos', 'agenda'] };
+    card({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], toolbar });
+    const withLists = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
+    expect(withLists.some((message) => /todos/.test(message))).toBe(false);
+    expect(withLists.some((message) => /"agenda"/.test(message))).toBe(true);
+
+    vi.mocked(Logger.warn).mockClear();
+    card({ entities: ['calendar.anna'], toolbar });
+    const without = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
+    expect(without.filter((message) => /needs a to-do list/.test(message))).toHaveLength(1);
+  });
+});

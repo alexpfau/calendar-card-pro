@@ -23,6 +23,7 @@ import { state } from 'lit/decorators.js';
 
 import * as Shell from './popover-shell';
 import { CLOSE_BUTTON_CLASS } from './toolbar';
+import type { OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
 
@@ -39,6 +40,8 @@ export interface OverlayFrame {
   close(): void;
   /** The calendars the card that opened it hides with its legend, which it starts with hidden. */
   readonly hidden: ReadonlyArray<string>;
+  /** The opener's to-do state, set only by a card with lists; without it the card has none. */
+  readonly todos?: OverlayTodos;
 }
 
 /** The card the overlay holds, as the overlay reaches it. */
@@ -63,6 +66,8 @@ export interface OverlayParams {
   day: Date | null;
   /** The calendars the card's legend hides. */
   hidden: ReadonlyArray<string>;
+  /** The opener's to-do state, from a card with lists alone (`OverlayFrame.todos`). */
+  todos?: OverlayTodos;
   /** The overlay's accessible name: the card's title, or its first calendar's name. */
   label: string;
   /**

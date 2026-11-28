@@ -3,6 +3,7 @@
  */
 
 import * as Constants from './constants';
+import { TODO_DEFAULTS } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
 import * as Helpers from '../utils/helpers';
@@ -519,6 +520,8 @@ export interface ResolvedToolbar {
   size: Types.ToolbarSize;
   /** The buttons the configuration adds, in the order written; entries it cannot draw left out. */
   buttons: ReadonlyArray<Types.ToolbarButtonConfig>;
+  /** The sidebar button, on a card with a to-do list. */
+  todos: boolean;
 }
 
 /** Every value `toolbar.legend` accepts. */
@@ -581,6 +584,7 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
     legend,
     size,
     buttons: Array.isArray(block.buttons) ? block.buttons.filter(isToolbarButton) : [],
+    todos: typeof block.todos === 'boolean' ? block.todos : TODO_DEFAULTS.toolbar.todos,
   };
 }
 

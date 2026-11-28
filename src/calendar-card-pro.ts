@@ -34,6 +34,7 @@ import { customElement, property } from 'lit/decorators.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as OverlayConfig from './config/overlay';
+import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
 import * as ViewConfig from './config/view';
 import * as Actions from './interaction/actions';
@@ -9046,6 +9047,12 @@ class CalendarCardPro extends LitElement {
 
     this.config = mergedConfig;
     this.config.entities = Config.normalizeEntities(this.config.entities);
+    const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
+    // `view: todos` on a card with lists starts on the To-dos view; the layout underneath is the
+    // one a calendar choice returns to. On a card without lists it is a typo like any other.
+    if (todos.kind !== 'none' && (mergedConfig.view as string) === 'todos') {
+      mergedConfig.view = todos.returnLayout;
+    }
     Config.normalizeNumericOptions(this.config);
     // Reported here, on the value as written, because normalizing is what replaces it.
     Config.validateFoldedLengths(this.config);
@@ -9061,9 +9068,12 @@ class CalendarCardPro extends LitElement {
       );
     }
     for (const member of Config.unknownSwitcherViews(this.config)) {
+      if (member === 'todos' && todos.kind !== 'none') continue;
       Logger.warn(
-        'Layout left out of toolbar.view_switcher_layouts, as it names none: ' +
-          `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
+        member === 'todos'
+          ? 'toolbar.view_switcher_layouts names "todos", which needs a to-do list.'
+          : 'Layout left out of toolbar.view_switcher_layouts, as it names none: ' +
+              `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
       );
     }
     for (const entry of this.config.entities) {
