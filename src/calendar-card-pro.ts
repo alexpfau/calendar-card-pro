@@ -9068,12 +9068,11 @@ class CalendarCardPro extends LitElement {
       );
     }
     for (const member of Config.unknownSwitcherViews(this.config)) {
+      // A card with lists offers To-dos for it; on one without, it names no layout, as before.
       if (member === 'todos' && todos.kind !== 'none') continue;
       Logger.warn(
-        member === 'todos'
-          ? 'toolbar.view_switcher_layouts names "todos", which needs a to-do list.'
-          : 'Layout left out of toolbar.view_switcher_layouts, as it names none: ' +
-              `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
+        'Layout left out of toolbar.view_switcher_layouts, as it names none: ' +
+          `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
       );
     }
     for (const entry of this.config.entities) {

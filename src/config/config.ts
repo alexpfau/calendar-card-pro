@@ -3,7 +3,6 @@
  */
 
 import * as Constants from './constants';
-import { TODO_DEFAULTS } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
 import * as Helpers from '../utils/helpers';
@@ -584,7 +583,8 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
     legend,
     size,
     buttons: Array.isArray(block.buttons) ? block.buttons.filter(isToolbarButton) : [],
-    todos: typeof block.todos === 'boolean' ? block.todos : TODO_DEFAULTS.toolbar.todos,
+    // On unless written off; its default lives in `todos/config.ts` › TODO_DEFAULTS.
+    todos: block.todos !== false,
   };
 }
 

@@ -19,7 +19,7 @@ const CONFIG_TS = join(ROOT, 'src/config/config.ts');
 const VIEW_TS = join(ROOT, 'src/config/view.ts');
 const CONSTANTS_TS = join(ROOT, 'src/config/constants.ts');
 const TYPES_TS = join(ROOT, 'src/config/types.ts');
-const TODO_CONFIG_TS = join(ROOT, 'src/config/todo-config.ts');
+const TODO_CONFIG_TS = join(ROOT, 'src/todos/config.ts');
 const DOCS_DIR = join(ROOT, 'docs');
 const REFERENCE_DOC = join(DOCS_DIR, 'reference/configuration.md');
 
@@ -114,7 +114,7 @@ function readDefaults() {
   }
   assertFound(out, 'DEFAULT_CONFIG keys', CONFIG_TS);
   // The to-do options' defaults live beside the to-do code rather than in DEFAULT_CONFIG, so
-  // that merging them never touches a card without lists (`todo-config.ts` › TODO_DEFAULTS).
+  // that merging them never touches a card without lists (`todos/config.ts` › TODO_DEFAULTS).
   // They are reconciled exactly as DEFAULT_CONFIG's; `toolbar` is DEFAULT_CONFIG's own block.
   for (const [key, raw] of readTodoDefaults().top) {
     if (key !== 'toolbar') out.set(key, { raw, comment: '' });
@@ -123,7 +123,7 @@ function readDefaults() {
 }
 
 /**
- * `TODO_DEFAULTS` in `src/config/todo-config.ts`, read as `DEFAULT_CONFIG` is: its top-level keys,
+ * `TODO_DEFAULTS` in `src/todos/config.ts`, read as `DEFAULT_CONFIG` is: its top-level keys,
  * and the members of its `todos` and `toolbar` blocks.
  *
  * @returns The three maps, each from key to the value as written
@@ -315,7 +315,7 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // config/overlay.ts `overlayConfig` — absent, the overlay opens on the card's own options and
   // `OVERLAY_DEFAULTS` alone; there is no block to fall back to.
   ['overlay', '-'],
-  // config/todo-config.ts `normalizeTodoLists` — absent is no list, and a card without one is the
+  // todos/config.ts `normalizeTodoLists` — absent is no list, and a card without one is the
   // card it always was; there is nothing to fall back to.
   ['todo_lists', '-'],
   // utils/weather-position.ts `weatherEntityOf` — absent, and no top-level `weather:` naming an

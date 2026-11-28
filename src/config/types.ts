@@ -299,8 +299,8 @@ export interface Config {
 
   /**
    * Home Assistant to-do lists shown beside the calendars, in order: an entity id, or an entry
-   * naming one. As written; every reader takes the normalized lists from `TodoSetup`
-   * (`config/todo-config.ts`), never from here.
+   * naming one. As written; every reader takes the lists from `TodoSetup`
+   * (`config/todo-config.ts`) or, in full, from `todos/config.ts`, never from here.
    */
   todo_lists?: Array<string | TodoListEntry> | null;
   /** Card-wide to-do options; does nothing on a card without a to-do list. */
@@ -1309,7 +1309,7 @@ export interface TodoListEntry {
   show_in_calendar?: unknown;
 }
 
-/** One to-do list, normalized (`todo-config.ts` › `normalizeTodoLists`). */
+/** One to-do list, normalized (`todos/config.ts` › `normalizeTodoLists`). */
 export interface TodoListConfig {
   /** A `todo.*` entity id. */
   entity: string;
@@ -1811,7 +1811,7 @@ export interface Hass {
     time_zone?: string;
     /**
      * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list alone, which
-     * reads lists from 2023.12 and writes to them from 2024.1 (`todo-config.ts`).
+     * reads lists from 2023.12 and writes to them from 2024.1 (`todos.js`).
      */
     version?: string;
     /** Where the home is, which decides which of two towns of one name the popover maps. */
