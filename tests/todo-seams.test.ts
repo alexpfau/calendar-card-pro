@@ -7,6 +7,7 @@
  * while no surface is on.
  */
 
+import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
@@ -16,6 +17,10 @@ import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import * as MonthRender from '../src/rendering/month';
+import { type TodoLeaves, aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
@@ -51,7 +56,18 @@ function hass(): Types.Hass {
       subscribeEvents: () => Promise.resolve(() => {}),
       addEventListener: () => {},
     },
-    callApi: () => Promise.resolve([]),
+    callApi: (_method: string, path: string) =>
+      Promise.resolve(
+        path.startsWith(`calendars/${ANNA}`)
+          ? [
+              {
+                summary: 'Swimming',
+                start: { dateTime: '2026-11-20T15:00:00Z' },
+                end: { dateTime: '2026-11-20T16:00:00Z' },
+              },
+            ]
+          : [],
+      ),
     callService: () => {},
   } as unknown as Types.Hass;
 }
@@ -630,5 +646,170 @@ describe('the filter with lists', () => {
     expect(stored()).toEqual([]);
     expect(checked(card, CHORES)).toBe(true);
     expect($(card, '.todo-view')).toBeNull();
+  });
+});
+
+describe('the renderers’ and the popover’s seams', () => {
+  const leaves: TodoLeaves = {
+    day: (layout, todos, events) =>
+      html`<div class="todo-day" data-layout=${layout} data-todos=${String(todos)}>
+        ${events()}
+      </div>`,
+  };
+
+  afterEach(() => setTodoLeaves(undefined));
+
+  it('draw a day through the leaves only where it holds to-dos and the leaves are here', () => {
+    const events = vi.fn(() => html`events`);
+    expect(aroundDay('list', ['x'], events)).toBe(events.mock.results[0].value);
+    setTodoLeaves(leaves);
+    events.mockClear();
+    expect(aroundDay('list', undefined, events).strings.join('')).toBe('events');
+    events.mockClear();
+    const drawn = aroundDay('grid', ['x'], events);
+    expect(drawn.values).toContain('grid');
+    expect(events).toHaveBeenCalledTimes(1);
+  });
+
+  /** A card in a layout, with a runtime that puts one to-do on every day. */
+  async function projected(view: string, width: number, surface = true) {
+    if (surface) TodoConfig.TODO_SURFACES.add('calendar');
+    const card = await mount({ todo_lists: [CHORES], view, days_to_show: 3 }, width);
+    const runtime = {
+      composeTodoDays: (days: Types.EventsByDay[]) =>
+        days.map((day) => ({ ...day, todos: [`todo-${day.timestamp}`] })),
+      leaves,
+    };
+    Object.assign(card, { _todos: { ...runtime, attachStyles() {}, strings: () => ({}) } });
+    setTodoLeaves(leaves);
+    card.requestUpdate();
+    await settle([card]);
+    return card;
+  }
+
+  it.each([
+    ['list', 1200, 'list'],
+    ['column', 1200, 'column'],
+    ['grid', 1200, 'grid'],
+    ['month', 1200, 'month'],
+    ['month', 300, 'month-narrow'],
+  ])('compose and draw %s at %i px through the %s leaf', async (view, width, layout) => {
+    const card = await projected(view, width);
+    const days = $$(card, `.todo-day[data-layout="${layout}"]`);
+    expect(days.length).toBeGreaterThan(0);
+    expect(days.every((day) => day.dataset.todos?.startsWith('todo-'))).toBe(true);
+    expect(days.every((day) => day.childElementCount > 0)).toBe(true);
+  });
+
+  it('hand the Day List’s and the Day Panel’s rows their day’s to-dos', () => {
+    setTodoLeaves(leaves);
+    const event = {
+      summary: 'Swimming',
+      start: { dateTime: '2026-11-20T15:00:00Z' },
+      end: { dateTime: '2026-11-20T16:00:00Z' },
+    } as Types.CalendarEventData;
+    const config = Config.DEFAULT_CONFIG as unknown as Types.Config;
+    const rows = (todos?: unknown) =>
+      MonthRender.renderMonthDayRows(
+        [event],
+        config,
+        'en',
+        null,
+        false,
+        undefined,
+        undefined,
+        false,
+        todos,
+      );
+    expect((rows(['t']) as { values: unknown[] }).values).toContain('day-rows');
+    expect((rows() as { values: unknown[] }).values).not.toContain('day-rows');
+  });
+
+  it('hand the Day List and the Day Panel their day’s to-dos', async () => {
+    TodoConfig.TODO_SURFACES.add('calendar');
+    const raw = { entities: [ANNA], todo_lists: [CHORES], view: 'month' };
+    const setup = TodoConfig.resolveTodoSetup(raw, raw as unknown as Types.Config);
+    // In the overlay the Day List scrolls, so it draws every row without a measured fit.
+    const card = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    card.overlayFrame = { close() {}, hidden: [], todos: { setup, surface: 'calendar' } };
+    card.setConfig({ type: 'custom:calendar-card-pro', ...raw });
+    card.hass = hass();
+    document.body.appendChild(card);
+    await settle([card]);
+    deliverWidth(card, 300);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    Object.assign(card, {
+      _todos: {
+        composeTodoDays: (days: Types.EventsByDay[]) =>
+          days.map((day) => ({ ...day, todos: [`todo-${day.timestamp}`] })),
+        leaves,
+        attachStyles() {},
+        strings: () => ({}),
+      },
+    });
+    setTodoLeaves(leaves);
+    card.requestUpdate();
+    await settle([card]);
+    const today = `todo-${new Date(2026, 10, 20).getTime()}`;
+    expect($(card, '.todo-day[data-layout="day-rows"]')?.dataset.todos).toBe(today);
+
+    let detail: { dialogParams?: { source: { rows(): { values: unknown[] } } } } = {};
+    card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
+    (card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void })._openDayPanel(
+      new Date(2026, 10, 20),
+      card,
+    );
+    const panel = detail.dialogParams!.source.rows();
+    expect(panel.values).toContain('day-rows');
+    expect(panel.values).toContain(today);
+  });
+
+  it('compose nothing while the calendar’s days take no to-dos', async () => {
+    const card = await projected('list', 1200, false);
+    expect($$(card, '.todo-day')).toEqual([]);
+  });
+
+  it('host controls from the first paint on a card with lists, so the card is no button', async () => {
+    const plain = await mount({ entities: ['calendar.ben'], tap_action: { action: 'more-info' } });
+    expect($(plain, 'ha-card')?.getAttribute('role')).toBe('button');
+    TodoConfig.TODO_SURFACES.add('calendar');
+    const listed = await mount({
+      entities: ['calendar.ben'],
+      todo_lists: [CHORES],
+      tap_action: { action: 'more-info' },
+    });
+    expect($(listed, 'ha-card')?.hasAttribute('role')).toBe(false);
+    expect($(listed, '.card-tap-control')).not.toBeNull();
+  });
+
+  it('keep a press on a to-do target its own, as a row link’s is', () => {
+    const card = document.createElement('div');
+    const target = document.createElement('button');
+    target.className = TODO_TARGET_CLASS;
+    card.appendChild(target);
+    expect(startsOnRowLink([target, card], card)).toBe(true);
+    expect(startsOnRowLink([document.createElement('button'), card], card)).toBe(false);
+  });
+
+  it('let the popover draw a to-do’s session in place of an event’s, and dispose of it', async () => {
+    const session = {
+      render: vi.fn(() => html`<p class="todo-session">Water the plants</p>`),
+      dispose: vi.fn(),
+    };
+    const popover = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+      showDialog(params: unknown): void;
+      updateComplete: Promise<unknown>;
+    };
+    popover.showDialog({ mode: 'event', calendarId: ANNA, todo: session });
+    document.body.appendChild(popover);
+    await settle([popover]);
+    expect(popover.shadowRoot!.querySelector('.todo-session')?.textContent).toBe(
+      'Water the plants',
+    );
+    popover.remove();
+    expect(session.dispose).toHaveBeenCalledTimes(1);
   });
 });

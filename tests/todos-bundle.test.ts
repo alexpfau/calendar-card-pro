@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { distFiles } from '../rollup.config.mjs';
 import { VERSION } from '../src/config/constants';
 import { TODO_SURFACES } from '../src/config/todo-config';
+import { aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
 import { todoStrings } from '../src/todos/strings';
@@ -197,6 +198,30 @@ describe('the card asking for todos.js', () => {
     const calls = await configure({ todo_lists: ['todo.chores'] });
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toMatch(/\/src\/todos-dev\.js$/);
+  });
+
+  it('hands the layouts the leaves of the runtime it loads', async () => {
+    TODO_SURFACES.add('calendar');
+    const leaves = { day: () => html`<i>to-dos</i>` };
+    await import('../src/calendar-card-pro');
+    const load = vi.mocked(Loader.loadTodos);
+    load.mockImplementation(() =>
+      Promise.resolve({ leaves, attachStyles() {}, strings: () => ({}) } as never),
+    );
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(aroundDay('list', ['x'], () => html`events`).strings.join('')).toBe('<i>to-dos</i>');
+    setTodoLeaves(undefined);
+    load.mockReset();
+    load.mockImplementation(
+      (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
+    );
   });
 
   it('asks nothing while no to-do surface is on, as in a release before they all are', async () => {

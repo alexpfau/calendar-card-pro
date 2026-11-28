@@ -17,7 +17,8 @@ import type { styleMap } from 'lit/directives/style-map.js';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { TodoSetup } from '../config/todo-config';
-import type { Hass } from '../config/types';
+import type { EventsByDay, Hass } from '../config/types';
+import type { TodoLeaves } from '../rendering/todo-seam';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
 export const KIT_VERSION = 1;
@@ -92,6 +93,14 @@ export interface TodoRuntime {
   createSurface?(host: TodoHost, form: 'sidebar' | 'view'): TodoSurfaceHandle;
   /** The counts the card's own controls show, from the landing that counts them. */
   chrome?(host: TodoHost): TodoChrome;
+  /**
+   * A card's drawn days with its on-the-days to-dos, from the landing that projects them: it
+   * adds a `todos` member and to-do-only days inside the page, and never removes, reorders or
+   * changes an event day (spec §4.1).
+   */
+  composeTodoDays?(days: EventsByDay[], host: TodoHost): EventsByDay[];
+  /** How the layouts draw a day holding to-dos (`rendering/todo-seam.ts`). */
+  readonly leaves?: TodoLeaves;
 }
 
 /** What `todos.js` exports. */

@@ -13,6 +13,7 @@ import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
+import { aroundDay } from './todo-seam';
 import * as Toolbar from './toolbar';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -1305,16 +1306,18 @@ export function renderGroupedEvents(
                 eventsTappable,
                 dayAdd,
               )
-            : renderDay(
-                day,
-                config,
-                language,
-                prevDay,
-                boundaryInfo,
-                weatherForecasts,
-                hass,
-                eventsTappable,
-                dayAdd,
+            : aroundDay('list', day.todos, () =>
+                renderDay(
+                  day,
+                  config,
+                  language,
+                  prevDay,
+                  boundaryInfo,
+                  weatherForecasts,
+                  hass,
+                  eventsTappable,
+                  dayAdd,
+                ),
               )
         }
       `;

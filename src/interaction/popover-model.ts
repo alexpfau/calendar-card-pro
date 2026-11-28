@@ -68,6 +68,11 @@ export interface PopoverAnchor {
 export interface PopoverParams {
   /** An existing event, or a new one. */
   mode: 'event' | 'new';
+  /**
+   * A to-do's session, from `todos.js`, which the popover draws in place of an event's and
+   * disposes when it closes (spec §11).
+   */
+  todo?: { render(): import('lit').TemplateResult; dispose(): void };
   /** The event's calendar, or for a new event the one preselected. */
   calendarId: string;
   /** The event as stored, for an existing one. */

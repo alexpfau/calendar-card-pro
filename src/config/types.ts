@@ -1699,6 +1699,11 @@ export interface EventsByDay {
   events: CalendarEventData[];
   weekNumber?: number | null;
   monthNumber?: number;
+  /**
+   * The day's to-dos, as `todos.js` composes them onto a card with lists (spec §4.1); opaque to
+   * everything but its leaves (`rendering/todo-seam.ts`). Absent on every other day.
+   */
+  todos?: unknown;
 }
 
 /**

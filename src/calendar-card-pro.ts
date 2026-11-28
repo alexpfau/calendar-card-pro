@@ -68,6 +68,7 @@ import * as Render from './rendering/render';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import * as TextScale from './rendering/text-scale';
+import { setTodoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
 import type { TodoHost, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
@@ -2845,6 +2846,44 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * A card's days with its to-dos composed in, by `todos.js` where the calendar's days take them
+   * (spec §4.1); the days as they are anywhere else, which nothing else changes.
+   *
+   * @param days - The days drawn
+   * @returns The days, each with a `todos` member where it holds to-dos
+   */
+  private _composeTodoDays(days: Types.EventsByDay[]): Types.EventsByDay[] {
+    return TodoConfig.TODO_SURFACES.has('calendar') && this._todos?.composeTodoDays
+      ? this._todos.composeTodoDays(days, this._todoHost)
+      : days;
+  }
+
+  /**
+   * The to-dos of days given by their events alone, as the narrow month and the Day Panel hold
+   * them; undefined where no day takes to-dos.
+   *
+   * @param start - The first day's local midnight
+   * @param lists - Each day's events
+   * @returns Each day's to-dos
+   */
+  private _todosOn(
+    start: Date,
+    lists: ReadonlyArray<Types.CalendarEventData[]>,
+  ): unknown[] | undefined {
+    if (!TodoConfig.TODO_SURFACES.has('calendar') || !this._todos?.composeTodoDays)
+      return undefined;
+    return this._composeTodoDays(
+      lists.map((events, each) => ({
+        weekday: '',
+        day: 0,
+        month: '',
+        timestamp: Dates.addDays(start, each).getTime(),
+        events,
+      })),
+    ).map((day) => day.todos);
+  }
+
+  /**
    * Shows the To-dos view in the calendar's place, or the calendar again, and remembers it on this
    * device; the layout underneath, and its date in view, stay as they were.
    *
@@ -5223,6 +5262,7 @@ class CalendarCardPro extends LitElement {
         dayLists: listed
           ? dayLists.map((list, each) => (each === index ? listed.rows : list))
           : dayLists,
+        dayTodos: this._todosOn(rowsStart, dayLists),
         weatherForecasts: this.weatherForecasts,
         dayAdd: this._dayAddButtons,
         shown,
@@ -5472,6 +5512,9 @@ class CalendarCardPro extends LitElement {
             this.safeHass,
             this._eventsActivatable,
             this.weatherForecasts,
+            undefined,
+            false,
+            this._todosOn(day, [events])?.[0],
           );
         },
         titleFit: () => {
@@ -9330,6 +9373,7 @@ class CalendarCardPro extends LitElement {
         TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
           (runtime) => {
             this._todos = runtime;
+            setTodoLeaves(runtime.leaves);
             if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
             this.requestUpdate();
           },
@@ -10415,7 +10459,7 @@ class CalendarCardPro extends LitElement {
       this._searchRingDrawn = ringed.found;
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
-      const days = ringed.days;
+      const days = this._composeTodoDays(ringed.days);
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;
       const narrowView = rowsStart && this._monthNarrowView(rowsStart, ringTarget);
@@ -10749,7 +10793,9 @@ class CalendarCardPro extends LitElement {
       toolbar.customButtons !== undefined ||
       toolbar.overlay !== undefined ||
       toolbar.close !== undefined ||
-      drawsEventTarget
+      drawsEventTarget ||
+      // Checkboxes and fields, from the first paint, on any card with lists (spec §4.1).
+      (this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size > 0)
     );
   }
 

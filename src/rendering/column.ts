@@ -17,6 +17,7 @@ import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
+import { aroundDay } from './todo-seam';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -547,16 +548,18 @@ export function renderColumnGroupedEvents(
     >
       ${weekRows}
       ${days.map((day, index) =>
-        renderDayColumn(
-          day,
-          config,
-          language,
-          index + offset,
-          weatherForecasts,
-          hass,
-          eventsTappable,
-          dayAdd,
-          heads,
+        aroundDay('column', day.todos, () =>
+          renderDayColumn(
+            day,
+            config,
+            language,
+            index + offset,
+            weatherForecasts,
+            hass,
+            eventsTappable,
+            dayAdd,
+            heads,
+          ),
         ),
       )}
       ${separators}${heads.map((head, index) => LaneRender.renderLaneHeader(head, index, 3 + index))}

@@ -188,6 +188,15 @@ export class EventPopover extends Shell.PopoverShell {
   public showDialog(params: Model.PopoverParams): void {
     // Opened again while still playing its way out: gone at once, so it opens afresh.
     if (this._closing) this._closeNow();
+    // A to-do's session draws and keeps everything itself; the popover places and closes it.
+    if (params.todo) {
+      this._params = params;
+      this._onClosed = params.closed;
+      this._openId++;
+      this._wantOpen = true;
+      this.requestUpdate();
+      return;
+    }
     const draft = Model.draftFromParams(params);
     if (!draft) {
       Logger.warn('Event popover: the event has no readable start');
@@ -579,6 +588,7 @@ export class EventPopover extends Shell.PopoverShell {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._followPress(false);
+    this._params?.todo?.dispose();
   }
 
   /**
@@ -840,6 +850,7 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected render(): TemplateResult | typeof nothing {
     const params = this._params;
+    if (params?.todo) return params.todo.render();
     const draft = this._draft;
     if (!params || !draft) return html`<dialog></dialog>`;
 
