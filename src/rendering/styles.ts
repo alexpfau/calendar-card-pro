@@ -4510,7 +4510,8 @@ export const cardStyles = css`
     vertical-align: middle;
     margin-block: -0.17em;
     /* What an icon inside the pill is cut out in (below): the color inside the pill. The wash
-       here, which subtle and tinted draw; outline and filled name their own. */
+       here, which subtle and tinted draw; outline, filled and the text source name their own,
+       and without color-mix() it is the card's (at the end of the color sources). */
     --badge-ground: var(--badge-wash);
   }
 
@@ -4913,6 +4914,30 @@ export const cardStyles = css`
     .allday-badge.allday-source-text,
     .allday-title-pill.allday-source-text {
       --badge-wash: rgba(128, 128, 128, 0.26);
+    }
+  }
+
+  /* The text source's wash is a veil rather than a color (above), and an icon cannot be cut out
+     in a veil: drawn over the circle, it lets the circle's ink through, and the icon is gone.
+     So the icon takes the same veil laid over the card. A row tinted by
+     event_background_opacity shows through the pill's veil but not through this one, so there
+     the icon is a shade lighter than the pill around it, which costs it nothing in legibility.
+     Outline and filled keep their own ground. */
+  .allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted) {
+    --badge-ground: color-mix(
+      in srgb,
+      var(--badge-source) 14%,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+  }
+
+  /* Without color-mix() every wash is a translucent gray, so an icon in the pill is cut out in
+     the card itself; filled keeps its solid fill, which it has there too. After the text
+     source's ground above, which this has to replace. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .allday-title-pill:not(.allday-pill-filled),
+    .allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted) {
+      --badge-ground: var(--calendar-card-background-color, var(--card-background-color));
     }
   }
 

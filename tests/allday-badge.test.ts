@@ -862,7 +862,9 @@ describe('allday_badge', () => {
       expect(partsIn(pilled)).toEqual(['circle mdi:trash-can']);
       expect(besideTitle(pilled)).toEqual([]);
       // The circle is drawn in the pill's ink; label_icon_color does not reach it.
-      expect(pilled.querySelector('.pill-label-icon ha-icon')?.hasAttribute('style')).toBe(false);
+      for (const copy of pilled.querySelectorAll('.pill-label-icon > ha-icon')) {
+        expect(copy.hasAttribute('style'), copy.className).toBe(false);
+      }
       const pill = pilled.querySelector('.allday-title-pill')!;
       expect(pill.firstElementChild?.matches('.pill-labels')).toBe(true);
       expect(pill.textContent?.trim()).toBe('Bin day');
@@ -959,18 +961,20 @@ describe('allday_badge', () => {
       // the card's background, has to name its own fill as the ground: with the card's
       // background there, the icon would be drawn in the circle's own color and vanish.
       const css = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '');
-      const value = (selector: string, property: string) => {
+      // Every value `selector` declares for `property`, in source order, @supports blocks included.
+      const values = (selector: string, property: string) => {
         const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const bodies = [
           ...css.matchAll(new RegExp(`(?:^|[\\s,}])${escaped}\\s*\\{([^}]*)\\}`, 'g')),
         ];
-        const values = bodies.flatMap(([, body]) =>
+        const found = bodies.flatMap(([, body]) =>
           [...body.matchAll(new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`, 'g'))].map((m) =>
             m[1].replace(/\s+/g, ' ').trim(),
           ),
         );
-        return values[values.length - 1];
+        return found;
       };
+      const value = (selector: string, property: string) => values(selector, property).slice(-1)[0];
       expect(value('.pill-label-icon', 'background-color')).toBe('currentColor');
       expect(value('.pill-label-icon > .label-icon', 'color')).toBe('var(--badge-ground)');
       // Subtle and tinted cut it out in their wash, outline in the card it sits on.
@@ -978,6 +982,17 @@ describe('allday_badge', () => {
       expect(value('.allday-pill-outline', '--badge-ground')).toBe(
         'var(--calendar-card-background-color, var(--card-background-color))',
       );
+      // The text source's wash is a veil, so its icon takes that veil over the card instead.
+      // Without color-mix() it is the card itself.
+      expect(
+        values(
+          '.allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted)',
+          '--badge-ground',
+        ),
+      ).toEqual([
+        'color-mix( in srgb, var(--badge-source) 14%, var(--calendar-card-background-color, var(--card-background-color)) )',
+        'var(--calendar-card-background-color, var(--card-background-color))',
+      ]);
       // A ground that is not opaque would let the circle show through, so a copy of the icon in
       // the page's color lies under it.
       expect(value('.pill-label-icon > .pill-label-under', 'color')).toBe(
