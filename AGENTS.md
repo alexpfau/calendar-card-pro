@@ -675,8 +675,16 @@ guard. The emitted equivalence tests run through the real Rollup plugin chain un
 the DST projects. Incremental builds must regenerate every language vector when English keys
 change. See _Compact Payloads, Readable Sources_ in `docs/architecture.md`.
 
+Both builds also collapse the indentation in every `css` template in `src/`
+(`rollup.config.mjs` › `collapseCssWhitespace`), the card's stylesheets above all. That
+constrains nothing: a stylesheet's own whitespace is never drawn, and quoted strings, such as
+a `content` value or `grid-template-areas`, are kept as written. The card's `html` templates
+are not touched, because whitespace beside a text node there is part of its snapshots. One
+thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
+`cssText` in a built card reads as one line where the source has several.
+
 The editor build goes further, and two of its steps constrain source. It collapses the
-indentation in editor `html` and `css` templates, so an editor template must never render text
+indentation in editor `html` templates too, so an editor template must never render text
 under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces`. And it renames the
 undecorated `private` and `protected` members of `element.ts` (`rollup.config.mjs` ›
 `editorPrivateMembers`), so never read one by its name as a string; the build refuses to start
@@ -2538,10 +2546,13 @@ export function getView(config: Config): View {
 are a string literal, so no minifier looks inside one — comments there used to ship to every
 user, and half the stylesheet was comment. That is fixed at build time by the
 `strip-css-comments` plugin in `rollup.config.mjs`, which removes them from both
-`rendering/styles.ts` and `rendering/editor/styles.ts` and takes roughly **62 KB raw** off
+`rendering/styles.ts` and `rendering/editor/styles.ts` and takes roughly **290 KB raw** off
 the eager path — nearly all of it the card, since
 `rendering/styles.ts` is where the reasoning lives and the editor's share has held at 860
-bytes across every rebase.
+bytes across every rebase. The indentation left around the rules does not ship either:
+`collapse-css-whitespace` runs next and takes about 28 KB raw more off the card. It runs in
+both arms of the measurement below, and it leaves comments as written, so the delta is the
+comments alone.
 
 🚨 **That figure is deliberately approximate, and writing an exact one here is a mistake the
 same author has now made three times, in one session.** It moves with every comment anyone

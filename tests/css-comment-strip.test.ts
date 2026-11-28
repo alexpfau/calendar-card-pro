@@ -5,7 +5,7 @@ import { cardStyles } from '../src/rendering/styles';
 
 /**
  * The build strips comments out of `css` tagged templates, because their contents are a
- * string literal that no minifier touches — roughly 62 KB raw off the eagerly-loaded card,
+ * string literal that no minifier touches — roughly 290 KB raw off the eagerly-loaded card,
  * which is around two-thirds of the stylesheet.
  *
  * 🚨 **Those figures are deliberately approximate. Do not replace them with an exact byte
