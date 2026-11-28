@@ -418,7 +418,9 @@ describe('the warm-up form', () => {
     expect(warmedAll.size).toBeGreaterThan(3);
     expect(values).toBeGreaterThan(0);
     expect([...warmedAll].sort()).toEqual([...builtAll].sort());
-  });
+    // Under two seconds locally and over five on CI's runner; the limit is set for CI's slower
+    // runner under load rather than for a hang.
+  }, 60_000);
 
   it('holds each element and each value the forms draw for calendars and buttons of every kind, in every workspace', async () => {
     const editor = await mountEditor(KINDS);

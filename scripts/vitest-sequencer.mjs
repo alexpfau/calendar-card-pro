@@ -29,64 +29,71 @@ import { relative, sep } from 'node:path';
 
 /**
  * What a test file costs one worker, in seconds on CI's runner, for every file that takes 10 s or
- * more there; a file in several projects costs this in each. Measured on run 46070756843 (Nov 27,
- * Vitest's per-file test time), but where a note says otherwise.
+ * more there; a file in several projects costs this in each. Measured on run 46076475433 (Nov 27)
+ * as the `lint-build` summary measures it, from a file's start to its end, its import and setup
+ * included.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
- * table, read the slowest files from the summary of CI's `lint-build` job.
+ * table, read the costliest files from the summary of CI's `lint-build` job.
  */
 export const WEIGHTS = {
-  // The corpus walk `editor-warm-up.test.ts` took 611 s for, split six ways; estimated.
-  'tests/editor-warm-up-corpus-1.test.ts': 100,
-  'tests/editor-warm-up-corpus-2.test.ts': 100,
-  'tests/editor-warm-up-corpus-3.test.ts': 100,
-  'tests/editor-warm-up-corpus-4.test.ts': 100,
-  'tests/editor-warm-up-corpus-5.test.ts': 100,
-  'tests/editor-warm-up-corpus-6.test.ts': 100,
-  // The walk `editor-reachability.test.ts` took 210 s for, split three ways; estimated.
-  'tests/editor-reachability-1.test.ts': 70,
-  'tests/editor-reachability-2.test.ts': 70,
-  'tests/editor-reachability-3.test.ts': 70,
-  'tests/editor-field-index.test.ts': 153,
-  'tests/editor-workspace.test.ts': 106,
-  'tests/editor-grid-reconciliation.test.ts': 54,
-  'tests/editor-routing.test.ts': 50,
-  'tests/compact-payloads-emitted.dst.test.ts': 36,
-  'tests/editor-config-migration.test.ts': 36,
-  'tests/editor-form-wiring.test.ts': 29,
-  'tests/editor-view-withholding.test.ts': 26,
-  'tests/editor-schema.test.ts': 24,
-  'tests/editor-serialization-state.test.ts': 22,
-  'tests/editor-search-config-keys.test.ts': 20,
-  'tests/editor-card-actions.test.ts': 19,
-  'tests/editor-hass-read-set.test.ts': 19,
-  'tests/editor-search-aliases.test.ts': 19,
-  'tests/font-size-nesting.test.ts': 19,
-  'tests/compact-payloads-emitted.test.ts': 17,
-  // What stays of `editor-warm-up.test.ts` once its corpus walk moved out; estimated.
-  'tests/editor-warm-up.test.ts': 15,
-  'tests/month-cache-key.test.ts': 14,
-  'tests/editor-shown-set.test.ts': 13,
-  'tests/editor-audit.test.ts': 13,
-  'tests/editor-panel-search.test.ts': 12,
-  'tests/editor-write-owners.test.ts': 12,
-  'tests/month-narrow.test.ts': 11,
-  'tests/grid-draw-add.test.ts': 11,
-  'tests/editor-split-review.dst.test.ts': 11,
-  'tests/editor-gates.test.ts': 11,
-  'tests/editor-month-day-list.test.ts': 11,
-  'tests/layout-switch.dst.test.ts': 11,
-  'tests/editor-keeps-authored-defaults.test.ts': 10,
-  'tests/editor-split-review.test.ts': 10,
-  'tests/event-details.test.ts': 10,
+  'tests/editor-field-index.test.ts': 204,
+  'tests/editor-warm-up-corpus-1.test.ts': 178,
+  'tests/editor-warm-up-corpus-3.test.ts': 170,
+  'tests/editor-workspace.test.ts': 161,
+  'tests/editor-warm-up-corpus-2.test.ts': 142,
+  'tests/editor-reachability-1.test.ts': 138,
+  'tests/editor-warm-up-corpus-5.test.ts': 137,
+  'tests/editor-warm-up-corpus-6.test.ts': 137,
+  'tests/editor-warm-up-corpus-4.test.ts': 133,
+  'tests/editor-reachability-3.test.ts': 110,
+  'tests/editor-reachability-2.test.ts': 109,
+  'tests/editor-routing.test.ts': 95,
+  'tests/editor-grid-reconciliation.test.ts': 77,
+  'tests/editor-config-migration.test.ts': 57,
+  'tests/editor-form-wiring.test.ts': 53,
+  'tests/compact-payloads-emitted.dst.test.ts': 48,
+  'tests/editor-schema.test.ts': 37,
+  'tests/editor-view-withholding.test.ts': 37,
+  'tests/editor-serialization-state.test.ts': 34,
+  'tests/editor-search-config-keys.test.ts': 33,
+  'tests/editor-search-aliases.test.ts': 32,
+  'tests/editor-card-actions.test.ts': 31,
+  'tests/editor-hass-read-set.test.ts': 28,
+  'tests/compact-payloads-emitted.test.ts': 26,
+  'tests/month-cache-key.test.ts': 26,
+  'tests/editor-split-review.dst.test.ts': 24,
+  'tests/editor-warm-up.test.ts': 24,
+  'tests/editor-panel-search.test.ts': 23,
+  'tests/font-size-nesting.test.ts': 23,
+  'tests/editor-visibility.test.ts': 19,
+  'tests/grid-draw-add.test.ts': 19,
+  'tests/split-membership.dst.test.ts': 18,
+  'tests/editor-audit.test.ts': 17,
+  'tests/editor-quick-setup.test.ts': 17,
+  'tests/editor-shown-set.test.ts': 17,
+  'tests/editor-write-owners.test.ts': 17,
+  'tests/editor-search-jump.test.ts': 16,
+  'tests/editor-split-review.test.ts': 16,
+  'tests/month-narrow.test.ts': 16,
+  'tests/editor-gates.test.ts': 15,
+  'tests/editor-grid-badge-scope.test.ts': 15,
+  'tests/layout-switch.dst.test.ts': 15,
+  'tests/editor-month-day-list.test.ts': 14,
+  'tests/null-config-sweep.test.ts': 14,
+  'tests/editor-keeps-authored-defaults.test.ts': 13,
+  'tests/editor-hass-feeds.test.ts': 12,
+  'tests/event-details.test.ts': 12,
+  'tests/editor-host.test.ts': 11,
+  'tests/editor-misplaced-notice.test.ts': 11,
+  'tests/editor-search-full.test.ts': 11,
+  'tests/editor-pages.test.ts': 10,
+  'tests/editor-show-in-legend.test.ts': 10,
 };
 
-/**
- * What any other file costs, in seconds: about the mean of the rest on that run, 0.8 s, with the
- * 0.7 s each file spends importing and setting up its environment.
- */
-export const DEFAULT_WEIGHT = 1.5;
+/** What any other file costs, in seconds: about the mean of the rest on that run. */
+export const DEFAULT_WEIGHT = 1;
 
 /**
  * What a file costs, by its path from the repository's root.
