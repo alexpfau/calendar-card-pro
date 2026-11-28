@@ -16,6 +16,8 @@ public release in January 2025 to today.
 - 👆 **A Tap on a Day Runs Your Own Action**: [`day_tap_action`](/features/actions#running-another-action-from-a-day) takes Home Assistant's own actions, such as your own script, with the day you tapped as `{date}`
 - 🎨 **Date Colors From Your Theme**: a theme can set [the date's colors](/features/theming#date-colors-from-your-theme) for every card that leaves them unset
 - ⚠️ **Changes to Existing Cards**: a `day_tap_action` holding one of Home Assistant's own actions, which the card read as `none`, now runs it, and a theme or card-mod rule that sets the date's colors now reaches the date. The [release notes](/RELEASE_NOTES) list every change
+- 🐛 **A Tap Opens Only the Full-Size Card**: v6.1.1 stops a tap or a hold that [opens the card full size](/features/actions#opening-the-card-full-size) on a touch screen from also opening the event the full-size card draws under the finger
+- 🐛 **Add & Save Answer the First Press**: v6.1.1 makes the first press on Add or Save in [the event popover](/features/actions#the-event-popover) count after typing in an event's description or changing its location, rather than doing nothing
 
 ## v6.0
 
