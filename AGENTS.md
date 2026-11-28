@@ -81,8 +81,9 @@ any editor import that leads to `utils/format.ts` brings Day.js and every locale
 about 29 KB, which is why `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand.
 
 **The to-do file.** Everything a card with to-do lists needs beyond the eager seams lives in
-`todos.js`: its stylesheet, its strings in every card language, and, as later landings add
-them, the store, the views and the sidebar. The card imports it once per page, by a URL it
+`todos.js`: its stylesheet, its strings in every card language, the store and the write
+coordinator (`src/todos/store.ts`, `ops.ts`), and, as later landings add them, the views and the
+sidebar. The card imports it once per page, by a URL it
 computes beside its own (`src/utils/todos-loader.ts` › `todosModuleUrl`, query copied as for the
 editor), and hands it Lit and the logger through a kit (`src/todos/kit.ts`), so it carries no
 Lit runtime and defines no element. The build fails if anything outside `src/todos/` and
@@ -293,6 +294,12 @@ Assistant can judge (`src/utils/core-conditions.ts`). A fake that resolves it an
 harmless there, as such a calendar stays hidden until an answer comes, which is what a test of
 those conditions expects anyway; to make one show, push an answer, as `withCore` in
 `tests/visibility-card.test.ts` does.
+
+**The same holds for `todo/item/subscribe`.** A card with to-do lists subscribes to each
+(`src/todos/store.ts`), and a fake that resolves the subscription and never pushes leaves every
+list loading. Unless the test is about to-dos, refuse it with
+`Promise.reject({ code: 'unknown_command' })`, which the card reads as to-do lists not set up;
+`tests/helpers/todo-fakes.ts` has a fake that pushes snapshots and answers writes.
 
 🚨 **A configuration is never changed once it has been resolved, and neither is the answer.**
 `resolveEffectiveConfig` remembers its answer per configuration object and view, and

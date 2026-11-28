@@ -75,13 +75,6 @@ function languageCodes() {
  */
 const STUB_MAX_BYTES = 10_240;
 
-/**
- * Whether `todos.js` is held to {@link STUB_MAX_BYTES} yet. It is from the landing whose real file
- * first clears the floor; it is never padded to clear it. Until then a to-do file is only checked
- * for what it must and must not hold, below.
- */
-const TODOS_CLEARS_STUB_FLOOR = false;
-
 const errors = [];
 
 /**
@@ -1003,8 +996,8 @@ function dayjsLocalesIn(ast) {
 }
 
 /**
- * The six transfer sizes `docs/guide/installation.md` quotes: the card, the editor, and the
- * largest language file, since a user downloads at most one of those.
+ * The eight transfer sizes `docs/guide/installation.md` quotes: the card, the editor, the
+ * largest language file, since a user downloads at most one of those, and the to-do file.
  *
  * The page tells someone deciding whether to gzip by hand exactly what they save, so the
  * numbers have to be the numbers this build actually emits. They are prose, and prose does
@@ -1027,19 +1020,19 @@ function dayjsLocalesIn(ast) {
  */
 const DOC_SIZES = {
   path: join(ROOT, 'docs', 'guide', 'installation.md'),
-  files: ['calendar-card-pro.js', 'editor.js', 'the largest language file'],
+  files: ['calendar-card-pro.js', 'editor.js', 'the largest language file', 'todos.js'],
   claims: [
     {
       what: 'uncompressed',
       pattern:
-        /the card transfers at its full\s+(\d+)\s*KB, the editor at\s+(\d+)\s*KB and a language\s+file at up to\s+(\d+)\s*KB/,
+        /the card transfers at its full\s+(\d+)\s*KB, the editor at\s+(\d+)\s*KB, a language\s+file at up to\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB/,
       tolerance: 0,
       measure: (file) => statSync(join(DIST, file)).size,
     },
     {
       what: 'gzipped',
       pattern:
-        /brings the card to\s+(\d+)\s*KB, the editor to\s+(\d+)\s*KB and a language file to\s+at most\s+(\d+)\s*KB/,
+        /brings the card to\s+(\d+)\s*KB, the editor to\s+(\d+)\s*KB, a language file to\s+at most\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB/,
       tolerance: 1,
       measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
     },
@@ -1059,7 +1052,7 @@ function checkDocumentedSizes() {
 
   // The page quotes the released files; a dev-only build has nothing to compare against.
   const languages = languageCodes().map((code) => `editor-${code}.js`);
-  const sets = [['calendar-card-pro.js'], ['editor.js'], languages];
+  const sets = [['calendar-card-pro.js'], ['editor.js'], languages, ['todos.js']];
   if (!sets.flat().every((file) => existsSync(join(DIST, file)))) return;
 
   let page;
@@ -1075,7 +1068,7 @@ function checkDocumentedSizes() {
     if (!found) {
       error(
         label,
-        `no longer states the ${what} sizes of the card, the editor and a language file in a form this check can read. The ` +
+        `no longer states the ${what} sizes of the card, the editor, a language file and the to-do file in a form this check can read. The ` +
           'sentence moved or was reworded — update the matching pattern in ' +
           'scripts/check-bundle.mjs, because a check that cannot find its subject reports ' +
           'success forever',
@@ -1536,13 +1529,12 @@ function main() {
     }
 
     const bytes = Buffer.byteLength(code);
-    const todosBelowFloor = file === variant?.todos && !TODOS_CLEARS_STUB_FLOOR;
-    if (!language && !todosBelowFloor && bytes < STUB_MAX_BYTES) {
+    if (!language && bytes < STUB_MAX_BYTES) {
       error(
         `dist/${file}`,
         `is only ${bytes} B — too small to be a real build, so it is a stub or a facade. The ` +
-          'card and the editor are meant to be self-contained bundles; a facade entry is the ' +
-          'shape this build deliberately left behind',
+          'card, the editor and the to-do file are meant to be self-contained bundles; a facade ' +
+          'entry is the shape this build deliberately left behind',
       );
     }
 

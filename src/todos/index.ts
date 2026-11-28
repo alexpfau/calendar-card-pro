@@ -6,6 +6,7 @@
  */
 
 import { KIT_VERSION as KIT, type TodoKit, type TodoRuntime } from './kit';
+import { createTodoStore } from './store';
 import { todoStrings } from './strings';
 import { todoStyles } from './styles';
 
@@ -46,6 +47,7 @@ export function install(kit: TodoKit): TodoRuntime {
       (root instanceof Document ? root.head : root).appendChild(style);
     },
     strings: todoStrings,
+    store: createTodoStore(kit.Logger),
   };
   return runtime;
 }

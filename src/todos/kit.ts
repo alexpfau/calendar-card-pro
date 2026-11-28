@@ -14,6 +14,7 @@ import type { classMap } from 'lit/directives/class-map.js';
 import type { repeat } from 'lit/directives/repeat.js';
 import type { styleMap } from 'lit/directives/style-map.js';
 
+import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
@@ -51,6 +52,8 @@ export interface TodoRuntime {
   attachStyles(root: ShadowRoot | Document): void;
   /** The to-do strings in a card language, English where it has none. */
   strings(language: string): TodoStrings;
+  /** The page's one store: every card's lists, their snapshots and the write coordinator. */
+  readonly store: TodoStore;
 }
 
 /** What `todos.js` exports. */

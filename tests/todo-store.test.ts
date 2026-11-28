@@ -1,0 +1,424 @@
+/**
+ * The to-do store (spec §3.1) against a fake Home Assistant: leases shared between cards and the
+ * overlay, both payload shapes, the uid diff, malformed snapshots, availability, the reconnect
+ * watchdog, the silent reload, the classified failures, the fallback read, superseded
+ * subscriptions and a replaced connection.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
+import { NO_DUE } from '../src/todos/due';
+import {
+  FALLBACK_READ,
+  LINGER,
+  RECONNECT_TIMEOUT,
+  RELOAD_WINDOW,
+  type TodoChange,
+  createTodoStore,
+  diffItems,
+  normalizeItems,
+} from '../src/todos/store';
+
+const Logger = { warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+
+/** Lets pending promises settle without moving the clock. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  Logger.warn.mockClear();
+});
+
+afterEach(() => vi.useRealTimers());
+
+/** A store with one card holding the given lists. */
+function setup(lists: Record<string, string> = { [CHORES]: '1' }, options = {}) {
+  const fake = fakeTodoHass({ lists, ...options });
+  const store = createTodoStore(Logger);
+  const changes: TodoChange[] = [];
+  const card = store.consume((change) => changes.push(change));
+  card.update(fake.hass, Object.keys(lists));
+  return { fake, store, card, changes };
+}
+
+describe('snapshots', () => {
+  it('reads both payload shapes alike: pushes with nulls, a read without the keys', () => {
+    const push = normalizeItems(CHORES, { items: [pushed('a', 'Water the plants')] }, 1);
+    const read = normalizeItems(
+      CHORES,
+      { items: [{ uid: 'a', summary: 'Water the plants', status: 'needs_action' }] },
+      1,
+    );
+    expect(read).toEqual(push);
+    expect(push?.[0]).toMatchObject({ uid: 'a', state: 'open', noStatus: false, due: NO_DUE });
+  });
+
+  it('reads an empty description as none, no status as open, and a completion time', () => {
+    const [none, blank, done] = normalizeItems(
+      CHORES,
+      {
+        items: [
+          pushed('a', 'Sort the post', { status: null, description: '' }),
+          pushed('b', 'Feed the cat', { status: 'unknown_state' }),
+          pushed('c', 'Bake bread', {
+            status: 'completed',
+            completed: '2026-11-19T18:00:00+00:00',
+          }),
+        ],
+      },
+      1,
+    )!;
+    expect(none).toMatchObject({ state: 'open', noStatus: true, description: null });
+    expect(blank).toMatchObject({ state: 'open', noStatus: true });
+    expect(done).toMatchObject({ state: 'completed', noStatus: false });
+    expect(done.completedAt).toBe(Date.UTC(2026, 10, 19, 18));
+  });
+
+  it('gives an item no identity where its uid is missing, empty or repeated', () => {
+    const items = normalizeItems(
+      CHORES,
+      {
+        items: [
+          pushed(null, 'One'),
+          pushed('', 'Two'),
+          pushed('x', 'Three'),
+          pushed('x', 'Four'),
+          pushed('y', 'Five'),
+        ],
+      },
+      1,
+    )!;
+    expect(items.map((item) => [item.uid, item.identity, item.providerIndex])).toEqual([
+      [null, false, 0],
+      [null, false, 1],
+      ['x', false, 2],
+      ['x', false, 3],
+      ['y', true, 4],
+    ]);
+  });
+
+  it('diffs by uid into added, changed and removed, leaving items without identity out', () => {
+    const before = normalizeItems(
+      CHORES,
+      { items: [pushed('a', 'One'), pushed('b', 'Two'), pushed('c', 'Three'), pushed(null, 'N')] },
+      1,
+    )!;
+    const after = normalizeItems(
+      CHORES,
+      {
+        items: [
+          pushed('c', 'Three'),
+          pushed('b', 'Two', { status: 'completed' }),
+          pushed('d', 'Four'),
+          pushed(null, 'M'),
+        ],
+      },
+      2,
+    )!;
+    expect(diffItems(before, after)).toEqual({ added: ['d'], changed: ['b'], removed: ['a'] });
+  });
+
+  it('ignores a malformed snapshot with a warning, keeping the last good one', async () => {
+    const { fake, card } = setup();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    for (const bad of [{ items: 'no' }, { items: [{ uid: 'b' }] }, null]) {
+      fake.live(CHORES)[0].push(bad);
+    }
+    expect(Logger.warn).toHaveBeenCalledTimes(3);
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', seq: 1 });
+    expect(card.list(CHORES)?.items.map((item) => item.summary)).toEqual(['Water the plants']);
+  });
+
+  it('numbers each accepted snapshot, and tells the card what changed', async () => {
+    const { fake, card, changes } = setup();
+    await settle();
+    changes.length = 0;
+    fake.push(CHORES, [pushed('a', 'One')]);
+    fake.push(CHORES, [pushed('a', 'One'), pushed('b', 'Two')]);
+    expect(card.list(CHORES)?.seq).toBe(2);
+    expect(changes).toEqual([
+      { listId: CHORES, added: ['a'], changed: [], removed: [] },
+      { listId: CHORES, added: ['b'], changed: [], removed: [] },
+    ]);
+  });
+});
+
+describe('leases', () => {
+  it('subscribes once for two cards, and lets go 5 s after the last of them', async () => {
+    const { fake, store, card } = setup();
+    const other = store.consume(() => {});
+    other.update(fake.hass, [CHORES]);
+    await settle();
+    expect(fake.of(CHORES)).toHaveLength(1);
+
+    fake.push(CHORES, [pushed('a', 'One')]);
+    expect(other.list(CHORES)?.items).toBe(card.list(CHORES)?.items);
+
+    card.release();
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect(fake.live(CHORES)).toHaveLength(1);
+    other.release();
+    await vi.advanceTimersByTimeAsync(LINGER - 1);
+    expect(fake.live(CHORES)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fake.live(CHORES)).toHaveLength(0);
+  });
+
+  it('keeps the subscription for the overlay opened and closed within the linger', async () => {
+    const { fake, store } = setup();
+    await settle();
+    const overlay = store.consume(() => {});
+    overlay.update(fake.hass, [CHORES]);
+    overlay.release();
+    const again = store.consume(() => {});
+    await vi.advanceTimersByTimeAsync(LINGER - 1);
+    again.update(fake.hass, [CHORES]);
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect(fake.of(CHORES)).toHaveLength(1);
+  });
+
+  it('subscribes a list added to a card, and lets go of one taken away', async () => {
+    const { fake, card } = setup({ [CHORES]: '1', [SHOPPING]: '2' });
+    await settle();
+    card.update(fake.hass, [SHOPPING]);
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect(fake.live(CHORES)).toHaveLength(0);
+    expect(card.list(CHORES)).toBeUndefined();
+    expect(fake.live(SHOPPING)).toHaveLength(1);
+  });
+
+  it('unsubscribes a subscription that resolves after its lease is gone', async () => {
+    const fake = fakeTodoHass({ lists: { [CHORES]: '1' } });
+    let resolve!: (unsubscribe: () => void) => void;
+    const unsubscribe = vi.fn();
+    fake.connection.subscribeMessage = vi.fn(
+      () => new Promise<() => void>((done) => (resolve = done)),
+    );
+    const card = createTodoStore(Logger).consume(() => {});
+    card.update(fake.hass, [CHORES]);
+    card.release();
+    await vi.advanceTimersByTimeAsync(LINGER);
+    resolve(unsubscribe);
+    await settle();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds an unsubscribe made after a reconnect, or offline, until the next push', async () => {
+    const { fake, card } = setup({ [CHORES]: '1', [SHOPPING]: '0' });
+    await settle();
+    fake.emit('disconnected');
+    card.update(fake.hass, [CHORES]);
+    await vi.advanceTimersByTimeAsync(LINGER);
+    fake.emit('ready');
+    card.update(fake.hass, []);
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect(fake.live(CHORES)).toHaveLength(1);
+    expect(fake.live(SHOPPING)).toHaveLength(1);
+    fake.push(CHORES, []);
+    fake.push(SHOPPING, []);
+    await settle();
+    expect(fake.live(CHORES)).toHaveLength(0);
+    expect(fake.live(SHOPPING)).toHaveLength(0);
+  });
+
+  it('ignores a superseded subscription, and subscribes every list afresh on Refresh', async () => {
+    const { fake, card } = setup();
+    await settle();
+    const first = fake.live(CHORES)[0];
+    fake.push(CHORES, [pushed('a', 'One')]);
+    const lease = card.list(CHORES)?.lease;
+    card.refresh();
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'loading', fresh: false });
+    expect(card.list(CHORES)?.lease).toBeGreaterThan(lease!);
+    first.deliver({ items: [pushed('z', 'Old')] });
+    expect(card.list(CHORES)?.items.map((item) => item.uid)).toEqual(['a']);
+    fake.push(CHORES, [pushed('b', 'Two')]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', seq: 2 });
+  });
+
+  it('moves every lease to a replaced connection', async () => {
+    const { fake, card } = setup();
+    await settle();
+    const next = fakeTodoHass({ lists: { [CHORES]: '1' } });
+    card.update(next.hass, [CHORES]);
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect(fake.live(CHORES)).toHaveLength(0);
+    expect(next.live(CHORES)).toHaveLength(1);
+    expect(card.ops).toBeDefined();
+  });
+});
+
+describe('availability and freshness', () => {
+  it('is loading until the subscription delivers, and a fresh [] is ready and empty', async () => {
+    const { fake, card } = setup();
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'loading', items: [] });
+    fake.push(CHORES, []);
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', items: [], fresh: true });
+  });
+
+  it('reads unavailable and unknown states as unavailable, keeping the subscription', async () => {
+    const { fake, card } = setup();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'One')]);
+    for (const state of ['unavailable', 'unknown']) {
+      card.update(fake.withState(CHORES, listState(CHORES, state)), [CHORES]);
+      expect(card.list(CHORES)?.status).toBe('unavailable');
+    }
+    expect(fake.of(CHORES)).toHaveLength(1);
+  });
+
+  it('reads a list with no state as not found, and subscribes once its state appears', async () => {
+    const { fake, card } = setup({});
+    card.update(fake.hass, [CHORES]);
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('notFound');
+    expect(fake.of(CHORES)).toHaveLength(0);
+    card.update(fake.withState(CHORES, listState(CHORES, '0')), [CHORES]);
+    await settle();
+    expect(fake.of(CHORES)).toHaveLength(1);
+  });
+});
+
+describe('failures', () => {
+  it.each([
+    ['unknown_command', '2023.11.3', 'needsVersion'],
+    ['unknown_command', '2026.11.0', 'notSetUp'],
+    ['invalid_entity_id', '2026.11.0', 'notFound'],
+    ['not_found', '2026.11.0', 'notFound'],
+    ['home_assistant_error', '2026.11.0', 'failed'],
+  ])('reads %s on %s as %s', async (code, version, status) => {
+    const { card } = setup({ [CHORES]: '1' }, { refuse: { [CHORES]: code }, version });
+    await settle();
+    expect(card.list(CHORES)?.status).toBe(status);
+  });
+
+  it('retries a failed list on its next state change, and every failure on ready', async () => {
+    const { fake, card } = setup({ [CHORES]: '1' }, { refuse: { [CHORES]: 'oops' } });
+    await settle();
+    delete fake.refuse[CHORES];
+    card.update(fake.withState(CHORES, listState(CHORES, '2')), [CHORES]);
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('loading');
+
+    fake.refuse[CHORES] = 'unknown_command';
+    card.refresh();
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('notSetUp');
+    delete fake.refuse[CHORES];
+    fake.emit('disconnected');
+    fake.emit('ready');
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('loading');
+  });
+});
+
+describe('reconnecting', () => {
+  it('subscribes afresh a list silent 30 s after ready, and leaves one that pushed', async () => {
+    const { fake, card } = setup({ [CHORES]: '1', [SHOPPING]: '0' });
+    await settle();
+    fake.emit('disconnected');
+    fake.emit('ready');
+    await vi.advanceTimersByTimeAsync(RECONNECT_TIMEOUT - 1);
+    fake.push(SHOPPING, []);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fake.of(CHORES)).toHaveLength(2);
+    expect(fake.of(SHOPPING)).toHaveLength(1);
+    expect(card.list(CHORES)?.status).toBe('loading');
+  });
+});
+
+describe('a silent reload', () => {
+  /** A `hass` whose list state moved `last_changed`, as an integration reload does. */
+  const moved = (fake: ReturnType<typeof fakeTodoHass>, at: string) =>
+    fake.withState(CHORES, listState(CHORES, '1', { last_changed: at }));
+
+  it('resubscribes once when last_changed moves with no push within 1.5 s', async () => {
+    const { fake, card } = setup();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'One')]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    card.update(moved(fake, '2026-11-20T10:00:05+00:00'), [CHORES]);
+    await vi.advanceTimersByTimeAsync(10);
+    card.update(fake.withState(CHORES, listState(CHORES, 'unavailable')), [CHORES]);
+    card.update(moved(fake, '2026-11-20T10:00:06+00:00'), [CHORES]);
+    await vi.advanceTimersByTimeAsync(RELOAD_WINDOW);
+    expect(fake.of(CHORES)).toHaveLength(2);
+  });
+
+  it('does not when a push arrives within the window, before or after', async () => {
+    const { fake, card } = setup();
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_000);
+    fake.push(CHORES, [pushed('a', 'One')]);
+    await vi.advanceTimersByTimeAsync(RELOAD_WINDOW - 100);
+    card.update(moved(fake, '2026-11-20T10:00:05+00:00'), [CHORES]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    card.update(moved(fake, '2026-11-20T10:00:10+00:00'), [CHORES]);
+    await vi.advanceTimersByTimeAsync(RELOAD_WINDOW - 1);
+    fake.push(CHORES, [pushed('a', 'One', { status: 'completed' })]);
+    await vi.advanceTimersByTimeAsync(RELOAD_WINDOW);
+    expect(fake.of(CHORES)).toHaveLength(1);
+  });
+});
+
+describe('the fallback read', () => {
+  it('reads an available list once when no snapshot arrives within 8 s', async () => {
+    const { fake, card } = setup();
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    expect(fake.reads).toHaveLength(1);
+    fake.reads[0].resolve({ items: [{ uid: 'a', summary: 'One' }] });
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', seq: 1 });
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    expect(fake.reads).toHaveLength(1);
+  });
+
+  it('never overwrites a snapshot that arrived after it was asked for', async () => {
+    const { fake, card } = setup();
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.push(CHORES, [pushed('b', 'Pushed')]);
+    fake.reads[0].resolve({ items: [{ uid: 'a', summary: 'Read' }] });
+    await settle();
+    expect(card.list(CHORES)?.items.map((item) => item.summary)).toEqual(['Pushed']);
+  });
+
+  it('drops the answer to a read asked before the connection came back', async () => {
+    const { fake, card } = setup();
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.emit('disconnected');
+    fake.emit('ready');
+    fake.reads[0].resolve({ items: [{ uid: 'a', summary: 'Read' }] });
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'loading', seq: 0 });
+  });
+
+  it('does not read a list that delivered, or one that is unavailable', async () => {
+    const { fake, card } = setup({ [CHORES]: '1', [SHOPPING]: 'unavailable' });
+    await settle();
+    fake.push(CHORES, []);
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    expect(fake.reads).toHaveLength(0);
+    expect(card.list(SHOPPING)?.status).toBe('unavailable');
+  });
+});
+
+describe('readFresh', () => {
+  it('reads a list once, apart from the subscription', async () => {
+    const { fake, card } = setup();
+    await settle();
+    const fresh = card.readFresh(CHORES);
+    expect(fake.reads.map((read) => read.listId)).toEqual([CHORES]);
+    fake.reads[0].resolve({ items: [{ uid: 'a', summary: 'One', due: '2026-11-26' }] });
+    expect((await fresh).map((item) => [item.uid, item.due])).toEqual([
+      ['a', { kind: 'date', y: 2026, m: 11, d: 26 }],
+    ]);
+    expect(card.list(CHORES)?.status).toBe('loading');
+  });
+});
