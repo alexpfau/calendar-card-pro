@@ -238,5 +238,7 @@ describe('the unit and count Intl is given', () => {
     // The denominator, so a sweep that checked nothing cannot pass.
     expect(checked).toBeGreaterThan(9 * 5_000);
     expect(mismatches.slice(0, 5)).toEqual([]);
-  });
+    // A measured sweep of more than 45,000 offsets, not a leak: about 1 s alone, but over the
+    // default 5 s on a loaded CI runner.
+  }, 30_000);
 });
