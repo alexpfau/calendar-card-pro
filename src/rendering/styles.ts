@@ -4861,13 +4861,15 @@ export const cardStyles = css`
        white is what the ground was anyway, so the look does not change; outline's raw accent
        gains the most, a yellow circle reading 2.0:1 with a white icon and 10.7:1 with a black
        one. Filled keeps its own fill, which is opaque and which its circle, set by this very
-       step, already contrasts with. Below this gate the reconstructed ground stands. */
+       step, already contrasts with. Below this gate the reconstructed ground stands.
+       The alpha is written out because a relative color keeps its origin's: a title color of
+       rgba(0, 0, 0, 0.57) made the white a 57% white, gray over the copy under it. */
     .allday-title-pill {
-      --badge-cut: oklch(from var(--badge-ink) clamp(0, calc((l - 0.55) * -1000), 1) 0 h);
+      --badge-cut: oklch(from var(--badge-ink) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
     }
 
     .allday-title-pill.allday-pill-outline {
-      --badge-cut: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h);
+      --badge-cut: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
     }
 
     .allday-title-pill.allday-pill-filled {

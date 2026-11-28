@@ -1012,7 +1012,7 @@ describe('allday_badge', () => {
         'var(--badge-cut)',
       ]);
       const step = (origin: string) =>
-        `oklch(from var(${origin}) clamp(0, calc((l - 0.55) * -1000), 1) 0 h)`;
+        `oklch(from var(${origin}) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1)`;
       expect(value('.allday-title-pill', '--badge-cut')).toBe(step('--badge-ink'));
       expect(value('.allday-title-pill.allday-pill-outline', '--badge-cut')).toBe(
         step('--badge-solid'),
