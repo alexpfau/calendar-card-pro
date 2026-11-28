@@ -68,6 +68,13 @@ export const LEAVE_SHRINK = 'cubic-bezier(0.37, 0, 0.63, 1)';
 /** The height a panel is placed for before it has been drawn and can be measured. */
 const UNMEASURED_HEIGHT = 420;
 
+/**
+ * How long after opening a panel still takes a mouse event or click with no press of its own
+ * before it for the one a touch derives (`_ghostGuard`). Browsers send those at once, or after
+ * the 300 ms a page that can zoom waits for a second tap.
+ */
+export const GHOST_MS = 700;
+
 //-----------------------------------------------------------------------------
 // PLACING
 //-----------------------------------------------------------------------------
@@ -871,6 +878,12 @@ export abstract class PopoverShell extends LitElement {
   protected _openedAt = 0;
   /** Whether the press under way began on the backdrop. */
   protected _backdropDown = false;
+  /**
+   * Whether the press that opened the panel may still send it the mouse events and click a
+   * browser derives from a finger or a pen, which arrive where it lifted, on the panel now. Set
+   * by a panel as it opens; no press of the panel's own has begun yet. See `_ghostGuard`.
+   */
+  protected _ghostPossible = false;
   /** Who to tell once the panel has closed (`closed`), taken when it opens. */
   protected _onClosed?: () => undefined;
   /** What had focus as the modal opened, which closing it gives focus back to. */
@@ -928,7 +941,15 @@ export abstract class PopoverShell extends LitElement {
   constructor() {
     super();
     // On the host, in the capture phase, so they are heard before the panel acts on the input.
-    this.addEventListener('pointerdown', () => (this._pressedLast = true), true);
+    // A press of the panel's own: what follows it is its own too.
+    this.addEventListener(
+      'pointerdown',
+      () => {
+        this._pressedLast = true;
+        this._ghostPossible = false;
+      },
+      true,
+    );
     this.addEventListener('keydown', () => (this._pressedLast = false), true);
   }
 
@@ -1412,6 +1433,28 @@ export abstract class PopoverShell extends LitElement {
     this._backdropDown = false;
     return Date.now() - this._openedAt >= 300;
   }
+
+  /**
+   * Swallows the mouse events and the click a browser derives from the finger or pen that opened
+   * the panel. They arrive after it has opened, where the finger lifted, which is on the panel
+   * now, so they would act on whatever is there: start editing a field of the event popover, or
+   * open the event under the finger in the overlay's card. Only before any press of the panel's
+   * own, which begins with a pointer-down they never have, and only for a moment after it opened.
+   * Bound on the dialog in the capture phase, before anything inside it.
+   */
+  protected readonly _ghostGuard = {
+    handleEvent: (ev: MouseEvent): void => {
+      if (!this._ghostPossible) return;
+      if (Date.now() - this._openedAt > GHOST_MS) {
+        this._ghostPossible = false;
+        return;
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.type === 'click') this._ghostPossible = false;
+    },
+    capture: true,
+  };
 
   /**
    * Keeps the keys typed in the panel in it. Home Assistant answers a bare letter typed anywhere

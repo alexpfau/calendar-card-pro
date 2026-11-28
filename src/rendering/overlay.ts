@@ -75,6 +75,11 @@ export interface OverlayParams {
    * a key starts it on Close, ringed, so the keyboard sees where it is.
    */
   pointer?: boolean;
+  /**
+   * Whether a finger or a pen opened it, whose lifting a browser follows with mouse events and a
+   * click aimed where it lifted, on the overlay's card now (`Shell.PopoverShell._ghostGuard`).
+   */
+  touched?: boolean;
   /** Called once the overlay has closed, however it closed. Returns nothing. */
   closed?: () => undefined;
 }
@@ -160,6 +165,7 @@ export class CardOverlay extends Shell.PopoverShell {
     this._params = params;
     this._card = card;
     this._onClosed = params.closed;
+    this._ghostPossible = params.touched === true;
     this._entering = true;
     this._wantOpen = true;
     this.requestUpdate();
@@ -318,6 +324,8 @@ export class CardOverlay extends Shell.PopoverShell {
         @cancel=${this._onCancel}
         @pointerdown=${this._onPointerDown}
         @click=${this._onClick}
+        @mousedown=${this._ghostGuard}
+        @mouseup=${this._ghostGuard}
         @keydown=${this._onKeyDown}
       >
         <div class="frame" tabindex="-1" ?inert=${this._closing}>${this._card ?? nothing}</div>
@@ -340,9 +348,18 @@ export class CardOverlay extends Shell.PopoverShell {
     this._backdropDown = ev.target === this._dialog;
   };
 
-  /** A press that starts and ends on the backdrop closes it. */
-  private readonly _onClick = (ev: MouseEvent): void => {
-    if (this._isBackdropPress(ev)) this._close();
+  /**
+   * A click: the derived one of the press that opened it, swallowed (`_ghostGuard`), or one that
+   * starts and ends on the backdrop, which closes it. In the capture phase, so the guard runs
+   * before the card's own click.
+   */
+  private readonly _onClick = {
+    handleEvent: (ev: MouseEvent): void => {
+      this._ghostGuard.handleEvent(ev);
+      if (ev.defaultPrevented) return;
+      if (this._isBackdropPress(ev)) this._close();
+    },
+    capture: true,
   };
 
   /**
