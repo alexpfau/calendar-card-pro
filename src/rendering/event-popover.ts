@@ -168,6 +168,8 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   protected _clear(): void {
+    // A to-do's session ends with the popover, once (`disconnectedCallback`).
+    this._params?.todo?.dispose();
     this._params = undefined;
     this._draft = undefined;
     this._original = undefined;
@@ -188,6 +190,8 @@ export class EventPopover extends Shell.PopoverShell {
   public showDialog(params: Model.PopoverParams): void {
     // Opened again while still playing its way out: gone at once, so it opens afresh.
     if (this._closing) this._closeNow();
+    // A session it held already ends here, as closing would end it.
+    if (this._params?.todo && this._params.todo !== params.todo) this._params.todo.dispose();
     // A to-do's session draws and keeps everything itself; the popover places and closes it.
     if (params.todo) {
       this._params = params;

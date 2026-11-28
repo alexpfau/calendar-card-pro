@@ -196,5 +196,18 @@ export function adoptTodoSeams(root: ShadowRoot): void {
   }
   const style = document.createElement('style');
   style.textContent = todoSeamStyles.cssText;
+  style.dataset.todoSeams = '';
   root.appendChild(style);
+}
+
+/**
+ * Takes the seams' stylesheet off a root again, for a card whose configuration lost its lists.
+ *
+ * @param root - The card's shadow root
+ */
+export function releaseTodoSeams(root: ShadowRoot): void {
+  if (!adopted.delete(root)) return;
+  const sheet = todoSeamStyles.styleSheet;
+  if (sheet) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => each !== sheet);
+  root.querySelector('style[data-todo-seams]')?.remove();
 }

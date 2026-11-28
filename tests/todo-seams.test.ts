@@ -169,6 +169,26 @@ describe('the switcher entries', () => {
     );
   });
 
+  it('offer nothing on a to-do-only card, whose body is the To-dos view alone', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const raw = {
+      entities: [],
+      todo_lists: [CHORES],
+      view: 'list',
+      toolbar: { show: true, view_switcher_layouts: ['list', 'column'] },
+    };
+    const merged = raw as unknown as Types.Config;
+    const setup = TodoConfig.resolveTodoSetup(raw, merged);
+    expect(setup.kind).toBe('todo-only');
+    expect(Config.switcherEntries(merged, setup)).toEqual([]);
+    const card = await mount(raw);
+    expect($(card, '.view-switcher')).toBeNull();
+    (card as unknown as { _chooseView(view: string): void })._chooseView('column');
+    await settle([card]);
+    expect(card.requestedView).toBe('list');
+    expect(stored()).toEqual([]);
+  });
+
   it('offer no To-dos while the view is not on', () => {
     const raw = { entities: [ANNA], todo_lists: [CHORES], view: 'list', toolbar: { show: true } };
     const merged = raw as unknown as Types.Config;
@@ -249,16 +269,20 @@ describe('the fold planner with ◧', () => {
     (start) => {
       for (const views of [0, 2, 5]) {
         const actionRow = row(start, views);
-        let plan = Fold.planRow(actionRow, 200);
+        // From the widest plan, as the guard starts on a row the arithmetic thought fits.
+        let plan = Fold.planRow(actionRow, 2000);
         const seen = [JSON.stringify(plan)];
-        for (let request = Fold.nextPlan(actionRow, plan); request;) {
-          plan = Fold.planRow(actionRow, 200, request);
+        let steps = 0;
+        for (let request = Fold.nextPlan(actionRow, plan); request; steps += 1) {
+          plan = Fold.planRow(actionRow, 2000, request);
           const key = JSON.stringify(plan);
           expect(seen).not.toContain(key);
           seen.push(key);
           expect(seen.length).toBeLessThanOrEqual(start.length + 2);
           request = Fold.nextPlan(actionRow, plan);
         }
+        if (views > 0) expect(steps).toBeGreaterThan(0);
+        expect(plan.collapsed || views === 0).toBe(true);
         expect(plan.visible.length).toBeGreaterThanOrEqual(Fold.pinnedCount(actionRow));
       }
     },
@@ -393,6 +417,24 @@ describe('a card with lists', () => {
     const withSwitcher = await mount({ todo_lists: [CHORES], toolbar: { show: true } });
     expect($(withSwitcher, '.todo-capsule')).toBeNull();
   });
+
+  it('keeps the action row for a capsule alone, and Reset beside it is not alone', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const toolbar = {
+      show: true,
+      legend: false,
+      view_switcher: false,
+      reset: false,
+      refresh: false,
+      search: false,
+      overlay: false,
+      add_event: false,
+    };
+    const card = await mount({ todo_lists: [CHORES], toolbar });
+    expect($(card, '.toolbar-actions > .todo-capsule')).not.toBeNull();
+    const reset = await mount({ todo_lists: [CHORES], toolbar: { ...toolbar, reset: true } });
+    expect($(reset, '.reset-button')?.classList.contains('alone')).toBe(false);
+  });
 });
 
 describe('◧ and the sidebar', () => {
@@ -430,6 +472,147 @@ describe('◧ and the sidebar', () => {
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
   });
 
+  it('opens on a Month of exactly 1,000 px, the policy’s own line, at the first decision', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount({ ...LIST_CARD, view: 'month' }, 1000);
+    expect($(card, '.todos-button')!.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('fits the layout to the calendar column beside the sidebar, and the card again without it', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
+    const measured = () => (card as unknown as { _measuredWidthPx: number })._measuredWidthPx;
+    expect(measured()).toBe(TodoConfig.calendarWidth(1200));
+    $(card, '.todos-button')!.click();
+    await settle([card]);
+    expect(measured()).toBe(1200);
+    $(card, '.todos-button')!.click();
+    await settle([card]);
+    expect(measured()).toBe(TodoConfig.calendarWidth(1200));
+  });
+
+  it('plans the toolbar for the calendar column it sits in beside the sidebar', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
+    const toolbar = () => (card as unknown as { _toolbarWidthPx: number })._toolbarWidthPx;
+    expect(toolbar()).toBe(TodoConfig.calendarWidth(1200));
+    deliverWidth(card, 1300);
+    expect(toolbar()).toBe(TodoConfig.calendarWidth(1300));
+  });
+
+  it('decides the dock again for a layout the viewer switches to', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        view: 'list',
+        days_to_show: 7,
+        toolbar: { show: true, view_switcher_layouts: ['column'] },
+      },
+      800,
+    );
+    expect($(card, '.todo-dock')).not.toBeNull();
+    $(card, '[data-view="column"]')!.click();
+    await settle([card]);
+    // A week's columns lose days in the 552 px column, so the sidebar leaves the card to them.
+    expect($$(card, '.todos-button, .todo-dock')).toEqual([]);
+    expect((card as unknown as { _measuredWidthPx: number })._measuredWidthPx).toBe(800);
+    $(card, '[data-view="list"]')!.click();
+    await settle([card]);
+    expect($(card, '.todo-dock')).not.toBeNull();
+  });
+
+  it('draws nothing of the lists once the configuration drops them', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount({
+      ...LIST_CARD,
+      view: 'list',
+      toolbar: { show: true, legend: 'menu' },
+    });
+    const runtime = { attachStyles: vi.fn(), detachStyles: vi.fn(), strings: () => ({}) };
+    Object.assign(card, { _todos: runtime });
+    expect($(card, '.todos-button')).not.toBeNull();
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      view: 'list',
+      toolbar: { show: true, legend: 'menu' },
+    });
+    await settle([card]);
+    expect($$(card, '.todos-button, .todo-dock, .todo-sidebar')).toEqual([]);
+    expect(card.shadowRoot!.adoptedStyleSheets).not.toContain(todoSeamStyles.styleSheet);
+    expect(runtime.detachStyles).toHaveBeenCalledWith(card.shadowRoot);
+    expect((card as unknown as { _measuredWidthPx: number })._measuredWidthPx).toBe(1200);
+    card.remove();
+    document.body.appendChild(card);
+    await settle([card]);
+    expect(runtime.attachStyles).not.toHaveBeenCalled();
+    $<HTMLInputElement>(card, `.legend-menu-row[data-calendar="${ANNA}"] input`)!.click();
+    await settle([card]);
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('starts afresh on Reset, as on a first visit, inside the hysteresis too', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount(
+      { ...LIST_CARD, view: 'month', toolbar: { show: true, reset: true } },
+      1002,
+    );
+    const open = () => $(card, '.todos-button')!.getAttribute('aria-expanded');
+    expect(open()).toBe('true');
+    $(card, '.todos-button')!.click();
+    await settle([card]);
+    expect(open()).toBe('false');
+    $(card, '.reset-button')!.click();
+    await settle([card]);
+    expect(open()).toBe('true');
+  });
+
+  it('lights Reset for the viewer’s choice alone, never for the hysteresis', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount(
+      { ...LIST_CARD, view: 'month', toolbar: { show: true, reset: true } },
+      999,
+    );
+    deliverWidth(card, 1002);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    card.requestUpdate();
+    await settle([card]);
+    expect((card as unknown as { _cardWidthPx: number })._cardWidthPx).toBe(1002);
+    expect($(card, '.todos-button')!.getAttribute('aria-expanded')).toBe('false');
+    expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(true);
+  });
+
+  it('keeps its place, undrawn, while the To-dos view shows', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    expect($(card, '.todos-button')).toBeNull();
+    expect($(card, '.toolbar-start > :first-child')?.classList.contains('todos-slot')).toBe(true);
+    expect($(card, '.todo-sidebar')).toBeNull();
+    expect((card as unknown as { _measuredWidthPx: number })._measuredWidthPx).toBe(1200);
+  });
+
+  it('shows the configured body while the card is edited, whatever the device chose', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const first = await mount({ ...LIST_CARD, view: 'list' });
+    $(first, '[data-view="todos"]')!.click();
+    await settle([first]);
+    const edited = await mount({ ...LIST_CARD, view: 'list' });
+    expect($(edited, '.todo-view')).not.toBeNull();
+    Object.assign(edited, { editMode: true });
+    await settle([edited]);
+    expect($(edited, '.todo-view')).toBeNull();
+    expect($(edited, '[data-view="list"]')?.getAttribute('aria-pressed')).toBe('true');
+    const starts = await mount({ ...LIST_CARD, view: 'todos' });
+    Object.assign(starts, { editMode: true });
+    await settle([starts]);
+    expect($(starts, '.todo-view')).not.toBeNull();
+  });
+
   it('starts as the policy says without a toolbar, and stores nothing', async () => {
     TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ todo_lists: [CHORES], view: 'list' }, 1200);
@@ -437,6 +620,102 @@ describe('◧ and the sidebar', () => {
     expect($(card, '.todos-button')).toBeNull();
     const closed = await mount({ todo_lists: [CHORES], todos: { sidebar: 'closed' } }, 1200);
     expect($(closed, '.todo-sidebar')).toBeNull();
+  });
+});
+
+describe('the measured guards with lists', () => {
+  /** Boxes by class, as a layout engine would give them; zero for everything else. */
+  function boxes(widths: Record<string, [left: number, width: number]>) {
+    return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const hit = Object.keys(widths).find((selector) => this.matches(selector));
+      const [left, width] = hit ? widths[hit] : [0, 0];
+      return { left, right: left + width, width, top: 0, bottom: 20, height: 20 } as DOMRect;
+    });
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('end the toolbar row’s folds with ◧ in it, where the row never fits', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount({
+      ...LIST_CARD,
+      view: 'list',
+      toolbar: { show: true, add_event: true, buttons: [{ icon: 'mdi:a' }, { icon: 'mdi:b' }] },
+    });
+    boxes({ '.toolbar-actions': [0, 100], '.toolbar-button, .view-switcher': [150, 40] });
+    card.requestUpdate();
+    for (
+      let pass = 0;
+      pass < 12 && (card as unknown as { isUpdatePending: boolean }).isUpdatePending;
+      pass += 1
+    ) {
+      await card.updateComplete;
+    }
+    await settle([card]);
+    expect((card as unknown as { isUpdatePending: boolean }).isUpdatePending).toBe(false);
+    expect(
+      (card as unknown as { _startFoldGuard: { request: Fold.FoldRequest } | null })._startFoldGuard
+        ?.request,
+    ).toEqual({ atLeast: expect.any(Number), collapse: true });
+    expect($(card, '.toolbar-start > :first-child')?.classList.contains('todos-button')).toBe(true);
+  });
+
+  it('judge the legend’s chips again once the sidebar leaves the heading row wider', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1000);
+    const sidebarOpen = () => card.shadowRoot!.querySelector('.todo-sidebar') !== null;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const width = this.matches('calendar-card-pro-dev')
+        ? 1000
+        : this.matches('.legend-chips')
+          ? 700
+          : this.matches('.toolbar-month-probe')
+            ? 200
+            : this.matches('.toolbar-heading')
+              ? sidebarOpen()
+                ? 600
+                : 1000
+              : 0;
+      return { left: 0, right: width, width, top: 0, bottom: 20, height: 20 } as DOMRect;
+    });
+    (card as unknown as { _syncLegendFit(): void })._syncLegendFit();
+    await settle([card]);
+    expect($(card, '.legend-chips')).toBeNull();
+    $(card, '.todos-button')!.click();
+    await settle([card]);
+    expect(sidebarOpen()).toBe(false);
+    expect($(card, '.legend-chips')).not.toBeNull();
+  });
+
+  it('fold the legend’s chips with the lists in them, once', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1000);
+    expect($(card, '.legend-chips')).not.toBeNull();
+    boxes({
+      'calendar-card-pro-dev': [0, 1000],
+      '.legend-chips': [0, 900],
+      '.toolbar-month-probe': [0, 200],
+      '.toolbar-heading, .toolbar-heading-row': [0, 1000],
+    });
+    const sync = (card as unknown as { _syncLegendFit(mayUnfold?: boolean): void })._syncLegendFit;
+    const syncs = vi.spyOn(card as unknown as { _syncLegendFit(): void }, '_syncLegendFit');
+    sync.call(card);
+    for (
+      let pass = 0;
+      pass < 12 && (card as unknown as { isUpdatePending: boolean }).isUpdatePending;
+      pass += 1
+    ) {
+      await card.updateComplete;
+    }
+    expect((card as unknown as { isUpdatePending: boolean }).isUpdatePending).toBe(false);
+    expect($(card, '.legend-chips')).toBeNull();
+    expect($(card, '.legend-button')).not.toBeNull();
+    expect(syncs.mock.calls.length).toBeLessThan(4);
   });
 });
 
@@ -474,6 +753,64 @@ describe('the overlay', () => {
     await settle([inner]);
     expect($(inner, '.todo-view')).not.toBeNull();
     expect(stored()).toHaveLength(1);
+  });
+
+  it('offers To-dos as an authored overlay switcher says, else where the opener does', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const open = async (overlay?: unknown) => {
+      document.body.replaceChildren();
+      const card = await mount({ ...LIST_CARD, view: 'month', ...(overlay ? { overlay } : {}) });
+      $(card, '[data-view="todos"]')!.click();
+      await settle([card]);
+      let detail: { dialogParams?: { todos?: TodoConfig.OverlayTodos } } = {};
+      card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
+      (card as unknown as { _openOverlay(): void })._openOverlay();
+      return { card, todos: detail.dialogParams!.todos! };
+    };
+    const inherited = await open();
+    expect([inherited.todos.setup.reachable, inherited.todos.setup.startsOnTodos]).toEqual([
+      true,
+      false,
+    ]);
+    const without = await open({ toolbar: { view_switcher_layouts: ['list', 'month'] } });
+    expect(without.todos.setup.reachable).toBe(false);
+    expect(without.todos.surface).toBe('todos');
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, hidden: [], todos: without.todos };
+    inner.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], view: 'month' });
+    inner.hass = hass();
+    document.body.appendChild(inner);
+    await settle([inner]);
+    expect($(inner, '.todo-view')).toBeNull();
+    const withTodos = await open({ toolbar: { view_switcher_layouts: ['month', 'todos'] } });
+    expect(withTodos.todos.setup.reachable).toBe(true);
+    // A card that starts on To-dos opens the overlay on the body it shows, never on its `view`.
+    document.body.replaceChildren();
+    const starts = await mount({ ...LIST_CARD, view: 'todos' });
+    let detail: { dialogParams?: { todos?: TodoConfig.OverlayTodos } } = {};
+    starts.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
+    (starts as unknown as { _openOverlay(): void })._openOverlay();
+    expect(detail.dialogParams!.todos!.setup.startsOnTodos).toBe(false);
+  });
+
+  it('lends the overlay the opener’s card id, so its check-offs are the opener’s', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ ...LIST_CARD, view: 'month' });
+    const id = (element: Card) =>
+      (element as unknown as { _todoHost: { cardId: string } })._todoHost.cardId;
+    let detail: { dialogParams?: { todos?: TodoConfig.OverlayTodos } } = {};
+    card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    expect(detail.dialogParams!.todos!.openerCardId).toBe(id(card));
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, hidden: [], todos: detail.dialogParams!.todos };
+    inner.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], view: 'month' });
+    expect(id(inner)).toBe(id(card));
+    expect(id(await mount({ ...LIST_CARD }))).not.toBe(id(card));
   });
 
   it('gets no to-do state from a card without lists', async () => {
@@ -613,6 +950,46 @@ describe('the filter with lists', () => {
     expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
   });
 
+  it('keeps a hidden list storage would not take, as it keeps such a calendar', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const [card, other] = [await mount(MENU), await mount(MENU)];
+    // A device that takes the calendars' key and refuses the to-do one, as a full one can.
+    const real = localStorage;
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === TODO_CHOICE_STORAGE_KEY) throw new DOMException('full', 'QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+    });
+    await toggle(card, CHORES);
+    await toggle(card, ANNA);
+    vi.stubGlobal('localStorage', real);
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    // Taken off the page and put back, it reads storage again.
+    card.remove();
+    document.body.appendChild(card);
+    await settle([card]);
+    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
+    // Another card of the configuration heard the change, and keeps it too.
+    other.remove();
+    document.body.appendChild(other);
+    await settle([other]);
+    expect([checked(other, ANNA), checked(other, CHORES)]).toEqual([false, false]);
+  });
+
+  it('shows every list again once another tab clears storage', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount(MENU);
+    await toggle(card, CHORES);
+    await toggle(card, ANNA);
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }));
+    await settle([card]);
+    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
+  });
+
   it('shows and hides the lists with Show all and Hide all', async () => {
     TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount(MENU);
@@ -690,9 +1067,9 @@ describe('the renderers’ and the popover’s seams', () => {
   });
 
   /** A card in a layout, with a runtime that puts one to-do on every day. */
-  async function projected(view: string, width: number, surface = true) {
+  async function projected(view: string, width: number, surface = true, extra = {}) {
     if (surface) TodoConfig.TODO_SURFACES.add('calendar');
-    const card = await mount({ todo_lists: [CHORES], view, days_to_show: 3 }, width);
+    const card = await mount({ todo_lists: [CHORES], view, days_to_show: 3, ...extra }, width);
     const runtime = {
       composeTodoDays: (days: Types.EventsByDay[]) =>
         days.map((day) => ({ ...day, todos: [`todo-${day.timestamp}`] })),
@@ -708,6 +1085,41 @@ describe('the renderers’ and the popover’s seams', () => {
     await settle([card]);
     return card;
   }
+
+  it('draws a lane day through the list leaf', async () => {
+    TodoConfig.TODO_SURFACES.add('calendar');
+    const card = await projected('list', 1200, true, {
+      entities: [ANNA, 'calendar.ben'],
+      lanes: true,
+    });
+    expect($(card, '.list-lane-matrix, .lane-head, [class*="lane"]')).not.toBeNull();
+    expect($$(card, '.todo-day[data-layout="list"]').length).toBeGreaterThan(0);
+  });
+
+  it('draw a Day List with to-dos and no events through the leaf, with no “No events”', () => {
+    setTodoLeaves(leaves);
+    const config = Config.DEFAULT_CONFIG as unknown as Types.Config;
+    const list = (todos?: unknown) =>
+      MonthRender.renderMonthDayList(
+        new Date(2026, 10, 20),
+        [],
+        config,
+        'en',
+        null,
+        false,
+        undefined,
+        undefined,
+        3,
+        undefined,
+        undefined,
+        todos,
+      );
+    const text = (result: unknown): string =>
+      JSON.stringify(result, (_, value) => (typeof value === 'function' ? undefined : value));
+    expect(text(list(['t']))).toContain('day-rows');
+    expect(text(list(['t']))).not.toContain('month-day-list-empty');
+    expect(text(list())).toContain('month-day-list-empty');
+  });
 
   it.each([
     ['list', 1200, 'list'],
@@ -837,5 +1249,25 @@ describe('the renderers’ and the popover’s seams', () => {
     );
     popover.remove();
     expect(session.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('end a to-do’s session once on close, and the one a new session replaces', async () => {
+    const session = () => ({
+      render: vi.fn(() => html`<p>Water the plants</p>`),
+      dispose: vi.fn(),
+    });
+    const [first, second] = [session(), session()];
+    const popover = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+      showDialog(params: unknown): void;
+      _closeNow(): void;
+    };
+    popover.showDialog({ mode: 'event', calendarId: ANNA, todo: first });
+    document.body.appendChild(popover);
+    await settle([popover as never]);
+    popover.showDialog({ mode: 'event', calendarId: ANNA, todo: second });
+    expect([first.dispose.mock.calls.length, second.dispose.mock.calls.length]).toEqual([1, 0]);
+    popover._closeNow();
+    popover.remove();
+    expect([first.dispose.mock.calls.length, second.dispose.mock.calls.length]).toEqual([1, 1]);
   });
 });

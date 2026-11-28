@@ -1879,10 +1879,11 @@ export function renderMonthDayList(
     scroll && scroll.below > 0 && events.length > 0
       ? renderListBelow(Math.min(scroll.below, events.length), language, hass, scroll.page)
       : nothing;
+  // A day with to-dos goes through their seam even with no events, which then says nothing.
   const rows =
-    events.length > 0
+    events.length > 0 || todos
       ? html`${
-          listed > 0
+          listed > 0 || todos
             ? renderMonthDayRows(
                 events.slice(0, listed),
                 config,

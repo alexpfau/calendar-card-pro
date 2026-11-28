@@ -85,6 +85,8 @@ export interface TodoRuntime {
    * them; where constructable style sheets are missing, as on iOS 15, as a `<style>` element.
    */
   attachStyles(root: ShadowRoot | Document): void;
+  /** Takes the to-do stylesheet off a root again, for a card that no longer has lists. */
+  detachStyles(root: ShadowRoot | Document): void;
   /** The to-do strings in a card language, English where it has none. */
   strings(language: string): TodoStrings;
   /** The page's one store: every card's lists, their snapshots and the write coordinator. */

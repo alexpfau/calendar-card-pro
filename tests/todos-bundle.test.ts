@@ -131,6 +131,25 @@ describe('the module', () => {
     expect(root.adoptedStyleSheets).toEqual([own, runtime.styles.styleSheet]);
   });
 
+  it('takes its stylesheet off a root again, and only its own', () => {
+    const runtime = TodoModule.install(kit());
+    const root = document.createElement('div').attachShadow({ mode: 'open' });
+    const own = new CSSStyleSheet();
+    root.adoptedStyleSheets = [own];
+    runtime.attachStyles(root);
+    runtime.detachStyles(root);
+    runtime.detachStyles(root);
+    expect(root.adoptedStyleSheets).toEqual([own]);
+    runtime.attachStyles(root);
+    expect(root.adoptedStyleSheets).toEqual([own, runtime.styles.styleSheet]);
+    const styleSheet = vi.spyOn(runtime.styles, 'styleSheet', 'get').mockReturnValue(undefined);
+    const bare = document.createElement('div').attachShadow({ mode: 'open' });
+    runtime.attachStyles(bare);
+    runtime.detachStyles(bare);
+    expect(bare.querySelectorAll('style')).toHaveLength(0);
+    styleSheet.mockRestore();
+  });
+
   it('falls back to one style element where constructable sheets are missing, as on iOS 15', () => {
     const runtime = TodoModule.install(kit());
     const styleSheet = vi.spyOn(runtime.styles, 'styleSheet', 'get').mockReturnValue(undefined);
@@ -218,6 +237,30 @@ describe('the card asking for todos.js', () => {
     await Promise.resolve();
     expect(aroundDay('list', ['x'], () => html`events`).strings.join('')).toBe('<i>to-dos</i>');
     setTodoLeaves(undefined);
+    load.mockReset();
+    load.mockImplementation(
+      (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
+    );
+  });
+
+  it('adopts nothing from a load that lands once the lists are gone', async () => {
+    TODO_SURFACES.add('calendar');
+    await import('../src/calendar-card-pro');
+    const load = vi.mocked(Loader.loadTodos);
+    let land: (runtime: never) => void = () => {};
+    load.mockImplementation(() => new Promise((resolve) => (land = resolve)));
+    const runtime = { leaves: undefined, attachStyles: vi.fn(), strings: () => ({}) };
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const config = { type: 'custom:calendar-card-pro', entities: ['calendar.anna'] };
+    card.setConfig({ ...config, todo_lists: ['todo.chores'] });
+    document.body.appendChild(card);
+    card.setConfig(config);
+    land(runtime as never);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(card.shadowRoot).not.toBeNull();
+    expect(runtime.attachStyles).not.toHaveBeenCalled();
+    card.remove();
     load.mockReset();
     load.mockImplementation(
       (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,

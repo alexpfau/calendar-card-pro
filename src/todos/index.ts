@@ -44,7 +44,14 @@ export function install(kit: TodoKit): TodoRuntime {
       }
       const style = document.createElement('style');
       style.textContent = styles.cssText;
+      style.dataset.todos = '';
       (root instanceof Document ? root.head : root).appendChild(style);
+    },
+    detachStyles(root) {
+      if (!attached.delete(root)) return;
+      const sheet = styles.styleSheet;
+      if (sheet) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => each !== sheet);
+      root.querySelector('style[data-todos]')?.remove();
     },
     strings: todoStrings,
     store: createTodoStore(kit.Logger),

@@ -1590,6 +1590,7 @@ export function drawsActionRow(toolbar: HeaderToolbar): boolean {
   return Boolean(
     startControls(toolbar).length > 0 ||
     toolbar.viewSwitcher ||
+    toolbar.capsule ||
     toolbar.reset ||
     toolbar.refresh ||
     toolbar.search ||
@@ -1634,6 +1635,7 @@ function renderActionRow(
   const resetAlone =
     startControls(toolbar).length === 0 &&
     !toolbar.viewSwitcher &&
+    !toolbar.capsule &&
     !toolbar.refresh &&
     !toolbar.search &&
     !toolbar.overlay &&

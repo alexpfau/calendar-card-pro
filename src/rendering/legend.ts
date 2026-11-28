@@ -83,6 +83,8 @@ export interface LegendChange {
    * it would catch up with a storage that never held the set and show the calendars again.
    */
   stored: boolean;
+  /** Whether the to-do choice took the hidden lists, on a card with lists alone. */
+  listsStored?: boolean;
   /** The card that changed it, which ignores its own announcement. */
   source: unknown;
 }

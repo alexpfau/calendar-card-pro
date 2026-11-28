@@ -644,9 +644,10 @@ export function switcherEntries(
   config: Readonly<Pick<Types.Config, 'toolbar' | 'view'>>,
   setup: TodoSetup = NO_TODOS,
 ): ReadonlyArray<Types.SwitcherEntry> {
-  if (setup.kind !== 'mixed' || !setup.reachable || !TODO_SURFACES.has('view')) {
-    return switcherOffers(config);
-  }
+  if (!TODO_SURFACES.has('view')) return switcherOffers(config);
+  // A to-do-only card's body is the To-dos view alone: no layout to switch to (spec §8.5).
+  if (setup.kind === 'todo-only') return [];
+  if (setup.kind !== 'mixed' || !setup.reachable) return switcherOffers(config);
   const toolbar = resolveToolbar(config);
   if (!toolbar.show || !toolbar.viewSwitcher) return [];
   return [

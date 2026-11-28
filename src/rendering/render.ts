@@ -1283,7 +1283,7 @@ export function renderGroupedEvents(
 
       return html`
         ${separator}
-        ${
+        ${aroundDay('list', day.todos, () =>
           laneHeads
             ? renderLaneDay(
                 day,
@@ -1297,20 +1297,18 @@ export function renderGroupedEvents(
                 eventsTappable,
                 dayAdd,
               )
-            : aroundDay('list', day.todos, () =>
-                renderDay(
-                  day,
-                  config,
-                  language,
-                  prevDay,
-                  boundaryInfo,
-                  weatherForecasts,
-                  hass,
-                  eventsTappable,
-                  dayAdd,
-                ),
-              )
-        }
+            : renderDay(
+                day,
+                config,
+                language,
+                prevDay,
+                boundaryInfo,
+                weatherForecasts,
+                hass,
+                eventsTappable,
+                dayAdd,
+              ),
+        )}
       `;
     })}
   `;
