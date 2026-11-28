@@ -342,8 +342,8 @@ describe('the folded value reaches the stylesheet by every path', () => {
           Config.normalizeLengthOptions(config);
           const effective = View.resolveEffectiveConfig(config, view);
 
-          // Both resolvers, because they are two implementations of one rule and the bulk one
-          // is the path the card takes.
+          // Both entry points: the bulk one is the path the card takes, and the per-key one
+          // reads it.
           expect(effective[key], `${blockKey} ${input}`).toBe(size);
           expect(View.resolveViewOption(config, key, view), `${blockKey} ${input}`).toBe(size);
         }

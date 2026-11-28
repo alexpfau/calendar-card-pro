@@ -355,7 +355,7 @@ export const MONTH_IGNORED_SHARED_KEYS = [
  * a narrow month's weeks (`MonthDay.monthRowsConfig`) and runs in full in the panel, so no line
  * limit and no alignment of the icons beside several lines is left to set.
  *
- * Applied last by both resolvers (`resolveEffectiveConfig`, `resolveViewOption`), so the month's
+ * Applied last by `resolveEffectiveConfig`, which `resolveViewOption` reads, so the month's
  * grouping, its rows and the custom properties its stylesheet reads all see these values. A
  * calendar's own `show_description: true` is set aside in the day's list as well
  * (`MonthDay.monthDayLists`). The event's details show the description either way: only a
@@ -2452,10 +2452,17 @@ export function viewCssClass(view: Types.EffectiveView): string {
 }
 
 /**
- * Resolves the effective value of an option for the view being rendered.
+ * Resolves the effective value of one option for the view being rendered: the value
+ * {@link resolveEffectiveConfig} gives it, which is the rule's one implementation.
  *
- * An explicit view value wins, then a divergent view default, then the shared root.
- * List has no divergent defaults, so a missing List value inherits the shared root.
+ * 🚨 Read through the bulk form on purpose, not beside it. This used to apply the same
+ * precedence on its own, per key, and the two parted wherever one of them was changed
+ * alone: it honored a key the view does not hoist, written into the view's block (Month's
+ * `days_to_show`, List's `multiday_banners`), which the card ignores, and returned a
+ * top level nobody normalized raw where the card reads it normalized. Neither reached the
+ * screen, because the card renders through the bulk form, but each was a second answer to
+ * "what does this view use", waiting for a caller to trust it. Reading the bulk form makes
+ * the answer the card draws the only one there is.
  *
  * The active view is supplied rather than read from `config.view`, because a requested
  * column view may be rendering the list fallback.
@@ -2470,46 +2477,32 @@ export function resolveViewOption<K extends keyof Types.ColumnOverrides & keyof 
   key: K,
   effectiveView: Types.EffectiveView,
 ): Types.Config[K] {
-  if (key === 'weather') {
-    return resolveViewWeather(config, effectiveView) as Types.Config[K];
-  }
-
-  const block = VIEW_BLOCKS[effectiveView];
-
-  if (!block) {
-    return config[key];
-  }
-
-  if (block.pinned && Object.prototype.hasOwnProperty.call(block.pinned, key)) {
-    return block.pinned[key] as Types.Config[K];
-  }
-
-  const overrides = blockValues(config, effectiveView);
-
-  if (overrides && hasOverride(overrides, key)) {
-    // Both resolvers apply the root's length and numeric rules after the override — on
-    // this path only. Otherwise a quoted number works at root but changes behavior inside
-    // a view block. The default path below is where the two diverge: it returns the view
-    // default raw, where `resolveEffectiveConfig` normalizes it with the merged object.
-    const resolved = normalizeNumericOptions({
-      ...config,
-      [key]: coercePixelLength(key, overrides[key]),
-    });
-    return resolved[key];
-  }
-
-  // `??` rather than a presence test on purpose: a view default of `false` is a
-  // legitimate value and must not fall through to the top-level one.
-  return (block.defaultOverrides[key] as Types.Config[K] | undefined) ?? config[key];
+  return resolveEffectiveConfig(config, effectiveView)[key];
 }
 
 /**
  * Applies a view's override block to a configuration, once, for the view being rendered.
  *
+ * This is where the precedence between a view and the top level lives, and the only place:
+ * {@link resolveViewOption} reads its answer from here. An option takes, in order:
+ *
+ * 1. the value the view keeps fixed ({@link MONTH_PINNED}), whatever is written;
+ * 2. the view block's own value, where the view hoists the option (its `overrideKeys`) and
+ *    the value does not stand for no value ({@link inheritsInView}), coerced as a top-level
+ *    value would be (`coercePixelLength`);
+ * 3. the view's divergent default ({@link DEFAULT_OVERRIDES_BY_VIEW}), a `false` included;
+ * 4. the top level.
+ *
+ * So a key the view does not hoist takes the top level whatever its block says, as the
+ * renderers read it. `weather` is the view's own (`resolveViewWeather`). Wherever anything
+ * applies, the numeric options are then normalized on the merged object, so a quoted number
+ * reads the same in a block as at the root; where nothing does, the configuration itself
+ * comes back (below).
+ *
  * This bulk form avoids threading the effective view through every renderer that reads
- * `Types.Config`. Only the view's `overrideKeys` are hoisted; its `onlyKeys` stay in
- * the block for {@link resolveColumnOption}. The block itself remains on the returned
- * object because downstream view-only resolution still needs it.
+ * `Types.Config`. Its `onlyKeys` stay in the block for {@link resolveColumnOption}. The
+ * block itself remains on the returned object because downstream view-only resolution
+ * still needs it.
  *
  * @param config - Merged configuration, defaults already applied
  * @param effectiveView - View currently being rendered

@@ -229,9 +229,9 @@ resolves as explicit view override, then built-in divergent view default, then s
 has no divergent defaults. View-only options use their own block defaults, with a root fallback for
 the legacy List-only options.
 
-::: warning One Rule, Two Implementations
-`resolveViewOption` applies that order per key and `resolveEffectiveConfig` in bulk; the card
-renders through the second. A change to the rule changes both.
+::: warning One Rule, One Implementation
+`resolveEffectiveConfig` applies that order, in bulk, and the card renders through it;
+`resolveViewOption` answers one option by reading it. A change to the rule is a change there.
 :::
 
 - **Scopes.** The scope is the place, not a setting: a layout's page and its topic pages carry

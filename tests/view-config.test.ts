@@ -14,6 +14,7 @@ import {
   COLUMN_ONLY_KEYS,
   COLUMN_OVERRIDE_KEYS,
   FETCH_TIME_KEYS,
+  OVERRIDE_BLOCK_BY_VIEW,
   TIME_GRID_DEFAULTS,
   TIME_GRID_DEFAULT_OVERRIDES,
   TIME_GRID_ONLY_KEYS,
@@ -212,10 +213,9 @@ describe('resolveEffectiveConfig', () => {
   /**
    * The parity contract.
    *
-   * Two resolvers now answer the same question, and the bulk one is reached by far
-   * the more traveled path. Asserting them equal over every declared key means a key
-   * added to `COLUMN_OVERRIDE_KEYS` is covered the moment it is declared, and neither
-   * resolver can be changed in isolation without this failing.
+   * The per-key form reads the bulk one, so the two cannot disagree by construction; this
+   * pins it from outside, over every declared key, so that a per-key shortcut reintroduced
+   * for any one key fails here rather than wherever its caller happened to look.
    */
   it('agrees with resolveViewOption on every declared override key', () => {
     expect(COLUMN_OVERRIDE_KEYS.length).toBeGreaterThan(30);
@@ -2191,12 +2191,12 @@ describe('resolveColumnFitIfPicked', () => {
 });
 
 describe('resolveViewOption and resolveEffectiveConfig agree', () => {
-  // Both resolvers read the same `column:` block, so a caller must get the same answer
-  // whichever it reaches for. They diverged once: only `resolveEffectiveConfig` applied
-  // `coercePixelLength`, so a bare `day_spacing: 4` resolved to `4` through one path and
-  // `'4px'` through the other. Nothing caught it because every `resolveViewOption` call
-  // site happened to pass a boolean, where the coercion is a no-op — the divergence was
-  // waiting for the first length-valued caller.
+  // A caller must get the same answer whichever it reaches for. Each of these is a place the
+  // two once parted while each implemented the rule on its own: only `resolveEffectiveConfig`
+  // applied `coercePixelLength`, so a bare `day_spacing: 4` resolved to `4` through one path
+  // and `'4px'` through the other; the per-key form honored a key the view does not hoist,
+  // written into its block; and only the bulk form normalized the top level it merged onto.
+  // The per-key form now reads the bulk one, and these pin that it still does.
   const bareNumberOverrides = Object.fromEntries(
     COLUMN_OVERRIDE_KEYS.map((key) => [key, 4]),
   ) as Types.ColumnOverrides;
@@ -2229,5 +2229,52 @@ describe('resolveViewOption and resolveEffectiveConfig agree', () => {
 
     expect(resolveViewOption(config, 'description_max_lines', 'column')).toBe(4);
     expect(resolveEffectiveConfig(config, 'column').description_max_lines).toBe(4);
+  });
+
+  /**
+   * A view's block holding an option the view does not read.
+   *
+   * The card renders Month from the bulk form, which hoists only `MONTH_OVERRIDE_KEYS`, so a
+   * `month: { days_to_show: 2 }` draws exactly what the card would without it. The per-key form
+   * used to answer 2 anyway, because it read any key its block held; no caller asked it then,
+   * but the first one to ask would have been told Month draws something it does not.
+   */
+  it.each([
+    ['month', 'days_to_show', 2, 5],
+    ['month', 'day_spacing', '23px', '7px'],
+    ['month', 'show_empty_days', true, false],
+    ['list', 'multiday_banners', false, true],
+    ['column', 'skip_first_events', 2, undefined],
+  ] as const)(
+    'answers the top level for %s when its block holds %s, which it does not read',
+    (view, key, inBlock, atTop) => {
+      const blockKey = OVERRIDE_BLOCK_BY_VIEW[view] as string;
+      const config = buildConfig({
+        view,
+        [key]: atTop,
+        [blockKey]: { [key]: inBlock },
+      } as Partial<Types.Config>);
+      const expected = (
+        buildConfig({ view, [key]: atTop } as Partial<Types.Config>) as unknown as Record<
+          string,
+          unknown
+        >
+      )[key];
+
+      expect(resolveEffectiveConfig(config, view)[key as keyof Types.Config]).toEqual(expected);
+      expect(resolveViewOption(config, key as never, view)).toEqual(expected);
+    },
+  );
+
+  /**
+   * A top level nobody normalized: the editor reads `{ ...DEFAULT_CONFIG, ...raw }`, where
+   * `setConfig` has not been. The bulk form normalizes what it merges, so the card's own count for
+   * an unusable `days_to_show` is the shipped three; the per-key form used to return the raw value.
+   */
+  it('reads an unnormalized top level as the card does', () => {
+    const raw = { ...DEFAULT_CONFIG, view: 'column', days_to_show: 0 } as Types.Config;
+
+    expect(resolveEffectiveConfig(raw, 'column').days_to_show).toBe(DEFAULT_CONFIG.days_to_show);
+    expect(resolveViewOption(raw, 'days_to_show', 'column')).toBe(DEFAULT_CONFIG.days_to_show);
   });
 });
