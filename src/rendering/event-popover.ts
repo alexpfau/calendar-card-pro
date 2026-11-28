@@ -151,6 +151,10 @@ export class EventPopover extends Shell.PopoverShell {
   private _press?: { id: number; lifted: boolean };
   /** The cell a field left during the press under way, which stops being edited as it ends. */
   private _leftDuringPress?: Cell;
+  /** Whether a key has been pressed in it since it opened: a field focused since may be its. */
+  private _keyed = false;
+  /** Whether the popover is moving the focus into a field itself (`_focusOnPurpose`). */
+  private _focusing = false;
   /** Counts opens, so a write that finishes after the popover was opened again leaves it be. */
   private _openId = 0;
 
@@ -201,8 +205,10 @@ export class EventPopover extends Shell.PopoverShell {
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
     // a phone's keyboard over the popover before anyone asked to type.
     this._editing = undefined;
+    this._followPress(false);
     this._press = undefined;
     this._leftDuringPress = undefined;
+    this._keyed = false;
     // Only a finger or a pen leaves derived events behind: a mouse's click goes where its press
     // began, and the keyboard and assistive technology click what they mean to.
     const pressedWith = params.anchor?.pointerType;
@@ -533,17 +539,46 @@ export class EventPopover extends Shell.PopoverShell {
     const press = this._press;
     if (press && !press.lifted && press.id !== ev.pointerId) return;
     this._press = { id: ev.pointerId, lifted: false };
+    this._followPress(true);
   };
 
-  /** The press under way has lifted; its click is still to come. */
-  private readonly _onPointerUp = (ev: PointerEvent): void => {
-    if (this._press?.id === ev.pointerId) this._press.lifted = true;
+  /**
+   * Follows the press under way to its end, wherever it ends: its pointer lifting, then the click
+   * that follows, or its pointer-cancel. Heard on the window in the capture phase, before
+   * anything else, since a press that began in the popover may end outside it, over a dialog
+   * opened above it meanwhile.
+   */
+  private readonly _pressEnd = {
+    handleEvent: (ev: Event): void => {
+      const press = this._press;
+      if (!press) return;
+      if (ev.type === 'click') {
+        if (press.lifted) this._endPress();
+        return;
+      }
+      if ((ev as PointerEvent).pointerId !== press.id) return;
+      if (ev.type === 'pointerup') press.lifted = true;
+      else this._endPress();
+    },
+    capture: true,
   };
 
-  /** The browser has taken the press under way back, and no click will follow it. */
-  private readonly _onPointerCancel = (ev: PointerEvent): void => {
-    if (this._press?.id === ev.pointerId) this._endPress();
-  };
+  /**
+   * Starts or stops following a press to its end (`_pressEnd`).
+   *
+   * @param on - Whether a press is under way
+   */
+  private _followPress(on: boolean): void {
+    for (const type of ['pointerup', 'pointercancel', 'click']) {
+      if (on) window.addEventListener(type, this._pressEnd, true);
+      else window.removeEventListener(type, this._pressEnd, true);
+    }
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._followPress(false);
+  }
 
   /**
    * The press under way has ended, the element its click goes to already chosen, or it never
@@ -552,6 +587,7 @@ export class EventPopover extends Shell.PopoverShell {
    * followed, such as a finger held long, would otherwise keep a cell the keyboard leaves open.
    */
   private _endPress(): void {
+    this._followPress(false);
     this._press = undefined;
     const left = this._leftDuringPress;
     this._leftDuringPress = undefined;
@@ -590,9 +626,13 @@ export class EventPopover extends Shell.PopoverShell {
     this._editing = undefined;
   }
 
-  /** A field the derived events focused anyway leaves the focus where the popover put it. */
+  /**
+   * A field the derived events focused anyway leaves the focus where the popover put it. Not one
+   * the keyboard may have focused, nor one the popover focuses itself, as Edit Description does.
+   */
   private readonly _ghostFocus = {
     handleEvent: (ev: FocusEvent): void => {
+      if (this._keyed || this._focusing) return;
       if (!this._ghostPossible || Date.now() - this._openedAt > Shell.GHOST_MS) return;
       const target = ev.target as HTMLElement | null;
       if (!target || target.id === 'popover-title') return;
@@ -605,13 +645,11 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * A click: the derived one of the opening touch, swallowed (`_ghostGuard`), or one on the
-   * backdrop, which closes the popover as Cancel does, throwing away what changed. Either way the
-   * end of the press under way (`_endPress`). In the capture phase, so the guard runs before any
-   * field's own click.
+   * backdrop, which closes the popover as Cancel does, throwing away what changed. In the capture
+   * phase, so the guard runs before any field's own click.
    */
   private readonly _onClick = {
     handleEvent: (ev: MouseEvent): void => {
-      if (this._press?.lifted) this._endPress();
       this._ghostGuard.handleEvent(ev);
       if (ev.defaultPrevented) return;
       if (this._isBackdropPress(ev)) this._requestClose('discard');
@@ -620,13 +658,30 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   /**
-   * A key ends a press that has lifted and no click followed (`_endPress`), and stays in the
-   * popover (`_keepKeys`).
+   * A key: what is focused from now on may be the keyboard's (`_ghostFocus`), and a press that
+   * has lifted and no click followed is over (`_endPress`). It stays in the popover
+   * (`_keepKeys`).
    */
   private readonly _onKeyDown = (ev: KeyboardEvent): void => {
+    this._keyed = true;
     if (this._press?.lifted) this._endPress();
     this._keepKeys(ev);
   };
+
+  /**
+   * Moves the focus into a field itself, which `_ghostFocus` leaves be: the popover means it,
+   * whatever press or click asked for it.
+   *
+   * @param field - The field, if it is drawn
+   */
+  private _focusOnPurpose(field: HTMLElement | null): void {
+    this._focusing = true;
+    try {
+      field?.focus();
+    } finally {
+      this._focusing = false;
+    }
+  }
 
   private _update(changes: Partial<Model.Draft>): void {
     if (!this._draft || this._busy) return;
@@ -799,8 +854,6 @@ export class EventPopover extends Shell.PopoverShell {
         aria-labelledby="popover-title"
         @cancel=${this._onCancel}
         @pointerdown=${this._onPointerDown}
-        @pointerup=${this._onPointerUp}
-        @pointercancel=${this._onPointerCancel}
         @click=${this._onClick}
         @mousedown=${this._ghostGuard}
         @mouseup=${this._ghostGuard}
@@ -1231,7 +1284,7 @@ export class EventPopover extends Shell.PopoverShell {
         if ((ev.target as Element)?.closest?.('a')) return;
         this._editing = 'description';
         void this.updateComplete.then(() =>
-          (this.renderRoot.querySelector('textarea') as HTMLTextAreaElement | null)?.focus(),
+          this._focusOnPurpose(this.renderRoot.querySelector('textarea')),
         );
       };
       // The text stays text, so its links are links to every reader. A press beside them edits
