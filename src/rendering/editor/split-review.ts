@@ -5,10 +5,10 @@
  * DOM-free. The window and the per-entry eligibility are the card's own, mirrored from
  * `events.ts` rather than imported, because importing the card's filter would carry most of its
  * event module into the editor. The card's small utilities are reused as they are: the start
- * date grammar, `resolveEffectiveConfig` and a few `format.ts` helpers. What keeps the mirror
- * honest is `tests/editor-split-review.dst.test.ts`, which runs the card's `processEvents` and
- * `groupEventsByDay` beside it in four time zones and fails where the two name a different
- * event or a different first day.
+ * date grammar, `resolveEffectiveConfig` and the day arithmetic in `utils/dates.ts`. What keeps
+ * the mirror honest is `tests/editor-split-review.dst.test.ts`, which runs the card's
+ * `processEvents` and `groupEventsByDay` beside it in four time zones and fails where the two
+ * name a different event or a different first day.
  *
  * Filters that act on the card's whole list (Filter Duplicates against other calendars, a
  * card-wide compact budget, Skip First Events) act alike before and after a split, events sharing
@@ -34,6 +34,14 @@ import {
   resolveTimeGridOption,
 } from '../../config/view';
 import { intlLocales } from '../../translations/intl-locales';
+import {
+  addDays,
+  addDaysKeepingTime,
+  fullDaySpan,
+  getLocalDateKey,
+  parseAllDayDate,
+  startOfDay,
+} from '../../utils/dates';
 import { parseStartDateExpression } from '../../utils/start-date';
 import { readStartWindow, startsInWindow } from '../../utils/start-window';
 
@@ -63,11 +71,6 @@ export interface ReviewPart {
 
 type Entry = string | Types.EntityConfig;
 
-const day = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-const addDays = (date: Date, days: number): Date =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-
 /**
  * The first day of the window, as `events.ts` › `getTimeWindow` resolves `start_date`: none is
  * today; then a relative expression, an ISO date-time or a fixed `YYYY-MM-DD`; anything
@@ -80,7 +83,7 @@ const addDays = (date: Date, days: number): Date =>
  */
 function windowStart(startDate: unknown, firstDay: number, now: Date): Date {
   const text = startDate === undefined || startDate === null ? '' : String(startDate).trim();
-  let start = day(now);
+  let start = startOfDay(now);
   if (text !== '') {
     try {
       const parsed = parseStartDateExpression(text, firstDay, now);
@@ -106,7 +109,7 @@ function windowStart(startDate: unknown, firstDay: number, now: Date): Date {
         }
       }
     } catch {
-      start = day(now);
+      start = startOfDay(now);
     }
   }
   start.setHours(0, 0, 0, 0);
@@ -138,8 +141,7 @@ export function reviewWindow(
     now,
   );
   // Stepped as the card steps it, keeping the hour where a day has no midnight.
-  const end = new Date(start);
-  end.setDate(end.getDate() + config.days_to_show);
+  const end = addDaysKeepingTime(start, config.days_to_show);
   return { config, start, end };
 }
 
@@ -216,7 +218,7 @@ function wellFormed(event: Types.CalendarEventData): Types.CalendarEventData | n
   }
   if (!end || end.dateTime) return null;
   const valid = [event.start.date, end.date].every(
-    (value) => typeof value === 'string' && Days.dateKey(Days.parseDate(value)) === value,
+    (value) => typeof value === 'string' && getLocalDateKey(parseAllDayDate(value)) === value,
   );
   return valid && end.date! > event.start.date! ? event : null;
 }
@@ -246,22 +248,22 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
   const { start, end } = event;
   if (!split) return [{ start, end }];
   if (start.date && end.date) {
-    const first = Days.parseDate(start.date);
-    const last = Days.parseDate(end.date);
+    const first = parseAllDayDate(start.date);
+    const last = parseAllDayDate(end.date);
     last.setDate(last.getDate() - 1);
     if (first.toDateString() === last.toDateString()) return [{ start, end }];
-    const lastKey = Days.dateKey(last);
+    const lastKey = getLocalDateKey(last);
     const rows: Row[] = [];
     for (
       let date = new Date(first);
-      Days.dateKey(date) <= lastKey;
+      getLocalDateKey(date) <= lastKey;
       date.setDate(date.getDate() + 1)
     ) {
       const next = new Date(date);
       next.setDate(next.getDate() + 1);
       rows.push({
-        start: { date: Days.dateKey(date) },
-        end: { date: Days.dateKey(next) },
+        start: { date: getLocalDateKey(date) },
+        end: { date: getLocalDateKey(next) },
       });
     }
     return rows;
@@ -288,8 +290,8 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
     const next = new Date(date);
     next.setDate(next.getDate() + 1);
     rows.push({
-      start: { date: Days.dateKey(date) },
-      end: { date: Days.dateKey(next) },
+      start: { date: getLocalDateKey(date) },
+      end: { date: getLocalDateKey(next) },
       fromTimed: true,
     });
   }
@@ -346,8 +348,8 @@ function inBand(
     date.getMinutes() +
     date.getSeconds() / 60 +
     date.getMilliseconds() / 60000;
-  const startMin = !startsEvent && from.getTime() === day(from).getTime() ? 0 : ofDay(from);
-  let endMin = day(to).getTime() > day(from).getTime() ? 1440 : ofDay(to);
+  const startMin = !startsEvent && from.getTime() === startOfDay(from).getTime() ? 0 : ofDay(from);
+  let endMin = startOfDay(to).getTime() > startOfDay(from).getTime() ? 1440 : ofDay(to);
   if (
     Math.floor(endMin) <= Math.floor(startMin) &&
     to.getTimezoneOffset() > from.getTimezoneOffset()
@@ -375,7 +377,7 @@ function gridRows(event: Types.CalendarEventData, window: ReviewWindow, banners:
   const source = { start: event.start, end: event.end };
   const rows: Row[] = [];
   if (event.start.dateTime) {
-    const banner = banners === true && Days.spansFullDays(event.start, event.end);
+    const banner = banners === true && fullDaySpan(event.start, event.end) !== null;
     const band = gridBand(window.config);
     const start = new Date(event.start.dateTime);
     const end = new Date(event.end.dateTime!);
@@ -396,7 +398,7 @@ function gridRows(event: Types.CalendarEventData, window: ReviewWindow, banners:
     }
     const last = end > window.end ? window.end : end;
     for (
-      let date = day(start < window.start ? window.start : start);
+      let date = startOfDay(start < window.start ? window.start : start);
       date < last && date < window.end;
       date = addDays(date, 1)
     ) {
@@ -415,16 +417,16 @@ function gridRows(event: Types.CalendarEventData, window: ReviewWindow, banners:
     }
     return rows;
   }
-  const first = Days.parseDate(event.start.date!);
-  const end = Days.parseDate(event.end.date!);
+  const first = parseAllDayDate(event.start.date!);
+  const end = parseAllDayDate(event.end.date!);
   for (
-    let date = first < window.start ? day(window.start) : first;
+    let date = first < window.start ? startOfDay(window.start) : first;
     date < end && date < window.end;
     date = addDays(date, 1)
   ) {
     rows.push({
-      start: { date: Days.dateKey(date) },
-      end: { date: Days.dateKey(addDays(date, 1)) },
+      start: { date: getLocalDateKey(date) },
+      end: { date: getLocalDateKey(addDays(date, 1)) },
       source,
     });
   }
@@ -499,8 +501,8 @@ function firstShown(
     let start: Date;
     let end: Date;
     if (allDay) {
-      start = Days.parseDate(row.start.date!);
-      end = addDaysKeepingHour(Days.parseDate(row.end.date!), -1);
+      start = parseAllDayDate(row.start.date!);
+      end = addDaysKeepingTime(parseAllDayDate(row.end.date!), -1);
     } else {
       start = new Date(row.start.dateTime!);
       end = new Date(row.end.dateTime!);
@@ -512,7 +514,7 @@ function firstShown(
       const pastAt =
         row.banner && row.source?.end.dateTime ? new Date(row.source.end.dateTime) : end;
       if (!allDay && pastAt < now) continue;
-      const last = row.source?.end.date ? addDays(Days.parseDate(row.source.end.date), -1) : end;
+      const last = row.source?.end.date ? addDays(parseAllDayDate(row.source.end.date), -1) : end;
       if (allDay && now >= expiry(last, row.fromTimed ? undefined : own.allday_expires_at))
         continue;
     }
@@ -524,22 +526,9 @@ function firstShown(
           ? window.start
           : start;
     if (weekdays && Days.isWeekend(shown, hass) !== (weekdays === 'weekends')) continue;
-    return { day: day(shown), row };
+    return { day: startOfDay(shown), row };
   }
   return undefined;
-}
-
-/**
- * A date a number of days away, keeping its hour as `setDate` does.
- *
- * @param date - The date
- * @param days - How many days on
- * @returns The date
- */
-function addDaysKeepingHour(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
 }
 
 /**

@@ -302,7 +302,7 @@ describe("the review's day helpers are the card's own", () => {
     });
   });
 
-  it('writes a time and judges a full day as the card does', () => {
+  it('writes a time as the card does', () => {
     const mismatches: string[] = [];
     const times = [
       new Date(2026, 0, 14, 0, 5),
@@ -329,26 +329,6 @@ describe("the review's day helpers are the card's own", () => {
         }
       }
     }
-    const at = (day: number, hour: number, minute = 0): { dateTime: string } => ({
-      dateTime: new Date(2026, 0, day, hour, minute).toISOString(),
-    });
-    const spans: Array<[Types.CalendarEventData['start'], Types.CalendarEventData['end']]> = [
-      [{ date: '2026-01-14' }, { date: '2026-01-15' }],
-      [{ date: '2026-01-14' }, { date: '2026-01-16' }],
-      [at(14, 22), at(15, 6)],
-      [at(14, 12), at(15, 12)],
-      [at(14, 12), at(15, 11, 59)],
-      [at(14, 9), at(17, 8)],
-      [at(14, 0), at(15, 0)],
-      [at(14, 0), at(16, 0)],
-      [at(14, 10), at(14, 18)],
-    ];
-    for (const [start, end] of spans) {
-      if (Days.spansFullDays(start, end) !== (FormatUtils.fullDaySpan(start, end) !== null)) {
-        mismatches.push(`span ${JSON.stringify(start)} ${JSON.stringify(end)}`);
-      }
-    }
-
     expect(mismatches).toEqual([]);
   });
 });

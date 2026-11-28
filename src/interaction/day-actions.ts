@@ -14,9 +14,9 @@
 import { actionFiller } from './action-fill';
 import { newEventTimesOn } from './add-event';
 import { eventActionKind } from './event-action-kind';
-import { addDays, dateValue } from './event-times';
 import { ADD_EVENT_ACTION } from '../config/constants';
 import * as Types from '../config/types';
+import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -81,7 +81,7 @@ function localIso(date: Date): string {
   const sign = offset < 0 ? '-' : '+';
   const abs = Math.abs(offset);
   return (
-    `${dateValue(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `${getLocalDateKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
     `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
   );
 }
@@ -102,14 +102,14 @@ export function dayFields(timestamp: number, minute?: number): Record<DayField, 
   const times = newEventTimesOn(timestamp, minute ?? 'all-day');
   if (times.allDay) {
     return {
-      date: dateValue(times.start),
-      start: dateValue(times.start),
-      end: dateValue(addDays(times.start, 1)),
+      date: getLocalDateKey(times.start),
+      start: getLocalDateKey(times.start),
+      end: getLocalDateKey(addDaysKeepingTime(times.start, 1)),
       all_day: 'true',
     };
   }
   return {
-    date: dateValue(times.start),
+    date: getLocalDateKey(times.start),
     start: localIso(times.start),
     end: localIso(times.end),
     all_day: 'false',

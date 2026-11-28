@@ -17,6 +17,7 @@
  * tested without a layout engine.
  */
 
+import * as Dates from './dates';
 import * as EventUtils from './events';
 import * as FormatUtils from './format';
 import * as Paging from './paging';
@@ -187,7 +188,7 @@ export function monthDayLists(
   );
   return Array.from(
     { length: days },
-    (_, index) => byDay.get(FormatUtils.getLocalDateKey(Paging.addDays(start, index))) ?? [],
+    (_, index) => byDay.get(FormatUtils.getLocalDateKey(Dates.addDays(start, index))) ?? [],
   );
 }
 
@@ -208,7 +209,7 @@ export function monthDayEvents(
   language: string,
   hass?: Pick<Types.Hass, 'config' | 'locale'> | null,
 ): Types.CalendarEventData[] {
-  return monthDayLists(events, config, Paging.startOfDay(day), 1, language, hass)[0];
+  return monthDayLists(events, config, Dates.startOfDay(day), 1, language, hass)[0];
 }
 
 //-----------------------------------------------------------------------------
@@ -275,11 +276,11 @@ export function defaultMonthDay(
   now: Date = new Date(),
   rollingDays?: number,
 ): Date {
-  const today = Paging.startOfDay(now);
+  const today = Dates.startOfDay(now);
   if (rollingDays !== undefined) {
     return Paging.rangeContains({ start: rowsStart, days: rollingDays }, today)
       ? today
-      : Paging.startOfDay(rowsStart);
+      : Dates.startOfDay(rowsStart);
   }
   const month = Paging.majorityMonth({ start: rowsStart, days: ViewConfig.MONTH_DAYS });
   return today.getFullYear() === month.getFullYear() && today.getMonth() === month.getMonth()
@@ -306,7 +307,7 @@ export function selectionOnPage(
 ): Date | null {
   if (!selection || selection.page !== page) return null;
   const day =
-    selection.day === SELECTED_TODAY ? Paging.startOfDay(now) : Paging.pageStart(selection.day);
+    selection.day === SELECTED_TODAY ? Dates.startOfDay(now) : Paging.pageStart(selection.day);
   const index = FormatUtils.getCalendarDayDiff(rowsStart, day);
   return index >= 0 && index < days ? day : null;
 }

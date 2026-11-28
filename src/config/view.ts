@@ -29,17 +29,12 @@ import {
 import { HA_CARD_KEYS, UI } from './constants';
 import * as Types from './types';
 import { VIEWS } from './views';
+import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
-import {
-  addDays,
-  calendarDayDiff,
-  getTimeWindow,
-  localDateKey,
-  startDateShortcut,
-} from '../utils/start-date';
+import { getTimeWindow, startDateShortcut } from '../utils/start-date';
 import {
   getRequiredForecastTypes,
   markResolvedWeather,
@@ -4021,13 +4016,13 @@ export function loadConfig(
   const pageDays = monthPageDays(config);
 
   const rowsEnd = addDays(rows, pageDays);
-  const from = others && calendarDayDiff(window.start, rows) > 0 ? window.start : rows;
-  const until = others && calendarDayDiff(rowsEnd, window.end) > 0 ? window.end : rowsEnd;
+  const from = others && getCalendarDayDiff(window.start, rows) > 0 ? window.start : rows;
+  const until = others && getCalendarDayDiff(rowsEnd, window.end) > 0 ? window.end : rowsEnd;
 
   const load = {
     ...config,
-    start_date: localDateKey(from),
-    days_to_show: calendarDayDiff(from, until),
+    start_date: getLocalDateKey(from),
+    days_to_show: getCalendarDayDiff(from, until),
   };
   if (home) {
     const weeks = monthStartsAtWeek(config) ? `_weeks${monthWeekRows(config)}` : '';

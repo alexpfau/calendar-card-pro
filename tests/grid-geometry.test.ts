@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import * as Types from '../src/config/types';
+import { addDays } from '../src/utils/dates';
 import {
   DEFAULT_BAND_END,
   DEFAULT_BAND_START,
   MINUTES_PER_DAY,
-  addDays,
   axisLabelMinutes,
   bandEndHasRule,
   computeBannerPlacement,

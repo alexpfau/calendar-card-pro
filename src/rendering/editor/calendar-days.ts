@@ -1,8 +1,9 @@
 /**
- * The card's day arithmetic, as Split's review needs it: local dates, the first day of the week,
- * the weekend, a full day's span and the time a row shows. Mirrored from `utils/format.ts` rather
- * than imported, because that module brings every card translation and Day.js locale with it,
- * which would more than double what Split costs the editor.
+ * The card's week and clock rules, as Split's review needs them: the first day of the week, the
+ * weekend and the time a row shows. Mirrored from `utils/format.ts` rather than imported, because
+ * that module brings every card translation and Day.js locale with it, which would more than
+ * double what Split costs the editor. The day arithmetic itself is not mirrored: it is the card's
+ * own, from `utils/dates.ts`, which imports nothing.
  *
  * DOM-free. `tests/editor-split-review.test.ts` pins each helper against the card's own, over
  * every country and language code they are asked about, and the tables by value, so a change
@@ -124,85 +125,6 @@ export function isWeekend(date: Date, home?: Home | null): boolean {
       ? (byTag(WEEKEND_BY_LOCALE, language) ?? [0, 6])
       : [0, 6];
   return days.includes(date.getDay());
-}
-
-/**
- * `format.ts` › `parseAllDayDate`: local midnight of a `YYYY-MM-DD` date.
- *
- * @param text - The date
- * @returns The date
- */
-export function parseDate(text: string): Date {
-  const [year, month, day] = text.split('-').map(Number);
-  return new Date(year, month - 1, day);
-}
-
-/**
- * `format.ts` › `getLocalDateKey`.
- *
- * @param date - A date
- * @returns `YYYY-MM-DD` in local time
- */
-export function dateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-/**
- * Whole local days from one date to another, as `format.ts` › `getCalendarDayDiff` counts them.
- *
- * @param from - A date
- * @param to - Another
- * @returns The days between their dates
- */
-function daysBetween(from: Date, to: Date): number {
-  return Math.round(
-    (Date.UTC(to.getFullYear(), to.getMonth(), to.getDate()) -
-      Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) /
-      86400000,
-  );
-}
-
-/**
- * A wall-clock reading in milliseconds since its date's 00:00.
- *
- * @param date - An instant
- * @returns Its time of day
- */
-function timeOfDay(date: Date): number {
-  return (
-    ((date.getHours() * 60 + date.getMinutes()) * 60 + date.getSeconds()) * 1000 +
-    date.getMilliseconds()
-  );
-}
-
-/**
- * `format.ts` › `fullDaySpan`, reduced to its question: whether an event is a full day or longer
- * on the wall clock, over two or more dates.
- *
- * @param start - Its start, as Home Assistant sent it
- * @param end - Its end
- * @returns True where it is
- */
-export function spansFullDays(
-  start: { readonly date?: string; readonly dateTime?: string } | undefined,
-  end: { readonly date?: string; readonly dateTime?: string } | undefined,
-): boolean {
-  let first: Date;
-  let last: Date;
-  if (start?.date && end?.date) {
-    first = parseDate(start.date);
-    last = parseDate(end.date);
-    last.setDate(last.getDate() - 1);
-  } else if (start?.dateTime && end?.dateTime) {
-    first = new Date(start.dateTime);
-    const until = new Date(end.dateTime);
-    const later = daysBetween(first, until);
-    if (!(later >= 2 || (later === 1 && timeOfDay(until) >= timeOfDay(first)))) return false;
-    last = new Date(until.getTime() - 1);
-  } else {
-    return false;
-  }
-  return daysBetween(first, last) + 1 >= 2;
 }
 
 /**

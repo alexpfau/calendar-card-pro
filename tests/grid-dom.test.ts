@@ -11,6 +11,7 @@ import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
 import * as Grid from '../src/rendering/grid';
 import { cardStyles } from '../src/rendering/styles';
+import * as Dates from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import * as GridUtils from '../src/utils/grid';
 
@@ -147,7 +148,7 @@ function renderGridDays(
 ): HTMLElement {
   const effective = ViewConfig.resolveEffectiveConfig(config, 'grid');
   const first = new Date(days[0].timestamp);
-  const end = GridUtils.addDays(new Date(days[days.length - 1].timestamp), 1);
+  const end = Dates.addDays(new Date(days[days.length - 1].timestamp), 1);
   const occurrences = days.flatMap((day) =>
     day.events.flatMap((event) => GridUtils.splitGridEventByDay(event, first, end)),
   );
@@ -158,8 +159,7 @@ function renderGridDays(
         ? new Date(event.start.dateTime)
         : new Date(`${event.start.date}T00:00:00`);
       return (
-        GridUtils.startOfDay(start).getTime() ===
-        GridUtils.startOfDay(new Date(day.timestamp)).getTime()
+        Dates.startOfDay(start).getTime() === Dates.startOfDay(new Date(day.timestamp)).getTime()
       );
     }),
   }));

@@ -5,15 +5,14 @@ import { buildConfig } from './fixtures';
 import type { CalendarEventData } from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
 import { renderGridGroupedEvents } from '../src/rendering/grid';
+import { addDays, startOfDay } from '../src/utils/dates';
 import { groupEventsByDay } from '../src/utils/events';
 import {
-  addDays,
   computeEventPlacement,
   layoutLanes,
   resolveBand,
   segmentMinutes,
   splitTimedEventByDay,
-  startOfDay,
 } from '../src/utils/grid';
 
 const FOLDS: Record<string, { date: string; hour: string; before: string; after: string }> = {

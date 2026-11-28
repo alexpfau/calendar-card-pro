@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  dateValue,
   moveStart,
   restoreTimes,
   setAllDay,
@@ -10,6 +9,7 @@ import {
   withTime,
   writeTimes,
 } from '../src/interaction/event-times';
+import { getLocalDateKey } from '../src/utils/dates';
 
 /**
  * The event span under real zones, where a day can be 23 or 25 hours long and local midnight
@@ -42,14 +42,14 @@ describe('the zone this file runs under', () => {
 });
 
 describe('all-day spans across a clock change', () => {
-  it.each(clockChanges().map((day) => [dateValue(day)]))(
+  it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
     'reads and writes the days around %s as the same calendar days',
     (date) => {
       const start = new Date(`${date}T00:00:00`);
       start.setDate(start.getDate() - 1);
       const after = new Date(start);
       after.setDate(after.getDate() + 3);
-      const stored = { dtstart: dateValue(start), dtend: dateValue(after) };
+      const stored = { dtstart: getLocalDateKey(start), dtend: getLocalDateKey(after) };
 
       const times = timesFromEntry(stored.dtstart, stored.dtend)!;
       expect(times.start.getHours()).toBe(0);
@@ -58,14 +58,14 @@ describe('all-day spans across a clock change', () => {
 
       const moved = moveStart(times, new Date(after));
       expect(writeTimes(moved).dtend).toBe(
-        dateValue(new Date(after.getFullYear(), after.getMonth(), after.getDate() + 3)),
+        getLocalDateKey(new Date(after.getFullYear(), after.getMonth(), after.getDate() + 3)),
       );
     },
   );
 });
 
 describe('timed spans across a clock change', () => {
-  it.each(clockChanges().map((day) => [dateValue(day)]))(
+  it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
     'writes %s at the instants shown, in UTC',
     (date) => {
       const [year, month, day] = date.split('-').map(Number);
@@ -78,7 +78,7 @@ describe('timed spans across a clock change', () => {
     },
   );
 
-  it.each(clockChanges().map((day) => [dateValue(day)]))(
+  it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
     'sets a time on %s by the wall clock, the skipped hour landing on one that exists',
     (date) => {
       const [year, month, day] = date.split('-').map(Number);
@@ -96,7 +96,7 @@ describe('timed spans across a clock change', () => {
 });
 
 describe('times given back after all day, across a clock change', () => {
-  it.each(clockChanges().map((day) => [dateValue(day)]))(
+  it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
     'keeps the wall-clock times of a span moved across %s',
     (date) => {
       const day = new Date(`${date}T00:00:00`);
@@ -109,7 +109,7 @@ describe('times given back after all day, across a clock change', () => {
       const moved = { ...setAllDay(before, true, 0), start: next, end: next };
 
       const restored = restoreTimes(moved, before);
-      expect(dateValue(restored.start)).toBe(dateValue(next));
+      expect(getLocalDateKey(restored.start)).toBe(getLocalDateKey(next));
       expect([timeValue(restored.start), timeValue(restored.end)]).toEqual(['09:15', '10:45']);
     },
   );

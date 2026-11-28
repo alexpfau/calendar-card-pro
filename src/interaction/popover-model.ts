@@ -13,6 +13,7 @@ import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
 import { intlLocales } from '../translations/intl-locales';
+import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import { endsAtNextMidnight } from '../utils/format';
 
 //-----------------------------------------------------------------------------
@@ -388,7 +389,7 @@ export function spanText(times: Times.EventTimes, language: string, hour24: bool
     minute: '2-digit',
     hour12: !hour24,
   });
-  const sameDay = Times.dateValue(times.start) === Times.dateValue(times.end);
+  const sameDay = getLocalDateKey(times.start) === getLocalDateKey(times.end);
 
   if (times.allDay) {
     return sameDay
@@ -398,9 +399,9 @@ export function spanText(times: Times.EventTimes, language: string, hour24: bool
   // An end at the midnight after the start is the end of the day before, as a reader counts
   // days; one at 0:00:30, or at a 0:00 the clocks repeat, is not.
   const lastDay = endsAtNextMidnight(times.start, times.end)
-    ? Times.addDays(times.end, -1)
+    ? addDaysKeepingTime(times.end, -1)
     : times.end;
-  if (Times.dateValue(times.start) === Times.dateValue(lastDay)) {
+  if (getLocalDateKey(times.start) === getLocalDateKey(lastDay)) {
     return `${day.format(times.start)}  ${time.format(times.start)} – ${time.format(times.end)}`;
   }
   return `${day.format(times.start)} ${time.format(times.start)} – ${day.format(times.end)} ${time.format(times.end)}`;

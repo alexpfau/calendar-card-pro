@@ -8,9 +8,8 @@
  * panel draws what `findRows` answers (`rendering/search-panel.ts`).
  */
 
-import { getCalendarDayDiff, getLocalDateKey, parseAllDayDate } from './format';
+import { addDays, getCalendarDayDiff, getLocalDateKey, parseAllDayDate, startOfDay } from './dates';
 import * as Grid from './grid';
-import { addDays, startOfDay } from './paging';
 import { isPrivate } from './private-events';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
