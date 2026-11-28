@@ -2,6 +2,68 @@
 title: Release Notes
 ---
 
+# Calendar Card Pro v6.2.0
+
+**Each calendar can now keep a place of its own: a column per person in List, a row per person in Columns, a slice of every day in Grid.** On a family card everyone's plans used to be mixed together, so following one person through the week meant reading every event. With lanes, Anna's events stay in Anna's lane on every day, even on the days she has nothing on. A calendar can also start hidden in the calendar filter, countdowns can be set for one calendar, and an event under way can say how long it has left.
+
+All of it is yours to turn on, and a card that sets none of it draws as before. The fixes reach every card: countdowns read correctly in seven more languages, and a calendar listed twice keeps each entry's event limit after an edit.
+
+## 🎉 New Features
+
+### 🏊 A Lane for Each Calendar
+
+A family card mixed everyone's events together, and in Grid a calendar's events moved sideways from day to day with whatever else was on. `lanes: true` gives each calendar a fixed place on every day, in the order of `entities`: a column beside the dates in List, under a header showing each calendar's label, such as a person's picture; a row across the days in Columns; and a slice of every day's hours in Grid. A calendar keeps its lane on the days it has nothing on, so nothing moves, and a calendar hidden in the calendar filter takes its lane with it. Month draws no lanes. List and Columns draw them in browsers with CSS subgrid, from Chrome 117 and Safari 16, and an older browser draws those layouts without lanes. See [Calendar Lanes](https://calendar-card-pro.alexpfau.com/features/lanes) (Thanks @YvesZH, #203, @haraldkjellevik, #201, and @pjagielski0, #869)
+
+- **One Lane for Several Calendars** - Entries with the same `lane`, such as `lane: Home`, share one, so a person with a work and a private calendar gets one lane, and the household's own calendars another. See [One Lane for Several Calendars](https://calendar-card-pro.alexpfau.com/features/lanes#one-lane-for-several-calendars)
+- **Lanes Where They Help** - `lanes` set in a layout's block applies to that layout alone, so a wall card can draw lanes in List and Columns and keep Grid as it was. See [Lanes in Some Layouts Only](https://calendar-card-pro.alexpfau.com/features/lanes#lanes-in-some-layouts-only)
+- **Narrow Cards** - A lane is at least `min_lane_width` wide, 96px in List and 40px in Grid. Where List's lanes no longer fit, `lanes_fallback: scroll`, the default, scrolls them sideways under the dates, and `lanes_fallback: list` draws the plain list instead, as a phone may want. A Grid block too narrow for its title shows its calendar's label alone, so a face still says whose it is. See [How Narrow a Lane May Be](https://calendar-card-pro.alexpfau.com/features/lanes#how-narrow-a-lane-may-be)
+- **Adding in a Lane** - With `day_tap_action: add-event`, a tap in a lane offers that lane's calendar for the new event. See [Adding & Moving Events](https://calendar-card-pro.alexpfau.com/features/lanes#adding-moving-events)
+- **In the Visual Editor** - Calendar Lanes is under Calendars Side by Side on each layout's Event Appearance page, Minimum Lane Width and When Lanes Don't Fit under Narrow Cards on its Size & Spacing page, and a calendar's Lane on the calendar's own page
+
+### 💤 A Calendar That Starts Hidden
+
+A calendar whose events drive automations, such as a sprinkler schedule, fills the card with entries nobody needs every day, yet it is the card you reach for when the schedule needs a change. `hidden_by_default: true` on a calendar starts it hidden in the calendar filter on every device that has not chosen otherwise. Its chip, or its row in the menu, shows it, and the device remembers that, as it remembers any other choice in the filter; a change to the card's configuration, or the reset button, hides it again. It needs the filter to list the calendar. In the visual editor it is Hidden by Default on a calendar's page, under Name & Look. See [Starting a Calendar Hidden](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) (Thanks @martinsheldon, #1009)
+
+### ⏳ Countdowns for One Calendar & Time Left
+
+- **Countdowns for One Calendar** - Countdowns were set for the whole card, so a card counting down to bin days counted down to every appointment too. A calendar can now set `show_countdown`, `countdown_max_days`, `show_countdown_allday`, `countdown_exact_days` and `show_time_left` for its own events, over its layout's and the card's. In the visual editor they are under Visible Event Parts on the calendar's page. See [Countdowns for One Calendar](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar) (Thanks @mbrevda, #156)
+- **Time Left on a Running Event** - The progress bar shows how far an event has come but not how long it has to go. `show_time_left: true` says so, such as "47 min left", in the place a countdown takes, which an event under way never uses, so with countdowns on as well an event reads "in 2 hours", then "47 min left". In List it ends the time row, with the progress bar beside it; in Columns and Grid it follows the time. It speaks all 39 of the card's languages, and in the visual editor it is the Time Left part on the Event Appearance page. See [Time Left on a Running Event](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) (Thanks @martinsheldon, #164)
+
+### 📖 The Example Stories, Reviewed
+
+Every Example Story was reviewed against the card's whole feature set. The Family Hub's wall tablet draws a lane per person in List and Columns, with a Home lane for the household's own calendars, while a phone keeps the plain list. Now & Next shows time left and a color per person, Small Card, Big Picture opens Month on the four weeks from this one, Today & Tomorrow gains a tablet variation with a slice per person, House Log one that keeps each job's last time, and Bin Day looks six weeks ahead, so a monthly pickup still shows once today's is gone. Family Agenda is now Hallway Agenda. In Quick Setup, the Family Hub starts with lanes in List and Columns, and Small Card and Now & Next with their new settings. See [Example Stories](https://calendar-card-pro.alexpfau.com/reference/examples)
+
+## 🐛 Bug Fixes
+
+### Countdowns
+
+- **Countdowns Read Wrongly in Seven Languages** - Countdowns, and the time since a past event, were worded wrongly in Croatian ("za 21 dana"), Lithuanian ("už 2 dienas" for "po 2 dienų") and Chinese ("2 天内", within two days, for "2天后"), and some counts took the wrong form in Icelandic, Latvian, Romanian and Serbian ("eftir 11 dag", "pēc 21 dienām"). Your browser now words them in those languages, wherever it can write the language, so they read "za 21 dan", "po 2 dienų" and "2天后". Every other language reads as before.
+
+### Event Limits
+
+- **A Calendar Listed Twice Lost Its Rows After an Edit** - Where a calendar is listed more than once, each entry with its own `compact_events_to_show`, an edit that changed neither the dates nor the calendars, such as a new title or almost any change in the visual editor's preview, made every entry of that calendar share one count until the card next loaded its events. A limit of 1 showed one event for the whole calendar, and the Bin Day story went from four bins to one. Each entry now keeps its own count.
+
+### Grid View
+
+- **A Calendar's Name Broke Mid-Word in a Narrow Block** - In a Grid block narrower than its calendar's text label, the label broke inside a word, "Davi / d" above the title, and with `scroll_long_titles` in a language that hyphenates, such as German, "Da- / vid". A word too wide for its line is now cut short, "Da…", and a label wraps only between its words, so "Anna Workshop" reads "Anna / Works…".
+
+### Visual Editor
+
+- **Back From the Code Editor** - Returning from the code editor to the visual one finished nothing that waits for the editor to redraw: a card from before v5 pasted into the code editor was not upgraded until something else redrew the editor, the narrow layout stopped following the dialog's width, and the preview kept the layout the card opens in rather than the one being edited. Closing the dialog from the code editor also left an editor that had shown a calendar's Home Assistant color listening for those colors for as long as the page stayed open. The editor now picks up where it was as it comes back, and lets go of what it held as it is removed.
+
+## Related Issues
+
+- [#203](https://github.com/alexpfau/calendar-card-pro/issues/203) - A column per person, laying calendars side by side, by @YvesZH, answered by `lanes` in List, with a row per person in Columns and a slice per person in Grid
+- [#201](https://github.com/alexpfau/calendar-card-pro/issues/201) - A family week view with a row per calendar by @haraldkjellevik, answered by `lanes` in Columns
+- [#869](https://github.com/alexpfau/calendar-card-pro/issues/869) - Keep each calendar in place in grid view by @pjagielski0, answered by `lanes` in Grid
+- [#1009](https://github.com/alexpfau/calendar-card-pro/issues/1009) - Calendars hidden by default by @martinsheldon, answered by `hidden_by_default`
+- [#156](https://github.com/alexpfau/calendar-card-pro/issues/156) - Show the countdown only inside a horizon by @mbrevda, which v5.3 answered with `countdown_max_days`. @mbrevda asked there for countdowns per calendar, which a calendar's own countdown options answer
+- [#164](https://github.com/alexpfau/calendar-card-pro/issues/164) - Show the time remaining on an event in progress by @martinsheldon, answered by `show_time_left`
+
+**Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v6.1.0...v6.2.0
+
+---
+
 # Calendar Card Pro v6.1.0
 
 **A small card can now open itself full size, and Month can show the coming weeks instead of a calendar month.** A list on a wall tablet opens onto the whole week in Grid with one tap, Month a press away, and closes back to where it was. A month on a household tablet no longer spends half its days on weeks already gone. A list card can fold to a height of its own, a face can be drawn larger and joined by an icon, List can give an event's forecast a line of its own, a tap on a day can run your own script for that day, and a theme can color the date.

@@ -231,7 +231,16 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 
 **➡️ View the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES) for a complete list of features.**
 
-### Latest Release: v6.1
+### Latest Release: v6.2
+
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="A wall tablet showing a week in Columns with a row per person: Anna's, Ben's and Leo's events each in a row of their own under their faces, and a Home row for the grandparents' visit, a birthday and the collection days, each in its person's color" width="600">
+
+- 🏊 **A Lane for Each Calendar**: [`lanes: true`](https://calendar-card-pro.alexpfau.com/features/lanes) gives each calendar a fixed place on every day, a column per person in List, a row per person in Columns and a slice of every day in Grid
+- 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) keeps a calendar in the calendar filter but off the card until someone shows it
+- ⏳ **Countdowns for One Calendar & Time Left**: a calendar can set [its own countdowns](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar), and [`show_time_left`](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) says how long an event under way has left, such as "47 min left"
+- 🐛 **Countdowns in Seven More Languages**: Croatian, Lithuanian and Chinese countdowns, and some counts in Icelandic, Latvian, Romanian and Serbian, now read the way those languages write them
+
+### v6.1
 
 - 🖥️ **The Card, Full Size**: [`tap_action: { action: overlay }`](https://calendar-card-pro.alexpfau.com/features/actions#opening-the-card-full-size) or the toolbar's [Open Full Size button](https://calendar-card-pro.alexpfau.com/features/header-toolbar#opening-the-card-full-size) opens a small card full size over the dashboard, in Grid on a week where it fits, with every layout a press away
 - ⏩ **Month Shows the Coming Weeks**: [`month: { start: week }`](https://calendar-card-pro.alexpfau.com/features/month-view#the-coming-weeks) starts Month on this week rather than the week of the 1st, for as many weeks as you choose
@@ -262,16 +271,6 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 - ⚠️ **Long Events Drawn for How Long They Are**: An event that runs a full day or longer into a second date [no longer shows "Now"](https://calendar-card-pro.alexpfau.com/features/multi-day-events#day-counter) and reads "Day 2 of 3" with `show_progress_bar` on, and grid view draws a long timed one as [one banner above the hours](https://calendar-card-pro.alexpfau.com/features/grid-view#long-timed-events-as-banners) by default; the [release notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES) list every change to existing cards
 - 🐛 **Event Text Is Back on Older iPhones & iPads**: Since v5.2, Safari 15.4 to 16.x drew the dates but no event text, in every view; it draws it again, on [every supported browser](https://calendar-card-pro.alexpfau.com/guide/installation#browser-support)
 - 🐛 **A Restart No Longer Freezes the Dashboard**: A card taking its colors from Home Assistant could freeze the browser tab for good when it appeared while Home Assistant was restarting; it now waits and tries again
-
-### v5.2
-
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup.png" alt="Home Assistant's card editor with Quick Setup open on its first step: five stories to start from, Family Hub picked, and the preview beside it already drawing the Hub card" width="600">
-
-- 🪄 **Quick Setup**: [Start a card from an Example Story](https://calendar-card-pro.alexpfau.com/features/editor#quick-setup) on your own calendars by answering a few questions, and [Essentials Only](https://calendar-card-pro.alexpfau.com/features/editor#essentials-only) cuts the editor down to the settings most cards need
-- 👁️ **A Calendar Filter That Does More**: [Show all and Hide all](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-hiding-calendars) head the filter's menu, and [`show_in_legend: false`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#leaving-a-calendar-out-of-the-filter) leaves a calendar out of it
-- ⚠️ **Titles Beside the Time Wrap**: A long title beside the time ([`time_position: title`](https://calendar-card-pro.alexpfau.com/features/event-content#time-beside-the-title)) now wraps instead of scrolling; `title_max_lines: 1` keeps it on one line
-- 🐛 **Dates & Scripts in Every Language**: The end of a multi-day event reads the way each language writes a date, which changes it in 36 of the card's 38 languages, and Thai, Vietnamese and other scripts no longer lose the marks above and below their letters in events, chips and the month
-- 🐛 **Older iPhones & iPads**: Safari 16.4 and 16.5 no longer crash on a tinted event, and Safari before 16.2 draws the colors it had lost; [Browser Support](https://calendar-card-pro.alexpfau.com/guide/installation#browser-support) says which versions run the card
 
 _Older releases are covered in the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES)._
 
