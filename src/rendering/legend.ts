@@ -48,6 +48,13 @@ export interface CalendarLegend {
   /** Home Assistant's name for a list of calendars, or undefined when it offers none. */
   name: string | undefined;
   /**
+   * The card's to-do lists, after its calendars, on a card whose filter offers them: rows and
+   * chips like a calendar's, the list's ring color for its tint (spec §9.4, §9.5).
+   */
+  lists?: ReadonlyArray<LegendCalendar>;
+  /** "To-do lists": the menu's second heading, and what each list chip is described by. */
+  listsName?: string;
+  /**
    * True when the legend is a button opening a menu: always under `menu`, and under `chips`
    * while they do not all fit.
    */
@@ -145,14 +152,18 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
     @click=${stopCardGesture}
   >
     <div class="legend-chips">
-      ${legend.calendars.map(
+      ${[...legend.calendars, ...(legend.lists ?? [])].map(
         (calendar) =>
           html`<button
             type="button"
-            class=${calendar.shown ? 'legend-chip' : 'legend-chip hidden-calendar'}
+            class=${
+              (calendar.shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
+              (legend.lists?.includes(calendar) ? ' todo-list' : '')
+            }
             style=${legendColor(calendar)}
             data-calendar=${calendar.id}
             aria-pressed=${calendar.shown ? 'true' : 'false'}
+            aria-description=${legend.lists?.includes(calendar) ? legend.listsName : nothing}
             @click=${() => {
               if (!legend.inert) legend.onToggle(calendar.id);
             }}
@@ -223,8 +234,38 @@ function renderSetAllButton(
  */
 export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   const name = legend.name ?? UNLOCALIZED_LEGEND_NAME;
-  const filtered = legend.calendars.some((calendar) => !calendar.shown);
-  const emptied = legend.calendars.every((calendar) => !calendar.shown);
+  const every = [...legend.calendars, ...(legend.lists ?? [])];
+  const filtered = every.some((calendar) => !calendar.shown);
+  const emptied = every.every((calendar) => !calendar.shown);
+  // Kept at the indentation it had inline, since the whitespace beside its text is drawn.
+  // prettier-ignore
+  const row = (calendar: LegendCalendar) =>
+    html`<label
+              class=${calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar'}
+              style=${legendColor(calendar)}
+              data-calendar=${calendar.id}
+            >
+              <input
+                type="checkbox"
+                class="legend-menu-check"
+                .checked=${calendar.shown}
+                @change=${(ev: Event) => {
+                  const input = ev.currentTarget as HTMLInputElement;
+                  if (legend.inert) {
+                    input.checked = calendar.shown;
+                    return;
+                  }
+                  legend.onToggle(calendar.id);
+                }}
+              />
+              <span class="legend-menu-label">${calendar.name}</span>
+            </label>`;
+  // With lists, two sections, each a group named by the heading it shows (spec §9.4).
+  const section = (heading: string, items: ReadonlyArray<LegendCalendar>) =>
+    html`<div class="legend-menu-section" role="group" aria-label=${heading}>
+      <div class="legend-menu-heading" aria-hidden="true">${heading}</div>
+      ${items.map(row)}
+    </div>`;
   const showAll = renderSetAllButton(legend, true, !filtered, filtered);
   const hideAll = renderSetAllButton(legend, false, emptied, !filtered);
   const className = filtered
@@ -261,30 +302,16 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       @click=${Menu.closeOnPressOutside}
     >
       <div class="legend-menu-actions">${showAll}${hideAll}</div>
-      <div class="legend-menu-list" role="group" aria-label=${name}>
-        ${legend.calendars.map(
-          (calendar) =>
-            html`<label
-              class=${calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar'}
-              style=${legendColor(calendar)}
-              data-calendar=${calendar.id}
-            >
-              <input
-                type="checkbox"
-                class="legend-menu-check"
-                .checked=${calendar.shown}
-                @change=${(ev: Event) => {
-                  const input = ev.currentTarget as HTMLInputElement;
-                  if (legend.inert) {
-                    input.checked = calendar.shown;
-                    return;
-                  }
-                  legend.onToggle(calendar.id);
-                }}
-              />
-              <span class="legend-menu-label">${calendar.name}</span>
-            </label>`,
-        )}
+      <div
+        class="legend-menu-list"
+        role=${legend.lists ? nothing : 'group'}
+        aria-label=${legend.lists ? nothing : name}
+      >
+        ${
+          legend.lists
+            ? [section(name, legend.calendars), section(legend.listsName ?? '', legend.lists)]
+            : legend.calendars.map(row)
+        }
       </div>
       <span class="legend-menu-surface" aria-hidden="true"></span>
       <span class="legend-menu-page" aria-hidden="true"></span>

@@ -10,13 +10,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
+import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
 
 const ANNA = 'calendar.anna';
 const CHORES = 'todo.chores';
@@ -27,6 +30,7 @@ type Card = HTMLElement & {
   hass?: Types.Hass;
   updateComplete: Promise<unknown>;
   requestedView: Types.EffectiveView;
+  requestUpdate(): void;
 };
 
 /** A Home Assistant that refuses every subscription and returns no events. */
@@ -444,5 +448,187 @@ describe('the overlay', () => {
     card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
     (card as unknown as { _openOverlay(): void })._openOverlay();
     expect(detail?.dialogParams).not.toHaveProperty('todos');
+  });
+});
+
+describe('the seams’ stylesheet', () => {
+  const seams = declarations(todoSeamStyles.cssText);
+  const value = (selector: string, property: string) =>
+    seams.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
+      ?.value;
+
+  it('keeps the widths the fold plan reckons with', () => {
+    const { UI } = Constants;
+    expect(value('.view-switcher.split', 'max-width')).toBe(`${UI.TOOLBAR_SWITCHER_SPLIT_WIDTH}px`);
+    const pill = parseFloat(value('.view-switcher.split .view-switcher-pill', 'width')!);
+    const segment = parseFloat(value('.view-switcher.split > .view-switcher-segment', 'width')!);
+    expect(segment).toBe(UI.TOOLBAR_SWITCHER_SEGMENT_WIDTH);
+    expect(pill + segment).toBeLessThanOrEqual(UI.TOOLBAR_SWITCHER_SPLIT_WIDTH);
+    expect(value('.todos-slot', 'width')).toBe(`${UI.TOOLBAR_COMMAND_WIDTH}px`);
+    expect(1000 - TodoConfig.sidebarWidth(1000) - parseFloat(value('.todo-dock', 'gap')!)).toBe(
+      TodoConfig.calendarWidth(1000),
+    );
+  });
+
+  it('is adopted once by a card with lists, after the card’s own sheets', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount({ ...LIST_CARD });
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...LIST_CARD });
+    await settle([card]);
+    const sheets = card.shadowRoot!.adoptedStyleSheets;
+    expect(sheets.filter((sheet) => sheet === todoSeamStyles.styleSheet)).toHaveLength(1);
+    expect(sheets[sheets.length - 1]).toBe(todoSeamStyles.styleSheet);
+  });
+});
+
+describe('the filter with lists', () => {
+  const MENU = { ...LIST_CARD, toolbar: { show: true, legend: 'menu' } };
+  const row = (card: Card, id: string) =>
+    $<HTMLLabelElement>(card, `.legend-menu-row[data-calendar="${id}"]`)!;
+  const checked = (card: Card, id: string) =>
+    row(card, id).querySelector<HTMLInputElement>('input')!.checked;
+  const toggle = async (card: Card, id: string) => {
+    row(card, id).querySelector<HTMLInputElement>('input')!.click();
+    await settle([card]);
+  };
+  const legacy = () => localStorage.getItem(VIEW_CHOICE_STORAGE_KEY) ?? '';
+
+  it('lists nothing new while the filter is not on', async () => {
+    const card = await mount(MENU);
+    expect($$(card, '.legend-menu-section, .legend-chip.todo-list')).toEqual([]);
+    expect($(card, `[data-calendar="${CHORES}"]`)).toBeNull();
+  });
+
+  it('draws two named sections in the menu, and a ringed chip for each list', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount(MENU);
+    const sections = $$(card, '.legend-menu-list > .legend-menu-section');
+    expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual([
+      'Calendars',
+      'To-do lists',
+    ]);
+    expect($(card, '.legend-menu-list')!.hasAttribute('role')).toBe(false);
+    expect(sections[1].querySelector('.legend-menu-label')!.textContent).toBe('Chores');
+    expect(row(card, CHORES).style.getPropertyValue('--calendar-card-legend-color')).toBe(
+      'var(--primary-color)',
+    );
+    const chips = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1400);
+    const chip = $(chips, `.legend-chip[data-calendar="${CHORES}"]`);
+    expect(chip?.classList.contains('todo-list')).toBe(true);
+    expect(chip?.getAttribute('aria-description')).toBe('To-do lists');
+    expect(
+      $(chips, `.legend-chip[data-calendar="${ANNA}"]`)?.hasAttribute('aria-description'),
+    ).toBe(false);
+  });
+
+  it('keeps a hidden list in the to-do choice, never in the calendars’ key, across a reload', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount(MENU);
+    await toggle(card, CHORES);
+    expect(checked(card, CHORES)).toBe(false);
+    expect(stored()).toEqual([expect.objectContaining({ hiddenLists: [CHORES] })]);
+    expect(legacy()).not.toContain(CHORES);
+    await toggle(card, ANNA);
+    expect(legacy()).toContain(ANNA);
+    card.remove();
+    // Restored with the configuration, before the card is attached and reads storage again.
+    const fresh = document.createElement('calendar-card-pro-dev') as Card;
+    fresh.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...MENU });
+    expect([...(fresh as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars]).toEqual([
+      ANNA,
+      CHORES,
+    ]);
+    const again = await mount(MENU);
+    expect([checked(again, CHORES), checked(again, ANNA)]).toEqual([false, false]);
+  });
+
+  it('takes up a list another card on the page hides', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const [first, second] = [await mount(MENU), await mount(MENU)];
+    await toggle(first, CHORES);
+    await settle([second]);
+    expect(checked(second, CHORES)).toBe(false);
+  });
+
+  it('takes up another tab’s write to either key, keeping what the other key holds', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount(MENU);
+    const writer = await mount(MENU);
+    await toggle(writer, CHORES);
+    await toggle(writer, ANNA);
+    writer.remove();
+    const tab = (key: string) =>
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key,
+          newValue: localStorage.getItem(key),
+          storageArea: localStorage,
+        }),
+      );
+    // The page's own announcement has reached this card; undo it, so only the other tab's write
+    // can hide anything.
+    (card as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars = new Set();
+    card.requestUpdate();
+    await settle([card]);
+    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
+    tab(TODO_CHOICE_STORAGE_KEY);
+    await settle([card]);
+    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, false]);
+    tab(VIEW_CHOICE_STORAGE_KEY);
+    await settle([card]);
+    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
+  });
+
+  it('shows and hides the lists with Show all and Hide all', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount(MENU);
+    $(card, '[data-action="hide-all"]')!.click();
+    await settle([card]);
+    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
+    $(card, '[data-action="show-all"]')!.click();
+    await settle([card]);
+    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
+  });
+
+  it('hands the overlay the lists it hides', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    const card = await mount(MENU);
+    await toggle(card, CHORES);
+    let detail: { dialogParams?: { hidden: string[]; todos?: TodoConfig.OverlayTodos } } = {};
+    card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    expect(detail.dialogParams?.hidden).toEqual([CHORES]);
+    expect(detail.dialogParams?.todos?.hiddenLists).toEqual([CHORES]);
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, ...detail.dialogParams };
+    inner.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...MENU });
+    inner.hass = hass();
+    document.body.appendChild(inner);
+    await settle([inner]);
+    expect(checked(inner, CHORES)).toBe(false);
+  });
+
+  it('forgets every to-do choice on Reset', async () => {
+    TodoConfig.TODO_SURFACES.add('filter');
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({
+      ...LIST_CARD,
+      toolbar: { show: true, legend: 'menu', reset: true },
+    });
+    expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(true);
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    // The body alone lights it.
+    expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(false);
+    await toggle(card, CHORES);
+    const reset = $(card, '.reset-button')!;
+    reset.click();
+    await settle([card]);
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '').not.toContain(CHORES);
+    expect(stored()).toEqual([]);
+    expect(checked(card, CHORES)).toBe(true);
+    expect($(card, '.todo-view')).toBeNull();
   });
 });
