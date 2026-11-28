@@ -161,3 +161,73 @@ export function resolveTodoSetup(
 export function filterableIds(calendars: ReadonlyArray<string>, setup: TodoSetup): string[] {
   return [...calendars, ...setup.lists];
 }
+
+/** The narrowest card the sidebar docks on, in CSS pixels. */
+export const DOCK_MIN_WIDTH = 720;
+
+/**
+ * How far past its line the dock's rule must hold before the sidebar docks, so a card resting at
+ * the line does not flicker; it leaves as soon as the rule fails.
+ */
+export const DOCK_HYSTERESIS = 4;
+
+/** The sidebar's width and the gap after it, at a card width (spec §6.2). */
+export function sidebarWidth(cardPx: number): number {
+  return Math.min(320, Math.max(256, Math.floor(0.29 * cardPx)));
+}
+
+/**
+ * The calendar column's width beside a docked sidebar, its card-equivalent width, so every width
+ * rule of the layouts applies to it unchanged.
+ *
+ * @param cardPx - The card's width
+ * @returns The calendar column's width
+ */
+export function calendarWidth(cardPx: number): number {
+  return cardPx - sidebarWidth(cardPx) - 16;
+}
+
+/**
+ * Whether the sidebar docks at a card width: from {@link DOCK_MIN_WIDTH}, and only where the
+ * calendar keeps its layout at the calendar column's width, as the layout's own live fit says
+ * (`keeps`). It enters where the rule holds {@link DOCK_HYSTERESIS} pixels narrower, and leaves
+ * where it fails.
+ *
+ * @param cardPx - The card's width
+ * @param keeps - Whether the layout keeps its form at a calendar column this wide
+ * @param docked - Whether the sidebar docks now
+ * @returns Whether it docks
+ */
+export function dockFits(
+  cardPx: number,
+  keeps: (calendarPx: number) => boolean,
+  docked: boolean,
+): boolean {
+  if (cardPx < DOCK_MIN_WIDTH) return false;
+  const calendar = calendarWidth(cardPx);
+  return keeps(docked ? calendar : calendar - DOCK_HYSTERESIS);
+}
+
+/**
+ * Whether the sidebar shows where it docks (spec §6.3): the device's own choice while `◧` is
+ * drawn, else the author's policy; `auto` opens it except on a Month card under 1,000 px, with
+ * the dock's hysteresis.
+ *
+ * @param setup - The card's to-do setup
+ * @param view - The layout drawn
+ * @param cardPx - The card's width
+ * @param stored - The device's choice, read only while `◧` is drawn
+ * @param open - Whether it shows now
+ * @returns Whether it shows
+ */
+export function sidebarOpens(
+  setup: TodoSetup,
+  view: Types.EffectiveView,
+  cardPx: number,
+  stored: boolean | undefined,
+  open: boolean,
+): boolean {
+  if (stored !== undefined) return stored;
+  if (setup.sidebar !== 'auto') return setup.sidebar === 'open';
+  return view !== 'month' || cardPx >= (open ? 1000 : 1000 + DOCK_HYSTERESIS);
+}

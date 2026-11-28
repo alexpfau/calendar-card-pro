@@ -165,7 +165,11 @@ export class CardOverlay extends Shell.PopoverShell {
     // Opened again while still playing its way out: gone at once, so it opens afresh.
     if (this._closing) this._closeNow();
     const card = document.createElement(params.cardTag) as OverlayCard;
-    card.overlayFrame = { close: () => this._close(), hidden: params.hidden };
+    card.overlayFrame = {
+      close: () => this._close(),
+      hidden: params.hidden,
+      ...(params.todos && { todos: params.todos }),
+    };
     card.hass = this.hass;
     card.setConfig(params.config as Partial<Types.Config>);
     card.openOn(params.day);

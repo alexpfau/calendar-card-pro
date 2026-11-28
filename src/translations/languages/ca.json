@@ -19,6 +19,7 @@
   "viewColumns": "Columnes",
   "viewGrid": "Quadrícula",
   "viewMonth": "Mes",
+  "viewTodos": "Tasques",
   "layout": "Disposició",
   "layoutCurrent": "Disposició: {view}",
   "openFullSize": "Obre a mida completa",

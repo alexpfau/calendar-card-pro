@@ -32,6 +32,7 @@
   "viewColumns": "คอลัมน์",
   "viewGrid": "ตาราง",
   "viewMonth": "เดือน",
+  "viewTodos": "สิ่งที่ต้องทำ",
   "layout": "เค้าโครง",
   "layoutCurrent": "เค้าโครง: {view}",
   "openFullSize": "เปิดแบบเต็มขนาด",

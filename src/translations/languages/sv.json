@@ -11,6 +11,7 @@
   "viewColumns": "Kolumner",
   "viewGrid": "Tidsrutnät",
   "viewMonth": "Månad",
+  "viewTodos": "Att göra",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
   "openFullSize": "Öppna i full storlek",

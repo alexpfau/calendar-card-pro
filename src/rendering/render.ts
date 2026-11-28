@@ -124,6 +124,43 @@ function renderRefreshOutcome(outcome: 'done' | 'failed'): TemplateResult {
  * Tab order, which runs the card's tap from the keyboard and from assistive technology. It
  * takes no pointer input, so a tap on the card still lands where it always did.
  */
+/**
+ * What a card with to-do lists draws beside or in place of the calendar (spec §6.1): the docked
+ * sidebar's region, the To-dos view while it shows, and a title row of its own where no toolbar
+ * draws one, holding the capsule.
+ */
+export interface TodoStructure {
+  sidebar?: TemplateResult;
+  view?: TemplateResult;
+  titleRow?: (title: TemplateResult) => TemplateResult;
+  /** What the to-do surfaces last said, read out by the card's status region. */
+  status?: string;
+}
+
+/**
+ * The card's corner while no refresh button is drawn: how an asked refresh ended, or the
+ * spinner while it loads; for the to-do template, which the card's own keeps inline.
+ *
+ * @param phase - The refresh's phase
+ * @param isLoading - Whether the card loads
+ * @returns The corner, or nothing
+ */
+function renderCorner(
+  phase: Toolbar.RefreshPhase,
+  isLoading: boolean,
+): TemplateResult | typeof nothing {
+  if (phase === 'done' || phase === 'failed') return renderRefreshOutcome(phase);
+  if (!isLoading && phase !== 'turning') return nothing;
+  return html`<div
+    class=${phase === 'turning' ? 'loading-indicator' : 'loading-indicator unasked'}
+    role="status"
+    aria-live="polite"
+    title="Loading"
+  >
+    <div class="spinner" aria-hidden="true"></div>
+  </div>`;
+}
+
 export interface TapControl {
   /** Its accessible name: the action's own word where it has one, else the card's name. */
   label: string;
@@ -203,6 +240,7 @@ export function renderMainCardStructure(
   tapControl?: TapControl,
   weatherStale: boolean = false,
   lanesScroll: boolean = false,
+  todo?: TodoStructure,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -260,6 +298,49 @@ export function renderMainCardStructure(
   ]
     .filter((cls) => cls !== '')
     .join(' ');
+
+  if (todo) {
+    // A card with to-do lists draws through a template of its own, so a card without keeps this
+    // one, node for node (spec §6.1). Docked, the toolbar's heading row moves into the calendar
+    // column beside the sidebar; the To-dos view takes the calendar's place while it shows.
+    const rows = todo.sidebar ? Toolbar.toolbarRows(toolbar, titleBlock) : undefined;
+    const header = rows?.[0] ?? toolbarBlock ?? todo.titleRow?.(titleBlock) ?? titleBlock;
+    const calendar = html`<div class=${contentClass}>${content}</div>`;
+    return html`<ha-card
+      class=${cardClasses}
+      style=${styleMap(customStyles)}
+      tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
+      role=${isCardButton ? 'button' : nothing}
+      aria-busy=${isLoading ? 'true' : 'false'}
+      @keydown=${handlers.keyDown}
+      @keyup=${handlers.keyUp}
+      @click=${handlers.click}
+      @pointerdown=${handlers.pointerDown}
+      @pointermove=${handlers.pointerMove}
+      @pointerup=${handlers.pointerUp}
+      @pointercancel=${handlers.pointerCancel}
+      @pointerleave=${handlers.pointerLeave}
+      @lostpointercapture=${handlers.lostPointerCapture}
+      @touchmove=${handlers.touchMove ?? nothing}
+      @touchend=${handlers.touchEnd ?? nothing}
+      @selectstart=${handlers.nativeDrag ?? nothing}
+      @dragstart=${handlers.nativeDrag ?? nothing}
+    >
+      ${lead}${toolbar.refresh ? nothing : renderCorner(refreshPhase, isLoading)}
+      <div class=${headerClass}>${header}</div>
+      ${
+        todo.view
+          ? html`<div class="todo-view">${todo.view}</div>`
+          : todo.sidebar
+            ? html`<div class="todo-dock">
+                ${todo.sidebar}
+                <div class="todo-calendar">${rows?.[1] ?? nothing}${calendar}</div>
+              </div>`
+            : calendar
+      }
+      ${notice}<span class="todo-status" role="status">${todo.status ?? ''}</span>
+    </ha-card>`;
+  }
 
   // The header's binding stands on a line of its own, as it did before there was a toolbar, so a
   // card without one keeps the same whitespace on either side of its title, byte for byte.

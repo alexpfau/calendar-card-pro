@@ -327,6 +327,12 @@ export interface Config {
 export type EffectiveView = 'list' | 'column' | 'grid' | 'month';
 
 /**
+ * What the view switcher offers on a card with to-do lists: the layouts, and the To-dos view as a
+ * sibling of them, never a fifth layout, so nothing keyed by `EffectiveView` can see it.
+ */
+export type SwitcherEntry = EffectiveView | 'todos';
+
+/**
  * The `overlay:` block: any option of the card, for the card the `overlay` action opens, which
  * takes them over the card's own. Its size is the overlay's, so the height options do nothing here.
  */
@@ -2071,6 +2077,11 @@ export interface Translations {
   viewColumns: string;
   viewGrid: string;
   viewMonth: string;
+  /**
+   * The To-dos view's name: the switcher's entry beside the layouts and its pictogram's name, the
+   * capsule's word, on a card with to-do lists (spec §19.1).
+   */
+  viewTodos: string;
   /**
    * The view switcher's name, which its group carries for assistive technology, and the name of
    * the menu it opens where a narrow card collapses it into one button: "Layout".

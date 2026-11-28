@@ -24,6 +24,7 @@
   "viewColumns": "列",
   "viewGrid": "网格",
   "viewMonth": "月",
+  "viewTodos": "待办",
   "layout": "布局",
   "layoutCurrent": "布局：{view}",
   "openFullSize": "放大查看",

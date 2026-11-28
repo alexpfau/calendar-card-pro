@@ -9,13 +9,15 @@
  * mismatched kit would draw with another build's Lit.
  */
 
-import type { CSSResult, css, html, nothing, svg } from 'lit';
+import type { CSSResult, TemplateResult, css, html, nothing, svg } from 'lit';
 import type { classMap } from 'lit/directives/class-map.js';
 import type { repeat } from 'lit/directives/repeat.js';
 import type { styleMap } from 'lit/directives/style-map.js';
 
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
+import type { TodoSetup } from '../config/todo-config';
+import type { Hass } from '../config/types';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
 export const KIT_VERSION = 1;
@@ -41,6 +43,38 @@ export interface TodoKit {
   };
 }
 
+/**
+ * One card, Day Panel, popover or overlay card, as the to-do surfaces reach it. The runtime holds
+ * no reference to one after its surfaces are disposed, so it keeps no card alive.
+ */
+export interface TodoHost {
+  /** The dashboard card that owns the check-offs made here. */
+  readonly cardId: string;
+  hass(): Hass | undefined;
+  setup(): TodoSetup;
+  language(): string;
+  requestUpdate(): void;
+  /** Says something in the card's status region. */
+  announce(text: string): void;
+  focusTarget(): HTMLElement;
+}
+
+/** A to-do surface one host draws: the sidebar or the To-dos view. */
+export interface TodoSurfaceHandle {
+  render(): TemplateResult;
+  /** Releases its leases, observers, timers and listeners. */
+  dispose(): void;
+}
+
+/** What the card's own controls show once `todos.js` counts: `◧`'s dot and the capsule's count. */
+export interface TodoChrome {
+  /** Open to-dos overdue or due today in the shown lists, and whether any is overdue. */
+  count: number;
+  overdue: boolean;
+  /** The capsule's accessible name, "To-dos 4, 2 due today, 2 overdue". */
+  capsuleName: string;
+}
+
 /** What `install` hands back: everything a card with lists draws and keeps through. */
 export interface TodoRuntime {
   /** The to-do surfaces' one stylesheet. */
@@ -54,6 +88,10 @@ export interface TodoRuntime {
   strings(language: string): TodoStrings;
   /** The page's one store: every card's lists, their snapshots and the write coordinator. */
   readonly store: TodoStore;
+  /** A surface for a host, from the landing that draws it; absent until then. */
+  createSurface?(host: TodoHost, form: 'sidebar' | 'view'): TodoSurfaceHandle;
+  /** The counts the card's own controls show, from the landing that counts them. */
+  chrome?(host: TodoHost): TodoChrome;
 }
 
 /** What `todos.js` exports. */
