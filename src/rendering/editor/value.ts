@@ -156,18 +156,21 @@ export function changedKeys(
  * What stripping one layout's own block needs to know about that layout.
  */
 interface StrippedBlock {
+  /**
+   * The layout. Which options its block may override, which of those it gives a default of its
+   * own, and what it inherits without a line all come from the view registry, so this cannot
+   * disagree with the card (`ViewConfig.inheritedViewValue`).
+   */
+  readonly view: Types.EffectiveView;
   /** The block's configuration key. */
   readonly blockKey: 'column' | 'time_grid' | 'month';
   /** Options only this layout reads, with their defaults. */
   readonly defaults: Readonly<Record<string, unknown>>;
   /** Resolves one of those options as the card does before using it. */
   normalize(key: string, value: unknown): unknown;
-  /** Top-level options the block may override. */
-  readonly overrideKeys: ReadonlyArray<string>;
-  /** Overridable options whose default in this layout differs from the card's. */
-  readonly defaultOverrides: Readonly<Record<string, unknown>>;
   /**
-   * Whether a value set for one of `defaultOverrides` is kept even where it equals what the
+   * Whether a value set for an option the layout gives a default of its own
+   * (`ViewConfig.hasDivergentDefault`) is kept even where it equals what the
    * layout would use without it. Grid's are: the editor once wrote them when switching a card to
    * Grid, so that the layout's own look shows in its own workspace as set there, and the stored
    * blocks that came of it are left alone (see `reconcileTimeGridValues`).
@@ -212,7 +215,7 @@ function stripBlockDefaults(
     return undefined;
   }
 
-  const overrideKeys = new Set<string>(layout.overrideKeys);
+  const overrideKeys = new Set<string>(ViewConfig.viewBlockFor(layout.view)!.overrideKeys);
   const result: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
@@ -248,11 +251,11 @@ function stripBlockDefaults(
     }
 
     if (overrideKeys.has(key)) {
-      if (layout.keepsDivergentOverrides && Helpers.hasOwn(layout.defaultOverrides, key)) {
+      if (layout.keepsDivergentOverrides && ViewConfig.hasDivergentDefault(key, layout.view)) {
         result[key] = value;
         continue;
       }
-      const inherited = layout.defaultOverrides[key] ?? config[key as keyof Types.Config];
+      const inherited = ViewConfig.inheritedViewValue(config, key, layout.view);
       const resolved = normalizeRootValue(key, value);
       const kept = held && (readsAsWritten(value, resolved) || readsInPixels(value, resolved));
       if (!kept && deepEqual(normalizeRootValue(key, inherited), resolved)) continue;
@@ -267,12 +270,11 @@ function stripBlockDefaults(
 }
 
 const COLUMN_BLOCK: StrippedBlock = {
+  view: 'column',
   blockKey: 'column',
   defaults: ViewConfig.COLUMN_DEFAULTS,
   normalize: (key, value) =>
     ViewConfig.normalizeColumnValue(key as keyof typeof ViewConfig.COLUMN_DEFAULTS, value),
-  overrideKeys: ViewConfig.COLUMN_OVERRIDE_KEYS,
-  defaultOverrides: ViewConfig.COLUMN_DEFAULT_OVERRIDES,
   keepsDivergentOverrides: false,
   // Decided by asking the resolver: the floor's default is dynamic (two, or every day under
   // cramp, never more than `days_to_show`), and it parses, floors and clamps, so a line is
@@ -285,22 +287,20 @@ const COLUMN_BLOCK: StrippedBlock = {
 };
 
 const TIME_GRID_BLOCK: StrippedBlock = {
+  view: 'grid',
   blockKey: 'time_grid',
   defaults: ViewConfig.TIME_GRID_DEFAULTS,
   normalize: (key, value) =>
     ViewConfig.normalizeTimeGridValue(key as keyof typeof ViewConfig.TIME_GRID_DEFAULTS, value),
-  overrideKeys: ViewConfig.TIME_GRID_OVERRIDE_KEYS,
-  defaultOverrides: ViewConfig.TIME_GRID_DEFAULT_OVERRIDES,
   keepsDivergentOverrides: true,
 };
 
 const MONTH_BLOCK: StrippedBlock = {
+  view: 'month',
   blockKey: 'month',
   defaults: ViewConfig.MONTH_DEFAULTS,
   normalize: (key, value) =>
     ViewConfig.normalizeMonthValue(key as keyof typeof ViewConfig.MONTH_DEFAULTS, value),
-  overrideKeys: ViewConfig.MONTH_OVERRIDE_KEYS,
-  defaultOverrides: ViewConfig.MONTH_DEFAULT_OVERRIDES,
   keepsDivergentOverrides: false,
 };
 

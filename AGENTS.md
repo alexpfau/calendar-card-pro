@@ -274,6 +274,15 @@ harmless there, as such a calendar stays hidden until an answer comes, which is 
 those conditions expects anyway; to make one show, push an answer, as `withCore` in
 `tests/visibility-card.test.ts` does.
 
+🚨 **A configuration is never changed once it has been resolved, and neither is the answer.**
+`resolveEffectiveConfig` remembers its answer per configuration object and view, and
+`resolveViewOption` reads it, so an edit made in place afterwards is never seen: the next caller
+gets the answer for a configuration that no longer exists. Build a new object instead, as every
+caller in `src/` does. `tests/setup/freeze-remembered.ts` freezes every remembered configuration,
+the view blocks it holds and its answer for the whole suite, so code or a test that edits one
+throws where it does. Seven tests edited one when the memo arrived, and one of them failed on the
+stale answer.
+
 🚨 **A test that walks a table's own keys cannot notice a key leaving it.** The idiom
 `for (const key of Object.keys(TABLE)) expect(somethingAbout(key)).toBeDefined()` reads
 like coverage and is not: delete an entry and the loop runs one fewer time, so the suite

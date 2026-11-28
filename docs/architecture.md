@@ -233,7 +233,10 @@ the legacy List-only options.
 
 ::: warning One Rule, One Implementation
 `resolveEffectiveConfig` applies that order, in bulk, and the card renders through it;
-`resolveViewOption` answers one option by reading it. A change to the rule is a change there.
+`resolveViewOption` answers one option by reading it, and the editor's minimizer asks
+`inheritedViewValue` what a layout takes without its own line, from the same layer. A change to
+the rule is a change there. The answer is remembered per configuration object and view, so a
+resolved configuration is never changed in place.
 :::
 
 - **Scopes.** The scope is the place, not a setting: a layout's page and its topic pages carry

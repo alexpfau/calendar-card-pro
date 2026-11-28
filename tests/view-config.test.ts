@@ -1371,15 +1371,13 @@ describe('computeColumnThresholdPxFor', () => {
 
 describe('resolveMinDaysToShow', () => {
   it('defaults Columns to two columns, never more than its own days', () => {
-    const config = buildConfig(PAGING);
-
     for (const [days, floor] of [
       [7, 2],
       [3, 2],
       [2, 2],
       [1, 1],
     ]) {
-      config.days_to_show = days;
+      const config = buildConfig({ ...PAGING, days_to_show: days });
       expect(resolveMinDaysToShow(config), `days_to_show: ${days}`).toBe(floor);
     }
   });
@@ -1397,11 +1395,10 @@ describe('resolveMinDaysToShow', () => {
     // toolbar that is not shown: none has an arrow or a swipe, so Columns keeps every day or
     // falls back to the list, as before it shed. A floor written is kept as written.
     for (const toolbar of [undefined, { show: true, navigation: false }, { navigation: true }]) {
-      const config = buildConfig(toolbar ? { toolbar } : {});
-      config.days_to_show = 7;
+      const config = buildConfig({ ...(toolbar ? { toolbar } : {}), days_to_show: 7 });
       expect(resolveMinDaysToShow(config), JSON.stringify(toolbar)).toBe(7);
-      config.column = { min_days_to_show: 3 };
-      expect(resolveMinDaysToShow(config), JSON.stringify(toolbar)).toBe(3);
+      const written = { ...config, column: { min_days_to_show: 3 } };
+      expect(resolveMinDaysToShow(written), JSON.stringify(toolbar)).toBe(3);
     }
   });
 
@@ -1424,12 +1421,11 @@ describe('resolveMinDaysToShow', () => {
   });
 
   it('leaves Grid’s default at one, squeezing or not', () => {
-    const config = buildConfig();
-    config.days_to_show = 7;
+    const config = buildConfig({ days_to_show: 7 });
 
     expect(resolveMinDaysToShow(config, 'grid')).toBe(1);
-    config.time_grid = { min_days_fallback: 'cramp' };
-    expect(resolveMinDaysToShow(config, 'grid')).toBe(1);
+    const cramp = { ...config, time_grid: { min_days_fallback: 'cramp' as const } };
+    expect(resolveMinDaysToShow(cramp, 'grid')).toBe(1);
   });
 
   it('reads a configured floor out of the column block', () => {
@@ -1451,11 +1447,8 @@ describe('resolveMinDaysToShow', () => {
   });
 
   it('clamps zero and negatives up to one', () => {
-    const config = buildConfig();
-    config.days_to_show = 7;
-
     for (const value of [0, -1, -100]) {
-      config.column = { min_days_to_show: value };
+      const config = buildConfig({ days_to_show: 7, column: { min_days_to_show: value } });
       expect(resolveMinDaysToShow(config)).toBe(1);
     }
   });
@@ -1471,11 +1464,12 @@ describe('resolveMinDaysToShow', () => {
   it('falls back to the default floor for a value that is not a number', () => {
     // The column block is raw user input and never passes through normalizeConfig's
     // numeric sweep, so a string reaches this function intact.
-    const config = buildConfig(PAGING);
-    config.days_to_show = 7;
-
     for (const value of ['banana', '', Number.NaN, Number.POSITIVE_INFINITY]) {
-      config.column = { min_days_to_show: value as unknown as number };
+      const config = buildConfig({
+        ...PAGING,
+        days_to_show: 7,
+        column: { min_days_to_show: value as unknown as number },
+      });
       expect(resolveMinDaysToShow(config)).toBe(2);
     }
   });

@@ -1507,23 +1507,25 @@ export function monthSetsCardSize(config: Types.Config): boolean {
 /**
  * The whole height a List card is drawn at while it is compact, and its cap.
  *
- * `compact_card_height` and `compact_card_max_height`, from the `list:` block or the top level,
- * each taking the card's own as List resolves it ({@link resolveCardSize}) while unset. A value
- * written as nothing, or as something no card height can be, counts as unset at its level, so an
- * unusable line in `list:` falls back to the top level's. An explicit `auto` or `none` is a value:
- * it keeps the card's own out, as Month's narrow pair does. Expanded, or in any other layout, the
- * card's own pair applies, which the caller decides.
+ * `compact_card_height` and `compact_card_max_height` as List resolves them
+ * ({@link resolveEffectiveConfig}: the `list:` block's line, else the top level), each taking the
+ * card's own as List resolves it ({@link resolveCardSize}) while unset. A value written as nothing,
+ * or as something no card height can be, counts as unset at its level, so an unusable line in
+ * `list:` falls back to the top level's: the rule hoists such a line as nothing, and the top
+ * level is read again. An explicit `auto` or `none` is a value: it keeps the card's own out, as
+ * Month's narrow pair does. Expanded, or in any other layout, the card's own pair applies, which
+ * the caller decides.
  *
  * @param config - Merged configuration, defaults already applied
  * @returns The height and the cap the compact card is drawn at
  */
 export function resolveCompactCardSize(config: Types.Config): CardSize {
   const card = resolveCardSize(config, 'list');
-  const block = blockValues(config, 'list') as Types.ListOverrides | undefined;
+  const list = resolveEffectiveConfig(config, 'list');
   const own = (
     key: 'compact_card_height' | 'compact_card_max_height',
     valid: (value: unknown) => string | undefined,
-  ): string | undefined => valid(block?.[key]) ?? valid(config[key]);
+  ): string | undefined => valid(list[key]) ?? valid(config[key]);
 
   return {
     height: own('compact_card_height', toValidCardHeight) ?? card.height,
@@ -2457,7 +2459,8 @@ export function viewCssClass(view: Types.EffectiveView): string {
  * top level nobody normalized raw where the card reads it normalized. Neither reached the
  * screen, because the card renders through the bulk form, but each was a second answer to
  * "what does this view use", waiting for a caller to trust it. Reading the bulk form makes
- * the answer the card draws the only one there is.
+ * the answer the card draws the only one there is, and its memo makes a read after the
+ * first a lookup.
  *
  * The active view is supplied rather than read from `config.view`, because a requested
  * column view may be rendering the list fallback.
@@ -2479,7 +2482,8 @@ export function resolveViewOption<K extends keyof Types.ColumnOverrides & keyof 
  * Applies a view's override block to a configuration, once, for the view being rendered.
  *
  * This is where the precedence between a view and the top level lives, and the only place:
- * {@link resolveViewOption} reads its answer from here. An option takes, in order:
+ * {@link resolveViewOption} reads its answer from here, and the editor's {@link
+ * inheritedViewValue} the same rule without the block. An option takes, in order:
  *
  * 1. the value the view keeps fixed ({@link MONTH_PINNED}), whatever is written;
  * 2. the view block's own value, where the view hoists the option (its `overrideKeys`) and
@@ -2492,12 +2496,20 @@ export function resolveViewOption<K extends keyof Types.ColumnOverrides & keyof 
  * renderers read it. `weather` is the view's own (`resolveViewWeather`). Wherever anything
  * applies, the numeric options are then normalized on the merged object, so a quoted number
  * reads the same in a block as at the root; where nothing does, the configuration itself
- * comes back (below).
+ * comes back ({@link computeEffectiveConfig}).
  *
  * This bulk form avoids threading the effective view through every renderer that reads
  * `Types.Config`. Its `onlyKeys` stay in the block for {@link resolveColumnOption}. The
  * block itself remains on the returned object because downstream view-only resolution
  * still needs it.
+ *
+ * 🚨 Remembered per configuration object and view (`Helpers.memoizeByIdentity`), because
+ * {@link resolveViewOption} reads its answer from here and the editor asks for options thousands
+ * of times while it builds one page with every setting shown. That makes two promises, which the
+ * whole test suite holds the card and the editor to by freezing what is remembered
+ * (`tests/setup/freeze-remembered.ts`): a configuration is never changed once it has been
+ * resolved, and what this returns is never changed by whoever receives it. Build a new object
+ * instead, as every caller does.
  *
  * @param config - Merged configuration, defaults already applied
  * @param effectiveView - View currently being rendered
@@ -2507,34 +2519,71 @@ export function resolveEffectiveConfig(
   config: Types.Config,
   effectiveView: Types.EffectiveView,
 ): Types.Config {
-  const block = VIEW_BLOCKS[effectiveView];
+  return effectiveConfigs(config, effectiveView);
+}
 
-  if (!block) {
-    return config;
-  }
-
-  const overrides = blockValues(config, effectiveView);
-
+/**
+ * What a view lays over the top level: its divergent defaults, then its block's own values for
+ * the options it hoists, then `own`, what the view resolves by a rule of its own, then what it
+ * keeps fixed. Steps 1 to 3 of {@link resolveEffectiveConfig}'s rule; any key it leaves out takes
+ * the top level.
+ *
+ * @param block - The view's registry entry
+ * @param overrides - Its block as written, or `undefined` for none
+ * @param own - Values the view resolves itself, laid before the fixed ones
+ * @returns The layer, a new object
+ */
+function viewLayer(
+  block: ViewBlock,
+  overrides: Types.ColumnOverrides | Types.TimeGridOverrides | undefined,
+  own: Readonly<Record<string, unknown>> = {},
+): Record<string, unknown> {
   // Seeded first, so an explicit block value overwrites the view default and a card
   // carrying no block at all still receives the divergent defaults.
-  const applied: Record<string, unknown> = { ...block.defaultOverrides };
+  const layer: Record<string, unknown> = { ...block.defaultOverrides };
 
   if (overrides) {
     for (const key of block.overrideKeys) {
       const typedKey = key as keyof Types.ColumnOverrides;
 
       if (hasOverride(overrides, typedKey)) {
-        applied[key] = coercePixelLength(key as keyof Types.Config, overrides[typedKey]);
+        layer[key] = coercePixelLength(key as keyof Types.Config, overrides[typedKey]);
       }
     }
   }
 
-  // Only where it differs, so a card whose weather every view reads alike keeps its identity.
-  const weather = resolveViewWeather(config, effectiveView);
-  if (weather !== config.weather) applied.weather = weather;
+  Object.assign(layer, own);
 
   // Last, so neither the top level nor the block can move what the view keeps fixed.
-  if (block.pinned) Object.assign(applied, block.pinned);
+  if (block.pinned) Object.assign(layer, block.pinned);
+
+  return layer;
+}
+
+/**
+ * {@link resolveEffectiveConfig}, computed.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param effectiveView - View currently being rendered
+ * @returns The configuration as it applies in that view
+ */
+function computeEffectiveConfig(
+  config: Types.Config,
+  effectiveView: Types.EffectiveView,
+): Types.Config {
+  const block = VIEW_BLOCKS[effectiveView];
+
+  if (!block) {
+    return config;
+  }
+
+  // Only where it differs, so a card whose weather every view reads alike keeps its identity.
+  const weather = resolveViewWeather(config, effectiveView);
+  const applied = viewLayer(
+    block,
+    blockValues(config, effectiveView),
+    weather !== config.weather ? { weather } : {},
+  );
 
   // Identity on the no-op path. List's block has no divergent defaults, so an unpopulated
   // `list:` leaves nothing to apply — and the card memoizes on configuration identity and
@@ -2543,6 +2592,32 @@ export function resolveEffectiveConfig(
   return Object.keys(applied).length === 0
     ? config
     : normalizeNumericOptions({ ...config, ...applied } as Types.Config);
+}
+
+const effectiveConfigs = Helpers.memoizeByIdentity(computeEffectiveConfig);
+
+/**
+ * What a view takes for an option where its block holds no line for it, as written: what it keeps
+ * fixed, else its divergent default, else the top level. {@link resolveEffectiveConfig}'s rule
+ * without its step 2, and before the numeric options are normalized, for the editor, which judges
+ * whether a block's line does anything by comparing what it would inherit with what it holds,
+ * each normalized its own way (`value.ts` › `stripBlockDefaults`).
+ *
+ * @param config - Merged configuration
+ * @param key - The option
+ * @param view - The view whose block is being judged
+ * @returns What the view uses without its own line
+ */
+export function inheritedViewValue(
+  config: Readonly<Types.Config>,
+  key: string,
+  view: Types.EffectiveView,
+): unknown {
+  const block = VIEW_BLOCKS[view];
+  const layer = block === undefined ? {} : viewLayer(block, undefined);
+  return Helpers.hasOwn(layer, key)
+    ? layer[key]
+    : (config as unknown as Record<string, unknown>)[key];
 }
 
 //-----------------------------------------------------------------------------
