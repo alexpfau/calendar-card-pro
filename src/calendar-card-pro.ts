@@ -3024,7 +3024,7 @@ class CalendarCardPro extends LitElement {
    */
   private _todosButton(): Toolbar.TodosButton | undefined {
     // While the To-dos view shows, its slot is kept and nothing is drawn in it until the view's
-    // rail can show (`_todosSlot`).
+    // rail can show (`todosSlot` in `_headerToolbar`).
     if (!this._drawsTodosButton || this._showsTodos) return undefined;
     return {
       pressed: this._sidebarShown,
