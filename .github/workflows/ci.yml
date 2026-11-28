@@ -221,13 +221,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Vitest takes one worker per core but one, leaving a core for its own process, which
-      # mostly waits; on a standard runner that left one of four cores idle. CI is outside
-      # `scripts/vitest-limits.mjs`, so the count is set here.
-      - name: Use every core
-        run: |
-          echo "VITEST_MAX_WORKERS=$(nproc)" >> "$GITHUB_ENV"
-          echo "$(nproc) cores, $(free -g | awk '/^Mem:/ { print $2 }') GiB"
+      # Vitest's own count, one worker per core but one, is the right one here: a worker on
+      # every core was measured slower, every heavy file 30 to 50% longer as the fourth worker
+      # took the core Vitest's own process and V8's garbage collector run on, and two tests
+      # timed out. CI is outside `scripts/vitest-limits.mjs`. This only records the runner.
+      - name: Runner size
+        run: echo "$(nproc) cores, $(free -g | awk '/^Mem:/ { print $2 }') GiB"
 
       - name: Test
         run: npm test

@@ -601,9 +601,9 @@ things make the split work, and each constrains new tests:
   measured seconds for every file over 10 s, deals the costliest first to the job holding the
   least, and starts the costliest first in every run, locally too, where Vitest's own cached
   durations take precedence. A file missing from the table still runs; it only counts as
-  1.5 s, so balance drifts as files grow. **Add a file to `WEIGHTS` once it takes 10 s on CI**,
+  1 s, so balance drifts as files grow. **Add a file to `WEIGHTS` once it takes 10 s on CI**,
   reading the costliest files from the `lint-build` job's summary, which lists them on every
-  run.
+  run, measured the way the table is: from a file's start to its end.
 - **A job cannot end before its longest file, and a file's tests run one after another.** So
   a corpus walk too long for one job's share runs in files of its own:
   `editor-warm-up-corpus-<n>.test.ts` (six) and `editor-reachability-<n>.test.ts` (three),
