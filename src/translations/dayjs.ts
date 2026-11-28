@@ -46,16 +46,19 @@ import 'dayjs/locale/vi';
 import 'dayjs/locale/zh-cn';
 import 'dayjs/locale/zh-tw';
 
-import { intlCache, intlLocales } from './intl-locales';
+import { intlCache, intlLocales, intlSpeaks } from './intl-locales';
 import { DEFAULT_LANGUAGE } from './language-codes';
 
 const relativeUnitFormatters = intlCache<string, Intl.RelativeTimeFormat>();
 
+/** A unit a relative time is counted in. */
+type RelativeUnit = 'second' | 'minute' | 'hour' | 'day' | 'month' | 'year';
+
 /**
- * Format a whole number of days or hours, using the date word for tomorrow.
+ * Format a whole number of units, using the date word for tomorrow.
  *
  * @param value Number of whole units until the event
- * @param unit Calendar days or elapsed hours
+ * @param unit The unit counted
  * @param locale Language code
  * @param numeric `auto` writes one day as the word for tomorrow, `always` as "in 1 day"; by
  *   default only one day is written as the word
@@ -63,7 +66,7 @@ const relativeUnitFormatters = intlCache<string, Intl.RelativeTimeFormat>();
  */
 export function getRelativeUnitString(
   value: number,
-  unit: 'day' | 'hour',
+  unit: RelativeUnit,
   locale: string,
   numeric: 'auto' | 'always' = unit === 'day' && value === 1 ? 'auto' : 'always',
 ): string {
@@ -107,6 +110,11 @@ export function getNowString(locale: string): string {
 /**
  * Get relative time string (e.g., "in 2 days")
  *
+ * Day.js decides the unit and the count, by its own thresholds, in every language. Where its
+ * words for them are wrong ({@link INTL_WORDED}), `Intl` writes them instead, so long as the
+ * browser can write the language; Day.js's English for the same dates says which unit and count
+ * it chose.
+ *
  * @param date Target date
  * @param locale Language code
  * @param reference Instant to measure from; defaults to now
@@ -118,7 +126,79 @@ export function getRelativeTimeString(date: Date, locale: string, reference?: Da
   // nothing else as the argument to locale().
   const dayjsLocale = DAYJS_LOCALE_NAMES[mappedLocale] ?? mappedLocale;
   const target = dayjs(date).locale(dayjsLocale);
-  return reference ? target.from(dayjs(reference)) : target.fromNow();
+  const own = reference ? target.from(dayjs(reference)) : target.fromNow();
+  const worded = INTL_WORDED[mappedLocale];
+  if (worded === undefined || !speaksRelativeTime(mappedLocale)) return own;
+
+  const english = dayjs(date).locale(ENGLISH);
+  const phrase = reference ? english.from(dayjs(reference)) : english.fromNow();
+  if (FEW_SECONDS.test(phrase)) {
+    // `Intl` counts no "few seconds", and a count of them would be stale by the next minute.
+    return worded === 'every' ? getRelativeUnitString(0, 'second', mappedLocale, 'auto') : own;
+  }
+  const counted = COUNTED.exec(phrase);
+  if (counted === null) return own;
+  const count = counted[2] === undefined ? 1 : Number(counted[2]);
+  if (worded === 'counts' && count < 2) return own;
+  const unit = (counted[1] ?? counted[3]) as RelativeUnit;
+  return getRelativeUnitString(
+    phrase.startsWith('in ') ? count : -count,
+    unit,
+    mappedLocale,
+    'always',
+  );
+}
+
+/**
+ * Languages whose relative times `Intl` words rather than Day.js, because Day.js's words are
+ * wrong: `every` for every phrase, `counts` for a count of 2 or more, where Day.js's phrases for
+ * one ("in a month") are right. Measured against `Intl`'s CLDR data for every card language; the
+ * others read the same either way, or differ in style alone, and keep Day.js's words.
+ *
+ * - Croatian: every unit in the nominative singular ("za godina", "za 2 mjeseci").
+ * - Lithuanian: "už 2 dienas" for "po 2 dienų", with no plural forms at all.
+ * - Chinese: "2 天内", "within 2 days", for "2天后", "in 2 days".
+ * - Icelandic, Latvian, Romanian and Serbian: a count ending in 1, and in Romanian one of 20 or
+ *   more, in the wrong form ("eftir 11 dag", "pēc 21 dienām", "peste 21 zile", "пре 21 дан").
+ */
+export const INTL_WORDED: Readonly<Record<string, 'every' | 'counts'>> = {
+  hr: 'every',
+  lt: 'every',
+  'zh-cn': 'every',
+  'zh-tw': 'every',
+  is: 'counts',
+  lv: 'counts',
+  ro: 'counts',
+  sr: 'counts',
+  'sr-latn': 'counts',
+};
+
+/** The language Day.js's phrases are read back from. */
+const ENGLISH = 'en';
+
+/** Day.js's English for under 45 seconds, which carries no count. */
+const FEW_SECONDS = /^(?:in )?a few seconds(?: ago)?$/;
+
+/** Day.js's English for every other span: the unit, with "a" or "an" for one, else the count. */
+const COUNTED =
+  /^(?:in )?(?:an? (minute|hour|day|month|year)|(\d+) (minute|hour|day|month|year)s)(?: ago)?$/;
+
+const speaking = intlCache<string, boolean>();
+
+/**
+ * Whether the browser can write relative times in a language, rather than in English. Kept until
+ * Home Assistant's polyfill learns a language (`forgetIntlFormats`).
+ *
+ * @param language A tag {@link mapLocale} returns
+ * @returns True where `Intl.RelativeTimeFormat` has the language
+ */
+function speaksRelativeTime(language: string): boolean {
+  let speaks = speaking.get(language);
+  if (speaks === undefined) {
+    speaks = intlSpeaks(Intl.RelativeTimeFormat, language);
+    speaking.set(language, speaks);
+  }
+  return speaks;
 }
 
 /**

@@ -263,6 +263,33 @@ describe('a list drawing lanes', () => {
     expect(haCard().classList.contains('swipe-paging')).toBe(false);
   });
 
+  it('tells a scrolling matrix where its dates end and how wide the area is, for the notice', async () => {
+    // The stylesheet keeps an empty day's notice beside the dates from these while the lanes
+    // scroll; a test DOM lays nothing out, so the two sizes are given here.
+    const measure = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('lane-corner')
+        ? ({ width: 59.5, height: 20 } as DOMRect)
+        : measure.call(this);
+    });
+    const { card } = await mount({}, 1200);
+    const area = $(card, '.content-container')!;
+    Object.defineProperty(area, 'clientWidth', { configurable: true, get: () => 234 });
+    const pinned = () =>
+      ['--calendar-card-lane-date-end', '--calendar-card-lane-room'].map((name) =>
+        $(card, '.lane-matrix')!.style.getPropertyValue(name),
+      );
+
+    // Side by side nothing scrolls, and nothing is written.
+    expect(pinned()).toEqual(['', '']);
+    await resize(card, 260);
+    expect($(card, '.lane-matrix-scrolls')).not.toBeNull();
+    expect(pinned()).toEqual(['59.5px', '234px']);
+    expect(text($(card, '.lane-matrix-scrolls .lane-over'))).toContain('No events');
+  });
+
   it('keeps how it draws its lanes within the hysteresis band', async () => {
     const { card } = await mount({}, 1200);
     const scrolls = () => $(card, 'ha-card')!.classList.contains('lanes-scroll');
