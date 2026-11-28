@@ -239,7 +239,6 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 - 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) keeps a calendar in the calendar filter but off the card until someone shows it
 - ⏳ **Countdowns for One Calendar & Time Left**: a calendar can set [its own countdowns](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar), and [`show_time_left`](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) says how long an event under way has left, such as "47 min left"
 - 🏷️ **A Calendar's Label Inside the All-Day Pill**: with `allday_badge: title`, a calendar's [icon, picture or name](https://calendar-card-pro.alexpfau.com/features/event-content#a-calendars-label-inside-the-pill) now sits inside the pill, ahead of the title. ⚠️ `label_icon_color` and `label_image_size` no longer reach a label there
-- 🐛 **Add & Save Answer the First Press**: after typing in an event's description, the first press on Add or Save in the event popover counts, rather than doing nothing
 - 🐛 **Countdowns in Seven More Languages**: Croatian, Lithuanian and Chinese countdowns, and some counts in Icelandic, Latvian, Romanian and Serbian, now read the way those languages write them
 
 ### v6.1
@@ -249,6 +248,7 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 - 📏 **A Height for a Compact List**: [`compact_card_height`](https://calendar-card-pro.alexpfau.com/features/list-view#compact-expanded-heights) keeps a folded list card at a size of its own, and lets it fill the screen once expanded
 - 🏷️ **Larger Pictures & Labels of Several Parts**: [`label_image_size`](https://calendar-card-pro.alexpfau.com/features/core-settings#sizing-a-picture-label) draws a face larger, and [`label` as a list](https://calendar-card-pro.alexpfau.com/features/core-settings#combining-a-picture-an-icon-text) puts a face and an icon before one event
 - 👆 **A Tap on a Day Runs Your Own Action**: [`day_tap_action`](https://calendar-card-pro.alexpfau.com/features/actions#running-another-action-from-a-day) takes Home Assistant's own actions, with the day you tapped filled in. ⚠️ A `day_tap_action` that already held one now runs it
+- 🐛 **Taps & the Event Popover**: v6.1.1 keeps a tap that [opens the card full size](https://calendar-card-pro.alexpfau.com/features/actions#opening-the-card-full-size) on a touch screen from opening an event as well, and makes Add and Save in [the event popover](https://calendar-card-pro.alexpfau.com/features/actions#the-event-popover) answer the first press
 
 ### v6.0
 
