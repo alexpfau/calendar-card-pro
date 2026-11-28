@@ -159,8 +159,8 @@ describe('calendar-day countdowns', () => {
     { language: 'DA', tomorrow: 'i morgen', twoDays: 'om 2 dage' },
     { language: 'de-DE', tomorrow: 'morgen', twoDays: 'in 2 Tagen' },
     { language: 'fr', tomorrow: 'demain', twoDays: 'dans 2 jours' },
-    { language: 'zh-cn', tomorrow: '明天', twoDays: '2 天内' },
-    { language: 'zh-tw', tomorrow: '明天', twoDays: '2 天內' },
+    { language: 'zh-cn', tomorrow: '明天', twoDays: '2天后' },
+    { language: 'zh-tw', tomorrow: '明天', twoDays: '2 天後' },
     { language: 'klingon', tomorrow: 'tomorrow', twoDays: 'in 2 days' },
     { language: 'not_a_locale', tomorrow: 'tomorrow', twoDays: 'in 2 days' },
   ])('localizes $language without replacing numeric days with date words', (row) => {

@@ -2593,6 +2593,28 @@ class CalendarCardPro extends LitElement {
       area?.addEventListener('scroll', this._markLanesBeyond, { passive: true });
     }
     this._markLanesBeyond();
+    this._pinLaneNotice();
+  }
+
+  /**
+   * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
+   * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
+   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`). Read
+   * after every update and resize, and as the date column changes size; written only when moved.
+   */
+  private _pinLaneNotice(): void {
+    const area = this._laneScrollArea;
+    const matrix = area?.querySelector<HTMLElement>('.lane-matrix-scrolls');
+    const corner = matrix?.querySelector<HTMLElement>(':scope > .lane-heads > .lane-corner');
+    if (!area || !matrix || !corner) return;
+    const end = `${corner.getBoundingClientRect().width}px`;
+    const room = `${area.clientWidth}px`;
+    if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
+      matrix.style.setProperty('--calendar-card-lane-date-end', end);
+    }
+    if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
+      matrix.style.setProperty('--calendar-card-lane-room', room);
+    }
   }
 
   /** Marks whether more lanes lie past the events area's inline end (`_syncLaneScroll`). */
@@ -2635,6 +2657,7 @@ class CalendarCardPro extends LitElement {
   private _readListDateColumn(): void {
     const date = this._dateColumnWatched;
     if (!date?.isConnected) return;
+    this._pinLaneNotice();
     const px = Number.parseFloat(getComputedStyle(date).width);
     if (!(px > 0)) return;
     const config = this._fitConfig;
@@ -3498,6 +3521,7 @@ class CalendarCardPro extends LitElement {
       this._scheduleGridScaleSync();
       // And whether more of a list's scrolling lanes lie past the events area's edge.
       this._markLanesBeyond();
+      this._pinLaneNotice();
 
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_watchMonthList`).

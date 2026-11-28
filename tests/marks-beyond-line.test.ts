@@ -165,6 +165,8 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
       // A lane's header, which hides only a label too wide for it, and its name.
       '.lane-header': INLINE_AXIS,
       '.lane-name': INLINE_AXIS,
+      // A list's scrolling lanes, cut where the last one ends (backlog item 427).
+      '.lane-matrix-scrolls': { 'overflow-x': 'clip' },
     });
   });
 
@@ -176,6 +178,9 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
     for (const list of Object.keys(clipRules())) {
       for (const selector of splitTopLevel(list, ',')) {
         if (selector.includes(':has(') || selector.includes('title-wrap')) continue;
+        // Never hidden: that would make the scrolling lanes a scroll container, and the dates
+        // that stay beside them would stick to it rather than to the events area.
+        if (selector === '.lane-matrix-scrolls') continue;
         // Declared on the selector itself, or on the bare class of the box it names, as grid's
         // compact title takes it from .event-title.
         const subject = selector.split(/[\s>]+/).pop()!;
@@ -428,6 +433,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-day-list-fit': [OUTSIDE_TEXT],
   '.lane-header': "a lane's header, whose own padding holds its picture's ring",
   '.lane-name': [OUTSIDE_TEXT],
+  '.lane-matrix-scrolls':
+    'a list’s scrolling lanes, cut where the last ends, whose rows keep their own padding',
   '.grid-event-disclosure .summary-row': ['.grid-event-disclosure .summary-row'],
   '.grid-event-disclosure .event-title': ['.grid-event-disclosure .event-title'],
   '.grid-event-disclosure .title-word': ['.grid-event-disclosure .title-word'],

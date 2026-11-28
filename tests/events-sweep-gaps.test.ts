@@ -24,8 +24,9 @@
  * on one event, which is already broken input where either operator gives an arbitrary
  * answer. Five are `length > 0` guards around a loop or a log over nothing. Two sit
  * behind `toValidNumber`, which has already reduced the value to `number | undefined`.
- * Six are reached only when `configIdx` is `-1`, which needs `matchedConfig` absent —
- * and the branch above returns before the key is used. The compact-budget arms and the
+ * Six were reached only when the per-calendar limit's lookup into `entities` found nothing;
+ * that lookup is gone, the limit counting by the entry each event was stamped with
+ * (backlog item 431). The compact-budget arms and the
  * two subsumed day-inclusion disjuncts are documented at their own sites in
  * `events.ts`, both carrying the measurement and an explicit "do not write a test".
  *
@@ -177,11 +178,8 @@ describe('a per-calendar event limit above one', () => {
       ],
       compact_events_to_show: 10,
     });
-    // The matched config must be taken from the built config, not from the literal
-    // above: `buildConfig` normalizes `entities` into fresh objects, so a literal is
-    // never identity-equal to anything the lookup searches and every event would fall
-    // through to the entity-id-only key — which is a different code path from the one
-    // under test, and one that happens to pass.
+    // Stamped with the built config's entries, as `processEvents` stamps each event with
+    // the entry that admitted it.
     const [work, home] = config.entities as Array<{ entity: string }>;
 
     const events = [
@@ -198,12 +196,9 @@ describe('a per-calendar event limit above one', () => {
   });
 
   it('keeps two entries for the same calendar on separate budgets', () => {
-    // This is what the config index in the counter key is *for*, and it is the only
-    // case that can show it. The key is `${entityId}__${configIdx}`, so for two
-    // different calendars the entity id already separates the budgets and the index is
-    // inert — relaxing the identity match to accept any object returns index 0 for both
-    // and nothing changes. Two entries naming the same calendar collide on the entity
-    // id, leaving the index as the only thing keeping them apart.
+    // The only case that shows the limit counts per entry rather than per calendar: two
+    // entries naming one calendar share its id, so only the entry each event was stamped
+    // with keeps their budgets apart. Counted by calendar, both would share one row.
     const config = buildConfig({
       entities: [
         { entity: 'calendar.shared', compact_events_to_show: 1 },

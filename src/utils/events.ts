@@ -1282,9 +1282,9 @@ function deduplicateEvents(
 }
 
 /**
- * Where the entry a merged location came from sits in `entities`: the block it matched, found as
- * `groupEventsByDay`'s compact limits find it, by reference, else by value, since a card-level
- * edit can rebuild the entries without reprocessing the events, else its calendar's first entry.
+ * Where the entry a merged location came from sits in `entities`: the block it matched, found by
+ * reference, else by value, since a card-level edit can rebuild the entries without reprocessing
+ * the events, else its calendar's first entry.
  *
  * @param part A location `deduplicateEvents` collected
  * @param config Card configuration
@@ -2190,35 +2190,31 @@ export function groupEventsByDay(
   let days = Object.values(eventsByDay).sort(byDay);
 
   if (compactLimitsApply) {
-    const entityConfigEventCounts = new Map<string, number>();
+    // Counted per entry, by the entry each event was stamped with. `processEvents` stamps every
+    // event of one entry with the same object, so the entries of a calendar listed twice count
+    // apart. Never looked up in `config.entities`: a new configuration that changes no entry,
+    // such as a new title, rebuilds the entries without processing the events again, and the
+    // events then hold the entries they were processed with.
+    const countsByEntry = new Map<Types.EntityConfig, number>();
 
     for (const day of days) {
       const filteredEvents: Types.CalendarEventData[] = [];
       for (const event of day.events) {
-        if (event._isEmptyDay) {
+        const entry = event._matchedConfig;
+        const entryMaxEvents = entry?.compact_events_to_show;
+        if (
+          event._isEmptyDay ||
+          !entry ||
+          typeof entryMaxEvents !== 'number' ||
+          !Number.isFinite(entryMaxEvents)
+        ) {
           filteredEvents.push(event);
           continue;
         }
-        const entityId = event._entityId;
-        const matchedConfig = event._matchedConfig;
-        let configIdx = -1;
-        if (matchedConfig) {
-          configIdx = config.entities.findIndex(
-            (e) => typeof e === 'object' && e === matchedConfig,
-          );
-        } else if (entityId) {
-          configIdx = config.entities.findIndex((e) => typeof e === 'string' && e === entityId);
-        }
-        const configKey = configIdx !== -1 ? `${entityId}__${configIdx}` : entityId || '';
-        const entityMaxEvents = matchedConfig?.compact_events_to_show;
-        if (typeof entityMaxEvents !== 'number' || !Number.isFinite(entityMaxEvents)) {
+        const currentCount = countsByEntry.get(entry) ?? 0;
+        if (currentCount < entryMaxEvents) {
           filteredEvents.push(event);
-          continue;
-        }
-        const currentCount = entityConfigEventCounts.get(configKey) || 0;
-        if (currentCount < entityMaxEvents) {
-          filteredEvents.push(event);
-          entityConfigEventCounts.set(configKey, currentCount + 1);
+          countsByEntry.set(entry, currentCount + 1);
         }
       }
       day.events = filteredEvents;
