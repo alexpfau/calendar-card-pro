@@ -6,7 +6,7 @@ title: Release Notes
 
 **Each calendar can now keep a place of its own: a column per person in List, a row per person in Columns, a slice of every day in Grid.** On a family card everyone's plans used to be mixed together, so following one person through the week meant reading every event. With lanes, Anna's events stay in Anna's lane on every day, even on the days she has nothing on. A calendar can also start hidden in the calendar filter, countdowns can be set for one calendar, and an event under way can say how long it has left.
 
-All of it is yours to turn on but one thing, listed under ⚠️ Changes to Existing Cards: with `allday_badge: title`, a calendar's label now sits inside the all-day pill. The fixes reach every card: countdowns read correctly in seven more languages, and a calendar listed twice keeps each entry's event limit after an edit.
+All of it is yours to turn on but one thing, listed under ⚠️ Changes to Existing Cards: with `allday_badge: title`, a calendar's label now sits inside the all-day pill. The fixes reach every card: Add and Save in the event popover answer the first press, countdowns read correctly in seven more languages, and a calendar listed twice keeps each entry's event limit after an edit.
 
 ## 🎉 New Features
 
@@ -43,6 +43,11 @@ Every Example Story was reviewed against the card's whole feature set. The Famil
 
 ## 🐛 Bug Fixes
 
+### Taps & the Event Popover
+
+- **Add and Save Lost the First Press** - After typing in an event's Description, or changing its Location, the first press on Add or Save in the event popover did nothing, with a mouse, a trackpad or a finger, and a second press was needed; the same press could also miss the time above, or Cancel and Delete. The field shrank back as it lost focus and moved what was under the press before it ended. A field now keeps its shape until the press is over, so the first press counts. (Thanks @JRK0469, #1023)
+- **A Tap That Opened the Card Full Size Also Opened an Event** - On a touch screen, a tap or a hold on a card whose `tap_action` or `hold_action` opens it full size could also open the details of whichever event the full-size card drew under the lifting finger. It now opens the card full size and nothing else, and a tap inside full size still opens an event.
+
 ### Countdowns
 
 - **Countdowns Read Wrongly in Seven Languages** - Countdowns, and the time since a past event, were worded wrongly in Croatian ("za 21 dana"), Lithuanian ("už 2 dienas" for "po 2 dienų") and Chinese ("2 天内", within two days, for "2天后"), and some counts took the wrong form in Icelandic, Latvian, Romanian and Serbian ("eftir 11 dag", "pēc 21 dienām"). Your browser now words them in those languages, wherever it can write the language, so they read "za 21 dan", "po 2 dienų" and "2天后". Every other language reads as before.
@@ -67,6 +72,7 @@ Every Example Story was reviewed against the card's whole feature set. The Famil
 - [#1009](https://github.com/alexpfau/calendar-card-pro/issues/1009) - Calendars hidden by default by @martinsheldon, answered by `hidden_by_default`
 - [#156](https://github.com/alexpfau/calendar-card-pro/issues/156) - Show the countdown only inside a horizon by @mbrevda, which v5.3 answered with `countdown_max_days`. @mbrevda asked there for countdowns per calendar, which a calendar's own countdown options answer
 - [#164](https://github.com/alexpfau/calendar-card-pro/issues/164) - Show the time remaining on an event in progress by @martinsheldon, answered by `show_time_left`
+- [#1023](https://github.com/alexpfau/calendar-card-pro/issues/1023) - The event popover's first press on Add or Save lost after editing the description by @JRK0469, fixed for every field that changes its height as it loses focus
 
 **Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v6.1.0...v6.2.0
 
