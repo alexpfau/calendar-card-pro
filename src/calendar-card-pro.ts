@@ -73,6 +73,7 @@ import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
+import * as Dates from './utils/dates';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
@@ -3332,7 +3333,7 @@ class CalendarCardPro extends LitElement {
   private _monthCountConfig(): Types.Config {
     const now = new Date();
     const start = this._monthHomeDay(now);
-    const end = Paging.addDays(this._monthRowsStart(null, now), this._monthPageDays);
+    const end = Dates.addDays(this._monthRowsStart(null, now), this._monthPageDays);
     return {
       ...ViewConfig.resolveEffectiveConfig(this.config, 'month'),
       start_date: FormatUtils.getLocalDateKey(start),
@@ -4987,9 +4988,9 @@ class CalendarCardPro extends LitElement {
       if (Paging.rangeContains(range, day)) return day;
     }
     if (this._drawsNarrowMonth) return this._monthSelectedDay(now);
-    const today = Paging.startOfDay(now);
+    const today = Dates.startOfDay(now);
     if (Paging.rangeContains(range, today)) return today;
-    return this._monthStartsAtWeek ? Paging.startOfDay(rowsStart) : Paging.majorityMonth(range);
+    return this._monthStartsAtWeek ? Dates.startOfDay(rowsStart) : Paging.majorityMonth(range);
   }
 
   /**
@@ -4999,7 +5000,7 @@ class CalendarCardPro extends LitElement {
    * @returns Its cell, or null where the rows drawn do not hold it
    */
   private _monthCellFor(day: Date): HTMLElement | null {
-    const timestamp = Paging.startOfDay(day).getTime();
+    const timestamp = Dates.startOfDay(day).getTime();
     const cells = this.renderRoot.querySelectorAll<HTMLElement>('.month-container .month-day');
     return Array.from(cells).find((cell) => Activation.monthCellOn(cell) === timestamp) ?? null;
   }
@@ -5085,7 +5086,7 @@ class CalendarCardPro extends LitElement {
     const rowStart = ViewConfig.monthRowsStart(day, this._firstDayOfWeek);
     const across = this._cardRightToLeft ? -1 : 1;
     const monthAway = (months: number): Date => {
-      if (this._monthStartsAtWeek) return Paging.addDays(day, months * this._monthPageDays);
+      if (this._monthStartsAtWeek) return Dates.addDays(day, months * this._monthPageDays);
       const named = Paging.majorityMonth(this._pageRange(this._pageRequested));
       const year = named.getFullYear();
       const month = named.getMonth() + months;
@@ -5093,12 +5094,12 @@ class CalendarCardPro extends LitElement {
       return new Date(year, month, Math.min(day.getDate(), last));
     };
     const moves: Readonly<Record<string, () => Date>> = {
-      ArrowLeft: () => Paging.addDays(day, -across),
-      ArrowRight: () => Paging.addDays(day, across),
-      ArrowUp: () => Paging.addDays(day, -7),
-      ArrowDown: () => Paging.addDays(day, 7),
+      ArrowLeft: () => Dates.addDays(day, -across),
+      ArrowRight: () => Dates.addDays(day, across),
+      ArrowUp: () => Dates.addDays(day, -7),
+      ArrowDown: () => Dates.addDays(day, 7),
       Home: () => rowStart,
-      End: () => Paging.addDays(rowStart, 6),
+      End: () => Dates.addDays(rowStart, 6),
       PageUp: () => monthAway(-1),
       PageDown: () => monthAway(1),
     };
@@ -9784,7 +9785,7 @@ class CalendarCardPro extends LitElement {
     const range = this._pageRange(page);
     return {
       from: range.start.getTime(),
-      until: Paging.addDays(range.start, range.days).getTime(),
+      until: Dates.addDays(range.start, range.days).getTime(),
     };
   }
 
@@ -9807,7 +9808,7 @@ class CalendarCardPro extends LitElement {
     if (this._wantsNavigation && count > 0 && count < this._viewDays) {
       const range = this._pageRange(page);
       const from = range.start.getTime();
-      const until = Paging.addDays(range.start, range.days).getTime();
+      const until = Dates.addDays(range.start, range.days).getTime();
       return days.filter((day) => day.timestamp >= from && day.timestamp < until);
     }
     if (count <= 0 || count >= days.length) {
@@ -10728,7 +10729,7 @@ class CalendarCardPro extends LitElement {
    */
   private _headerMonth(page: Paging.PageRange): Date {
     if (this.effectiveView === 'month' && this._monthStartsAtWeek) {
-      return Paging.startOfDay(page.start);
+      return Dates.startOfDay(page.start);
     }
     return this.effectiveView === 'month'
       ? Paging.majorityMonth(page)

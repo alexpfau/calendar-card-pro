@@ -45,6 +45,7 @@ import * as MonthRender from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 import * as Toolbar from '../src/rendering/toolbar';
+import * as Dates from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import * as Lanes from '../src/utils/lanes';
 import * as MonthDay from '../src/utils/month-day';
@@ -884,16 +885,16 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
   return html`${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null)}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: {
-      selected: Paging.addDays(rowsStart, busiest),
+      selected: Dates.addDays(rowsStart, busiest),
       dayLists,
       weatherForecasts: WEATHER,
       // Fewer fitted than the busiest day holds, so its list ends in "+N more".
       shown: 1,
     },
   })}
-  ${MonthRender.renderMonthDayList(Paging.addDays(rowsStart, 41), [], effective, 'en', null)}
+  ${MonthRender.renderMonthDayList(Dates.addDays(rowsStart, 41), [], effective, 'en', null)}
   ${MonthRender.renderMonthDayList(
-    Paging.addDays(rowsStart, busiest),
+    Dates.addDays(rowsStart, busiest),
     dayLists[busiest],
     effective,
     'en',

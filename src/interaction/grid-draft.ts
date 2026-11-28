@@ -10,6 +10,7 @@
 
 import type { EventTimes } from './event-times';
 import * as Constants from '../config/constants';
+import { startOfDay } from '../utils/dates';
 
 /**
  * A day's local midnight, from any moment of it.
@@ -21,9 +22,7 @@ import * as Constants from '../config/constants';
  * @returns The day's local midnight
  */
 export function dayOf(timestamp: number): number {
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
+  return startOfDay(new Date(timestamp)).getTime();
 }
 
 /** A slot in a grid's time area: a day, and the first minute of its quarter hour. */

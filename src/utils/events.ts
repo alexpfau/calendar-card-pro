@@ -3,6 +3,7 @@
  * Functions for fetching, processing, caching, and organizing calendar events
  */
 
+import * as Dates from './dates';
 import * as EntityColors from './entity-colors';
 import * as EntityIcons from './entity-icons';
 import * as EventAge from './event-age';
@@ -1853,7 +1854,7 @@ export function groupEventsByDay(
 
       const wholeEndDate = event._gridSource?.end.date ?? whole?.date;
       const allDayEnd = wholeEndDate
-        ? Grid.addDays(FormatUtils.parseAllDayDate(wholeEndDate), -1)
+        ? Dates.addDays(FormatUtils.parseAllDayDate(wholeEndDate), -1)
         : endDate;
       if (isAllDayEvent && now >= allDayExpiryInstant(allDayEnd, configuredExpiry)) {
         return false;
@@ -2616,13 +2617,6 @@ function shouldSplitEvent(event: Types.CalendarEventData, config: Types.Config):
   return config.split_multiday_events;
 }
 
-function formatAllDayDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEventData[] {
   const segments: Types.CalendarEventData[] = [];
   const sourceStart = event._sourceStart ?? event.start;
@@ -2635,18 +2629,18 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
     // Compared as dates, not instants. Where the clocks change at midnight, a day whose 00:00
     // does not exist starts at 01:00, and `setDate` keeps that hour on every later day, so an
     // instant comparison against the last day's 00:00 stopped one day short.
-    const lastDateStr = formatAllDayDate(endDate);
+    const lastDateStr = FormatUtils.getLocalDateKey(endDate);
 
     for (
       let date = new Date(startDate);
-      formatAllDayDate(date) <= lastDateStr;
+      FormatUtils.getLocalDateKey(date) <= lastDateStr;
       date.setDate(date.getDate() + 1)
     ) {
-      const currentDateStr = formatAllDayDate(date);
+      const currentDateStr = FormatUtils.getLocalDateKey(date);
 
       const nextDate = new Date(date);
       nextDate.setDate(nextDate.getDate() + 1);
-      const nextDateStr = formatAllDayDate(nextDate);
+      const nextDateStr = FormatUtils.getLocalDateKey(nextDate);
 
       const segment: Types.CalendarEventData = {
         ...event,
@@ -2694,10 +2688,10 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
         date < lastDayStart;
         date.setDate(date.getDate() + 1)
       ) {
-        const currentDateStr = formatAllDayDate(date);
+        const currentDateStr = FormatUtils.getLocalDateKey(date);
         const nextDate = new Date(date);
         nextDate.setDate(nextDate.getDate() + 1);
-        const nextDateStr = formatAllDayDate(nextDate);
+        const nextDateStr = FormatUtils.getLocalDateKey(nextDate);
 
         const middleDaySegment: Types.CalendarEventData = {
           ...event,

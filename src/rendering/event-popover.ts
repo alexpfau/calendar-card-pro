@@ -23,6 +23,7 @@ import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
+import { getLocalDateKey } from '../utils/dates';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
 
@@ -1000,7 +1001,7 @@ export class EventPopover extends Shell.PopoverShell {
           <input
             type="date"
             aria-label=${this._t('start')}
-            .value=${Times.dateValue(times.start)}
+            .value=${getLocalDateKey(times.start)}
             @change=${(ev: Event) => this._setStartDate((ev.target as HTMLInputElement).value)}
           />
           ${
@@ -1021,7 +1022,7 @@ export class EventPopover extends Shell.PopoverShell {
           <input
             type="date"
             aria-label=${this._t('end')}
-            .value=${Times.dateValue(times.end)}
+            .value=${getLocalDateKey(times.end)}
             @change=${(ev: Event) => this._setEndDate((ev.target as HTMLInputElement).value)}
           />
           ${

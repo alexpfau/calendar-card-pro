@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
+  FIRST_MOMENT,
   PLANTED,
   budgetDisagreements,
   cardFirstDays,
   disagreements,
+  firstMomentReviews,
   mirrorFirstDays,
   reviewCases,
   reviewEvents,
@@ -89,6 +91,33 @@ describe("Split's review names what the card shows, on the days the clocks chang
       reviews: 192,
       named: true,
     });
+    expect(found).toEqual([]);
+  });
+});
+
+describe("Split's review reads a banner from a day's first moment as the card does", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the event on its first day once that day has passed, on both changes', () => {
+    const reviews = firstMomentReviews();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const found = reviews.flatMap(({ name, now, each, events, first }) => {
+      vi.setSystemTime(now);
+      const card = cardFirstDays(each, events);
+      // The card's banner is what keeps the event on its first day; without it, the next.
+      const kept =
+        card.get(FIRST_MOMENT) === first ? [] : [`${name}: card ${card.get(FIRST_MOMENT)}`];
+      return [
+        ...kept,
+        ...disagreements(card, mirrorFirstDays(each, events, undefined, now)).map(
+          (line) => `${name}: ${line}`,
+        ),
+      ];
+    });
+
+    expect(reviews.length).toBe(2);
     expect(found).toEqual([]);
   });
 });

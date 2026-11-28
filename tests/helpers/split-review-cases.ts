@@ -589,3 +589,48 @@ export function transitionReviews(): TransitionReview[] {
   }
   return reviews;
 }
+
+/** The event `firstMomentReviews` judges. */
+export const FIRST_MOMENT = 'From the first moment';
+
+/**
+ * An event from the first moment of each changed day to half past midnight the next, in Grid with
+ * banners on and past events hidden, judged a quarter past midnight on the next day. It is a full
+ * day on the wall clock, so Grid draws it as a banner, and a banner keeps it on its first day
+ * after that day's row has passed. Where the clocks go forward at midnight the day has no 00:00
+ * and its first moment reads 01:00; the review once read that as later than 00:30, drew no
+ * banner and named the next day. Of the zones the suite runs in, only the Azores has such a day.
+ *
+ * @returns One review per changed day, and the day the event starts on
+ */
+export function firstMomentReviews(): Array<TransitionReview & { readonly first: string }> {
+  return transitionDays().map((changed) => {
+    const [y, m, d] = [changed.getFullYear(), changed.getMonth(), changed.getDate()];
+    return {
+      name: getLocalDateKey(changed),
+      first: getLocalDateKey(changed),
+      now: new Date(y, m, d + 1, 0, 15),
+      events: [
+        timed(
+          FIRST_MOMENT,
+          new Date(y, m, d).toISOString(),
+          new Date(y, m, d + 1, 0, 30).toISOString(),
+        ),
+      ],
+      each: {
+        name: '',
+        view: 'grid',
+        hass: hassFor(undefined, undefined),
+        config: buildConfig({
+          view: 'grid',
+          entities: [{ entity: CALENDAR }],
+          days_to_show: 4,
+          start_date: 'today-1',
+          show_past_events: false,
+          multiday_banners: true,
+          time_grid: { start_time: '00:00', end_time: '24:00', show_past_events: false },
+        } as Partial<Types.Config>),
+      },
+    };
+  });
+}

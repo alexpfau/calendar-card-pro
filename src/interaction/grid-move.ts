@@ -13,6 +13,7 @@ import * as Times from './event-times';
 import { atMinute, dayOf } from './grid-draft';
 import * as Constants from '../config/constants';
 import type { Translations } from '../config/types';
+import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { formatTime } from '../utils/format';
 
 /** Where a pointer is in a grid's time area: a day, and how far into it, unrounded. */
@@ -92,8 +93,8 @@ export function movedTimes(times: EventTimes, grab: MovePoint, at: MovePoint): E
     ),
   );
   let steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
-  const days = Times.dayDifference(new Date(dayOf(grab.timestamp)), new Date(dayOf(at.timestamp)));
-  const day = Times.addDays(new Date(dayOf(start.getTime())), days);
+  const days = getCalendarDayDiff(new Date(dayOf(grab.timestamp)), new Date(dayOf(at.timestamp)));
+  const day = addDaysKeepingTime(new Date(dayOf(start.getTime())), days);
   const place = (count: number) => {
     const wall = atMinute(day.getTime(), startMin + count * step);
     wall.setSeconds(start.getSeconds(), start.getMilliseconds());
@@ -124,7 +125,7 @@ export function movedTimes(times: EventTimes, grab: MovePoint, at: MovePoint): E
  */
 function sameWallClock(a: Date, b: Date): boolean {
   return (
-    Times.dateValue(a) === Times.dateValue(b) &&
+    getLocalDateKey(a) === getLocalDateKey(b) &&
     a.getHours() === b.getHours() &&
     a.getMinutes() === b.getMinutes() &&
     a.getSeconds() === b.getSeconds()
@@ -168,7 +169,7 @@ export function movedMessage(
   twoDigitHours = false,
 ): string {
   const time = formatTime(to.start, use24h, twoDigitHours);
-  const otherDay = Times.dateValue(to.start) !== Times.dateValue(from.start);
+  const otherDay = getLocalDateKey(to.start) !== getLocalDateKey(from.start);
   const when = otherDay ? `${translations.daysOfWeek[to.start.getDay()]} ${time}` : time;
   return translations.movedTo.replace('{time}', when);
 }

@@ -12,6 +12,7 @@ import * as MonthRender from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
 import { generateCustomPropertiesObject } from '../src/rendering/styles';
 import * as TextScale from '../src/rendering/text-scale';
+import * as Dates from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import * as CascadeThreshold from '../src/utils/grid-cascade-threshold';
 import * as MonthDay from '../src/utils/month-day';
@@ -421,7 +422,7 @@ describe('a scaled calendar on the card', () => {
     );
     litRender(
       MonthRender.renderMonthDayList(
-        Paging.addDays(rowsStart, 16),
+        Dates.addDays(rowsStart, 16),
         dayLists[16],
         effective,
         'en',

@@ -29,6 +29,7 @@ import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as ColorMix from '../utils/color-mix';
+import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
@@ -1424,7 +1425,7 @@ function bannerTimes(
 
   const use24h = FormatUtils.resolveTimeFormat24h(config, hass);
   const reading = (date: Date) =>
-    date.getTime() === Grid.startOfDay(date).getTime()
+    date.getTime() === Dates.startOfDay(date).getTime()
       ? null
       : FormatUtils.isolateClockReadings(
           FormatUtils.formatTime(date, use24h, config.time_two_digit_hours, language),
@@ -1591,7 +1592,7 @@ function layoutBanners(
 ): Array<{ event: Types.CalendarEventData; placement: Grid.BannerPlacement; row: number }> {
   const banners = Grid.resolveBannerRuns(
     days.map((day) => sortDayEvents(day).allDay),
-    days.map((day) => Grid.startOfDay(new Date(day.timestamp))),
+    days.map((day) => Dates.startOfDay(new Date(day.timestamp))),
   );
 
   // Longest first, so a week-long banner takes the top row and the short ones tuck in

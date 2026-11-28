@@ -7,6 +7,7 @@
  * can resolve a window without carrying the translation tables `utils/format.ts` imports.
  */
 
+import { addDays, getLocalDateKey, startOfDay } from './dates';
 import * as Logger from './logger';
 
 const MAX_OPERATORS = 8;
@@ -58,46 +59,6 @@ export function startDateShortcut(value: string): 'tomorrow' | 'start_of_week' |
   if (text === TOMORROW || text === '+1') return 'tomorrow';
   if (text === START_OF_WEEK) return 'start_of_week';
   return undefined;
-}
-
-function atMidnight(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-/**
- * The day a number of calendar days away, at local midnight, from local fields, so a day either
- * side of a daylight-saving change still lands on the right date.
- *
- * @param date - Starting day
- * @param days - Days to move, negative for earlier
- * @returns Midnight of the day reached, or its first moment where that day has no midnight
- */
-export function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-/**
- * How many calendar days lie from one day to another, by their local dates, whatever the hours
- * between them: a day with a daylight-saving change still counts as one.
- *
- * @param from - The earlier day
- * @param to - The later day
- * @returns Whole days, negative when `to` is earlier
- */
-export function calendarDayDiff(from: Date, to: Date): number {
-  const start = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
-  const end = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
-  return Math.round((end - start) / 86400000);
-}
-
-/**
- * A day's local date, as `YYYY-MM-DD`.
- *
- * @param date - Any moment on the day
- * @returns The date key
- */
-export function localDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function forwardToWeekday(date: Date, weekday: number): Date {
@@ -186,13 +147,13 @@ export function parseStartDateExpression(
 
   let cursor: Date;
   if (anchor === ANCHOR_TODAY) {
-    cursor = atMidnight(now);
+    cursor = startOfDay(now);
   } else if (anchor === ANCHOR_START_OF_WEEK) {
     cursor = startOfWeek(now, firstDayOfWeek);
   } else if (anchor in WEEKDAYS) {
-    cursor = forwardToWeekday(atMidnight(now), WEEKDAYS[anchor]);
+    cursor = forwardToWeekday(startOfDay(now), WEEKDAYS[anchor]);
   } else if (anchor === '') {
-    cursor = atMidnight(now);
+    cursor = startOfDay(now);
   } else {
     return { kind: 'nomatch' };
   }
@@ -279,7 +240,7 @@ export function getTimeWindow(
           );
           start = today();
         } else {
-          Logger.info(`Resolved start_date "${trimmed}" to ${localDateKey(start)}`);
+          Logger.info(`Resolved start_date "${trimmed}" to ${getLocalDateKey(start)}`);
         }
       } else if (parsed.kind === 'error') {
         Logger.warn(`Invalid start_date "${trimmed}": ${parsed.message}. Falling back to today.`);
