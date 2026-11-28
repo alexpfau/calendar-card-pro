@@ -279,8 +279,16 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(282_000);
-    // Labels in narrow Grid lanes and time left moved the ceiling last, from 276,000 to 282,000
+    expect(saved).toBeLessThan(286_000);
+    // A calendar's label inside the all-day title pill moved the ceiling last, from 282,000 to
+    // 286,000 (backlog item 432): the notes on an icon cut out of a circle in the pill's own two
+    // colors, on the copy of it drawn underneath for a wash that is not opaque, on the text
+    // source's ground and the fallback without color-mix(), and on the icon turning black or
+    // white against its circle where a rebuilt ground can be wrong, written opaque because a
+    // relative color keeps its origin's alpha. The reading went to 282,234 with it merged into
+    // feature/v6.2 at 74a442c9, taken with stripComments after the last comment was written.
+    //
+    // Labels in narrow Grid lanes and time left moved the ceiling before that, from 276,000 to 282,000
     // (backlog items 422, 407 and 281): the notes on a text label cut at a word too wide for its
     // line rather than broken inside it, on a blank block in a lane showing its labels alone, and
     // on time left and its bar keeping to one box at the end of a running event's time row. The

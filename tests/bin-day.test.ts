@@ -169,6 +169,20 @@ describe('the Bin Day card behaves as its page describes', () => {
     expect(drawn(fortnight)).toEqual(NEXT_PICKUPS.slice(0, 3));
   });
 
+  it('keeps each bin when an edit changes the card but no block, as the editor preview does', async () => {
+    // A new title leaves the dates and every block as they were, so the card draws the events it
+    // already holds, which carry the blocks they were matched with rather than the new ones.
+    const requests: string[] = [];
+    const card = await mountStory(CARD, { ...FEED, requests });
+    expect(drawn(card)).toEqual(NEXT_PICKUPS);
+
+    card.setConfig(withOptions(CARD, { title: 'Bins' }));
+    await settle(card);
+    expect(drawn(card)).toEqual(NEXT_PICKUPS);
+    // The denominator: drawn from the events already held, not fetched again.
+    expect(requests).toHaveLength(1);
+  });
+
   it("keeps a monthly bin on the card once today's pickup is retired", async () => {
     // "Six weeks ahead, so a monthly bin still shows once today's is gone": a paper pickup on
     // the first Wednesday of each month is 35 days from today's once the truck has been.
