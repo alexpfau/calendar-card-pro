@@ -2,6 +2,25 @@
 title: Release Notes
 ---
 
+# Calendar Card Pro v6.1.1
+
+**A tap that opens the card full size now opens only the card, and Add and Save in the event popover answer the first press.** Both fixes reach cards you already have, with nothing to turn on: the first on any touch screen showing a card whose `tap_action` or `hold_action` opens it full size, the second for anyone who adds or changes events from the card.
+
+## 🐛 Bug Fixes
+
+### Taps & the Event Popover
+
+- **A Tap That Opened the Card Full Size Also Opened an Event** - On a touch screen, a tap or a hold on a card whose `tap_action` or `hold_action` opens it full size could also open the details of whichever event the full-size card drew under the lifting finger. It now opens the card full size and nothing else, and a tap inside full size still opens an event.
+- **Add and Save Lost the First Press** - After typing in an event's Description, or changing its Location, the first press on Add or Save in the event popover did nothing, with a mouse, a trackpad or a finger, and a second press was needed; the same press could also miss the time above, or Cancel and Delete. The field shrank back as it lost focus and moved what was under the press before it ended. A field now keeps its shape until the press is over, so the first press counts. (Thanks @JRK0469, #1023)
+
+## Related Issues
+
+- [#1023](https://github.com/alexpfau/calendar-card-pro/issues/1023) - The event popover's first press on Add or Save lost after editing the description by @JRK0469, fixed for every field that changes its height as it loses focus
+
+**Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v6.1.0...v6.1.1
+
+---
+
 # Calendar Card Pro v6.1.0
 
 **A small card can now open itself full size, and Month can show the coming weeks instead of a calendar month.** A list on a wall tablet opens onto the whole week in Grid with one tap, Month a press away, and closes back to where it was. A month on a household tablet no longer spends half its days on weeks already gone. A list card can fold to a height of its own, a face can be drawn larger and joined by an icon, List can give an event's forecast a line of its own, a tap on a day can run your own script for that day, and a theme can color the date.
