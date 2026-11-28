@@ -39,7 +39,6 @@ import { relative, sep } from 'node:path';
  * table, read the costliest files from the summary of CI's `lint-build` job.
  */
 export const WEIGHTS = {
-  'tests/editor-field-index.test.ts': 153,
   'tests/editor-workspace.test.ts': 133,
   'tests/editor-warm-up-corpus-2.test.ts': 113,
   'tests/editor-warm-up-corpus-4.test.ts': 109,
@@ -54,10 +53,16 @@ export const WEIGHTS = {
   'tests/editor-routing.test.ts': 57,
   'tests/editor-config-migration.test.ts': 44,
   'tests/compact-payloads-emitted.dst.test.ts': 39,
+  'tests/editor-field-index-walk-1.test.ts': 34,
+  'tests/editor-field-index-walk-4.test.ts': 34,
+  'tests/editor-field-index-walk-2.test.ts': 33,
+  'tests/editor-field-index-walk-3.test.ts': 33,
+  'tests/editor-field-index.test.ts': 32,
   'tests/editor-form-wiring.test.ts': 32,
   'tests/editor-view-withholding.test.ts': 29,
   'tests/editor-schema.test.ts': 26,
   'tests/editor-serialization-state.test.ts': 25,
+  'tests/editor-field-index-walk-5.test.ts': 23,
   'tests/editor-card-actions.test.ts': 22,
   'tests/editor-search-config-keys.test.ts': 20,
   'tests/editor-split-review.dst.test.ts': 18,
