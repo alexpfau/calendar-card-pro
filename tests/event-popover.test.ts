@@ -286,13 +286,30 @@ describe('the touch that opened it', () => {
     expect(down.defaultPrevented).toBe(true);
   });
 
-  it('answers what follows a key pressed in it', async () => {
+  it('opens the description for assistive technology at once, its text focused', async () => {
     const { el, root } = await open(touched);
-    const time = root.querySelector('button.time')!;
-    time.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }));
-    ghost(time);
+    root
+      .querySelector('.notes')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     await el.updateComplete;
-    expect(root.querySelector('button.time')).toBeNull();
+    await Promise.resolve();
+    const notes = root.querySelector('textarea');
+    expect(notes).not.toBeNull();
+    expect(root.activeElement).toBe(notes);
+  });
+
+  it('leaves a field the keyboard focuses, and still swallows what the finger may owe', async () => {
+    const { el, root } = await open(touched);
+    const title = root.querySelector<HTMLInputElement>('input.title')!;
+    title.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }),
+    );
+    title.focus();
+    await el.updateComplete;
+    expect(root.activeElement).toBe(title);
+    ghost(root.querySelector('button.time')!);
+    await el.updateComplete;
+    expect(root.querySelector('button.time')).not.toBeNull();
   });
 
   it('guards nothing after a mouse press or a key, which click what they mean to', async () => {
@@ -2220,6 +2237,17 @@ describe('a press that leaves a field', () => {
     click(again);
     await el.updateComplete;
     expect(root.querySelector('textarea')).toBe(again);
+  });
+
+  it('follows a press to its end outside the popover, over a dialog opened above it', async () => {
+    const { el, root, notes, button } = await describing();
+    pointer(button('Add'), 'pointerdown');
+    notes.dispatchEvent(new Event('blur'));
+    const above = document.body.appendChild(document.createElement('div'));
+    pointer(above, 'pointerup');
+    click(above);
+    await el.updateComplete;
+    expect(root.querySelector('textarea')).toBeNull();
   });
 
   it('keeps a field open that the focus came back to before the press ended', async () => {

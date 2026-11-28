@@ -725,15 +725,17 @@ describe('the press that opened it', () => {
     await settle();
     expect(popovers.opened).toHaveBeenCalledTimes(1);
 
-    // A key pressed in it: what follows is the keyboard's.
+    // A key pressed in it leaves the guard up for what the finger may still owe, and the
+    // keyboard's own click goes through.
     overlay!.closeDialog();
     await vi.advanceTimersByTimeAsync(400);
     press(card.shadowRoot!, null, 'touch');
     await settle();
     leaf('Football').dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+      new KeyboardEvent('keydown', { key: 'Shift', bubbles: true, composed: true }),
     );
-    expect(derived(leaf('Football'))).toEqual([false, false, false]);
+    expect(derived(leaf('Football'))).toEqual([true, true, true]);
+    leaf('Football').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     await settle();
     expect(popovers.opened).toHaveBeenCalledTimes(2);
   });
