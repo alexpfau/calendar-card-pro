@@ -203,12 +203,13 @@ describe('the fold planner with ◧', () => {
   it('gives the widths of §9.2, pictograms and words', () => {
     const all = row(['todos', 'filter', 'add'], 5);
     expect(Fold.cardWidthFor(all, 3)).toBe(430);
-    expect(words([...LAYOUTS], 3)).toBe(594);
-    expect(words([...LAYOUTS], 3, 3)).toBe(638);
+    // §9.2's 594 and 638, with "To-dos" measured at 44px rather than estimated at 45.
+    expect(words([...LAYOUTS], 3)).toBe(593);
+    expect(words([...LAYOUTS], 3, 3)).toBe(637);
     expect(Fold.cardWidthFor(row(['todos', 'add'], 5), 2)).toBe(386);
     expect(Fold.cardWidthFor(row(['filter', 'add'], 5), 2)).toBe(386);
     expect(Fold.cardWidthFor(row(['filter', 'add'], 2), 2)).toBe(284);
-    expect(words(['list'], 2)).toBe(343);
+    expect(words(['list'], 2)).toBe(342);
     expect(Fold.cardWidthFor({ ...row(['filter', 'add'], 5), spacerPx: 44 }, 2)).toBe(430);
   });
 
@@ -369,6 +370,13 @@ describe('a card with lists', () => {
     await settle([card]);
     expect($(card, '.todo-view')).not.toBeNull();
     expect(capsule().textContent?.trim()).toBe('Calendar');
+    // A card string, never Home Assistant's, so it shares the card's language.
+    Object.assign(card, {
+      _todos: { strings: () => ({ calendar: 'Kalender' }), attachStyles() {} },
+    });
+    card.requestUpdate();
+    await settle([card]);
+    expect(capsule().textContent?.trim()).toBe('Kalender');
     capsule().click();
     await settle([card]);
     expect($(card, '.todo-view')).toBeNull();

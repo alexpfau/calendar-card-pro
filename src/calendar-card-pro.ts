@@ -2913,8 +2913,11 @@ class CalendarCardPro extends LitElement {
     }
     const showing = this._todosShown;
     const chrome = showing ? undefined : this._todos?.chrome?.(this._todoHost);
+    // "Calendar" is a card string, in the card's language, from todos.js (spec §8.3); English
+    // until it arrives.
     const label = showing
-      ? (this._haString('panel.calendar') ?? 'Calendar')
+      ? ((this._todos?.strings(this.effectiveLanguage) as { calendar?: string } | undefined)
+          ?.calendar ?? 'Calendar')
       : Localize.getTranslations(this.effectiveLanguage).viewTodos;
     return Toolbar.renderCapsule({
       label,

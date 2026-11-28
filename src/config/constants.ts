@@ -342,10 +342,12 @@ export const UI = {
   /**
    * "To-dos" in English at the segment's font, for a card with to-do lists whose switcher offers
    * them beside the layouts; added to the words' width as a layout's word is
-   * (`utils/toolbar-fold.ts` › `switcherLabelWidth`). An estimate from "Month" until measured in
-   * Roboto Medium 14 (spec §8.2).
+   * (`utils/toolbar-fold.ts` › `switcherLabelWidth`). Measured in Roboto Medium 14 in Chromium
+   * 151 at 43.32px, rounded up as the layouts' words are; the same measurement gives 23, 56, 26
+   * and 41 for those. German "Aufgaben" measures 60.42px, Italian "Attività" 44.78px and
+   * Lithuanian "Užduotys" 57.72px, which the live fit handles (`_syncToolbarLabelFit`).
    */
-  TOOLBAR_SWITCHER_TODOS_WORD_WIDTH: 45,
+  TOOLBAR_SWITCHER_TODOS_WORD_WIDTH: 44,
 
   /**
    * The collapsed switcher with the To-dos segment beside its layout pill on one track, at most:
