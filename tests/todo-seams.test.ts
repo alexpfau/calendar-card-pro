@@ -445,6 +445,16 @@ describe('the overlay', () => {
       setup: { kind: 'mixed', lists: [CHORES] },
       surface: 'todos',
     });
+    expect(detail?.dialogParams?.todos).not.toHaveProperty('destination');
+    Object.assign(card, {
+      _todos: { overlayState: () => ({ destination: 'list:todo.chores', railOpen: false }) },
+    });
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    expect(detail?.dialogParams?.todos).toMatchObject({
+      surface: 'todos',
+      destination: 'list:todo.chores',
+      railOpen: false,
+    });
 
     const inner = document.createElement('calendar-card-pro-dev') as Card & {
       overlayFrame?: unknown;
@@ -678,6 +688,10 @@ describe('the renderers’ and the popover’s seams', () => {
     const runtime = {
       composeTodoDays: (days: Types.EventsByDay[]) =>
         days.map((day) => ({ ...day, todos: [`todo-${day.timestamp}`] })),
+      todosOn: (start: Date, days: number) =>
+        Array.from({ length: days }, (_, each) => [
+          `todo-${new Date(start.getFullYear(), start.getMonth(), start.getDate() + each).getTime()}`,
+        ]),
       leaves,
     };
     Object.assign(card, { _todos: { ...runtime, attachStyles() {}, strings: () => ({}) } });
@@ -745,6 +759,10 @@ describe('the renderers’ and the popover’s seams', () => {
       _todos: {
         composeTodoDays: (days: Types.EventsByDay[]) =>
           days.map((day) => ({ ...day, todos: [`todo-${day.timestamp}`] })),
+        todosOn: (start: Date, days: number) =>
+          Array.from({ length: days }, (_, each) => [
+            `todo-${new Date(start.getFullYear(), start.getMonth(), start.getDate() + each).getTime()}`,
+          ]),
         leaves,
         attachStyles() {},
         strings: () => ({}),

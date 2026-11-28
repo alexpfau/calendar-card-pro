@@ -2859,28 +2859,17 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The to-dos of days given by their events alone, as the narrow month and the Day Panel hold
-   * them; undefined where no day takes to-dos.
+   * The to-dos of days from their first day, as the narrow month and the Day Panel hold them;
+   * `todos.js`'s, where the calendar's days take to-dos.
    *
    * @param start - The first day's local midnight
-   * @param lists - Each day's events
-   * @returns Each day's to-dos
+   * @param days - How many days
+   * @returns Each day's to-dos, or undefined
    */
-  private _todosOn(
-    start: Date,
-    lists: ReadonlyArray<Types.CalendarEventData[]>,
-  ): unknown[] | undefined {
-    if (!TodoConfig.TODO_SURFACES.has('calendar') || !this._todos?.composeTodoDays)
-      return undefined;
-    return this._composeTodoDays(
-      lists.map((events, each) => ({
-        weekday: '',
-        day: 0,
-        month: '',
-        timestamp: Dates.addDays(start, each).getTime(),
-        events,
-      })),
-    ).map((day) => day.todos);
+  private _todosOn(start: Date, days: number): unknown[] | undefined {
+    return TodoConfig.TODO_SURFACES.has('calendar')
+      ? this._todos?.todosOn?.(start, days, this._todoHost)
+      : undefined;
   }
 
   /**
@@ -5262,7 +5251,7 @@ class CalendarCardPro extends LitElement {
         dayLists: listed
           ? dayLists.map((list, each) => (each === index ? listed.rows : list))
           : dayLists,
-        dayTodos: this._todosOn(rowsStart, dayLists),
+        dayTodos: this._todosOn(rowsStart, dayLists.length),
         weatherForecasts: this.weatherForecasts,
         dayAdd: this._dayAddButtons,
         shown,
@@ -5514,7 +5503,7 @@ class CalendarCardPro extends LitElement {
             this.weatherForecasts,
             undefined,
             false,
-            this._todosOn(day, [events])?.[0],
+            this._todosOn(day, 1)?.[0],
           );
         },
         titleFit: () => {
@@ -9638,18 +9627,14 @@ class CalendarCardPro extends LitElement {
    * @returns The opener's to-do state
    */
   private _overlayTodos(): TodoConfig.OverlayTodos {
-    const choice = this._todoChoice(this._configFingerprint);
     const lists = new Set(this._todoSetup.lists);
     return {
       setup: this._todoSetup,
       openerCardId: this._configFingerprint ?? '',
       surface: this._todosShown ? 'todos' : 'calendar',
-      destination: choice.destination ?? 'all',
       sidebarOpen: this._sidebarShown,
-      sidebarMode: choice.sidebarMode ?? this._todoSetup.sidebarMode,
-      railOpen: choice.railOpen ?? true,
-      addMode: choice.add ?? 'event',
       hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
+      ...this._todos?.overlayState?.(this._todoHost),
     };
   }
 

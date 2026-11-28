@@ -139,27 +139,35 @@ export interface TodoStructure {
 }
 
 /**
- * The card's corner while no refresh button is drawn: how an asked refresh ended, or the
- * spinner while it loads; for the to-do template, which the card's own keeps inline.
+ * The card's corner while no refresh button is drawn: how a refresh someone asked for ended, or
+ * the spinner while the card loads. Both templates draw it.
+ *
+ * Kept at the indentation it had inside the card's template, since the whitespace around the
+ * spinner is drawn, and a card without lists must draw it as it always did.
  *
  * @param phase - The refresh's phase
  * @param isLoading - Whether the card loads
  * @returns The corner, or nothing
  */
+// prettier-ignore
 function renderCorner(
   phase: Toolbar.RefreshPhase,
   isLoading: boolean,
 ): TemplateResult | typeof nothing {
   if (phase === 'done' || phase === 'failed') return renderRefreshOutcome(phase);
   if (!isLoading && phase !== 'turning') return nothing;
-  return html`<div
-    class=${phase === 'turning' ? 'loading-indicator' : 'loading-indicator unasked'}
-    role="status"
-    aria-live="polite"
-    title="Loading"
-  >
-    <div class="spinner" aria-hidden="true"></div>
-  </div>`;
+  return html`
+                  <div
+                    class=${phase === 'turning'
+                      ? 'loading-indicator'
+                      : 'loading-indicator unasked'}
+                    role="status"
+                    aria-live="polite"
+                    title="Loading"
+                  >
+                    <div class="spinner" aria-hidden="true"></div>
+                  </div>
+                `;
 }
 
 export interface TapControl {
@@ -374,24 +382,7 @@ export function renderMainCardStructure(
         // The refresh button turns while the card loads and shows how a refresh someone asked
         // for ended, so the corner says nothing beside it. Without the button the corner does
         // both (`refreshPhase`).
-        toolbar.refresh
-          ? nothing
-          : refreshPhase === 'done' || refreshPhase === 'failed'
-            ? renderRefreshOutcome(refreshPhase)
-            : isLoading || refreshPhase === 'turning'
-              ? html`
-                  <div
-                    class=${refreshPhase === 'turning'
-                      ? 'loading-indicator'
-                      : 'loading-indicator unasked'}
-                    role="status"
-                    aria-live="polite"
-                    title="Loading"
-                  >
-                    <div class="spinner" aria-hidden="true"></div>
-                  </div>
-                `
-              : nothing
+        toolbar.refresh ? nothing : renderCorner(refreshPhase, isLoading)
       }
 
       <!-- Title is always rendered with the same structure, even if empty.

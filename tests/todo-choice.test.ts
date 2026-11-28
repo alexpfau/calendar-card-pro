@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { memoryStorage } from './memory-storage';
+import { TODO_CHOICE_MEMBERS } from '../src/todos/choice';
 import {
   MAX_TODO_CHOICES,
   TODO_CHOICE_STORAGE_KEY,
@@ -24,11 +25,14 @@ const stored = (storage: Storage) =>
 describe('the to-do choice store', () => {
   it('reads nothing where nothing is stored, and what was written where it was', () => {
     const storage = memoryStorage();
-    expect(readTodoChoice('card', storage)).toEqual({});
+    expect(readTodoChoice('card', storage, TODO_CHOICE_MEMBERS)).toEqual({});
     expect(writeTodoChoice('card', { surface: 'todos', destination: 'all' }, storage, 10)).toBe(
       true,
     );
-    expect(readTodoChoice('card', storage)).toEqual({ surface: 'todos', destination: 'all' });
+    expect(readTodoChoice('card', storage, TODO_CHOICE_MEMBERS)).toEqual({
+      surface: 'todos',
+      destination: 'all',
+    });
     expect(stored(storage)).toEqual({
       version: 1,
       choices: { card: { surface: 'todos', destination: 'all', at: 10 } },
@@ -44,7 +48,7 @@ describe('the to-do choice store', () => {
       1,
     );
     writeTodoChoice('card', { surface: 'calendar', sidebarOpen: undefined }, storage, 2);
-    expect(readTodoChoice('card', storage)).toEqual({
+    expect(readTodoChoice('card', storage, TODO_CHOICE_MEMBERS)).toEqual({
       surface: 'calendar',
       hiddenLists: ['todo.a'],
     });
@@ -88,7 +92,7 @@ describe('the to-do choice store', () => {
         },
       }),
     );
-    expect(readTodoChoice('card', storage)).toEqual({ sidebarMode: 'today' });
+    expect(readTodoChoice('card', storage, TODO_CHOICE_MEMBERS)).toEqual({ sidebarMode: 'today' });
     writeTodoChoice('card', { railOpen: true }, storage, 6);
     expect(stored(storage)!.choices.card).toEqual({
       surface: 'drawer',
@@ -110,9 +114,30 @@ describe('the to-do choice store', () => {
   ])('leaves %s as it is rather than writing over it', (_name, text) => {
     const storage = memoryStorage();
     storage.setItem(TODO_CHOICE_STORAGE_KEY, text);
-    expect(readTodoChoice('card', storage)).toEqual({});
+    expect(readTodoChoice('card', storage, TODO_CHOICE_MEMBERS)).toEqual({});
     expect(writeTodoChoice('card', { surface: 'todos' }, storage, 2)).toBe(false);
     expect(storage.getItem(TODO_CHOICE_STORAGE_KEY)).toBe(text);
+  });
+
+  it('reads only the card’s own members by default, the rest being todos.js’s', () => {
+    const storage = memoryStorage();
+    writeTodoChoice(
+      'card',
+      {
+        surface: 'todos',
+        sidebarOpen: false,
+        hiddenLists: ['todo.a'],
+        railOpen: true,
+        add: 'todo',
+      },
+      storage,
+      1,
+    );
+    expect(readTodoChoice('card', storage)).toEqual({
+      surface: 'todos',
+      sidebarOpen: false,
+      hiddenLists: ['todo.a'],
+    });
   });
 
   it('answers false where storage refuses, and where there is none', () => {
@@ -125,7 +150,7 @@ describe('the to-do choice store', () => {
     };
     expect(writeTodoChoice('card', { surface: 'todos' }, refusing, 1)).toBe(false);
     expect(writeTodoChoice('card', { surface: 'todos' }, null, 1)).toBe(false);
-    expect(readTodoChoice('card', null)).toEqual({});
+    expect(readTodoChoice('card', null, TODO_CHOICE_MEMBERS)).toEqual({});
   });
 
   it('never touches the legacy key, a full map of fifty included', () => {
@@ -134,7 +159,7 @@ describe('the to-do choice store', () => {
     const legacy = storage.getItem(VIEW_CHOICE_STORAGE_KEY);
     writeTodoChoice('card', { surface: 'todos', hiddenLists: ['todo.a'] }, storage, 99);
     writeTodoChoice('card', null, storage, 100);
-    readTodoChoice('card', storage);
+    readTodoChoice('card', storage, TODO_CHOICE_MEMBERS);
     expect(storage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBe(legacy);
   });
 });

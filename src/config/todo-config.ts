@@ -59,12 +59,15 @@ export interface OverlayTodos {
   readonly openerCardId: string;
   /** The opener's body. */
   readonly surface: 'calendar' | 'todos';
-  /** The opener's To-dos destination. */
-  readonly destination: string;
   readonly sidebarOpen: boolean;
-  readonly sidebarMode: Types.TodoSidebarMode;
-  readonly railOpen: boolean;
-  readonly addMode: 'event' | 'todo';
+  /**
+   * The opener's To-dos destination, sidebar mode, rail and add mode, which `todos.js` hands
+   * over once it is here (`TodoRuntime.overlayState`); its defaults before.
+   */
+  readonly destination?: string;
+  readonly sidebarMode?: Types.TodoSidebarMode;
+  readonly railOpen?: boolean;
+  readonly addMode?: 'event' | 'todo';
   /** The lists the opener's filter hides. */
   readonly hiddenLists: ReadonlyArray<string>;
 }

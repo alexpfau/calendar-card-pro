@@ -37,15 +37,17 @@ export interface TodoChoice {
   add?: 'event' | 'todo';
 }
 
-/** What each member may hold; a member holding anything else is not read. */
-const VALID: { readonly [K in keyof TodoChoice]-?: (value: unknown) => boolean } = {
+/** What a member may hold, by member; a member holding anything else is not read. */
+export type ChoiceMembers = { readonly [K in keyof TodoChoice]?: (value: unknown) => boolean };
+
+/**
+ * The members the card reads before `todos.js` arrives: the body, the sidebar and the hidden
+ * lists. `todos.js` reads the rest with its own table (`todos/choice.ts`).
+ */
+const EAGER: ChoiceMembers = {
   surface: (value) => value === 'calendar' || value === 'todos',
   sidebarOpen: (value) => typeof value === 'boolean',
-  sidebarMode: (value) => value === 'lists' || value === 'today',
   hiddenLists: (value) => Array.isArray(value) && value.every((id) => typeof id === 'string'),
-  destination: (value) => typeof value === 'string',
-  railOpen: (value) => typeof value === 'boolean',
-  add: (value) => value === 'event' || value === 'todo',
 };
 
 type Entries = Record<string, Record<string, unknown> & { at: number }>;
@@ -72,15 +74,17 @@ function readEntries(storage: ChoiceStorage | null): Entries | undefined {
  *
  * @param fingerprint - The card's `configFingerprint`
  * @param storage - Where choices are kept
+ * @param members - The members to read, and what each may hold; the eager ones by default
  * @returns The choices; none where nothing is stored
  */
 export function readTodoChoice(
   fingerprint: string,
   storage: ChoiceStorage | null = deviceStorage(),
+  members: ChoiceMembers = EAGER,
 ): TodoChoice {
   const entry = readEntries(storage)?.[fingerprint] ?? {};
   return Object.fromEntries(
-    Object.entries(entry).filter(([key, value]) => VALID[key as keyof TodoChoice]?.(value)),
+    Object.entries(entry).filter(([key, value]) => members[key as keyof TodoChoice]?.(value)),
   ) as TodoChoice;
 }
 

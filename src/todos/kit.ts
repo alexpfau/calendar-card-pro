@@ -16,7 +16,7 @@ import type { styleMap } from 'lit/directives/style-map.js';
 
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
-import type { TodoSetup } from '../config/todo-config';
+import type { OverlayTodos, TodoSetup } from '../config/todo-config';
 import type { EventsByDay, Hass } from '../config/types';
 import type { TodoLeaves } from '../rendering/todo-seam';
 
@@ -101,6 +101,16 @@ export interface TodoRuntime {
   composeTodoDays?(days: EventsByDay[], host: TodoHost): EventsByDay[];
   /** How the layouts draw a day holding to-dos (`rendering/todo-seam.ts`). */
   readonly leaves?: TodoLeaves;
+  /**
+   * The to-dos of days given by their first day and their count, as the narrow month and the Day
+   * Panel hold them, from the landing that projects them (spec §4.6, §4.7).
+   */
+  todosOn?(start: Date, days: number, host: TodoHost): unknown[];
+  /**
+   * What the overlay's card takes of the host's To-dos view beyond the eager state: its
+   * destination, sidebar mode, rail and add mode (spec §8.6).
+   */
+  overlayState?(host: TodoHost): Partial<OverlayTodos>;
 }
 
 /** What `todos.js` exports. */
