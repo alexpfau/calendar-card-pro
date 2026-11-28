@@ -1,0 +1,1174 @@
+# editor: layout list / size_spacing
+dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
+## dom 1
+<head>
+<body>
+  <calendar-card-pro-zero-impact-editor>
+    #shadow-root
+      #adopted 52811 e7a195804e2ab955
+      #comment ""
+      #text "\n      "
+      <div class="card-config">
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment ""
+        <div class="page" data-page="size_spacing">
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-head">
+            #text "\n    "
+            <button type="button" class="icon-button" data-focus="back-top" aria-label="Back" title="Back">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text "\n    "
+            #text "\n    "
+            <div class="page-titles">
+              #text "\n      "
+              <h2 class="page-title" tabindex="-1" aria-label="Size & Spacing, List">
+                #comment "?lit$#$"
+                #text "Size & Spacing"
+              #text "\n      "
+              <span class="page-sub" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "List"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <div class="head-actions">
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              <button type="button" class="icon-button head-search" data-focus="search-open" aria-label="Search Settings" title="Search Settings">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment "?lit$#$"
+              <div class="history-controls">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="undo" aria-label="Undo" title="Undo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z">
+                    #text "\n  "
+                  #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="redo" aria-label="Redo" title="Redo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z">
+                    #text "\n  "
+                  #text "\n    "
+                #text "\n  "
+              #comment "?"
+            #text "\n  "
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <p class="page-line also-for">
+            #text "\n    "
+            <span>
+              #comment "?lit$#$"
+              #text "Also for:"
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment ""
+              #comment "?lit$#$"
+              <button type="button" class="link" data-focus="also:column">
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "Columns"
+                #text "\n            "
+              #comment ""
+              #comment ""
+              #comment "?lit$#$"
+              <span aria-hidden="true">
+                #text " · "
+              <button type="button" class="link" data-focus="also:grid">
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "Grid"
+                #text "\n            "
+              #comment ""
+              #comment ""
+              #comment "?lit$#$"
+              <span aria-hidden="true">
+                #text " · "
+              <button type="button" class="link" data-focus="also:month">
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "Month"
+                #text "\n            "
+              #comment ""
+              #comment ""
+              #comment "?lit$#$"
+              <span aria-hidden="true">
+                #text " · "
+              <button type="button" class="link" data-focus="also:shared">
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "Layout Defaults"
+                #text "\n            "
+              #comment ""
+            #text "\n  "
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #comment ""
+          <section class="page-group" data-heading="heading_card_size">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Card Size & Spacing"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting open" data-setting="layout:height_mode">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Card Height"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="layout:height_mode" aria-label="Card Height, Default">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}}]
+                  @data {"height_mode":"auto"}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="layout:additional_card_spacing">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:additional_card_spacing" data-field="layout:additional_card_spacing" aria-expanded="false" aria-label="Additional Card Spacing, 0px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Additional Card Spacing"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "0px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_compact_card">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Compact Mode"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="layout:compact_card_height">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:compact_card_height" data-field="layout:compact_card_height" aria-expanded="false" aria-label="Compact Height, Same as Card Height">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Compact Height"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Same as Card Height"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_compact_card_height" aria-label="About Compact Height">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_compact_card_height" hidden="">
+                #comment "?lit$#$"
+                #text "The card’s height until it is expanded. Set alone, it lets the card expand without an Events or Days limit."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="layout:compact_card_max_height">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:compact_card_max_height" data-field="layout:compact_card_max_height" aria-expanded="false" aria-label="Compact Maximum Height, Same as Maximum Height">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Compact Maximum Height"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Same as Maximum Height"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_compact_card_max_height" aria-label="About Compact Maximum Height">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_compact_card_max_height" hidden="">
+                #comment "?lit$#$"
+                #text "Until it is expanded, the card grows with its events up to this height, then scrolls."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_event_rows">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Event Rows"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="layout:event_gap">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:event_gap" data-field="layout:event_gap" aria-expanded="false" aria-label="Event Gap, 0px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Event Gap"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "0px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_event_gap" aria-label="About Event Gap">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_event_gap" hidden="">
+                #comment "?lit$#$"
+                #text "Zero joins a day’s events into one block."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="layout:event_spacing">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:event_spacing" data-field="layout:event_spacing" aria-expanded="false" aria-label="Event Spacing, 4px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Event Spacing"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "4px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_event_spacing" aria-label="About Event Spacing">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_event_spacing" hidden="">
+                #comment "?lit$#$"
+                #text "Space above and below the text inside each event."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_narrow_cards">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Narrow Cards"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="layout:min_lane_width" aria-label="Appears once Calendar Lanes is on: Minimum Lane Width, When Lanes Don’t Fit.">
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once Calendar Lanes is on: Minimum Lane Width, When Lanes Don’t Fit."
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_between_days">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Between Days"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="layout:day_spacing">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:day_spacing" data-field="layout:day_spacing" aria-expanded="false" aria-label="Day Spacing, 10px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Spacing"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "10px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_day_spacing" aria-label="About Day Spacing">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_day_spacing" hidden="">
+                #comment "?lit$#$"
+                #text "Gap between days. In column layout this is the gutter between columns."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="separators:day_separator_width">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:day_separator_width" data-field="separators:day_separator_width" aria-expanded="false" aria-label="Day Rule Width, 0px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Rule Width"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "0px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="separators:day_separator_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:day_separator_color" data-field="separators:day_separator_color" aria-expanded="false" aria-label="Day Rule Color, Secondary Text">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Rule Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Secondary Text"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="separators:week_separator_width">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:week_separator_width" data-field="separators:week_separator_width" aria-expanded="false" aria-label="Week Rule Width, 0px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Week Rule Width"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "0px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="separators:week_separator_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:week_separator_color" data-field="separators:week_separator_color" aria-expanded="false" aria-label="Week Rule Color, Same as Week Number Background Color">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Week Rule Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Same as Week Number Background Color"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="separators:month_separator_width">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_width" data-field="separators:month_separator_width" aria-expanded="false" aria-label="Month Rule Width, 0px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Month Rule Width"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "0px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="separators:month_separator_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:month_separator_color" data-field="separators:month_separator_color" aria-expanded="false" aria-label="Month Rule Color, Primary Text">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Month Rule Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Primary Text"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="separators:month_separator_label" aria-label="Appears once a month rule is drawn: Month Name on Rule, Month Name Color, Month Name Font Size.">
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once a month rule is drawn: Month Name on Rule, Month Name Color, Month Name Font Size."
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          #text "\n        "
+          <div class="width-table fit-summary">
+            #text "\n          "
+            <div class="width-table-title">
+              #comment "?lit$#$"
+              #text "At Common Card Widths"
+            #text "\n          "
+            #comment " Four layouts across outgrow a narrow pane: it scrolls, by keyboard too, under a name. "
+            #text "\n          "
+            <div class="width-table-scroll" role="region" tabindex="0" aria-label="At Common Card Widths">
+              #text "\n            "
+              <table>
+                #text "\n              "
+                <tr>
+                  #text "\n                "
+                  <td>
+                  #text "\n                "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <th scope="col">
+                    #comment "?lit$#$"
+                    #text "List"
+                  #comment ""
+                  #comment ""
+                  <th scope="col">
+                    #comment "?lit$#$"
+                    #text "Columns"
+                  #comment ""
+                  #comment ""
+                  <th scope="col">
+                    #comment "?lit$#$"
+                    #text "Grid"
+                  #comment ""
+                  #comment ""
+                  <th scope="col">
+                    #comment "?lit$#$"
+                    #text "Month"
+                  #comment ""
+                  #text "\n              "
+                #text "\n              "
+                #comment "?lit$#$"
+                #comment ""
+                #text "\n                  "
+                <tr>
+                  #text "\n                    "
+                  <th scope="row" class="width-table-width">
+                    #comment "?lit$#$"
+                    #text "390 px · phone"
+                  #text "\n                    "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "2 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "2 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "Narrow"
+                  #comment ""
+                  #text "\n                  "
+                #text "\n                "
+                #comment ""
+                #comment ""
+                #text "\n                  "
+                <tr>
+                  #text "\n                    "
+                  <th scope="row" class="width-table-width">
+                    #comment "?lit$#$"
+                    #text "480 px · Sections column"
+                  #text "\n                    "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "2 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "Narrow"
+                  #comment ""
+                  #text "\n                  "
+                #text "\n                "
+                #comment ""
+                #comment ""
+                #text "\n                  "
+                <tr>
+                  #text "\n                    "
+                  <th scope="row" class="width-table-width">
+                    #comment "?lit$#$"
+                    #text "768 px"
+                  #text "\n                    "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "Wide"
+                  #comment ""
+                  #text "\n                  "
+                #text "\n                "
+                #comment ""
+                #comment ""
+                #text "\n                  "
+                <tr>
+                  #text "\n                    "
+                  <th scope="row" class="width-table-width">
+                    #comment "?lit$#$"
+                    #text "1,280 px"
+                  #text "\n                    "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "3 days"
+                  #comment ""
+                  #comment ""
+                  <td class="width-table-layout">
+                    #comment "?lit$#$"
+                    #text "Wide"
+                  #comment ""
+                  #text "\n                  "
+                #text "\n                "
+                #comment ""
+                #text "\n            "
+              #text "\n          "
+            #text "\n        "
+          #text "\n      "
+          #comment ""
+          #text "\n      "
+          #comment "?lit$#$"
+          <button type="button" class="nav-row continue-row" data-focus="continue">
+            #text "\n    "
+            <span class="nav-text">
+              #text "\n      "
+              <span class="nav-summary">
+                #comment "?lit$#$"
+                #text "Continue with"
+              #text "\n      "
+              <span class="nav-title">
+                #comment "?lit$#$"
+                #text "List · Weather"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+              #text "\n    "
+              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+              #text "\n  "
+            #text "\n  "
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-foot">
+            #text "\n    "
+            <button type="button" class="text-button" data-focus="back-foot">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Back"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/layout-appearance#spacing-alignment">
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Documentation"
+            #text "\n  "
+          #text "\n    "
+        #comment ""
+        #text "\n        "
+        <div class="live-region" role="status" aria-live="polite">
+          #comment "?lit$#$"
+        #text "\n      "
+      #text "\n    "
+    #comment ""
+    <div inert="" aria-hidden="true">
+      #text "\n            "
+      <ha-form data-hass="live">
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"visibility","selector":{"object":{}}},{"name":"location_icon","selector":{"icon":{}}}]
+        @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
+      #text "\n            "
+      #comment "?lit$#$"
+      #text "\n          "

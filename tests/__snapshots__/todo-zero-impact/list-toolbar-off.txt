@@ -1,0 +1,866 @@
+# list-toolbar-off
+no key: dom 1, activity 1
+todo_lists: []: dom 1, activity 1
+todo_lists: null: dom 1, activity 1
+todo_lists: [calendar.family]: dom 1, activity 1
+todo_lists: [{ name }]: dom 1, activity 1
+todos: block: dom 1, activity 1
+toolbar.todos: dom 1, activity 1
+overlay.todo_lists: dom 1, activity 1
+overlay.todos: dom 1, activity 1
+overlay.toolbar.todos: dom 1, activity 1
+view: todos: dom 1, activity 1
+switcher names todos: dom 1, activity 1
+todos: policy and lock: dom 1, activity 1
+## dom 1
+<head>
+<body>
+  <calendar-card-pro-dev class="">
+    #shadow-root
+      #adopted 123314 0e96eda0e126b0b8
+      #comment ""
+      #text "\n    "
+      <ha-card class="calendar-card-pro" style="--calendar-card-background-color: var(--ha-card-background); --calendar-card-font-size-weekday: 14px; --calendar-card-font-size-day: 26px; --calendar-card-font-size-month: 12px; --calendar-card-font-size-event: 14px; --calendar-card-font-size-time: 12px; --calendar-card-font-size-location: 12px; --calendar-card-font-size-description: 12px; --calendar-card-color-event: var(--primary-text-color); --calendar-card-color-time: var(--secondary-text-color); --calendar-card-color-location: var(--secondary-text-color); --calendar-card-color-description: var(--secondary-text-color); --calendar-card-line-color-vertical: var(--primary-color, #03a9f4); --calendar-card-line-width-vertical: 2px; --calendar-card-day-spacing: 10px; --calendar-card-event-spacing: 4px; --calendar-card-past-event-opacity: 0.6; --calendar-card-spacing-additional: 0px; --calendar-card-height: auto; --calendar-card-max-height: none; --calendar-card-progress-bar-color: var(--secondary-text-color); --calendar-card-now-color: #34d399; --calendar-card-progress-bar-height: 0.75em; --calendar-card-icon-size-time: 14px; --calendar-card-icon-size-location: 14px; --calendar-card-icon-size-description: 14px; --calendar-card-description-max-lines: none; --calendar-card-title-max-lines: none; --calendar-card-grid-title-lines-compact: none; --calendar-card-grid-title-lines-medium: none; --calendar-card-grid-title-lines-expanded: none; --calendar-card-time-max-lines: none; --calendar-card-location-max-lines: none; --calendar-card-title-display: inline; --calendar-card-time-display: inline; --calendar-card-title-overflow: visible; --calendar-card-time-overflow: visible; --calendar-card-location-overflow: visible; --calendar-card-description-overflow: visible; --calendar-card-title-ink-room: 0px; --calendar-card-time-ink-room: 0px; --calendar-card-title-inline-room: 0px; --calendar-card-time-inline-room: 0px; --calendar-card-event-inline-room: 1.75px; --calendar-card-grid-text-inline-room: max(1.75px, 1.5px, 1.5px, 1.5px); --calendar-card-summary-end-margin: 0px; --calendar-card-title-end-margin: 0px; --calendar-card-date-column-width: 45.5px; --calendar-card-date-column-vertical-alignment: middle; --calendar-card-event-icon-vertical-alignment: flex-start; --calendar-card-event-border-radius: calc(var(--ha-card-border-radius, 10px) / 2); --ha-ripple-hover-opacity: 0.04; --ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-opacity: 0.12; --ha-ripple-pressed-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-size: 6px; --calendar-card-week-number-font-size: 12px; --calendar-card-month-separator-label-font-size: 12px; --calendar-card-empty-day-color: color-mix(in srgb, var(--primary-text-color) 60%, transparent); --calendar-card-weather-date-icon-size: 14px; --calendar-card-weather-date-font-size: 12px; --calendar-card-weather-date-color: var(--primary-text-color); --calendar-card-weather-event-icon-size: 14px; --calendar-card-weather-event-font-size: 12px; --calendar-card-weather-event-max-lines: none; --calendar-card-weather-event-condition-display: inline; --calendar-card-weather-condition-inline-room: 0px;" aria-busy="false">
+        #text "\n      "
+        #comment "?lit$#$"
+        #text "\n      "
+        #comment "?lit$#$"
+        #text "\n\n      "
+        #comment " Title is always rendered with the same structure, even if empty.\n           A templated title holds the h1 open from first paint, so the header\n           does not gain 16px of margin the moment its value arrives. That is a\n           claim about the *pending* window only: once a value is in hand the\n           header behaves exactly as it would for a static title of the same\n           text, so a template resolving to an empty string collapses back to\n           the zero-height placeholder rather than leaving an empty heading\n           taking up space forever. "
+        #text "\n      "
+        <div class="header-container">
+          #text "\n        "
+          #comment "?lit$#$"
+          <div class="card-header-placeholder">
+          #text "\n      "
+        #text "\n\n      "
+        #comment " Content container is always present "
+        #text "\n      "
+        <div class="content-container">
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #comment ""
+          #text "\n        "
+          #comment "?lit$#$"
+          #text "\n        "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <table class=" day-table today ">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n            "
+              <td style="position: relative;" class="date-column " rowspan="2" id="calendar-card-day-2026-06-17">
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "\n    "
+                <div class="weekday">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "Wed"
+                  #text "\n    "
+                #text "\n    "
+                <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "17"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n          "
+                <div class="month">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  #text "Jun"
+                  #text "\n          "
+                #text "\n        "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "\n            "
+              #text "\n          "
+              #text "\n      "
+              <td class=" event event-first event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Dentist"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "15:00 - 16:00"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="location">
+                        #text "\n                "
+                        <ha-icon icon="mdi:map-marker-outline">
+                        #text "\n                "
+                        <span>
+                          #comment "?lit$#$"
+                          #text "Main Street 1"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n      "
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Football"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "18:00 - 19:30"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #text "\n    "
+          #text "\n  "
+          #text "\n      "
+          #comment ""
+          #comment ""
+          #text "\n        "
+          #comment "?lit$#$"
+          #text "\n        "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <table class=" day-table tomorrow future-day ">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n            "
+              <td style="position: relative;" class="date-column " rowspan="5" id="calendar-card-day-2026-06-18">
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "\n    "
+                <div class="weekday">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "Thu"
+                  #text "\n    "
+                #text "\n    "
+                <div class="day">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "18"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n          "
+                <div class="month">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  #text "Jun"
+                  #text "\n          "
+                #text "\n        "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "\n            "
+              #text "\n          "
+              #text "\n      "
+              <td class=" event event-first event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Review"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "9:00 - 10:00"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n      "
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Lunch with David"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "12:00 - 13:00"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n      "
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Swimming"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "16:00 - 17:00"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n      "
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Piano"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "17:30 - 18:15"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n      "
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Book club"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "19:00 - 21:00"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #text "\n    "
+          #text "\n  "
+          #text "\n      "
+          #comment ""
+          #comment ""
+          #text "\n        "
+          #comment "?lit$#$"
+          #text "\n        "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <table class=" day-table future-day ">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment ""
+            #text "\n    "
+            <tr>
+              #text "\n      "
+              #comment "?lit$#$"
+              #text "\n            "
+              <td style="position: relative;" class="date-column " rowspan="1" id="calendar-card-day-2026-06-19">
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "\n    "
+                <div class="weekday">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "Fri"
+                  #text "\n    "
+                #text "\n    "
+                <div class="day">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "19"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n          "
+                <div class="month">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  #text "Jun"
+                  #text "\n          "
+                #text "\n        "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+                #text "\n              "
+                #comment "?lit$#$"
+                #text "\n            "
+              #text "\n          "
+              #text "\n      "
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-accent-bar">
+                #text "\n        "
+                #comment "?lit$#$"
+                <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  <div class="event-content">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="summary-row">
+                      #text "\n      "
+                      <div class="summary">
+                        #text "\n        "
+                        #comment "?lit$#$"
+                        <span class="event-title ">
+                          #text "\n          "
+                          #comment "?lit$#$"
+                          #text "Camp"
+                          #text "\n        "
+                        #text "\n      "
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #comment "?"
+                      #text "\n    "
+                    #text "\n  "
+                    #text "\n      "
+                    <div class="time-location">
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n              "
+                      <div class="time">
+                        #text "\n                "
+                        <div class="time-actual">
+                          #text "\n                  "
+                          <ha-icon icon="mdi:clock-outline">
+                          #text "\n                  "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span>
+                            #comment "?lit$#$"
+                            #text "All day, until Sunday, Jun 21"
+                          #text "\n                "
+                        #text "\n                "
+                        #comment "?lit$#$"
+                        #text "\n              "
+                      #text "\n            "
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n        "
+                      #comment "?lit$#$"
+                      #text "\n      "
+                    #text "\n    "
+                  #text "\n  "
+                  #text "\n  "
+                #text "\n      "
+              #text "\n    "
+            #text "\n  "
+            #comment ""
+            #text "\n    "
+          #text "\n  "
+          #text "\n      "
+          #comment ""
+          #text "\n  "
+        #text "\n      "
+        #comment "?lit$#$"
+        #text "\n    "
+      #text "\n  "
+## activity 1
+{
+  "hassReads": {
+    "callApi": 2,
+    "config": 16,
+    "config.country": 14,
+    "config.time_zone": 2,
+    "connection": 11,
+    "connection.addEventListener": 1,
+    "connection.connected": 3,
+    "connection.subscribeMessage": 10,
+    "language": 12,
+    "locale": 17,
+    "locale.first_weekday": 9,
+    "locale.language": 1,
+    "locale.time_format": 7,
+    "translationMetadata": 12
+  },
+  "messages": [
+    "connection.addEventListener \"ready\"",
+    "subscribeMessage {\"type\":\"calendar/event/subscribe\",\"entity_id\":\"calendar.anna\",\"start\":\"2026-06-17T00:00:00.000Z\",\"end\":\"2026-06-20T00:00:00.000Z\"}",
+    "callApi [\"GET\",\"calendars/calendar.anna?start=2026-06-17T00:00:00.000Z&end=2026-06-20T00:00:00.000Z\"]",
+    "callApi [\"GET\",\"calendars/calendar.ben?start=2026-06-17T00:00:00.000Z&end=2026-06-20T00:00:00.000Z\"]"
+  ],
+  "requests": [],
+  "timers": [
+    "#0 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
+    "#1 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "#2 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#3 setTimeout(5000) by send @ src/utils/live-calendars.ts",
+    "#4 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
+    "#5 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
+    "clearTimeout(#4) by done @ src/utils/live-calendars.ts",
+    "clearTimeout(#3) by (anonymous) @ src/utils/live-calendars.ts",
+    "#6 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
+    "clearTimeout(#5) by done @ src/utils/live-calendars.ts",
+    "clearTimeout(#6) by (anonymous) @ src/utils/events.ts",
+    "#7 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
+    "clearTimeout(#7) by (anonymous) @ src/utils/events.ts",
+    "#8 setTimeout(0) by CalendarCardPro._schedulePartialCommit @ src/calendar-card-pro.ts",
+    "#9 setTimeout(5000) by release @ src/utils/live-calendars.ts",
+    "#10 setTimeout(5000) by release @ src/utils/live-calendars.ts",
+    "clearTimeout(#8) by CalendarCardPro._cancelPartialCommit @ src/calendar-card-pro.ts",
+    "clearTimeout(#0) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
+    "#11 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
+    "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "#12 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "#13 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
+    "#14 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#15 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
+    "#16 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
+    "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "clearTimeout(#12) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#13) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
+  ],
+  "observers": [
+    "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
+    "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
+    "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
+  ],
+  "listeners": [
+    "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
+  ],
+  "storage": [
+    "getItem cache_data_4zcphd_calendar.anna_calendar.ben_3vPLACEHOLDER",
+    "getItem cache_data_4zcphd_calendar.anna_calendar.ben_3vPLACEHOLDER",
+    "setItem cache_data_4zcphd_calendar.anna_calendar.ben_3vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-17T00:00:00.000Z\",\"end\":\"2026-06-20T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
+    "getItem cache_data_4zcphd_calendar.anna_calendar.ben_3vPLACEHOLDER",
+    "getItem cache_data_4zcphd_calendar.anna_calendar.ben_3vPLACEHOLDER"
+  ],
+  "storageAfter": {
+    "cache_data_4zcphd_calendar.anna_calendar.ben_3vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-17T00:00:00.000Z\",\"end\":\"2026-06-20T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
+    "calendar_card_pro_view_choice": "{\"version\":1,\"choices\":{\"lhisa01v\":{\"view\":\"month\",\"hidden\":[\"calendar.other_0\"]},\"5ilvcn1v\":{\"view\":\"list\"},\"wiqiza1v\":{\"view\":\"month\"},\"bi8vd71v\":{\"view\":\"list\"},\"fhvs9g1v\":{\"view\":\"month\"},\"sj3m311v\":{\"view\":\"list\",\"hidden\":[\"calendar.other_5\"]},\"1iyyge1v\":{\"view\":\"month\"},\"ph5p691v\":{\"view\":\"list\"},\"ijtp681v\":{\"view\":\"month\"},\"8gaygf1v\":{\"view\":\"list\"},\"pea5uh1w\":{\"view\":\"month\",\"hidden\":[\"calendar.other_10\"]},\"imp8i01w\":{\"view\":\"list\"},\"8dff4n1w\":{\"view\":\"month\"},\"zdk2ra1w\":{\"view\":\"list\"},\"8nfbl71w\":{\"view\":\"month\"},\"icpc1g1w\":{\"view\":\"list\",\"hidden\":[\"calendar.other_15\"]},\"poa2b11w\":{\"view\":\"month\"},\"1bulbm1w\":{\"view\":\"list\"},\"sbz8y91w\":{\"view\":\"month\"},\"fp05e81w\":{\"view\":\"list\"},\"a4xumy1w\":{\"view\":\"month\",\"hidden\":[\"calendar.other_20\"]},\"xw1jpj1w\":{\"view\":\"list\"},\"6vww2w1w\":{\"view\":\"month\"},\"k47rjr1w\":{\"view\":\"list\"},\"nwrmsq1w\":{\"view\":\"month\"},\"33d0tx1w\":{\"view\":\"list\",\"hidden\":[\"calendar.other_25\"]},\"u3hogk1w\":{\"view\":\"month\"},\"dxhpvx1w\":{\"view\":\"list\"},\"d2mxqq1w\":{\"view\":\"month\"},\"uycglr1w\":{\"view\":\"list\"},\"54egkl1w\":{\"view\":\"month\",\"hidden\":[\"calendar.other_30\"]},\"lvq7221w\":{\"view\":\"list\"},\"m597af1w\":{\"view\":\"month\"},\"4uvgc81w\":{\"view\":\"list\"},\"vv03yv1w\":{\"view\":\"month\"},\"c5zadm1w\":{\"view\":\"list\",\"hidden\":[\"calendar.other_35\"]},\"eu5d911w\":{\"view\":\"month\"},\"t6u13g1w\":{\"view\":\"list\"},\"26pdgt1w\":{\"view\":\"month\"},\"otfa5u1w\":{\"view\":\"list\"},\"kdqrs41w\":{\"view\":\"month\",\"hidden\":[\"calendar.other_40\"]},\"6mdvuj1w\":{\"view\":\"list\"},\"xmijh61w\":{\"view\":\"month\"},\"aeguvb1w\":{\"view\":\"list\"},\"glnsrc1w\":{\"view\":\"month\"},\"rfbll51w\":{\"view\":\"list\",\"hidden\":[\"calendar.other_45\"]},\"f6xyi1w\":{\"view\":\"month\"},\"qkxpo51w\":{\"view\":\"list\"},\"hg1ooc1w\":{\"view\":\"month\"},\"9k2yyb1w\":{\"view\":\"list\"}}}"
+  }
+}

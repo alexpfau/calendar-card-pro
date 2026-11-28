@@ -1,0 +1,714 @@
+# editor: page taps_refresh
+dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
+## dom 1
+<head>
+<body>
+  <calendar-card-pro-zero-impact-editor>
+    #shadow-root
+      #adopted 52811 e7a195804e2ab955
+      #comment ""
+      #text "\n      "
+      <div class="card-config">
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment ""
+        <div class="page" data-page="taps_refresh">
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-head">
+            #text "\n    "
+            <button type="button" class="icon-button" data-focus="back-top" aria-label="Back" title="Back">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text "\n    "
+            #text "\n    "
+            <div class="page-titles">
+              #text "\n      "
+              <h2 class="page-title" tabindex="-1" aria-label="Taps & Refresh, Whole Card">
+                #comment "?lit$#$"
+                #text "Taps & Refresh"
+              #text "\n      "
+              <span class="page-sub" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "Whole Card"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <div class="head-actions">
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              <button type="button" class="icon-button head-search" data-focus="search-open" aria-label="Search Settings" title="Search Settings">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment "?lit$#$"
+              <div class="history-controls">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="undo" aria-label="Undo" title="Undo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z">
+                    #text "\n  "
+                  #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="redo" aria-label="Redo" title="Redo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z">
+                    #text "\n  "
+                  #text "\n    "
+                #text "\n  "
+              #comment "?"
+            #text "\n  "
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <p class="page-line">
+            <span>
+              #comment "?lit$#$"
+              #text "Applies to the whole card."
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <p class="page-line">
+            <span>
+              #comment "?lit$#$"
+              #text "The preview does not run taps while you edit the card. Try them on the dashboard."
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #comment ""
+          <section class="page-group" data-heading="heading.taps">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Taps"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting open" data-setting="actions:tap_action">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Card Tap Action"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_tap_action" aria-label="About Card Tap Action">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:tap_action" aria-label="Card Tap Action, Default" aria-describedby="help-actions_tap_action">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="live">
+                  @schema [{"name":"tap_action","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}}]
+                  @data {"tap_action":{"action":"none"}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_tap_action" hidden="">
+                #comment "?lit$#$"
+                #text "An event’s or a day’s own tap action comes first."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="actions:hold_action">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:actions:hold_action" data-field="actions:hold_action" aria-expanded="false" aria-label="Card Hold Action">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Card Hold Action"
+                  #comment "?lit$#$"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_hold_action" aria-label="About Card Hold Action">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_hold_action" hidden="">
+                #comment "?lit$#$"
+                #text "An event’s own hold action comes first."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:day_tap_action">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Tap Action"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_day_tap_action" aria-label="About Day Tap Action">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:day_tap_action" aria-label="Day Tap Action, Default" aria-describedby="help-actions_day_tap_action">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="live">
+                  @schema [{"name":"day_tap_action","selector":{"ui_action":{"actions":["add-event","more-info","navigate","url","perform-action","assist","none"]}}}]
+                  @data {"day_tap_action":{"action":"none"}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_day_tap_action" hidden="">
+                #comment "?lit$#$"
+                #text "Add Event opens a new event when you tap an empty spot of a day. In Grid you can also hold and drag to draw one. Home Assistant’s own actions can use the tapped day’s date and time."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:event_tap_action">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Event Tap Action"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_event_tap_action" aria-label="About Event Tap Action">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:event_tap_action" aria-label="Event Tap Action, Default" aria-describedby="help-actions_event_tap_action">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="live">
+                  @schema [{"name":"event_tap_action","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}}]
+                  @data {"event_tap_action":{"action":"details"}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_event_tap_action" hidden="">
+                #comment "?lit$#$"
+                #text "Home Assistant’s own actions can use the tapped event’s title, times, location and description."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="actions:event_hold_action">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:actions:event_hold_action" data-field="actions:event_hold_action" aria-expanded="false" aria-label="Event Hold Action">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Event Hold Action"
+                  #comment "?lit$#$"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_event_hold_action" aria-label="About Event Hold Action">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_event_hold_action" hidden="">
+                #comment "?lit$#$"
+                #text "Home Assistant’s own actions can use the held event’s title, times, location and description."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="actions:open_links" aria-label="Open Links in Events. Appears once both event actions are set to Nothing.">
+              #text "\n    "
+              #comment "?lit$#$"
+              <span class="setting-label">
+                #comment "?lit$#$"
+                #text "Open Links in Events"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once both event actions are set to Nothing."
+              #text "\n  "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="actions:allow_event_edit">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="actions:allow_event_edit" aria-label="Allow Editing Events, Default" aria-describedby="help-actions_allow_event_edit">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"name":"allow_event_edit","selector":{"boolean":{}}}]
+                      @data {"allow_event_edit":true}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_allow_event_edit" aria-label="About Allow Editing Events">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_allow_event_edit" hidden="">
+                #comment "?lit$#$"
+                #text "Lets you change an event in its details, on calendars that support it."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="actions:allow_event_delete">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="actions:allow_event_delete" aria-label="Allow Deleting Events, Default" aria-describedby="help-actions_allow_event_delete">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"name":"allow_event_delete","selector":{"boolean":{}}}]
+                      @data {"allow_event_delete":true}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_allow_event_delete" aria-label="About Allow Deleting Events">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_allow_event_delete" hidden="">
+                #comment "?lit$#$"
+                #text "Offers Delete in an event's details, on calendars that support it."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.refresh">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Refresh"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="actions:refresh_interval">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:actions:refresh_interval" data-field="actions:refresh_interval" aria-expanded="false" aria-label="Refresh Interval, 30 min">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Refresh Interval"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "30 min"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_refresh_interval" aria-label="About Refresh Interval">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_refresh_interval" hidden="">
+                #comment "?lit$#$"
+                #text "How long the card keeps its cached events before fetching again."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="actions:refresh_on_navigate">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="actions:refresh_on_navigate" aria-label="Refresh On Navigation, Default" aria-describedby="help-actions_refresh_on_navigate">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"name":"refresh_on_navigate","selector":{"boolean":{}}}]
+                      @data {"refresh_on_navigate":true}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_refresh_on_navigate" aria-label="About Refresh On Navigation">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_refresh_on_navigate" hidden="">
+                #comment "?lit$#$"
+                #text "Fetch again whenever the dashboard view is opened."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-foot">
+            #text "\n    "
+            <button type="button" class="text-button" data-focus="back-foot">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Back"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/actions">
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Documentation"
+            #text "\n  "
+          #text "\n    "
+        #comment ""
+        #text "\n        "
+        <div class="live-region" role="status" aria-live="polite">
+          #comment "?lit$#$"
+        #text "\n      "
+      #text "\n    "
+    #comment ""
+    <div inert="" aria-hidden="true">
+      #text "\n            "
+      <ha-form data-hass="live">
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"visibility","selector":{"object":{}}},{"name":"location_icon","selector":{"icon":{}}}]
+        @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
+      #text "\n            "
+      #comment "?lit$#$"
+      #text "\n          "
