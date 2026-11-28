@@ -222,9 +222,9 @@ jobs:
         run: npm ci
 
       # Vitest's own count, one worker per core but one, is the right one here: a worker on
-      # every core was measured slower, every heavy file 30 to 50% longer as the fourth worker
-      # took the core Vitest's own process and V8's garbage collector run on, and two tests
-      # timed out. CI is outside `scripts/vitest-limits.mjs`. This only records the runner.
+      # every core was measured slower, every heavy file 20 to 45% longer and two tests timed
+      # out, most likely because the fourth worker competes with Vitest's own process and V8's
+      # garbage collector. CI is outside `scripts/vitest-limits.mjs`. This only records the runner.
       - name: Runner size
         run: echo "$(nproc) cores, $(free -g | awk '/^Mem:/ { print $2 }') GiB"
 

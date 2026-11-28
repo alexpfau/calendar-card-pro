@@ -590,8 +590,9 @@ What that means when you work here:
 On CI, `npm test` runs in four jobs at once, each on its share of the suite (`VITEST_SHARD`
 in `ci.yml`), beside a fifth that runs every other gate; `lint-build`, the job `main`'s
 ruleset requires, waits for all of them. In one job the test step took 950 to 1,400 s, as one
-runner's three workers worked through about 2,260 s of test files. Three
-things make the split work, and each constrains new tests:
+runner's three workers worked through about 2,260 s of test files, and a run took 18 to 26
+minutes; in four, each test step takes about 230 to 360 s, and a run about six and a half.
+Three things make the split work, and each constrains new tests:
 
 - **`scripts/vitest-sequencer.mjs` deals the files out by what they cost.** Vitest's own
   sharding hashes file names into equal counts, which would have put 721 s of work in one job
@@ -618,6 +619,13 @@ things make the split work, and each constrains new tests:
   `scripts/check-shards.mjs` compares what each job's JSON report says it ran with
   `vitest list --filesOnly`, file by file. `tests/vitest-sequencer.test.ts` checks the deal
   itself on the suite's own files, for one to eight jobs.
+
+Two things the split cannot fix, both measured. **One runner in four is usually slower**, 35 to
+40% on every file, and a different one each run, so the slowest job is that runner's rather than
+the deal's; `WEIGHTS` takes the lower of two runs so that it does not learn a slow runner as a
+heavy file. And **a worker on every core is slower than Vitest's own count**, one per core but
+one: with four workers on the four cores, every heavy file took 20 to 45% longer and two tests
+hit their 180 s limit, so `ci.yml` leaves the count to Vitest.
 
 Shard with care if you change any of this: `shard` and the JSON reporter are set in
 `vitest.config.mjs` from `VITEST_SHARD` and `VITEST_REPORT`, not passed as arguments, so that

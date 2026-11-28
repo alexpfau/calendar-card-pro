@@ -6,13 +6,13 @@
  * the durations it cached from the last run, and a file it has none for by its size, larger first,
  * with every project's files after the project before it; and it shards by a hash of each file's
  * path, an equal count of files to each shard. Both go wrong on CI, where every run starts without
- * a cache, and both were measured there:
+ * a cache (run 46070756843, Nov 27, one job):
  *
  * - Size says little about cost. `editor-reachability.test.ts`, one 210 s test in a small file,
  *   reached a worker 736 s into a 946 s run and ended it; the four DST projects' files all went
  *   first, ahead of every heavy unit file.
- * - An equal count of files is not an equal amount of work. Four jobs by hash would have held 721,
- *   610, 589 and 351 s of it, and the job with the most sets how long CI takes.
+ * - An equal count of files is not an equal amount of work. Dealt by hash, that run's files come
+ *   to 721, 610, 589 and 351 s for four jobs, and the job with the most sets how long CI takes.
  *
  * So:
  *
@@ -29,67 +29,59 @@ import { relative, sep } from 'node:path';
 
 /**
  * What a test file costs one worker, in seconds on CI's runner, for every file that takes 10 s or
- * more there; a file in several projects costs this in each. Measured on run 46076475433 (Nov 27)
- * as the `lint-build` summary measures it, from a file's start to its end, its import and setup
- * included.
+ * more there; a file in several projects costs this in each. Measured as the `lint-build` summary
+ * measures it, from a file's start to its end, its import and setup included: the lower of two
+ * runs of one commit (46151803543, attempts 1 and 2, Nov 28), since in each one of the four
+ * runners ran every file 35 to 40% slower than the other three, a different one each time.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the costliest files from the summary of CI's `lint-build` job.
  */
 export const WEIGHTS = {
-  'tests/editor-field-index.test.ts': 204,
-  'tests/editor-warm-up-corpus-1.test.ts': 178,
-  'tests/editor-warm-up-corpus-3.test.ts': 170,
-  'tests/editor-workspace.test.ts': 161,
-  'tests/editor-warm-up-corpus-2.test.ts': 142,
-  'tests/editor-reachability-1.test.ts': 138,
-  'tests/editor-warm-up-corpus-5.test.ts': 137,
-  'tests/editor-warm-up-corpus-6.test.ts': 137,
-  'tests/editor-warm-up-corpus-4.test.ts': 133,
-  'tests/editor-reachability-3.test.ts': 110,
-  'tests/editor-reachability-2.test.ts': 109,
-  'tests/editor-routing.test.ts': 95,
-  'tests/editor-grid-reconciliation.test.ts': 77,
-  'tests/editor-config-migration.test.ts': 57,
-  'tests/editor-form-wiring.test.ts': 53,
-  'tests/compact-payloads-emitted.dst.test.ts': 48,
-  'tests/editor-schema.test.ts': 37,
-  'tests/editor-view-withholding.test.ts': 37,
-  'tests/editor-serialization-state.test.ts': 34,
-  'tests/editor-search-config-keys.test.ts': 33,
-  'tests/editor-search-aliases.test.ts': 32,
-  'tests/editor-card-actions.test.ts': 31,
-  'tests/editor-hass-read-set.test.ts': 28,
-  'tests/compact-payloads-emitted.test.ts': 26,
-  'tests/month-cache-key.test.ts': 26,
-  'tests/editor-split-review.dst.test.ts': 24,
-  'tests/editor-warm-up.test.ts': 24,
-  'tests/editor-panel-search.test.ts': 23,
-  'tests/font-size-nesting.test.ts': 23,
-  'tests/editor-visibility.test.ts': 19,
-  'tests/grid-draw-add.test.ts': 19,
-  'tests/split-membership.dst.test.ts': 18,
-  'tests/editor-audit.test.ts': 17,
-  'tests/editor-quick-setup.test.ts': 17,
-  'tests/editor-shown-set.test.ts': 17,
-  'tests/editor-write-owners.test.ts': 17,
-  'tests/editor-search-jump.test.ts': 16,
-  'tests/editor-split-review.test.ts': 16,
-  'tests/month-narrow.test.ts': 16,
-  'tests/editor-gates.test.ts': 15,
-  'tests/editor-grid-badge-scope.test.ts': 15,
+  'tests/editor-field-index.test.ts': 153,
+  'tests/editor-workspace.test.ts': 133,
+  'tests/editor-warm-up-corpus-2.test.ts': 113,
+  'tests/editor-warm-up-corpus-4.test.ts': 109,
+  'tests/editor-warm-up-corpus-1.test.ts': 105,
+  'tests/editor-warm-up-corpus-5.test.ts': 102,
+  'tests/editor-warm-up-corpus-6.test.ts': 101,
+  'tests/editor-warm-up-corpus-3.test.ts': 98,
+  'tests/editor-reachability-2.test.ts': 83,
+  'tests/editor-reachability-3.test.ts': 76,
+  'tests/editor-reachability-1.test.ts': 75,
+  'tests/editor-grid-reconciliation.test.ts': 57,
+  'tests/editor-routing.test.ts': 57,
+  'tests/editor-config-migration.test.ts': 44,
+  'tests/compact-payloads-emitted.dst.test.ts': 39,
+  'tests/editor-form-wiring.test.ts': 32,
+  'tests/editor-view-withholding.test.ts': 29,
+  'tests/editor-schema.test.ts': 26,
+  'tests/editor-serialization-state.test.ts': 25,
+  'tests/editor-card-actions.test.ts': 22,
+  'tests/editor-search-config-keys.test.ts': 20,
+  'tests/editor-split-review.dst.test.ts': 18,
+  'tests/editor-hass-read-set.test.ts': 17,
+  'tests/editor-warm-up.test.ts': 17,
+  'tests/compact-payloads-emitted.test.ts': 16,
+  'tests/font-size-nesting.test.ts': 16,
   'tests/layout-switch.dst.test.ts': 15,
-  'tests/editor-month-day-list.test.ts': 14,
-  'tests/null-config-sweep.test.ts': 14,
-  'tests/editor-keeps-authored-defaults.test.ts': 13,
-  'tests/editor-hass-feeds.test.ts': 12,
-  'tests/event-details.test.ts': 12,
-  'tests/editor-host.test.ts': 11,
-  'tests/editor-misplaced-notice.test.ts': 11,
-  'tests/editor-search-full.test.ts': 11,
-  'tests/editor-pages.test.ts': 10,
-  'tests/editor-show-in-legend.test.ts': 10,
+  'tests/editor-search-aliases.test.ts': 14,
+  'tests/editor-shown-set.test.ts': 14,
+  'tests/month-cache-key.test.ts': 14,
+  'tests/editor-audit.test.ts': 13,
+  'tests/grid-draw-add.test.ts': 13,
+  'tests/month-narrow.test.ts': 13,
+  'tests/editor-month-day-list.test.ts': 12,
+  'tests/editor-panel-search.test.ts': 12,
+  'tests/editor-visibility.test.ts': 12,
+  'tests/editor-write-owners.test.ts': 12,
+  'tests/editor-keeps-authored-defaults.test.ts': 11,
+  'tests/event-details.test.ts': 11,
+  'tests/editor-gates.test.ts': 10,
+  'tests/editor-search-jump.test.ts': 10,
+  'tests/editor-split-review.test.ts': 10,
+  'tests/split-membership.dst.test.ts': 10,
 };
 
 /** What any other file costs, in seconds: about the mean of the rest on that run. */
