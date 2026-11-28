@@ -76,10 +76,12 @@ export interface OverlayParams {
    */
   pointer?: boolean;
   /**
-   * Whether a finger or a pen opened it, whose lifting a browser follows with mouse events and a
-   * click aimed where it lifted, on the overlay's card now (`Shell.PopoverShell._ghostGuard`).
+   * Whether a finger or a pen opened it as it lifted, which a browser may follow with mouse events
+   * and a click aimed where it lifted, on the overlay's card now: a finger always, a pen where the
+   * browser treats it as one (`Shell.PopoverShell._ghostGuard`). Not for a click that opened it,
+   * which leaves nothing to follow.
    */
-  touched?: boolean;
+  lifted?: boolean;
   /** Called once the overlay has closed, however it closed. Returns nothing. */
   closed?: () => undefined;
 }
@@ -165,7 +167,7 @@ export class CardOverlay extends Shell.PopoverShell {
     this._params = params;
     this._card = card;
     this._onClosed = params.closed;
-    this._ghostPossible = params.touched === true;
+    this._ghostPossible = params.lifted === true;
     this._entering = true;
     this._wantOpen = true;
     this.requestUpdate();
