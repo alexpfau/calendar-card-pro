@@ -30,6 +30,8 @@
  * warm-up stays while they read it; the last one defines the stand-ins as it goes.
  */
 
+import { setTimeout as nodeTimeout } from 'node:timers';
+
 import { LitElement, html, nothing } from 'lit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
