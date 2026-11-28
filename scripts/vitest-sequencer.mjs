@@ -32,7 +32,8 @@ import { relative, sep } from 'node:path';
  * more there; a file in several projects costs this in each. Measured as the `lint-build` summary
  * measures it, from a file's start to its end, its import and setup included: the lower of two
  * runs of one commit (46151803543, attempts 1 and 2, Nov 28), since in each one of the four
- * runners ran every file 35 to 40% slower than the other three, a different one each time.
+ * runners ran every file 35 to 40% slower than the other three, a different one each time. The
+ * six `editor-field-index` files, split since, from one run (46155827293, Nov 28).
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -53,18 +54,18 @@ export const WEIGHTS = {
   'tests/editor-routing.test.ts': 57,
   'tests/editor-config-migration.test.ts': 44,
   'tests/compact-payloads-emitted.dst.test.ts': 39,
-  'tests/editor-field-index-walk-1.test.ts': 34,
-  'tests/editor-field-index-walk-4.test.ts': 34,
-  'tests/editor-field-index-walk-2.test.ts': 33,
-  'tests/editor-field-index-walk-3.test.ts': 33,
-  'tests/editor-field-index.test.ts': 32,
+  'tests/editor-field-index-walk-1.test.ts': 32,
   'tests/editor-form-wiring.test.ts': 32,
+  'tests/editor-field-index-walk-3.test.ts': 31,
   'tests/editor-view-withholding.test.ts': 29,
+  'tests/editor-field-index-walk-2.test.ts': 28,
+  'tests/editor-field-index.test.ts': 28,
   'tests/editor-schema.test.ts': 26,
   'tests/editor-serialization-state.test.ts': 25,
-  'tests/editor-field-index-walk-5.test.ts': 23,
+  'tests/editor-field-index-walk-4.test.ts': 23,
   'tests/editor-card-actions.test.ts': 22,
   'tests/editor-search-config-keys.test.ts': 20,
+  'tests/editor-field-index-walk-5.test.ts': 19,
   'tests/editor-split-review.dst.test.ts': 18,
   'tests/editor-hass-read-set.test.ts': 17,
   'tests/editor-warm-up.test.ts': 17,
