@@ -144,11 +144,11 @@ export class EventPopover extends Shell.PopoverShell {
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
   /**
-   * Whether a press in the popover is under way: from its pointer-down to the click that ends it,
-   * or its pointer-cancel. A cell its field leaves meanwhile keeps its shape until then
-   * (`_leaveCell`).
+   * The press under way in the popover, by its pointer, and whether that pointer has lifted: from
+   * its pointer-down to the click that follows its lifting, or its pointer-cancel. A cell its field
+   * leaves meanwhile keeps its shape until then (`_leaveCell`).
    */
-  private _pressing = false;
+  private _press?: { id: number; lifted: boolean };
   /** The cell a field left during the press under way, which stops being edited as it ends. */
   private _leftDuringPress?: Cell;
   /** Counts opens, so a write that finishes after the popover was opened again leaves it be. */
@@ -201,7 +201,7 @@ export class EventPopover extends Shell.PopoverShell {
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
     // a phone's keyboard over the popover before anyone asked to type.
     this._editing = undefined;
-    this._pressing = false;
+    this._press = undefined;
     this._leftDuringPress = undefined;
     // Only a finger or a pen leaves derived events behind: a mouse's click goes where its press
     // began, and the keyboard and assistive technology click what they mean to.
@@ -523,26 +523,51 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * A press that starts and ends on the backdrop closes the popover, as Cancel does. Both ends
    * count, so the click a press on the card derives from the gesture that opened it cannot close
-   * it. Any press in the popover is followed to its end, which a cell left during it waits for
-   * (`_leaveCell`).
+   * it. A press of the main button is followed to its end, which a cell left during it waits for
+   * (`_leaveCell`); the middle or the right button, or a second finger, ends in no click. One
+   * pointer's press under way is not taken over by another's.
    */
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
-    this._pressing = true;
+    if (ev.isPrimary === false || (typeof ev.button === 'number' && ev.button !== 0)) return;
+    const press = this._press;
+    if (press && !press.lifted && press.id !== ev.pointerId) return;
+    this._press = { id: ev.pointerId, lifted: false };
+  };
+
+  /** The press under way has lifted; its click is still to come. */
+  private readonly _onPointerUp = (ev: PointerEvent): void => {
+    if (this._press?.id === ev.pointerId) this._press.lifted = true;
+  };
+
+  /** The browser has taken the press under way back, and no click will follow it. */
+  private readonly _onPointerCancel = (ev: PointerEvent): void => {
+    if (this._press?.id === ev.pointerId) this._endPress();
   };
 
   /**
    * The press under way has ended, the element its click goes to already chosen, or it never
-   * will: a cell its field left during it stops being edited now. Its click ends it, or its
-   * pointer-cancel; and a key, since a press no click followed, such as a finger held long, would
-   * otherwise keep a cell the keyboard leaves open.
+   * will: a cell its field left during it stops being edited now. The click that follows its
+   * lifting ends it, or its pointer-cancel; and a key once it has lifted, since a press no click
+   * followed, such as a finger held long, would otherwise keep a cell the keyboard leaves open.
    */
-  private readonly _endPress = (): void => {
-    this._pressing = false;
+  private _endPress(): void {
+    this._press = undefined;
     const left = this._leftDuringPress;
     this._leftDuringPress = undefined;
     if (left && this._editing === left) this._editing = undefined;
-  };
+  }
+
+  /**
+   * Starts editing a cell its field has the focus of, and keeps it: a press that left it and came
+   * back to it, as one into the description's text, has nothing to close once it ends.
+   *
+   * @param cell - The cell the focus came to
+   */
+  private _enterCell(cell: Cell): void {
+    this._editing = cell;
+    if (this._leftDuringPress === cell) this._leftDuringPress = undefined;
+  }
 
   /**
    * Stops editing a cell whose field the focus has left: a description becomes its text again, and
@@ -558,7 +583,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _leaveCell(cell: Cell): void {
     if (this._editing !== cell) return;
-    if (this._pressing) {
+    if (this._press) {
       this._leftDuringPress = cell;
       return;
     }
@@ -586,7 +611,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private readonly _onClick = {
     handleEvent: (ev: MouseEvent): void => {
-      if (this._pressing) this._endPress();
+      if (this._press?.lifted) this._endPress();
       this._ghostGuard.handleEvent(ev);
       if (ev.defaultPrevented) return;
       if (this._isBackdropPress(ev)) this._requestClose('discard');
@@ -594,9 +619,12 @@ export class EventPopover extends Shell.PopoverShell {
     capture: true,
   };
 
-  /** A key ends any press still open (`_endPress`), and stays in the popover (`_keepKeys`). */
+  /**
+   * A key ends a press that has lifted and no click followed (`_endPress`), and stays in the
+   * popover (`_keepKeys`).
+   */
   private readonly _onKeyDown = (ev: KeyboardEvent): void => {
-    if (this._pressing) this._endPress();
+    if (this._press?.lifted) this._endPress();
     this._keepKeys(ev);
   };
 
@@ -771,7 +799,8 @@ export class EventPopover extends Shell.PopoverShell {
         aria-labelledby="popover-title"
         @cancel=${this._onCancel}
         @pointerdown=${this._onPointerDown}
-        @pointercancel=${this._endPress}
+        @pointerup=${this._onPointerUp}
+        @pointercancel=${this._onPointerCancel}
         @click=${this._onClick}
         @mousedown=${this._ghostGuard}
         @mouseup=${this._ghostGuard}
@@ -856,7 +885,7 @@ export class EventPopover extends Shell.PopoverShell {
       .value=${text}
       placeholder=${this._t('summary')}
       aria-label=${this._t('summary')}
-      @focus=${() => (this._editing = 'title')}
+      @focus=${() => this._enterCell('title')}
       @blur=${() => this._leaveCell('title')}
       @input=${(ev: Event) => this._update({ summary: (ev.target as HTMLInputElement).value })}
       @keydown=${(ev: KeyboardEvent) => {
@@ -1149,7 +1178,7 @@ export class EventPopover extends Shell.PopoverShell {
         .value=${text}
         placeholder=${this._t('location')}
         aria-label=${this._t('location')}
-        @focus=${() => (this._editing = 'location')}
+        @focus=${() => this._enterCell('location')}
         @blur=${() => this._leaveCell('location')}
         @input=${(ev: Event) => this._update({ location: (ev.target as HTMLInputElement).value })}
       />
@@ -1227,6 +1256,7 @@ export class EventPopover extends Shell.PopoverShell {
       aria-label=${this._t('description')}
       .value=${text}
       placeholder=${this._t('description')}
+      @focus=${() => this._enterCell('description')}
       @blur=${() => this._leaveCell('description')}
       @input=${(ev: Event) => this._update({ description: (ev.target as HTMLTextAreaElement).value })}
     ></textarea>`;

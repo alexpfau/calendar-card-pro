@@ -190,10 +190,11 @@ describe('opening', () => {
  * editing a field: the title would raise a phone's keyboard, the times would open.
  */
 describe('the touch that opened it', () => {
+  // Each counts the tap, as a browser's do; a click no pointer made counts none.
   const ghost = (target: Element) => {
     for (const type of ['mousedown', 'mouseup', 'click']) {
       target.dispatchEvent(
-        new MouseEvent(type, { bubbles: true, composed: true, cancelable: true }),
+        new MouseEvent(type, { bubbles: true, composed: true, cancelable: true, detail: 1 }),
       );
     }
   };
@@ -264,6 +265,31 @@ describe('the touch that opened it', () => {
     const { el, root } = await open(touched);
     const time = root.querySelector('button.time')!;
     time.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    ghost(time);
+    await el.updateComplete;
+    expect(root.querySelector('button.time')).toBeNull();
+  });
+
+  it('answers assistive technology at once, whose click no pointer made, and guards on', async () => {
+    const { el, root } = await open(touched);
+    const time = root.querySelector('button.time')!;
+    time.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }),
+    );
+    await el.updateComplete;
+    expect(root.querySelector('button.time')).toBeNull();
+    expect(root.querySelector('.cell.time.open')).not.toBeNull();
+    // The derived one may still come, on the title now where the times were.
+    const title = root.querySelector('input.title')!;
+    const down = new MouseEvent('mousedown', { bubbles: true, composed: true, cancelable: true });
+    title.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+  });
+
+  it('answers what follows a key pressed in it', async () => {
+    const { el, root } = await open(touched);
+    const time = root.querySelector('button.time')!;
+    time.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }));
     ghost(time);
     await el.updateComplete;
     expect(root.querySelector('button.time')).toBeNull();
@@ -2064,15 +2090,24 @@ describe('Save and Add', () => {
  * press on Add or Save did nothing.
  */
 describe('a press that leaves a field', () => {
-  const pointer = (target: Element, type: string, pointerId = 1) =>
+  interface Pointer {
+    pointerType?: string;
+    pointerId?: number;
+    button?: number;
+    isPrimary?: boolean;
+  }
+  const pointer = (target: Element, type: string, extra: Pointer = {}) =>
     target.dispatchEvent(
       Object.assign(new Event(type, { bubbles: true, composed: true }), {
-        pointerId,
         pointerType: 'mouse',
+        pointerId: 1,
         button: 0,
-        isPrimary: pointerId === 1,
+        isPrimary: true,
+        ...extra,
       }),
     );
+  const click = (target: Element) =>
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
 
   /** A new event, its title typed, its description being typed into. */
   async function describing() {
@@ -2116,19 +2151,24 @@ describe('a press that leaves a field', () => {
     expect(writes()[0].event).toMatchObject({ summary: 'Piano', description: 'Bring the book' });
   });
 
-  it('keeps it open for a finger, whose press moves the focus only once it has lifted', async () => {
-    const { el, root, notes, button, press, writes } = await describing();
-    const add = button('Add');
-    pointer(add, 'pointerdown');
-    pointer(add, 'pointerup');
-    // The mouse-down a browser derives from the tap moves the focus, just before the click.
-    notes.dispatchEvent(new Event('blur'));
-    await el.updateComplete;
-    expect(root.querySelector('textarea')).toBe(notes);
-    await press(add);
-    expect(root.querySelector('textarea')).toBeNull();
-    await vi.waitFor(() => expect(writes()).toHaveLength(1));
-  });
+  it.each(['touch', 'pen'])(
+    'keeps it open for a %s, whose press moves the focus only once it has lifted',
+    async (pointerType) => {
+      const { el, root, notes, button, writes } = await describing();
+      const add = button('Add');
+      pointer(add, 'pointerdown', { pointerType });
+      pointer(add, 'pointerup', { pointerType });
+      // The mouse-down a browser derives from the tap moves the focus, just before the click.
+      add.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true, detail: 1 }));
+      notes.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      expect(root.querySelector('textarea')).toBe(notes);
+      click(add);
+      await el.updateComplete;
+      expect(root.querySelector('textarea')).toBeNull();
+      await vi.waitFor(() => expect(writes()).toHaveLength(1));
+    },
+  );
 
   it('closes it as a press on an empty part of the popover ends, which runs nothing else', async () => {
     const { el, root, notes } = await describing();
@@ -2138,9 +2178,60 @@ describe('a press that leaves a field', () => {
     pointer(panel, 'pointerup');
     await el.updateComplete;
     expect(root.querySelector('textarea')).toBe(notes);
-    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    click(panel);
     await el.updateComplete;
     expect(root.querySelector('textarea')).toBeNull();
+  });
+
+  it("holds through another pointer's press, which this one's release still ends", async () => {
+    const { el, root, notes, button } = await describing();
+    const add = button('Add');
+    const panel = root.querySelector('.panel')!;
+    pointer(add, 'pointerdown');
+    notes.dispatchEvent(new Event('blur'));
+    // A finger beside the held mouse, taken back by the browser, then one that taps.
+    const finger = { pointerType: 'touch', pointerId: 7 };
+    pointer(panel, 'pointerdown', finger);
+    pointer(panel, 'pointercancel', finger);
+    pointer(panel, 'pointerdown', finger);
+    pointer(panel, 'pointerup', finger);
+    click(panel);
+    await el.updateComplete;
+    expect(root.querySelector('textarea')).toBe(notes);
+
+    pointer(add, 'pointerup');
+    click(add);
+    await el.updateComplete;
+    expect(root.querySelector('textarea')).toBeNull();
+  });
+
+  it('holds nothing for the middle or the right button, which end in no click', async () => {
+    const { el, root, notes, button, press } = await describing();
+    pointer(button('Add'), 'pointerdown', { button: 1 });
+    notes.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(root.querySelector('textarea')).toBeNull();
+
+    // Nothing waits on it either: a press into the description again keeps it.
+    await press(root.querySelector('.notes')!);
+    const again = root.querySelector('textarea')!;
+    pointer(again, 'pointerdown');
+    pointer(again, 'pointerup');
+    click(again);
+    await el.updateComplete;
+    expect(root.querySelector('textarea')).toBe(again);
+  });
+
+  it('keeps a field open that the focus came back to before the press ended', async () => {
+    const { el, root, notes } = await describing();
+    const panel = root.querySelector('.panel')!;
+    pointer(panel, 'pointerdown');
+    notes.dispatchEvent(new Event('blur'));
+    notes.dispatchEvent(new Event('focus'));
+    pointer(panel, 'pointerup');
+    click(panel);
+    await el.updateComplete;
+    expect(root.querySelector('textarea')).toBe(notes);
   });
 
   it('gives a location its map back only once the press that left it ends', async () => {
@@ -2173,8 +2264,8 @@ describe('a press that leaves a field', () => {
 
   it('takes a key for the end of a press no click followed, such as a finger held long', async () => {
     const { el, root, notes } = await describing();
-    pointer(notes, 'pointerdown');
-    pointer(notes, 'pointerup');
+    pointer(notes, 'pointerdown', { pointerType: 'touch' });
+    pointer(notes, 'pointerup', { pointerType: 'touch' });
     notes.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }),
     );

@@ -941,7 +941,7 @@ export abstract class PopoverShell extends LitElement {
   constructor() {
     super();
     // On the host, in the capture phase, so they are heard before the panel acts on the input.
-    // A press of the panel's own: what follows it is its own too.
+    // A press of the panel's own, or a key: what follows it is the panel's own too.
     this.addEventListener(
       'pointerdown',
       () => {
@@ -950,7 +950,14 @@ export abstract class PopoverShell extends LitElement {
       },
       true,
     );
-    this.addEventListener('keydown', () => (this._pressedLast = false), true);
+    this.addEventListener(
+      'keydown',
+      () => {
+        this._pressedLast = false;
+        this._ghostPossible = false;
+      },
+      true,
+    );
   }
 
   protected updated(changed: PropertyValues): void {
@@ -1438,9 +1445,11 @@ export abstract class PopoverShell extends LitElement {
    * Swallows the mouse events and the click a browser derives from the finger or pen that opened
    * the panel. They arrive after it has opened, where the finger lifted, which is on the panel
    * now, so they would act on whatever is there: start editing a field of the event popover, or
-   * open the event under the finger in the overlay's card. Only before any press of the panel's
-   * own, which begins with a pointer-down they never have, and only for a moment after it opened.
-   * Bound on the dialog in the capture phase, before anything inside it.
+   * open the event under the finger in the overlay's card. Only before any press or key in the
+   * panel, and only for a moment after it opened. A click no pointer made, which says so with a
+   * count of none, is an activation of its own, assistive technology's, and goes through; the
+   * derived one counts its tap. Bound on the dialog in the capture phase, before anything inside
+   * it.
    */
   protected readonly _ghostGuard = {
     handleEvent: (ev: MouseEvent): void => {
@@ -1449,6 +1458,7 @@ export abstract class PopoverShell extends LitElement {
         this._ghostPossible = false;
         return;
       }
+      if (ev.type === 'click' && ev.detail === 0) return;
       ev.preventDefault();
       ev.stopPropagation();
       if (ev.type === 'click') this._ghostPossible = false;

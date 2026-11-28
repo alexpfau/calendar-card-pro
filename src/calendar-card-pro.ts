@@ -987,8 +987,11 @@ class CalendarCardPro extends LitElement {
   private _swallowTouchEndUntil = 0;
   /** Ends the ripple's press where the event that would end it never reaches `ha-card`. */
   private readonly _rippleRelease = new RippleRelease();
-  /** Whether a finger is lifting, while its pointer-up runs what the press does. */
-  private _liftingTouch = false;
+  /**
+   * What is lifting, while its pointer-up runs what the press does: `touch`, `pen` or `mouse`;
+   * null otherwise.
+   */
+  private _lifting: string | null = null;
   /** The day the press under way is washing, so it can be unwashed however the press ends. */
   private _washedDay: Element | null = null;
   /**
@@ -7601,7 +7604,7 @@ class CalendarCardPro extends LitElement {
    * a click, whose touch has ended already, nor a pen, which sends no touch events.
    */
   private _refuseLiftingTouch(): void {
-    if (this._liftingTouch) {
+    if (this._lifting === 'touch') {
       this._swallowTouchEndUntil = Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW;
     }
   }
@@ -8352,7 +8355,7 @@ class CalendarCardPro extends LitElement {
     this._rippleRelease.lifted(ev);
     if (ev.pointerId !== this._activePointerId) return;
     if (typeof ev.button === 'number' && ev.button !== 0) return;
-    this._liftingTouch = ev.pointerType === 'touch';
+    this._lifting = ev.pointerType;
 
     if (this._holdTimer) {
       clearTimeout(this._holdTimer);
@@ -8519,7 +8522,7 @@ class CalendarCardPro extends LitElement {
     this._pointerSwipeable = false;
     this._pointerOnLink = false;
     this._pointerDraftFrom = null;
-    this._liftingTouch = false;
+    this._lifting = null;
     this._endDraft();
     this._endMove();
     this._washDay(undefined);
@@ -9240,10 +9243,10 @@ class CalendarCardPro extends LitElement {
    * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the date in view, the calendars
    * its legend hides hidden there too. It grows out of the press, as a popover does, or out of
    * the card's middle without one, and starts focus where a press leaves no ring
-   * (`OverlayParams.pointer`). A finger lifting as it opens it lifts onto it, so its `touchend` is
-   * refused (`_refuseLiftingTouch`), and the overlay swallows what a finger or a pen still sends it
-   * (`OverlayParams.touched`). Nothing opens while the card is being edited, nor from the
-   * overlay's own card.
+   * (`OverlayParams.pointer`). A finger or a pen whose lifting opens it lifts onto it: a finger's
+   * `touchend` is refused (`_refuseLiftingTouch`), and the overlay swallows what either may still
+   * send it (`OverlayParams.lifted`). A click that opens it, the toolbar's button, has nothing left
+   * to send. Nothing opens while the card is being edited, nor from the overlay's own card.
    *
    * @param origin - Where the press was, and by what; none for one that came from no press
    */
@@ -9254,7 +9257,6 @@ class CalendarCardPro extends LitElement {
     }
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
-    const pointerType = origin?.pointerType;
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       config: OverlayConfig.overlayConfig(this._rawConfig),
@@ -9262,8 +9264,8 @@ class CalendarCardPro extends LitElement {
       hidden: [...this._activeHiddenCalendars],
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
       from: origin ?? originOf(this),
-      pointer: pointerType !== undefined,
-      touched: pointerType === 'touch' || pointerType === 'pen',
+      pointer: origin?.pointerType !== undefined,
+      lifted: this._lifting === 'touch' || this._lifting === 'pen',
     };
     this._refuseLiftingTouch();
     const showDialog = new Event('show-dialog', { bubbles: true, composed: true });

@@ -600,13 +600,27 @@ describe('the press that opened it', () => {
     return target;
   };
 
-  /** What a browser derives from a lifting finger, sent where it lifted: no press before it. */
+  /**
+   * What a browser derives from a lifting finger, sent where it lifted: no press before it, and
+   * each counting the tap.
+   */
   const derived = (target: Element): boolean[] =>
     ['mousedown', 'mouseup', 'click'].map((type) => {
-      const ev = new MouseEvent(type, { bubbles: true, composed: true, cancelable: true });
+      const ev = new MouseEvent(type, {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        detail: 1,
+      });
       target.dispatchEvent(ev);
       return ev.defaultPrevented;
     });
+
+  /** The leaf of an event drawn inside the overlay. */
+  const leaf = (summary: string) =>
+    Array.from(inner()!.shadowRoot!.querySelectorAll('*')).find(
+      (el) => el.childElementCount === 0 && el.textContent?.includes(summary),
+    )!;
 
   /** A `touchend` reaching the card, as the lifting finger's does; whether it was refused. */
   const touchend = (card: CardUnderTest): boolean => {
@@ -655,12 +669,10 @@ describe('the press that opened it', () => {
       onTestFinished(popovers.stop);
       press(card.shadowRoot!, null, pointerType);
       await settle();
-      expect(lastParams().touched).toBe(true);
+      expect(lastParams().lifted).toBe(true);
       const opened = inner()!;
 
-      const football = Array.from(opened.shadowRoot!.querySelectorAll('*')).find(
-        (el) => el.childElementCount === 0 && el.textContent?.includes('Football'),
-      )!;
+      const football = leaf('Football');
       expect(derived(football)).toEqual([true, true, true]);
       await settle();
       expect(popovers.opened).not.toHaveBeenCalled();
@@ -674,22 +686,16 @@ describe('the press that opened it', () => {
     },
   );
 
-  it('leaves a click inside to act once the moment has passed, or when a mouse opened it', async () => {
+  it('acts on a click inside once the moment has passed, or when a mouse opened it', async () => {
     const popovers = spyOnPopovers();
     onTestFinished(popovers.stop);
-    const leaf = (root: ShadowRoot) =>
-      Array.from(root.querySelectorAll('*')).find(
-        (el) => el.childElementCount === 0 && el.textContent?.includes('Football'),
-      )!;
 
-    // A finger, and assistive technology's click on an event later on.
+    // A finger, and a click on an event later on.
     const card = await mount();
     press(card.shadowRoot!, null, 'touch');
     await settle();
     await vi.advanceTimersByTimeAsync(GHOST_MS + 1);
-    leaf(inner()!.shadowRoot!).dispatchEvent(
-      new MouseEvent('click', { bubbles: true, composed: true }),
-    );
+    expect(derived(leaf('Football'))).toEqual([false, false, false]);
     await settle();
     expect(popovers.opened).toHaveBeenCalledTimes(1);
 
@@ -698,12 +704,57 @@ describe('the press that opened it', () => {
     await vi.advanceTimersByTimeAsync(400);
     press(card.shadowRoot!, null, 'mouse');
     await settle();
-    expect(lastParams().touched).toBe(false);
-    leaf(inner()!.shadowRoot!).dispatchEvent(
-      new MouseEvent('click', { bubbles: true, composed: true }),
-    );
+    expect(lastParams().lifted).toBe(false);
+    expect(derived(leaf('Football'))).toEqual([false, false, false]);
     await settle();
     expect(popovers.opened).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers a key or assistive technology at once, and still swallows what the finger sends', async () => {
+    const popovers = spyOnPopovers();
+    onTestFinished(popovers.stop);
+    const card = await mount();
+    press(card.shadowRoot!, null, 'touch');
+    await settle();
+
+    // Assistive technology's click, which no pointer made, counts no tap.
+    leaf('Football').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle();
+    expect(popovers.opened).toHaveBeenCalledTimes(1);
+    expect(derived(leaf('Football'))).toEqual([true, true, true]);
+    await settle();
+    expect(popovers.opened).toHaveBeenCalledTimes(1);
+
+    // A key pressed in it: what follows is the keyboard's.
+    overlay!.closeDialog();
+    await vi.advanceTimersByTimeAsync(400);
+    press(card.shadowRoot!, null, 'touch');
+    await settle();
+    leaf('Football').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    expect(derived(leaf('Football'))).toEqual([false, false, false]);
+    await settle();
+    expect(popovers.opened).toHaveBeenCalledTimes(2);
+  });
+
+  it('swallows nothing after the toolbar’s button, whose click came once the finger had lifted', async () => {
+    const popovers = spyOnPopovers();
+    onTestFinished(popovers.stop);
+    const card = await mount({
+      tap_action: { action: 'none' },
+      toolbar: { ...BASE.toolbar, overlay: true },
+    });
+    const button = card.shadowRoot!.querySelector<HTMLButtonElement>('.overlay-button')!;
+    const tap = new MouseEvent('click', { bubbles: true, composed: true, detail: 1 });
+    button.dispatchEvent(Object.assign(tap, { pointerType: 'touch' }));
+    await settle();
+    expect(lastParams().from).toMatchObject({ pointerType: 'touch' });
+    expect(lastParams().lifted).toBe(false);
+
+    expect(derived(leaf('Football'))).toEqual([false, false, false]);
+    await settle();
+    expect(popovers.opened).toHaveBeenCalledTimes(1);
   });
 });
 
