@@ -6,7 +6,8 @@
  * language. This script checks the real emitted output for code-splitting, stale editor and
  * language URLs, lost `import.meta.url`, missing query propagation, language files built for
  * another editor, translations or Day.js locales left inside the editor, sourcemap leaks,
- * unpublished files, and syntax and regular expressions Safari 15 cannot parse.
+ * unpublished files, syntax and regular expressions Safari 15 cannot parse, and the card's
+ * renamed private members left as a property or read by name.
  *
  * Usage: `npm run check:bundle` — after `npm run build` or `npx rollup -c`.
  */
@@ -27,6 +28,7 @@ import {
   parseEnglishStrings,
   validateDayjsUsage,
 } from './compact-payloads.mjs';
+import { cardPrivateMembers } from '../rollup.config.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -1292,6 +1294,78 @@ function checkEditorLanguageUrls(file, ast, variant) {
  *
  * @returns Nothing; failures are collected in `errors`
  */
+/**
+ * Check the card's renamed private members in the emitted production card.
+ *
+ * The build renames them by a rule over the source (`cardPrivateMembers` in `rollup.config.mjs`),
+ * and refuses a source that names one in a string. This reads the bundle instead, which holds
+ * the libraries too: a renamed name left as a property name means terser was handed a pattern
+ * the bundle disagrees with, and one in a string or a template's property binding is a read by
+ * name that the rename broke. The names the rule keeps must still appear, or the scan proved
+ * nothing.
+ *
+ * @param file - The production card
+ * @param ast - Its AST
+ * @returns The sentence for the success line
+ */
+function checkRenamedMembers(file, ast) {
+  const { names, kept } = cardPrivateMembers(join(ROOT, 'src'));
+  const renamed = new Set(names);
+  const keptNames = new Set(kept);
+  const survived = new Set();
+  const quoted = new Set();
+  let keptSeen = 0;
+
+  walk(ast.body, (node) => {
+    const key =
+      node.type === 'MemberExpression' && !node.computed
+        ? node.property
+        : (node.type === 'MethodDefinition' || node.type === 'PropertyDefinition') && !node.computed
+          ? node.key
+          : null;
+    if (key?.type === 'Identifier') {
+      // Terser's own names for the renamed members are one or two characters and may coincide
+      // with a short original (`_t`), so only a longer name tells a survivor apart.
+      if (renamed.has(key.name) && key.name.length > 3) survived.add(key.name);
+      if (keptNames.has(key.name)) keptSeen++;
+    }
+    if (node.type === 'Literal' && typeof node.value === 'string' && renamed.has(node.value)) {
+      quoted.add(node.value);
+    }
+    if (node.type === 'TemplateElement') {
+      for (const [, name] of (node.value.cooked ?? '').matchAll(/\s\.([\w$]+)\s*=/g)) {
+        if (renamed.has(name)) quoted.add(name);
+      }
+    }
+  });
+
+  if (names.length === 0 || keptSeen === 0) {
+    error(
+      `dist/${file}`,
+      `could not be checked for its renamed members: the rule renames ${names.length} and the ` +
+        `bundle holds ${keptSeen} uses of the ${kept.length} it keeps, so the scan proved ` +
+        'nothing. See cardPrivateMembers() in rollup.config.mjs',
+    );
+  }
+  if (survived.size) {
+    error(
+      `dist/${file}`,
+      `still names ${[...survived].slice(0, 5).join(', ')} as a property, which the card build ` +
+        'renames. Terser was handed a pattern this bundle disagrees with; see cardMemberPattern() ' +
+        'in rollup.config.mjs',
+    );
+  }
+  if (quoted.size) {
+    error(
+      `dist/${file}`,
+      `names ${[...quoted].slice(0, 5).join(', ')} in a string or a template binding, but the ` +
+        'card build renames that member, so whatever reads it by name finds nothing. Read the ' +
+        'member directly, or keep it by the rule in cardPrivateMembers() in rollup.config.mjs',
+    );
+  }
+  return ` ${names.length} private members of the card are renamed; none survives as a property name or is named in a string.`;
+}
+
 function main() {
   let entries;
   try {
@@ -1340,6 +1414,7 @@ function main() {
   const asts = new Map();
   let readInFull = 0;
   let readInPart = 0;
+  let renamedLine = '';
 
   for (const file of jsFiles) {
     const code = readFileSync(join(DIST, file), 'utf-8');
@@ -1429,6 +1504,8 @@ function main() {
     }
 
     if (!variant || file !== variant.card) continue;
+
+    if (variant.label === 'production') renamedLine = checkRenamedMembers(file, ast);
 
     const { urlLiterals, hasImportMetaUrl, propagatesQuery } = editorImportShape(ast);
 
@@ -1559,7 +1636,7 @@ function main() {
   console.log(
     `Bundle is intact: ${sizes}. Every file parses as ES${SYNTAX_FLOOR} with no class static ` +
       `block, as Safari 15 does. No lookbehind in ${readInFull} regular expressions read in ` +
-      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${dayjsLine}`,
+      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${dayjsLine}${renamedLine}`,
   );
 }
 

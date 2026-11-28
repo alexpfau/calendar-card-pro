@@ -691,6 +691,19 @@ undecorated `private` and `protected` members of `element.ts` (`rollup.config.mj
 if one appears as a whole string literal in `src/`. The editor's component tests import source,
 so neither step is visible to them; compare a built bundle when changing either.
 
+A production build renames the card's own members too (`rollup.config.mjs` ›
+`cardPrivateMembers`), by rule rather than by list, so a member is covered the day it lands:
+every undecorated `private` or `protected` member whose name starts with `_`, in every class
+outside the editor, unless `src/` uses that name anywhere a rename cannot follow. That means
+declared public or with a decorator, declared in an interface or a type, written as an object
+literal's or a destructuring key, or read off anything but `this`. The one thing to avoid is
+reading a member by its name: every build, dev included, refuses to start on a string naming a
+renamed member outside a type (`CalendarCardPro['_move']` is fine, `changed.has('_move')` is
+not) and on a template binding such as `._move=`. Decorate a member Lit has to see by name. A
+dev build renames nothing, so its members stay readable when inspecting a card in Home
+Assistant. `check:bundle` reads the production card for a renamed name left as a property or
+named in a string; the suite imports source and sees none of this.
+
 **`generate-en-gb.mjs` is the one with a trap in it.** `src/rendering/editor/translations/en-GB.json`
 is generated, not maintained — `en-gb.mjs` holds the substitution list, the generator writes
 the file, and `check:i18n` recomputes the same data and fails on any difference. Nothing runs

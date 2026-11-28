@@ -361,7 +361,16 @@ The editor build also tunes terser on its own (`rollup.config.mjs`): less inlini
 rewards, and renamed private members of the editor element (`editorPrivateMembers`). The renaming
 covers the undecorated `private` and `protected` members of `element.ts`; the build refuses to
 start if any of them appears as a whole string literal in `src/`, since a member read by its name
-would break. The card keeps its options and stays byte-identical.
+would break. The card keeps its compression options.
+
+A production card renames its own members as well (`cardPrivateMembers`): every undecorated
+`private` or `protected` member whose name starts with `_`, in a class outside the editor, unless
+`src/` uses that name where a rename cannot follow (declared public or decorated, a type member,
+an object or destructuring key, or read off anything but `this`). The rule names no member, so
+one added later is covered. Every build refuses a string naming a renamed member outside a type,
+and a template binding to one; a dev build renames nothing, so its members stay readable in Home
+Assistant. `check:bundle` reads the emitted card for a renamed name left as a property or named
+in a string.
 
 ## 🧩 Module Responsibilities
 
