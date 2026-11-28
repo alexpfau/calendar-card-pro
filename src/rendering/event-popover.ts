@@ -38,13 +38,6 @@ export { BEAK_EDGE } from './popover-shell';
 /** The popover's width beside a press. */
 const POPOVER_WIDTH = 340;
 
-/**
- * How long after opening the popover still takes a mouse event or click with no press of its own
- * before it for the one a touch derives (`_ghostGuard`). Browsers send those at once, or after
- * the 300 ms a page that can zoom waits for a second tap.
- */
-const GHOST_MS = 700;
-
 /** The map preview's size: the popover's width inside its padding, and a strip's height. */
 const MAP_WIDTH = POPOVER_WIDTH - 28;
 const MAP_HEIGHT = 120;
@@ -148,12 +141,6 @@ export class EventPopover extends Shell.PopoverShell {
    * not been timed since it opened, which starts at the hour it is now.
    */
   private _timedBefore?: Times.EventTimes;
-  /**
-   * Whether the press that opened the popover may still send it the mouse events and click a
-   * browser derives from a touch, which arrive where the finger lifted, on the popover now. No
-   * press of the popover's own has begun yet; see `_ghostGuard`.
-   */
-  private _ghostPossible = false;
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
   /** Counts opens, so a write that finishes after the popover was opened again leaves it be. */
@@ -530,36 +517,12 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
-    // A press of the popover's own: what follows it is its own too.
-    this._ghostPossible = false;
-  };
-
-  /**
-   * Swallows the mouse events and the click a browser derives from the touch that opened the
-   * popover. They arrive after it has opened, where the finger lifted, which is on the popover
-   * now, so they would start editing whichever field was there: the title, raising the phone's
-   * keyboard, or the times, opening them. Only before any press of the popover's own, which
-   * begins with a pointer-down they never have, and only for a moment after it opened. Heard in
-   * the capture phase, before any field's own handler.
-   */
-  private readonly _ghostGuard = {
-    handleEvent: (ev: MouseEvent): void => {
-      if (!this._ghostPossible) return;
-      if (Date.now() - this._openedAt > GHOST_MS) {
-        this._ghostPossible = false;
-        return;
-      }
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (ev.type === 'click') this._ghostPossible = false;
-    },
-    capture: true,
   };
 
   /** A field the derived events focused anyway leaves the focus where the popover put it. */
   private readonly _ghostFocus = {
     handleEvent: (ev: FocusEvent): void => {
-      if (!this._ghostPossible || Date.now() - this._openedAt > GHOST_MS) return;
+      if (!this._ghostPossible || Date.now() - this._openedAt > Shell.GHOST_MS) return;
       const target = ev.target as HTMLElement | null;
       if (!target || target.id === 'popover-title') return;
       if (!target.matches('input, textarea, select')) return;
