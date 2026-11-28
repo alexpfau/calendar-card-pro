@@ -6,7 +6,7 @@ title: Release Notes
 
 **Each calendar can now keep a place of its own: a column per person in List, a row per person in Columns, a slice of every day in Grid.** On a family card everyone's plans used to be mixed together, so following one person through the week meant reading every event. With lanes, Anna's events stay in Anna's lane on every day, even on the days she has nothing on. A calendar can also start hidden in the calendar filter, countdowns can be set for one calendar, and an event under way can say how long it has left.
 
-All of it is yours to turn on, and a card that sets none of it draws as before. The fixes reach every card: countdowns read correctly in seven more languages, and a calendar listed twice keeps each entry's event limit after an edit.
+All of it is yours to turn on but one thing, listed under ⚠️ Changes to Existing Cards: with `allday_badge: title`, a calendar's label now sits inside the all-day pill. The fixes reach every card: countdowns read correctly in seven more languages, and a calendar listed twice keeps each entry's event limit after an edit.
 
 ## 🎉 New Features
 
@@ -29,9 +29,17 @@ A calendar whose events drive automations, such as a sprinkler schedule, fills t
 - **Countdowns for One Calendar** - Countdowns were set for the whole card, so a card counting down to bin days counted down to every appointment too. A calendar can now set `show_countdown`, `countdown_max_days`, `show_countdown_allday`, `countdown_exact_days` and `show_time_left` for its own events, over its layout's and the card's. In the visual editor they are under Visible Event Parts on the calendar's page. See [Countdowns for One Calendar](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar) (Thanks @mbrevda, #156)
 - **Time Left on a Running Event** - The progress bar shows how far an event has come but not how long it has to go. `show_time_left: true` says so, such as "47 min left", in the place a countdown takes, which an event under way never uses, so with countdowns on as well an event reads "in 2 hours", then "47 min left". In List it ends the time row, with the progress bar beside it; in Columns and Grid it follows the time. It speaks all 39 of the card's languages, and in the visual editor it is the Time Left part on the Event Appearance page. See [Time Left on a Running Event](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) (Thanks @martinsheldon, #164)
 
+### 🏷️ A Calendar's Label Inside the All-Day Pill
+
+An icon beside a pill reads as a mark of its own, apart from the event it belongs to. With `allday_badge: title`, a calendar's whole label now sits inside the pill, ahead of the title and in the order it is written, the way calendar apps draw all-day events: an icon in a circle at the pill's start, black or white against the circle so it reads in every pill style and color; a picture, a face included, cropped to the same circle at the pill's height; an emoji as the pill's first character; and words a step bolder than the title, so "Leo:" reads as a name rather than as the title's first word. A private event's lock follows the label inside. List and Columns draw this pill; every other row keeps its label before the title. See [A Calendar's Label Inside the Pill](https://calendar-card-pro.alexpfau.com/features/event-content#a-calendars-label-inside-the-pill)
+
 ### 📖 The Example Stories, Reviewed
 
 Every Example Story was reviewed against the card's whole feature set. The Family Hub's wall tablet draws a lane per person in List and Columns, with a Home lane for the household's own calendars, while a phone keeps the plain list. Now & Next shows time left and a color per person, Small Card, Big Picture opens Month on the four weeks from this one, Today & Tomorrow gains a tablet variation with a slice per person, House Log one that keeps each job's last time, and Bin Day looks six weeks ahead, so a monthly pickup still shows once today's is gone. Family Agenda is now Hallway Agenda. In Quick Setup, the Family Hub starts with lanes in List and Columns, and Small Card and Now & Next with their new settings. See [Example Stories](https://calendar-card-pro.alexpfau.com/reference/examples)
+
+## ⚠️ Changes to Existing Cards
+
+- **A Calendar's Label Moves Inside the All-Day Pill** - With `allday_badge: title`, a calendar's label was drawn before the pill and now sits inside it, so `label_icon_color` and `label_image_size` no longer reach a label there. A label beside a timed event, or with the pill at `off` or `time`, draws as before. See [A Calendar's Label Inside the Pill](https://calendar-card-pro.alexpfau.com/features/event-content#a-calendars-label-inside-the-pill)
 
 ## 🐛 Bug Fixes
 

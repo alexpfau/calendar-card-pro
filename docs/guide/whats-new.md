@@ -12,6 +12,8 @@ public release in January 2025 to today.
 - 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](/features/header-toolbar#starting-a-calendar-hidden) starts a calendar hidden in the calendar filter, such as one whose events drive automations, and its chip shows it when it is needed
 - ⏳ **Countdowns for One Calendar**: a calendar can set [its own countdown options](/features/event-content#countdowns-for-one-calendar), so a card counts down to bin days and not to every appointment
 - ⌛ **Time Left on a Running Event**: [`show_time_left`](/features/event-content#time-left-on-a-running-event) says how long an event under way has left, such as "47 min left", beside its progress bar
+- 🏷️ **A Calendar's Label Inside the All-Day Pill**: with `allday_badge: title`, a calendar's [icon, picture, emoji or name](/features/event-content#a-calendars-label-inside-the-pill) now sits inside the pill, ahead of the title, an icon in a circle of its own
+- ⚠️ **Changes to Existing Cards**: inside the pill, `label_icon_color` and `label_image_size` no longer reach a calendar's label. The [release notes](/RELEASE_NOTES) list every change
 - 📖 **The Example Stories, Reviewed**: the [Family Hub](/guide/family-calendar) draws a lane per person on the wall, Now & Next shows time left, Small Card, Big Picture opens on the coming four weeks, and Today & Tomorrow and House Log gain a variation each
 - 🐛 **Countdowns in Seven More Languages**: Croatian, Lithuanian and Chinese countdowns, and some counts in Icelandic, Latvian, Romanian and Serbian, now read the way those languages write them
 - 🐛 **Event Limits After an Edit**: a calendar listed twice keeps each entry's `compact_events_to_show` after an edit, instead of showing one event for the whole calendar
