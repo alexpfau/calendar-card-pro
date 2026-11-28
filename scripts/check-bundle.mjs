@@ -35,13 +35,22 @@ const DIST = join(ROOT, 'dist');
  * The card and editor each build variant emits, and the prefix of its language files.
  */
 const VARIANTS = {
-  'calendar-card-pro.js': { editor: 'editor.js', languages: 'editor-', label: 'production' },
+  'calendar-card-pro.js': {
+    editor: 'editor.js',
+    languages: 'editor-',
+    todos: 'todos.js',
+    label: 'production',
+  },
   'calendar-card-pro-dev.js': {
     editor: 'editor-dev.js',
     languages: 'editor-dev-',
+    todos: 'todos-dev.js',
     label: 'dev',
   },
 };
+
+/** `src/todos/kit.ts`, whose KIT_VERSION the card and `todos.js` must both carry. */
+const KIT_TS = join(ROOT, 'src', 'todos', 'kit.ts');
 
 const STRINGS_TS = join(ROOT, 'src', 'rendering', 'editor', 'strings.ts');
 const TRANSLATIONS = join(ROOT, 'src', 'rendering', 'editor', 'translations');
@@ -65,6 +74,13 @@ function languageCodes() {
  * The smallest a real build can plausibly be.
  */
 const STUB_MAX_BYTES = 10_240;
+
+/**
+ * Whether `todos.js` is held to {@link STUB_MAX_BYTES} yet. It is from the landing whose real file
+ * first clears the floor; it is never padded to clear it. Until then a to-do file is only checked
+ * for what it must and must not hold, below.
+ */
+const TODOS_CLEARS_STUB_FLOOR = false;
 
 const errors = [];
 
@@ -804,16 +820,16 @@ function findVariant(jsFiles) {
   }
 
   const card = cards[0];
-  const { editor, languages: prefix, label } = VARIANTS[card];
+  const { editor, languages: prefix, todos, label } = VARIANTS[card];
   const languages = languageCodes().map((code) => `${prefix}${code}.js`);
-  const expected = [card, editor, ...languages];
+  const expected = [card, editor, ...languages, todos];
   const unexpected = jsFiles.filter((f) => !expected.includes(f));
 
   // Exactly the card, the matching editor and one file per shipped editor language.
   for (const file of unexpected) {
     error(
       `dist/${file}`,
-      `is not part of a ${label} build, which emits exactly ${card}, ${editor} and ` +
+      `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos} and ` +
         `${languages.length} language files named ${prefix}<code>.js. Either a build ` +
         'code-split (which is what reintroduces the ?hacstag= double-evaluation trap) or this ' +
         'ran over a dirty dist/. release.yml attaches dist/*.js, so it would be published',
@@ -837,7 +853,15 @@ function findVariant(jsFiles) {
     return null;
   }
 
-  return { card, editor, prefix, languages, label };
+  if (!jsFiles.includes(todos)) {
+    error(
+      'dist/',
+      `holds ${card} but not ${todos}. A card with a to-do list imports it by URL at runtime, ` +
+        'so nothing fails until such a card loads — and then its lists never appear',
+    );
+  }
+
+  return { card, editor, prefix, languages, todos, label };
 }
 
 /**
@@ -1292,6 +1316,159 @@ function checkEditorLanguageUrls(file, ast, variant) {
  *
  * @returns Nothing; failures are collected in `errors`
  */
+/**
+ * The card's import of `todos.js`: a URL built beside the card's own, naming this build's to-do
+ * file, with the card's query copied onto it in the same function. Scoped to that function rather
+ * than to the whole file, because the editor's URL, built the same way, would otherwise answer
+ * for a to-do URL that lost its query. And a dynamic import that takes no literal, which the card
+ * must hold besides the editor's.
+ *
+ * @param file - The card file
+ * @param ast - Its AST
+ * @param variant - The build variant
+ */
+function checkTodosImport(file, ast, variant) {
+  const scopes = [];
+  let imports = 0;
+  const visit = (node, scope) => {
+    if (!node || typeof node.type !== 'string') return;
+    let inner = scope;
+    if (/Function/.test(node.type)) {
+      inner = { names: false, copies: false, reads: false };
+      scopes.push(inner);
+    }
+    if (node.type === 'ImportExpression' && node.source?.type !== 'Literal') imports += 1;
+    if (inner) {
+      if (isNewUrl(node) && node.arguments[0]?.value === `./${variant.todos}`) inner.names = true;
+      if (isMemberNamed(node, 'search') && isNewUrl(node.object)) inner.reads = true;
+      if (node.type === 'AssignmentExpression' && isMemberNamed(node.left, 'search')) {
+        inner.copies = true;
+      }
+    }
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (Array.isArray(value)) value.forEach((child) => visit(child, inner));
+      else if (value && typeof value.type === 'string') visit(value, inner);
+    }
+  };
+  visit(ast, null);
+  const builders = scopes.filter((scope) => scope.names);
+  if (builders.length !== 1) {
+    error(
+      `dist/${file}`,
+      `builds a URL for './${variant.todos}' in ${builders.length} places, not one. The ` +
+        "replace() entry for './todos-dev.js' in rollup.config.mjs names this build's file; a " +
+        'mismatch is a card with lists whose to-do file 404s, and nothing else',
+    );
+  } else if (!builders[0].reads || !builders[0].copies) {
+    error(
+      `dist/${file}`,
+      `does not copy its own query onto the URL of ${variant.todos}. HACS serves /hacsfiles/** ` +
+        'for a month and appends ?hacstag= to the registered resource only, so the to-do file ' +
+        'would never be fetched afresh — see todosModuleUrl() in src/utils/todos-loader.ts',
+    );
+  }
+  if (imports < 2) {
+    error(
+      `dist/${file}`,
+      `holds ${imports} dynamic import of a computed URL, where it imports the editor and ` +
+        `${variant.todos} by one each`,
+    );
+  }
+}
+
+/**
+ * What `todos.js` must and must not hold: no import of any kind, since it is handed everything
+ * it needs as the card's kit; no Lit of its own, which would draw with another build's Lit; no
+ * custom element; no Day.js locale; and the card's version and kit version, which the card
+ * checks before it installs the file.
+ *
+ * @param file - The to-do file
+ * @param code - Its text
+ * @param ast - Its AST
+ */
+function checkTodosFile(file, code, ast) {
+  let imports = 0;
+  walk(ast.body, (node) => {
+    if (node.type === 'ImportExpression') imports += 1;
+  });
+  if (imports > 0) {
+    error(`dist/${file}`, 'imports a module at run time. It must take everything from the kit');
+  }
+  if (code.includes('litHtmlVersions')) {
+    error(
+      `dist/${file}`,
+      'carries a Lit runtime of its own. Lit comes from the card through the kit ' +
+        '(src/todos/kit.ts); a second copy draws with another build and doubles the download',
+    );
+  }
+  if (code.includes('customElements')) {
+    error(`dist/${file}`, 'touches customElements. The to-do file defines no element of its own');
+  }
+  const locales = dayjsLocalesIn(ast);
+  if (locales.length > 0) {
+    error(`dist/${file}`, `holds Day.js locale data (${locales.slice(0, 3).join(', ')})`);
+  }
+  const exported = exportedConstants(ast);
+  const kit = Number(readFileSync(KIT_TS, 'utf8').match(/KIT_VERSION = (\d+);/)?.[1]);
+  if (exported.get('VERSION') !== VERSION) {
+    error(
+      `dist/${file}`,
+      `exports VERSION ${JSON.stringify(exported.get('VERSION'))}, not ${VERSION}. The card ` +
+        "refuses a to-do file of another version; the replace() of CURRENT: 'vPLACEHOLDER' did " +
+        'not reach src/todos/index.ts',
+    );
+  }
+  if (!Number.isInteger(kit) || exported.get('KIT_VERSION') !== kit) {
+    error(
+      `dist/${file}`,
+      `exports KIT_VERSION ${exported.get('KIT_VERSION')}, where src/todos/kit.ts says ${kit}`,
+    );
+  }
+}
+
+/**
+ * The constant values a module exports, by exported name, where each is a literal: directly
+ * (`export const X = 1`) or through a local constant (`const a = 1; export { a as X }`).
+ *
+ * @param ast - The module's AST
+ * @returns The values
+ */
+function exportedConstants(ast) {
+  const locals = new Map();
+  walk(ast.body, (node) => {
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+      if (node.init?.type === 'Literal') locals.set(node.id.name, node.init.value);
+      // A stamp read off an object: `const s = { CURRENT: "6.2.0" }; const v = s.CURRENT`.
+      if (node.init?.type === 'ObjectExpression') {
+        for (const property of node.init.properties) {
+          if (property.value?.type === 'Literal') {
+            locals.set(
+              `${node.id.name}.${property.key?.name ?? property.key?.value}`,
+              property.value.value,
+            );
+          }
+        }
+      }
+      if (node.init?.type === 'MemberExpression' && node.init.object.type === 'Identifier') {
+        const key = `${node.init.object.name}.${node.init.property.name ?? node.init.property.value}`;
+        if (locals.has(key)) locals.set(node.id.name, locals.get(key));
+      }
+    }
+  });
+  const exported = new Map();
+  walk(ast.body, (node) => {
+    if (node.type !== 'ExportNamedDeclaration') return;
+    for (const specifier of node.specifiers ?? []) {
+      exported.set(specifier.exported.name, locals.get(specifier.local.name));
+    }
+    for (const declaration of node.declaration?.declarations ?? []) {
+      exported.set(declaration.id.name, locals.get(declaration.id.name));
+    }
+  });
+  return exported;
+}
+
 function main() {
   let entries;
   try {
@@ -1359,7 +1536,8 @@ function main() {
     }
 
     const bytes = Buffer.byteLength(code);
-    if (!language && bytes < STUB_MAX_BYTES) {
+    const todosBelowFloor = file === variant?.todos && !TODOS_CLEARS_STUB_FLOOR;
+    if (!language && !todosBelowFloor && bytes < STUB_MAX_BYTES) {
       error(
         `dist/${file}`,
         `is only ${bytes} B — too small to be a real build, so it is a stub or a facade. The ` +
@@ -1428,7 +1606,14 @@ function main() {
       continue;
     }
 
+    if (variant && file === variant.todos) {
+      checkTodosFile(file, code, ast);
+      continue;
+    }
+
     if (!variant || file !== variant.card) continue;
+
+    checkTodosImport(file, ast, variant);
 
     const { urlLiterals, hasImportMetaUrl, propagatesQuery } = editorImportShape(ast);
 

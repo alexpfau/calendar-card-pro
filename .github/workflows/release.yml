@@ -258,8 +258,8 @@ jobs:
       #
       # dist/*.js deliberately, not dist/* — the glob does not match *.js.map, so the
       # sourcemap decision (still off, see rollup.config.mjs) is unaffected by this. It
-      # matches exactly the card, the editor and its language files, and `check:bundle` above
-      # has already asserted that set.
+      # matches exactly the card, the editor and its language files, and the to-do file, and
+      # `check:bundle` above has already asserted that set.
       - name: Release
         if: steps.tag.outputs.kind == 'stable'
         uses: softprops/action-gh-release@v3
@@ -269,8 +269,9 @@ jobs:
           files: |
             dist/*.js
 
-      # The same assets as a draft marked prerelease, the card and the editor named so a missing
-      # one fails the job, and the language files by the glob `check:bundle` checked. The
+      # The same assets as a draft marked prerelease, the card, the editor and the to-do file
+      # named so a missing one fails the job, and the language files by the glob `check:bundle`
+      # checked. The
       # Marketplace never shows a draft, and shows a published prerelease only to users who
       # included pre-releases for this repository; `make_latest: false` keeps
       # releases/latest, which the installation docs link, on the stable release.
@@ -287,3 +288,4 @@ jobs:
             dist/calendar-card-pro.js
             dist/editor.js
             dist/editor-*.js
+            dist/todos.js

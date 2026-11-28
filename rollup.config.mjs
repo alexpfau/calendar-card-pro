@@ -26,6 +26,8 @@ const isProd = process.env.NODE_ENV === 'prod';
 const suffix = isProd ? '' : '-dev';
 const cardFile = `calendar-card-pro${suffix}.js`;
 const editorFile = `editor${suffix}.js`;
+// The third bundle, loaded only by a card with a to-do list (`src/todos/index.ts`).
+const todosFile = `todos${suffix}.js`;
 // Each editor language ships as a file of its own beside the editor, `editor-de.js` and so on
 // (`emitEditorLanguages`), and the editor builds their URLs from this prefix.
 const languagePrefix = `editor${suffix}-`;
@@ -309,6 +311,9 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
       // The editor's language files, by the same mechanism: `translations/files.ts` names the
       // dev prefix, and a mismatch is an editor that silently stays in English.
       './editor-dev-': `./${languagePrefix}`,
+      // And `todos.js`, which `src/utils/todos-loader.ts` names the same way, with the same risk:
+      // a card with lists whose to-do file 404s, and nothing else.
+      './todos-dev.js': `./${todosFile}`,
     }),
     json({ exclude: compactPayloads ? EDITOR_TRANSLATION_GLOB : undefined }),
     esbuild({
@@ -390,7 +395,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
 const cleanDist = {
   name: 'clean-dist',
   buildStart() {
-    const keep = new Set([cardFile, editorFile, ...languageFiles()]);
+    const keep = new Set(distFiles());
 
     let existing;
     try {
@@ -402,6 +407,40 @@ const cleanDist = {
     for (const entry of existing) {
       if (entry.isFile() && keep.has(entry.name)) continue;
       rmSync(join('dist', entry.name), { recursive: true, force: true });
+    }
+  },
+};
+
+/**
+ * Every file this build writes into `dist/`, which `cleanDist` keeps: the card, the editor, each
+ * editor language and `todos.js`. A file left out would be deleted by every card-only rebuild of
+ * a watch, since the watcher rebuilds only the configuration whose inputs moved.
+ *
+ * @returns File names
+ */
+export function distFiles() {
+  return [cardFile, editorFile, ...languageFiles(), todosFile];
+}
+
+/**
+ * Refuses a `todos.js` that imports anything of the card at run time. It is handed the card's Lit
+ * and helpers as a kit (`src/todos/kit.ts`), so a second Lit, a formatter or the calendar's
+ * modules in its graph would be a second copy of code the card already runs, or one drawing with
+ * another Lit; only its own modules and its string files may be in it. Type imports leave no trace
+ * in the graph, so they are free.
+ */
+const todosGraph = {
+  name: 'todos-graph',
+  buildEnd() {
+    const allowed = [resolvePath('src/todos') + sep, resolvePath('src/translations/todos') + sep];
+    const strays = [...this.getModuleIds()].filter(
+      (id) => !id.startsWith('\0') && !allowed.some((root) => id.startsWith(root)),
+    );
+    if (strays.length > 0) {
+      this.error(
+        `todos.js imports outside src/todos/ at run time: ${strays.join(', ')}. ` +
+          'Hand it through the kit (src/todos/kit.ts) instead.',
+      );
     }
   },
 };
@@ -488,5 +527,13 @@ export default [
       ...createBuildPlugins({ editor: true }),
       emitEditorLanguages({ version, prefix: languagePrefix }),
     ],
+  },
+  // A third build, for the same reason as the second: the card names it by a URL it computes at
+  // runtime (`src/utils/todos-loader.ts`), so no emitted file imports another.
+  {
+    input: 'src/todos/index.ts',
+    output: output(todosFile),
+    onwarn: failOnCycle,
+    plugins: [...createBuildPlugins(), todosGraph],
   },
 ];

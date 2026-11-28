@@ -36,6 +36,8 @@ const ENTITY_OPTIONS_DOC = join(DOCS_DIR, 'features/core-settings.md');
 const VITEPRESS_CONFIG = join(DOCS_DIR, '.vitepress/config.mts');
 const MOVED_ANCHORS = join(DOCS_DIR, '.vitepress/moved-anchors.json');
 const STYLES_TS = join(ROOT, 'src/rendering/styles.ts');
+// The to-do surfaces' stylesheet, which `todos.js` carries; Check 24 reads it beside the card's.
+const TODO_STYLES_TS = join(ROOT, 'src/todos/styles.ts');
 const THEMING_DOC = join(DOCS_DIR, 'features/theming.md');
 
 const STRICT = process.argv.includes('--strict');
@@ -3303,7 +3305,8 @@ function readFallbacks(css, name) {
  * @returns {number} documented properties reconciled against the stylesheet
  */
 function checkThemeDefaults(rows) {
-  const css = readFileSync(STYLES_TS, 'utf8');
+  // Both stylesheets: a theme variable the to-do surfaces read is documented in the same table.
+  const css = [STYLES_TS, TODO_STYLES_TS].map((file) => readFileSync(file, 'utf8')).join('\n');
   let reconciled = 0;
   for (const [name, claimed] of rows) {
     const fallbacks = readFallbacks(css, name);

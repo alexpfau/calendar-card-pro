@@ -69,6 +69,7 @@ import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import * as TextScale from './rendering/text-scale';
 import * as Toolbar from './rendering/toolbar';
+import type { TodoRuntime } from './todos/kit';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
@@ -105,6 +106,7 @@ import {
   type TitleScrollMeasurement,
   supportsTitleMotion,
 } from './utils/title-motion-controller';
+import * as TodosLoader from './utils/todos-loader';
 import * as ToolbarFold from './utils/toolbar-fold';
 import * as ViewChoice from './utils/view-choice';
 import * as Visibility from './utils/visibility';
@@ -1633,6 +1635,9 @@ class CalendarCardPro extends LitElement {
    * in, which the overlay builds its card's from (`_openOverlay`).
    */
   private _rawConfig: Readonly<Record<string, unknown>> = {};
+
+  /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
+  private _todos?: TodoRuntime | null;
 
   /**
    * The view this device picked with the toolbar's switcher, or null to follow `view`.
@@ -3365,6 +3370,7 @@ class CalendarCardPro extends LitElement {
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
+    if (this._todos) this._todos.attachStyles(this.shadowRoot!);
 
     // Provisional: the load below re-arms it for the data's own deadline once it lands.
     this.startRefreshTimer();
@@ -9050,8 +9056,23 @@ class CalendarCardPro extends LitElement {
     const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
     // `view: todos` on a card with lists starts on the To-dos view; the layout underneath is the
     // one a calendar choice returns to. On a card without lists it is a typo like any other.
-    if (todos.kind !== 'none' && (mergedConfig.view as string) === 'todos') {
-      mergedConfig.view = todos.returnLayout;
+    if (todos.kind !== 'none') {
+      if ((mergedConfig.view as string) === 'todos') mergedConfig.view = todos.returnLayout;
+      // In parallel with the calendars' first load; a card without lists never asks.
+      if (TodoConfig.TODO_SURFACES.size) {
+        TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
+          (runtime) => {
+            this._todos = runtime;
+            if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
+            this.requestUpdate();
+          },
+          (error) => {
+            this._todos = null;
+            Logger.error('todos.js could not be loaded:', error);
+            this.requestUpdate();
+          },
+        );
+      }
     }
     Config.normalizeNumericOptions(this.config);
     // Reported here, on the value as written, because normalizing is what replaces it.
