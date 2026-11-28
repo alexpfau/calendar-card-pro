@@ -143,6 +143,14 @@ export class EventPopover extends Shell.PopoverShell {
   private _timedBefore?: Times.EventTimes;
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
+  /**
+   * Whether a press in the popover is under way: from its pointer-down to the click that ends it,
+   * or its pointer-cancel. A cell its field leaves meanwhile keeps its shape until then
+   * (`_leaveCell`).
+   */
+  private _pressing = false;
+  /** The cell a field left during the press under way, which stops being edited as it ends. */
+  private _leftDuringPress?: Cell;
   /** Counts opens, so a write that finishes after the popover was opened again leaves it be. */
   private _openId = 0;
 
@@ -193,6 +201,8 @@ export class EventPopover extends Shell.PopoverShell {
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
     // a phone's keyboard over the popover before anyone asked to type.
     this._editing = undefined;
+    this._pressing = false;
+    this._leftDuringPress = undefined;
     // Only a finger or a pen leaves derived events behind: a mouse's click goes where its press
     // began, and the keyboard and assistive technology click what they mean to.
     const pressedWith = params.anchor?.pointerType;
@@ -513,11 +523,47 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * A press that starts and ends on the backdrop closes the popover, as Cancel does. Both ends
    * count, so the click a press on the card derives from the gesture that opened it cannot close
-   * it.
+   * it. Any press in the popover is followed to its end, which a cell left during it waits for
+   * (`_leaveCell`).
    */
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
+    this._pressing = true;
   };
+
+  /**
+   * The press under way has ended, the element its click goes to already chosen, or it never
+   * will: a cell its field left during it stops being edited now. Its click ends it, or its
+   * pointer-cancel; and a key, since a press no click followed, such as a finger held long, would
+   * otherwise keep a cell the keyboard leaves open.
+   */
+  private readonly _endPress = (): void => {
+    this._pressing = false;
+    const left = this._leftDuringPress;
+    this._leftDuringPress = undefined;
+    if (left && this._editing === left) this._editing = undefined;
+  };
+
+  /**
+   * Stops editing a cell whose field the focus has left: a description becomes its text again, and
+   * a location gives its map back. Left during a press in the popover, it keeps its shape until
+   * the press ends (`_endPress`). The focus moves as a press goes down, a mouse's or a trackpad's
+   * at its pointer-down and a finger's just before its click, and the browser looks for what was
+   * pressed again as the press comes up. A cell changing height in between moved it out from under
+   * the press: the foot under a popover that opened below its press, the time above in one that
+   * grew up from it or in a sheet. The press then ended somewhere else and its button heard no
+   * click, so Add or Save needed a second press.
+   *
+   * @param cell - The cell the focus left
+   */
+  private _leaveCell(cell: Cell): void {
+    if (this._editing !== cell) return;
+    if (this._pressing) {
+      this._leftDuringPress = cell;
+      return;
+    }
+    this._editing = undefined;
+  }
 
   /** A field the derived events focused anyway leaves the focus where the popover put it. */
   private readonly _ghostFocus = {
@@ -534,16 +580,24 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * A click: the derived one of the opening touch, swallowed (`_ghostGuard`), or one on the
-   * backdrop, which closes the popover as Cancel does, throwing away what changed. In the capture
-   * phase, so the guard runs before any field's own click.
+   * backdrop, which closes the popover as Cancel does, throwing away what changed. Either way the
+   * end of the press under way (`_endPress`). In the capture phase, so the guard runs before any
+   * field's own click.
    */
   private readonly _onClick = {
     handleEvent: (ev: MouseEvent): void => {
+      if (this._pressing) this._endPress();
       this._ghostGuard.handleEvent(ev);
       if (ev.defaultPrevented) return;
       if (this._isBackdropPress(ev)) this._requestClose('discard');
     },
     capture: true,
+  };
+
+  /** A key ends any press still open (`_endPress`), and stays in the popover (`_keepKeys`). */
+  private readonly _onKeyDown = (ev: KeyboardEvent): void => {
+    if (this._pressing) this._endPress();
+    this._keepKeys(ev);
   };
 
   private _update(changes: Partial<Model.Draft>): void {
@@ -717,11 +771,12 @@ export class EventPopover extends Shell.PopoverShell {
         aria-labelledby="popover-title"
         @cancel=${this._onCancel}
         @pointerdown=${this._onPointerDown}
+        @pointercancel=${this._endPress}
         @click=${this._onClick}
         @mousedown=${this._ghostGuard}
         @mouseup=${this._ghostGuard}
         @focusin=${this._ghostFocus}
-        @keydown=${this._keepKeys}
+        @keydown=${this._onKeyDown}
       >
         <div
           class=${this._scrolls ? 'panel scrolls' : 'panel'}
@@ -802,7 +857,7 @@ export class EventPopover extends Shell.PopoverShell {
       placeholder=${this._t('summary')}
       aria-label=${this._t('summary')}
       @focus=${() => (this._editing = 'title')}
-      @blur=${() => this._editing === 'title' && (this._editing = undefined)}
+      @blur=${() => this._leaveCell('title')}
       @input=${(ev: Event) => this._update({ summary: (ev.target as HTMLInputElement).value })}
       @keydown=${(ev: KeyboardEvent) => {
         // Return confirms, as it does in a macOS popover; not while an input method composes.
@@ -1095,7 +1150,7 @@ export class EventPopover extends Shell.PopoverShell {
         placeholder=${this._t('location')}
         aria-label=${this._t('location')}
         @focus=${() => (this._editing = 'location')}
-        @blur=${() => this._editing === 'location' && (this._editing = undefined)}
+        @blur=${() => this._leaveCell('location')}
         @input=${(ev: Event) => this._update({ location: (ev.target as HTMLInputElement).value })}
       />
       ${pin}
@@ -1172,7 +1227,7 @@ export class EventPopover extends Shell.PopoverShell {
       aria-label=${this._t('description')}
       .value=${text}
       placeholder=${this._t('description')}
-      @blur=${() => this._editing === 'description' && (this._editing = undefined)}
+      @blur=${() => this._leaveCell('description')}
       @input=${(ev: Event) => this._update({ description: (ev.target as HTMLTextAreaElement).value })}
     ></textarea>`;
   }
