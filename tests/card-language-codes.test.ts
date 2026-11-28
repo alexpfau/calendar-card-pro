@@ -84,8 +84,8 @@ describe('getEffectiveLanguage', () => {
   });
 
   it.each([
-    ['zh-Hans', '2 天内'],
-    ['zh-Hant', '2 天內'],
+    ['zh-Hans', '2天后'],
+    ['zh-Hant', '2 天後'],
   ])('writes the card in Chinese for Home Assistant in %j', (hass, inTwoDays) => {
     // Home Assistant names its Chinese by script, the card by region; these read in English
     // until both were resolved to the card's own Chinese.

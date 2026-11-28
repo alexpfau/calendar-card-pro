@@ -957,6 +957,9 @@ Spanish "dentro de 3 días" rather than "en 3 días", Norwegian "om 3 døgn" rat
 dager". Where the browser has no wording for the card's language, the days read in English, as
 "tomorrow" does there: Chromium has none for Icelandic.
 
+In Croatian, Lithuanian and Chinese the default countdown is worded by the browser too, and so is
+every count of 2 or more in Icelandic, Latvian, Romanian and Serbian, so there both read alike.
+
 :::
 
 ### Time Left on a Running Event
