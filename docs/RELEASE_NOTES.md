@@ -4,7 +4,7 @@ title: Release Notes
 
 # Calendar Card Pro v6.1.1
 
-**A tap that opens the card full size now opens only the card, and Add and Save in the event popover answer the first press.** Both fixes reach cards you already have, with nothing to turn on: the first any touch screen showing a card whose `tap_action` or `hold_action` opens it full size, the second anyone who adds or changes events from the card.
+**A tap that opens the card full size now opens only the card, and Add and Save in the event popover answer the first press.** Both fixes reach cards you already have, with nothing to turn on: the first on any touch screen showing a card whose `tap_action` or `hold_action` opens it full size, the second for anyone who adds or changes events from the card.
 
 ## 🐛 Bug Fixes
 
