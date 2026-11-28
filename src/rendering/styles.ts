@@ -4850,6 +4850,33 @@ export const cardStyles = css`
       --badge-ground: var(--badge-solid);
       background-color: var(--badge-ground);
     }
+
+    /* An icon in the pill takes the same step: black or white, whichever the circle it is cut
+       out of is not. The ground the rules above reconstruct is only as good as the tokens it
+       is built from, and those can be wrong about what is behind the pill: a see-through card
+       over a wallpaper, a row tinted far from the card, a theme whose page color is not the
+       page. Where the ground then lands near the circle's own color, the icon is gone. A
+       color taken from the circle itself cannot meet it. On a light wash under a dark circle,
+       or a dark wash under a light one, which are the pills almost every theme draws, black or
+       white is what the ground was anyway, so the look does not change; outline's raw accent
+       gains the most, a yellow circle reading 2.0:1 with a white icon and 10.7:1 with a black
+       one. Filled keeps its own fill, which is opaque and which its circle, set by this very
+       step, already contrasts with. Below this gate the reconstructed ground stands. */
+    .allday-title-pill {
+      --badge-cut: oklch(from var(--badge-ink) clamp(0, calc((l - 0.55) * -1000), 1) 0 h);
+    }
+
+    .allday-title-pill.allday-pill-outline {
+      --badge-cut: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h);
+    }
+
+    .allday-title-pill.allday-pill-filled {
+      --badge-cut: var(--badge-ground);
+    }
+
+    .pill-label-icon > .label-icon {
+      color: var(--badge-cut);
+    }
   }
 
   /* ===== The second axis: which color feeds all of the above =====

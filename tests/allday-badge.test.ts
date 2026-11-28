@@ -976,7 +976,6 @@ describe('allday_badge', () => {
       };
       const value = (selector: string, property: string) => values(selector, property).slice(-1)[0];
       expect(value('.pill-label-icon', 'background-color')).toBe('currentColor');
-      expect(value('.pill-label-icon > .label-icon', 'color')).toBe('var(--badge-ground)');
       // Subtle and tinted cut it out in their wash, outline in the card it sits on.
       expect(value('.allday-title-pill', '--badge-ground')).toBe('var(--badge-wash)');
       expect(value('.allday-pill-outline', '--badge-ground')).toBe(
@@ -998,13 +997,31 @@ describe('allday_badge', () => {
       expect(value('.pill-label-icon > .pill-label-under', 'color')).toBe(
         'var( --primary-background-color, var(--calendar-card-background-color, var(--card-background-color)) )',
       );
-      const filled = css.match(/\.allday-pill-filled\s*\{[^}]*\}/g) ?? [];
+      const filled = css.match(/(?:^|[\s}])\.allday-pill-filled\s*\{[^}]*\}/g) ?? [];
       // The base rule and the two @supports tiers each paint the fill through the ground.
       expect(filled.length).toBe(3);
       for (const rule of filled) {
         expect(rule).toContain('--badge-ground:');
         expect(rule).toMatch(/background-color:\s*var\(--badge-ground\)/);
       }
+      // Where relative color is supported, the icon is black or white, whichever its circle is
+      // not, since the reconstructed ground can be wrong about what is behind the pill. Filled
+      // keeps its own fill, which its circle already contrasts with.
+      expect(values('.pill-label-icon > .label-icon', 'color')).toEqual([
+        'var(--badge-ground)',
+        'var(--badge-cut)',
+      ]);
+      const step = (origin: string) =>
+        `oklch(from var(${origin}) clamp(0, calc((l - 0.55) * -1000), 1) 0 h)`;
+      expect(value('.allday-title-pill', '--badge-cut')).toBe(step('--badge-ink'));
+      expect(value('.allday-title-pill.allday-pill-outline', '--badge-cut')).toBe(
+        step('--badge-solid'),
+      );
+      expect(value('.allday-title-pill.allday-pill-filled', '--badge-cut')).toBe(
+        'var(--badge-ground)',
+      );
+      // And it is drawn at a size: both copies share one, a little inside the circle.
+      expect(value('.pill-label-icon > ha-icon', '--mdc-icon-size')).toBe('0.78em');
     });
   });
 
