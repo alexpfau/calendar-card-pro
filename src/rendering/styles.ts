@@ -4516,6 +4516,102 @@ export const cardStyles = css`
        agree with each other, and a control with no pill anywhere returns 0. */
     vertical-align: middle;
     margin-block: -0.17em;
+    /* What an icon inside the pill is cut out in (below): the color inside the pill. The wash
+       here, which subtle and tinted draw; outline, filled and the text source name their own,
+       and without color-mix() it is the card's (at the end of the color sources). */
+    --badge-ground: var(--badge-wash);
+  }
+
+  /* A calendar's label inside the pill, ahead of its title and in the order it is written
+     (renderPillLabels in leaves.ts). An icon sits in a circle as tall as the pill's line box, so
+     the circle keeps the pill's block padding on every side and follows the curve of its end.
+     The circle takes the pill's ink and the icon is cut out of it in the color inside the pill:
+     the title's two colors, swapped, so the icon reads exactly as clearly as the words beside
+     it, in every shape and color source, where a color of its own could not. A picture is
+     cropped to the same circle. */
+  .pill-label-icon,
+  .pill-label-picture {
+    box-sizing: border-box;
+    width: 1.16em;
+    height: 1.16em;
+    border-radius: 50%;
+    vertical-align: top;
+    margin-inline-end: 0.3em;
+  }
+
+  /* The icon is drawn twice in one cell, centered. The color inside the pill need not be opaque:
+     the text source's wash is a tint of the row's color, and a card can be see-through. Drawn
+     alone over the circle, such a color would let the circle show through and the icon fade
+     away. So a copy in the page's own color lies under it, and the two together draw what the
+     eye sees inside the pill. Over an opaque ground the top copy covers the other entirely.
+     display: flex on each copy keeps a line box out of it, which would set the icon on a
+     baseline instead of the circle's center. */
+  .pill-label-icon {
+    display: inline-grid;
+    place-items: center;
+    background-color: currentColor;
+  }
+
+  .pill-label-icon > ha-icon {
+    grid-area: 1 / 1;
+    display: flex;
+    --mdc-icon-size: 0.78em;
+    margin: 0;
+  }
+
+  .pill-label-icon > .pill-label-under {
+    color: var(
+      --primary-background-color,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+  }
+
+  .pill-label-icon > .label-icon {
+    color: var(--badge-ground);
+  }
+
+  .pill-label-picture {
+    display: inline-block;
+    object-fit: cover;
+  }
+
+  /* A circle that leads the pill gives back the pill's inline padding down to its block
+     padding, so it sits as far from the pill's end as from its top and bottom: 0.55em of
+     padding less the 0.21em it keeps. Circles side by side overlap a little less than their
+     gap, so a run of them reads as one group. */
+  .pill-labels > :is(.pill-label-icon, .pill-label-picture):first-child {
+    margin-inline-start: -0.34em;
+  }
+
+  :is(.pill-label-icon, .pill-label-picture) + :is(.pill-label-icon, .pill-label-picture) {
+    margin-inline-start: -0.1em;
+  }
+
+  .pill-labels > .calendar-label {
+    margin-inline-end: 0.25em;
+  }
+
+  /* The label ends in a space (renderPillLabels), about a quarter of an em in the fonts Home
+     Assistant ships, so its last part keeps only what it needs beyond that. */
+  .pill-labels > :is(.pill-label-icon, .pill-label-picture):last-child {
+    margin-inline-end: 0.05em;
+  }
+
+  .pill-labels > .calendar-label:last-child {
+    margin-inline-end: 0;
+  }
+
+  /* Words in a label take the title's own weight, a step above the pill's, so a label such as
+     Anna is not read as the first word of the title after it. */
+  .pill-labels > .calendar-label:not(.label-emoji) {
+    font-weight: 500;
+  }
+
+  /* A private event's lock, after the label and before Private, at the size of the words. */
+  .allday-title-pill > .private-lock {
+    --mdc-icon-size: 1em;
+    vertical-align: top;
+    margin-inline-end: 0.2em;
   }
 
   /* Center the CAPS rather than the em square, where the browser can.
@@ -4578,6 +4674,7 @@ export const cardStyles = css`
     color: var(--badge-solid);
     background-color: transparent;
     box-shadow: inset 0 0 0 1px currentColor;
+    --badge-ground: var(--calendar-card-background-color, var(--card-background-color));
   }
 
   /* The loud one, for people who want the calendar color to read as a solid chip.
@@ -4593,11 +4690,12 @@ export const cardStyles = css`
      actual per-accent decision, so this rule is the floor rather than the intent. */
   .allday-pill-filled {
     color: var(--calendar-card-background-color, var(--card-background-color));
-    background-color: color-mix(
+    --badge-ground: color-mix(
       in srgb,
       var(--badge-solid) 85%,
       var(--calendar-card-background-color, var(--card-background-color))
     );
+    background-color: var(--badge-ground);
     box-shadow: none;
   }
 
@@ -4605,7 +4703,8 @@ export const cardStyles = css`
      tier below fills it. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .allday-pill-filled {
-      background-color: var(--badge-solid);
+      --badge-ground: var(--badge-solid);
+      background-color: var(--badge-ground);
     }
   }
 
@@ -4755,7 +4854,37 @@ export const cardStyles = css`
     (width: round(1px, 1px)) {
     .allday-pill-filled {
       color: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h);
-      background-color: var(--badge-solid);
+      --badge-ground: var(--badge-solid);
+      background-color: var(--badge-ground);
+    }
+
+    /* An icon in the pill takes the same step: black or white, whichever the circle it is cut
+       out of is not. The ground the rules above reconstruct is only as good as the tokens it
+       is built from, and those can be wrong about what is behind the pill: a see-through card
+       over a wallpaper, a row tinted far from the card, a theme whose page color is not the
+       page. Where the ground then lands near the circle's own color, the icon is gone. A
+       color taken from the circle itself cannot meet it. On a light wash under a dark circle,
+       or a dark wash under a light one, which are the pills almost every theme draws, black or
+       white is what the ground was anyway, so the look does not change; outline's raw accent
+       gains the most, a yellow circle reading 2.0:1 with a white icon and 10.7:1 with a black
+       one. Filled keeps its own fill, which is opaque and which its circle, set by this very
+       step, already contrasts with. Below this gate the reconstructed ground stands.
+       The alpha is written out because a relative color keeps its origin's: a title color of
+       rgba(0, 0, 0, 0.57) made the white a 57% white, gray over the copy under it. */
+    .allday-title-pill {
+      --badge-cut: oklch(from var(--badge-ink) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
+    }
+
+    .allday-title-pill.allday-pill-outline {
+      --badge-cut: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
+    }
+
+    .allday-title-pill.allday-pill-filled {
+      --badge-cut: var(--badge-ground);
+    }
+
+    .pill-label-icon > .label-icon {
+      color: var(--badge-cut);
     }
   }
 
@@ -4821,6 +4950,30 @@ export const cardStyles = css`
     .allday-badge.allday-source-text,
     .allday-title-pill.allday-source-text {
       --badge-wash: rgba(128, 128, 128, 0.26);
+    }
+  }
+
+  /* The text source's wash is a veil rather than a color (above), and an icon cannot be cut out
+     in a veil: drawn over the circle, it lets the circle's ink through, and the icon is gone.
+     So the icon takes the same veil laid over the card. A row tinted by
+     event_background_opacity shows through the pill's veil but not through this one, so there
+     the icon is a shade lighter than the pill around it, which costs it nothing in legibility.
+     Outline and filled keep their own ground. */
+  .allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted) {
+    --badge-ground: color-mix(
+      in srgb,
+      var(--badge-source) 14%,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+  }
+
+  /* Without color-mix() every wash is a translucent gray, so an icon in the pill is cut out in
+     the card itself; filled keeps its solid fill, which it has there too. After the text
+     source's ground above, which this has to replace. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .allday-title-pill:not(.allday-pill-filled),
+    .allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted) {
+      --badge-ground: var(--calendar-card-background-color, var(--card-background-color));
     }
   }
 
