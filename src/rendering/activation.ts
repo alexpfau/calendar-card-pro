@@ -17,6 +17,7 @@
 
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
+import { getLocalDateKey } from '../utils/dates';
 
 /** What a tap on one rendered event acts on. */
 export interface EventTapTarget {
@@ -71,9 +72,7 @@ export function eventTapTarget(
  * @returns The header's id
  */
 export function dayLabelId(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `calendar-card-day-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `calendar-card-day-${getLocalDateKey(new Date(timestamp))}`;
 }
 
 /**

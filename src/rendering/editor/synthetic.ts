@@ -21,6 +21,7 @@ import {
 } from '../../config/view';
 import { eventActionKind } from '../../interaction/event-action-kind';
 import { CARD_LANGUAGES } from '../../translations/language-codes';
+import { getLocalDateKey } from '../../utils/dates';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
 import * as StartDate from '../../utils/start-date';
@@ -89,13 +90,6 @@ const INITIAL_INDICATOR_CUSTOM = '⭐';
 const INITIAL_ACCENT_COLOR = Config.DEFAULT_CONFIG.accent_color;
 
 const BUILT_IN_INDICATORS = ['tile', 'dot', 'pulse', 'glow'] as const;
-
-function todayIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 /**
  * Whether a configured value counts as set.
@@ -628,7 +622,10 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
 
       if (value === 'fixed') {
         const match = FIXED_DATE_PATTERN.exec(current);
-        return { changes: { start_date: match ? match[1] : todayIso() }, pending: discardDates };
+        return {
+          changes: { start_date: match ? match[1] : getLocalDateKey(new Date()) },
+          pending: discardDates,
+        };
       }
 
       if (value === 'offset') {

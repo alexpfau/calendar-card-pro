@@ -49,10 +49,10 @@ import * as ViewConfig from '../config/view';
 import { intlCache, intlLocales, intlSpeaks, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
+import * as Dates from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
-import * as Grid from '../utils/grid';
 import * as Helpers from '../utils/helpers';
 import * as MonthDay from '../utils/month-day';
 import * as MonthLayout from '../utils/month-layout';
@@ -213,7 +213,7 @@ export function monthWeeks(
   );
   return Array.from({ length: rows }, (_, row) => {
     const starts = Array.from({ length: 7 }, (_, column) =>
-      Paging.addDays(rowsStart, row * 7 + column),
+      Dates.addDays(rowsStart, row * 7 + column),
     );
     const grouped = starts.map((start) => byDate.get(FormatUtils.getLocalDateKey(start)));
     return {
@@ -673,7 +673,7 @@ function lineTime(
     );
   if (!placement.continuesBefore) return reading(new Date(event.start.dateTime));
   const end = new Date(event.end.dateTime);
-  return end.getTime() === Grid.startOfDay(end).getTime()
+  return end.getTime() === Dates.startOfDay(end).getTime()
     ? null
     : Localize.getTranslations(language).untilTime.replace('{time}', () => reading(end));
 }
@@ -1397,9 +1397,9 @@ function renderNarrowMonth(
   const page = monthPage(rowsStart, config, language);
   const weekNumbers = config.show_week_numbers !== null;
   const selectedKey = FormatUtils.getLocalDateKey(narrow.selected);
-  const today = Paging.startOfDay(new Date());
+  const today = Dates.startOfDay(new Date());
   const weeks = Array.from({ length: page.rows }, (_, row) =>
-    Array.from({ length: 7 }, (_, column) => Paging.addDays(rowsStart, row * 7 + column)),
+    Array.from({ length: 7 }, (_, column) => Dates.addDays(rowsStart, row * 7 + column)),
   );
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
@@ -1419,7 +1419,7 @@ function renderNarrowMonth(
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${weeks.map((starts, row) => {
         const number = weekNumbers ? monthWeekNumber(starts[0], row, config) : null;
-        const current = starts[0] <= today && today < Paging.addDays(starts[0], 7);
+        const current = starts[0] <= today && today < Dates.addDays(starts[0], 7);
         return html`<div class="month-week" role="row">
           ${
             weekNumbers

@@ -7,6 +7,7 @@
  * synchronous map for the render path, and refreshes when the registry changes.
  */
 
+import { sendCommand } from './hass-command';
 import * as Logger from './logger';
 import { pageRetryDelay } from './page-backoff';
 import * as Types from '../config/types';
@@ -224,19 +225,6 @@ const listeners = new Set<() => void>();
  */
 export function entityColors(): ReadonlyMap<string, string> {
   return colors;
-}
-
-function sendCommand<T>(hass: Types.Hass, message: Types.WebSocketMessage): Promise<T> | undefined {
-  if (typeof hass.callWS === 'function') {
-    return hass.callWS<T>(message);
-  }
-
-  const connection = hass.connection;
-  if (connection && typeof connection.sendMessagePromise === 'function') {
-    return connection.sendMessagePromise<T>(message);
-  }
-
-  return undefined;
 }
 
 /**

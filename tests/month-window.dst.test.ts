@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
+import * as Dates from '../src/utils/dates';
 import * as Paging from '../src/utils/paging';
 import { getTimeWindow } from '../src/utils/start-date';
 
@@ -94,7 +95,7 @@ describe('the weeks a month opens on', () => {
     ['April, Mondays first', day(2026, 4, 30), MONDAY, '2026-03-30', '2026-05-10'],
   ])('%s', (_name, start, firstDayOfWeek, first, last) => {
     const rows = ViewConfig.monthHomeRowsStart(start, firstDayOfWeek);
-    const end = Paging.addDays(rows, ViewConfig.MONTH_DAYS - 1);
+    const end = Dates.addDays(rows, ViewConfig.MONTH_DAYS - 1);
     expect([key(rows), key(end)]).toEqual([first, last]);
 
     // Six whole weeks, and the month inside them from its 1st to its last day.
@@ -157,7 +158,7 @@ describe('the load where month is reachable', () => {
   /** The window a load config asks Home Assistant for, as its first and last day. */
   function window(load: Types.Config, firstDayOfWeek: number): [string, string] {
     const asked = getTimeWindow(load.days_to_show, load.start_date, firstDayOfWeek, NOW);
-    return [key(asked.start), key(Paging.addDays(asked.end, -1))];
+    return [key(asked.start), key(Dates.addDays(asked.end, -1))];
   }
 
   const SWITCHER: Types.ToolbarConfig = { show: true, view_switcher: true };
@@ -250,7 +251,7 @@ describe('the load where month is reachable', () => {
       now,
     );
     const asked = getTimeWindow(load.days_to_show, load.start_date, MONDAY, now);
-    expect([key(asked.start), key(Paging.addDays(asked.end, -1))]).toEqual(expected);
+    expect([key(asked.start), key(Dates.addDays(asked.end, -1))]).toEqual(expected);
   });
 
   it.each([
@@ -280,7 +281,7 @@ describe('the load where month is reachable', () => {
       now,
     );
     const asked = getTimeWindow(load.days_to_show, load.start_date, MONDAY, now);
-    expect([key(asked.start), key(Paging.addDays(asked.end, -1))]).toEqual(expected);
+    expect([key(asked.start), key(Dates.addDays(asked.end, -1))]).toEqual(expected);
   });
 
   it.each([

@@ -4,6 +4,7 @@
  * keeps rendering synchronous and falls back to the instance language while it is cold.
  */
 
+import { sendCommand } from './hass-command';
 import * as Logger from './logger';
 import { pageRetryDelay } from './page-backoff';
 import * as Types from '../config/types';
@@ -154,19 +155,6 @@ function reportMissingCondition(haLanguage: string, condition: string): void {
 //-----------------------------------------------------------------------------
 // FETCH
 //-----------------------------------------------------------------------------
-
-function sendCommand<T>(hass: Types.Hass, message: Types.WebSocketMessage): Promise<T> | undefined {
-  if (typeof hass.callWS === 'function') {
-    return hass.callWS<T>(message);
-  }
-
-  const connection = hass.connection;
-  if (connection && typeof connection.sendMessagePromise === 'function') {
-    return connection.sendMessagePromise<T>(message);
-  }
-
-  return undefined;
-}
 
 function extractConditions(
   response: Types.TranslationsResponse | undefined,

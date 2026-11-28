@@ -1941,12 +1941,12 @@ name the members explicitly and gate on them.
 
 For a **timed** event running 23:30 to 00:30:
 
-| asked of                                                        | answer                                                                             |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `isMultiDayEvent` (`events.ts`, drives splitting)               | **yes** — it renders as two rows                                                   |
-| `isMultiDayAllDayEvent` (`format.ts`, drives display)           | **no** — `false` for any timed event, deliberately, pinned by a test               |
-| `!event.start.dateTime` on a split **middle segment**           | reads **all-day** — `splitMultiDayEvent` rewrites middle days as `start: { date }` |
-| `fullDaySpan` (`format.ts`, drives banners and the day counter) | **no** — a full day or longer on the wall clock, over two or more dates            |
+| asked of                                                       | answer                                                                             |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `isMultiDayEvent` (`events.ts`, drives splitting)              | **yes** — it renders as two rows                                                   |
+| `isMultiDayAllDayEvent` (`format.ts`, drives display)          | **no** — `false` for any timed event, deliberately, pinned by a test               |
+| `!event.start.dateTime` on a split **middle segment**          | reads **all-day** — `splitMultiDayEvent` rewrites middle days as `start: { date }` |
+| `fullDaySpan` (`dates.ts`, drives banners and the day counter) | **no** — a full day or longer on the wall clock, over two or more dates            |
 
 None is wrong for its own caller. The third bites silently: anything filtering on event
 class must run **before** `processMultiDayEvents`, or it sees the middle of a three-day

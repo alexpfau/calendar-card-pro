@@ -5,19 +5,20 @@ import * as Paging from '../src/utils/paging';
 /**
  * Paging across daylight-saving changes.
  *
- * Run under Berlin, Sydney and New York (`vitest.config.mjs`), never UTC, where every day is
- * 24 hours long and arithmetic that adds milliseconds is indistinguishable from arithmetic
- * that adds calendar days. A page that crosses a change is 167 or 169 hours long; adding
+ * Run under Berlin, Sydney, New York and the Azores (`vitest.config.mjs`), never UTC, where
+ * every day is 24 hours long and arithmetic that adds milliseconds is indistinguishable from
+ * arithmetic that adds calendar days. A page that crosses a change is 167 or 169 hours long; adding
  * `7 * 86_400_000` to its start lands an hour before or after midnight, which is the previous
  * day in one hemisphere and a midnight drifting off the grid in the other. Every expected
- * value is a calendar date, so the same answers hold in all three zones; one that moves with
+ * value is a calendar date, so the same answers hold in all four zones; one that moves with
  * the zone is the failure.
  *
- * Planted as a falsifier: `addDays` rewritten as `new Date(date.getTime() + days * 86_400_000)`
- * fails the stepping cases here in all three zones and passes them all under UTC.
+ * Planted as a falsifier: `dates.ts` › `addDays` rewritten as
+ * `new Date(date.getTime() + days * 86_400_000)` fails the stepping cases here in all four zones
+ * and passes them all under UTC.
  *
  * No zone is uniquely required: each covers both changes of its own year. They run in all
- * three because that is where the suite's `.dst.test.ts` files run.
+ * four because that is where the suite's `.dst.test.ts` files run.
  */
 
 const key = Paging.pageKey;

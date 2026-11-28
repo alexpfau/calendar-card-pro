@@ -92,7 +92,7 @@ src/
 │   │   ├── calendar-list.ts      # Entries grouped by calendar, and the list's operations
 │   │   ├── split.ts              # Split This Calendar: when an entry can split, and what it writes
 │   │   ├── split-review.ts       # Where an entry's upcoming events land after a split
-│   │   ├── calendar-days.ts      # The card's day arithmetic, mirrored for Split's review
+│   │   ├── calendar-days.ts      # The card's week and clock rules, mirrored for Split's review
 │   │   ├── word-lists.ts         # blocklist and allowlist read as words, and written back
 │   │   ├── reorder.ts            # Keyboard and pointer reordering as data
 │   │   ├── chips.ts              # Toggle chips: the event parts and the toolbar's controls
@@ -157,12 +157,14 @@ src/
     ├── month-day.ts              # A month day's list, the narrow form and the selected day
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── format.ts                 # Date and text formatting
+    ├── dates.ts                  # Day arithmetic: midnights, day steps, date keys, full days
     ├── event-age.ts              # The `YEAR=` marker: ages and anniversary counts
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
     ├── paging.ts                 # Paging through dates: page length, home, the range's name
     ├── helpers.ts                # Generic utilities (color, ID generation)
     ├── entity-colors.ts          # Calendar colors from HA's entity registry, over WebSocket
+    ├── hass-command.ts           # One-shot WebSocket requests to Home Assistant
     ├── page-backoff.ts           # How long a failed page-wide read waits to be tried again
     ├── entity-icons.ts           # Calendar icons from entity state, for `label: home-assistant`
     ├── person-pictures.ts        # Person pictures from entity state, for `label: person.*`
