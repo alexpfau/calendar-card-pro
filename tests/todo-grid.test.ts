@@ -524,6 +524,30 @@ describe('Grid’s to-dos', () => {
   });
 });
 
+describe('Grid measuring again', () => {
+  it('measures a size its observer reports in the next frame, never inside the report', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount();
+    expect(marks(card).length).toBeGreaterThan(0);
+    expect($$(card, '.todo-grid-mark').some((mark) => mark.classList.contains('below'))).toBe(
+      false,
+    );
+    // The dates grow, and the observer reports a header's new size: a redraw inside the report
+    // would change the sizes it watches while the browser delivers it.
+    setDateWidth(140);
+    const header = $(card, '.grid-head > .grid-day-header')!;
+    expect(deliverWidth(header, 150, 50)).toBeGreaterThan(0);
+    await settle([card]);
+    expect($$(card, '.todo-grid-mark').some((mark) => mark.classList.contains('below'))).toBe(
+      false,
+    );
+    await play(card, 100);
+    expect($$(card, '.todo-grid-mark').every((mark) => mark.classList.contains('below'))).toBe(
+      true,
+    );
+  });
+});
+
 describe('Grid’s lanes', () => {
   it('draws a list’s markers in the lane it names, and counts a list no lane takes', async () => {
     unlayOut = layOutGrid();

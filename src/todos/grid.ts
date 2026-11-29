@@ -81,6 +81,8 @@ interface GridState {
   placed: Map<string, { readonly sig: string; readonly plan: MarkerPlan }>;
   head: Head;
   observer?: ResizeObserver;
+  /** A measurement waiting for the next frame (`observe`). */
+  frame?: number;
   sizes: WeakMap<Element, string>;
   observed: Set<Element>;
 }
@@ -127,6 +129,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /** Lets go of a card's observer. */
   const stop = (state: GridState) => {
+    if (state.frame !== undefined) cancelAnimationFrame(state.frame);
+    state.frame = undefined;
     state.observer?.disconnect();
     state.observer = undefined;
     state.observed.clear();
@@ -448,7 +452,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         if (state.sizes.get(entry.target) !== size) moved = true;
         state.sizes.set(entry.target, size);
       }
-      if (moved) measure(session);
+      // In the next frame, never inside this delivery: the redraw a measurement asks for changes
+      // sizes this observer watches, which the browser reports as a loop it could not finish.
+      if (moved && state.frame === undefined) {
+        state.frame = requestAnimationFrame(() => {
+          state.frame = undefined;
+          measure(session);
+        });
+      }
     });
     for (const element of wanted) {
       if (state.observed.has(element)) continue;
