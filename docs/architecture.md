@@ -342,12 +342,13 @@ authored translations, browser requirements and the two-file layout unchanged.
   ships front-coded by dot segment and is rebuilt before the first lookup; the build decodes what
   it emits and fails unless the keys come back exactly. Only English and British English ship
   inside the editor; every other language's vector is its own file (see _Editor Languages_).
-- **Editor templates.** In files under `src/rendering/editor/` only, a run of ASCII whitespace
-  spanning a line break in an `html` template becomes one space, outside quoted attributes and
-  comments. The card's `html` templates keep their whitespace, which its list-view snapshots
-  depend on; the editor's are safe only while none renders text under a preserving
-  `white-space`.
-- **Stylesheets.** In every `css` template in `src/`, in both builds, such a run goes beside a
+- **Editor and to-do templates.** In files under `src/rendering/editor/` and `src/todos/` only, a
+  run of ASCII whitespace spanning a line break in an `html` template becomes one space, outside
+  quoted attributes and comments. The card's `html` templates keep their whitespace, which its
+  list-view snapshots depend on. The one place the collapse would change what is drawn, such a
+  run inside an element a stylesheet in `src/` draws under a preserving `white-space`, or a
+  `<textarea>` or `<pre>`, fails the build.
+- **Stylesheets.** In every `css` template in `src/`, in all three builds, such a run goes beside a
   brace or semicolon and becomes one space elsewhere; quoted strings and comments are kept. A
   run beside an interpolation keeps its space unless a brace or semicolon is on its other side,
   since the interpolation may be a value or a whole stylesheet. A stylesheet's whitespace is

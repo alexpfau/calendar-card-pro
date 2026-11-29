@@ -14,6 +14,8 @@ import {
   compactEditorStrings,
   EDITOR_TRANSLATION_GLOB,
   emitEditorLanguages,
+  preTextViolations,
+  sourceWhiteSpacePreRules,
 } from './scripts/compact-payloads.mjs';
 
 // Use the existing NODE_ENV variable for both purposes
@@ -173,31 +175,73 @@ export function stripComments(css) {
   return out.replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n');
 }
 
+/** The editor's sources, whose `html` templates the editor build collapses. */
+const EDITOR_TEMPLATES = /[\\/]src[\\/]rendering[\\/]editor[\\/].*\.ts$/;
+/** The to-do file's sources, whose `html` templates the to-do build collapses. */
+const TODO_TEMPLATES = /[\\/]src[\\/]todos[\\/].*\.ts$/;
+
 /**
- * Collapses the indentation inside the editor's `html` and `css` templates, the way
- * `stripCssComments` strips the stylesheets: a template's static text is a string literal, so no
- * minifier touches it, and the editor's templates are indented to their nesting depth. In
- * markup, each run of whitespace that spans a line break becomes one space, which a browser
- * renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace or a
- * semicolon (see `collapseTemplateWhitespace`).
+ * Collapses the indentation inside the `html` and `css` templates of the editor's or the to-do
+ * file's sources, the way `stripCssComments` strips the stylesheets: a template's static text is a
+ * string literal, so no minifier touches it, and these templates are indented to their nesting
+ * depth. In markup, each run of whitespace that spans a line break becomes one space, which a
+ * browser renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace
+ * or a semicolon (see `collapseTemplateWhitespace`).
  *
- * Editor only. The card's `html` templates are left as written, because there whitespace beside a
+ * Not the card's: its `html` templates are left as written, because there whitespace beside a
  * text node is part of the list view's snapshots (AGENTS.md); its `css` templates are collapsed by
- * `collapseCssWhitespace`. Safe only while no editor template renders text under `white-space:
- * pre`, `pre-wrap`, `pre-line` or `break-spaces`.
+ * `collapseCssWhitespace`.
+ *
+ * Under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces` a browser draws such a run as
+ * written, so the collapse would change what is drawn there. Each file is therefore checked first
+ * (`preTextViolations`), and the build fails on a line break in a template's static text inside an
+ * element a stylesheet in `src/` draws that way (`sourceWhiteSpacePreRules`), or a `<textarea>` or
+ * `<pre>`. The rules are read again at every build start; a watch rebuild re-checks every file of
+ * the scope when they changed.
+ *
+ * @param sources - The files to collapse
+ * @returns The plugin
  */
-const collapseEditorTemplateWhitespace = {
-  name: 'collapse-editor-template-whitespace',
-  transform(code, id) {
-    if (!/[\\/]src[\\/]rendering[\\/]editor[\\/].*\.ts$/.test(id)) return null;
-    const out = collapseTemplateWhitespace(code, id);
-    return out === null ? null : { code: out, map: null };
-  },
-};
+function collapseHtmlWhitespace(sources) {
+  let rules;
+  let key;
+  let changed = true;
+  return {
+    name: 'collapse-template-whitespace',
+    buildStart() {
+      rules = sourceWhiteSpacePreRules();
+      const next = JSON.stringify([[...rules.classes].sort(), [...rules.elements].sort()]);
+      changed = next !== key;
+      key = next;
+    },
+    shouldTransformCachedModule({ id }) {
+      return changed && sources.test(id) ? true : null;
+    },
+    transform(code, id) {
+      if (!sources.test(id)) return null;
+      const found = preTextViolations(code, id, rules);
+      if (found.length) {
+        throw new Error(
+          found
+            .map(
+              ({ line, column, inside }) =>
+                `${id}:${line}:${column}: a line break in a template's static text inside ` +
+                `${inside}, which is drawn under a white-space that keeps it. The build collapses ` +
+                'it to one space, which would change what is drawn: keep that text on one line, ' +
+                'or outside the element.',
+            )
+            .join('\n'),
+        );
+      }
+      const out = collapseTemplateWhitespace(code, id);
+      return out === null ? null : { code: out, map: null };
+    },
+  };
+}
 
 /**
  * Collapses the indentation inside every other `css` template in `src/`, the card's stylesheets
- * above all, which `collapseEditorTemplateWhitespace` does not reach. Their contents are string
+ * above all, which `collapseHtmlWhitespace` does not reach in this build. Their contents are string
  * literals too, so once `stripCssComments` has taken the comments out, the indentation of what is
  * left shipped as written: about 28 KB raw on the card, 2 KB gzip -9.
  *
@@ -210,17 +254,20 @@ const collapseEditorTemplateWhitespace = {
  *
  * Invisible to `stylesheet.test.ts`, which reads `cssText` from source; the collapse itself is
  * tested in `compact-payloads.test.ts`.
+ *
+ * @param htmlSources - The files this build's `collapseHtmlWhitespace` collapses whole, if any
+ * @returns The plugin
  */
-const collapseCssWhitespace = {
-  name: 'collapse-css-whitespace',
-  transform(code, id) {
-    if (!/[\\/]src[\\/].*\.ts$/.test(id) || /[\\/]src[\\/]rendering[\\/]editor[\\/]/.test(id)) {
-      return null;
-    }
-    const out = collapseTemplateWhitespace(code, id, { html: false });
-    return out === null ? null : { code: out, map: null };
-  },
-};
+function collapseCssWhitespace(htmlSources) {
+  return {
+    name: 'collapse-css-whitespace',
+    transform(code, id) {
+      if (!/[\\/]src[\\/].*\.ts$/.test(id) || htmlSources?.test(id)) return null;
+      const out = collapseTemplateWhitespace(code, id, { html: false });
+      return out === null ? null : { code: out, map: null };
+    },
+  };
+}
 
 /**
  * Fails when a source file holds one of `names` as a whole string literal, the form in which a
@@ -462,13 +509,15 @@ const refuseCardMemberReads = {
  * results that depend on which build ran first.
  *
  * @param options - Disable compaction only for the emitted equivalence test's control; `editor`
- *   adds the editor's own template whitespace collapse, terser options and member renaming. The
- *   card renames its own members in a production build only (`cardPrivateMembers`): a dev build
- *   keeps them readable, for debugging in Home Assistant and for the tools that read them there
+ *   adds the editor's own `html` template whitespace collapse, terser options and member renaming,
+ *   and `todos` the to-do file's `html` template whitespace collapse. The card renames its own
+ *   members in a production build only (`cardPrivateMembers`): a dev build keeps them readable,
+ *   for debugging in Home Assistant and for the tools that read them there
  * @returns The plugins, in order
  */
-export function createBuildPlugins({ compactPayloads = true, editor = false } = {}) {
+export function createBuildPlugins({ compactPayloads = true, editor = false, todos = false } = {}) {
   const renamed = editor ? editorPrivateMembers() : isProd ? cardMemberPattern() : undefined;
+  const htmlSources = editor ? EDITOR_TEMPLATES : todos ? TODO_TEMPLATES : undefined;
   return [
     ...(editor
       ? [keepRenamedMembers(renamed, editorPrivateMembers, 'element.ts')]
@@ -477,8 +526,8 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
         : [refuseCardMemberReads]),
     ...(compactPayloads ? [compactDayjsLocales(), compactEditorStrings()] : []),
     stripCssComments,
-    collapseCssWhitespace,
-    ...(editor ? [collapseEditorTemplateWhitespace] : []),
+    collapseCssWhitespace(htmlSources),
+    ...(htmlSources ? [collapseHtmlWhitespace(htmlSources)] : []),
     replace({
       preventAssignment: true,
       delimiters: ['', ''],
@@ -723,6 +772,6 @@ export default [
     input: 'src/todos/index.ts',
     output: output(todosFile),
     onwarn: failOnCycle,
-    plugins: [...createBuildPlugins(), todosGraph],
+    plugins: [...createBuildPlugins({ todos: true }), todosGraph],
   },
 ];

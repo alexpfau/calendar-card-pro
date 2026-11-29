@@ -709,7 +709,7 @@ guard. The emitted equivalence tests run through the real Rollup plugin chain un
 the DST projects. Incremental builds must regenerate every language vector when English keys
 change. See _Compact Payloads, Readable Sources_ in `docs/architecture.md`.
 
-Both builds also collapse the indentation in every `css` template in `src/`
+All three builds also collapse the indentation in every `css` template in `src/`
 (`rollup.config.mjs` › `collapseCssWhitespace`), the card's stylesheets above all. That
 constrains nothing: a stylesheet's own whitespace is never drawn, and quoted strings, such as
 a `content` value or `grid-template-areas`, are kept as written. The card's `html` templates
@@ -717,13 +717,23 @@ are not touched, because whitespace beside a text node there is part of its snap
 thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
 `cssText` in a built card reads as one line where the source has several.
 
-The editor build goes further, and two of its steps constrain source. It collapses the
-indentation in editor `html` templates too, so an editor template must never render text
-under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces`. And it renames the
-undecorated `private` and `protected` members of `element.ts` (`rollup.config.mjs` ›
-`editorPrivateMembers`), so never read one by its name as a string; the build refuses to start
-if one appears as a whole string literal in `src/`. The editor's component tests import source,
-so neither step is visible to them; compare a built bundle when changing either.
+The editor's and the to-do file's builds go further: each collapses the indentation in its own
+`html` templates too (`rollup.config.mjs` › `collapseHtmlWhitespace`, over
+`src/rendering/editor/` and `src/todos/`). That changes what is drawn only where a template's
+static text holds a line break inside an element drawn under `white-space: pre`, `pre-wrap`,
+`pre-line` or `break-spaces`, so the build refuses exactly that (`preTextViolations` in
+`scripts/compact-payloads.mjs`). It reads which classes every stylesheet in `src/` draws that
+way, adds `<textarea>` and `<pre>`, and fails on such a break inside one of them, in its
+descendants, or in a template of the same file interpolated into it. A template imported from
+another module is not followed, so keep the text an element under those classes draws in the
+file that draws the element. A rule that keeps whitespace on a selector naming no class or
+element, such as `:host`, fails the build too, since the gate cannot tell what it reaches.
+
+The editor build also renames the undecorated `private` and `protected` members of
+`element.ts` (`rollup.config.mjs` › `editorPrivateMembers`), so never read one by its name as a
+string; the build refuses to start if one appears as a whole string literal in `src/`. The
+editor's and the to-do file's tests import source, so neither step is visible to them; compare a
+built bundle when changing either.
 
 A production build renames the card's own members too (`rollup.config.mjs` ›
 `cardPrivateMembers`), by rule rather than by list, so a member is covered the day it lands:
