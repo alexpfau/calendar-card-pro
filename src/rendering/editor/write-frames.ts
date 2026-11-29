@@ -299,9 +299,9 @@ export function withValue(
 }
 
 /**
- * Keys for a list the editor did not change itself, such as one edited in YAML: each place keeps
- * the key it had, and a place the list did not have before takes a new one. What a change from
- * outside did to the entries cannot be known, so their places are all there is to go by.
+ * Keys for a list whose length moved where nothing moved its keys with it, a fallback no write or
+ * adopted configuration takes (`followEntryKeys` serves a change from outside): each place keeps
+ * the key it had, and a place the list did not have before takes a new one.
  *
  * @param keys - The keys as they were
  * @param length - How many the list holds now
@@ -345,4 +345,66 @@ export function carryEntryKeys(
     if (at < keys.length) queues.set(id, [...(queues.get(id) ?? []), keys[at]]);
   });
   return after.map((entry) => queues.get(entityIdOf(entry))?.shift() ?? mint());
+}
+
+/**
+ * Keys for an entry list a configuration from outside the editor changed, as YAML edited
+ * elsewhere or in another tab changes it. Each key follows its entry by calendar, wherever the
+ * list moved it, so a page or a form left open for an entry stays with that entry, and an entry
+ * of a calendar the list no longer holds takes its key with it. A calendar the list did not hold
+ * takes new keys.
+ *
+ * Inside one calendar the change says nothing of which entry went where, so each entry is matched
+ * by what it holds: one unchanged in its place among the calendar's entries keeps that place's key,
+ * then one unchanged elsewhere keeps the key of the entry it equals, and any other takes the
+ * calendar's next key left over, in order. A move or a removal inside a calendar therefore keeps
+ * every entry it left unchanged on its own key; only an entry both edited and moved can be taken
+ * for another of its calendar.
+ *
+ * @param before - The list as it was
+ * @param keys - A key per entry of `before`
+ * @param after - The list as it is now
+ * @param mint - Makes a new key
+ * @returns A key per entry of `after`, in order
+ */
+export function followEntryKeys(
+  before: ReadonlyArray<string | Types.EntityConfig>,
+  keys: ReadonlyArray<number>,
+  after: ReadonlyArray<string | Types.EntityConfig>,
+  mint: () => number,
+): number[] {
+  const byCalendar = (list: ReadonlyArray<string | Types.EntityConfig>, length: number) => {
+    const groups = new Map<string, number[]>();
+    list.slice(0, length).forEach((entry, at) => {
+      const id = entityIdOf(entry);
+      groups.set(id, [...(groups.get(id) ?? []), at]);
+    });
+    return groups;
+  };
+  // A block naming its calendar alone is the bare id written another way.
+  const held = (entry: string | Types.EntityConfig): unknown =>
+    typeof entry === 'string' ? { entity: entry } : entry;
+  const was = byCalendar(before, keys.length);
+  const found: Array<number | undefined> = [];
+  for (const [id, places] of byCalendar(after, after.length)) {
+    const old = was.get(id) ?? [];
+    const free = new Set(old.keys());
+    const take = (at: number, rank: number) => {
+      found[at] = keys[old[rank]];
+      free.delete(rank);
+    };
+    const same = (at: number, rank: number) => deepEqual(held(after[at]), held(before[old[rank]]));
+    places.forEach((at, rank) => {
+      if (free.has(rank) && same(at, rank)) take(at, rank);
+    });
+    for (const at of places) {
+      const rank = found[at] === undefined ? [...free].find((each) => same(at, each)) : undefined;
+      if (rank !== undefined) take(at, rank);
+    }
+    for (const at of places) {
+      const [rank] = free;
+      if (found[at] === undefined && rank !== undefined) take(at, rank);
+    }
+  }
+  return after.map((_, at) => found[at] ?? mint());
 }

@@ -1578,20 +1578,26 @@ export class CalendarCardProEditor extends LitElement {
     if (session !== undefined && !isEcho) this._quickSetup = undefined;
 
     // An echo of the editor's own write holds the entries its keys were moved with, or a Quick
-    // Setup preview, which rebuilds the list a calendar at a time. What a change from outside did
-    // to the entries cannot be known, so their places are all there is to go by.
+    // Setup preview, which rebuilds the list a calendar at a time. A change from outside says
+    // nothing of its moves, so each key follows its entry by calendar and by what it holds, and an
+    // entry the YAML no longer holds takes its key with it: a page or a form left open for it then
+    // writes to no other entry (`write-frames.ts` › `followEntryKeys`).
     const entities = Array.isArray(config.entities) ? config.entities : [];
     if (isEcho) this._carryEntryKeys(entities);
     else {
-      this._entryKeys = WriteFrames.keysByPosition(
+      this._entryKeys = WriteFrames.followEntryKeys(
+        this._config?.entities ?? [],
         this._entryKeys,
-        entities.length,
+        entities,
         this._mintEntryKey,
       );
-      // What the entries became cannot be known, so what was added to one is not carried over.
-      if ([...this._added].some((key) => key.startsWith('entry:'))) {
-        this._added = new Set([...this._added].filter((key) => !key.startsWith('entry:')));
-      }
+      // What was opened on an entry stays open while the entry stays; an entry gone forgets it.
+      const kept = new Set(this._entryKeys.map(String));
+      const added = [...this._added].filter((key) => {
+        const [kind, owner] = key.split(':');
+        return kind !== 'entry' || kept.has(owner);
+      });
+      if (added.length !== this._added.size) this._added = new Set(added);
     }
 
     // A to-do list names itself, as a calendar entry need not: each list keeps its key wherever
@@ -1627,7 +1633,7 @@ export class CalendarCardProEditor extends LitElement {
       this._split = this._splitDone = undefined;
       this._newEntries = new Set();
       this._colorDrafts = new Map();
-      // Keyed by entry key, which a list from outside hands out by place again.
+      // Chosen or typed against values the YAML may have changed since, as the drafts beside them.
       this._wordModes = new Map();
       this._wordDrafts = new Map();
       this._entryNotice = undefined;

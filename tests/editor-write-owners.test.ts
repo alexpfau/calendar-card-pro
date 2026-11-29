@@ -10,6 +10,9 @@
  * a button's panel are drawn by that key, and a change writes only what moved in the form that sent
  * it, over the owner as it stands when the change arrives (`write-frames.ts`). The calendar list's
  * Remove takes its row, and the strip it was pressed on, with it, so Remove puts focus back itself.
+ * A configuration from outside the editor used to hand the keys out by place again, so a page left
+ * open across it could show, and a late edit from it write to, another calendar; each key now
+ * follows its entry, and an entry gone takes its key and its page with it.
  *
  * Each test fails with a defect it exists for planted, against an unmutated control: the pages and
  * panels drawn by place, an owner resolved by the index it had when drawn (for a change sent before
@@ -17,8 +20,8 @@
  * never reset by a render, an action compared as the same object rather than an equal one, a
  * changed action merged into the one it replaces, a change written alone through `writeEntity`,
  * a moved calendar taking a new key, a key leaking into the configuration, focus left nowhere
- * after Remove, or moved where it was not. They read what reached Home Assistant whole, keys and
- * all.
+ * after Remove, or moved where it was not, and keys handed out by place, or by calendar alone, on
+ * a change from outside. They read what reached Home Assistant whole, keys and all.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,6 +29,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type EditorElement,
   type FormElement,
+  type MountedEditor,
   button,
   changeField,
   editLayout,
@@ -832,16 +836,203 @@ describe("the entries' keys", () => {
     await click('[data-quick-setup-cancel]');
     expect(keysOf(editor, 'entry')).toEqual([anna, ben, annaAllDay]);
   });
+});
 
-  it('keep each place for a list changed outside the editor, which says nothing of its moves', async () => {
-    const { editor } = await mount({ entities: [ANNA, BEN] });
+describe('a configuration from outside the editor', () => {
+  /** The page open, by its `data-page`. */
+  const openPage = (editor: EditorElement) =>
+    editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
+
+  /**
+   * Hands the editor a configuration it did not send, as YAML edited elsewhere or another tab
+   * does, and waits for it to draw it.
+   */
+  const fromOutside = async (editor: MountedEditor, entities: unknown[]) => {
+    editor.setConfig({ config_version: VERSION, entities } as unknown as Types.Config);
+    await editor.updateComplete;
+  };
+
+  /** Sends a change from a form held since before a render, as a slow `ha-form` does. */
+  const late = async (editor: EditorElement, form: FormElement, name: string) => {
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { ...form.data, name } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+  };
+
+  it('keeps each entry’s key, page and late edits with that entry when it reorders the list', async () => {
+    const A = { entity: ANNA, label: 'A' };
+    const B = { entity: BEN, label: 'B' };
+    const { editor, reports } = await mount({ entities: [A, B] });
     const [anna, ben] = keysOf(editor, 'entry');
+    await openPageOf(editor, 'calendar:blocklist', entry({ key: ben }));
+    const benForm = formOf(editor, 'calendar:blocklist', entry({ key: ben }))!;
 
-    editor.setConfig({ config_version: VERSION, entities: [BEN, ANNA, LEO] });
+    await fromOutside(editor, [B, A, LEO]);
+
     const after = keysOf(editor, 'entry');
-
-    expect(after.slice(0, 2)).toEqual([anna, ben]);
+    expect(after.slice(0, 2)).toEqual([ben, anna]);
     expect([anna, ben]).not.toContain(after[2]);
+    expect(openPage(editor)).toBe(`entry:${ben}`);
+    expect(valueOf(editor, 'calendar:label', entry({ key: ben }))).toBe('B');
+
+    emitChange(benForm, { 'calendar:blocklist': 'Dentist' });
+    await editor.updateComplete;
+    expect(reports[reports.length - 1]).toEqual({
+      config_version: VERSION,
+      entities: [{ ...B, blocklist: 'Dentist' }, A, LEO],
+    });
+  });
+
+  it('retires the key of an entry it removes: the page closes, and a late edit writes nothing', async () => {
+    const { editor, reports } = await mount({
+      entities: [
+        { entity: ANNA, label: 'A' },
+        { entity: BEN, label: 'B' },
+      ],
+    });
+    const [anna, ben] = keysOf(editor, 'entry');
+    await openPageOf(editor, 'calendar:name', entry({ key: ben }));
+    const benForm = formOf(editor, 'calendar:name', entry({ key: ben }))!;
+    expect(benForm.localName).toBe('ha-form');
+
+    // A new calendar where Ben's entry was takes a key of its own, not Ben's.
+    await fromOutside(editor, [{ entity: ANNA, label: 'A' }, LEO]);
+
+    const after = keysOf(editor, 'entry');
+    expect(after[0]).toBe(anna);
+    expect([anna, ben]).not.toContain(after[1]);
+    expect(openPage(editor)).toBe('overview');
+
+    await late(editor, benForm, 'Ben');
+    expect(reports).toEqual([]);
+  });
+
+  it('keeps an entry it edited on its key, its page open on the new value', async () => {
+    const { editor } = await mount({ entities: [ANNA, { entity: BEN, label: 'B' }] });
+    const [anna, ben] = keysOf(editor, 'entry');
+    await openPageOf(editor, 'calendar:label', entry({ key: ben }));
+
+    await fromOutside(editor, [ANNA, { entity: BEN, label: 'B2' }]);
+
+    expect(keysOf(editor, 'entry')).toEqual([anna, ben]);
+    expect(openPage(editor)).toBe(`entry:${ben}`);
+    expect(valueOf(editor, 'calendar:label', entry({ key: ben }))).toBe('B2');
+  });
+
+  it('follows the entries of one calendar by what they hold, where it moves or removes one', async () => {
+    const first = { entity: ANNA, label: '1' };
+    const second = { entity: ANNA, label: '2' };
+    const third = { entity: ANNA, label: '3' };
+    const { editor, reports } = await mount({ entities: [first, second, third] });
+    const [one, two, three] = keysOf(editor, 'entry');
+    await openPageOf(editor, 'calendar:blocklist', entry({ key: three }));
+    const thirdForm = formOf(editor, 'calendar:blocklist', entry({ key: three }))!;
+
+    await fromOutside(editor, [third, first]);
+
+    expect(keysOf(editor, 'entry')).toEqual([three, one]);
+    expect(keysOf(editor, 'entry')).not.toContain(two);
+    expect(openPage(editor)).toBe(`entry:${three}`);
+    emitChange(thirdForm, { 'calendar:blocklist': 'Dentist' });
+    await editor.updateComplete;
+    expect(reports[reports.length - 1]).toEqual({
+      config_version: VERSION,
+      entities: [{ ...third, blocklist: 'Dentist' }, first],
+    });
+  });
+
+  it('keeps a setting opened on an entry it keeps open', async () => {
+    const { editor } = await mount({ entities: [ANNA, BEN] });
+    const [, ben] = keysOf(editor, 'entry');
+    const open = () =>
+      editor.shadowRoot!.querySelector('[data-setting="calendar:show_description"] ha-form');
+    await openPageOf(editor, 'calendar:show_description', entry({ key: ben }));
+    expect(open()).not.toBeNull();
+
+    await fromOutside(editor, [BEN, ANNA]);
+
+    expect(openPage(editor)).toBe(`entry:${ben}`);
+    expect(open()).not.toBeNull();
+  });
+});
+
+describe('write-frames.ts › followEntryKeys', () => {
+  let next = 100;
+  const mint = () => next++;
+
+  it.each([
+    {
+      when: 'calendars reorder',
+      before: [ANNA, BEN, LEO],
+      after: [LEO, ANNA, BEN],
+      keys: [2, 0, 1],
+    },
+    {
+      when: 'a calendar leaves and another arrives',
+      before: [ANNA, BEN],
+      after: [BEN, LEO],
+      keys: [1, 100],
+    },
+    {
+      // A block naming its calendar alone is the bare id written another way.
+      when: 'a bare entry is written as a block and moves past an edited one',
+      before: [ANNA, { entity: ANNA, label: '2' }],
+      after: [{ entity: ANNA, label: '3' }, { entity: ANNA, label: '2' }, { entity: ANNA }],
+      keys: [100, 1, 0],
+    },
+    {
+      when: 'an entry of one calendar is edited where it stands',
+      before: [
+        { entity: ANNA, label: '1' },
+        { entity: ANNA, label: '2' },
+      ],
+      after: [
+        { entity: ANNA, label: '1' },
+        { entity: ANNA, label: '2b' },
+      ],
+      keys: [0, 1],
+    },
+    {
+      when: 'two entries of one calendar swap',
+      before: [
+        { entity: ANNA, label: '1' },
+        { entity: ANNA, label: '2' },
+      ],
+      after: [
+        { entity: ANNA, label: '2' },
+        { entity: ANNA, label: '1' },
+      ],
+      keys: [1, 0],
+    },
+    {
+      when: 'the middle entry of one calendar leaves',
+      before: [
+        { entity: ANNA, label: '1' },
+        { entity: ANNA, label: '2' },
+        { entity: ANNA, label: '3' },
+      ],
+      after: [
+        { entity: ANNA, label: '1' },
+        { entity: ANNA, label: '3' },
+      ],
+      keys: [0, 2],
+    },
+    {
+      // Equal in place wins over equal elsewhere, so the edited first entry is not taken for the
+      // second.
+      when: 'an entry is edited to equal the next one',
+      before: [{ entity: ANNA, label: '1' }, ANNA],
+      after: [ANNA, ANNA],
+      keys: [0, 1],
+    },
+  ])('follows each entry when $when', ({ before, after, keys }) => {
+    next = 100;
+    expect(WriteFrames.followEntryKeys(before, [0, 1, 2], after, mint)).toEqual(keys);
   });
 });
 
