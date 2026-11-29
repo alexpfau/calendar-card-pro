@@ -910,6 +910,33 @@ describe('the sidebar’s slots and geometry', () => {
     expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'b', 'a']);
   });
 
+  it('keeps a header’s overdue badge and tag whole beside a long name, here and on the board', async () => {
+    // Chores has an overdue to-do; Shopping only takes new ones, so it reads "Add only".
+    const lists = {
+      ...LISTS,
+      [SHOPPING]: { state: '5', attributes: { supported_features: 1, friendly_name: 'Shopping' } },
+    };
+    const card = await mount(CARD, home({ lists }));
+    await measure(card);
+    const whole = (element: Element) => {
+      const rules = styleRules().filter((rule) => element.matches(rule.selector));
+      return {
+        flex: rules.some((rule) => /(^|[;\s])flex:\s*none\b/.test(rule.body)),
+        nowrap: rules.some((rule) => /white-space:\s*nowrap\b/.test(rule.body)),
+      };
+    };
+    const parts = (head: string) => $$(card, `${head} .todo-badge, ${head} .todo-tag`);
+    for (const head of ['.todo-sb-head', '.todo-card-head']) {
+      if (head === '.todo-card-head')
+        await press(card, '.view-switcher-segment[data-view="todos"]');
+      const found = parts(head);
+      expect(found.map((part) => part.className).sort(), head).toEqual(['todo-badge', 'todo-tag']);
+      for (const part of found) {
+        expect(whole(part), `${head} ${part.className}`).toEqual({ flex: true, nowrap: true });
+      }
+    }
+  });
+
   it('measures its row probes inside a block’s padding, as its rows sit', async () => {
     const card = await mount(CARD, home());
     await measure(card);
