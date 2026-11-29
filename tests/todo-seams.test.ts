@@ -26,6 +26,13 @@ import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
 import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
 
+// The card's own load of todos.js never settles here, so a runtime a test hands a card is never
+// replaced by a load that lands, or fails, after it; on a slow machine it otherwise could.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/utils/todos-loader')>()),
+  loadTodos: () => new Promise(() => {}),
+}));
+
 const ANNA = 'calendar.anna';
 const CHORES = 'todo.chores';
 const LAYOUTS = ['list', 'column', 'grid', 'month'] as const;

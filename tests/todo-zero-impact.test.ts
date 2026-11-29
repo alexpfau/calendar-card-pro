@@ -524,6 +524,16 @@ function seededStorage(): Record<string, string> {
   return { calendar_card_pro_view_choice: JSON.stringify({ version: 1, choices }) };
 }
 
+/**
+ * Waits for every load of `todos.js` asked for so far, and what the card does once it lands, so a
+ * card with lists mounted unrecorded is done with it before anything is recorded again; a slow
+ * machine would otherwise land it inside the next record.
+ */
+async function settleLoads(card: CardUnderTest | null): Promise<void> {
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await play(card, 0);
+}
+
 /** A record: the document while the card was drawn, and what it did from mounting to removal. */
 interface CaseRecord {
   readonly dom: string;
@@ -560,6 +570,7 @@ async function record(
       sibling.hass = fakeHass(recorder);
       document.body.appendChild(sibling);
       await play(sibling);
+      await settleLoads(sibling);
       sibling.remove();
       await play(null, 10_000);
       document.body.replaceChildren();
@@ -575,6 +586,7 @@ async function record(
       deliverWidth(card, entry.width);
       vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
       await play(card);
+      await settleLoads(card);
       recorder.resume();
       card.setConfig(full(variant(entry.config)));
       await play(card);

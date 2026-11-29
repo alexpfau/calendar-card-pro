@@ -9497,15 +9497,16 @@ class CalendarCardPro extends LitElement {
           (runtime) => {
             this._todos = runtime;
             setTodoLeaves(runtime.leaves);
-            // The configuration may have lost its lists while the file loaded.
-            if (this._todoSetup.kind === 'none') return;
+            // The configuration may have lost its lists while the file loaded. A card removed
+            // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
+            if (this._todoSetup.kind === 'none' || !this.isConnected) return;
             if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
             this.requestUpdate();
           },
           (error) => {
             this._todos = null;
             Logger.error('todos.js could not be loaded:', error);
-            this.requestUpdate();
+            if (this.isConnected) this.requestUpdate();
           },
         );
       }

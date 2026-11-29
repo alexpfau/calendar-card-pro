@@ -267,6 +267,40 @@ describe('the card asking for todos.js', () => {
     );
   });
 
+  it('draws nothing for a load that lands while the card is detached, and draws once back', async () => {
+    TODO_SURFACES.add('calendar');
+    await import('../src/calendar-card-pro');
+    const load = vi.mocked(Loader.loadTodos);
+    let land: (runtime: never) => void = () => {};
+    load.mockImplementation(() => new Promise((resolve) => (land = resolve)));
+    const runtime = { leaves: undefined, attachStyles: vi.fn(), strings: () => ({}) };
+    const card = document.createElement('calendar-card-pro-dev') as Card & {
+      updateComplete: Promise<unknown>;
+      isUpdatePending: boolean;
+    };
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+    });
+    document.body.appendChild(card);
+    await card.updateComplete;
+    card.remove();
+    land(runtime as never);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(runtime.attachStyles).not.toHaveBeenCalled();
+    expect(card.isUpdatePending).toBe(false);
+    document.body.appendChild(card);
+    expect(runtime.attachStyles).toHaveBeenCalledWith(card.shadowRoot);
+    expect(card.isUpdatePending).toBe(true);
+    card.remove();
+    load.mockReset();
+    load.mockImplementation(
+      (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
+    );
+  });
+
   it('asks nothing while no to-do surface is on, as in a release before they all are', async () => {
     expect(await configure({ todo_lists: ['todo.chores'] })).toEqual([]);
   });
