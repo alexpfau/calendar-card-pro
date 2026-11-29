@@ -28,8 +28,8 @@
 import { relative, sep } from 'node:path';
 
 /**
- * What a test file costs one worker, in seconds on CI's runner, for every file that takes 10 s or
- * more there; a file in several projects costs this in each. Measured as the `lint-build` summary
+ * What a test file costs one worker, in seconds on CI's runner, for every file that takes about
+ * 10 s or more there; a file in several projects costs this in each. Measured as the `lint-build` summary
  * measures it, from a file's start to its end, its import and setup included: the lower of two
  * runs of one commit (46151803543, attempts 1 and 2, Nov 28), since in each one of the four
  * runners ran every file 35 to 40% slower than the other three, a different one each time. The
@@ -37,7 +37,12 @@ import { relative, sep } from 'node:path';
  * (46155827293 and 46156430514, Nov 28), and `todo-zero-impact` likewise once the calendar's days
  * took to-dos (46270613045 and 46272678948, Nov 29: 143 s on a slow runner, 110 s on another).
  * `todo-projection-goldens`, `todo-grid` and `editor-pick-todos` once Grid took to-dos, from the
- * lower of attempts 1 and 4 of 46290138478 (Nov 29).
+ * lower of attempts 1 and 4 of 46290138478 (Nov 29). `editor-hass-feeds`, `todo-view`,
+ * `editor-quick-setup`, `editor-search-full`, `editor-pages`, `editor-misplaced-notice`,
+ * `editor-grid-badge-scope`, `todo-sidebar`, `compact-payloads` and `view-days-to-show-host` from
+ * the lower of the two `feature/v7.0` runs 46303723923 and 46277528835 (Nov 29). The last two read
+ * 9.4 and 7.7 s there, under 10 s, and are weighed all the same, which is nearer what they cost
+ * than `DEFAULT_WEIGHT`.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -82,6 +87,7 @@ export const WEIGHTS = {
   'tests/font-size-nesting.test.ts': 16,
   'tests/layout-switch.dst.test.ts': 15,
   'tests/todo-projection.test.ts': 15,
+  'tests/editor-hass-feeds.test.ts': 14,
   'tests/editor-search-aliases.test.ts': 14,
   'tests/editor-shown-set.test.ts': 14,
   'tests/month-cache-key.test.ts': 14,
@@ -89,19 +95,28 @@ export const WEIGHTS = {
   'tests/editor-audit.test.ts': 13,
   'tests/grid-draw-add.test.ts': 13,
   'tests/month-narrow.test.ts': 13,
+  'tests/todo-view.test.ts': 13,
   'tests/editor-month-day-list.test.ts': 12,
   'tests/editor-panel-search.test.ts': 12,
+  'tests/editor-quick-setup.test.ts': 12,
+  'tests/editor-search-full.test.ts': 12,
   'tests/editor-visibility.test.ts': 12,
   'tests/editor-write-owners.test.ts': 12,
   'tests/editor-keeps-authored-defaults.test.ts': 11,
+  'tests/editor-misplaced-notice.test.ts': 11,
+  'tests/editor-pages.test.ts': 11,
   'tests/event-details.test.ts': 11,
   'tests/todo-grid.test.ts': 11,
   'tests/editor-gates.test.ts': 10,
+  'tests/editor-grid-badge-scope.test.ts': 10,
   'tests/editor-pick-todos.test.ts': 10,
   'tests/todo-zero-impact-search.test.ts': 10,
   'tests/editor-search-jump.test.ts': 10,
   'tests/editor-split-review.test.ts': 10,
   'tests/split-membership.dst.test.ts': 10,
+  'tests/todo-sidebar.test.ts': 10,
+  'tests/compact-payloads.test.ts': 9,
+  'tests/view-days-to-show-host.test.ts': 8,
 };
 
 /** What any other file costs, in seconds: about the mean of the rest on that run. */
