@@ -146,6 +146,8 @@ function difference(base: ReadonlyArray<string>, rows: ReadonlyArray<string>): s
 }
 
 describe('the editor’s search, for a card without a to-do list', () => {
+  // Every workspace's search in every variant: about 4 s locally and 10 s on CI's runner, past
+  // the 5 s default.
   it('finds the same rows in every workspace', async () => {
     const rowsOf = (workspace: EditorWorkspace, variant: (typeof VARIANTS)[number][1]) => {
       const raw = variant(structuredClone(EDITOR_CONFIG));
@@ -179,5 +181,5 @@ describe('the editor’s search, for a card without a to-do list', () => {
         '',
       ].join('\n'),
     ).toMatchFileSnapshot('./__snapshots__/todo-zero-impact/editor-search.txt');
-  });
+  }, 60_000);
 });
