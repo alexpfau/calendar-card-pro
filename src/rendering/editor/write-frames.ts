@@ -349,8 +349,9 @@ export function carryEntryKeys(
 
 /**
  * The calendar an entry names, to group entries by: its id, or `''` for an entry naming none, as
- * one whose `entity` is not a string does. Such entries share one group, and are told apart by
- * what they hold, never by the identity of an object a copy of the configuration replaces.
+ * one whose `entity` is not a string does. Such entries share one group, whose keys are carried in
+ * order as any calendar's are, never by the identity of an object a copy of the configuration
+ * replaces.
  *
  * @param entry - The entry as stored
  * @returns The id, or `''`
@@ -362,18 +363,14 @@ function calendarOf(entry: string | Types.EntityConfig): string {
 
 /**
  * Keys for an entry list a configuration from outside the editor changed, as YAML edited
- * elsewhere or in another tab changes it. Each key follows its entry by calendar, wherever the
- * list moved it, so a page or a form left open for an entry stays with that entry, and an entry
- * of a calendar the list no longer holds takes its key with it. A calendar the list did not hold
- * takes new keys.
- *
- * A calendar with one entry before and one after keeps its key whatever the change did to the
- * entry: that is an edit of it. Inside a calendar with more, the change says nothing of which entry
- * went where, so an entry is known only by what it holds: one unchanged in its place among the
- * calendar's entries keeps that place's key, then one unchanged elsewhere keeps the key of the
- * entry it equals. An entry the change edited cannot be told from one it replaced, so it takes a
- * new key and the one it may have had retires, closing its page: a late edit from that page then
- * writes nothing, rather than onto another entry of the calendar.
+ * elsewhere or in another tab changes it. The change says nothing of which entry went where, so
+ * an entry keeps its key only where it can be told apart: unchanged, and the only entry holding
+ * what it holds both before and after, wherever the list moved it. Every other entry takes a new
+ * key, and a key no entry kept retires, closing its page: a late edit from that page then writes
+ * nothing. Closing a page is always safe; writing onto an entry the page was not opened for is
+ * not, so nothing is guessed from a place or a likeness: an entry edited, one replaced, a calendar
+ * re-pointed, and entries alike all take new keys. A list left exactly as it was keeps every key,
+ * entries alike included, since nothing in it moved.
  *
  * @param before - The list as it was
  * @param keys - A key per entry of `before`
@@ -387,35 +384,17 @@ export function followEntryKeys(
   after: ReadonlyArray<string | Types.EntityConfig>,
   mint: () => number,
 ): number[] {
-  const byCalendar = (list: ReadonlyArray<string | Types.EntityConfig>, length: number) => {
-    const groups = new Map<string, number[]>();
-    list.slice(0, length).forEach((entry, at) => {
-      const id = calendarOf(entry);
-      groups.set(id, [...(groups.get(id) ?? []), at]);
-    });
-    return groups;
-  };
   // A block naming its calendar alone is the bare id written another way.
-  const held = (entry: string | Types.EntityConfig): unknown =>
-    typeof entry === 'string' ? { entity: entry } : entry;
-  const was = byCalendar(before, keys.length);
-  const found: Array<number | undefined> = [];
-  for (const [id, places] of byCalendar(after, after.length)) {
-    const old = was.get(id) ?? [];
-    const free = new Set(old.keys());
-    const take = (at: number, rank: number) => {
-      found[at] = keys[old[rank]];
-      free.delete(rank);
-    };
-    const same = (at: number, rank: number) => deepEqual(held(after[at]), held(before[old[rank]]));
-    places.forEach((at, rank) => {
-      if (free.has(rank) && same(at, rank)) take(at, rank);
-    });
-    for (const at of places) {
-      const rank = found[at] === undefined ? [...free].find((each) => same(at, each)) : undefined;
-      if (rank !== undefined) take(at, rank);
-    }
-    if (old.length === 1 && places.length === 1 && free.has(0)) take(places[0], 0);
+  const held = (entry: unknown): unknown => (typeof entry === 'string' ? { entity: entry } : entry);
+  const alike = (a: unknown, b: unknown): boolean => deepEqual(held(a), held(b));
+  const known = before.slice(0, keys.length);
+  if (known.length === after.length && known.every((entry, at) => alike(entry, after[at]))) {
+    return [...keys.slice(0, after.length)];
   }
-  return after.map((_, at) => found[at] ?? mint());
+  const count = (list: ReadonlyArray<unknown>, entry: unknown): number =>
+    list.filter((each) => alike(each, entry)).length;
+  return after.map((entry) => {
+    const at = known.findIndex((each) => alike(each, entry));
+    return at >= 0 && count(known, entry) === 1 && count(after, entry) === 1 ? keys[at] : mint();
+  });
 }

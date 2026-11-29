@@ -2302,11 +2302,14 @@ can arrive before it returns. Quick Setup still rebuilds the list a calendar at 
 the keys through `write-frames.ts` › `carryEntryKeys`, which relies on the same rule: each
 calendar's entries keep their order, so the n-th entry of a calendar keeps the n-th key it had.
 A configuration from outside the editor, such as YAML edited elsewhere or in another tab, keeps
-to no such rule, so its keys follow each entry by calendar and then by what it holds
-(`followEntryKeys`): an entry left unchanged keeps its key wherever it moved, and a calendar's only
-entry keeps its key through an edit. An edited entry of a calendar with several cannot be told
-from one replaced, so it takes a new key, as an entry gone does: its page closes and a late edit
-from it writes nothing.
+to no such rule and says nothing of which entry went where. So `followEntryKeys` keeps an entry's
+key only where the entry can be told apart: unchanged, and the only entry holding what it holds
+both before and after. Every other entry takes a new key, and a key no entry kept retires: its page
+closes and a late edit from it writes nothing. Closing a page is always safe; writing onto an entry
+the page was not opened for is not, so an edited, replaced or re-pointed entry, and entries alike,
+are never matched by place or likeness. An echo of a write the editor has moved past, overtaken by
+a later write or by a change from outside, is passed over rather than read as a change from
+outside (`element.ts` › `_isOvertakenEcho`).
 
 **A calendar's page belongs to no layout.** Its options are stored once and apply wherever a
 layout reads them, so its fields are built for every layout the card can show, plus the one a
