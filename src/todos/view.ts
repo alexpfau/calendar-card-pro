@@ -27,6 +27,7 @@ import {
 import type { TodoSurfaceHandle } from './kit';
 import {
   type Destination,
+  type KeptRow,
   type ListModel,
   type Model,
   type RowModel,
@@ -124,7 +125,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   // The first time on a device, and in the editor's preview, All (spec §7.8, R2-4).
   let destination: Destination =
     !host.inert() && known(stored.destination) ? stored.destination : 'all';
-  let railOpen = host.inert() ? true : (stored.railOpen ?? true);
   let bodyHeight: number | null = null;
   let observer: ResizeObserver | undefined;
   let observed: Element | undefined;
@@ -140,7 +140,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   let focusTitle = false;
   let restoreScroll = true;
   let changes = 0;
-  const kept = new Map<string, 'open' | 'done'>();
+  const kept = new Map<string, KeptRow>();
   const unfolded = new Set<string>();
   const pages = new Map<string, number>();
   const drafts = new Map<string, string>();
@@ -224,12 +224,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     focusTitle = true;
   }
 
+  /** `◧` in this body: the card's left column, the calendar's sidebar with it (spec §7.2). */
   const toggleRail = () => {
     if (host.inert()) return;
-    railOpen = !railOpen;
     releaseSettled(session.model());
-    host.store({ railOpen });
-    host.requestUpdate();
+    host.toggleLeft();
   };
 
   const destinationName = (model: Model, at: Destination): string => {
@@ -292,7 +291,13 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             session.inDirection(`${row.item.summary}: ${checkoffText(settledIntent, strings())}`),
           ),
       }) ?? 'ignored';
-    if (result === 'held') kept.set(row.key, side);
+    // Kept by what it was when first pressed, so a later press on it moves nothing either.
+    if (result === 'held' && !kept.has(row.key)) {
+      kept.set(
+        row.key,
+        side === 'open' ? { side, due: row.due } : { side, completedAt: row.item.completedAt },
+      );
+    }
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
     touch();
     host.requestUpdate();
@@ -1247,7 +1252,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   return {
     destination: () => destination,
     railFits,
-    railOpen: () => railOpen,
+    railOpen: () => host.leftOpen(),
     toggleRail,
     add: addHere,
     handoff: (next) => {
@@ -1255,7 +1260,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     },
     canAdd: () => session.model().lists.some((list) => list.can.add),
 
-    render(): TemplateResult {
+    render(heading?: TemplateResult): TemplateResult {
       const s = strings();
       const model = session.model();
       // A list gone from the card, or a Today or Scheduled it no longer offers, draws All; what
@@ -1267,7 +1272,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       ) {
         destination = 'all';
       }
-      const two = railFits() && railOpen;
+      const two = railFits() && host.leftOpen();
       const list = model.lists.find((each) => `list:${each.id}` === destination);
       const name = destinationName(model, destination);
       const count = paneCount(model, destination);
@@ -1295,10 +1300,12 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
         ?inert=${host.inert()}
         @pointerdown=${(ev: Event) => {
-          ev.stopPropagation();
+          if (!onHeading(ev)) ev.stopPropagation();
           touch();
         }}
-        @click=${(ev: Event) => ev.stopPropagation()}
+        @click=${(ev: Event) => {
+          if (!onHeading(ev)) ev.stopPropagation();
+        }}
         @keydown=${touch}
         @input=${touch}
         @focusin=${(ev: FocusEvent) => {
@@ -1334,6 +1341,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             : nothing
         }
         <section class="todo-pane" aria-labelledby="todo-pane-title">
+          ${heading ?? nothing}
           <div class="todo-pane-title">
             <h2 class="todo-pane-heading" id="todo-pane-title" tabindex=${two ? '-1' : nothing}>
               ${
@@ -1480,4 +1488,15 @@ function findRow(model: Model, key: string): RowModel | undefined {
     if (row) return row;
   }
   return undefined;
+}
+
+/**
+ * Whether a press is on the card's heading row, the title drawn over the pane, which runs the
+ * card's own tap and hold as it does over the calendar; the view keeps every other press.
+ *
+ * @param ev - The press
+ * @returns Whether it is
+ */
+function onHeading(ev: Event): boolean {
+  return !!(ev.target as Element | null)?.closest?.('.toolbar-heading');
 }

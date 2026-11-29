@@ -379,7 +379,7 @@ describe('Card & Header on a card with lists', () => {
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
     ].map((each) => each.textContent?.trim());
     expect(hint).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar, or the list rail in the To-dos view, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     // Calendar Filter's forms say it hides lists too.
     expect(
@@ -431,7 +431,7 @@ describe('Card & Header on a card with lists', () => {
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
     ].map((each) => each.textContent?.trim());
     expect(hint).toContain(
-      'Sidebar Button shows or hides the to-do sidebar, or the list rail in the To-dos view, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
   });
 

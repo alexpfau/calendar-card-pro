@@ -237,7 +237,10 @@ describe('the add form shared with a to-do', () => {
       ['Event', 'true'],
       ['To-do', 'false'],
     ]);
-    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Pack the swim bag');
+    type(
+      root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!,
+      'Pack the swim bag',
+    );
     await settle([popover, card]);
 
     const dialog = root.querySelector('dialog');
@@ -253,8 +256,8 @@ describe('the add form shared with a to-do', () => {
       ['To-do', 'true'],
     ]);
     // The to-do half, on the first list that keeps dates, due on the event's day.
-    expect(root.querySelector('.todo-ring')).not.toBeNull();
-    expect(root.querySelector<HTMLInputElement>('input.cell.title')!.value).toBe(
+    expect(root.querySelector('.todo-pop-head > .bar')).not.toBeNull();
+    expect(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!.value).toBe(
       'Pack the swim bag',
     );
     expect(text(root.querySelector('.cell.calendar'))).toContain('Chores');
@@ -269,7 +272,7 @@ describe('the add form shared with a to-do', () => {
     modeButton(root, 'Event').click();
     await settle([popover, card]);
     expect(root.querySelector('dialog')).toBe(dialog);
-    expect(root.querySelector<HTMLInputElement>('input.cell.title')!.value).toBe(
+    expect(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!.value).toBe(
       'Pack the swim bag',
     );
     footButton(root, 'Add').click();
@@ -296,7 +299,7 @@ describe('the add form shared with a to-do', () => {
     let root = popover.shadowRoot!;
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Bins out');
+    type(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!, 'Bins out');
     await settle([popover, card]);
     footButton(root, 'Add').click();
     await settle([popover, card]);
@@ -335,7 +338,10 @@ describe('the add form shared with a to-do', () => {
       ['Event', 'false'],
       ['To-do', 'true'],
     ]);
-    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Dust the shelves');
+    type(
+      root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!,
+      'Dust the shelves',
+    );
     await settle([popover, card]);
     footButton(root, 'Add').click();
     await settle([popover, card]);
@@ -582,7 +588,7 @@ describe('a write that finishes after its showing', () => {
     await press(card, '.add-event-button');
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Swimming');
+    type(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!, 'Swimming');
     await settle([popover, card]);
     footButton(root, 'Add').click();
     await settle([popover, card]);
@@ -603,7 +609,7 @@ describe('a write that finishes after its showing', () => {
     const root = popover.shadowRoot!;
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Bins out');
+    type(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!, 'Bins out');
     await settle([popover, card]);
     footButton(root, 'Add').click();
     await settle([popover, card]);

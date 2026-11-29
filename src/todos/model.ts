@@ -189,14 +189,39 @@ function dueRank(row: RowModel): readonly [number, number, number] {
  * @returns Their order
  */
 export function byDue(a: RowModel, b: RowModel): number {
+  return compareDue(a, a.due, b, b.due);
+}
+
+/**
+ * {@link byDue}, reading each row's due flags from those given.
+ *
+ * @param a - A row
+ * @param aDue - Its due flags
+ * @param b - Another
+ * @param bDue - Its due flags
+ * @returns Their order
+ */
+function compareDue(a: RowModel, aDue: DueState, b: RowModel, bDue: DueState): number {
   const [x, y] = [dueRank(a), dueRank(b)];
   // Overdue before anything that is not, so a time already passed today comes before the day's
   // date-only to-dos (spec §6.4).
-  const late = Number(b.due.overdue) - Number(a.due.overdue);
+  const late = Number(bDue.overdue) - Number(aDue.overdue);
   return (
     late || x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex
   );
 }
+
+/**
+ * {@link byDue} for rows among which some are kept: a kept row by its due flags as they were
+ * when pressed, so checking it off moves nothing (spec §7.7).
+ *
+ * @param kept - Rows kept in place
+ * @returns The comparator
+ */
+const byDueKept =
+  (kept: Kept) =>
+  (a: RowModel, b: RowModel): number =>
+    compareDue(a, kept.get(a.key)?.due ?? a.due, b, kept.get(b.key)?.due ?? b.due);
 
 //-----------------------------------------------------------------------------
 // DESTINATIONS
@@ -206,10 +231,21 @@ export function byDue(a: RowModel, b: RowModel): number {
 export type Destination = 'today' | 'scheduled' | 'all' | 'completed' | `list:${string}`;
 
 /**
- * Rows a press in the pane keeps in their place until they fold (spec §7.7), by key: a row checked
- * among open ones stays there (`open`), a row reopened among completed ones stays there (`done`).
+ * A row a press in the pane keeps in its place until it folds (spec §7.7): a row checked among
+ * open ones stays there, a row reopened among completed ones stays there, each in the order it had
+ * when pressed, though the press changes what that order reads.
  */
-export type Kept = ReadonlyMap<string, 'open' | 'done'>;
+export interface KeptRow {
+  /** Which rows it stays among: open ones after a check, completed ones after a reopen. */
+  readonly side: 'open' | 'done';
+  /** Its due flags when pressed, which place it among open rows. */
+  readonly due?: DueState;
+  /** Its completion time when pressed, which places it among completed rows. */
+  readonly completedAt?: number;
+}
+
+/** Rows kept in place, by key. */
+export type Kept = ReadonlyMap<string, KeptRow>;
 
 /** No row kept. */
 export const NONE_KEPT: Kept = new Map();
@@ -221,8 +257,10 @@ export const NONE_KEPT: Kept = new Map();
  * @param kept - The rows kept
  * @returns Whether it does
  */
-const showsOpen = (row: RowModel, kept: Kept) =>
-  kept.get(row.key) === 'open' || (!row.done && kept.get(row.key) !== 'done');
+const showsOpen = (row: RowModel, kept: Kept) => {
+  const side = kept.get(row.key)?.side;
+  return side === 'open' || (!row.done && side !== 'done');
+};
 
 /**
  * Whether Today and Scheduled are offered: some list Home Assistant reports can hold a due or holds
@@ -256,7 +294,7 @@ export function todayRows(model: Model, kept: Kept): { overdue: RowModel[]; toda
   const rows = counted(model)
     .flatMap((list) => list.rows)
     .filter((row) => showsOpen(row, kept))
-    .sort(byDue);
+    .sort(byDueKept(kept));
   const was = (row: RowModel) => (row.done ? dueState(row.item.due, true, model.now) : row.due);
   return {
     overdue: rows.filter((row) => was(row).overdue),
@@ -275,7 +313,7 @@ export function scheduledRows(model: Model, kept: Kept): RowModel[] {
   return counted(model)
     .flatMap((list) => list.rows)
     .filter((row) => showsOpen(row, kept) && row.item.due.kind !== 'none')
-    .sort(byDue);
+    .sort(byDueKept(kept));
 }
 
 /**
@@ -287,7 +325,7 @@ export function scheduledRows(model: Model, kept: Kept): RowModel[] {
  * @returns The rows
  */
 export function openRows(list: ListModel, kept: Kept): RowModel[] {
-  return list.rows.filter((row) => showsOpen(row, kept)).sort(byDue);
+  return list.rows.filter((row) => showsOpen(row, kept)).sort(byDueKept(kept));
 }
 
 /**
@@ -300,13 +338,15 @@ export function openRows(list: ListModel, kept: Kept): RowModel[] {
  * @returns The rows
  */
 export function completedRows(list: ListModel, kept: Kept): RowModel[] {
+  // A row reopened here keeps the completion time it had when pressed, which its write clears.
+  const at = (row: RowModel) =>
+    (kept.has(row.key) ? kept.get(row.key)!.completedAt : row.item.completedAt) ?? -Infinity;
   return list.rows
-    .filter((row) => kept.get(row.key) === 'done' || (row.done && kept.get(row.key) !== 'open'))
-    .sort(
-      (a, b) =>
-        (b.item.completedAt ?? -Infinity) - (a.item.completedAt ?? -Infinity) ||
-        a.item.providerIndex - b.item.providerIndex,
-    );
+    .filter((row) => {
+      const side = kept.get(row.key)?.side;
+      return side === 'done' || (row.done && side !== 'open');
+    })
+    .sort((a, b) => at(b) - at(a) || a.item.providerIndex - b.item.providerIndex);
 }
 
 /** How many rows a board card draws, and the line after them (spec §7.5). */

@@ -162,7 +162,7 @@ export function install(kit: TodoKit): TodoRuntime {
       handedTo.delete(host);
       views.set(host, view);
       return {
-        render: () => view.render(),
+        render: (heading) => view.render(heading),
         updated: () => view.updated?.(),
         dispose: () => {
           view.dispose();
@@ -232,7 +232,6 @@ export function install(kit: TodoKit): TodoRuntime {
       return {
         destination: view?.destination() ?? stored.destination,
         sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
-        railOpen: view?.railOpen() ?? stored.railOpen,
         addMode: stored.add,
         lists: session.lists(),
         todos: session.todos(),

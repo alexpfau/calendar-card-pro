@@ -435,7 +435,8 @@ describe('a card with lists', () => {
     $(card, '.view-switcher.split > [data-view="todos"]')!.click();
     await settle([card]);
     const pill = $(card, '.view-switcher-pill')!;
-    // While To-dos shows, a press opens nothing, so the pill names no popup and hides its caret.
+    // While To-dos shows, a press opens nothing, so the pill names no popup; its caret stays, so
+    // the pill keeps its look and the room beside its pictogram is never an empty gap.
     const split = () => $(card, '.view-switcher.split')!.classList.contains('returns');
     expect([
       split(),
@@ -1115,6 +1116,10 @@ describe('the seams’ stylesheet', () => {
     seams.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
       ?.value;
 
+  it('never hides the collapsed pill’s caret, in either body', () => {
+    expect(seams.filter((decl) => decl.selectors.some((at) => at.includes('caret')))).toEqual([]);
+  });
+
   it('keeps the widths the fold plan reckons with', () => {
     const { UI } = Constants;
     expect(value('.view-switcher.split', 'max-width')).toBe(`${UI.TOOLBAR_SWITCHER_SPLIT_WIDTH}px`);
@@ -1133,16 +1138,13 @@ describe('the seams’ stylesheet', () => {
       '.todo-title-row',
       '.todo-title-row > .card-header',
       '.todo-title-end',
-      '.view-switcher.split.returns .view-switcher-caret',
       '.toolbar-heading.todos-body',
-      '.toolbar-heading.beside-dock',
     ];
     expect(
       seams
         .filter((decl) => decl.selectors.some((selector) => own.includes(selector)))
         .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]),
     ).toEqual([
-      ['.view-switcher.split.returns .view-switcher-caret', 'visibility', 'hidden'],
       ['.todo-title-row', 'display', 'flex'],
       ['.todo-title-row', 'align-items', 'flex-start'],
       ['.todo-title-row', 'gap', '8px'],
@@ -1164,11 +1166,7 @@ describe('the seams’ stylesheet', () => {
       ['.todo-title-end', 'margin-inline-start', 'auto'],
       ['.todo-title-end', 'padding-inline-start', '0'],
       ['.toolbar-heading.todos-body', 'margin-bottom', '0'],
-      [
-        '.toolbar-heading.beside-dock',
-        'margin-inline-start',
-        'calc(var(--todo-dock-inline, 0px) + 16px)',
-      ],
+      ['.toolbar-heading.todos-body', 'padding-inline-start', '0'],
     ]);
     // The title's own size and line height, which the end group's are read from.
     const card = declarations(cardStyles.cssText).filter((decl) =>
@@ -1180,16 +1178,89 @@ describe('the seams’ stylesheet', () => {
     expect(card.find((decl) => decl.property === 'line-height')?.value).toBe('1.33');
   });
 
-  it('stands the To-dos heading row in as the dock does, and tops the pane’s heading like the month', () => {
-    // The sidebar's width, then the dock's gap: where the calendar column, and its heading row,
-    // start.
-    expect(value('.toolbar-heading.beside-dock', 'margin-inline-start')).toBe(
-      `calc(var(--todo-dock-inline, 0px) + ${value('.todo-dock', 'gap')})`,
+  it('starts List’s dock and To-dos view 8px in, as its toolbar, giving the dock’s gap back', () => {
+    const list = 'ha-card:not(.column-view, .grid-view, .month-view)';
+    expect(
+      seams
+        .filter((decl) => decl.selectors.some((selector) => selector.startsWith(list)))
+        .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]),
+    ).toEqual([
+      [`${list} > .todo-dock, ${list} > .todo-view`, 'margin-inline-start', '8px'],
+      [`${list} > .todo-dock`, 'gap', '8px'],
+    ]);
+    // Where List starts the card, and where its toolbar adds the rest of every other layout's.
+    const card = declarations(cardStyles.cssText);
+    expect(
+      card.find((decl) => decl.selectors.includes('ha-card') && decl.property === 'padding')?.value,
+    ).toBe(
+      'calc(var(--calendar-card-spacing-additional) + 16px) 16px calc(var(--calendar-card-spacing-additional) + 16px) 8px',
     );
-    // The heading's words at the top of their row, as the title menu, which fills it, draws them.
-    const pane = declarations(todoStyles(css).cssText).filter((decl) =>
-      decl.selectors.includes('.todo-pane-title'),
+    expect(
+      card.find(
+        (decl) =>
+          decl.selectors.includes('.card-toolbar') && decl.property === 'padding-inline-start',
+      )?.value,
+    ).toBe('8px');
+    // So List's calendar column starts where it did: 8 + 8 before the sidebar's 16, 8 after it.
+    expect(8 + parseFloat(value(`${list} > .todo-dock`, 'gap')!)).toBe(
+      parseFloat(value('.todo-dock', 'gap')!),
     );
+  });
+
+  it('grows the popover’s title and notes with their words, with nothing to drag', () => {
+    const todo = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todo
+        .filter((decl) => decl.selectors.includes(selector))
+        .map((decl) => [decl.property, decl.value]);
+    expect(of('.todo-pop-head textarea.title')).toEqual([
+      ['display', 'block'],
+      ['resize', 'none'],
+      ['overflow', 'hidden'],
+      ['field-sizing', 'content'],
+    ]);
+    expect(of('.todo-panel textarea.notes')).toEqual([
+      ['display', 'block'],
+      ['resize', 'none'],
+      ['overflow-y', 'auto'],
+      ['field-sizing', 'content'],
+      ['max-block-size', '15em'],
+    ]);
+  });
+
+  it('sets the pane’s heading in the month heading’s type, its words at the top of the row', () => {
+    const todo = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todo
+        .filter((decl) => decl.selectors.includes(selector))
+        .map((decl) => [decl.property, decl.value]);
+    expect(of('.todo-pane-heading')).toEqual([
+      ['display', 'flex'],
+      ['align-items', 'baseline'],
+      ['gap', '8px'],
+      ['min-inline-size', '0'],
+      ['margin', '0'],
+      ['color', 'var(--calendar-card-color-title, var(--primary-text-color))'],
+      ['font-size', 'var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))'],
+      ['font-weight', 'var(--ha-font-weight-normal, 400)'],
+      ['letter-spacing', '-0.012em'],
+      ['line-height', '1.2'],
+    ]);
+    expect(of('.todo-pane-name')).toContainEqual([
+      'font-weight',
+      'var(--ha-font-weight-bold, 700)',
+    ]);
+    // The month's own, which it matches.
+    const month = declarations(cardStyles.cssText);
+    const monthOf = (selector: string, property: string) =>
+      month.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+    for (const property of ['color', 'font-size', 'font-weight', 'letter-spacing', 'line-height']) {
+      expect([property, monthOf('.toolbar-month', property)]).toEqual(
+        of('.todo-pane-heading').find(([name]) => name === property),
+      );
+    }
+    expect(monthOf('.toolbar-month-name', 'font-weight')).toBe('var(--ha-font-weight-bold, 700)');
+    const pane = todo.filter((decl) => decl.selectors.includes('.todo-pane-title'));
     expect(pane.find((decl) => decl.property === 'align-items')?.value).toBe('flex-start');
   });
 

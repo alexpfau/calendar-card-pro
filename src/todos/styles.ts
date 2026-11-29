@@ -196,14 +196,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: 44px;
     }
 
+    /* In the month heading's type, which it stands in for: the title's size and color, the name
+       bold as the month's is, the count beside it at the regular weight, as the year sits. */
     .todo-pane-heading {
       display: flex;
       align-items: baseline;
       gap: 8px;
       min-inline-size: 0;
       margin: 0;
-      font-size: 20px;
-      font-weight: 500;
+      color: var(--calendar-card-color-title, var(--primary-text-color));
+      font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
+      font-weight: var(--ha-font-weight-normal, 400);
+      letter-spacing: -0.012em;
+      line-height: 1.2;
     }
 
     .todo-pane-heading:focus {
@@ -219,6 +224,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-weight: var(--ha-font-weight-bold, 700);
     }
 
     .todo-title-menu {
@@ -235,8 +241,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    .todo-menu-caret {
-      align-self: center;
+    /* The month heading's caret: as large, and centered on the first line of the words, not on
+       the button's 44px. */
+    .todo-icon.todo-menu-caret {
+      align-self: flex-start;
+      inline-size: 24px;
+      block-size: 1.2em;
+      color: var(--secondary-text-color);
     }
 
     .todo-menu .todo-menu-choices {
@@ -794,14 +805,41 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== The popover's to-do sessions (spec 10, 11) ===== */
 
-    .todo-pop-head {
-      display: flex;
-      align-items: center;
+    /* The head as an event's (spec 11.1): the list's bar beside the title and the due, the title
+       starting where an event's does. It wraps and grows with its words, as Reminders' does, so
+       a long one is never cut off; Return still saves it. */
+    .todo-pop-head textarea.title {
+      display: block;
+      resize: none;
+      overflow: hidden;
+      field-sizing: content;
     }
 
-    .todo-pop-head .cell.title {
-      flex: 1 1 auto;
-      min-inline-size: 0;
+    /* Notes grow with their words to about ten lines, then scroll; nothing to drag. */
+    .todo-panel textarea.notes {
+      display: block;
+      resize: none;
+      overflow-y: auto;
+      field-sizing: content;
+      max-block-size: 15em;
+    }
+
+    /* Completed: a whole row, its ring at the end, that checks the to-do off or reopens it, and
+       says when it was completed where that is known (spec 11.1, 13.1). */
+    .todo-done-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-block-size: 44px;
+    }
+
+    label.todo-done-row {
+      cursor: pointer;
+    }
+
+    .todo-done-row > .todo-ring {
+      flex: none;
     }
 
     /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
