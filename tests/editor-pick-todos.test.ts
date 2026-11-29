@@ -28,7 +28,7 @@ import {
   fullSizeTarget,
 } from '../src/rendering/editor/pick';
 import { SIDEBAR_BUTTON } from '../src/rendering/editor/todos';
-import { type PickedPart, partOn } from '../src/rendering/editor/views/pick';
+import { type PickedPart, partOn, todoListOf } from '../src/rendering/editor/views/pick';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -189,7 +189,7 @@ function leaves(root: ShadowRoot): Element[] {
 /** The to-do surfaces: what `todos.js` draws, the toolbar's two ways in, and a list's filter. */
 const TODO_SURFACES =
   '.todo-sidebar, .todo-view, .todo-capsule, .todo-status, .todos-button, .todos-entry, ' +
-  '.legend-chip.todo-list, .legend-menu-row[data-calendar^="todo."]';
+  '.legend-chip.todo-list, .legend-menu-row.todo-list';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
 function entryOf(element: Element): { group: string; selector: string } | undefined {
@@ -268,8 +268,8 @@ describe('Pick From Preview’s to-do parts', () => {
     expect([...absorbed].sort()).toEqual([
       // A list's chip and its row in the filter's menu: that list.
       '.legend-chip.todo-list ⊃ span.legend-chip-label',
-      '.legend-menu-row[data-calendar^="todo."] ⊃ input.legend-menu-check',
-      '.legend-menu-row[data-calendar^="todo."] ⊃ span.legend-menu-label',
+      '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
+      '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
       '.todo-board-card ⊃ span.todo-badge',
       '.todo-board-card ⊃ span.todo-count',
       '.todo-board-card ⊃ span.todo-dot',
@@ -373,7 +373,7 @@ describe('Pick From Preview’s to-do parts', () => {
       Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
     ).toEqual({
       '.legend-chip.todo-list': [CHORES, SHOPPING],
-      '.legend-menu-row[data-calendar^="todo."]': [CHORES, SHOPPING],
+      '.legend-menu-row.todo-list': [CHORES, SHOPPING],
       '.todo-row[data-key]': [CHORES, SHOPPING],
       '.todo-sb-block[data-block-key^="list:"] .todo-sb-head': [CHORES, SHOPPING],
       '.todo-board-card': [CHORES, SHOPPING],
@@ -381,6 +381,78 @@ describe('Pick From Preview’s to-do parts', () => {
       '.todo-group[data-group^="fold:"]': [CHORES],
       '.todo-rail-row[data-at^="list:"]': [CHORES, SHOPPING],
     });
+  });
+
+  it('takes a to-do entity among the calendars for a calendar, in the filter’s menu and its chips', async () => {
+    const at = home();
+    const filter = {
+      page: 'card_header',
+      heading: 'heading_toolbar',
+      field: 'card:toolbar.legend',
+    };
+    const pageOf = async (config: Record<string, unknown>, part: PickedPart) => {
+      const editor = await mountEditor(config, { hass: at.hass });
+      (editor as unknown as Picks)._pickPart(part);
+      await editor.updateComplete;
+      const page = editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page');
+      editor.remove();
+      return page ?? 'overview';
+    };
+    const rows = (card: Card) => [
+      ...card.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${CHORES}"]`),
+    ];
+
+    // A card without lists that names a to-do list among its calendars: Chores is a calendar.
+    const calendars = { entities: [CHORES, ANNA], toolbar: { show: true, legend: 'menu' } };
+    const plain = await mount(calendars, at);
+    expect(rows(plain)).toHaveLength(1);
+    expect(rows(plain)[0].classList.contains('todo-list')).toBe(false);
+    const row = partOn(pathOf(rows(plain)[0]), plain)!;
+    expect(row.target).toEqual(filter);
+    expect(await pageOf(calendars, row)).toBe('card_header');
+    const chips = await mount({ ...calendars, toolbar: { show: true, legend: 'chips' } }, at);
+    const chip = chips.shadowRoot!.querySelector(`.legend-chip[data-calendar="${CHORES}"]`)!;
+    expect(partOn(pathOf(chip), chips)!.target).toEqual({ calendar: true });
+
+    // A card with lists that also names a to-do list among its calendars: that one's row is a
+    // calendar's, the filter's, and a list's row is the list's.
+    const ERRANDS = 'todo.errands';
+    const beside = {
+      entities: [ANNA, ERRANDS],
+      todo_lists: [CHORES, SHOPPING],
+      toolbar: { show: true, legend: 'menu' },
+    };
+    const mixed = await mount(beside, at);
+    const errands = mixed.shadowRoot!.querySelector(
+      `.legend-menu-row[data-calendar="${ERRANDS}"]`,
+    )!;
+    expect(errands.classList.contains('todo-list')).toBe(false);
+    expect(partOn(pathOf(errands), mixed)!.target).toEqual(filter);
+    expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('card_header');
+    const [chores] = rows(mixed);
+    expect(chores.classList.contains('todo-list')).toBe(true);
+    expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');
+
+    // Named in both places, Chores is a list wherever the legend draws it, as the card reads it
+    // (`TodoConfig.filterableIds`), and every row of it opens the list.
+    const both = { ...beside, entities: [ANNA, CHORES] };
+    const twice = await mount(both, at);
+    expect(rows(twice).length).toBeGreaterThan(0);
+    for (const each of rows(twice)) {
+      expect(each.classList.contains('todo-list')).toBe(true);
+      expect(await pageOf(both, partOn(pathOf(each), twice)!)).toBe('todo_list:0');
+    }
+  });
+
+  it('reads a list off a filter part only where the legend marks it as a list', () => {
+    const element = (className: string) => {
+      const each = document.createElement('label');
+      each.className = className;
+      each.dataset.calendar = CHORES;
+      return each;
+    };
+    expect(todoListOf(element('legend-menu-row todo-list'))).toBe(CHORES);
+    expect(todoListOf(element('legend-menu-row'))).toBeUndefined();
   });
 
   it('opens the card’s own pages from the full-size card, but for the switcher’s segment', () => {

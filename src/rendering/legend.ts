@@ -239,11 +239,13 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   const every = [...legend.calendars, ...(legend.lists ?? [])];
   const filtered = every.some((calendar) => !calendar.shown);
   const emptied = every.every((calendar) => !calendar.shown);
-  // Kept at the indentation it had inline, since the whitespace beside its text is drawn.
+  // Kept at the indentation it had inline, since the whitespace beside its text is drawn. A list's
+  // row is marked as its chip is, so what names a list is never its entity's domain: a `todo.*`
+  // entity can be a calendar entry too.
   // prettier-ignore
   const row = (calendar: LegendCalendar) =>
     html`<label
-              class=${calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar'}
+              class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (legend.lists?.includes(calendar) ? ' todo-list' : '')}
               style=${legendColor(calendar)}
               data-calendar=${calendar.id}
             >

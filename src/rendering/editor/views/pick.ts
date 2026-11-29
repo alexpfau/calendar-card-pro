@@ -151,8 +151,8 @@ export function partOn(path: ReadonlyArray<EventTarget>, card?: Element): Picked
  * The to-do list a picked part belongs to, as `todos.js` names it: a row by its key
  * (`uid\n<list>\n<uid>`), a sidebar block by `list:<list>`, a board card or a list's completed
  * or folded group by `board:`, `completed:` or `fold:` and the list, a row under My Lists by
- * `list:<list>` where the rail is, and a chip or a row of Calendar Filter by the list's id, on it
- * or what holds it.
+ * `list:<list>` where the rail is, and a chip or a row of Calendar Filter the legend marks as a
+ * list's by the list's id, on it or what holds it.
  *
  * @param element - The part
  * @returns The list's entity, or `undefined`
@@ -167,7 +167,7 @@ export function todoListOf(element: Element): string | undefined {
   if (match) return match[1];
   const at = element.closest<HTMLElement>('[data-at^="list:"]')?.dataset.at;
   if (at !== undefined) return at.slice('list:'.length);
-  return element.closest<HTMLElement>('[data-calendar^="todo."]')?.dataset.calendar;
+  return element.closest<HTMLElement>('.todo-list[data-calendar]')?.dataset.calendar;
 }
 
 /** What the picker asks of the editor. */

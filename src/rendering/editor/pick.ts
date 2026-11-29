@@ -259,9 +259,11 @@ export const PICK_CATCH_ALLS: ReadonlySet<string> = new Set([
  * own parts (`PICK_ORDER`), since a list's chip in Calendar Filter is a calendar's chip as well.
  */
 export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
-  // A list's chip in Calendar Filter, and its row in the filter's menu, which name it by its id
-  // (`data-calendar`), as a calendar's do: that list's page.
-  ['.legend-chip.todo-list, .legend-menu-row[data-calendar^="todo."]', { todoList: true }],
+  // A list's chip in Calendar Filter, and its row in the filter's menu, which the legend marks as a
+  // list's (`.todo-list`) and names by its id (`data-calendar`): that list's page. Never by the
+  // id's domain, since a `todo.*` entity can be a calendar entry too, whose chip and row are a
+  // calendar's.
+  ['.legend-chip.todo-list, .legend-menu-row.todo-list', { todoList: true }],
   ['.todos-button', { page: 'card_header', heading: 'heading_toolbar', field: SIDEBAR_BUTTON }],
   [
     '.todos-entry',

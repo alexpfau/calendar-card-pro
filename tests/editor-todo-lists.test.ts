@@ -749,7 +749,7 @@ describe('a to-do part picked in the preview', () => {
       [{ class: 'todo-row', 'data-key': 'uid\ntodo.groceries\nm1' }, 'todo_list:1'],
       [{ class: 'todo-rail-row', 'data-at': 'list:todo.chores' }, 'todo_list:0'],
       [{ class: 'legend-chip todo-list', 'data-calendar': 'todo.groceries' }, 'todo_list:1'],
-      [{ class: 'legend-menu-row', 'data-calendar': 'todo.chores' }, 'todo_list:0'],
+      [{ class: 'legend-menu-row todo-list', 'data-calendar': 'todo.chores' }, 'todo_list:0'],
       // A part naming a list the card no longer holds opens nothing.
       [{ class: 'todo-group', 'data-group': 'fold:todo.inbox' }, 'overview'],
     ] as const) {
