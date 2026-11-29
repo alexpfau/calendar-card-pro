@@ -1138,9 +1138,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
+    /* In a Day List's header row, no taller than the day's title, so the entry costs the list no
+       room for its rows (spec 4.6). */
     .todo-entry-compact {
       inline-size: auto;
-      min-block-size: 32px;
+      min-block-size: 24px;
+      padding-block: 2px;
       padding-inline: 8px;
     }
 
@@ -1314,21 +1317,45 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The Day List's header with today's entry beside its title, never inside its add button;
        a 44px line of its own under it where the line cannot hold both. */
+    /* At the top: the entry, 24px tall, centers on the title's line, which its 2px above and 1.2em
+       hold; aligned by baselines it pushed the title down. */
     .todo-dl-head {
+      container: todo-dl-head / inline-size;
       display: flex;
       flex: none;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-start;
       column-gap: 8px;
     }
 
-    .todo-dl-head > .month-day-list-header {
-      flex: 1 1 auto;
-      min-inline-size: 0;
+    /* Where the title and the entry cannot share the line, the entry gives up its words for its
+       count first, and only then moves under the title (spec 4.6). The widths are English's: the
+       title's least, 7em, the entry 7.2em and "Today ·" 3.3em more, with the gap; a language with
+       longer words moves under the title a little sooner. */
+    @container todo-dl-head (width < 15em) {
+      .todo-dl-head .todo-entry-words {
+        display: none;
+      }
+      .todo-dl-head .todo-entry-count {
+        display: inline;
+      }
     }
 
-    .todo-dl-head .todo-entry {
-      min-block-size: 44px;
+    @container todo-dl-head (width < 19em) {
+      .todo-dl-today .todo-entry-words {
+        display: none;
+      }
+      .todo-dl-today .todo-entry-count {
+        display: inline;
+      }
+    }
+
+    /* The title takes the line the entry leaves it, its longest form that fits shown, and the entry
+       moves under it only where the title would keep less than its least. Not sized to its content,
+       which holds every form side by side. */
+    .todo-dl-head > .month-day-list-header {
+      flex: 1 1 0;
+      min-inline-size: min(100%, 7em);
     }
 
     .todo-dl-today {
