@@ -12367,19 +12367,36 @@ class CalendarCardPro extends LitElement {
     const hidden = this._activeHiddenCalendars;
     const registryColors = EntityColors.entityColors();
     const translations = Localize.getTranslations(this.effectiveLanguage);
-    // Lists are typed apart, named and colored as lists, never as calendars (spec §9.4).
+    // Lists are typed apart, named and colored as lists, never as calendars (spec §9.4): as
+    // `todos.js` names and colors them, the automatic palette included, and before it is here as
+    // the first entry naming each does (spec §2.2).
     const listIds = new Set(this._todoSetup.lists);
+    const known = new Map(
+      listIds.size
+        ? (this._todos?.chrome?.(this._todoHost).lists ?? []).map((list) => [list.id, list])
+        : [],
+    );
+    const written = (value: unknown) =>
+      typeof value === 'string' && value.trim() !== '' ? value : undefined;
     const lists = ids
       .filter((id) => listIds.has(id))
       .map((id) => {
-        const entry = [this.config.todo_lists]
+        const first = [this.config.todo_lists]
           .flat()
-          .find((item) => (item as Types.TodoListConfig | undefined)?.entity === id) as
-          Types.TodoListConfig | undefined;
+          .find(
+            (item) =>
+              (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) ===
+              id,
+          );
+        const entry: Partial<Types.TodoListConfig> =
+          typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
         return {
           id,
-          name: entry?.name ?? String(this.hass?.states?.[id]?.attributes?.friendly_name ?? id),
-          color: entry?.color ?? 'var(--primary-color)',
+          name:
+            known.get(id)?.name ??
+            written(entry.name) ??
+            String(this.hass?.states?.[id]?.attributes?.friendly_name ?? id),
+          color: known.get(id)?.color ?? written(entry.color) ?? 'var(--primary-color)',
           shown: !hidden.has(id),
         };
       });
@@ -13406,10 +13423,8 @@ class CalendarCardPro extends LitElement {
         this._storedSidebar !== undefined &&
         this._sidebarShown !==
           TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true)) ||
-      // A mode the viewer picked other than the author's, where the sidebar shows it.
-      (this._drawsSidebar &&
-        (this._todos?.chrome?.(this._todoHost).sidebarMode ?? setup.sidebarMode) !==
-          setup.sidebarMode)
+      // A mode drawn other than the author's would draw, where the sidebar shows it.
+      (this._drawsSidebar && !!this._todos?.chrome?.(this._todoHost).sidebarDiffers)
     );
   }
 

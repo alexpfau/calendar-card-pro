@@ -460,7 +460,7 @@ export function itemSession(
         <div class="group todo-pop-head">
           ${
             row.checkable && !gone
-              ? html`<span class="todo-check"
+              ? html`<label class="todo-check"
                   ><input
                     type="checkbox"
                     class="todo-ring"
@@ -469,7 +469,7 @@ export function itemSession(
                     aria-label=${item.summary}
                     aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
                     @click=${check}
-                /></span>`
+                /></label>`
               : html`<span class="todo-check"
                   ><span
                     class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}

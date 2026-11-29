@@ -98,12 +98,17 @@ interface Plan {
   readonly blocks: readonly PlannedBlock[];
   /** Drawn before anything was measured, at each list's minimum; never held. */
   readonly provisional: boolean;
+  /** Whether its rows are one line each, and how tall they are: held with the plan. */
+  readonly one: boolean;
+  readonly rowPx?: number;
 }
 
 /** The sidebar's handle, with what the card's Reset and the overlay read. */
 export interface SidebarSurface extends TodoSurfaceHandle {
   /** The mode it draws. */
   mode(): SidebarMode;
+  /** Whether that mode is other than the one the author's `sidebar_mode` would draw now. */
+  differs(): boolean;
 }
 
 /**
@@ -119,9 +124,9 @@ export function createSidebar(
 ): SidebarSurface {
   const { host, kit } = session;
   const { html, nothing, repeat } = kit.lit;
-  // A viewer's mode, else the author's; the overlay's card takes its opener's (spec §6.3, §8.6).
-  let chosen: SidebarMode =
-    host.frame()?.sidebarMode ?? session.stored().sidebarMode ?? host.setup().sidebarMode;
+  // A viewer's mode, else none, which follows the author's; the overlay's card takes its
+  // opener's (spec §6.3, §8.6).
+  let chosen: SidebarMode | undefined = host.frame()?.sidebarMode ?? session.stored().sidebarMode;
   let readings: Readings | undefined;
   let twoLine = false;
   let plan: Plan | undefined;
@@ -131,6 +136,10 @@ export function createSidebar(
   let idle: ReturnType<typeof setTimeout> | undefined;
   /** Check-offs pressed here that hold the sidebar, by row key, with when they were first seen sent. */
   const pressed = new Map<string, number | undefined>();
+  /** Rows checked here, which keep their slots until the hold releases (spec §6.7). */
+  const checkedHere = new Set<string>();
+  /** The heights rows had when they left their slots, which their placeholders keep (spec §6.6). */
+  const goneHeights = new Map<string, number>();
   const sentTimers = new Set<ReturnType<typeof setTimeout>>();
   const positions = new Map<string, string>();
   const movedAt = new Map<string, number>();
@@ -138,7 +147,8 @@ export function createSidebar(
   const sizes = new Map<Element, { inline: number; block: number }>();
   let observer: ResizeObserver | undefined;
   const observed = new Set<Element>();
-  let frame: number | undefined;
+  /** Cancels the reading asked for in the next frame, by the API that asked for it. */
+  let cancelFrame: (() => void) | undefined;
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
   let dues: string[] = [];
   let disposed = false;
@@ -154,11 +164,13 @@ export function createSidebar(
   const strings = () => session.strings();
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
 
-  /** The mode drawn: the author's while the card is edited, Lists where Today is not offered. */
+  /** What a mode draws: Lists where Today is not offered (spec §6.5). */
+  const drawnAs = (wanted: SidebarMode, model: Model): SidebarMode =>
+    wanted === 'today' && offersToday(model) ? 'today' : 'lists';
+
+  /** The mode drawn: the author's while the card is edited, else the viewer's, else the author's. */
   const modeOf = (model: Model): SidebarMode =>
-    (host.inert() ? host.setup().sidebarMode : chosen) === 'today' && offersToday(model)
-      ? 'today'
-      : 'lists';
+    drawnAs(host.inert() ? host.setup().sidebarMode : (chosen ?? host.setup().sidebarMode), model);
 
   //---------------------------------------------------------------------------
   // THE HOLD (spec §6.6)
@@ -180,6 +192,8 @@ export function createSidebar(
     plan = undefined;
     idleUntil = 0;
     pressed.clear();
+    checkedHere.clear();
+    goneHeights.clear();
   };
 
   /** Whether focus that arrived by keyboard is inside the sidebar; a tap's focus is not. */
@@ -294,10 +308,14 @@ export function createSidebar(
     if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
     if (!plan || plan.provisional || !held(model)) {
       const counts = share(fresh, mode);
+      const one = mode === 'lists' && !twoLine;
+      goneHeights.clear();
       plan = {
         mode,
         shown,
         provisional: !readings,
+        one,
+        rowPx: readings && (one ? readings.row : readings.row2),
         blocks: fresh.map((block, at) => ({
           key: block.key,
           slots: block.rows.slice(0, counts[at]).map((row) => row.key),
@@ -317,7 +335,12 @@ export function createSidebar(
         list: now?.list ?? planned.list,
         status: planned.status,
         tomorrow: now ? now.tomorrow : planned.tomorrow,
-        slots: planned.slots.map((key) => findRow(model, key) ?? key),
+        // A row checked here keeps its slot; one completed elsewhere leaves it, as a deleted one
+        // does (spec §6.6).
+        slots: planned.slots.map((key) => {
+          const row = findRow(model, key);
+          return row && (!row.done || checkedHere.has(key) || inFlight(row)) ? row : key;
+        }),
       };
     });
   };
@@ -360,7 +383,10 @@ export function createSidebar(
             session.inDirection(`${row.item.summary}: ${checkoffText(settledIntent, strings())}`),
           ),
       }) ?? 'ignored';
-    if (result === 'held') pressed.set(row.key, undefined);
+    if (result === 'held') {
+      pressed.set(row.key, undefined);
+      checkedHere.add(row.key);
+    }
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
     touch();
     host.requestUpdate();
@@ -391,7 +417,7 @@ export function createSidebar(
    * @param next - The mode
    */
   const chooseMode = (next: SidebarMode) => {
-    if (host.inert() || next === chosen) return;
+    if (host.inert() || next === (chosen ?? host.setup().sidebarMode)) return;
     chosen = next;
     host.store({ sidebarMode: next });
     release();
@@ -650,6 +676,25 @@ export function createSidebar(
     );
 
   /**
+   * A placeholder's height: the height its row was drawn at, read once as it leaves, else the
+   * plan's row height (spec §6.6), so nothing below it moves.
+   *
+   * @param key - The row that left
+   * @param rowPx - The plan's row height
+   * @returns Its style
+   */
+  const placeholderHeight = (key: string, rowPx: number | undefined): string => {
+    let px = goneHeights.get(key);
+    if (px === undefined) {
+      const row = root()?.querySelector(`.todo-rows > [data-key="${CSS.escape(key)}"]`);
+      const drawn = row?.getBoundingClientRect().height;
+      px = drawn || rowPx;
+      if (px) goneHeights.set(key, px);
+    }
+    return px ? `block-size:${px}px` : '';
+  };
+
+  /**
    * A block's rows, keyed by item, each remembered where it was drawn, a placeholder in a slot
    * whose item left.
    *
@@ -685,7 +730,7 @@ export function createSidebar(
                 class="todo-row todo-sb-placeholder"
                 data-slot=${slot}
                 aria-hidden="true"
-                style=${rowPx ? `block-size:${rowPx}px` : ''}
+                style=${placeholderHeight(slot, rowPx)}
               ></div>`
             : rowTemplate(
                 session,
@@ -721,21 +766,23 @@ export function createSidebar(
           <h3 class="todo-sb-heading"><button type="button" class="todo-route">M</button></h3>
         </div>
       </section>
-      <div class="todo-row todo-sb-one" data-measure="row">
-        <span class="todo-check"></span
-        ><button type="button" class="todo-body">
-          <span class="todo-text"><span class="todo-title" data-measure="room">M</span></span>
-        </button>
+      <div class="todo-sb-block">
+        <div class="todo-row todo-sb-one" data-measure="row">
+          <span class="todo-check"></span
+          ><button type="button" class="todo-body">
+            <span class="todo-text"><span class="todo-title" data-measure="room">M</span></span>
+          </button>
+        </div>
+        <div class="todo-row todo-sb-two" data-measure="row2">
+          <span class="todo-check"></span
+          ><button type="button" class="todo-body">
+            <span class="todo-text"
+              ><span class="todo-title">M</span><span class="todo-meta">M</span></span
+            >
+          </button>
+        </div>
+        <div class="todo-sb-status" data-measure="status">M</div>
       </div>
-      <div class="todo-row todo-sb-two" data-measure="row2">
-        <span class="todo-check"></span
-        ><button type="button" class="todo-body">
-          <span class="todo-text"
-            ><span class="todo-title">M</span><span class="todo-meta">M</span></span
-          >
-        </button>
-      </div>
-      <div class="todo-sb-status" data-measure="status">M</div>
       ${repeat(
         dues,
         (word) => word,
@@ -745,7 +792,7 @@ export function createSidebar(
 
   /** Reads what the observer reported, together, and commits a changed reading once. */
   const commit = () => {
-    frame = undefined;
+    cancelFrame = undefined;
     if (disposed) return;
     const surface = root();
     if (!surface) return;
@@ -787,15 +834,25 @@ export function createSidebar(
 
   /** Asks for one reading in the next frame. */
   const schedule = () => {
-    if (frame !== undefined || disposed) return;
-    frame =
-      typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame(commit)
-        : (setTimeout(commit, 0) as unknown as number);
+    if (cancelFrame || disposed) return;
+    // A frame and a timer are numbered apart, so each is canceled only by its own API: the
+    // other's would cancel whatever else holds that number, another card's clock included.
+    if (typeof requestAnimationFrame === 'function') {
+      const id = requestAnimationFrame(commit);
+      cancelFrame = () => cancelAnimationFrame(id);
+    } else {
+      const id = setTimeout(commit, 0);
+      cancelFrame = () => clearTimeout(id);
+    }
   };
 
   return {
     mode: () => modeOf(session.model()),
+
+    differs: () => {
+      const model = session.model();
+      return modeOf(model) !== drawnAs(host.setup().sidebarMode, model);
+    },
 
     render(): TemplateResult {
       const s = strings();
@@ -807,8 +864,9 @@ export function createSidebar(
       const reachable = host.setup().reachable;
       const blocks = lists.length ? blocksToDraw(model, mode, lists) : [];
       if (!lists.length) plan = undefined;
-      const one = mode === 'lists' && !twoLine;
-      const rowPx = readings && (one ? readings.row : readings.row2);
+      // The line mode and row height the plan was made with, held with it (spec §6.6).
+      const one = plan ? plan.one : mode === 'lists' && !twoLine;
+      const rowPx = plan ? plan.rowPx : readings && (one ? readings.row : readings.row2);
       // Every due word Lists mode could draw, measured apart from the rows (spec §6.4).
       dues =
         mode === 'lists'
@@ -823,6 +881,7 @@ export function createSidebar(
       const n = todayCount(lists);
       return html`<div
         class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${readings ? '' : ' unmeasured'}`}
+        style=${rowPx ? `--todo-sb-row:${rowPx}px` : ''}
         ?inert=${host.inert()}
         @pointerdown=${(ev: Event) => {
           ev.stopPropagation();
@@ -1007,10 +1066,8 @@ export function createSidebar(
       clearTimeout(idle);
       for (const timer of sentTimers) clearTimeout(timer);
       sentTimers.clear();
-      if (frame !== undefined) {
-        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
-        clearTimeout(frame);
-      }
+      cancelFrame?.();
+      cancelFrame = undefined;
       observer?.disconnect();
       observer = undefined;
       observed.clear();

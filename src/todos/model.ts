@@ -190,7 +190,12 @@ function dueRank(row: RowModel): readonly [number, number, number] {
  */
 export function byDue(a: RowModel, b: RowModel): number {
   const [x, y] = [dueRank(a), dueRank(b)];
-  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex;
+  // Overdue before anything that is not, so a time already passed today comes before the day's
+  // date-only to-dos (spec §6.4).
+  const late = Number(b.due.overdue) - Number(a.due.overdue);
+  return (
+    late || x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex
+  );
 }
 
 //-----------------------------------------------------------------------------

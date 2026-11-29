@@ -168,7 +168,8 @@ export function install(kit: TodoKit): TodoRuntime {
         overdueText: counts.overdueCount
           ? countText(strings.overdueCount, language, counts.overdueCount)
           : '',
-        ...(sidebar && { sidebarMode: sidebar.mode() }),
+        ...(sidebar && { sidebarDiffers: sidebar.differs() }),
+        lists: model.lists.map(({ id, name, color }) => ({ id, name, color })),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
         }),

@@ -151,8 +151,16 @@ export interface TodoChrome {
   canAdd: boolean;
   /** "2 overdue" over the shown lists, which `◧`'s name adds while its dot shows (spec §9.1). */
   overdueText: string;
-  /** The mode the sidebar draws, where it is drawn, for Reset's lit state (spec §6.3). */
-  sidebarMode?: 'lists' | 'today';
+  /**
+   * Whether the sidebar, where it is drawn, shows a mode other than the author's would draw now,
+   * which lights Reset (spec §6.3). An author's Today that no list can offer draws Lists either way.
+   */
+  sidebarDiffers?: boolean;
+  /**
+   * Every list on the card as its surfaces name and color it, the automatic palette included,
+   * which the filter's list rows take (spec §9.4).
+   */
+  lists?: ReadonlyArray<{ readonly id: string; readonly name: string; readonly color: string }>;
 }
 
 /** What `install` hands back: everything a card with lists draws and keeps through. */

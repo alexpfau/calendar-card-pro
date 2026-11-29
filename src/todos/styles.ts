@@ -419,6 +419,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 44px;
     }
 
+    /* The whole 44 px cell checks its box, not the ring alone (spec 4.1). */
+    label.todo-check {
+      cursor: pointer;
+    }
+
     .todo-ring {
       box-sizing: border-box;
       display: grid;
@@ -955,8 +960,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--secondary-text-color);
     }
 
-    /* A one-line row: its due word at the inline end of its title (spec 6.4). */
-    .todo-sb.one-line .todo-text,
+    /*
+      A one-line row: its due word at the inline end of its title (spec 6.4). Only the rows drawn,
+      never the two-line probe, which has to measure two lines in either mode.
+    */
+    .todo-sb.one-line .todo-rows .todo-text,
     .todo-sb-one .todo-text {
       flex: 1 1 auto;
       flex-direction: row;
@@ -965,18 +973,30 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       column-gap: 8px;
     }
 
-    .todo-sb.one-line .todo-title,
+    .todo-sb.one-line .todo-rows .todo-title,
     .todo-sb-one .todo-title {
       flex: 1 1 0;
       min-inline-size: 0;
     }
 
-    .todo-sb.one-line .todo-meta {
+    .todo-sb.one-line .todo-rows .todo-meta {
       flex: none;
     }
 
-    .todo-sb.one-line .todo-line-status {
+    .todo-sb.one-line .todo-rows .todo-line-status {
       flex-basis: 100%;
+    }
+
+    /*
+      Every row in a mode is as tall as its probe measured, the fill counting on it (spec 6.4): an
+      undated row in two-line rows has no line under its title, and would otherwise be shorter.
+    */
+    .todo-sb .todo-rows > .todo-row {
+      min-block-size: var(--todo-sb-row, 44px);
+    }
+
+    .todo-sb .todo-rows > .todo-row > .todo-body {
+      align-self: stretch;
     }
 
     .todo-sb-placeholder {

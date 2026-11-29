@@ -93,7 +93,7 @@ export function rowTemplate(
     </div>`;
   }
   return html`<div class=${classes} data-key=${row.key} aria-busy=${busy ? 'true' : nothing}>
-    <span class="todo-check"
+    <label class="todo-check"
       ><input
         type="checkbox"
         class="todo-ring"
@@ -103,7 +103,7 @@ export function rowTemplate(
         aria-describedby=${described}
         aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
         @click=${options.press}
-    /></span>
+    /></label>
     <button
       type="button"
       class="todo-body"

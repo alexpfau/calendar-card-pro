@@ -6,6 +6,7 @@
  * Only Home Assistant and the layout's sizes are fakes. Friday, November 20, 2026, 10:00 UTC.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
@@ -16,6 +17,7 @@ import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
+import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -229,6 +231,17 @@ function choices(): Record<string, unknown>[] {
   ) as Record<string, unknown>[];
 }
 
+/**
+ * The to-do stylesheet's rules, one per selector, with what each declares; rules inside an
+ * at-rule are read as though they stood alone, which is all these tests ask of them.
+ */
+function styleRules(): Array<{ selector: string; body: string }> {
+  const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) =>
+    selectors.split(',').map((selector) => ({ selector: selector.trim(), body })),
+  );
+}
+
 describe('the sidebar', () => {
   it('draws a block per list in Lists mode, each list’s open to-dos in due order', async () => {
     const card = await mount(CARD, home());
@@ -308,6 +321,47 @@ describe('the sidebar', () => {
     expect($(card, '.todo-sb.two-line')).not.toBeNull();
     await measure(card, { height: 400, room: 180, due: 50 });
     expect($(card, '.todo-sb.one-line')).not.toBeNull();
+  });
+
+  it('lays its two-line probe out in two lines whichever mode it draws', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+    const oneLine = styleRules()
+      .map((rule) => rule.selector)
+      .filter((selector) => selector.includes('.one-line'));
+    const row = $(card, `[data-key="${CSS.escape(key(CHORES, 'w1'))}"] .todo-text`)!;
+    // The control: the one-line rules reach a row drawn.
+    expect(oneLine.some((selector) => row.matches(selector))).toBe(true);
+    const probe = [...$(card, '[data-measure="row2"]')!.querySelectorAll('*')];
+    expect(
+      probe.flatMap((element) =>
+        oneLine
+          .filter((selector) => element.matches(selector))
+          .map((s) => `${s} ⟵ ${element.className}`),
+      ),
+    ).toEqual([]);
+  });
+
+  it('holds every row it draws at its mode’s measured height, an undated one included', async () => {
+    const card = await mount(CARD, home());
+    const surface = () => $(card, '.todo-sb')!;
+    await measure(card, { room: 200, row: 44, row2: 60 });
+    expect(surface().getAttribute('style')).toBe('--todo-sb-row:44px');
+    await measure(card, { room: 160, due: 50, row: 44, row2: 60 });
+    expect(surface().classList.contains('two-line')).toBe(true);
+    expect(surface().getAttribute('style')).toBe('--todo-sb-row:60px');
+    const milk = $(card, `[data-key="${CSS.escape(key(SHOPPING, 'milk'))}"]`)!;
+    expect(milk.querySelector('.todo-meta')).toBeNull();
+    const holding = styleRules().filter(
+      (rule) =>
+        /min-block-size:\s*var\(--todo-sb-row\b/.test(rule.body) && milk.matches(rule.selector),
+    );
+    expect(holding).toHaveLength(1);
+    // Nothing the probes are made of takes the drawn rows' height.
+    for (const element of $$(card, '.todo-sb-probes *')) {
+      expect(holding.some((rule) => element.matches(rule.selector))).toBe(false);
+    }
   });
 
   it('keeps every row in place while held, and shares the room out once after', async () => {
@@ -550,6 +604,37 @@ describe('the sidebar', () => {
     expect(text($(card, '.todo-sb-segment[aria-pressed="true"]'))).toBe('Lists');
     expect(choices()).toEqual([]);
   });
+
+  it('leaves Reset unlit where the author’s Today draws Lists, no list offering it', async () => {
+    localStorage.clear();
+    const card = await mount(
+      {
+        ...CARD,
+        todo_lists: [SHOPPING],
+        todos: { sidebar_mode: 'today' },
+        toolbar: { show: true, reset: true },
+      },
+      home(),
+    );
+    await measure(card);
+    expect($(card, '.todo-sb-mode')).toBeNull();
+    expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(true);
+  });
+
+  it('lights Reset for a viewer’s Lists against the author’s Today, and not once back', async () => {
+    localStorage.clear();
+    const card = await mount(
+      { ...CARD, todos: { sidebar_mode: 'today' }, toolbar: { show: true, reset: true } },
+      home(),
+    );
+    await measure(card);
+    const lit = () => !$(card, '.reset-button')!.classList.contains('unavailable');
+    expect(lit()).toBe(false);
+    await press(card, '.todo-sb-segment:first-child');
+    expect(lit()).toBe(true);
+    await press(card, '.todo-sb-segment:last-child');
+    expect(lit()).toBe(false);
+  });
 });
 
 describe('◧ and the sidebar’s life', () => {
@@ -715,5 +800,161 @@ describe('the sidebar under the filter', () => {
     expect($(card, '.todos-button')!.classList.contains('overdue')).toBe(false);
     await toggle(card, CHORES);
     expect($(card, '.todos-button')!.classList.contains('overdue')).toBe(true);
+  });
+});
+
+describe('the sidebar’s slots and geometry', () => {
+  /** Holds the sidebar with a pointer down in it. */
+  const hold = (card: Card) =>
+    $(card, '.todo-sb')!.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
+    );
+  /** Lets go, and waits out the 5 s after. */
+  const letGo = async (card: Card) => {
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
+    await settle([card]);
+  };
+
+  it('keeps its line mode and row height while held, and takes the new ones on release', async () => {
+    const card = await mount(CARD, home());
+    await measure(card, { room: 170, due: 50 });
+    const surface = () => $(card, '.todo-sb')!;
+    const before = drawn(card, `list:${CHORES}`);
+    hold(card);
+    // 160 − 50 − 8 = 102 would take two lines a row.
+    await measure(card, { room: 160, due: 50 });
+    expect(surface().classList.contains('one-line')).toBe(true);
+    expect(surface().getAttribute('style')).toBe('--todo-sb-row:44px');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(before);
+    await letGo(card);
+    expect(surface().classList.contains('two-line')).toBe(true);
+    expect(surface().getAttribute('style')).toBe('--todo-sb-row:60px');
+  });
+
+  it('keeps a leaving row’s drawn height in its placeholder', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card);
+    const row = $(card, `[data-key="${CSS.escape(key(CHORES, 'w1'))}"]`)!;
+    row.getBoundingClientRect = () => ({ height: 71 }) as DOMRect;
+    hold(card);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'w1'),
+    );
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('(gone w1)');
+    expect($(card, '.todo-sb-placeholder')!.getAttribute('style')).toBe('block-size:71px');
+    // Drawn again while held, it keeps that height.
+    card.requestUpdate();
+    await settle([card]);
+    expect($(card, '.todo-sb-placeholder')!.getAttribute('style')).toBe('block-size:71px');
+  });
+
+  it('leaves a placeholder for a to-do completed elsewhere while held, not a live row', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card);
+    hold(card);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) => (item.uid === 't1' ? { ...item, status: 'completed' } : item)),
+    );
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', '(gone t1)', 'v1']);
+    expect($(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"]`)).toBeNull();
+  });
+
+  it('cancels a pending reading by the frame API alone, never a timer of that number', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    const pending = 4242;
+    const frame = vi.fn(() => pending);
+    const cancelFrame = vi.fn();
+    window.requestAnimationFrame = frame;
+    window.cancelAnimationFrame = cancelFrame;
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    deliverWidth($(card, '.todo-sb')!, 330, 520);
+    expect(frame).toHaveBeenCalled();
+    await press(card, '.todos-button');
+    expect($(card, '.todo-sb')).toBeNull();
+    expect(cancelFrame).toHaveBeenCalledWith(pending);
+    expect(clear).not.toHaveBeenCalledWith(pending);
+    clear.mockRestore();
+  });
+
+  it('follows a new sidebar_mode while the device has chosen none', async () => {
+    localStorage.clear();
+    const card = await mount(CARD, home());
+    await measure(card);
+    expect(text($(card, '.todo-sb-segment[aria-pressed="true"]'))).toBe('Lists');
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      ...CARD,
+      todos: { sidebar_mode: 'today' },
+    });
+    await settle([card]);
+    await measure(card);
+    expect(text($(card, '.todo-sb-segment[aria-pressed="true"]'))).toMatch(/^Today/);
+  });
+
+  it('puts a to-do whose time has passed today before the day’s date-only ones', async () => {
+    const card = await mount(CARD, home(), 1200, {
+      chores: [
+        pushed('a', 'Bins out', { due: '2026-11-20' }),
+        pushed('b', 'Call the plumber', { due: '2026-11-20T08:00:00Z' }),
+        pushed('c', 'Water the plants', { due: '2026-11-19' }),
+      ],
+    });
+    await measure(card);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('measures its row probes inside a block’s padding, as its rows sit', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    for (const probe of ['row', 'row2', 'status', 'room']) {
+      expect($(card, `[data-measure="${probe}"]`)!.closest('.todo-sb-block'), probe).not.toBeNull();
+    }
+  });
+
+  it('checks a to-do off from anywhere in its 44 px check cell', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card);
+    const cell = $(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-check`)!;
+    cell.click();
+    await settle([card]);
+    expect(
+      $<HTMLInputElement>(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`)?.checked,
+    ).toBe(true);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'b1', status: 'completed' },
+    ]);
+  });
+});
+
+describe('the filter’s list rows', () => {
+  it('names and colors each list as its first entry and the palette do', async () => {
+    const card = await mount(
+      {
+        ...CARD,
+        todo_lists: [CHORES, { entity: CHORES, name: 'Ignored', color: 'red' }, SHOPPING],
+        toolbar: { show: true, legend: 'menu' },
+      },
+      home(),
+    );
+    await measure(card);
+    await press(card, '.legend-button');
+    const row = $(card, `.legend-menu-row[data-calendar="${CHORES}"]`)!;
+    expect(text(row)).toBe('Chores');
+    const ring = $(card, `[data-block-key="list:${CHORES}"] .todo-dot`)!
+      .getAttribute('style')!
+      .replace('--calendar-card-todo-ring:', '');
+    expect(ring).not.toBe('red');
+    expect(row.style.getPropertyValue('--calendar-card-legend-color')).toBe(ring);
   });
 });
