@@ -321,6 +321,22 @@ describe('filterableIds', () => {
     ]);
     expect(filterableIds(['calendar.anna'], NO_TODOS)).toEqual(['calendar.anna']);
   });
+
+  it('offers a list also named among the calendars once, as a list', () => {
+    const setup = setupOf({
+      entities: ['calendar.anna', 'todo.chores'],
+      todo_lists: ['todo.chores'],
+    });
+    expect(filterableIds(['calendar.anna', 'todo.chores'], setup)).toEqual([
+      'calendar.anna',
+      'todo.chores',
+    ]);
+    // Without lists, a `todo.*` among the calendars stays a calendar of the filter's.
+    expect(filterableIds(['calendar.anna', 'todo.chores'], NO_TODOS)).toEqual([
+      'calendar.anna',
+      'todo.chores',
+    ]);
+  });
 });
 
 describe('the defaults', () => {

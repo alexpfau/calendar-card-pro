@@ -467,11 +467,13 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(chores.classList.contains('todo-list')).toBe(true);
     expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');
 
-    // Named in both places, Chores is a list wherever the legend draws it, as the card reads it
-    // (`TodoConfig.filterableIds`), and every row of it opens the list.
+    // Named in both places, Chores is a list, as the card reads it, and the filter offers it
+    // once (`TodoConfig.filterableIds`), opening the list.
     const both = { ...beside, entities: [ANNA, CHORES] };
     const twice = await mount(both, at);
-    expect(rows(twice).length).toBeGreaterThan(0);
+    expect(
+      twice.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${CHORES}"]`),
+    ).toHaveLength(1);
     for (const each of rows(twice)) {
       expect(each.classList.contains('todo-list')).toBe(true);
       expect(await pageOf(both, partOn(pathOf(each), twice)!)).toBe('todo_list:0');

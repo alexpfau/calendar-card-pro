@@ -164,14 +164,17 @@ export function resolveTodoSetup(
 }
 
 /**
- * Every id the filter can hide: the legend's calendars, then every configured list.
+ * Every id the filter can hide: the legend's calendars, then every configured list. A list also
+ * named under `entities:` is offered once, as a list, which is how the card reads it.
  *
  * @param calendars - The legend's calendar ids (`Legend.legendCalendarIds`)
  * @param setup - The card's setup
- * @returns The ids, calendars first
+ * @returns The ids, calendars first, each once
  */
 export function filterableIds(calendars: ReadonlyArray<string>, setup: TodoSetup): string[] {
-  return [...calendars, ...setup.lists];
+  if (setup.lists.length === 0) return [...calendars];
+  const lists = new Set(setup.lists);
+  return [...calendars.filter((id) => !lists.has(id)), ...setup.lists];
 }
 
 /** The narrowest card the sidebar docks on, in CSS pixels. */
