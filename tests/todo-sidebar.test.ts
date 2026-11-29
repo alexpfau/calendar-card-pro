@@ -275,6 +275,25 @@ describe('the sidebar', () => {
     ).toBe(false);
   });
 
+  it('measures probes built as its rows and headers are, buttons where they hold one', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    const shape = (element: Element | null): string =>
+      element
+        ? `${element.tagName.toLowerCase()}.${[...element.classList]
+            .filter((c) => c.startsWith('todo-') && !c.startsWith('todo-sb-'))
+            .sort()
+            .join('.')}(${[...element.children].map(shape).join(',')})`
+        : '';
+    const row = $(card, `[data-key="${CSS.escape(key(CHORES, 'w1'))}"]`)!;
+    const body = (element: Element) => element.querySelector(':scope > .todo-body')!;
+    expect(body($(card, '[data-measure="row"]')!).tagName).toBe(body(row).tagName);
+    expect(body($(card, '[data-measure="row2"]')!).tagName).toBe(body(row).tagName);
+    expect(shape($(card, '[data-measure="head"] h3 > *'))).toBe(
+      shape($(card, `[data-block-key="list:${CHORES}"] h3 > *`)).replace(/\(.*\)$/, '()'),
+    );
+  });
+
   it('takes two lines a row once a title’s room falls below 110 px, and one again past 118', async () => {
     const card = await mount(CARD, home());
     await measure(card, { height: 400, room: 170, due: 50 });
@@ -480,7 +499,7 @@ describe('the sidebar', () => {
     );
     await measure(card);
     expect($(card, '.todo-sb-foot')).toBeNull();
-    expect($(card, '.todo-sb h3 button')).toBeNull();
+    expect($(card, '.todo-sb-block[data-block-key] h3 button')).toBeNull();
     expect($(card, `[data-block-key="list:${CHORES}"] .todo-sb-plain`)).not.toBeNull();
     // The + still adds.
     expect($(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)).not.toBeNull();

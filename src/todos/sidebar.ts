@@ -708,32 +708,32 @@ export function createSidebar(
 
   /**
    * The hidden probes the sidebar is measured by: a header, each kind of row, and every due word
-   * Lists mode would draw, laid out as the real ones are and never planned.
+   * Lists mode would draw, laid out as the real ones are and never planned. Each is built of the
+   * elements the real one is, buttons included: a button is drawn border-box, so a span in its
+   * place would add its padding to its least height.
    *
    * @returns The probes
    */
   const probes = () =>
-    html`<div class="todo-sb-probes" aria-hidden="true">
+    html`<div class="todo-sb-probes" aria-hidden="true" inert>
       <section class="todo-sb-block" data-measure="head">
         <div class="todo-sb-head">
-          <h3 class="todo-sb-heading"><span class="todo-route">M</span></h3>
+          <h3 class="todo-sb-heading"><button type="button" class="todo-route">M</button></h3>
         </div>
       </section>
       <div class="todo-row todo-sb-one" data-measure="row">
         <span class="todo-check"></span
-        ><span class="todo-body"
-          ><span class="todo-text"
-            ><span class="todo-title" data-measure="room">M</span></span
-          ></span
-        >
+        ><button type="button" class="todo-body">
+          <span class="todo-text"><span class="todo-title" data-measure="room">M</span></span>
+        </button>
       </div>
       <div class="todo-row todo-sb-two" data-measure="row2">
         <span class="todo-check"></span
-        ><span class="todo-body"
-          ><span class="todo-text"
+        ><button type="button" class="todo-body">
+          <span class="todo-text"
             ><span class="todo-title">M</span><span class="todo-meta">M</span></span
-          ></span
-        >
+          >
+        </button>
       </div>
       <div class="todo-sb-status" data-measure="status">M</div>
       ${repeat(
