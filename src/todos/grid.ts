@@ -64,8 +64,10 @@ interface Timed {
 interface Head {
   /** Whether the marks take a second line under the dates. */
   readonly below: boolean;
-  /** Each column's offset: under the date for a second line, else up to the date's line. */
-  readonly offsets: readonly number[];
+  /** Each column's offset from its header's top for a second line, else up from its bottom. */
+  readonly block: readonly number[];
+  /** Each column's offset from its header's inline start: after its date, else under it. */
+  readonly inline: readonly number[];
 }
 
 /** One card's Grid, between its render and its measurement. */
@@ -113,7 +115,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         timed: [],
         moved: false,
         placed: new Map(),
-        head: { below: false, offsets: [] },
+        head: { below: false, block: [], inline: [] },
         sizes: new WeakMap(),
         observed: new Set(),
       };
@@ -227,10 +229,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const mark = (day: CalendarDay, column: number, count: number, overdue: boolean, head: Head) => {
     const { session } = day;
     const language = session.host.language();
-    const offset = head.offsets[column] ?? 0;
-    const style = `grid-column: ${column + 2}; grid-row: 2; ${
-      head.below ? `margin-block-start: ${offset}px` : `margin-block-end: ${offset}px`
-    }`;
+    const block = head.block[column] ?? 0;
+    const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${
+      head.inline[column] ?? 0
+    }px; ${head.below ? `margin-block-start: ${block}px` : `margin-block-end: ${block}px`}`;
     const overdueText = session.inDirection(String(day.overdue));
     const overduePart = overdue
       ? day.route
@@ -514,12 +516,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         changed = true;
       }
     });
-    // The marks after each date share its line where every column leaves them room, else all take
-    // a second line under the dates, measured once for the whole row (spec decision 46).
+    // The marks right after each date share its line where every column leaves them room, else all
+    // take a second line under the dates, measured once for the whole row (spec decision 46).
     const marks = [...root.querySelectorAll<HTMLElement>('.todo-grid-mark')];
     if (marks.length > 0) {
       let below = false;
-      const offsets: number[] = [];
+      const after: number[] = [];
+      const start: number[] = [];
+      const up: number[] = [];
       let under = 0;
       for (const element of marks) {
         const column = Number(element.dataset.column);
@@ -533,30 +537,41 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         );
         const line = parts.length ? parts : [date.getBoundingClientRect()];
         const rtl = getComputedStyle(header).direction === 'rtl';
-        const room = rtl
-          ? Math.min(...line.map((box) => box.left)) - cell.left
-          : cell.right - Math.max(...line.map((box) => box.right));
-        if (room < element.getBoundingClientRect().width + MARK_GAP) below = true;
-        offsets[column] = Math.max(0, cell.bottom - Math.max(...line.map((box) => box.bottom)));
+        const edge = rtl
+          ? cell.right - Math.min(...line.map((box) => box.left))
+          : Math.max(...line.map((box) => box.right)) - cell.left;
+        const lead = rtl
+          ? cell.right - Math.max(...line.map((box) => box.right))
+          : Math.min(...line.map((box) => box.left)) - cell.left;
+        const width = Math.max(element.getBoundingClientRect().width, element.scrollWidth);
+        if (cell.width - edge < width + MARK_GAP) below = true;
+        after[column] = Math.round(edge + MARK_GAP);
+        start[column] = Math.max(0, Math.round(lead));
+        up[column] = Math.max(
+          0,
+          Math.round(cell.bottom - Math.max(...line.map((box) => box.bottom))),
+        );
         under = Math.max(
           under,
           (header.firstElementChild ?? header).getBoundingClientRect().height,
         );
       }
       const head: Head = below
-        ? { below, offsets: offsets.map(() => Math.round(under)) }
-        : { below, offsets: offsets.map((offset) => Math.round(offset)) };
+        ? { below, block: up.map(() => Math.round(under)), inline: start }
+        : { below, block: up, inline: after };
+      const same = (a: readonly number[], b: readonly number[]) =>
+        a.length === b.length && a.every((value, index) => value === b[index]);
       if (
         head.below !== state.head.below ||
-        head.offsets.length !== state.head.offsets.length ||
-        head.offsets.some((offset, index) => offset !== state.head.offsets[index])
+        !same(head.block, state.head.block) ||
+        !same(head.inline, state.head.inline)
       ) {
         if (head.below !== state.head.below) state.moved = true;
         state.head = head;
         changed = true;
       }
     } else if (state.head.below) {
-      state.head = { below: false, offsets: [] };
+      state.head = { below: false, block: [], inline: [] };
       state.moved = true;
       changed = true;
     }

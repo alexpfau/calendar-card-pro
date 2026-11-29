@@ -1516,15 +1516,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 1em;
     }
 
-    /* A day's mark after its date: today's overdue number and "+N" for what the day does not
-       draw, each a 24px target. On the date's line where every column leaves it room, else on a
-       second line under the dates, which the card's measurement sets for the whole row. */
+    /* A day's mark right after its date: today's overdue number and "+N" for what the day does
+       not draw, each a 24px target. On the date's line where every column leaves it room, else on a
+       second line under the dates; where, the card's measurement says for the whole row. */
     .todo-grid-mark {
       z-index: 1;
       display: flex;
       align-items: center;
       align-self: end;
-      justify-self: end;
+      justify-self: start;
       gap: 4px;
       min-inline-size: 0;
       font-size: var(--calendar-card-font-size-time, 0.8em);
@@ -1536,7 +1536,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-grid-mark.below {
       align-self: start;
-      justify-self: start;
     }
 
     .todo-grid-overdue,

@@ -505,6 +505,15 @@ describe('Grid’s to-dos', () => {
     expect(pills(full)[0]).toBe('2/1 1 overdue');
   });
 
+  it('puts a day’s mark right after its date, on the date’s line', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount();
+    const mark = $(card, '.todo-grid-mark')!;
+    expect(mark.classList.contains('below')).toBe(false);
+    // The date's line ends 60px into its 150px column; the mark starts 4px after it, at its bottom.
+    expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '5px']);
+  });
+
   it('takes a second line under every date where one column leaves its marks no room', async () => {
     setDateWidth(140);
     unlayOut = layOutGrid();
