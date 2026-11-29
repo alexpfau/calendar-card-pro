@@ -59,7 +59,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       );
     }
 
+    /* The overdue dot's ink, on the card, whose capsule draws the dot (the seams' stylesheet) and
+       whose Today tile's mark takes it too; brighter than the overdue text's, as a mark is small.
+       A theme's --calendar-card-todo-overdue paints the dot instead. */
+    :host {
+      --todo-dot-ink: color-mix(
+        in srgb,
+        var(--warning-color, #ffa600) 55%,
+        var(--primary-text-color)
+      );
+    }
+
+    /* Without color-mix() each ink above is invalid wherever it is read, so the floors here. */
     @supports not (color: color-mix(in srgb, red, blue)) {
+      :host {
+        --todo-dot-ink: var(--warning-color, #ffa600);
+      }
       .todo-surface,
       .todo-panel,
       .todo-list-heading {
@@ -72,6 +87,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     @supports (color: color-mix(in oklab, red, blue)) {
+      :host {
+        --todo-dot-ink: color-mix(
+          in oklab,
+          var(--warning-color, #ffa600) 70%,
+          var(--primary-text-color)
+        );
+      }
       .todo-surface,
       .todo-panel {
         --todo-overdue-ink: color-mix(
@@ -96,6 +118,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
       (width: round(1px, 1px)) {
+      :host {
+        --todo-dot-ink: oklab(
+          from color-mix(in oklab, var(--warning-color, #ffa600) 70%, var(--primary-text-color)) l
+            calc(a * 1.8) calc(b * 1.8)
+        );
+      }
       .todo-surface,
       .todo-panel {
         --todo-overdue-ink: oklab(
@@ -345,7 +373,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    /* The Today tile's mark takes the dot's ink (spec 17.1), defined on the card. */
+    /* The Today tile's mark takes the dot's ink (spec 17.1), defined on the card above. */
     .todo-overdue-mark {
       color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));
     }

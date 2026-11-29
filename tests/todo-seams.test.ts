@@ -7,7 +7,7 @@
  * while no surface is on.
  */
 
-import { html } from 'lit';
+import { css, html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
@@ -22,6 +22,7 @@ import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as MonthRender from '../src/rendering/month';
 import { type TodoLeaves, aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
+import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
 import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
@@ -893,6 +894,24 @@ describe('the seams’ stylesheet', () => {
     expect(1000 - TodoConfig.sidebarWidth(1000) - parseFloat(value('.todo-dock', 'gap')!)).toBe(
       TodoConfig.calendarWidth(1000),
     );
+  });
+
+  it('leaves the overdue dot’s ink to todos.js, which sets the dot and defines it on the card', () => {
+    expect(seams.filter((decl) => decl.property === '--todo-dot-ink')).toEqual([]);
+    const ink = declarations(todoStyles(css).cssText).filter(
+      (decl) => decl.property === '--todo-dot-ink',
+    );
+    // Each tier on the card, and the floor a browser without color-mix() can draw (spec 17.1).
+    expect(ink.map((decl) => [decl.at.join(), decl.selectors.join()])).toEqual([
+      ['', ':host'],
+      ['@supports not (color: color-mix(in srgb, red, blue))', ':host'],
+      ['@supports (color: color-mix(in oklab, red, blue))', ':host'],
+      [
+        '@supports (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))',
+        ':host',
+      ],
+    ]);
+    expect(ink[1].value).toBe('var(--warning-color, #ffa600)');
   });
 
   it('is adopted once by a card with lists, after the card’s own sheets', async () => {
