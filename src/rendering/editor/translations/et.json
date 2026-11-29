@@ -1241,5 +1241,17 @@
   "overlay.days_to_show": "Kuvatavate päevade arv",
   "overlay.days_to_show.helper": "Loetelus, Veergudes ja Ajarastris. Kui vähem mahub, näitavad Veerud ja Ajaraster nii palju, kui mahub.",
   "overlay.toolbar.show": "Näita tööriistariba",
-  "overlay.toolbar.show.helper": "Väljas jätab alles ainult „Sulge“: pole nooli ega teisi paigutusi."
+  "overlay.toolbar.show.helper": "Väljas jätab alles ainult „Sulge“: pole nooli ega teisi paigutusi.",
+  "todo_lists.chose": "Valitud: {name}. „Lisa“ paneb selle kaardile ja avab selle lehe.",
+  "todo_lists.already": "{name} on juba kaardil.",
+  "todo_lists.open": "Ava {name}",
+  "todo_list.name": "Nimi",
+  "todo_list.fact.add": "Lisa",
+  "todo_list.color": "Värv",
+  "heading.name_and_color": "Nimi ja värv",
+  "todo_list.fact.delete": "Kustuta",
+  "todo_list.fact.move": "Teisalda",
+  "todo_list.fact.rename": "Nimeta ümber",
+  "todo_list.fact.notes": "Märkmed",
+  "todo_list.fact.read_only": "Kirjutuskaitstud"
 }

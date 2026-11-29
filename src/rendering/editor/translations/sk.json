@@ -1241,5 +1241,16 @@
   "overlay.days_to_show": "Zobrazované dni",
   "overlay.days_to_show.helper": "V rozloženiach Zoznam, Stĺpce a Časová mriežka. Kde sa zmestí menej, Stĺpce a Časová mriežka zobrazia toľko, koľko sa zmestí.",
   "overlay.toolbar.show": "Zobraziť panel nástrojov",
-  "overlay.toolbar.show.helper": "Vypnuté ponechá iba „Zavrieť“: bez šípok a iných rozložení."
+  "overlay.toolbar.show.helper": "Vypnuté ponechá iba „Zavrieť“: bez šípok a iných rozložení.",
+  "todo_lists.chose": "Vybraný kalendár {name}. Tlačidlo Pridať ho pridá na kartu a otvorí jeho stránku.",
+  "todo_lists.already": "Kalendár {name} už na karte je.",
+  "todo_lists.open": "Otvoriť kalendár {name}",
+  "todo_list.name": "Názov kalendára",
+  "todo_list.fact.add": "Pridať",
+  "todo_list.color": "Farba",
+  "heading.name_and_color": "Názov a farba",
+  "todo_list.fact.move": "Presunúť",
+  "todo_list.fact.rename": "Premenovať",
+  "todo_list.fact.notes": "Poznámky",
+  "todo_list.fact.read_only": "Iba na čítanie"
 }

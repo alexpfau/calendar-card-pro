@@ -1240,5 +1240,16 @@
   "overlay.days_to_show": "Dni do wyświetlenia",
   "overlay.days_to_show.helper": "W układach Lista, Kolumny i Siatka czasu. Gdy mieści się mniej, Kolumny i Siatka czasu pokazują tyle, ile się zmieści.",
   "overlay.toolbar.show": "Pokaż pasek narzędzi",
-  "overlay.toolbar.show.helper": "Wyłączony zostawia tylko „Zamknij”: bez strzałek i innych układów."
+  "overlay.toolbar.show.helper": "Wyłączony zostawia tylko „Zamknij”: bez strzałek i innych układów.",
+  "todo_lists.chose": "Wybrano: {name}. „Dodaj” umieści go na karcie i otworzy jego stronę.",
+  "todo_lists.already": "Kalendarz {name} jest już na karcie.",
+  "todo_lists.open": "Otwórz: {name}",
+  "todo_list.name": "Nazwa",
+  "todo_list.fact.add": "Dodaj",
+  "todo_list.color": "Kolor",
+  "heading.name_and_color": "Nazwa i kolor",
+  "todo_list.fact.move": "Przenieś",
+  "todo_list.fact.rename": "Zmień nazwę",
+  "todo_list.fact.notes": "Notatki",
+  "todo_list.fact.read_only": "Tylko do odczytu"
 }

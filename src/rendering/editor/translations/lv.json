@@ -1241,5 +1241,17 @@
   "overlay.days_to_show": "Rādāmo dienu skaits",
   "overlay.days_to_show.helper": "Sarakstā, Kolonnās un Laika režģī. Kur ietilpst mazāk, Kolonnas un Laika režģis rāda tik, cik ietilpst.",
   "overlay.toolbar.show": "Rādīt rīkjoslu",
-  "overlay.toolbar.show.helper": "Izslēgts atstāj tikai „Aizvērt“: bez bultiņām un citiem izkārtojumiem."
+  "overlay.toolbar.show.helper": "Izslēgts atstāj tikai „Aizvērt“: bez bultiņām un citiem izkārtojumiem.",
+  "todo_lists.chose": "Izvēlēts: {name}. „Pievienot“ to pievieno kartei un atver tā lapu.",
+  "todo_lists.already": "{name} jau ir kartē.",
+  "todo_lists.open": "Atvērt: {name}",
+  "todo_list.name": "Nosaukums",
+  "todo_list.fact.add": "Pievienot",
+  "todo_list.color": "Krāsa",
+  "heading.name_and_color": "Nosaukums un krāsa",
+  "todo_list.fact.delete": "Dzēst",
+  "todo_list.fact.move": "Pārvietot",
+  "todo_list.fact.rename": "Pārdēvēt",
+  "todo_list.fact.notes": "Piezīmes",
+  "todo_list.fact.read_only": "Tikai lasāms"
 }

@@ -1598,6 +1598,7 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // `Name` is the ordinary German word for it, spelled as in English.
   'de:entity.name',
   'de:toolbar.buttons.name',
+  'de:todo_list.name',
 
   // Quick Setup's review row naming the layout: `Layout` is the word German, Italian, Swedish and
   // Norwegian use for it elsewhere in the editor ("Alle Layouts", "Tutti i layout", "Alla

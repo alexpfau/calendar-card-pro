@@ -1241,5 +1241,17 @@
   "overlay.days_to_show": "Dagar att visa",
   "overlay.days_to_show.helper": "I Lista, Kolumner och Tidsrutnät. Där färre får plats visar Kolumner och Tidsrutnät så många som får plats.",
   "overlay.toolbar.show": "Visa verktygsfält",
-  "overlay.toolbar.show.helper": "Av lämnar bara Stäng kvar: inga pilar och inga andra layouter."
+  "overlay.toolbar.show.helper": "Av lämnar bara Stäng kvar: inga pilar och inga andra layouter.",
+  "todo_lists.chose": "{name} har valts. ”Lägg till” lägger den på kortet och öppnar dess sida.",
+  "todo_lists.already": "{name} finns redan på kortet.",
+  "todo_lists.open": "Öppna {name}",
+  "todo_list.name": "Namn",
+  "todo_list.fact.add": "Lägg till",
+  "todo_list.color": "Färg",
+  "heading.name_and_color": "Namn och färg",
+  "todo_list.fact.delete": "Radera",
+  "todo_list.fact.move": "Flytta",
+  "todo_list.fact.rename": "Byt namn",
+  "todo_list.fact.notes": "Anteckningar",
+  "todo_list.fact.read_only": "Skrivskyddad"
 }

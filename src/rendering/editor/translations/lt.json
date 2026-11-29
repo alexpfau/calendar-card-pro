@@ -1241,5 +1241,17 @@
   "overlay.days_to_show": "Rodomų dienų skaičius",
   "overlay.days_to_show.helper": "Sąraše, Stulpeliuose ir Laiko tinklelyje. Kur telpa mažiau, Stulpeliai ir Laiko tinklelis rodo tiek, kiek telpa.",
   "overlay.toolbar.show": "Rodyti įrankių juostą",
-  "overlay.toolbar.show.helper": "Išjungus lieka tik „Uždaryti“: be rodyklių ir kitų išdėstymų."
+  "overlay.toolbar.show.helper": "Išjungus lieka tik „Uždaryti“: be rodyklių ir kitų išdėstymų.",
+  "todo_lists.chose": "Pasirinktas „{name}“. „Pridėti“ įtrauks jį į kortelę ir atvers jo puslapį.",
+  "todo_lists.already": "„{name}“ jau yra kortelėje.",
+  "todo_lists.open": "Atverti „{name}“",
+  "todo_list.name": "Kalendoriaus pavadinimas",
+  "todo_list.fact.add": "Pridėti",
+  "todo_list.color": "Spalva",
+  "heading.name_and_color": "Pavadinimas ir spalva",
+  "todo_list.fact.delete": "Ištrinti",
+  "todo_list.fact.move": "Perkelti",
+  "todo_list.fact.rename": "Pervadinti",
+  "todo_list.fact.notes": "Pastabos",
+  "todo_list.fact.read_only": "Tik skaityti"
 }

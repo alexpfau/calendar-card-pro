@@ -1241,5 +1241,16 @@
   "overlay.days_to_show": "표시할 일수",
   "overlay.days_to_show.helper": "목록, 열, 그리드에 적용됩니다. 공간이 부족하면 열과 그리드는 들어가는 만큼만 표시합니다.",
   "overlay.toolbar.show": "도구 모음 표시",
-  "overlay.toolbar.show.helper": "끄면 ‘닫기’만 남고 화살표와 다른 레이아웃은 표시되지 않습니다."
+  "overlay.toolbar.show.helper": "끄면 ‘닫기’만 남고 화살표와 다른 레이아웃은 표시되지 않습니다.",
+  "todo_lists.chose": "{name} 선택됨. 추가를 누르면 카드에 추가되고 해당 페이지가 열립니다.",
+  "todo_lists.already": "{name} 캘린더는 이미 카드에 있습니다.",
+  "todo_lists.open": "{name} 열기",
+  "todo_list.name": "이름",
+  "todo_list.fact.add": "추가",
+  "heading.name_and_color": "이름 및 색상",
+  "todo_list.fact.delete": "삭제",
+  "todo_list.fact.move": "이동",
+  "todo_list.fact.rename": "이름 변경",
+  "todo_list.fact.notes": "메모",
+  "todo_list.fact.read_only": "읽기 전용"
 }
