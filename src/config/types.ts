@@ -2095,8 +2095,8 @@ export interface Translations {
   viewGrid: string;
   viewMonth: string;
   /**
-   * The To-dos view's name: the switcher's entry beside the layouts and its pictogram's name, the
-   * capsule's word, on a card with to-do lists (spec §19.1).
+   * The To-dos view's name: the switcher's entry beside the layouts and its pictogram's name, on a
+   * card with to-do lists (spec §19.1).
    */
   viewTodos: string;
   /**

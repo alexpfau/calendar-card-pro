@@ -9,11 +9,6 @@
     "few": "{count} overdue",
     "other": "{count} overdue"
   },
-  "dueTodayCount": {
-    "one": "{count} due today",
-    "few": "{count} due today",
-    "other": "{count} due today"
-  },
   "todoCount": {
     "one": "{count} to-dos",
     "few": "{count} to-dos",
@@ -26,7 +21,6 @@
   "completed": "Completed",
   "open": "Open",
   "noStatus": "No status",
-  "calendar": "Calendar",
   "addWithDetails": "Add with details",
   "addToList": "Add to {list}",
   "adding": "Adding…",

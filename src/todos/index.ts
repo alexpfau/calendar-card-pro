@@ -139,31 +139,22 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     chrome(host): TodoChrome {
       if (!onPage(host)) {
-        return { count: 0, overdue: false, capsuleName: '', canAdd: false, overdueText: '' };
+        return { overdue: false, canAdd: false, overdueText: '' };
       }
       const session = sessionOf(host);
       const model = session.model();
       const hidden = new Set(host.hiddenLists());
-      // The capsule's number belongs to the calendar view, so it follows the filter (spec §3.6).
+      // ◧'s dot belongs to the calendar view, so it follows the filter (spec §3.6).
       const counts = railCounts({
         ...model,
         lists: model.lists.filter((list) => !hidden.has(list.id)),
       });
       const strings = session.strings();
       const language = host.language();
-      const parts = [
-        counts.dueToday ? countText(strings.dueTodayCount, language, counts.dueToday) : '',
-        counts.overdueCount ? countText(strings.overdueCount, language, counts.overdueCount) : '',
-      ].filter(Boolean);
-      const word = session.t().viewTodos;
       const view = views.get(host);
       const sidebar = sidebars.get(host);
       return {
-        count: counts.today,
         overdue: counts.overdue,
-        capsuleName: session.inDirection(
-          [counts.today ? `${word} ${counts.today}` : word, ...parts].join(', '),
-        ),
         canAdd: model.lists.some((list) => list.can.add),
         overdueText: counts.overdueCount
           ? countText(strings.overdueCount, language, counts.overdueCount)
