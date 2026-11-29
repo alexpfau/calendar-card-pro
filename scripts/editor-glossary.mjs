@@ -1339,4 +1339,43 @@ export const GLOSSARY_TERMS = [
       lv: ['Atjaunošan', 'Atjaunot'],
     },
   },
+  {
+    // Decided with the to-do translations (backlog item 22): the To-dos view and page, named by the
+    // card's own word for to-dos in each language, the switcher's `viewTodos`.
+    name: 'to-dos',
+    sense: 'the To-dos view and the editor page of the same name; a to-do is one item of a list',
+    decided: {
+      de: 'Aufgaben',
+      et: 'Ülesanded',
+      it: 'Attività',
+      ja: 'ToDo',
+      ko: '할 일',
+      lt: 'Užduotys',
+      lv: 'Uzdevumi',
+      nb: 'Gjøremål',
+      pl: 'Zadania',
+      sk: 'Úlohy',
+      sv: 'Att göra',
+    },
+    rejected: {},
+  },
+  {
+    // Decided with the to-do translations: Home Assistant's own word for one of its to-do lists.
+    name: 'to-do list',
+    sense: 'one of Home Assistant’s to-do lists, which the card shows beside its calendars',
+    decided: {
+      de: 'To-do-Liste',
+      et: 'Ülesannete loend',
+      it: 'Lista di attività',
+      ja: 'To-Doリスト',
+      ko: '할 일 목록',
+      lt: 'Užduočių sąrašas',
+      lv: 'Darāmo lietu saraksts',
+      nb: 'Gjøremålsliste',
+      pl: 'Lista zadań',
+      sk: 'Zoznam úloh',
+      sv: 'Att-göra-lista',
+    },
+    rejected: {},
+  },
 ];

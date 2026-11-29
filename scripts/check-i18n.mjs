@@ -1638,6 +1638,12 @@ const GLOSSARY_QUALIFIED_OK = new Set([
   // Korean qualifies them as choosing a calendar for the same reason.
   'ko:calendars.pick',
   'ko:entry.calendar',
+  // The to-do list picker says it picks one, as the calendar picker does.
+  'de:todo_lists.pick',
+  'ko:todo_lists.pick',
+
+  // The sidebar's Show stands alone as a label, so German capitalizes the decided verb.
+  'de:todos.sidebar_mode',
 
   // A toolbar button's icon, qualified as the button's own for the same collision.
   'et:toolbar.buttons.icon',
