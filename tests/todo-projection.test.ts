@@ -518,6 +518,21 @@ describe('List', () => {
     // Shopping's Saturday Bread names no lane: the day's own row.
     expect(rowsOf(acrossOf(card, '2026-06-20')!)).toEqual(['○ Bread']);
   });
+
+  it('takes the named lane of a calendar it names by its ID', async () => {
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 4,
+        lanes: true,
+        entities: [{ entity: ANNA, lane: 'Parents' }, BEN],
+        todo_lists: [{ entity: CHORES, lane: ANNA }],
+      },
+      900,
+    );
+    expect(rowsOf(laneCell(card, '2026-06-17', 'Parents')!)).toContain('○ Call the dentist');
+    expect(rowsOf(laneCell(card, '2026-06-17', BEN)!)).toEqual(['Football']);
+  });
 });
 
 describe('a calendar to-do that leaves', () => {
