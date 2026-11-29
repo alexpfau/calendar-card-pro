@@ -53,19 +53,24 @@ todos:
 - List and Columns show up to eight to-dos a day, then **+N more**, which opens the day's panel
   with all of it.
 - Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins
-  the day's **+N more**, which names events and to-dos apart. Narrower, a small ring under a day's
-  date marks its to-dos, and the day's list below the month holds them after its events.
+  the day's **+N more**, which names events and to-dos apart. While a check-off or a reopen can
+  still be taken back, no line moves: the overdue count keeps its line, empty, when its last to-do
+  is checked off, and one a reopen brings back is counted after the date, until Home Assistant has
+  the change. Narrower, a small ring under a day's date marks its to-dos, and the day's list below
+  the month holds them after its events.
 - Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
   and one with a time at that time, wherever no event is drawn. To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted after the day's date,
   as **+2**, which opens the day's panel. Checking off the last overdue to-do empties today's band
   row for it, and the row keeps its height until a to-do on a day Grid shows is added, removed or
-  moved, so Grid's events never shift for a check-off.
+  moved, so Grid's events never shift for a check-off. A count a reopen brings back is shown after
+  the date until Home Assistant has the change.
 - While any list holds an overdue to-do, today starts with a count such as **2 overdue**, which
   opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
 - The circle [checks a to-do off](#checking-off-editing), and its title opens its details; in the
-  day's panel, both leave the panel open. On Month's and Grid's narrow lines a press opens the
+  day's panel, both leave the panel open. On Month's and Grid's narrow lines, a mouse click on the
+  ring checks the to-do off, and any other press, a finger's on the ring included, opens its
   details, where the **Completed** row checks it off. A list hidden with the
   [filter](#hiding-lists-with-the-filter) leaves the days too.
 

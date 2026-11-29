@@ -90,6 +90,8 @@ const LIST_CARD = { todo_lists: [CHORES, SHOPPING], view: 'month', toolbar: { sh
 let recorder: Recorder;
 /** Each popover a card asked Home Assistant to show. */
 let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
+/** The surfaces as the module ships them, put back after each test. */
+const SHIPPED = [...TodoConfig.TODO_SURFACES];
 
 beforeEach(() => {
   requests = [];
@@ -97,12 +99,16 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
   recorder.install();
+  // The To-dos view alone, whichever test runs first: the shipped set also has the sidebar, which
+  // draws the calendar's ◧ where these tests expect its room.
+  TodoConfig.TODO_SURFACES.clear();
   TodoConfig.TODO_SURFACES.add('view');
 });
 
 afterEach(() => {
   document.body.replaceChildren();
   TodoConfig.TODO_SURFACES.clear();
+  for (const surface of SHIPPED) TodoConfig.TODO_SURFACES.add(surface);
   vi.useRealTimers();
   recorder.uninstall();
 });

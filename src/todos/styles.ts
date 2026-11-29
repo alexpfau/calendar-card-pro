@@ -1322,6 +1322,28 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
     }
 
+    /* A mouse can check a dense line off on its ring (ring.ts), so a mouse over an open ring sees
+       its dot coming; a finger, which opens the details there, never does. */
+    @media (hover: hover) and (pointer: fine) {
+      .todo-checkable > .todo-line-ring:not(.done):hover {
+        background: radial-gradient(
+          circle,
+          color-mix(
+              in srgb,
+              var(--calendar-card-todo-ring, var(--secondary-text-color)) 50%,
+              transparent
+            )
+            0 30%,
+          transparent 32%
+        );
+      }
+    }
+
+    /* The track of an overdue entry gone with a status, held at its height, unseen (spec 4.5). */
+    .todo-month-strut {
+      visibility: hidden;
+    }
+
     .todo-line-ring.done {
       background: radial-gradient(
         circle,
@@ -1594,6 +1616,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset: -1px 0;
     }
 
+    /* Over that target, so a mouse over the ring is over the ring and sees its dot. */
+    .todo-grid-marker > .todo-line-ring {
+      position: relative;
+    }
+
     .todo-grid-pill.todo-overdue .todo-grid-title,
     .todo-grid-marker.todo-overdue .todo-grid-title {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
@@ -1667,6 +1694,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     span.todo-grid-overdue {
       cursor: default;
       pointer-events: none;
+    }
+
+    /* Its place held, unseen, while its last overdue to-do's check-off is not yet confirmed. */
+    .todo-grid-held {
+      visibility: hidden;
     }
 
     .todo-grid-overdue .todo-entry-glyph {
