@@ -108,14 +108,15 @@ export const todoSeamStyles: CSSResult = css`
   }
 
   /* The To-dos view's heading row: the title as the small label it is over the month, over the
-     view's own heading, and beside the rail over the pane, as beside the docked sidebar it is over
-     the calendar column. */
+     view's own heading. Where the calendar's heading row sits beside the docked sidebar, this one
+     stands in by the sidebar's width and the dock's gap, so the title keeps its place on a switch
+     whether or not the view draws its rail; the layout's own inset stays. */
   .toolbar-heading.todos-body {
     margin-bottom: 0;
   }
 
-  .calendar-card-pro .card-toolbar.toolbar-heading.beside-rail {
-    padding-inline-start: calc(clamp(256px, 29%, 320px) + 16px);
+  .toolbar-heading.beside-dock {
+    margin-inline-start: calc(var(--todo-dock-inline, 0px) + 16px);
   }
 
   /* The dock: the sidebar at the inline start, 16px, then the calendar column, which keeps the

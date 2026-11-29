@@ -106,8 +106,8 @@ view: todos
 - **+** adds a to-do to the list you are on, or else to the first list that takes one, due today
   from Today and tomorrow from Scheduled. Without a toolbar it sits beside the small switcher, while
   the To-dos view shows.
-- With a toolbar, the title stays the small label over the To-dos view's heading, as it is over the
-  month.
+- With a toolbar, the title stays the small label it is over the month, in the same place, so a
+  switch moves nothing but the view below it.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
 

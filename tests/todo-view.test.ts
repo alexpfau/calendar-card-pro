@@ -888,22 +888,53 @@ describe('+ in the To-dos view', () => {
 });
 
 describe('the title in the To-dos view', () => {
-  it('stays the small label over the view’s heading, over the pane beside the rail', async () => {
+  it('stays the small label, where the calendar’s is beside the sidebar, with the rail or without', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, title: 'Family' }, home());
-    const heading = () => $(card, '.toolbar-heading');
-    expect(heading()?.classList.contains('no-month')).toBe(false);
+    const heading = () => $(card, '.toolbar-heading')!;
+    const dock = () => $(card, 'ha-card')!.style.getPropertyValue('--todo-dock-inline');
+    expect($(card, '.todo-sidebar')?.style.inlineSize).toBe('320px');
+    expect(heading().closest('.todo-calendar')).not.toBeNull();
+    expect(heading().classList.contains('no-month')).toBe(false);
+
     await press(card, '[data-view="todos"]');
     expect($(card, '.todo-rail')).not.toBeNull();
-    expect([...heading()!.classList]).toEqual([
+    expect([...heading().classList]).toEqual([
       'card-toolbar',
       'toolbar-heading',
       'todos-body',
-      'beside-rail',
+      'beside-dock',
     ]);
+    // Stood in by the sidebar's own width, as the calendar column is.
+    expect(dock()).toBe('320px');
     expect(text($(card, '.toolbar-heading > .toolbar-identity > .card-header'))).toBe('Family');
-    // Without the rail, over the one pane.
+
+    // With the rail folded, as on a card too short for it, the title stays where it was.
     await press(card, '[aria-controls="todo-rail"]');
-    expect([...heading()!.classList]).toEqual(['card-toolbar', 'toolbar-heading', 'todos-body']);
+    expect($(card, '.todo-rail')).toBeNull();
+    expect(heading().classList.contains('beside-dock')).toBe(true);
+    expect(dock()).toBe('320px');
+
+    await press(card, '[data-view="month"]');
+    expect(heading().closest('.todo-calendar')).not.toBeNull();
+    expect(dock()).toBe('');
+  });
+
+  it('stays at the card’s start beside the rail where the calendar draws no sidebar', async () => {
+    TodoConfig.TODO_SURFACES.add('sidebar');
+    const card = await mount(
+      { ...LIST_CARD, title: 'Family', todos: { sidebar: 'closed' } },
+      home(),
+    );
+    expect($(card, '.todo-sidebar')).toBeNull();
+    await press(card, '[data-view="todos"]');
+    expect($(card, '.todo-rail')).not.toBeNull();
+    expect([...$(card, '.toolbar-heading')!.classList]).toEqual([
+      'card-toolbar',
+      'toolbar-heading',
+      'todos-body',
+    ]);
+    expect($(card, 'ha-card')!.style.getPropertyValue('--todo-dock-inline')).toBe('');
   });
 
   it('is not drawn without a title, where the heading row would hold nothing', async () => {

@@ -1055,6 +1055,19 @@ describe('the seams’ stylesheet', () => {
     );
   });
 
+  it('stands the To-dos heading row in as the dock does, and tops the pane’s heading like the month', () => {
+    // The sidebar's width, then the dock's gap: where the calendar column, and its heading row,
+    // start.
+    expect(value('.toolbar-heading.beside-dock', 'margin-inline-start')).toBe(
+      `calc(var(--todo-dock-inline, 0px) + ${value('.todo-dock', 'gap')})`,
+    );
+    // The heading's words at the top of their row, as the title menu, which fills it, draws them.
+    const pane = declarations(todoStyles(css).cssText).filter((decl) =>
+      decl.selectors.includes('.todo-pane-title'),
+    );
+    expect(pane.find((decl) => decl.property === 'align-items')?.value).toBe('flex-start');
+  });
+
   it('leaves the overdue dot’s ink to todos.js, which sets the dot and defines it on the card', () => {
     expect(seams.filter((decl) => decl.property === '--todo-dot-ink')).toEqual([]);
     const ink = declarations(todoStyles(css).cssText).filter(

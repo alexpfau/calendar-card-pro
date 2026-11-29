@@ -3116,6 +3116,11 @@ class CalendarCardPro extends LitElement {
       else if (this._todoCold && !fills) classes.push('todo-cold');
       fills ||= this._todoHold !== null || this._todoCold;
     }
+    // The sidebar's width, by which the To-dos body's heading row stands in where the calendar's
+    // sits beside it.
+    if (showing && this._headingBesideDock) {
+      style['--todo-dock-inline'] = `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`;
+    }
     // A height the card has, the view fills and scrolls inside, rather than growing it: a Month
     // in a Sections slot fills through its own rule, which the view does not read (spec §7.9).
     if (showing && fills) style['--calendar-card-content-flex'] = '1 1 0';
@@ -3257,7 +3262,7 @@ class CalendarCardPro extends LitElement {
       heading: undefined,
       navigation: undefined,
       titled: !!this.effectiveTitle?.trim(),
-      besideRail: rail?.fits === true && rail.open,
+      besideDock: this._headingBesideDock,
       railButton:
         rail?.fits && Config.resolveToolbar(this.config).todos
           ? {
@@ -3287,6 +3292,15 @@ class CalendarCardPro extends LitElement {
     return (
       toolbar.show && toolbar.addEvent && this._todos?.chrome?.(this._todoHost).canAdd !== false
     );
+  }
+
+  /**
+   * Whether the calendar body's heading row sits beside the docked sidebar, in the calendar
+   * column: the To-dos body's then keeps that place, whatever its rail does, so the title does not
+   * move on a switch.
+   */
+  private get _headingBesideDock(): boolean {
+    return this._todoSetup.kind === 'mixed' && this._docked && this._sidebarShown;
   }
 
   /** Whether the sidebar is drawn: docked and open, beside the calendar body. */

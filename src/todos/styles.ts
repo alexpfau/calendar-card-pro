@@ -182,9 +182,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: 0;
     }
 
+    /* The heading at the row's top, so its words sit where the month's do under the card's title,
+       with the rail and without it: the title menu fills the row, a heading beside the rail does
+       not. */
     .todo-pane-title {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
       min-block-size: 44px;
     }
