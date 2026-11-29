@@ -87,7 +87,11 @@ sidebar. The card imports it once per page, by a URL it
 computes beside its own (`src/utils/todos-loader.ts` › `todosModuleUrl`, query copied as for the
 editor), and hands it Lit and the logger through a kit (`src/todos/kit.ts`), so it carries no
 Lit runtime and defines no element. The build fails if anything outside `src/todos/` and
-`src/translations/todos/` reaches its graph (`rollup.config.mjs` › `todosGraph`). Until every
+`src/translations/todos/` reaches its graph (`rollup.config.mjs` › `todosGraph`). What it needs of
+the card's own code comes through the kit too, as the very function: its `Intl` calls take their
+locales from `src/todos/intl-locales.ts`, which the kit fills with the card's `intlLocales`, and
+`tests/intl-fallback.test.ts` fails on a call that does not, or on a binding that is not the
+card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style. Until every
 to-do surface is on, the card asks for it only for a surface in `TODO_SURFACES`
 (`src/config/todo-config.ts`), which a landing widens; a card without lists never asks for it,
 and `tests/todo-zero-impact.test.ts` holds every such card's DOM and activity byte for byte.
@@ -277,7 +281,10 @@ nothing**, and it is read the same way. For each no-list configuration it record
 and the editor's DOM, line per node, and everything they did: `hass` reads, messages, fetches,
 timers, observers, listeners, stylesheets and storage, bytes included. The records were taken
 on the tree before any to-do code existed. A diff there means a card without lists changed,
-whatever the change was for; read it, and fix the code rather than the record.
+whatever the change was for; read it, and fix the code rather than the record. One case,
+`reconfigured-from-a-list`, is a card that had lists, so with every surface on it is compared
+through a rule (`beyondRebuild`) that allows its one rebuild and its release of the lists' leases
+and nothing else; a test beside it proves the release finishes.
 
 🚨 **A fake `hass.connection.subscribeMessage` must refuse `calendar/event/subscribe`.** Since
 v5.1 the card subscribes to every calendar it shows (`src/utils/live-calendars.ts`). A fake that
