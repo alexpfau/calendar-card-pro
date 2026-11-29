@@ -13,6 +13,7 @@ import { calendarColors } from './colors';
 import { type ResolvedTodos, listLane, normalizeTodoLists, resolveTodos } from './config';
 import type { TodoHost, TodoKit } from './kit';
 import { type Model, buildModel } from './model';
+import { type MoveDraft, type MoveOperation, startMove } from './move';
 import type { Reason } from './ops';
 import type { TodoConsumer, TodoStore } from './store';
 import { type TodoStrings, todoStrings } from './strings';
@@ -45,7 +46,7 @@ export class Session {
   constructor(
     readonly host: TodoHost,
     readonly kit: TodoKit,
-    store: TodoStore,
+    private readonly store: TodoStore,
     readonly attach: (root: ShadowRoot | Document) => void,
     private readonly owners: (cardId: string) => TodoHost | undefined = () => undefined,
   ) {
@@ -265,6 +266,60 @@ export class Session {
               ? 'locked'
               : null;
     };
+  }
+
+  /**
+   * Starts moving a to-do from this host (spec §12.3): the copy to `target`, then the original
+   * deleted from `source`, through the coordinator. The move holds a lease of its own on both lists
+   * while it runs, so closing the popover or the overlay that started it neither aborts it nor lets
+   * the lists go. Its gate, read before every send, closes once the dashboard card that owns the
+   * write leaves the page, once either list leaves this host or that card, once the lock withholds
+   * an edit or a delete (spec §3.9), or while the card is edited.
+   *
+   * @param source - The item's list
+   * @param uid - The item
+   * @param target - The list it moves to
+   * @param draft - What the copy carries
+   * @param onChange - Told as the move moves on
+   * @returns The move, or undefined where this host has no connection
+   */
+  move(
+    source: string,
+    uid: string,
+    target: string,
+    draft: MoveDraft,
+    onChange?: (move: MoveOperation) => void,
+  ): MoveOperation | undefined {
+    const ops = this.consumer.ops;
+    const hass = this.host.hass();
+    if (!ops || !hass) return undefined;
+    const lease = this.store.consume(() => {});
+    lease.update(hass, [source, target]);
+    if (lease.ops !== ops) {
+      lease.release();
+      return undefined;
+    }
+    const gates = [
+      this.gate(source, 'allow_edit'),
+      this.gate(source, 'allow_delete'),
+      this.gate(target),
+    ];
+    const cardId = this.host.cardId;
+    const move = startMove({
+      ops,
+      source,
+      uid,
+      target,
+      draft,
+      readFresh: (listId) => lease.readFresh(listId),
+      gate: () =>
+        this.owners(cardId) === undefined
+          ? 'released'
+          : gates.reduce<Reason | null>((reason, gate) => reason ?? gate(), null),
+      onChange,
+    });
+    void move.settled.then(() => lease.release());
+    return move;
   }
 
   /**

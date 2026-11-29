@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type FakeCall, fakeTodoHass, pushed } from './helpers/todo-fakes';
 import type { Hass } from '../src/config/types';
 import { resolveTodos } from '../src/todos/config';
+import type { TodoHost, TodoKit } from '../src/todos/kit';
 import { buildModel } from '../src/todos/model';
 import {
   COPY_TIMEOUT,
@@ -28,7 +29,8 @@ import {
   startMove,
 } from '../src/todos/move';
 import { CLAIM_TIMEOUT, CONFIRM_TIMEOUT, SEND_TIMEOUT } from '../src/todos/ops';
-import { createTodoStore } from '../src/todos/store';
+import { Session } from '../src/todos/session';
+import { LINGER, createTodoStore } from '../src/todos/store';
 import { todoStrings } from '../src/todos/strings';
 import { clearCompleted, editWrite } from '../src/todos/writes';
 
@@ -972,5 +974,99 @@ describe('what it says (spec §12.4)', () => {
       'A copy was added to Groceries. Nothing was deleted from Chores.',
       "A copy was added to Groceries. Removing it from Chores wasn't confirmed.",
     ]);
+  });
+});
+
+describe('a move a card starts (Session.move)', () => {
+  /** A dashboard card and its overlay on one connection, both holding Chores and Groceries. */
+  async function cards(lock: { allow_edit?: boolean; allow_delete?: boolean } = {}) {
+    const fake = fakeTodoHass({ lists: { [CHORES]: '1', [GROCERIES]: '1' } });
+    const store = createTodoStore(Logger);
+    const onPage = new Map<string, TodoHost>();
+    const host = (owns: boolean) =>
+      ({
+        cardId: 'card-1',
+        ownsCheckoffs: owns,
+        hass: () => fake.hass,
+        setup: () => ({ lists: [CHORES, GROCERIES] }),
+        config: () => ({ entities: [], todo_lists: [CHORES, GROCERIES], todos: lock }),
+        frame: () => undefined,
+        inert: () => false,
+        requestUpdate() {},
+      }) as unknown as TodoHost;
+    const owner = host(true);
+    onPage.set('card-1', owner);
+    const [card, overlay] = [owner, host(false)].map((each) => {
+      const session = new Session(
+        each,
+        {} as TodoKit,
+        store,
+        () => {},
+        (id) => onPage.get(id),
+      );
+      session.sync();
+      return session;
+    });
+    await settle();
+    fake.push(CHORES, [FERNS]);
+    fake.push(GROCERIES, [MILK]);
+    const draft: MoveDraft = {
+      summary: 'Water the ferns',
+      due: { kind: 'none' },
+      description: null,
+    };
+    return { fake, store, onPage, card, overlay, draft };
+  }
+
+  it('runs on after the overlay that started it closes', async () => {
+    const { fake, store, overlay, draft } = await cards();
+    const moving = overlay.move(CHORES, 'a', GROCERIES, draft)!;
+    await settle();
+    overlay.release(store);
+    adds(fake)[0].resolve();
+    fake.push(GROCERIES, [MILK, COPY]);
+    await settle();
+    fake.reads[0].resolve({ items: [FERNS] });
+    await settle();
+    removes(fake)[0].resolve();
+    fake.push(CHORES, []);
+    expect((await moving.settled).outcome).toBe('moved');
+  });
+
+  it('deletes nothing once the card that owns it leaves the page', async () => {
+    const { fake, store, onPage, card, overlay, draft } = await cards();
+    const moving = overlay.move(CHORES, 'a', GROCERIES, draft)!;
+    await settle();
+    adds(fake)[0].resolve();
+    fake.push(GROCERIES, [MILK, COPY]);
+    await settle();
+    onPage.delete('card-1');
+    card.release(store);
+    fake.reads[0].resolve({ items: [FERNS] });
+    const end = await moving.settled;
+    expect([end.outcome, end.reason]).toEqual(['notDeleted', 'released']);
+    expect(removes(fake)).toEqual([]);
+  });
+
+  it('needs the lock open for an edit and a delete, read at each send', async () => {
+    for (const lock of [{ allow_edit: false }, { allow_delete: false }]) {
+      const { fake, card, draft } = await cards(lock);
+      const end = await card.move(CHORES, 'a', GROCERIES, draft)!.settled;
+      expect([end.outcome, end.reason]).toEqual(['notStarted', 'locked']);
+      expect(fake.calls).toEqual([]);
+    }
+  });
+
+  it('lets its own lease go when it ends', async () => {
+    const { fake, store, card, overlay, draft } = await cards();
+    const moving = card.move(CHORES, 'a', GROCERIES, draft)!;
+    await settle();
+    adds(fake)[0].reject({ code: 'invalid', message: 'No' });
+    await moving.settled;
+    card.release(store);
+    overlay.release(store);
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect(fake.live(CHORES)).toEqual([]);
+    expect(fake.live(GROCERIES)).toEqual([]);
   });
 });
