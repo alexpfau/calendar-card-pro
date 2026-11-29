@@ -5,10 +5,21 @@
  * own, and calls {@link install} with its kit. Nothing here imports the card at run time.
  */
 
-import { KIT_VERSION as KIT, type TodoKit, type TodoRuntime } from './kit';
+import { useIntlLocales } from './intl-locales';
+import {
+  KIT_VERSION as KIT,
+  type TodoChrome,
+  type TodoHost,
+  type TodoKit,
+  type TodoRuntime,
+} from './kit';
+import { railCounts } from './model';
+import { Session } from './session';
 import { createTodoStore } from './store';
 import { todoStrings } from './strings';
 import { todoStyles } from './styles';
+import { countText } from './text';
+import { type ViewSurface, createView } from './view';
 
 /** Rewritten to the package version by the build, as `constants.ts` is. */
 const STAMP = { CURRENT: 'vPLACEHOLDER' };
@@ -30,23 +41,41 @@ let runtime: TodoRuntime | undefined;
  */
 export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
+  useIntlLocales(kit.intlLocales);
   const styles = todoStyles(kit.lit.css);
   const attached = new WeakSet<ShadowRoot | Document>();
+  const store = createTodoStore(kit.Logger);
+  const sessions = new WeakMap<TodoHost, Session>();
+  const views = new WeakMap<TodoHost, ViewSurface>();
+
+  const attachStyles = (root: ShadowRoot | Document) => {
+    if (attached.has(root)) return;
+    attached.add(root);
+    const sheet = styles.styleSheet;
+    if (sheet) {
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      return;
+    }
+    const style = document.createElement('style');
+    style.textContent = styles.cssText;
+    style.dataset.todos = '';
+    (root instanceof Document ? root.head : root).appendChild(style);
+  };
+
+  /** A host's session, made the first time it is asked for. */
+  const sessionOf = (host: TodoHost): Session => {
+    let session = sessions.get(host);
+    if (!session) {
+      session = new Session(host, kit, store, attachStyles);
+      sessions.set(host, session);
+      session.sync();
+    }
+    return session;
+  };
+
   runtime = {
     styles,
-    attachStyles(root) {
-      if (attached.has(root)) return;
-      attached.add(root);
-      const sheet = styles.styleSheet;
-      if (sheet) {
-        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-        return;
-      }
-      const style = document.createElement('style');
-      style.textContent = styles.cssText;
-      style.dataset.todos = '';
-      (root instanceof Document ? root.head : root).appendChild(style);
-    },
+    attachStyles,
     detachStyles(root) {
       if (!attached.delete(root)) return;
       const sheet = styles.styleSheet;
@@ -54,7 +83,76 @@ export function install(kit: TodoKit): TodoRuntime {
       root.querySelector('style[data-todos]')?.remove();
     },
     strings: todoStrings,
-    store: createTodoStore(kit.Logger),
+    store,
+    createSurface(host, form) {
+      // The sidebar lands with its own surface; until then its region is drawn empty.
+      if (form !== 'view') return { render: () => kit.lit.html``, dispose() {} };
+      const view = createView(sessionOf(host));
+      views.set(host, view);
+      return {
+        render: () => view.render(),
+        updated: () => view.updated?.(),
+        dispose: () => {
+          view.dispose();
+          if (views.get(host) === view) views.delete(host);
+        },
+      };
+    },
+    chrome(host): TodoChrome {
+      const session = sessionOf(host);
+      const model = session.model();
+      const hidden = new Set(host.frame()?.hiddenLists ?? session.stored().hiddenLists ?? []);
+      // The capsule's number belongs to the calendar view, so it follows the filter (spec §3.6).
+      const counts = railCounts({
+        ...model,
+        lists: model.lists.filter((list) => !hidden.has(list.id)),
+      });
+      const strings = session.strings();
+      const language = host.language();
+      const parts = [
+        counts.dueToday ? countText(strings.dueTodayCount, language, counts.dueToday) : '',
+        counts.overdueCount ? countText(strings.overdueCount, language, counts.overdueCount) : '',
+      ].filter(Boolean);
+      const word = session.t().viewTodos;
+      const view = views.get(host);
+      return {
+        count: counts.today,
+        overdue: counts.overdue,
+        capsuleName: session.inDirection(
+          [counts.today ? `${word} ${counts.today}` : word, ...parts].join(', '),
+        ),
+        canAdd: model.lists.some((list) => list.can.add),
+        ...(view && {
+          rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
+        }),
+      };
+    },
+    sync(host) {
+      sessionOf(host).sync();
+    },
+    release(host) {
+      const session = sessions.get(host);
+      if (!session) return;
+      sessions.delete(host);
+      session.release(store);
+    },
+    add(host, anchor) {
+      views.get(host)?.add(anchor);
+    },
+    refresh(host) {
+      sessions.get(host)?.consumer.refresh();
+    },
+    overlayState(host) {
+      const session = sessionOf(host);
+      const view = views.get(host);
+      const stored = session.stored();
+      return {
+        destination: view?.destination() ?? stored.destination,
+        railOpen: view?.railOpen() ?? stored.railOpen,
+        lists: session.lists(),
+        todos: session.todos(),
+      };
+    },
   };
   return runtime;
 }

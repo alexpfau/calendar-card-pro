@@ -18,6 +18,7 @@ import { aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
 import { todoStrings } from '../src/todos/strings';
+import { intlLocales } from '../src/translations/intl-locales';
 import * as Loader from '../src/utils/todos-loader';
 
 // The card's own import of the loader is this mock, which runs the real one unless a test says
@@ -41,6 +42,12 @@ vi.mock('../src/utils/logger', () => ({
 const kit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap },
   Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
+  languageMark: () => '',
+  translations: () => ({}) as never,
+  linkText: () => [],
+  intlLocales,
+  supportsColorMix: () => true,
 });
 
 /** A module as `todos.js` exports one, with its install counted. */

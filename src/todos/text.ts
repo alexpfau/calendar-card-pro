@@ -1,0 +1,326 @@
+/**
+ * The words the to-do surfaces draw that are not looked up whole: counts in the language's plural
+ * forms, a due as words ("Overdue, Mon 23", "Tomorrow", "Fri 17:30"), and day and month names, all
+ * from `Intl` in the card's language, through the card's own locale rule (spec §6.4, §7.4, §19.2). Nothing here reads the card: the
+ * kit's translator and Home Assistant's strings reach the surfaces another way.
+ */
+
+import { type Due, type DueState } from './due';
+import { intlLocales } from './intl-locales';
+
+/** A count string as `todos/<code>.json` holds it: one text, or a set keyed by plural category. */
+export type CountText = string | Readonly<Record<string, string>>;
+
+/** What a surface formats with: the card's language, its hour cycle, and the moment. */
+export interface Clock {
+  readonly language: string;
+  readonly hour24: boolean;
+  readonly now: number;
+}
+
+const pluralRules = new Map<string, Intl.PluralRules>();
+const formats = new Map<string, Intl.DateTimeFormat>();
+const relatives = new Map<string, Intl.RelativeTimeFormat>();
+
+/**
+ * The plural category of a count in a language, from a cache of its own: `month.ts` keeps one
+ * for the card, which `todos.js` cannot reach (spec §19.2).
+ *
+ * @param language - The card's language
+ * @param count - The count
+ * @returns Its category, `other` where the language is unknown to `Intl`
+ */
+export function plural(language: string, count: number): Intl.LDMLPluralRule {
+  let rules = pluralRules.get(language);
+  if (!rules) {
+    try {
+      rules = new Intl.PluralRules(intlLocales(language));
+    } catch {
+      rules = new Intl.PluralRules(intlLocales('en'));
+    }
+    pluralRules.set(language, rules);
+  }
+  return rules.select(count);
+}
+
+/**
+ * Fills a text's `{name}` placeholders.
+ *
+ * @param text - The text
+ * @param values - What each placeholder becomes
+ * @returns The text, filled
+ */
+export function fill(text: string, values: Readonly<Record<string, string | number>>): string {
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) =>
+    name in values ? String(values[name]) : whole,
+  );
+}
+
+/**
+ * A count in words, in the form its language uses for that count, `other` where the set has
+ * none for it.
+ *
+ * @param text - The string or plural set
+ * @param language - The card's language
+ * @param count - The count
+ * @returns "3 overdue"
+ */
+export function countText(text: CountText, language: string, count: number): string {
+  const form = typeof text === 'string' ? text : (text[plural(language, count)] ?? text.other);
+  return fill(form ?? '', { count: count.toLocaleString(intlLocales(language)) });
+}
+
+/**
+ * A word that stands alone with its first letter in capitals, as the language capitalizes it:
+ * German "morgen" reads "Morgen", a Turkish "i" becomes "İ" (spec §6.4).
+ *
+ * @param text - The word
+ * @param language - The card's language
+ * @returns The word
+ */
+export function upperFirst(text: string, language: string): string {
+  const [first = ''] = Array.from(text);
+  try {
+    return first.toLocaleUpperCase(language) + text.slice(first.length);
+  } catch {
+    return first.toUpperCase() + text.slice(first.length);
+  }
+}
+
+/**
+ * A date format, made once per language and options.
+ *
+ * @param language - The card's language
+ * @param options - The format's options
+ * @returns The format
+ */
+function format(language: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${language}\n${JSON.stringify(options)}`;
+  let made = formats.get(key);
+  if (!made) {
+    try {
+      made = new Intl.DateTimeFormat(intlLocales(language), options);
+    } catch {
+      made = new Intl.DateTimeFormat(intlLocales('en'), options);
+    }
+    formats.set(key, made);
+  }
+  return made;
+}
+
+/**
+ * "Today" or "Tomorrow" in the card's language, capitalized as it stands alone.
+ *
+ * @param language - The card's language
+ * @param days - 0 for today, 1 for tomorrow
+ * @returns The word
+ */
+export function relativeDay(language: string, days: 0 | 1): string {
+  let made = relatives.get(language);
+  if (!made) {
+    try {
+      made = new Intl.RelativeTimeFormat(intlLocales(language), { numeric: 'auto' });
+    } catch {
+      made = new Intl.RelativeTimeFormat(intlLocales('en'), { numeric: 'auto' });
+    }
+    relatives.set(language, made);
+  }
+  return upperFirst(made.format(days, 'day'), language);
+}
+
+/**
+ * A time of day in the card's hour cycle.
+ *
+ * @param at - Epoch milliseconds
+ * @param clock - The card's language and hour cycle
+ * @returns "18:00", or "6:00 PM"
+ */
+export function timeText(at: number, clock: Clock): string {
+  return format(clock.language, {
+    hour: clock.hour24 ? '2-digit' : 'numeric',
+    minute: '2-digit',
+    hourCycle: clock.hour24 ? 'h23' : 'h12',
+  }).format(at);
+}
+
+/**
+ * A due's local calendar date.
+ *
+ * @param due - A dated due
+ * @returns Its date at local noon, which every format reads as that day
+ */
+export function dueDay(due: Due): Date | null {
+  if (due.kind === 'date') return new Date(due.y, due.m - 1, due.d, 12);
+  if (due.kind === 'datetime') {
+    const at = new Date(due.at);
+    return new Date(at.getFullYear(), at.getMonth(), at.getDate(), 12);
+  }
+  return null;
+}
+
+/**
+ * Days from today's date to a date, as a calendar counts them, a clock change between them
+ * included.
+ *
+ * @param day - The date
+ * @param now - The moment
+ * @returns 0 today, 1 tomorrow, −1 yesterday
+ */
+export function daysFrom(day: Date, now: number): number {
+  const today = new Date(now);
+  const civil = (y: number, m: number, d: number) => Math.round(Date.UTC(y, m, d) / 86_400_000);
+  return (
+    civil(day.getFullYear(), day.getMonth(), day.getDate()) -
+    civil(today.getFullYear(), today.getMonth(), today.getDate())
+  );
+}
+
+/**
+ * A weekday and day of the month, short: "Mon 23".
+ *
+ * @param day - The date
+ * @param language - The card's language
+ * @returns The text
+ */
+export function weekdayDay(day: Date, language: string): string {
+  return format(language, { weekday: 'short', day: 'numeric' }).format(day);
+}
+
+/**
+ * A due as a row says it (spec §6.4, §7.5): "Overdue, Mon 23" or "Overdue, 08:00" earlier today,
+ * "Today" or the time today, "Tomorrow", a short weekday within the week, a month and day this
+ * year, and the year as well beyond it; a time follows a timed due's day. Empty when undated.
+ *
+ * @param due - The due
+ * @param state - What it means now
+ * @param clock - The card's language, hour cycle and moment
+ * @param overdueWord - "Overdue", in the card's language
+ * @returns The words
+ */
+export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: string): string {
+  const day = dueDay(due);
+  if (!day) return '';
+  const { language, now } = clock;
+  const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
+  const days = daysFrom(day, now);
+  if (state.overdue) {
+    return `${overdueWord}, ${days === 0 && time ? time : weekdayDay(day, language)}`;
+  }
+  if (days === 0) return time || relativeDay(language, 0);
+  const date =
+    days === 1
+      ? relativeDay(language, 1)
+      : days > 1 && days < 7
+        ? upperFirst(format(language, { weekday: 'short' }).format(day), language)
+        : format(language, {
+            month: 'short',
+            day: 'numeric',
+            ...(day.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }),
+          }).format(day);
+  return time ? `${date}${days === 1 ? ',' : ''} ${time}` : date;
+}
+
+/**
+ * A due as the popover says it: "Today, 18:00", "Wed, Nov 25", or none.
+ *
+ * @param due - The due
+ * @param clock - The card's language, hour cycle and moment
+ * @returns The words, empty when undated
+ */
+export function dueLong(due: Due, clock: Clock): string {
+  const day = dueDay(due);
+  if (!day) return '';
+  const days = daysFrom(day, clock.now);
+  const date =
+    days === 0 || days === 1
+      ? relativeDay(clock.language, days)
+      : format(clock.language, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          ...(day.getFullYear() !== new Date(clock.now).getFullYear() && { year: 'numeric' }),
+        }).format(day);
+  return due.kind === 'datetime' ? `${date}, ${timeText(due.at, clock)}` : date;
+}
+
+/**
+ * A completion time: "Wed, Nov 25, 08:04".
+ *
+ * @param at - Epoch milliseconds
+ * @param clock - The card's language, hour cycle and moment
+ * @returns The words
+ */
+export function completedText(at: number, clock: Clock): string {
+  const day = new Date(at);
+  return `${format(clock.language, { weekday: 'short', month: 'short', day: 'numeric' }).format(day)}, ${timeText(at, clock)}`;
+}
+
+/**
+ * A Scheduled group's heading (spec §7.4): Today and Tomorrow, a weekday's name through six days
+ * ahead, then its date through thirteen, and beyond that its month, with the year outside the
+ * current one.
+ *
+ * @param key - The group's key: `day:YYYY-MM-DD` or `month:YYYY-MM`
+ * @param clock - The card's language and moment
+ * @returns The heading
+ */
+export function scheduledHeading(key: string, clock: Clock): string {
+  const [kind, value] = key.split(':');
+  const [y, m, d] = value.split('-').map(Number);
+  const { language, now } = clock;
+  if (kind === 'month') {
+    const thisYear = y === new Date(now).getFullYear();
+    return upperFirst(
+      format(language, { month: 'long', ...(!thisYear && { year: 'numeric' }) }).format(
+        new Date(y, m - 1, 1, 12),
+      ),
+      language,
+    );
+  }
+  const day = new Date(y, m - 1, d, 12);
+  const days = daysFrom(day, now);
+  if (days <= 0) return relativeDay(language, 0);
+  if (days === 1) return relativeDay(language, 1);
+  return upperFirst(
+    format(
+      language,
+      days <= 6 ? { weekday: 'long' } : { weekday: 'long', month: 'long', day: 'numeric' },
+    ).format(day),
+    language,
+  );
+}
+
+/**
+ * The key of the Scheduled group a dated, open due falls in (spec §7.4): its day through thirteen
+ * days ahead, overdue ones in today's, and its month beyond that.
+ *
+ * @param due - A dated due
+ * @param overdue - Whether it is overdue
+ * @param now - The moment
+ * @returns `day:YYYY-MM-DD` or `month:YYYY-MM`
+ */
+export function scheduledGroup(due: Due, overdue: boolean, now: number): string {
+  const day = dueDay(due)!;
+  const days = daysFrom(day, now);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (overdue || days <= 0) {
+    const today = new Date(now);
+    return `day:${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  }
+  if (days <= 13) {
+    return `day:${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  }
+  return `month:${day.getFullYear()}-${pad(day.getMonth() + 1)}`;
+}
+
+/**
+ * A date as a Scheduled month group's row says it: "Dec 5".
+ *
+ * @param due - A dated due
+ * @param language - The card's language
+ * @returns The text
+ */
+export function monthDay(due: Due, language: string): string {
+  const day = dueDay(due);
+  return day ? format(language, { month: 'short', day: 'numeric' }).format(day) : '';
+}

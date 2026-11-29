@@ -19,8 +19,9 @@ import { isConfigBlock } from '../utils/helpers';
  * The to-do surfaces built so far. Each landing of the feature adds the one it draws, and tests
  * widen the set to reach seams whose surface is not drawn yet; it goes once every surface is.
  * While it is empty a card with lists behaves as one without: nothing is loaded or drawn for it.
+ * The To-dos view is on (landing 2); the sidebar, the calendar's days, the filter and Move are not.
  */
-export const TODO_SURFACES = new Set<'view' | 'sidebar' | 'calendar' | 'filter' | 'move'>();
+export const TODO_SURFACES = new Set<'view' | 'sidebar' | 'calendar' | 'filter' | 'move'>(['view']);
 
 /** A card's kind, from its configuration alone. */
 export type TodoKind = 'none' | 'mixed' | 'todo-only';
@@ -68,6 +69,9 @@ export interface OverlayTodos {
   readonly sidebarMode?: Types.TodoSidebarMode;
   readonly railOpen?: boolean;
   readonly addMode?: 'event' | 'todo';
+  /** The opener's lists, normalized, and its `todos:` block resolved, its lock included. */
+  readonly lists?: ReadonlyArray<Types.TodoListConfig>;
+  readonly todos?: Readonly<Required<Types.TodosConfig>>;
   /** The lists the opener's filter hides. */
   readonly hiddenLists: ReadonlyArray<string>;
 }

@@ -137,9 +137,52 @@ export const todoSeamStyles: CSSResult = css`
     background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
   }
 
+  /* The To-dos view takes the events area's place and its share: from a basis of nothing where
+     the card has a height of its own, a Sections slot or a card height, so it fits that height and
+     scrolls inside it rather than growing the slot; its own height otherwise (card-size.ts). */
   .todo-view {
-    flex: 1 1 auto;
+    display: flex;
+    flex: var(--calendar-card-content-flex, 1 1 auto);
+    flex-direction: column;
     min-height: 0;
+  }
+
+  /* A mixed card that starts on To-dos has measured nothing: this height, under its own cap, until
+     its first switch to a layout. The dvh form stands only where dvh is understood: a declaration
+     holding var() parses everywhere and would override the vh one where it is not (spec 7.9). */
+  ha-card.todo-cold {
+    height: min(480px, 70vh);
+  }
+
+  /* A to-do-only card from 720px: a floor that brings its body to 360px, the chrome measured into
+     --todo-chrome-block-size, under the viewport's cap and the author's (--todo-cap), which win. */
+  ha-card.todo-floor {
+    max-height: min(90vh, var(--todo-cap, 100000px));
+    min-height: min(
+      calc(360px + var(--todo-chrome-block-size, 0px)),
+      90vh,
+      var(--todo-cap, 100000px)
+    );
+  }
+
+  @supports (height: 1dvh) {
+    ha-card.todo-cold {
+      height: min(480px, 70dvh);
+    }
+    ha-card.todo-floor {
+      max-height: min(90dvh, var(--todo-cap, 100000px));
+      min-height: min(
+        calc(360px + var(--todo-chrome-block-size, 0px)),
+        90dvh,
+        var(--todo-cap, 100000px)
+      );
+    }
+  }
+
+  .todo-load-failed {
+    margin: 0;
+    padding: 12px 0;
+    color: var(--secondary-text-color);
   }
 
   .todo-status {

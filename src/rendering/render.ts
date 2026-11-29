@@ -136,6 +136,13 @@ export interface TodoStructure {
   titleRow?: (title: TemplateResult) => TemplateResult;
   /** What the to-do surfaces last said, read out by the card's status region. */
   status?: string;
+  /**
+   * What `ha-card` takes for the To-dos view's height (spec §7.9): a height held across the swap,
+   * a to-do-only card's floor and caps.
+   */
+  style?: Record<string, string>;
+  /** Its classes for the same: the cold start's height, the to-do-only floor. */
+  className?: string;
 }
 
 /**
@@ -315,10 +322,11 @@ export function renderMainCardStructure(
     const rows = todo.sidebar ? Toolbar.toolbarRows(toolbar, titleBlock) : undefined;
     const header = rows?.[0] ?? toolbarBlock ?? todo.titleRow?.(titleBlock) ?? titleBlock;
     const calendar = html`<div class=${contentClass}>${content}</div>`;
+    // Focusable from script on a card with lists, the end of every focus chain (spec §13.3).
     return html`<ha-card
-      class=${cardClasses}
-      style=${styleMap(customStyles)}
-      tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
+      class=${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}
+      style=${styleMap({ ...customStyles, ...todo.style })}
+      tabindex=${hasTapAction && tapButton === nothing ? '0' : '-1'}
       role=${isCardButton ? 'button' : nothing}
       aria-busy=${isLoading ? 'true' : 'false'}
       @keydown=${handlers.keyDown}

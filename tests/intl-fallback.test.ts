@@ -538,4 +538,27 @@ describe('every Intl call in src/', () => {
     expect(throughFallback.length, `${all.length} calls found`).toBeGreaterThan(0);
     expect(outside).toEqual(OUTSIDE_THE_FALLBACK);
   });
+
+  /**
+   * `todos.js` may import nothing outside `src/todos/`, so its calls import `intlLocales` from a
+   * binding of its own, which the card's kit fills with the rule itself. The import pattern above
+   * reads a module's name, so this is what keeps the binding from being a second rule: it imports
+   * nothing, it is the card's very function once installed, and no third module takes the name.
+   */
+  it("routes todos.js through the card's own rule, handed over in its kit", async () => {
+    const root = process.cwd();
+    const named = sourceFiles(join(root, 'src'))
+      .map((path) => relative(root, path).split('\\').join('/'))
+      .filter((file) => file.endsWith('/intl-locales.ts'))
+      .sort();
+    expect(named).toEqual(['src/todos/intl-locales.ts', 'src/translations/intl-locales.ts']);
+    expect(readFileSync(join(root, 'src/todos/intl-locales.ts'), 'utf8')).not.toMatch(/^import /m);
+
+    const Card = await import('../src/translations/intl-locales');
+    const Todos = await import('../src/todos/intl-locales');
+    expect(() => Todos.intlLocales('nn')).toThrow();
+    const { loadTodos } = await import('../src/utils/todos-loader');
+    await loadTodos('https://example.invalid/todos-dev.js', () => import('../src/todos/index'));
+    expect(Todos.intlLocales).toBe(Card.intlLocales);
+  });
 });

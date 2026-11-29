@@ -166,6 +166,9 @@ export class EventPopover extends Shell.PopoverShell {
   /** The to-do session this popover owns until it ends it (`_endTodo`). */
   private _todo: Model.PopoverParams['todo'];
 
+  /** The session handed this popover's root, so it is handed it once. */
+  private _todoAttached: Model.PopoverParams['todo'];
+
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
   }
@@ -194,11 +197,23 @@ export class EventPopover extends Shell.PopoverShell {
     if (this._closing) this._closeNow();
     // A session it held already ends here, as closing would end it.
     if (this._todo !== params.todo) this._endTodo();
-    // A to-do's session draws and keeps everything itself; the popover places and closes it.
+    // A to-do's session draws its content and keeps its own state; the popover frames, places
+    // and closes it, as it does an event.
     if (params.todo) {
       this._todo = params.todo;
       this._params = params;
+      this._draft = undefined;
+      this._original = undefined;
       this._onClosed = params.closed;
+      this._followPress(false);
+      this._press = undefined;
+      this._keyed = false;
+      const pressedWith = params.anchor?.pointerType;
+      this._touched = pressedWith === 'touch' || pressedWith === 'pen';
+      this._ghostPossible = this._touched;
+      this._phase = 'edit';
+      this._error = undefined;
+      this._place = undefined;
       this._openId++;
       this._wantOpen = true;
       this.requestUpdate();
@@ -602,6 +617,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _endTodo(): void {
     const todo = this._todo;
     this._todo = undefined;
+    this._todoAttached = undefined;
     todo?.dispose();
   }
 
@@ -865,8 +881,9 @@ export class EventPopover extends Shell.PopoverShell {
   protected render(): TemplateResult | typeof nothing {
     const params = this._params;
     // A session already ended is never drawn again, as after a detach.
-    if (params?.todo)
-      return this._todo === params.todo ? params.todo.render() : html`<dialog></dialog>`;
+    if (params?.todo) {
+      return this._todo === params.todo ? this._renderTodo(params) : html`<dialog></dialog>`;
+    }
     const draft = this._draft;
     if (!params || !draft) return html`<dialog></dialog>`;
 
@@ -912,6 +929,45 @@ export class EventPopover extends Shell.PopoverShell {
           ${this._renderLocation()} ${this._renderCalendar()} ${this._renderDescription()}
           ${this._renderMap()} ${this._renderError()} ${this._renderQuestion()}
           ${this._renderFoot()}
+        </div>
+        ${Shell.renderBeak(place?.arrow)}
+      </dialog>
+    `;
+  }
+
+  /**
+   * A to-do's session in the popover's own frame: the same dialog, glass, beak and handlers as an
+   * event's, around the content the session draws.
+   *
+   * @param params - What the card handed over, a session among it
+   * @returns The dialog
+   */
+  private _renderTodo(params: Model.PopoverParams): TemplateResult {
+    const session = params.todo!;
+    if (this._todoAttached !== session) {
+      this._todoAttached = session;
+      session.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+    }
+    const place = this._place;
+    return html`
+      <dialog
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        ?data-placed=${this._sheet || !!place}
+        style=${Shell.placedStyle(this._sheet, place, this._lift)}
+        aria-label=${session.label ?? nothing}
+        @cancel=${this._onCancel}
+        @pointerdown=${this._onPointerDown}
+        @click=${this._onClick}
+        @mousedown=${this._ghostGuard}
+        @mouseup=${this._ghostGuard}
+        @focusin=${this._ghostFocus}
+        @keydown=${this._onKeyDown}
+      >
+        <div
+          class=${this._scrolls ? 'panel scrolls todo-panel' : 'panel todo-panel'}
+          style="--event-color:${session.color ?? 'var(--primary-color)'};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
+        >
+          ${Shell.renderGrabber(this._sheet)}${session.render(() => this._requestClose('discard'))}
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>

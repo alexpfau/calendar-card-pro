@@ -14,9 +14,15 @@ import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { supportsColorMix } from './color-mix';
+import { linkText } from './links';
 import * as Logger from './logger';
+import { languageMark } from './text-direction';
 import { VERSION } from '../config/constants';
+import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
 import { KIT_VERSION, type TodoKit, type TodoModule, type TodoRuntime } from '../todos/kit';
+import { intlLocales } from '../translations/intl-locales';
+import { getTranslations } from '../translations/localize';
 
 /**
  * The URL of `todos.js` beside the card, with the card's query.
@@ -31,12 +37,19 @@ export function todosModuleUrl(cardUrl: string): string {
 }
 
 /**
- * The card's kit: its own Lit and logger, which `todos.js` draws and reports with. Only what the
- * card already bundles, so the kit itself adds no code to it.
+ * The card's kit: its own Lit, logger, menu controller, text direction, strings and locale rule, which
+ * `todos.js` draws and reports with. Only what the card already bundles, so the kit itself adds
+ * no code to it but the references.
  */
 const cardKit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap },
   Logger,
+  menu: { press: pressMenuButton, closeOnPressOutside, closeMenu, closeMenus },
+  languageMark,
+  translations: getTranslations,
+  linkText,
+  intlLocales,
+  supportsColorMix,
 });
 
 const loads = new Map<string, Promise<TodoRuntime>>();

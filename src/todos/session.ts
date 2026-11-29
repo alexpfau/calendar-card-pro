@@ -1,0 +1,216 @@
+/**
+ * One host's hold on the to-dos: its consumer of the shared store, its lists and options as
+ * configured, and the model its surfaces draw from (spec §3.1, §20.1). The To-dos view, the
+ * popover's sessions and the card's own chrome share it, so they never disagree about a row.
+ *
+ * A dashboard card's session flushes the check-offs it made when it is released (spec §13.1); the
+ * overlay's card makes none of its own, so its release flushes nothing.
+ */
+
+import { trackModality } from './checkoff';
+import { TODO_CHOICE_MEMBERS } from './choice';
+import { type ResolvedTodos, normalizeTodoLists, resolveTodos } from './config';
+import type { TodoHost, TodoKit } from './kit';
+import { type Model, buildModel } from './model';
+import type { Reason } from './ops';
+import type { TodoConsumer, TodoStore } from './store';
+import { type TodoStrings, todoStrings } from './strings';
+import type { Clock } from './text';
+import type { TodoListConfig, Translations } from '../config/types';
+import type { TodoChoice } from '../utils/todo-choice';
+
+/** A host's session. */
+export class Session {
+  readonly consumer: TodoConsumer;
+  private version = 0;
+  private built?: { key: readonly unknown[]; model: Model };
+  private listsMemo?: { from: unknown; lists: TodoListConfig[]; todos: ResolvedTodos };
+  private modalityStops = 0;
+  private stopModality?: () => void;
+  /** Told whenever the model may have moved, beside the host. */
+  readonly watchers = new Set<() => void>();
+
+  /**
+   * @param host - The card, Day Panel, popover or overlay card
+   * @param kit - The card's kit
+   * @param store - The page's store
+   * @param attach - Adds the to-do stylesheet to a root, once
+   */
+  constructor(
+    readonly host: TodoHost,
+    readonly kit: TodoKit,
+    store: TodoStore,
+    readonly attach: (root: ShadowRoot | Document) => void,
+  ) {
+    this.consumer = store.consume(() => {
+      this.version += 1;
+      host.requestUpdate();
+      for (const watcher of [...this.watchers]) watcher();
+    });
+  }
+
+  /** Reconciles the host's leases with its lists and `hass`. */
+  sync(): void {
+    this.consumer.update(this.host.hass(), this.host.setup().lists);
+  }
+
+  /** The lists as configured, normalized, and the `todos:` block; the overlay's are its opener's. */
+  private configured(): { lists: TodoListConfig[]; todos: ResolvedTodos } {
+    const frame = this.host.frame();
+    const config = this.host.config();
+    const from = frame ?? config;
+    if (this.listsMemo?.from === from) return this.listsMemo;
+    const warn = (message: string, about: unknown) => this.kit.Logger.warn(message, about);
+    const ids = this.host.setup().lists;
+    const lists = (frame?.lists ?? normalizeTodoLists(config.todo_lists, warn)).filter((list) =>
+      ids.includes(list.entity),
+    );
+    // The overlay's lock is its opener's, whatever its own `overlay:` writes (spec §3.9); an
+    // opener that could not hand it over locks both, rather than widen it.
+    const todos: ResolvedTodos = frame
+      ? (frame.todos ?? { ...resolveTodos(undefined), allow_edit: false, allow_delete: false })
+      : resolveTodos(config.todos, warn);
+    this.listsMemo = { from, lists, todos };
+    return this.listsMemo;
+  }
+
+  /** The `todos:` block, resolved. */
+  todos(): ResolvedTodos {
+    return this.configured().todos;
+  }
+
+  /** The lists, normalized, in the order written. */
+  lists(): TodoListConfig[] {
+    return this.configured().lists;
+  }
+
+  /**
+   * The model: built again whenever the store, `hass`, the configuration or the minute moved.
+   *
+   * @returns The model
+   */
+  model(): Model {
+    const now = Date.now();
+    const hass = this.host.hass();
+    const config = this.host.config();
+    const key = [this.version, hass, config, this.host.frame(), Math.floor(now / 60_000)];
+    if (this.built && key.every((part, index) => part === this.built!.key[index])) {
+      return this.built.model;
+    }
+    const model = buildModel({
+      lists: this.lists(),
+      todos: this.todos(),
+      consumer: this.consumer,
+      hass,
+      now,
+      calendarColors: calendarColors(config),
+      mixes: this.kit.supportsColorMix(),
+    });
+    this.built = { key, model };
+    return model;
+  }
+
+  /** The to-do strings in the card's language. */
+  strings(): TodoStrings {
+    return todoStrings(this.host.language());
+  }
+
+  /** The card's own strings in its language. */
+  t(): Translations {
+    return this.kit.translations(this.host.language());
+  }
+
+  /** The card's language, hour cycle and the moment. */
+  clock(): Clock {
+    return { language: this.host.language(), hour24: this.host.hour24(), now: Date.now() };
+  }
+
+  /**
+   * One of Home Assistant's strings, in its language, with an English fallback where it has none
+   * (spec §19.4): `hass.localize` returns `""` for a key it does not know.
+   *
+   * @param key - The key
+   * @param fallback - The English
+   * @param values - Its placeholders' values
+   * @returns The string
+   */
+  ha(key: string, fallback: string, values?: Record<string, string | number>): string {
+    const localize = this.host.hass()?.localize as
+      ((key: string, values?: Record<string, string | number>) => string) | undefined;
+    const text = localize?.(key, values);
+    if (text && text !== key) return text;
+    return values
+      ? fallback.replace(/\{\s*(\w+)\s*\}/g, (whole, name: string) =>
+          name in values ? String(values[name]) : whole,
+        )
+      : fallback;
+  }
+
+  /**
+   * Card-owned text, between its language's marks where the dashboard runs the other way.
+   *
+   * @param text - The text
+   * @returns The text
+   */
+  inDirection(text: string): string {
+    const mark = this.kit.languageMark(this.host.language(), this.host.hass());
+    return mark && text ? `${mark}${text}${mark}` : text;
+  }
+
+  /** What this device chose for the card's to-dos, every member `todos.js` reads. */
+  stored(): TodoChoice {
+    return this.host.stored(TODO_CHOICE_MEMBERS);
+  }
+
+  /**
+   * The gates a write from this host adds to the coordinator's (spec §3.4): its list still on
+   * the card, and the card not being edited.
+   *
+   * @param listId - The list
+   * @returns The gate
+   */
+  gate(listId: string): () => Reason | null {
+    return () =>
+      this.host.inert()
+        ? 'edited'
+        : this.host.setup().lists.includes(listId)
+          ? null
+          : 'unconfigured';
+  }
+
+  /** Tracks the input modality while a surface that draws checkboxes exists. */
+  trackModality(): () => void {
+    if (this.modalityStops++ === 0) this.stopModality = trackModality();
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      if (--this.modalityStops === 0) this.stopModality?.();
+    };
+  }
+
+  /** The host goes: its check-offs flushed where they are its own, its lists let go. */
+  release(store: TodoStore): void {
+    if (this.host.ownsCheckoffs) store.flush(this.host.cardId);
+    this.consumer.release();
+    this.stopModality?.();
+    this.modalityStops = 0;
+    this.watchers.clear();
+  }
+}
+
+/**
+ * The colors the card's calendars draw in, which the lists' palette keeps clear of (spec §17.2):
+ * each calendar's accent, else its color, else the card's, else the theme's primary.
+ *
+ * @param config - The card's configuration
+ * @returns The colors, as written
+ */
+function calendarColors(config: ReturnType<TodoHost['config']>): string[] {
+  const card = typeof config.accent_color === 'string' ? config.accent_color : '';
+  return (config.entities ?? []).map((entry) =>
+    typeof entry === 'string'
+      ? card || 'var(--primary-color)'
+      : entry.accent_color || entry.color || card || 'var(--primary-color)',
+  );
+}

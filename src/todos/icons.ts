@@ -1,0 +1,34 @@
+/**
+ * The Material Design Icons the To-dos view draws, copied from the card's pinned `@mdi/js`
+ * (7.4.47), since `todos.js` imports nothing outside `src/todos/` (`rollup.config.mjs` ›
+ * `todosGraph`). Path data only, at a 24-unit view box.
+ */
+
+/** The Today tile. */
+export const ICON_TODAY =
+  'M7,10H12V15H7M19,19H5V8H19M19,3H18V1H16V3H8V1H6V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z';
+
+/** The Scheduled tile. */
+export const ICON_SCHEDULED =
+  'M15,13H16.5V15.82L18.94,17.23L18.19,18.53L15,16.69V13M19,8H5V19H9.67C9.24,18.09 9,17.07 9,16A7,7 0 0,1 16,9C17.07,9 18.09,9.24 19,9.67V8M5,21C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3H6V1H8V3H16V1H18V3H19A2,2 0 0,1 21,5V11.1C22.24,12.36 23,14.09 23,16A7,7 0 0,1 16,23C14.09,23 12.36,22.24 11.1,21H5M16,11.15A4.85,4.85 0 0,0 11.15,16C11.15,18.68 13.32,20.85 16,20.85A4.85,4.85 0 0,0 20.85,16C20.85,13.32 18.68,11.15 16,11.15Z';
+
+/** The All tile. */
+export const ICON_ALL =
+  'M18 5H6V7H18M6 9H18V11H6M2 12H4V17H20V12H22V17A2 2 0 0 1 20 19H4A2 2 0 0 1 2 17M18 13H6V15H18Z';
+
+/** The Completed tile. */
+export const ICON_COMPLETED =
+  'M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z';
+
+/** An add row's details button. */
+export const ICON_DETAILS =
+  'M12 12H17V17H12V12M19 3H18V1H16V3H8V1H6V3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3M19 5V7H5V5H19M5 19V9H19V19H5Z';
+
+/** A route that opens what it names, mirrored on a right-to-left dashboard. */
+export const ICON_CHEVRON = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z';
+
+/** Add. */
+export const ICON_PLUS = 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z';
+
+/** The title menu's button. */
+export const ICON_MENU = 'M7,10L12,15L17,10H7Z';

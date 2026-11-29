@@ -17,11 +17,14 @@ import type { styleMap } from 'lit/directives/style-map.js';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
-import type { EventsByDay, Hass } from '../config/types';
+import type { Config, EventsByDay, Hass, Translations } from '../config/types';
+import type { TodoPopoverSession } from '../interaction/popover-model';
+import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
+import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 1;
+export const KIT_VERSION = 2;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -42,6 +45,32 @@ export interface TodoKit {
     error(message: string, ...data: unknown[]): void;
     debug(message: string, ...data: unknown[]): void;
   };
+  /** The card's menu controller (`rendering/menu.ts`), which the To-dos view's title menu uses. */
+  readonly menu: {
+    press(ev: MouseEvent, dialog: HTMLDialogElement, inert: boolean, parts: MenuParts): void;
+    closeOnPressOutside(ev: MouseEvent): void;
+    closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void;
+    closeMenus(root: ParentNode, kind?: MenuKind): void;
+  };
+  /**
+   * The mark the card's own text is drawn between where the dashboard runs the other way
+   * (`utils/text-direction.ts` › `languageMark`).
+   */
+  languageMark(language: string, hass: Hass | undefined): string;
+  /** The card's own strings in a language (`translations/localize.ts` › `getTranslations`). */
+  translations(language: string): Translations;
+  /**
+   * Notes as text and links, through the card's guarded link path (`utils/links.ts` ›
+   * `linkText`), so a to-do's notes link as an event's description does.
+   */
+  linkText(raw: string | null | undefined): ReadonlyArray<{ text: string; href?: string }>;
+  /**
+   * The locales the card hands `Intl` for a language (`translations/intl-locales.ts` ›
+   * `intlLocales`), so `todos.js` falls back as the card does.
+   */
+  intlLocales(language: string): string[];
+  /** Whether the browser has color-mix(), as the card measures it (`utils/color-mix.ts`). */
+  supportsColorMix(): boolean;
 }
 
 /**
@@ -51,9 +80,36 @@ export interface TodoKit {
 export interface TodoHost {
   /** The dashboard card that owns the check-offs made here. */
   readonly cardId: string;
+  /**
+   * Whether check-offs made here are this card's own, which it flushes when it goes away: false
+   * for the overlay's card, whose check-offs are its opener's (spec §8.6, §13.1).
+   */
+  readonly ownsCheckoffs: boolean;
   hass(): Hass | undefined;
   setup(): TodoSetup;
+  /** The card's configuration, merged. */
+  config(): Config;
+  /** The overlay's frame for its card: the opener's to-do state, which it takes whole. */
+  frame(): OverlayTodos | undefined;
   language(): string;
+  /** Whether the card writes times in 24 hours. */
+  hour24(): boolean;
+  /** The card's width as last measured, or null before. */
+  width(): number | null;
+  /** Whether the card is being edited, when every to-do control is drawn and does nothing. */
+  inert(): boolean;
+  /** The card's shadow root, where its surfaces are drawn. */
+  root(): ShadowRoot | null;
+  /** What this device chose for the card's to-dos, the members asked for. */
+  stored(members: ChoiceMembers): TodoChoice;
+  /** Records a viewer's choice on this device; nothing while edited or in the overlay. */
+  store(patch: TodoChoice): void;
+  /** Whether the toolbar draws its +, so the To-dos view's pane draws no Add of its own. */
+  toolbarAdds(): boolean;
+  /** Whether `toolbar.add_event` allows an add button at all. */
+  addsAllowed(): boolean;
+  /** Opens the card's popover on a to-do session, beside a control. */
+  openPopover(session: TodoPopoverSession, anchor?: Element): void;
   requestUpdate(): void;
   /** Says something in the card's status region. */
   announce(text: string): void;
@@ -63,6 +119,8 @@ export interface TodoHost {
 /** A to-do surface one host draws: the sidebar or the To-dos view. */
 export interface TodoSurfaceHandle {
   render(): TemplateResult;
+  /** After the card's every update: its measurements, observers and focus. */
+  updated?(): void;
   /** Releases its leases, observers, timers and listeners. */
   dispose(): void;
 }
@@ -74,6 +132,10 @@ export interface TodoChrome {
   overdue: boolean;
   /** The capsule's accessible name, "To-dos 4, 2 due today, 2 overdue". */
   capsuleName: string;
+  /** The To-dos view's rail, for `◧` while the view shows: whether it fits, is open, and its toggle. */
+  rail?: { readonly fits: boolean; readonly open: boolean; toggle(): void };
+  /** Whether a list can take a new to-do, which the + in the To-dos view needs. */
+  canAdd: boolean;
 }
 
 /** What `install` hands back: everything a card with lists draws and keeps through. */
@@ -95,6 +157,20 @@ export interface TodoRuntime {
   createSurface?(host: TodoHost, form: 'sidebar' | 'view'): TodoSurfaceHandle;
   /** The counts the card's own controls show, from the landing that counts them. */
   chrome?(host: TodoHost): TodoChrome;
+  /**
+   * Reconciles a host's leases with its lists and `hass` (spec §3.1): on connecting, on each
+   * change of its lists or `hass`, and once `todos.js` is here.
+   */
+  sync?(host: TodoHost): void;
+  /**
+   * A host goes away: a dashboard card flushes the check-offs it made and still holds, then lets
+   * go of its lists, its surfaces and every timer (spec §13.1); the overlay's card flushes nothing.
+   */
+  release?(host: TodoHost): void;
+  /** The toolbar's + while the To-dos view shows: the add form in To-do mode, seeded (spec §7.10). */
+  add?(host: TodoHost, anchor?: Element): void;
+  /** Refresh: every list the host holds subscribed afresh (spec §3.1, §7.10). */
+  refresh?(host: TodoHost): void;
   /**
    * A card's drawn days with its on-the-days to-dos, from the landing that projects them: it
    * adds a `todos` member and to-do-only days inside the page, and never removes, reorders or

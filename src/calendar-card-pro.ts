@@ -1676,6 +1676,18 @@ class CalendarCardPro extends LitElement {
   /** True while the To-dos view shows in the calendar's place (spec §8.2). */
   private _todosShown = false;
 
+  /** `ha-card`'s height, held while the To-dos view shows in an intrinsic host (spec §7.9). */
+  private _todoHold: number | null = null;
+
+  /**
+   * Whether a mixed card that started on the To-dos view takes the cold start's height: nothing
+   * was measured yet. Its first switch to a layout releases it (spec §7.9).
+   */
+  private _todoCold = false;
+
+  /** A to-do-only card's chrome, all but its body, which its floor adds 360 px to (spec §7.9). */
+  private _todoChromePx = 0;
+
   /**
    * This card as the to-do surfaces reach it. In the overlay it owns nothing of its own: its
    * check-offs belong to the card that opened it (spec §8.6, §13.1).
@@ -1689,16 +1701,100 @@ class CalendarCardPro extends LitElement {
       get cardId() {
         return opener() ?? ownId;
       },
+      get ownsCheckoffs() {
+        return opener() === undefined;
+      },
       hass: () => this.hass,
       setup: () => this._todoSetup,
+      config: () => this.config,
+      frame: () => this.overlayFrame?.todos,
       language: () => this.effectiveLanguage,
+      hour24: () => FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
+      width: () => this._cardWidthPx,
+      inert: () => this._isBeingEdited,
+      root: () => this.shadowRoot,
+      stored: (members) => {
+        // The overlay's card takes its opener's choices, and reads nothing (spec §8.6).
+        const frame = this.overlayFrame?.todos;
+        if (frame) {
+          return {
+            destination: frame.destination,
+            railOpen: frame.railOpen,
+            hiddenLists: [...frame.hiddenLists],
+          };
+        }
+        return this._configFingerprint === null
+          ? {}
+          : TodoChoice.readTodoChoice(this._configFingerprint, undefined, members);
+      },
+      store: (patch) => {
+        this._storeTodoChoice(patch);
+      },
+      toolbarAdds: () => this._toolbarAddsTodos,
+      addsAllowed: () => Config.resolveToolbar(this.config).addEvent,
+      openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
       requestUpdate: () => this.requestUpdate(),
       announce: (text) => {
         this._todoStatus = text;
         this.requestUpdate();
       },
-      focusTarget: () => this,
+      focusTarget: () => this._todoFocusTarget(),
     };
+  }
+
+  /**
+   * Whether the toolbar draws + while the To-dos view shows: on a to-do-only card wherever it asks
+   * for one, on a mixed card where the calendar body draws it and a list can take a to-do; the
+   * pane draws an Add of its own otherwise (spec §7.10).
+   */
+  private get _toolbarAddsTodos(): boolean {
+    const toolbar = Config.resolveToolbar(this.config);
+    if (!toolbar.show || !toolbar.addEvent) return false;
+    if (this._todoSetup.kind === 'todo-only') return true;
+    return (
+      this._writableCalendars.length > 0 && this._todos?.chrome?.(this._todoHost).canAdd === true
+    );
+  }
+
+  /**
+   * Opens the popover on a to-do session from `todos.js`, beside the control that opened it.
+   *
+   * @param session - The session
+   * @param anchor - The control
+   */
+  private _openTodoPopover(session: PopoverModel.TodoPopoverSession, anchor?: Element): void {
+    if (this._isBeingEdited) return;
+    this._openPopover({
+      mode: 'event',
+      todo: session,
+      calendarId: '',
+      calendars: [],
+      canEdit: false,
+      canDelete: false,
+      anchor: anchor instanceof HTMLElement ? originOf(anchor) : undefined,
+      updated: () => undefined,
+    });
+  }
+
+  /**
+   * Where focus goes when every nearer place is gone (spec §13.3): the action row's first control,
+   * the capsule, the card's tap control, then `ha-card` itself, which a card with lists makes
+   * focusable for this.
+   *
+   * @returns The target
+   */
+  private _todoFocusTarget(): HTMLElement {
+    const root = this.shadowRoot;
+    for (const selector of [
+      '.toolbar-actions button',
+      '.todo-capsule',
+      '.card-tap-control',
+      'ha-card',
+    ]) {
+      const found = root?.querySelector<HTMLElement>(selector);
+      if (found) return found;
+    }
+    return this;
   }
 
   /**
@@ -2929,27 +3025,78 @@ class CalendarCardPro extends LitElement {
    * @param shown - Whether the To-dos view shows
    */
   private _showTodos(shown: boolean): void {
+    const was = this._todosShown;
+    // The outer height is held across the swap (spec §7.9): measured before it, in a host whose
+    // height is intrinsic; released on the way back, the cold start's height with it.
+    if (shown && !was) this._holdTodoHeight();
+    if (!shown) {
+      this._todoHold = null;
+      this._todoCold = false;
+    }
     this._todosShown = shown;
     this._storeTodoChoice({ surface: shown ? 'todos' : 'calendar' });
     this._reconcileDock();
+    // Back on the calendar, the card fits its current width once (spec §8.5): the layout's
+    // measurements and fits waited while To-dos showed.
+    if (was && !shown && this._cardWidthPx !== null) this._handleWidthMeasured(this._cardWidthPx);
     this.requestUpdate();
   }
 
   /**
-   * A to-do surface's markup, made the first time it is drawn once `todos.js` is here; empty
-   * until then, its region held at its size. Never made while the card is detached: a render
-   * queued before it was removed would make one nothing disposes (`connectedCallback`).
+   * Measures `ha-card`'s border box before the To-dos view takes the calendar's place, to hold it
+   * while the view shows: nothing below the card moves (spec §7.9). A host that fixes the height
+   * already, a Sections slot or a card height of its own, holds nothing.
+   */
+  private _holdTodoHeight(): void {
+    this._todoCold = false;
+    this._todoHold = null;
+    if (this._todoSetup.kind !== 'mixed' || this._definiteTodoHeight) return;
+    const height = this.shadowRoot?.querySelector('ha-card')?.getBoundingClientRect().height ?? 0;
+    if (height > 0) this._todoHold = height;
+  }
+
+  /**
+   * Whether something other than the card's content fixes its outer height: a Sections slot, the
+   * overlay, or a whole-card height of the layout underneath (spec §7.9).
+   */
+  private get _definiteTodoHeight(): boolean {
+    if (this._holdsSectionsSlot) return true;
+    const height = this.getCustomStyles().height;
+    return height !== undefined && height !== 'auto';
+  }
+
+  /**
+   * A to-do surface, made the first time it is asked for once `todos.js` is here. Never made while
+   * the card is detached: a render queued before it was removed would make one nothing disposes
+   * (`connectedCallback`).
+   *
+   * @param form - Which surface
+   * @returns The surface, or undefined until it can be made
+   */
+  private _todoSurfaceOf(form: 'sidebar' | 'view'): TodoSurfaceHandle | undefined {
+    const runtime = this._todos;
+    if (!runtime?.createSurface || !this.isConnected) return undefined;
+    let surface = this._todoSurfaces.get(form);
+    if (!surface)
+      this._todoSurfaces.set(form, (surface = runtime.createSurface(this._todoHost, form)));
+    return surface;
+  }
+
+  /**
+   * A to-do surface's markup; empty until `todos.js` is here, its region held at its size.
    *
    * @param form - Which surface
    * @returns Its markup
    */
   private _todoSurface(form: 'sidebar' | 'view'): TemplateResult {
-    const runtime = this._todos;
-    if (!runtime?.createSurface || !this.isConnected) return html``;
-    let surface = this._todoSurfaces.get(form);
-    if (!surface)
-      this._todoSurfaces.set(form, (surface = runtime.createSurface(this._todoHost, form)));
-    return surface.render();
+    // Missing, stale or refused: said in the body, which a layout press still leaves (spec §7.11).
+    if (this._todos === null) {
+      return html`<p class="todo-load-failed">
+        ${Localize.getTranslations(this.effectiveLanguage).loadFailed}
+        ${this._haString('panel.todo') ?? 'To-do lists'}
+      </p>`;
+    }
+    return this._todoSurfaceOf(form)?.render() ?? html``;
   }
 
   /**
@@ -2994,7 +3141,32 @@ class CalendarCardPro extends LitElement {
   private _todoStructure(capsule: TemplateResult | undefined): Render.TodoStructure | undefined {
     if (this._todoSetup.kind === 'none' || TodoConfig.TODO_SURFACES.size === 0) return undefined;
     const name = this._haString('panel.todo') ?? 'To-do lists';
+    const showing = this._showsTodos;
+    const style: Record<string, string> = {};
+    const classes: string[] = [];
+    let fills = this._definiteTodoHeight;
+    if (showing && this._todoSetup.kind === 'mixed' && !this._isBeingEdited) {
+      if (this._todoHold !== null) style.height = `${this._todoHold}px`;
+      else if (this._todoCold && !fills) classes.push('todo-cold');
+      fills ||= this._todoHold !== null || this._todoCold;
+    }
+    // A height the card has, the view fills and scrolls inside, rather than growing it: a Month
+    // in a Sections slot fills through its own rule, which the view does not read (spec §7.9).
+    if (showing && fills) style['--calendar-card-content-flex'] = '1 1 0';
+    // A to-do-only card from 720 px reaches a 360 px body, under both caps (spec §7.9, §8.5).
+    if (
+      this._todoSetup.kind === 'todo-only' &&
+      (this._cardWidthPx ?? 0) >= TodoConfig.DOCK_MIN_WIDTH &&
+      !this._definiteTodoHeight
+    ) {
+      classes.push('todo-floor');
+      style['--todo-chrome-block-size'] = `${this._todoChromePx}px`;
+      const cap = this.config.card_max_height;
+      if (cap && cap !== 'none') style['--todo-cap'] = cap;
+    }
     return {
+      style,
+      className: classes.join(' '),
       sidebar:
         this._docked && this._sidebarShown && !this._showsTodos
           ? html`<aside
@@ -3024,9 +3196,9 @@ class CalendarCardPro extends LitElement {
    * @returns The button, or undefined for none
    */
   private _todosButton(): Toolbar.TodosButton | undefined {
-    // While the To-dos view shows, its slot is kept and nothing is drawn in it until the view's
-    // rail can show (`todosSlot` in `_headerToolbar`).
-    if (!this._drawsTodosButton || this._showsTodos) return undefined;
+    // The calendar body's, whichever body shows: one fold plan serves both (spec §7.10), and the
+    // To-dos body draws its rail's `◧` in its place (`_todosBodyToolbar`).
+    if (!this._drawsTodosButton) return undefined;
     return {
       pressed: this._sidebarShown,
       name: this._haString('panel.todo') ?? 'To-do lists',
@@ -3038,6 +3210,82 @@ class CalendarCardPro extends LitElement {
         this._reconcileDock();
         this.requestUpdate();
       },
+    };
+  }
+
+  /**
+   * Whether the action row keeps `◧`'s room where the calendar body draws no `◧` but the To-dos
+   * view's may: on a card whose To-dos view is reachable, from 720 px, its toolbar keeping the
+   * button. Read from the width alone, so a change of height never moves the plan (spec §7.10).
+   */
+  private get _reservesTodosSlot(): boolean {
+    const setup = this._todoSetup;
+    const toolbar = Config.resolveToolbar(this.config);
+    if (this._drawsTodosButton || !toolbar.show || !toolbar.todos) return false;
+    if (!TodoConfig.TODO_SURFACES.has('view')) return false;
+    const reachable = setup.kind === 'todo-only' || (setup.kind === 'mixed' && setup.reachable);
+    return reachable && (this._cardWidthPx ?? 0) >= TodoConfig.DOCK_MIN_WIDTH;
+  }
+
+  /**
+   * A to-do-only card's +, "Add item": the add form, once a list can take a to-do (spec §8.5).
+   *
+   * @returns The button, or undefined for none
+   */
+  private _todoOnlyAddButton(): Toolbar.AddEventButton | undefined {
+    const toolbar = Config.resolveToolbar(this.config);
+    if (!toolbar.show || !toolbar.addEvent) return undefined;
+    if (this._todos?.chrome?.(this._todoHost).canAdd === false) return undefined;
+    return {
+      label: this._haString('ui.components.todo.item.add') ?? 'Add item',
+      onActivate: (button, pressed) => {
+        if (pressed) this._releasePressFocus();
+        this._todos?.add?.(this._todoHost, button);
+      },
+    };
+  }
+
+  /**
+   * The toolbar as the To-dos view's body draws it (spec §7.10): the calendar body's controls and
+   * fold plan, unchanged, with the filter and search kept as empty slots, the heading row holding
+   * the title alone, `◧` toggling the rail where it can show, and + adding a to-do where a list
+   * can take one.
+   *
+   * @param toolbar - The calendar body's toolbar
+   * @returns The To-dos body's
+   */
+  private _todosBodyToolbar(toolbar: Toolbar.HeaderToolbar): Toolbar.HeaderToolbar {
+    // The view first, so `◧` reads its rail in the frame that draws the view.
+    this._todoSurfaceOf('view');
+    const chrome = this._todos?.chrome?.(this._todoHost);
+    const rail = chrome?.rail;
+    const name = this._haString('panel.todo') ?? 'To-do lists';
+    return {
+      ...toolbar,
+      body: 'todos',
+      heading: undefined,
+      navigation: undefined,
+      titled: !!this.effectiveTitle?.trim(),
+      railButton:
+        rail?.fits && Config.resolveToolbar(this.config).todos
+          ? {
+              pressed: rail.open,
+              name,
+              controls: 'todo-rail',
+              inert: this._isBeingEdited,
+              onActivate: () => rail.toggle(),
+            }
+          : undefined,
+      todoAdd:
+        toolbar.addEvent && chrome?.canAdd
+          ? {
+              label: this._haString('ui.components.todo.item.add') ?? 'Add item',
+              onActivate: (button, pressed) => {
+                if (pressed) this._releasePressFocus();
+                this._todos?.add?.(this._todoHost, button);
+              },
+            }
+          : undefined,
     };
   }
 
@@ -3146,6 +3394,9 @@ class CalendarCardPro extends LitElement {
     this._listsMatchStorage = true;
     for (const surface of this._todoSurfaces.values()) surface.dispose();
     this._todoSurfaces.clear();
+    this._todos?.release?.(this._todoHost);
+    this._todoHold = null;
+    this._todoCold = false;
     this._todoStatus = '';
     if (this.shadowRoot) {
       releaseTodoSeams(this.shadowRoot);
@@ -3777,15 +4028,20 @@ class CalendarCardPro extends LitElement {
     if (this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size) {
       this._todos?.attachStyles(this.shadowRoot!);
       adoptTodoSeams(this.shadowRoot!);
+      this._todos?.sync?.(this._todoHost);
       // Disconnecting disposed its surfaces, and nothing else draws them afresh.
       this.requestUpdate();
     }
 
+    // A to-do-only card loads no events and keeps no refresh timer (spec §8.5).
+    const calendars = !(
+      this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view')
+    );
     // Provisional: the load below re-arms it for the data's own deadline once it lands.
-    this.startRefreshTimer();
+    if (calendars) this.startRefreshTimer();
 
-    this._appearLoadPending = true;
-    this.updateEvents('navigate');
+    this._appearLoadPending = calendars;
+    if (calendars) this.updateEvents('navigate');
 
     this._scheduleWeatherSetup();
 
@@ -3823,6 +4079,8 @@ class CalendarCardPro extends LitElement {
     this._stopWidthObserver();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
     this._todoSurfaces.clear();
+    // The card goes: the check-offs it made are sent now, once, and its lists let go (spec §13.1).
+    this._todos?.release?.(this._todoHost);
     this._stopGridDisclosureObserver();
     this._stopHeadPinObserver();
     this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
@@ -6259,7 +6517,13 @@ class CalendarCardPro extends LitElement {
     // Beside a docked sidebar the layout fits the calendar column's width, which the dock is
     // decided from first, by the layout's live fit (spec §6.2); the card's own width everywhere
     // else, a card without lists always.
+    const before = this._cardWidthPx;
     this._cardWidthPx = cardPx;
+    // The to-do surfaces read the width themselves (the rail, `◧`'s room, the floor), so a card
+    // with lists draws again when it moves, whether or not the layout does.
+    if (before !== cardPx && this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size) {
+      this.requestUpdate();
+    }
     const docked = this._syncDock(cardPx);
     const widthPx = this._layoutWidth(cardPx);
     if (docked) {
@@ -6400,6 +6664,16 @@ class CalendarCardPro extends LitElement {
   updated(changedProps: PropertyValues) {
     this._syncNewShown();
     this._keepTapFocus();
+    if (this._todoSetup.kind !== 'none' && this._todos) {
+      if (changedProps.has('hass') || changedProps.has('config')) {
+        this._todos.sync?.(this._todoHost);
+      }
+      for (const surface of this._todoSurfaces.values()) surface.updated?.();
+      this._measureTodoChrome();
+    }
+    // While the To-dos view shows, nothing of the calendar body is laid out to measure: its fits
+    // wait, and the card fits its width once on the way back (spec §8.2, §8.5).
+    const calendarShown = !this._showsTodos;
     if (this._visibilityChanged) this._search?.visibilityChanged();
     // A lane a condition now hides or shows changes how wide a day must be, without the card
     // changing width: the same measurement is fitted again, inside its hysteresis band.
@@ -6455,15 +6729,15 @@ class CalendarCardPro extends LitElement {
       this._measuredWidthPx !== null && this._measuredWidthPx > 0 ? this._listLaneMode : null;
     this._measureListDateColumn();
     this._syncLaneScroll();
-    if (gridChanged) {
+    if (gridChanged && calendarShown) {
       this._syncCascadeThreshold();
       this._syncOverflowStrip();
     }
-    this._syncMonthCapacity();
+    if (calendarShown) this._syncMonthCapacity();
     this._watchMonthProbes();
     this._keepMonthListFocus();
     this._keepMonthFormFocus();
-    this._syncMonthListFit();
+    if (calendarShown) this._syncMonthListFit();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time.
     this._dayPanel?.changed();
@@ -6531,10 +6805,11 @@ class CalendarCardPro extends LitElement {
     this._syncToolbarLabelFit();
     this._syncMonthFit();
     this._syncHeadingMiddle();
-    this._syncLegendFit(false);
+    if (calendarShown) this._syncLegendFit(false);
     this._handFocusToMenu();
     this._handFocusAcrossSwitcher();
-    this._syncStartFoldFit();
+    // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
+    if (calendarShown) this._syncStartFoldFit();
     this._syncSearchRing();
     this._syncMonthFocus();
     Legend.markShortenedChips(this.renderRoot);
@@ -6545,6 +6820,22 @@ class CalendarCardPro extends LitElement {
   //-----------------------------------------------------------------------------
   // PRIVATE METHODS
   //-----------------------------------------------------------------------------
+
+  /**
+   * Measures a to-do-only card's chrome, everything but its body, which its floor adds to 360 px
+   * so the body reaches it (spec §7.9). Only where the floor applies, and only once laid out.
+   */
+  private _measureTodoChrome(): void {
+    if (this._todoSetup.kind !== 'todo-only') return;
+    const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card.todo-floor');
+    const body = card?.querySelector<HTMLElement>(':scope > .todo-view');
+    if (!card || !body) return;
+    const chrome = card.getBoundingClientRect().height - body.getBoundingClientRect().height;
+    if (chrome > 0 && Math.abs(chrome - this._todoChromePx) >= 0.5) {
+      this._todoChromePx = chrome;
+      this.requestUpdate();
+    }
+  }
 
   /**
    * Keep the title template subscription aligned with the current config.
@@ -7025,6 +7316,19 @@ class CalendarCardPro extends LitElement {
    * (`CardSize.cardSizeStyle`).
    */
   private getCustomStyles(): Record<string, string> {
+    // A to-do-only card bypasses every layout's own sizing: a Sections slot fills, a card height
+    // of its own holds, and otherwise its floor and caps decide (spec §8.5, `_todoStructure`).
+    if (this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view')) {
+      const { card_height: height, card_max_height: max } = this.config;
+      return {
+        ...this._customProperties(),
+        ...(this._holdsSectionsSlot
+          ? CardSize.FILL_CARD
+          : height && height !== 'auto'
+            ? { height, ...CardSize.FILL_CARD, ...(max && max !== 'none' && { 'max-height': max }) }
+            : {}),
+      };
+    }
     return {
       ...this._customProperties(),
       ...CardSize.cardSizeStyle(
@@ -9501,6 +9805,7 @@ class CalendarCardPro extends LitElement {
             // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
             if (this._todoSetup.kind === 'none' || !this.isConnected) return;
             if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
+            runtime.sync?.(this._todoHost);
             this.requestUpdate();
           },
           (error) => {
@@ -9672,6 +9977,9 @@ class CalendarCardPro extends LitElement {
       TodoConfig.TODO_SURFACES.has('view') &&
       (setup.kind === 'todo-only' ||
         (todo.surface ?? (setup.startsOnTodos ? 'todos' : 'calendar')) === 'todos');
+    // A mixed card starting on To-dos has nothing measured yet: the cold start's height.
+    this._todoHold = null;
+    this._todoCold = this._todosShown && setup.kind === 'mixed';
     this._storedSidebar = todo.sidebarOpen;
     this._sidebarDecided = false;
     this._listsMatchStorage = true;
@@ -9753,18 +10061,6 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Opens the card full size in the overlay (`rendering/overlay.ts`): its configuration with its
-   * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the date in view, the calendars
-   * its legend hides hidden there too. It grows out of the press, as a popover does, or out of
-   * the card's middle without one, and starts focus where a press leaves no ring
-   * (`OverlayParams.pointer`). A finger or a pen whose lifting opens it lifts onto it: a finger's
-   * `touchend` is refused (`_refuseLiftingTouch`), and the overlay swallows what either may still
-   * send it (`OverlayParams.lifted`). A click that opens it, the toolbar's button, has nothing left
-   * to send. Nothing opens while the card is being edited, nor from the overlay's own card.
-   *
-   * @param origin - Where the press was, and by what; none for one that came from no press
-   */
-  /**
    * What the overlay's card takes of this card's to-dos (`OverlayFrame.todos`): its setup and its
    * device's state, so the full-size card opens as this one shows, and can neither add lists nor
    * widen the lock.
@@ -9796,6 +10092,18 @@ class CalendarCardPro extends LitElement {
     };
   }
 
+  /**
+   * Opens the card full size in the overlay (`rendering/overlay.ts`): its configuration with its
+   * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the date in view, the calendars
+   * its legend hides hidden there too. It grows out of the press, as a popover does, or out of
+   * the card's middle without one, and starts focus where a press leaves no ring
+   * (`OverlayParams.pointer`). A finger or a pen whose lifting opens it lifts onto it: a finger's
+   * `touchend` is refused (`_refuseLiftingTouch`), and the overlay swallows what either may still
+   * send it (`OverlayParams.lifted`). A click that opens it, the toolbar's button, has nothing left
+   * to send. Nothing opens while the card is being edited, nor from the overlay's own card.
+   *
+   * @param origin - Where the press was, and by what; none for one that came from no press
+   */
   private _openOverlay(origin?: Feedback.PressOrigin): void {
     if (this._isBeingEdited || this.overlayFrame) {
       Logger.debug('Not opening the overlay while the card is being edited, or from inside one');
@@ -10582,7 +10890,11 @@ class CalendarCardPro extends LitElement {
           );
     };
 
-    if (this.isInitialLoad) {
+    if (this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view')) {
+      // A to-do-only card's body is the To-dos view alone, its own loading states included, ahead
+      // of the calendar's loading line and its error for a card without calendars (spec §8.5).
+      content = html``;
+    } else if (this.isInitialLoad) {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
@@ -10649,7 +10961,7 @@ class CalendarCardPro extends LitElement {
       this._hasTapAction,
       this._hasHoldAction,
       this._renderFetchErrorNotice(),
-      toolbar,
+      this._showsTodos ? this._todosBodyToolbar(toolbar) : toolbar,
       this._hostsControls(toolbar, drawsEventTarget),
       this._pageRequested !== this._pageShown && !this.isInitialLoad,
       this._refreshPhase,
@@ -10746,21 +11058,23 @@ class CalendarCardPro extends LitElement {
    * @returns The toolbar; with no control in it, no toolbar is drawn
    */
   private _headerToolbar(): Toolbar.HeaderToolbar {
-    const legend = this._legend();
+    // A to-do-only card has no calendar body: no month, dates, filter or search (spec §8.5).
+    const todoOnly = this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view');
+    const legend = todoOnly ? undefined : this._legend();
     const controls: ToolbarControls = {
-      heading: this._monthHeading(legend !== undefined && !legend.folded),
-      navigation: this._dateNavigation(),
+      heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
+      navigation: todoOnly ? undefined : this._dateNavigation(),
       legend,
       viewSwitcher: this._viewSwitcher(),
       todos: this._todosButton(),
-      ...(this._showsTodos && this._drawsTodosButton && { todosSlot: true }),
+      ...(this._reservesTodosSlot && { todosSlot: true }),
       capsule: Config.resolveToolbar(this.config).show ? this._capsule() : undefined,
       reset: this._resetButton(),
       refresh: this._refreshButton(),
-      search: this._searchButton(),
+      search: todoOnly ? undefined : this._searchButton(),
       overlay: this._overlayButton(),
       close: this._closeButton(),
-      addEvent: this._addEventButton(),
+      addEvent: todoOnly ? this._todoOnlyAddButton() : this._addEventButton(),
       customButtons: this._customButtons(),
     };
     // Last, because which of the start group's controls fold, and whether the switcher
@@ -11648,6 +11962,10 @@ class CalendarCardPro extends LitElement {
    * write must still be able to force.
    */
   private _requestRefresh(): void {
+    // Every list is subscribed afresh, beside the calendars' load (spec §7.10); a to-do-only card
+    // has nothing else to load.
+    this._todos?.refresh?.(this._todoHost);
+    if (this._todoSetup.kind === 'todo-only') return;
     if (this._refreshPhase !== 'idle') {
       Logger.debug('Not refreshing: the last refresh is still showing');
       return;
@@ -13135,9 +13453,16 @@ class CalendarCardPro extends LitElement {
       }
     }
     if (this._todoSetup.kind !== 'none') {
-      this._todosShown =
+      const shows =
         TodoConfig.TODO_SURFACES.has('view') &&
         (this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos);
+      // Reset switches the body as a press would, the height held or released with it (spec §7.9).
+      if (shows && !this._todosShown) this._holdTodoHeight();
+      if (!shows) {
+        this._todoHold = null;
+        this._todoCold = false;
+      }
+      this._todosShown = shows;
       this._storedSidebar = undefined;
       this._sidebarDecided = false;
       this._reconcileDock();

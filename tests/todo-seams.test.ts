@@ -1073,7 +1073,12 @@ describe('the filter with lists', () => {
     await settle([card]);
     // The body alone lights it.
     expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(false);
+    // The filter acts on the calendar, so the To-dos body hides it (spec §7.10): back there first.
+    $(card, '[data-view="list"]')!.click();
+    await settle([card]);
     await toggle(card, CHORES);
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
     const reset = $(card, '.reset-button')!;
     reset.click();
     await settle([card]);

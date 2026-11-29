@@ -1,0 +1,386 @@
+/**
+ * One card's view of its lists (spec §3.2, §3.6, §7.4): each list with its name, color, feature
+ * bits, lock and status, each item as a row with its due flags, and the destinations the To-dos
+ * view draws from them. Derived on every render from the shared store, so two cards ordering the
+ * same lists differently never disagree; pure, apart from reading the store.
+ *
+ * A row shows what a check-off in progress will make it (R1-01): a completion held, sending or
+ * acknowledged is done at once, in its counts too, and a cancel or failure restores it.
+ */
+
+import type { Intent } from './checkoff';
+import { listColors } from './colors';
+import type { ResolvedTodos } from './config';
+import { type DueState, dueState } from './due';
+import type { TodoConsumer, TodoItem, TodoListStatus } from './store';
+import { canWrite } from './version';
+import { FEATURE } from './writes';
+import type { Hass, TodoListConfig } from '../config/types';
+
+/** One list as a card reads it. */
+export interface ListModel {
+  readonly id: string;
+  readonly name: string;
+  /** Its ring and dot color, as CSS. */
+  readonly color: string;
+  /** Its place among the card's lists. */
+  readonly order: number;
+  readonly status: TodoListStatus;
+  /** Whether Home Assistant reports it available; an unavailable list counts nowhere. */
+  readonly available: boolean;
+  /** Its feature bits. */
+  readonly mask: number;
+  /** Whether it can be written at all: available, Home Assistant 2024.1 or later, a transport. */
+  readonly writable: boolean;
+  /** What the mask and the lock allow (spec §3.9, §14). */
+  readonly can: {
+    readonly add: boolean;
+    readonly check: boolean;
+    readonly edit: boolean;
+    readonly delete: boolean;
+  };
+  /** Whether it keeps dates, times and notes (bits 16 or 32, 32, 64). */
+  readonly keeps: { readonly date: boolean; readonly time: boolean; readonly notes: boolean };
+  /** Whether it can hold a due, or holds one: what offers Today and Scheduled (spec §7.4). */
+  readonly dated: boolean;
+  /** Every item as a row, in provider order. */
+  readonly rows: readonly RowModel[];
+  /** Open rows, and those overdue. */
+  readonly openCount: number;
+  readonly overdueCount: number;
+  /** Whether its first snapshot has arrived: before that it is loading, never empty. */
+  readonly fresh: boolean;
+}
+
+/** One item as rows draw it. */
+export interface RowModel {
+  /** Tagged, so a real uid such as "#0" never meets a place's key. */
+  readonly key: string;
+  readonly listId: string;
+  readonly item: TodoItem;
+  /** Completed, with any check-off in progress laid over the snapshot. */
+  readonly done: boolean;
+  /** Its due flags, from {@link done}. */
+  readonly due: DueState;
+  readonly intent?: Intent;
+  /** Whether its checkbox can write: an identity, a writable list with bit 4. */
+  readonly checkable: boolean;
+}
+
+/** Everything a card's to-do surfaces draw. */
+export interface Model {
+  readonly lists: readonly ListModel[];
+  readonly now: number;
+}
+
+/** What {@link buildModel} reads. */
+export interface ModelInput {
+  /** The lists, normalized, in the order written. */
+  readonly lists: readonly TodoListConfig[];
+  readonly todos: ResolvedTodos;
+  readonly consumer: TodoConsumer;
+  readonly hass: Hass | undefined;
+  readonly now: number;
+  /** The colors the card's calendars draw in, which the palette keeps clear of. */
+  readonly calendarColors: readonly string[];
+  /** Whether the browser has color-mix(); a palette color is written unmixed where it has not. */
+  readonly mixes?: boolean;
+}
+
+/**
+ * The model, from the store's snapshots and the card's configuration.
+ *
+ * @param input - What it is built from
+ * @returns The model
+ */
+export function buildModel(input: ModelInput): Model {
+  const { consumer, hass, now, todos } = input;
+  const colors = listColors(
+    input.lists.map((list) => list.color),
+    input.calendarColors,
+    input.mixes,
+  );
+  const writes = canWrite(hass);
+  const lists = input.lists.map((config, order): ListModel => {
+    const id = config.entity;
+    const state = hass?.states?.[id];
+    const list = consumer.list(id);
+    const available = !!state && state.state !== 'unavailable' && state.state !== 'unknown';
+    const mask = Number(state?.attributes?.supported_features) || 0;
+    const writable = available && writes;
+    const has = (bit: number) => (mask & bit) === bit;
+    const name =
+      config.name ??
+      (typeof state?.attributes?.friendly_name === 'string' && state.attributes.friendly_name
+        ? state.attributes.friendly_name
+        : id);
+    const items = list?.items ?? [];
+    const rows = items.map((item): RowModel => {
+      const intent = item.uid ? consumer.checkoffs?.of(id, item.uid) : undefined;
+      const showsTarget =
+        intent &&
+        (intent.state === 'held' || intent.state === 'sending' || intent.state === 'acknowledged');
+      const done = showsTarget ? intent.target === 'completed' : item.state === 'completed';
+      return {
+        key: item.identity ? `uid\n${id}\n${item.uid}` : `ord\n${id}\n${item.providerIndex}`,
+        listId: id,
+        item,
+        done,
+        due: dueState(item.due, !done, now),
+        intent,
+        checkable: item.identity && writable && has(FEATURE.update),
+      };
+    });
+    const open = rows.filter((row) => !row.done);
+    return {
+      id,
+      name,
+      color: colors[order],
+      order,
+      status: list?.status ?? 'loading',
+      available,
+      mask,
+      writable,
+      can: {
+        add: writable && has(FEATURE.create),
+        check: writable && has(FEATURE.update),
+        edit: writable && has(FEATURE.update) && todos.allow_edit,
+        delete: writable && has(FEATURE.delete) && todos.allow_delete,
+      },
+      keeps: {
+        date: has(FEATURE.date) || has(FEATURE.datetime),
+        time: has(FEATURE.datetime),
+        notes: has(FEATURE.notes),
+      },
+      dated:
+        has(FEATURE.date) ||
+        has(FEATURE.datetime) ||
+        items.some((item) => item.due.kind !== 'none'),
+      rows,
+      openCount: available ? open.length : 0,
+      overdueCount: available ? open.filter((row) => row.due.overdue).length : 0,
+      fresh: list?.fresh ?? false,
+    };
+  });
+  return { lists, now };
+}
+
+//-----------------------------------------------------------------------------
+// ORDER
+//-----------------------------------------------------------------------------
+
+/** A due's place in time: its day, date-only before timed, then its time. */
+function dueRank(row: RowModel): readonly [number, number, number] {
+  const due = row.item.due;
+  if (due.kind === 'date') return [Date.UTC(due.y, due.m - 1, due.d), 0, 0];
+  if (due.kind === 'datetime') {
+    const at = new Date(due.at);
+    return [Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()), 1, due.at];
+  }
+  return [Infinity, 0, 0];
+}
+
+/**
+ * Rows by due: overdue first, oldest first; on a day, date-only before timed, then by time; then
+ * undated in the list's own order. Ties keep provider order.
+ *
+ * @param a - A row
+ * @param b - Another
+ * @returns Their order
+ */
+export function byDue(a: RowModel, b: RowModel): number {
+  const [x, y] = [dueRank(a), dueRank(b)];
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex;
+}
+
+//-----------------------------------------------------------------------------
+// DESTINATIONS
+//-----------------------------------------------------------------------------
+
+/** Where the To-dos view's pane is: a destination of the rail, or one list. */
+export type Destination = 'today' | 'scheduled' | 'all' | 'completed' | `list:${string}`;
+
+/**
+ * Rows a press in the pane keeps in their place until they fold (spec §7.7), by key: a row checked
+ * among open ones stays there (`open`), a row reopened among completed ones stays there (`done`).
+ */
+export type Kept = ReadonlyMap<string, 'open' | 'done'>;
+
+/** No row kept. */
+export const NONE_KEPT: Kept = new Map();
+
+/**
+ * Whether a row belongs with the open ones: open and not kept among completed ones, or kept here.
+ *
+ * @param row - The row
+ * @param kept - The rows kept
+ * @returns Whether it does
+ */
+const showsOpen = (row: RowModel, kept: Kept) =>
+  kept.get(row.key) === 'open' || (!row.done && kept.get(row.key) !== 'done');
+
+/**
+ * Whether Today and Scheduled are offered: some list can hold a due or holds one. Kept while lists
+ * load, so they never come and go as snapshots arrive (spec §7.4).
+ *
+ * @param model - The model
+ * @returns Whether they are
+ */
+export function offersDates(model: Model): boolean {
+  return model.lists.some((list) => list.dated || !list.fresh);
+}
+
+/**
+ * The lists every destination but a list's own draws from: available ones; an unavailable list
+ * counts nowhere (spec §15.2).
+ *
+ * @param model - The model
+ * @returns Its lists
+ */
+const counted = (model: Model) => model.lists.filter((list) => list.available);
+
+/**
+ * Today's rows (spec §7.4): open items overdue, oldest first, then those due today.
+ *
+ * @param model - The model
+ * @param kept - Rows kept in place
+ * @returns The two runs
+ */
+export function todayRows(model: Model, kept: Kept): { overdue: RowModel[]; today: RowModel[] } {
+  const rows = counted(model)
+    .flatMap((list) => list.rows)
+    .filter((row) => showsOpen(row, kept))
+    .sort(byDue);
+  const was = (row: RowModel) => (row.done ? dueState(row.item.due, true, model.now) : row.due);
+  return {
+    overdue: rows.filter((row) => was(row).overdue),
+    today: rows.filter((row) => was(row).dueToday),
+  };
+}
+
+/**
+ * Every open dated row, by due, for Scheduled's groups.
+ *
+ * @param model - The model
+ * @param kept - Rows kept in place
+ * @returns The rows
+ */
+export function scheduledRows(model: Model, kept: Kept): RowModel[] {
+  return counted(model)
+    .flatMap((list) => list.rows)
+    .filter((row) => showsOpen(row, kept) && row.item.due.kind !== 'none')
+    .sort(byDue);
+}
+
+/**
+ * A list's open rows, as its destination, its board card and the sidebar order them: dated by
+ * due, overdue first, then undated in provider order.
+ *
+ * @param list - The list
+ * @param kept - Rows kept in place
+ * @returns The rows
+ */
+export function openRows(list: ListModel, kept: Kept): RowModel[] {
+  return list.rows.filter((row) => showsOpen(row, kept)).sort(byDue);
+}
+
+/**
+ * A list's completed rows (spec §7.6): those with a known completion time first, newest first,
+ * then the rest in provider order. A row checked elsewhere and kept there is left out, so nothing
+ * shows twice; one reopened here and kept stays.
+ *
+ * @param list - The list
+ * @param kept - Rows kept in place
+ * @returns The rows
+ */
+export function completedRows(list: ListModel, kept: Kept): RowModel[] {
+  return list.rows
+    .filter((row) => kept.get(row.key) === 'done' || (row.done && kept.get(row.key) !== 'open'))
+    .sort(
+      (a, b) =>
+        (b.item.completedAt ?? -Infinity) - (a.item.completedAt ?? -Infinity) ||
+        a.item.providerIndex - b.item.providerIndex,
+    );
+}
+
+/** How many rows a board card draws, and the line after them (spec §7.5). */
+export const BOARD_ROWS = 5;
+
+/**
+ * A board card's rows: up to five, six where that is all, else five and "+N more".
+ *
+ * @param rows - The list's open rows, in order
+ * @returns The rows drawn, and how many are not
+ */
+export function boardRows(rows: readonly RowModel[]): { rows: readonly RowModel[]; more: number } {
+  if (rows.length <= BOARD_ROWS + 1) return { rows, more: 0 };
+  return { rows: rows.slice(0, BOARD_ROWS), more: rows.length - BOARD_ROWS };
+}
+
+/** The numbers the rail and the title menu show (spec §3.6). */
+export interface RailCounts {
+  /** Overdue and due today. */
+  readonly today: number;
+  readonly overdue: boolean;
+  /** Overdue alone. */
+  readonly overdueCount: number;
+  /** Due today, and not overdue. */
+  readonly dueToday: number;
+  /** Every open dated to-do. */
+  readonly scheduled: number;
+  /** Every open to-do. */
+  readonly all: number;
+}
+
+/**
+ * The rail's counts, over every available list, the filter aside (spec §3.6, R2-5).
+ *
+ * @param model - The model
+ * @returns The counts
+ */
+export function railCounts(model: Model): RailCounts {
+  const open = counted(model)
+    .flatMap((list) => list.rows)
+    .filter((row) => !row.done);
+  const overdueCount = open.filter((row) => row.due.overdue).length;
+  const dueToday = open.filter((row) => row.due.dueToday).length;
+  return {
+    today: overdueCount + dueToday,
+    overdue: overdueCount > 0,
+    overdueCount,
+    dueToday,
+    scheduled: open.filter((row) => row.item.due.kind !== 'none').length,
+    all: open.length,
+  };
+}
+
+/**
+ * The list + adds to from a destination (spec §7.10): that list on a list's own; otherwise the
+ * first list in configuration order that can add, preferring on Today and Scheduled one that keeps
+ * dates. The filter is ignored.
+ *
+ * @param model - The model
+ * @param destination - The pane's destination
+ * @returns The list, or undefined where none can add
+ */
+export function defaultList(model: Model, destination: Destination): ListModel | undefined {
+  if (destination.startsWith('list:')) {
+    const list = model.lists.find((each) => `list:${each.id}` === destination);
+    return list?.can.add ? list : undefined;
+  }
+  const adds = model.lists.filter((list) => list.can.add);
+  if (destination === 'today' || destination === 'scheduled') {
+    return adds.find((list) => list.keeps.date) ?? adds[0];
+  }
+  return adds[0];
+}
+
+/**
+ * Whether every list has settled once: Today and Scheduled show a spinner until then.
+ *
+ * @param model - The model
+ * @returns Whether they have
+ */
+export function settled(model: Model): boolean {
+  return model.lists.every((list) => list.status !== 'loading');
+}
