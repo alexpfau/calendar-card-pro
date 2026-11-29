@@ -369,11 +369,6 @@ export interface HeaderToolbar {
   addSlot?: boolean;
   /** Whether the card has a title, without which the To-dos body draws no heading row. */
   titled?: boolean;
-  /**
-   * Whether the calendar body's heading row sits beside the docked sidebar: the To-dos body's then
-   * stands in by the sidebar's width and gap, so the title keeps its place on a switch.
-   */
-  besideDock?: boolean;
   /** The reset button, at the end of the action row, before refresh. */
   reset?: ResetButton;
   /** The refresh button, at the end of the action row, before search. */
@@ -1784,7 +1779,6 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     // Only the overlay's Close, alone, draws the row without a month (`closeInActionRow`).
     heading || todos ? '' : 'no-month',
     todos ? 'todos-body' : '',
-    todos && toolbar.besideDock ? 'beside-dock' : '',
     heading?.short ? 'short-month' : '',
     toolbar.large ? 'large-controls' : '',
   ]

@@ -298,7 +298,6 @@ describe('resolveTodoSetup', () => {
           destination: 'all',
           sidebarOpen: false,
           sidebarMode: 'lists',
-          railOpen: true,
           addMode: 'event',
           hiddenLists: [],
         },

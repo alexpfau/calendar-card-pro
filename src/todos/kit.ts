@@ -24,7 +24,7 @@ import type { TodoLeaves } from '../rendering/todo-seam';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 5;
+export const KIT_VERSION = 6;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -145,6 +145,13 @@ export interface TodoHost {
   openSidebar(): void;
   /** Opens a day's Day Panel beside the control pressed, from any layout (spec §4.7). */
   openDay(date: Date, anchor: HTMLElement): void;
+  /**
+   * Whether the left column is open: the sidebar beside the calendar, the rail beside the To-dos
+   * view, one state for both (spec §6.3, §7.2).
+   */
+  leftOpen(): boolean;
+  /** Opens or closes it, as `◧` does, and remembers it on this device. */
+  toggleLeft(): void;
 }
 
 /** What the to-dos on calendar days read of the body on screen (spec §4.1). */
@@ -166,7 +173,13 @@ export interface TodoCalendar {
 
 /** A to-do surface one host draws: the sidebar or the To-dos view. */
 export interface TodoSurfaceHandle {
-  render(): TemplateResult;
+  /**
+   * Its markup.
+   *
+   * @param heading - The toolbar's heading row, the card's title, which the To-dos view draws
+   * over its pane; the sidebar takes none
+   */
+  render(heading?: TemplateResult): TemplateResult;
   /** After the card's every update: its measurements, observers and focus. */
   updated?(): void;
   /** Releases its leases, observers, timers and listeners. */

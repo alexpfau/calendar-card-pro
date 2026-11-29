@@ -16,12 +16,14 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
+import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
 import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import {
   type Box,
   HIT_EXTRA,
@@ -32,6 +34,7 @@ import {
   planGridBand,
   samePlan,
 } from '../src/todos/grid-plan';
+import { RING_SLOP, ringBox } from '../src/todos/ring';
 import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
@@ -332,6 +335,27 @@ const drawnTop = (style: string, height: number) => {
   return Math.max(floor ? Number(floor[1]) : -Infinity, (Number(share![1]) / 100) * height);
 };
 
+describe('the ring’s hit area', () => {
+  const line = { top: 50, bottom: 70, left: 10, right: 130 };
+
+  it('runs from the line’s inline start to a little past its ring, the line’s full height', () => {
+    const ring = { top: 54, bottom: 66, left: 12, right: 24 };
+    expect(ringBox(line, ring, false)).toEqual({ ...line, right: 24 + RING_SLOP });
+    const rtl = { top: 54, bottom: 66, left: 116, right: 128 };
+    expect(ringBox(line, rtl, true)).toEqual({ ...line, left: 116 - RING_SLOP });
+  });
+
+  it('never leaves its line, whatever the ring measures', () => {
+    const wide = { top: 0, bottom: 200, left: -50, right: 400 };
+    expect(ringBox(line, wide, false)).toEqual(line);
+    expect(ringBox(line, wide, true)).toEqual(line);
+    const before = { top: 54, bottom: 66, left: -40, right: -20 };
+    expect(ringBox(line, before, false)).toEqual({ ...line, right: line.left });
+    const after = { top: 54, bottom: 66, left: 200, right: 220 };
+    expect(ringBox(line, after, true)).toEqual({ ...line, left: line.right });
+  });
+});
+
 describe('the marker plan', () => {
   const base = {
     height: 900,
@@ -436,6 +460,18 @@ describe('the marker plan', () => {
         expect(hits.some((other, at) => at !== index && overlaps(other, hit))).toBe(false);
         expect(hit.top).toBeGreaterThanOrEqual(0);
         expect(hit.bottom).toBeLessThanOrEqual(height + HIT_EXTRA);
+        // A mouse's ring area (ring.ts) stays in the marker's own: a ring anywhere, even past it.
+        const size = 4 + next() * 40;
+        const left = hit.left - 20 + next() * (hit.right - hit.left + 40);
+        const ring = { top: hit.top, bottom: hit.top + size, left, right: left + size };
+        for (const rtl of [false, true]) {
+          const area = ringBox(hit, ring, rtl);
+          expect(area.left).toBeGreaterThanOrEqual(hit.left);
+          expect(area.right).toBeLessThanOrEqual(hit.right);
+          expect([area.top, area.bottom]).toEqual([hit.top, hit.bottom]);
+          expect(obstacles.some((box) => overlaps(box, area))).toBe(false);
+          expect(hits.some((other, at) => at !== index && overlaps(other, area))).toBe(false);
+        }
       }
       const ids = [...plan.markers.flatMap((marker) => marker.ids), ...plan.hidden].sort();
       expect(ids).toEqual(todos.map((todo) => todo.id).sort());
@@ -610,6 +646,181 @@ describe('Grid’s to-dos', () => {
     const head = $$(card, '.todo-grid-mark');
     expect(head.every((mark) => mark.classList.contains('below'))).toBe(true);
     expect(head.every((mark) => mark.style.marginBlockStart === '50px')).toBe(true);
+  });
+});
+
+describe('a press on a Grid pill or marker', () => {
+  /** A Grid with its plane laid out, its writes and dialogs watched. */
+  const setUp = async () => {
+    unlayOut = layOutGrid();
+    const card = await mount();
+    const calls = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+    const shown: string[] = [];
+    card.addEventListener('show-dialog', (ev) =>
+      shown.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag),
+    );
+    const sent = () =>
+      calls.mock.calls
+        .map(([message]) => message as { service?: string; service_data?: unknown })
+        .filter((message) => message.service === 'update_item')
+        .map((message) => message.service_data);
+    const titled = (title: string) => () =>
+      layOutLine(
+        $$(card, '.todo-grid-pill, .todo-grid-marker').find(
+          (each) => text(each.querySelector('.todo-grid-title')) === title,
+        )!,
+      );
+    return { card, shown, sent, titled };
+  };
+
+  it('checks a pill or a marker off from a mouse on its ring, sent once the cancel window ends', async () => {
+    const { card, shown, sent, titled } = await setUp();
+    const pill = titled('Pack the swim bag');
+    const marker = titled('Pick up the parcel');
+    expect(pill().classList.contains('todo-grid-pill')).toBe(true);
+    expect(marker().classList.contains('todo-grid-marker')).toBe(true);
+    pressLine(pill(), 'mouse', ON_RING);
+    // A press the browser gave the marker in its reach past its box (HIT_EXTRA), at a whole pixel
+    // as WebKit reports a mouse: its ring's area reaches there too.
+    pressLine(marker(), 'mouse', { x: ON_RING.x, y: 50 - HIT_EXTRA });
+    await play(card, 100);
+    expect(shown).toEqual([]);
+    for (const line of [pill(), marker()]) {
+      expect(line.classList.contains('todo-completed')).toBe(true);
+    }
+    expect(sent()).toEqual([]);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toEqual([
+      { item: 'g6', status: 'completed' },
+      { item: 'g7', status: 'completed' },
+    ]);
+  });
+
+  it('opens their details from a mouse on the title, a touch or a pen, sending nothing', async () => {
+    const { card, shown, sent, titled } = await setUp();
+    for (const title of ['Pack the swim bag', 'Pick up the parcel']) {
+      const line = titled(title);
+      pressLine(line(), 'mouse', ON_TITLE);
+      pressLine(line(), 'touch', ON_RING);
+      pressLine(line(), 'pen', ON_RING);
+      line().click();
+      await play(card, 100);
+      expect(line().classList.contains('todo-completed'), title).toBe(false);
+    }
+    expect(shown).toHaveLength(8);
+    expect(new Set(shown)).toEqual(new Set([EVENT_POPOVER_TAG]));
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toEqual([]);
+  });
+
+  it('asks no band row for an entry a reopen brings until it is confirmed, so nothing moves', async () => {
+    unlayOut = layOutGrid();
+    const wipe = pushed('w', 'Wipe the counters', {
+      due: '2026-06-17T08:30:00Z',
+      status: 'completed',
+    });
+    const swim = CHORE_ITEMS.find((item) => item.uid === 'g6')!;
+    lists = { [CHORES]: [wipe, swim], [SHOPPING]: [] };
+    const card = await mount();
+    const calls = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+    const band = () => [$(card, '.grid-allday-band')!.style.gridTemplateRows, ...pills(card)];
+    const marker = () =>
+      layOutLine(
+        $$(card, '.todo-grid-marker').find(
+          (each) => text(each.querySelector('.todo-grid-title')) === 'Wipe the counters',
+        )!,
+      );
+    const before = { band: band(), top: topOf(marker()) };
+    expect(before.band.slice(1)).toEqual(['3/1 Pack the swim bag']);
+    expect(marks(card)).toEqual([]);
+    pressLine(marker(), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(marker().classList.contains('todo-completed')).toBe(false);
+    // Nor a count after today's date, which could take the marks to a line of their own: the
+    // count comes with its place, once confirmed. The marker shows it overdue meanwhile.
+    expect(marks(card)).toEqual([]);
+    expect(marker().classList.contains('todo-overdue')).toBe(true);
+    expect({ band: band(), top: topOf(marker()) }).toEqual(before);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(calls.mock.calls.map(([message]) => (message as { service?: string }).service)).toEqual([
+      'update_item',
+    ]);
+    expect({ band: band(), top: topOf(marker()) }).toEqual(before);
+    await push(card, CHORES, [{ ...wipe, status: 'needs_action' }, swim]);
+    expect(pills(card)).toEqual(['2/1 1 overdue', '3/1 Pack the swim bag']);
+  });
+
+  it('holds the overdue part of today’s mark, unseen, until the check-off of its last one is confirmed', async () => {
+    unlayOut = layOutGrid();
+    const wipe = pushed('w', 'Wipe the counters', { due: '2026-06-17T08:30:00Z' });
+    const swim = CHORE_ITEMS.find((item) => item.uid === 'g6')!;
+    lists = { [CHORES]: [wipe, swim], [SHOPPING]: [] };
+    // With the sidebar open, today's overdue number is in its mark.
+    const card = await mount({ todos: { sidebar: 'open' } }, 1600);
+    const part = () => $(card, '.todo-grid-mark .todo-grid-overdue');
+    expect(part()?.classList.contains('todo-grid-held')).toBe(false);
+    const marker = layOutLine(
+      $$(card, '.todo-grid-marker').find(
+        (each) => text(each.querySelector('.todo-grid-title')) === 'Wipe the counters',
+      )!,
+    );
+    pressLine(marker, 'mouse', ON_RING);
+    await play(card, 100);
+    expect(part()?.classList.contains('todo-grid-held')).toBe(true);
+    expect(part()?.getAttribute('aria-hidden')).toBe('true');
+    expect(text(part())).toBe('1');
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(part()?.classList.contains('todo-grid-held')).toBe(true);
+    await push(card, CHORES, [{ ...wipe, status: 'completed' }, swim]);
+    expect(part()).toBeNull();
+  });
+
+  it('keeps today’s band row while the last overdue one, on another day, is checked off', async () => {
+    unlayOut = layOutGrid();
+    // Tuesday's two markers, the first overdue and the second done; today has no to-do of its own.
+    const late = pushed('a', 'Mend the fence', { due: '2026-06-16T14:00:00Z' });
+    const next = pushed('b', 'Sweep the porch', {
+      due: '2026-06-16T16:00:00Z',
+      status: 'completed',
+    });
+    lists = { [CHORES]: [late, next], [SHOPPING]: [] };
+    const card = await mount({ start_date: '2026-06-16' });
+    const band = () => [
+      $(card, '.grid-allday-band')?.style.gridTemplateRows ?? 'no band',
+      ...$$(card, '.todo-grid-pill, .todo-grid-strut').map((each) =>
+        `${styleOf(each, 'grid-column')}/${styleOf(each, 'grid-row')} ${text(each)}`.trim(),
+      ),
+    ];
+    const before = band();
+    expect(before).toEqual(['repeat(1, auto)', '3/1 1 overdue']);
+    const marker = layOutLine(
+      $$(card, '.todo-grid-marker').find(
+        (each) => text(each.querySelector('.todo-grid-title')) === 'Mend the fence',
+      )!,
+    );
+    pressLine(marker, 'mouse', ON_RING);
+    await play(card, 100);
+    // The entry's row is held by its strut, so the plane under the band stays where it was.
+    expect(band()).toEqual(['repeat(1, auto)', '3/1']);
+    pressLine(marker, 'mouse', ON_RING);
+    await play(card, 100);
+    expect(band()).toEqual(before);
+  });
+
+  it('opens the Day Panel from a mouse on a collapsed marker’s ring, checking nothing off', async () => {
+    const { card, shown, sent } = await setUp();
+    const group = layOutLine($(card, '.todo-grid-group')!);
+    expect(group.classList.contains('todo-checkable')).toBe(false);
+    pressLine(group, 'mouse', ON_RING);
+    await play(card);
+    expect(shown).toEqual([DAY_PANEL_TAG]);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toEqual([]);
   });
 });
 

@@ -31,8 +31,6 @@ export interface TodoChoice {
   hiddenLists?: string[];
   /** The To-dos view's destination: `today`, `scheduled`, `all`, `completed` or `list:` and an id. */
   destination?: string;
-  /** Whether the To-dos view's rail is open. */
-  railOpen?: boolean;
   /** The add form's mode. */
   add?: 'event' | 'todo';
 }

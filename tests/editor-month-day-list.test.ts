@@ -13,7 +13,7 @@
  * a new field marked by accident.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   changeField,
@@ -85,8 +85,13 @@ function ctxFor(
   };
 }
 
+/** What {@link drawn} found for each workspace: the tests only read it, so it is built once. */
+const drawnBy = new Map<EditorWorkspace, ReadonlyArray<readonly [IndexedField, PlanCtx]>>();
+
 /** Every field a workspace draws over the corpus, with the context it was drawn in. */
-function drawn(workspace: EditorWorkspace): Array<readonly [IndexedField, PlanCtx]> {
+function drawn(workspace: EditorWorkspace): ReadonlyArray<readonly [IndexedField, PlanCtx]> {
+  const known = drawnBy.get(workspace);
+  if (known) return known;
   const fields: Array<readonly [IndexedField, PlanCtx]> = [];
   for (const state of corpus()) {
     if (state.workspace !== workspace) continue;
@@ -100,8 +105,23 @@ function drawn(workspace: EditorWorkspace): Array<readonly [IndexedField, PlanCt
     const own = ctxFor(state.config, workspace, entries, 0);
     for (const field of entries.fields.values()) fields.push([field, own]);
   }
+  drawnBy.set(workspace, Object.freeze(fields));
   return fields;
 }
+
+// List's and Layout Defaults' fields, which several tests read as controls, built once before any
+// of them (Month's own are built where its describes are collected).
+beforeAll(() => {
+  drawn('list');
+  drawn('shared');
+}, 60_000);
+
+/**
+ * For a describe whose tests read every field over the whole corpus: some 60,000 plan states, under
+ * a second here and over five on a busy CI runner, which ran one past Vitest's default timeout on
+ * three branches.
+ */
+const CORPUS = { timeout: 30_000 };
 
 /** The ids, once each, sorted, of the drawn fields a test keeps. */
 const ids = (
@@ -109,7 +129,7 @@ const ids = (
   keep: (field: IndexedField, ctx: PlanCtx) => boolean,
 ): string[] => [...new Set(fields.filter(([f, c]) => keep(f, c)).map(([f]) => f.id))].sort();
 
-describe('Day List & Day Panel on Month’s pages', () => {
+describe('Day List & Day Panel on Month’s pages', CORPUS, () => {
   const month = drawn('month');
 
   it('marks exactly the settings Month reads in a day’s list and the panel alone', () => {
@@ -212,7 +232,7 @@ describe('Day List & Day Panel on Month’s pages', () => {
   });
 });
 
-describe('Wide Month on Month’s pages', () => {
+describe('Wide Month on Month’s pages', CORPUS, () => {
   const month = drawn('month');
 
   it('marks exactly the settings Month reads in the Wide Month’s days alone', () => {
@@ -354,7 +374,7 @@ describe('Month’s four names on its pages', () => {
   });
 });
 
-describe('Layout Defaults, for a setting Month does not read', () => {
+describe('Layout Defaults, for a setting Month does not read', CORPUS, () => {
   it('says "Not in Month" under exactly these', () => {
     const shared = drawn('shared');
     expect(
@@ -596,7 +616,7 @@ describe('Accent Text on Month’s page', () => {
   });
 });
 
-describe('the order of Month’s pages', () => {
+describe('the order of Month’s pages', CORPUS, () => {
   afterEach(() => document.body.replaceChildren());
 
   /** Each heading of every page a workspace offers, with the fields a corpus state builds there. */
