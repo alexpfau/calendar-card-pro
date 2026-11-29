@@ -540,6 +540,16 @@ export class TodoOps {
   }
 
   /**
+   * Whether a claim holds a list or waits for it: every add to the list waits until none does.
+   *
+   * @param listId - The list
+   * @returns Whether one does
+   */
+  claimed(listId: string): boolean {
+    return (this.lines.get(listId) ?? []).some((entry) => entry instanceof ClaimEntry);
+  }
+
+  /**
    * Follows the coordinator while a move runs.
    *
    * @param watcher - What to tell
@@ -664,7 +674,10 @@ export class TodoOps {
    */
   private pumpLine(listId: string): void {
     const line = this.lines.get(listId);
-    while (line?.length) {
+    if (!line) return;
+    // An add sent here can call back into the coordinator, which may clear this line and start
+    // another for the list: that one is never touched from here.
+    while (line.length && this.lines.get(listId) === line) {
       const head = line[0];
       if (head instanceof Add) {
         line.shift();
@@ -677,7 +690,7 @@ export class TodoOps {
       head.resolve(true);
       return;
     }
-    this.lines.delete(listId);
+    if (!line.length && this.lines.get(listId) === line) this.lines.delete(listId);
   }
 
   /**
@@ -726,6 +739,24 @@ export class TodoOps {
    */
   unresolved(listId: string): number {
     return (this.adds.get(listId) ?? []).filter((add) => add.unresolved).length;
+  }
+
+  /**
+   * Gives a move's copy the uid the move confirmed by its own exact match, which normalizes what
+   * the title attribution does not; one to one, as every attribution is.
+   *
+   * @param operation - The move's add
+   * @param uid - The copy's uid
+   */
+  confirmCopy(operation: AddOperation, uid: string): void {
+    const add = (this.adds.get(operation.listId) ?? []).find((each) => each === operation);
+    if (!add?.unresolved || !add.request.claim) return;
+    const given = this.attributed.get(add.listId) ?? new Set<string>();
+    if (given.has(uid)) return;
+    this.attributed.set(add.listId, given);
+    given.add(uid);
+    add.attribute(uid, false);
+    this.forgetAdd(add);
   }
 
   /**

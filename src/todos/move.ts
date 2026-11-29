@@ -360,6 +360,8 @@ class Move implements MoveOperation {
   private sent = false;
   /** The copy candidate this move holds, once it holds one. */
   private held?: string;
+  /** The add went out: from here a snapshot of the target can be evidence. */
+  private armed = false;
   private payload?: MovePayload;
   /** The target's baseline, taken immediately before the send. */
   private base?: {
@@ -508,13 +510,18 @@ class Move implements MoveOperation {
   private seeTarget(items: readonly TodoItem[], seq: number, lease: number): void {
     const base = this.base;
     const payload = this.payload;
-    if (!base || !payload || seq <= base.seq || lease !== base.lease) return;
+    if (!this.armed || this.targetBroken || !base || !payload) return;
+    if (seq <= base.seq || lease !== base.lease) return;
     const matching = items.filter(
       (item) => !(item.uid !== null && base.uids.has(item.uid)) && matchesPayload(item, payload),
     );
     const named = matching.filter((item) => item.identity);
     for (const item of named) this.matched.add(item.uid as string);
-    if (matching.length - named.length > base.unnamed) this.unnamed = true;
+    // A new uid that appears twice is a copy nothing can tell apart; an item with no uid is set
+    // against the ones the baseline already held.
+    const repeated = matching.some((item) => item.uid !== null && !item.identity);
+    const anonymous = matching.filter((item) => item.uid === null).length;
+    if (repeated || anonymous > base.unnamed) this.unnamed = true;
     this.candidate = named.length === 1 && !this.ambiguous ? (named[0].uid as string) : undefined;
     if (this.candidate && this.held === undefined) {
       this.held = this.candidate;
@@ -534,6 +541,59 @@ class Move implements MoveOperation {
     const { ops, source, uid } = this.request;
     const item = ops.list(source)?.items.find((each) => each.uid === uid);
     return item?.identity && item.state === 'open' && !item.noStatus ? item : undefined;
+  }
+
+  /**
+   * Step 8's evidence, short of the fresh read's arrival (spec §12.3): every gate, both reads of
+   * the source agreeing with what the move saw before the add, and the copy still there, alone,
+   * unchanged and held by this move. Run once after the read, and again by the delete's own gate
+   * right before it is sent.
+   *
+   * @param epoch - The generation the move began in
+   * @param leases - The leases the add went under
+   * @param before - The source item as the move saw it before the add
+   * @param read - The fresh read's items
+   * @returns How the move ends where the evidence fails, or null
+   */
+  private evidence(
+    epoch: number,
+    leases: { readonly source: number; readonly target: number },
+    before: TodoItem,
+    read: readonly TodoItem[],
+  ): { outcome: MoveOutcome; reason: Reason } | null {
+    const { ops, uid, source, target } = this.request;
+    const gates = this.listGates(epoch, leases);
+    if (gates) return { outcome: 'notDeleted', reason: gates };
+    const latest = ops.list(source)?.items ?? [];
+    const inRead = read.filter((item) => item.uid === uid);
+    const inLatest = latest.filter((item) => item.uid === uid);
+    if (!inRead.length && !inLatest.length) return { outcome: 'sourceMissing', reason: 'missing' };
+    if (
+      inRead.length !== 1 ||
+      inLatest.length !== 1 ||
+      !unchanged(before, inRead[0]) ||
+      !unchanged(before, inLatest[0]) ||
+      read.some((item) => item.summary === uid) ||
+      latest.some((item) => item.summary === uid)
+    ) {
+      return { outcome: 'sourceChanged', reason: 'changed' };
+    }
+    const copy = this.copy;
+    const there = (ops.list(target)?.items ?? []).filter((item) => item.uid === copy);
+    if (
+      !copy ||
+      !this.payload ||
+      this.targetBroken ||
+      this.ambiguous ||
+      this.candidate !== copy ||
+      there.length !== 1 ||
+      !there[0].identity ||
+      !matchesPayload(there[0], this.payload) ||
+      !ops.heldBy(target, copy, this.owner)
+    ) {
+      return { outcome: 'targetConflict', reason: 'changed' };
+    }
+    return null;
   }
 
   /** Whether the evidence names more than one copy. */
@@ -601,6 +661,8 @@ class Move implements MoveOperation {
     const won = await this.within(claim.granted, CLAIM_TIMEOUT + 1_000);
     if (!won || !('value' in won) || !won.value) return notStarted(this.broken ?? 'claim');
     if (ops.unresolved(target) > 0) return notStarted('unresolved');
+    // Told now, so nothing it does runs between the baseline and the send.
+    this.at('adding');
 
     // 3. The payload, frozen from the draft and the target's bits now.
     const payload = freezePayload(this.request.draft, ops.mask(target));
@@ -625,7 +687,6 @@ class Move implements MoveOperation {
     };
 
     // 6. The copy.
-    this.at('adding');
     const add: AddOperation = ops.add({
       listId: target,
       title: payload.summary,
@@ -637,6 +698,7 @@ class Move implements MoveOperation {
     });
     if (add.outcome === 'blocked') return notStarted(add.reason ?? 'blocked');
     this.sent = true;
+    this.armed = true;
 
     // 7. Its confirmation: the result, then exactly one new item equal to the payload.
     this.at('confirming');
@@ -652,12 +714,12 @@ class Move implements MoveOperation {
     }
     const seen = await this.wait(
       () =>
-        this.ambiguous
-          ? 'ambiguous'
-          : this.candidate
-            ? 'copy'
-            : this.targetBroken
-              ? 'broken'
+        this.targetBroken
+          ? 'broken'
+          : this.ambiguous
+            ? 'ambiguous'
+            : this.candidate
+              ? 'copy'
               : undefined,
       COPY_TIMEOUT,
     );
@@ -667,6 +729,7 @@ class Move implements MoveOperation {
     const copy = this.candidate;
     if (!ops.heldBy(target, copy, this.owner)) return { outcome: 'targetConflict', reason: 'busy' };
     this.copy = copy;
+    ops.confirmCopy(add, copy);
     claim.release();
 
     // 8. Everything again, right before deleting: the gates, two agreeing reads of the source and
@@ -681,43 +744,25 @@ class Move implements MoveOperation {
     if (first) return notDeleted(first);
     const read = await this.within(this.request.readFresh(source), READ_TIMEOUT);
     if (!read || !('value' in read)) return notDeleted(this.broken ?? 'read');
-    const gates = this.listGates(epoch, leases);
-    if (gates) return notDeleted(gates);
-    const latest = ops.list(source)?.items ?? [];
-    const inRead = read.value.filter((item) => item.uid === uid);
-    const inLatest = latest.filter((item) => item.uid === uid);
-    if (!inRead.length && !inLatest.length) return { outcome: 'sourceMissing', reason: 'missing' };
-    if (
-      inRead.length !== 1 ||
-      inLatest.length !== 1 ||
-      !unchanged(before, inRead[0]) ||
-      !unchanged(before, inLatest[0]) ||
-      read.value.some((item) => item.summary === uid) ||
-      latest.some((item) => item.summary === uid)
-    ) {
-      return { outcome: 'sourceChanged', reason: 'changed' };
-    }
-    const there = (ops.list(target)?.items ?? []).filter((item) => item.uid === copy);
-    if (
-      this.ambiguous ||
-      this.candidate !== copy ||
-      there.length !== 1 ||
-      !there[0].identity ||
-      !matchesPayload(there[0], payload) ||
-      !ops.heldBy(target, copy, this.owner)
-    ) {
-      return { outcome: 'targetConflict', reason: 'changed' };
-    }
+    const failed = this.evidence(epoch, leases, before, read.value);
+    if (failed) return failed;
 
-    // 9. The one uid, removed.
-    this.at('removing');
+    // 9. The one uid, removed. Nothing is told between the evidence and the send, and the delete's
+    // own gate, run right before it goes, asks for the same evidence again.
+    this.step = 'removing';
     const removal: Operation = ops.start({
-      ...deleteWrite(source, uid, gate, this.owner),
+      ...deleteWrite(
+        source,
+        uid,
+        () => gate() ?? this.evidence(epoch, leases, before, read.value)?.reason ?? null,
+        this.owner,
+      ),
       onChange: () => this.wake(),
     });
     if (removal.outcome === 'busy' || removal.outcome === 'blocked') {
       return notDeleted(removal.reason ?? removal.outcome);
     }
+    this.request.onChange?.(this);
 
     // 10. Its confirmation: the result, and a snapshot without the uid. Waited out whatever else
     // moves, so the item stays held while the removal may still land; its own timers bound it.

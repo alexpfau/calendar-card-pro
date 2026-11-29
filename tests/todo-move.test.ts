@@ -109,9 +109,10 @@ function move(world: World, extra: Partial<MoveRequest> = {}): MoveOperation {
   });
 }
 
-/** Answers the copy's add and shows it in Groceries. */
+/** Answers the copy's add, then shows it in Groceries: the result before the snapshot. */
 async function confirmCopy(world: World, groceries: unknown[] = [MILK, COPY]): Promise<void> {
   adds(world.fake)[0].resolve();
+  await settle();
   world.fake.push(GROCERIES, groceries);
   await settle();
 }
@@ -122,12 +123,28 @@ async function answerRead(world: World, items: unknown[] = [FERNS]): Promise<voi
   await settle();
 }
 
-/** Answers the delete and shows Chores without the item. */
-async function confirmRemoval(world: World): Promise<MoveOperation['outcome']> {
+/** Answers the delete, then shows Chores without the item: the result before the snapshot. */
+async function confirmRemoval(world: World): Promise<void> {
   removes(world.fake)[0].resolve();
+  await settle();
   world.fake.push(CHORES, []);
   await settle();
-  return 'moved';
+}
+
+/**
+ * Waits for a move to end, and checks it let go of everything it held: the item, the copy and
+ * the claim on Groceries.
+ *
+ * @param world - The card
+ * @param moving - The move
+ * @returns How it ended
+ */
+async function ended(world: World, moving: MoveOperation): Promise<MoveOperation> {
+  const end = await moving.settled;
+  expect(world.ops.busy(CHORES, moving.uid)).toBe(false);
+  if (end.copy) expect(world.ops.busy(GROCERIES, end.copy)).toBe(false);
+  expect(world.ops.claimed(GROCERIES)).toBe(false);
+  return end;
 }
 
 describe('a move that succeeds', () => {
@@ -153,7 +170,7 @@ describe('a move that succeeds', () => {
     await answerRead(world);
     expect(removes(world.fake).map(data)).toEqual([{ item: 'a' }]);
     await confirmRemoval(world);
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect([end.outcome, end.step, end.copy]).toEqual(['moved', 'done', 'c1']);
     // Every reservation ends with it.
     expect([world.ops.busy(CHORES, 'a'), world.ops.busy(GROCERIES, 'c1')]).toEqual([false, false]);
@@ -170,7 +187,38 @@ describe('a move that succeeds', () => {
     await settle();
     await answerRead(world);
     await confirmRemoval(world);
-    expect((await moving.settled).outcome).toBe('moved');
+    expect((await ended(world, moving)).outcome).toBe('moved');
+  });
+
+  it('takes the removal from a snapshot that beats the delete’s result', async () => {
+    const world = await setup();
+    const moving = move(world);
+    await settle();
+    await confirmCopy(world);
+    await answerRead(world);
+    world.fake.push(CHORES, []);
+    await settle();
+    expect(moving.outcome).toBe('moving');
+    removes(world.fake)[0].resolve();
+    expect((await ended(world, moving)).outcome).toBe('moved');
+  });
+
+  it('matches a title after Unicode normalization, and settles its add for the next move', async () => {
+    const world = await setup({
+      chores: [pushed('a', 'Cafe\u0301 beans'), pushed('b', 'Sweep the hall')],
+    });
+    const moving = move(world);
+    await settle();
+    expect(data(adds(world.fake)[0]).item).toBe('Cafe\u0301 beans');
+    await confirmCopy(world, [MILK, pushed('c1', 'Caf\u00e9 beans')]);
+    await answerRead(world, [pushed('a', 'Cafe\u0301 beans'), pushed('b', 'Sweep the hall')]);
+    removes(world.fake)[0].resolve();
+    world.fake.push(CHORES, [pushed('b', 'Sweep the hall')]);
+    expect((await ended(world, moving)).outcome).toBe('moved');
+    expect(world.ops.unresolved(GROCERIES)).toBe(0);
+    move(world, { uid: 'b' });
+    await settle();
+    expect(adds(world.fake)).toHaveLength(2);
   });
 
   it('carries the draft’s title, due and notes, edits included, never updating the source', async () => {
@@ -195,7 +243,7 @@ describe('a move that succeeds', () => {
     ]);
     await answerRead(world, [pushed('a', 'Water the ferns', { description: 'Twice a week' })]);
     await confirmRemoval(world);
-    expect((await moving.settled).outcome).toBe('moved');
+    expect((await ended(world, moving)).outcome).toBe('moved');
   });
 
   it('takes an identical item that was there before the send for what it is, never the copy', async () => {
@@ -206,7 +254,7 @@ describe('a move that succeeds', () => {
     await confirmCopy(world, [MILK, before, COPY]);
     await answerRead(world);
     await confirmRemoval(world);
-    expect((await moving.settled).copy).toBe('c1');
+    expect((await ended(world, moving)).copy).toBe('c1');
   });
 
   it('takes a same-title item added elsewhere before the baseline as part of it', async () => {
@@ -218,7 +266,7 @@ describe('a move that succeeds', () => {
     await confirmCopy(world, [MILK, pushed('x', 'Water the ferns'), COPY]);
     await answerRead(world);
     await confirmRemoval(world);
-    expect([(await moving.settled).outcome, moving.copy]).toEqual(['moved', 'c1']);
+    expect([(await ended(world, moving)).outcome, moving.copy]).toEqual(['moved', 'c1']);
   });
 
   it('matches a timed due to the minute, the finest the card writes', async () => {
@@ -237,7 +285,7 @@ describe('a move that succeeds', () => {
     ]);
     await answerRead(world, [pushed('a', 'Water the ferns', { due: '2026-11-22T18:30:45+00:00' })]);
     await confirmRemoval(world);
-    expect((await moving.settled).outcome).toBe('moved');
+    expect((await ended(world, moving)).outcome).toBe('moved');
   });
 });
 
@@ -287,7 +335,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
     // Timed out long ago, and of another title: it may still land, so nothing moves to Groceries.
     expect([bread.outcome, bread.unresolved]).toEqual(['unconfirmed', true]);
     await vi.advanceTimersByTimeAsync(60_000);
-    const blocked = await move(world).settled;
+    const blocked = await ended(world, move(world));
     expect([blocked.outcome, blocked.reason]).toEqual(['notStarted', 'unresolved']);
     expect(adds(world.fake)).toHaveLength(1);
     // A snapshot attributes it: the next move goes.
@@ -308,7 +356,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
     expect(moving.step).toBe('claiming');
     expect(adds(world.fake)).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect(end.outcome).toBe('notStarted');
     expect(adds(world.fake)).toHaveLength(1);
   });
@@ -333,7 +381,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
     lock = 'locked';
     adds(world.fake)[0].resolve();
     world.fake.push(GROCERIES, [MILK, pushed('b1', 'Bread')]);
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect([end.outcome, end.reason]).toEqual(['notStarted', 'locked']);
     expect(adds(world.fake)).toHaveLength(1);
   });
@@ -343,7 +391,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
       chores: [pushed('a', 'Water the ferns', { due: '2026-11-22' })],
       masks: { groceries: 103 },
     });
-    const end = await move(world).settled;
+    const end = await ended(world, move(world));
     expect([end.outcome, end.reason]).toEqual(['notStarted', 'unsupported']);
     expect(world.fake.calls).toEqual([]);
   });
@@ -351,7 +399,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
   it('when the item has no status, or is completed', async () => {
     for (const status of [null, 'completed']) {
       const world = await setup({ chores: [pushed('a', 'Water the ferns', { status })] });
-      const end = await move(world).settled;
+      const end = await ended(world, move(world));
       expect([end.outcome, end.reason]).toEqual(['notStarted', 'status']);
       expect(world.fake.calls).toEqual([]);
     }
@@ -359,7 +407,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
 
   it('when an item of the source is titled with the uid, since Core removes by either', async () => {
     const world = await setup({ chores: [FERNS, pushed('b', 'a')] });
-    const end = await move(world).settled;
+    const end = await ended(world, move(world));
     expect([end.outcome, end.reason]).toEqual(['notStarted', 'ambiguous']);
     expect(world.fake.calls).toEqual([]);
   });
@@ -367,7 +415,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
   it('when the source cannot delete or the target cannot create', async () => {
     for (const masks of [{ chores: 127 - 2 }, { groceries: 127 - 1 }]) {
       const world = await setup({ masks });
-      const end = await move(world).settled;
+      const end = await ended(world, move(world));
       expect([end.outcome, end.reason]).toEqual(['notStarted', 'unsupported']);
       expect(world.fake.calls).toEqual([]);
     }
@@ -380,7 +428,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
     await settle();
     const next = fakeTodoHass({ lists: { [CHORES]: '1', [GROCERIES]: '1' } });
     world.card.update(next.hass, [CHORES, GROCERIES]);
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect(end.outcome).toBe('notStarted');
     adds(world.fake)[0].resolve();
     await settle();
@@ -393,7 +441,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
     const moving = move(world);
     await settle();
     adds(world.fake)[0].reject({ code: 'service_validation_error', message: 'No such list' });
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect([end.outcome, end.reason, end.error]).toEqual([
       'notStarted',
       'service_validation_error',
@@ -410,7 +458,7 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
     await settle();
     world.fake.push(GROCERIES, [MILK, COPY]);
     await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
-    expect((await moving.settled).outcome).toBe('notConfirmed');
+    expect((await ended(world, moving)).outcome).toBe('notConfirmed');
     expect(removes(world.fake)).toEqual([]);
     expect(world.fake.reads).toEqual([]);
   });
@@ -423,7 +471,7 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
     await vi.advanceTimersByTimeAsync(COPY_TIMEOUT - 1);
     expect(moving.outcome).toBe('moving');
     await vi.advanceTimersByTimeAsync(1);
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect([end.outcome, end.reason]).toEqual(['notConfirmed', 'timeout']);
     // The copy landing later deletes nothing.
     world.fake.push(GROCERIES, [MILK, COPY]);
@@ -442,7 +490,7 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
         world.fake.push(GROCERIES, [MILK, COPY]);
       } else world.fake.push(GROCERIES, [MILK, COPY, twin]);
       adds(world.fake)[0].resolve();
-      const end = await moving.settled;
+      const end = await ended(world, moving);
       expect([end.outcome, end.reason]).toEqual(['notConfirmed', 'ambiguous']);
       expect(removes(world.fake)).toEqual([]);
     }
@@ -460,7 +508,7 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
       await settle();
       await confirmCopy(world, [MILK, shown]);
       await vi.advanceTimersByTimeAsync(COPY_TIMEOUT);
-      expect((await moving.settled).outcome).toBe('notConfirmed');
+      expect((await ended(world, moving)).outcome).toBe('notConfirmed');
       expect(removes(world.fake)).toEqual([]);
     }
   });
@@ -471,10 +519,74 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
     await settle();
     await confirmCopy(world, [MILK, pushed('c1', 'Water the palms')]);
     await vi.advanceTimersByTimeAsync(COPY_TIMEOUT);
-    expect((await moving.settled).outcome).toBe('notConfirmed');
+    expect((await ended(world, moving)).outcome).toBe('notConfirmed');
     // It may still land, so the next move to Groceries cannot start.
     expect(world.ops.unresolved(GROCERIES)).toBe(1);
     expect((await move(world, { uid: 'b' }).settled).reason).toBe('unresolved');
+    expect(removes(world.fake)).toEqual([]);
+  });
+
+  it('when a matching item shows only in a snapshot pushed before the send', async () => {
+    const world = await setup();
+    let pushedEarly = false;
+    const moving = move(world, {
+      onChange: (each) => {
+        // Whatever runs while the move says it is adding happens before its baseline.
+        if (each.step === 'adding' && !pushedEarly) {
+          pushedEarly = true;
+          world.fake.push(GROCERIES, [MILK, COPY]);
+        }
+      },
+    });
+    await settle();
+    expect(pushedEarly).toBe(true);
+    adds(world.fake)[0].resolve();
+    await vi.advanceTimersByTimeAsync(COPY_TIMEOUT);
+    expect((await ended(world, moving)).outcome).toBe('notConfirmed');
+    expect(world.fake.reads).toEqual([]);
+    expect(removes(world.fake)).toEqual([]);
+  });
+
+  it('when a new matching uid appears twice, beside a baseline item with no uid', async () => {
+    const world = await setup({ groceries: [MILK, pushed(null, 'Water the ferns')] });
+    const moving = move(world);
+    await settle();
+    await confirmCopy(world, [
+      MILK,
+      COPY,
+      pushed('x', 'Water the ferns'),
+      pushed('x', 'Water the palms'),
+    ]);
+    const end = await ended(world, moving);
+    expect([end.outcome, end.reason]).toEqual(['notConfirmed', 'ambiguous']);
+    expect(removes(world.fake)).toEqual([]);
+  });
+
+  it('when the connection comes back between the result and the copy’s snapshot', async () => {
+    const world = await setup();
+    const moving = move(world);
+    await settle();
+    adds(world.fake)[0].resolve();
+    // The result is handled first, then this, then the move looks for its copy.
+    await Promise.resolve();
+    world.fake.emit('disconnected');
+    world.fake.emit('ready');
+    world.fake.push(GROCERIES, [MILK]);
+    world.fake.push(GROCERIES, [MILK, COPY]);
+    const end = await ended(world, moving);
+    expect([end.outcome, end.copy]).toEqual(['notConfirmed', undefined]);
+    expect(removes(world.fake)).toEqual([]);
+  });
+
+  it('when the copy is held by another write as it appears', async () => {
+    const world = await setup();
+    const moving = move(world);
+    await settle();
+    const other = world.ops.reserve(GROCERIES, ['c1'], {});
+    await confirmCopy(world);
+    const end = await ended(world, moving);
+    expect([end.outcome, end.reason]).toEqual(['targetConflict', 'busy']);
+    other.release();
     expect(removes(world.fake)).toEqual([]);
   });
 
@@ -483,7 +595,10 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
     const moving = move(world);
     await settle();
     await confirmCopy(world, [MILK, COPY, pushed(null, 'Water the ferns')]);
-    expect([(await moving.settled).outcome, moving.reason]).toEqual(['notConfirmed', 'ambiguous']);
+    expect([(await ended(world, moving)).outcome, moving.reason]).toEqual([
+      'notConfirmed',
+      'ambiguous',
+    ]);
     expect(removes(world.fake)).toEqual([]);
   });
 
@@ -494,7 +609,7 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
     world.card.refresh();
     adds(world.fake)[0].resolve();
     world.fake.push(GROCERIES, [MILK, COPY]);
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect(end.outcome).toBe('notConfirmed');
     expect(removes(world.fake)).toEqual([]);
   });
@@ -506,6 +621,8 @@ describe('a target that changes before the delete: moveTargetConflict, nothing d
     ['the copy is renamed', [MILK, pushed('c1', 'Water the ferns twice')]],
     ['the copy goes', [MILK]],
     ['the copy is checked off', [MILK, pushed('c1', 'Water the ferns', { status: 'completed' })]],
+    ['the copy is given a due', [MILK, pushed('c1', 'Water the ferns', { due: '2026-11-22' })]],
+    ['the copy is given notes', [MILK, pushed('c1', 'Water the ferns', { description: 'Rain' })]],
   ] as const) {
     it(`when ${name}`, async () => {
       const world = await setup();
@@ -514,7 +631,7 @@ describe('a target that changes before the delete: moveTargetConflict, nothing d
       await confirmCopy(world);
       world.fake.push(GROCERIES, [...groceries]);
       await answerRead(world);
-      const end = await moving.settled;
+      const end = await ended(world, moving);
       expect(end.outcome).toBe('targetConflict');
       expect(removes(world.fake)).toEqual([]);
     });
@@ -544,7 +661,7 @@ describe('a source that changes before the delete: moveSourceChanged, nothing de
       await confirmCopy(world);
       world.fake.push(CHORES, [...latest]);
       await answerRead(world, [...read]);
-      const end = await moving.settled;
+      const end = await ended(world, moving);
       expect([end.outcome, end.copy]).toEqual(['sourceChanged', 'c1']);
       expect(removes(world.fake)).toEqual([]);
     });
@@ -559,7 +676,7 @@ describe('a source that is gone before the delete: moveSourceMissing, nothing de
     await confirmCopy(world);
     world.fake.push(CHORES, []);
     await answerRead(world, []);
-    expect((await moving.settled).outcome).toBe('sourceMissing');
+    expect((await ended(world, moving)).outcome).toBe('sourceMissing');
     expect(removes(world.fake)).toEqual([]);
   });
 });
@@ -571,7 +688,7 @@ describe('a copy added and nothing deleted: moveNotDeleted', () => {
     await settle();
     await confirmCopy(world);
     world.fake.reads[0].reject({ code: 'unknown_error' });
-    expect((await moving.settled).outcome).toBe('notDeleted');
+    expect((await ended(world, moving)).outcome).toBe('notDeleted');
     expect(removes(world.fake)).toEqual([]);
   });
 
@@ -581,10 +698,55 @@ describe('a copy added and nothing deleted: moveNotDeleted', () => {
     await settle();
     await confirmCopy(world);
     await vi.advanceTimersByTimeAsync(READ_TIMEOUT);
-    expect([(await moving.settled).outcome, moving.reason]).toEqual(['notDeleted', 'read']);
+    expect([(await ended(world, moving)).outcome, moving.reason]).toEqual(['notDeleted', 'read']);
     world.fake.reads[0].resolve({ items: [FERNS] });
     await settle();
     expect(removes(world.fake)).toEqual([]);
+  });
+
+  it('tells nothing between its last check and the delete', async () => {
+    const world = await setup();
+    const told: Array<[string, number]> = [];
+    const moving = move(world, {
+      onChange: (each) => told.push([each.step, removes(world.fake).length]),
+    });
+    await settle();
+    await confirmCopy(world);
+    await answerRead(world);
+    await confirmRemoval(world);
+    await ended(world, moving);
+    // Told it is removing only once the delete has gone.
+    expect(told.filter(([step]) => step === 'removing')).toEqual([['removing', 1]]);
+  });
+
+  it('asks the delete’s own gate for the evidence again, right before it goes', async () => {
+    for (const [name, change, outcome] of [
+      [
+        'source renamed',
+        () => ({ list: CHORES, items: [pushed('a', 'Water the palms')] }),
+        'changed',
+      ],
+      ['copy gone', () => ({ list: GROCERIES, items: [MILK] }), 'changed'],
+    ] as const) {
+      const world = await setup();
+      let moving: MoveOperation | undefined = undefined;
+      moving = move(world, {
+        // A card gate that, when asked for the delete, lets something change first.
+        gate: () => {
+          if (moving?.step === 'removing') {
+            const { list, items } = change();
+            world.fake.push(list, items);
+          }
+          return null;
+        },
+      });
+      await settle();
+      await confirmCopy(world);
+      await answerRead(world);
+      const end = await ended(world, moving);
+      expect([name, end.outcome, end.reason]).toEqual([name, 'notDeleted', outcome]);
+      expect(removes(world.fake)).toEqual([]);
+    }
   });
 
   it('when the lock closes before the delete, read at the send', async () => {
@@ -595,18 +757,18 @@ describe('a copy added and nothing deleted: moveNotDeleted', () => {
     await confirmCopy(world);
     lock = 'locked';
     await answerRead(world);
-    expect([(await moving.settled).outcome, moving.reason]).toEqual(['notDeleted', 'locked']);
+    expect([(await ended(world, moving)).outcome, moving.reason]).toEqual(['notDeleted', 'locked']);
     expect(removes(world.fake)).toEqual([]);
   });
 
-  it('when the card goes away before the delete', async () => {
+  it('when its read comes from a card that let go of its lists', async () => {
     const world = await setup();
     const moving = move(world);
     await settle();
     await confirmCopy(world);
     world.card.release();
     await answerRead(world);
-    expect((await moving.settled).outcome).toBe('notDeleted');
+    expect((await ended(world, moving)).outcome).toBe('notDeleted');
     expect(removes(world.fake)).toEqual([]);
   });
 
@@ -618,7 +780,10 @@ describe('a copy added and nothing deleted: moveNotDeleted', () => {
     const next = fakeTodoHass({ lists: { [CHORES]: '1', [GROCERIES]: '1' } });
     world.card.update(next.hass, [CHORES, GROCERIES]);
     await answerRead(world);
-    expect([(await moving.settled).outcome, moving.reason]).toEqual(['notDeleted', 'connection']);
+    expect([(await ended(world, moving)).outcome, moving.reason]).toEqual([
+      'notDeleted',
+      'connection',
+    ]);
     expect(removes(world.fake)).toEqual([]);
     expect(next.calls).toEqual([]);
   });
@@ -631,7 +796,7 @@ describe('a copy added and nothing deleted: moveNotDeleted', () => {
     world.fake.emit('disconnected');
     world.fake.emit('ready');
     await answerRead(world);
-    expect((await moving.settled).outcome).toBe('notDeleted');
+    expect((await ended(world, moving)).outcome).toBe('notDeleted');
     expect(removes(world.fake)).toEqual([]);
   });
 
@@ -644,7 +809,7 @@ describe('a copy added and nothing deleted: moveNotDeleted', () => {
     world.fake.push(CHORES, [FERNS]);
     world.fake.push(GROCERIES, [MILK, COPY]);
     await answerRead(world);
-    expect([(await moving.settled).outcome, moving.reason]).toEqual(['notDeleted', 'lease']);
+    expect([(await ended(world, moving)).outcome, moving.reason]).toEqual(['notDeleted', 'lease']);
     expect(removes(world.fake)).toEqual([]);
   });
 
@@ -655,7 +820,7 @@ describe('a copy added and nothing deleted: moveNotDeleted', () => {
     await confirmCopy(world);
     await answerRead(world);
     removes(world.fake)[0].reject({ code: 'item_not_found', message: 'Not found' });
-    const end = await moving.settled;
+    const end = await ended(world, moving);
     expect([end.outcome, end.reason, end.error]).toEqual([
       'notDeleted',
       'item_not_found',
@@ -673,8 +838,19 @@ describe('a removal that is not confirmed: removeNotConfirmed', () => {
     await confirmCopy(world);
     await answerRead(world);
     await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
-    expect((await moving.settled).outcome).toBe('removeNotConfirmed');
+    expect((await ended(world, moving)).outcome).toBe('removeNotConfirmed');
     expect(removes(world.fake)).toHaveLength(1);
+  });
+
+  it('when the item is gone but the delete’s result never comes', async () => {
+    const world = await setup();
+    const moving = move(world);
+    await settle();
+    await confirmCopy(world);
+    await answerRead(world);
+    world.fake.push(CHORES, []);
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
+    expect((await ended(world, moving)).outcome).toBe('removeNotConfirmed');
   });
 
   it('when no snapshot shows the item gone', async () => {
@@ -688,7 +864,7 @@ describe('a removal that is not confirmed: removeNotConfirmed', () => {
     // Acknowledged, it may still land: the item stays held, and the move waits on.
     expect([moving.outcome, world.ops.busy(CHORES, 'a')]).toEqual(['moving', true]);
     await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
-    expect((await moving.settled).outcome).toBe('removeNotConfirmed');
+    expect((await ended(world, moving)).outcome).toBe('removeNotConfirmed');
     expect(world.ops.busy(CHORES, 'a')).toBe(false);
   });
 });
@@ -708,7 +884,7 @@ describe('the claim and the reservations', () => {
     await answerRead(world);
     expect(removes(world.fake)).toHaveLength(1);
     await confirmRemoval(world);
-    expect((await moving.settled).outcome).toBe('moved');
+    expect((await ended(world, moving)).outcome).toBe('moved');
   });
 
   it('keeps adds in send order behind a claim that waits, and lets one to another list go', async () => {
@@ -729,6 +905,54 @@ describe('the claim and the reservations', () => {
       'Water the ferns',
     ]);
     expect(butter.outcome).toBe('waiting');
+  });
+
+  it('sends several adds waiting behind a claim in the order they were made', async () => {
+    const world = await setup();
+    const moving = move(world);
+    await settle();
+    const waiting = ['Bread', 'Butter', 'Cheese'].map((title) =>
+      world.ops.add({ listId: GROCERIES, title, bits: 1 }),
+    );
+    expect(waiting.map((add) => add.outcome)).toEqual(['waiting', 'waiting', 'waiting']);
+    await confirmCopy(world);
+    expect(adds(world.fake).map((call) => data(call).item)).toEqual([
+      'Water the ferns',
+      'Bread',
+      'Butter',
+      'Cheese',
+    ]);
+    await answerRead(world);
+    await confirmRemoval(world);
+    expect((await ended(world, moving)).outcome).toBe('moved');
+  });
+
+  it('never loses a line started while an add behind the old one was going out', async () => {
+    const world = await setup();
+    const claim = world.ops.claim(GROCERIES);
+    await settle();
+    let second: ReturnType<typeof world.ops.claim> | undefined;
+    let butter: ReturnType<typeof world.ops.add> | undefined;
+    world.ops.add({
+      listId: GROCERIES,
+      title: 'Bread',
+      bits: 1,
+      onChange: (add) => {
+        if (add.outcome !== 'sending' || second) return;
+        // Going out, it reconnects, and a new claim and add start on the list.
+        world.fake.emit('disconnected');
+        world.fake.emit('ready');
+        second = world.ops.claim(GROCERIES);
+        butter = world.ops.add({ listId: GROCERIES, title: 'Butter', bits: 1 });
+      },
+    });
+    claim.release();
+    await settle();
+    expect(await second!.granted).toBe(true);
+    expect(butter!.outcome).toBe('waiting');
+    second!.release();
+    expect(butter!.outcome).toBe('sending');
+    expect(world.ops.claimed(GROCERIES)).toBe(false);
   });
 
   it('ends an add waiting behind a claim when the connection comes back, with nothing sent', async () => {
@@ -779,7 +1003,7 @@ describe('the claim and the reservations', () => {
     );
     expect(run.total).toBe(0);
     await answerRead(world, [done]);
-    expect((await moving.settled).outcome).toBe('sourceChanged');
+    expect((await ended(world, moving)).outcome).toBe('sourceChanged');
     expect(removes(world.fake)).toEqual([]);
   });
 });
