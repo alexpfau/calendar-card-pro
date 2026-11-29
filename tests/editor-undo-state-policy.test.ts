@@ -46,10 +46,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_adding',
     // Add To-do List, while open.
     '_addingList',
-    // What the editor sent that Home Assistant has not answered, and how many changes from outside
-    // it adopted: its exchange with Home Assistant, which an Undo adds to rather than rewinds.
-    '_unanswered',
-    '_outsideChanges',
     // What `todo_lists` held while this session saw the card without a list, which the last list's
     // removal puts back: the session's memory, which a configuration Undo restores refreshes.
     '_listsBefore',

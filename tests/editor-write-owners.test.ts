@@ -1008,16 +1008,17 @@ describe('a configuration from outside the editor', () => {
   });
 });
 
-describe('an echo of a write the editor has moved past', () => {
-  /** The page open, by its `data-page`. */
-  const openPage = (editor: EditorElement) =>
-    editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
+describe('a configuration that matches a write the editor sent', () => {
+  /** The YAML the editor holds now. */
+  const held = (editor: MountedEditor) =>
+    (editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig;
 
   /**
    * Mounts the editor with two entries of one calendar and the second's page open, and writes
-   * its label twice, holding both echoes, as a host that answers late does.
+   * the calendar's name `count` times, keeping what it sent, as a host that answers late or never
+   * does.
    */
-  async function twoWrites() {
+  async function writes(count: number) {
     const editor = await mountEditor(
       {
         config_version: VERSION,
@@ -1030,66 +1031,59 @@ describe('an echo of a write the editor has moved past', () => {
     );
     const sent: Array<Record<string, unknown>> = [];
     editor.addEventListener('config-changed', (event) => {
-      sent.push(
-        structuredClone((event as CustomEvent<{ config: Record<string, unknown> }>).detail.config),
-      );
+      const config = (event as CustomEvent<{ config: Record<string, unknown> }>).detail.config;
+      sent.push(structuredClone(config));
     });
-    const keys = keysOf(editor, 'entry');
-    await openPageOf(editor, 'calendar:name', entry({ key: keys[1] }));
-    const form = formOf(editor, 'calendar:name', entry({ key: keys[1] }))!;
-    emitChange(form, { 'calendar:name': 'one' });
-    await editor.updateComplete;
-    emitChange(form, { 'calendar:name': 'two' });
-    await editor.updateComplete;
-    expect(sent).toHaveLength(2);
-    return { editor, sent, keys };
+    const [, second] = keysOf(editor, 'entry');
+    await openPageOf(editor, 'calendar:name', entry({ key: second }));
+    const form = formOf(editor, 'calendar:name', entry({ key: second }))!;
+    for (let at = 1; at <= count; at += 1) {
+      emitChange(form, { 'calendar:name': String(at) });
+      await editor.updateComplete;
+    }
+    expect(sent).toHaveLength(count);
+    return { editor, sent };
   }
-
-  /** The YAML the editor holds now. */
-  const lastConfigOf = (editor: MountedEditor) =>
-    (editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig;
 
   const deliver = async (editor: MountedEditor, config: Record<string, unknown>) => {
     editor.setConfig(structuredClone(config) as unknown as Types.Config);
     await editor.updateComplete;
   };
 
-  it('passes over the earlier echo, and takes the later, keeping the page and every key', async () => {
-    const { editor, sent, keys } = await twoWrites();
+  it('ends on the last write when every echo comes back late, in order, and writes nothing', async () => {
+    const { editor, sent } = await writes(2);
 
-    await deliver(editor, sent[0]);
-    expect(keysOf(editor, 'entry')).toEqual(keys);
-    expect(openPage(editor)).toBe(`entry:${keys[1]}`);
-    expect(valueOf(editor, 'calendar:name', entry({ key: keys[1] }))).toBe('two');
+    for (const config of [...sent]) await deliver(editor, config);
 
-    await deliver(editor, sent[1]);
-    expect(keysOf(editor, 'entry')).toEqual(keys);
-    expect(openPage(editor)).toBe(`entry:${keys[1]}`);
-    expect(valueOf(editor, 'calendar:name', entry({ key: keys[1] }))).toBe('two');
+    expect(held(editor)).toEqual(sent[1]);
+    expect(sent).toHaveLength(2);
   });
 
-  it('passes over an echo of a write made before a change from outside', async () => {
-    const { editor, sent } = await twoWrites();
-    const outside = {
-      config_version: VERSION,
-      title: 'Elsewhere',
-      entities: [{ entity: ANNA, label: 'A' }],
-    };
+  it('takes an earlier write back, as a host that never echoes puts it back', async () => {
+    const { editor, sent } = await writes(2);
 
-    await deliver(editor, outside);
-    await deliver(editor, sent[1]);
-
-    expect(lastConfigOf(editor)).toEqual(outside);
-  });
-
-  it('takes a write the editor sent long since as a change from outside, once its later ones are answered', async () => {
-    const { editor, sent } = await twoWrites();
-    await deliver(editor, sent[1]);
-
-    // As Home Assistant's own Undo puts the earlier write back.
     await deliver(editor, sent[0]);
 
-    expect(lastConfigOf(editor)).toEqual(sent[0]);
+    expect(held(editor)).toEqual(sent[0]);
+  });
+
+  it('takes a write back after a change from outside', async () => {
+    const { editor, sent } = await writes(2);
+    await deliver(editor, { config_version: VERSION, entities: [{ entity: ANNA, label: 'A' }] });
+
+    // As Home Assistant's own Undo puts the last write back.
+    await deliver(editor, sent[1]);
+
+    expect(held(editor)).toEqual(sent[1]);
+  });
+
+  it('ends on the last of many writes whose echoes all come back late, in order', async () => {
+    const { editor, sent } = await writes(33);
+
+    for (const config of [...sent]) await deliver(editor, config);
+
+    expect(held(editor)).toEqual(sent[32]);
+    expect(sent).toHaveLength(33);
   });
 });
 

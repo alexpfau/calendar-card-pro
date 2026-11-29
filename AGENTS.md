@@ -2307,9 +2307,10 @@ key only where the entry can be told apart: unchanged, and the only entry holdin
 both before and after. Every other entry takes a new key, and a key no entry kept retires: its page
 closes and a late edit from it writes nothing. Closing a page is always safe; writing onto an entry
 the page was not opened for is not, so an edited, replaced or re-pointed entry, and entries alike,
-are never matched by place or likeness. An echo of a write the editor has moved past, overtaken by
-a later write or by a change from outside, is passed over rather than read as a change from
-outside (`element.ts` › `_isOvertakenEcho`).
+are never matched by place or likeness. A configuration matching an earlier write rather than
+the last is a change from outside too, never passed over: it cannot be told from a genuine revert,
+such as Home Assistant's own Undo, and passing a revert over would leave the editor holding what
+Home Assistant does not, for its next write to put back.
 
 **A calendar's page belongs to no layout.** Its options are stored once and apply wherever a
 layout reads them, so its fields are built for every layout the card can show, plus the one a

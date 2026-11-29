@@ -172,12 +172,6 @@ const CALENDAR_FILTER_ROWS = 8;
 /** The settings Quick Setup's review lists Apply replacing before Show All. */
 const REVIEW_SHOWN = 5;
 
-/**
- * How many sent configurations the editor keeps awaiting their echo, so a host that never echoes
- * does not grow the list without end.
- */
-const MAX_UNANSWERED = 32;
-
 /** Home Assistant's own Visibility editor: the element under a card's Visibility tab. */
 const CONDITIONS_EDITOR = 'ha-card-conditions-editor';
 
@@ -1541,19 +1535,6 @@ export class CalendarCardProEditor extends LitElement {
 
   private _lastDispatched?: Record<string, unknown>;
 
-  /**
-   * The configurations the editor sent whose echo has not come back, oldest first, each with the
-   * count of changes from outside adopted when it was sent (`_outsideChanges`). Home Assistant
-   * answers a write by handing back what it holds once the write settles, so this is short-lived.
-   */
-  private _unanswered: ReadonlyArray<{
-    readonly config: Record<string, unknown>;
-    readonly outside: number;
-  }> = [];
-
-  /** How many configurations from outside the editor has adopted. */
-  private _outsideChanges = 0;
-
   private _gridResetKeys = new Set<string>();
 
   /** The language Home Assistant's `Intl` polyfill was last asked for (`willUpdate`). */
@@ -1587,9 +1568,14 @@ export class CalendarCardProEditor extends LitElement {
 
     // Split previews on the card alone; the editor keeps what it opened on until Split writes.
     if (Preview.isPreviewEcho(this._split, rawConfig)) return;
-    if (this._isOvertakenEcho(rawConfig)) return;
     const session = this._quickSetup;
     const isPreviewEcho = Preview.isPreviewEcho(session, rawConfig);
+    // Anything else is a change from outside, an echo of an earlier write included: what it holds
+    // cannot tell it from a genuine revert, such as Home Assistant's own Undo, and passing a revert
+    // over would leave the editor holding what Home Assistant does not, for its next write to put
+    // back. Read as a change from outside, it can only close a page (`followEntryKeys`). Home
+    // Assistant answers each write with what it holds once the write settles
+    // (`hui-element-editor.ts` › `_updateConfigElement`), so it sends no echo a later write overtook.
     const isEcho =
       isPreviewEcho ||
       (this._lastDispatched !== undefined && Value.equalConfigs(rawConfig, this._lastDispatched));
@@ -1629,10 +1615,7 @@ export class CalendarCardProEditor extends LitElement {
       this._mintTodoListKey,
     );
 
-    if (!isEcho) {
-      this._authoredRootKeys = new Set(Object.keys(rawConfig));
-      this._outsideChanges += 1;
-    }
+    if (!isEcho) this._authoredRootKeys = new Set(Object.keys(rawConfig));
     this._adopt(rawConfig, config);
     this._migration = this._migrationState(rawConfig);
     if (!isEcho) {
@@ -1680,39 +1663,6 @@ export class CalendarCardProEditor extends LitElement {
       this._authoredRootKeys,
       this._rawConfig,
     );
-  }
-
-  /**
-   * Whether a configuration is the echo of a write the editor has moved past: one it sent before a
-   * later write still unanswered, or before a change from outside it adopted since. What it holds is
-   * superseded already, by the later write whose echo follows or by the change from outside, so it
-   * changes nothing; taken as a change from outside, it would close the page the later write was
-   * made on. Every write sent before it is answered with it.
-   *
-   * @param raw - The configuration Home Assistant handed over
-   * @returns Whether to pass it over
-   */
-  private _isOvertakenEcho(raw: Readonly<Record<string, unknown>>): boolean {
-    let at = this._unanswered.length - 1;
-    while (at >= 0 && !Value.equalConfigs(raw, this._unanswered[at].config)) at -= 1;
-    if (at < 0) return false;
-    const sent = this._unanswered[at];
-    const latest = at === this._unanswered.length - 1;
-    this._unanswered = this._unanswered.slice(at + 1);
-    return !latest || sent.outside !== this._outsideChanges;
-  }
-
-  /**
-   * Remembers a configuration the editor is about to send, so its echo reads as the editor's own.
-   *
-   * @param config - The configuration
-   */
-  private _remember(config: Record<string, unknown>): void {
-    this._lastDispatched = config;
-    this._unanswered = [
-      ...this._unanswered.slice(1 - MAX_UNANSWERED),
-      { config, outside: this._outsideChanges },
-    ];
   }
 
   /**
@@ -2177,7 +2127,7 @@ export class CalendarCardProEditor extends LitElement {
     // Custom and its text were the value as it was; what comes back reads from the YAML.
     this._colorDrafts = new Map();
     const config = structuredClone(snapshot.raw) as Record<string, unknown>;
-    this._remember(config);
+    this._lastDispatched = config;
     this.dispatchEvent(
       new CustomEvent('config-changed', { detail: { config: structuredClone(config) } }),
     );
@@ -3484,7 +3434,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param config - The configuration
    */
   private _send(config: Record<string, unknown>): void {
-    this._remember(config);
+    this._lastDispatched = config;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config } }));
   }
 
@@ -12766,7 +12716,6 @@ export class CalendarCardProEditor extends LitElement {
     // The last preview already is the result, unless an answer changed without one.
     this._lastDispatched = stored;
     if (Value.equalConfigs(stored, shown)) return;
-    this._remember(stored);
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: stored } }));
   }
 
