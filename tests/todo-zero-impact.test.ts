@@ -702,6 +702,14 @@ describe('a card without a to-do list', () => {
  *    with the store's last consumer (`armBoundary`), and the store's `visibilitychange` listener
  *    removed with it. The timers after the linger's are numbered as though it were absent. That
  *    the release then finishes, with nothing of the lists left, is proved apart below.
+ * 3a. Likewise, once each, the sidebar it drew letting go of what it held: its measuring observer
+ *    disconnected (`sidebar.ts` › `dispose`), and the input-modality listeners it started removed
+ *    (`Session.stopModality`). A card that drops its lists with the sidebar open must, or it
+ *    leaks them. Activity records that are then byte for byte the same, once rules 2 and 3 have
+ *    named each observer by its role, taken out the release and numbered the timers in order, are
+ *    one record (`activitiesOnce`): `todos.js` arriving at another moment while the card was set
+ *    up numbers the observers apart. Nothing else is ignored, and two records one line apart stay
+ *    two, which fails.
  * 4. Three declarations may differ, each exactly once, because happy-dom's CSSOM gets the
  *    in-place path the record took wrong where a browser does not. Measured in this suite, and in
  *    Chromium and WebKit, where a card reconfigured in place, one rebuilt and a fresh one hold the
@@ -731,6 +739,9 @@ const RELEASE = [
   /^\s*"#\d+ setTimeout\(5000\) by releaseList @ src\/todos\/store\.ts",?$/,
   /^\s*"clearTimeout\((?:#\d+|unknown)\) by armBoundary @ src\/todos\/store\.ts",?$/,
   /^\s*"document remove visibilitychange by Object\.release @ src\/todos\/store\.ts",?$/,
+  /^\s*"ResizeObserver #\d+ disconnect by Object\.dispose @ src\/todos\/sidebar\.ts",?$/,
+  /^\s*"document remove keydown true by Session\.stopModality @ src\/todos\/checkoff\.ts",?$/,
+  /^\s*"document remove pointerdown true by Session\.stopModality @ src\/todos\/checkoff\.ts",?$/,
 ];
 
 /**
@@ -746,7 +757,7 @@ function withoutRelease(text: string): { lines: string[] } | { error: string } {
   const sections: number[][] = [];
   for (const line of text.split('\n')) {
     if (line.startsWith('## ')) {
-      counts = line.startsWith('## activity') ? [0, 0, 0] : undefined;
+      counts = line.startsWith('## activity') ? RELEASE.map(() => 0) : undefined;
       if (counts) sections.push(counts);
     }
     const which = RELEASE.findIndex((pattern) => pattern.test(line));
@@ -817,6 +828,72 @@ const namedObservers = (text: string) =>
   });
 
 /**
+ * A record's lines with each activity record written once: equal records merged, and every
+ * variant's line naming the one it now has.
+ *
+ * @param lines - A record's lines
+ * @returns Its lines
+ */
+function activitiesOnce(lines: readonly string[]): string[] {
+  const sections: string[][] = [];
+  const head: string[] = [];
+  for (const line of lines) {
+    if (line.startsWith('## ')) sections.push([line]);
+    else if (sections.length) sections[sections.length - 1].push(line);
+    else head.push(line);
+  }
+  const bodies: string[] = [];
+  const number = new Map<string, number>();
+  for (const section of sections) {
+    const at = /^## activity (\d+)$/.exec(section[0])?.[1];
+    if (at === undefined) continue;
+    const body = section.slice(1).join('\n');
+    if (!bodies.includes(body)) bodies.push(body);
+    number.set(at, bodies.indexOf(body) + 1);
+  }
+  return [
+    ...head.map((line) =>
+      line.replace(/, activity (\d+)$/, (_whole, at: string) => `, activity ${number.get(at)}`),
+    ),
+    ...sections.filter((section) => !section[0].startsWith('## activity')).flat(),
+    ...bodies.flatMap((body, at) => [`## activity ${at + 1}`, ...body.split('\n')]),
+  ];
+}
+
+/**
+ * A record with one variant pointed at a copy of its activity record in which one line other
+ * than an observer's differs: a delay one millisecond longer.
+ *
+ * @param lines - A record's lines
+ * @param variant - The variant
+ * @returns The record's lines
+ */
+function apartByOneLine(lines: readonly string[], variant: string): string[] {
+  const at = lines.findIndex((line) => line.startsWith(`${variant}: `));
+  const number = /, activity (\d+)$/.exec(lines[at])![1];
+  const start = lines.indexOf(`## activity ${number}`);
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  const section = lines.slice(start + 1, end === -1 ? undefined : end);
+  const changed = section.findIndex((line) =>
+    /"#\d+ setTimeout\((\d+)\) by CalendarCard/.test(line),
+  );
+  expect(changed).toBeGreaterThan(-1);
+  const copy = section.map((line, index) =>
+    index === changed
+      ? line.replace(/setTimeout\((\d+)\)/, (_w, ms: string) => `setTimeout(${Number(ms) + 1})`)
+      : line,
+  );
+  const last = Math.max(...lines.map((line) => Number(/^## activity (\d+)$/.exec(line)?.[1] ?? 0)));
+  return [
+    ...lines.map((line, index) =>
+      index === at ? line.replace(/, activity \d+$/, `, activity ${last + 1}`) : line,
+    ),
+    `## activity ${last + 1}`,
+    ...copy,
+  ];
+}
+
+/**
  * A style attribute's declarations.
  *
  * @param css - Its text
@@ -841,7 +918,7 @@ function declarations(css: string): Map<string, string> {
 function beyondRebuild(rebuilt: string, recorded: string): string | null {
   const released = withoutRelease(rebuilt);
   if ('error' in released) return released.error;
-  const ours = namedObservers(released.lines.join('\n'));
+  const ours = activitiesOnce(namedObservers(released.lines.join('\n')));
   const kept: string[] = [];
   const remade: string[] = [];
   for (let at = 0; at < ours.length; at += 1) {
@@ -910,6 +987,10 @@ describe('a card without a to-do list, with every to-do surface on', () => {
           lines.flatMap((line) =>
             RELEASE[0].test(line) ? [line, line.replace(/#\d+/, '#99')] : [line],
           ),
+          // A second removal of the sidebar's modality listener, where it is allowed once.
+          lines.flatMap((line) => (RELEASE[4].test(line) ? [line, line] : [line])),
+          // Two variants one line apart beyond their observers' numbers, which are never merged.
+          apartByOneLine(lines, 'todo_lists: []'),
         ];
         for (const change of planted)
           expect(beyondRebuild(change.join('\n'), recorded)).not.toBeNull();
@@ -940,6 +1021,35 @@ function watchTodos() {
   const listeners: Array<{ target: string; type: string; listener: unknown; caller: string }> = [];
   const restores: Array<() => void> = [];
   const ours = (caller: string) => caller.includes('@ src/todos/');
+  // Every resize observer, what it watches, and whether `src/todos/` made it; a width is
+  // delivered to those watching an element, as the dashboard would.
+  const observers = new Set<{
+    callback: (entries: unknown[], observer: unknown) => void;
+    watching: Set<unknown>;
+    caller: string;
+    self: unknown;
+  }>();
+  for (const scope of [...new Set([globalThis, window])] as Array<Record<string, unknown>>) {
+    const Real = scope.ResizeObserver;
+    scope.ResizeObserver = class {
+      private readonly watching = new Set<unknown>();
+      constructor(callback: (entries: unknown[], observer: unknown) => void) {
+        observers.add({ callback, watching: this.watching, caller: callerInSrc(), self: this });
+      }
+      observe(target: Element) {
+        this.watching.add(target);
+      }
+      unobserve(target: Element) {
+        this.watching.delete(target);
+      }
+      disconnect() {
+        this.watching.clear();
+      }
+    };
+    restores.push(() => {
+      scope.ResizeObserver = Real;
+    });
+  }
   for (const scope of [...new Set([globalThis, window])] as Array<Record<string, unknown>>) {
     for (const [schedule, clear] of [
       ['setTimeout', 'clearTimeout'],
@@ -997,6 +1107,27 @@ function watchTodos() {
   return {
     timers: () => [...timers.values()],
     listeners: () => listeners.map(({ target, type, caller }) => `${target} ${type} by ${caller}`),
+    observers: () =>
+      [...observers]
+        .filter(({ watching, caller }) => watching.size > 0 && ours(caller))
+        .map(({ caller }) => `ResizeObserver by ${caller}`),
+    deliverWidth: (element: Element, width: number, height = 600) => {
+      for (const { callback, watching, self } of observers) {
+        if (!watching.has(element)) continue;
+        const box = [{ inlineSize: width, blockSize: height }];
+        callback(
+          [
+            {
+              target: element,
+              contentRect: { width, height, top: 0, left: 0, right: width, bottom: height },
+              borderBoxSize: box,
+              contentBoxSize: box,
+            },
+          ],
+          self,
+        );
+      }
+    },
     stop: () => restores.reverse().forEach((restore) => restore()),
   };
 }
@@ -1055,7 +1186,7 @@ describe('a card that dropped its lists', () => {
       card.hass = hass;
       document.body.appendChild(card);
       await play(card, 0);
-      deliverWidth(card, entry.width);
+      watch.deliverWidth(card, entry.width);
       vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
       await play(card);
       await settleLoads(card);
@@ -1070,6 +1201,16 @@ describe('a card that dropped its lists', () => {
         ]),
       );
       expect(watch.timers().length).toBeGreaterThan(0);
+      // Its sidebar is drawn: measured by an observer, and watching how input arrives (spec §6.6).
+      expect(watch.observers()).toEqual([
+        expect.stringMatching(/^ResizeObserver by .* @ src\/todos\/sidebar\.ts$/),
+      ]);
+      expect(watch.listeners()).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^document keydown by .* @ src\/todos\/checkoff\.ts$/),
+          expect.stringMatching(/^document pointerdown by .* @ src\/todos\/checkoff\.ts$/),
+        ]),
+      );
 
       card.setConfig(full(entry.config));
       await play(card);
@@ -1080,6 +1221,7 @@ describe('a card that dropped its lists', () => {
       await play(card, LINGER + 1000);
       expect(watch.timers()).toEqual([]);
       expect(watch.listeners()).toEqual([]);
+      expect(watch.observers()).toEqual([]);
       expect(todo.live('todo.chores')).toEqual([]);
       expect(onConnection()).toEqual([]);
     } finally {
