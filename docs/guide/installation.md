@@ -84,7 +84,7 @@ couldn't load, and the rest of the card works.
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-789 KB, the editor at 608 KB, a language file at up to 66 KB and the to-do file at 156 KB, once
+792 KB, the editor at 608 KB, a language file at up to 66 KB and the to-do file at 177 KB, once
 per version before the browser caches them.
 
 For a smaller transfer, create the `.gz` files beside the originals:
@@ -94,7 +94,7 @@ gzip -9 -k *.js
 ```
 
 That brings the card to 228 KB, the editor to 175 KB, a language file to at most 15 KB and the
-to-do file to 34 KB. Delete or regenerate the `.gz`
+to-do file to 40 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
 
