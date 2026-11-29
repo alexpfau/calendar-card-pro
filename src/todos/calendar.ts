@@ -96,6 +96,8 @@ export function createCalendar(
   const focused = new WeakMap<Session, Focused>();
   /** What the Day Panel last announced, and the close of a popover stacked above it. */
   const panels = new WeakMap<Session, { status: string; close?: () => void }>();
+  /** The sessions whose calendar days hold to-dos, tracking the input modality until released. */
+  const tracking = new WeakSet<Session>();
 
   interface Projection {
     readonly days: Map<string, DayTodo[]>;
@@ -119,6 +121,13 @@ export function createCalendar(
     };
     const value = { days: projectTodos(input), overdue: overdueCount(input), today };
     projected.set(model, { hidden: hiddenKey, today, value });
+    // Days holding to-dos draw their checkboxes, here and in the Day Panel, whose cancel window
+    // the keyboard holds open (spec §13.1): the modality is tracked from then until the session
+    // goes, which stops it (`Session.release`).
+    if (value.days.size > 0 && !tracking.has(session)) {
+      tracking.add(session);
+      session.trackModality();
+    }
     return value;
   };
 

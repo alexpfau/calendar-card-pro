@@ -17,7 +17,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
-import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
@@ -256,6 +256,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  modality.keyboard = false;
   unlayOut();
   stopDialogs();
   document.body.replaceChildren();
@@ -477,6 +478,29 @@ describe('a calendar to-do that leaves', () => {
     await push(card, CHORES, []);
     // The card's terminal target: with no toolbar, the capsule (`Session.focusTarget`).
     expect(focused(card)?.classList.contains('todo-capsule')).toBe(true);
+  });
+
+  it('is not sent while the keyboard stays on its checkbox, with no sidebar or To-dos view', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    expect($(card, '.todo-sb, .todo-view')).toBeNull();
+    const calls = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+    const sent = () =>
+      calls.mock.calls.filter(
+        ([message]) => (message as { service?: string }).service === 'update_item',
+      );
+    const ring = detailsOf(card, 'Call the dentist')
+      .closest('.todo-cell')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!;
+    ring.focus();
+    ring.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }));
+    ring.click();
+    await play(card, 100);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toHaveLength(0);
+    ring.blur();
+    await play(card, 100);
+    expect(sent()).toHaveLength(1);
   });
 
   it('stays checked on its day through its cancel window where completed ones do not show', async () => {
