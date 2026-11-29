@@ -9,6 +9,7 @@
 
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
+import { calendarColors } from './colors';
 import { type ResolvedTodos, normalizeTodoLists, resolveTodos } from './config';
 import type { TodoHost, TodoKit } from './kit';
 import { type Model, buildModel } from './model';
@@ -255,20 +256,4 @@ export class Session {
     this.modalityStops = 0;
     this.watchers.clear();
   }
-}
-
-/**
- * The colors the card's calendars draw in, which the lists' palette keeps clear of (spec §17.2):
- * each calendar's accent, else its color, else the card's, else the theme's primary.
- *
- * @param config - The card's configuration
- * @returns The colors, as written
- */
-function calendarColors(config: ReturnType<TodoHost['config']>): string[] {
-  const card = typeof config.accent_color === 'string' ? config.accent_color : '';
-  return (config.entities ?? []).map((entry) =>
-    typeof entry === 'string'
-      ? card || 'var(--primary-color)'
-      : entry.accent_color || entry.color || card || 'var(--primary-color)',
-  );
 }
