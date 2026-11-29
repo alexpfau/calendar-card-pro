@@ -179,15 +179,43 @@ export function stripComments(css) {
  * renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace or a
  * semicolon (see `collapseTemplateWhitespace`).
  *
- * Editor only. The card's templates are left as written, because there whitespace beside a
- * text node is part of the list view's snapshots (AGENTS.md). Safe only while no editor
- * template renders text under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces`.
+ * Editor only. The card's `html` templates are left as written, because there whitespace beside a
+ * text node is part of the list view's snapshots (AGENTS.md); its `css` templates are collapsed by
+ * `collapseCssWhitespace`. Safe only while no editor template renders text under `white-space:
+ * pre`, `pre-wrap`, `pre-line` or `break-spaces`.
  */
 const collapseEditorTemplateWhitespace = {
   name: 'collapse-editor-template-whitespace',
   transform(code, id) {
     if (!/[\\/]src[\\/]rendering[\\/]editor[\\/].*\.ts$/.test(id)) return null;
     const out = collapseTemplateWhitespace(code, id);
+    return out === null ? null : { code: out, map: null };
+  },
+};
+
+/**
+ * Collapses the indentation inside every other `css` template in `src/`, the card's stylesheets
+ * above all, which `collapseEditorTemplateWhitespace` does not reach. Their contents are string
+ * literals too, so once `stripCssComments` has taken the comments out, the indentation of what is
+ * left shipped as written: about 28 KB raw on the card, 2 KB gzip -9.
+ *
+ * A stylesheet's own whitespace is not rendered: a run spanning a line break goes beside a brace
+ * or a semicolon and becomes one space anywhere else, where it may be a combinator or separate two
+ * values, and quoted strings (`content`, `grid-template-areas`) are kept as written. So a rule
+ * that renders text under `white-space: pre` is unaffected; only the text an `html` template draws
+ * is, and the card's `html` templates are left alone, because whitespace beside a text node there
+ * is part of the list view's snapshots (AGENTS.md).
+ *
+ * Invisible to `stylesheet.test.ts`, which reads `cssText` from source; the collapse itself is
+ * tested in `compact-payloads.test.ts`.
+ */
+const collapseCssWhitespace = {
+  name: 'collapse-css-whitespace',
+  transform(code, id) {
+    if (!/[\\/]src[\\/].*\.ts$/.test(id) || /[\\/]src[\\/]rendering[\\/]editor[\\/]/.test(id)) {
+      return null;
+    }
+    const out = collapseTemplateWhitespace(code, id, { html: false });
     return out === null ? null : { code: out, map: null };
   },
 };
@@ -287,6 +315,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
     ...(editor ? [keepRenamedMembers(renamed)] : []),
     ...(compactPayloads ? [compactDayjsLocales(), compactEditorStrings()] : []),
     stripCssComments,
+    collapseCssWhitespace,
     ...(editor ? [collapseEditorTemplateWhitespace] : []),
     replace({
       preventAssignment: true,

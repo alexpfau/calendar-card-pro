@@ -344,9 +344,14 @@ authored translations, browser requirements and the two-file layout unchanged.
   inside the editor; every other language's vector is its own file (see _Editor Languages_).
 - **Editor templates.** In files under `src/rendering/editor/` only, a run of ASCII whitespace
   spanning a line break in an `html` template becomes one space, outside quoted attributes and
-  comments, and in the stylesheet it goes beside a brace or semicolon. The card's templates keep
-  their whitespace, which its list-view snapshots depend on; the editor's are safe only while
-  none renders text under a preserving `white-space`.
+  comments. The card's `html` templates keep their whitespace, which its list-view snapshots
+  depend on; the editor's are safe only while none renders text under a preserving
+  `white-space`.
+- **Stylesheets.** In every `css` template in `src/`, in both builds, such a run goes beside a
+  brace or semicolon and becomes one space elsewhere; quoted strings and comments are kept. A
+  run beside an interpolation keeps its space unless a brace or semicolon is on its other side,
+  since the interpolation may be a value or a whole stylesheet. A stylesheet's whitespace is
+  never drawn, so this constrains no source.
 - **Guards.** The transforms reject duplicate or unknown keys, non-string values, unsupported
   source shapes and unsafe locale initializers. Tests compare unoptimized and compacted output
   across languages, thresholds and the suite's timezones; the source-only translation checks stay

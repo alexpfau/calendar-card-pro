@@ -807,14 +807,33 @@ export function compactDayjsLocales(root = process.cwd()) {
 const ASCII_SPACE = /[ \t\n\f\r]/;
 
 /**
+ * The static text of a template literal, as `[start, end)` ranges of `code` between its
+ * backticks and interpolations.
+ */
+function templateChunks(template, ast) {
+  return ts.isNoSubstitutionTemplateLiteral(template)
+    ? [[template.getStart(ast) + 1, template.end - 1]]
+    : [
+        [template.head.getStart(ast) + 1, template.head.end - 2],
+        ...template.templateSpans.map((span) => [
+          span.literal.getStart(ast) + 1,
+          span.literal.end - (ts.isTemplateTail(span.literal) ? 1 : 2),
+        ]),
+      ];
+}
+
+/**
  * Collapse each run of whitespace that spans a line break in an `html` template's static text
  * to one character. Outside `white-space: pre`, which no editor template uses, a browser
  * renders such a run exactly as it renders one space, so this changes the source's
  * indentation and not what is drawn. Quoted attribute values are left alone, and every
  * nested template is a template of its own.
+ *
+ * `css` templates are collapsed too (see `cssEdits`), and `{ html: false }` collapses those
+ * alone: the card's `html` templates keep their whitespace, which its snapshots depend on.
  */
-export function collapseTemplateWhitespace(code, id) {
-  if (!code.includes('html`') && !code.includes('css`')) return null;
+export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
+  if (!(html && code.includes('html`')) && !code.includes('css`')) return null;
   const ast = parse(code, id);
   const edits = [];
   walk(ast, (node) => {
@@ -826,20 +845,11 @@ export function collapseTemplateWhitespace(code, id) {
       return;
     }
     if (node.tag.text === 'css') {
-      if (!ts.isNoSubstitutionTemplateLiteral(node.template)) return;
-      cssEdits(code, node.template.getStart(ast) + 1, node.template.end - 1, edits);
+      cssEdits(code, templateChunks(node.template, ast), edits);
       return;
     }
-    const template = node.template;
-    const chunks = ts.isNoSubstitutionTemplateLiteral(template)
-      ? [[template.getStart(ast) + 1, template.end - 1]]
-      : [
-          [template.head.getStart(ast) + 1, template.head.end - 2],
-          ...template.templateSpans.map((span) => [
-            span.literal.getStart(ast) + 1,
-            span.literal.end - (ts.isTemplateTail(span.literal) ? 1 : 2),
-          ]),
-        ];
+    if (!html) return;
+    const chunks = templateChunks(node.template, ast);
     let state = 'text';
     for (const [start, end] of chunks) {
       for (let i = start; i < end; i++) {
@@ -887,28 +897,55 @@ export function collapseTemplateWhitespace(code, id) {
  * In a stylesheet, a run of whitespace spanning a line break goes entirely after a brace or a
  * semicolon or before a brace, and becomes one space elsewhere, where it may be a
  * descendant combinator. Quoted strings are left alone.
+ *
+ * The template's own ends count as a brace, since nothing comes before or after them. An
+ * interpolation does not: it may be a value (`${MAX_WIDTH}px`) or a whole stylesheet, so a run
+ * beside one keeps a space unless its other side is a brace or a semicolon. A string the
+ * interpolation sits inside stays open across it.
+ *
+ * Comments are kept as written, so an apostrophe in one opens no string. The build strips them
+ * before this runs; this matters when `stripCssComments` is switched off to measure it.
  */
-function cssEdits(code, start, end, edits) {
+function cssEdits(code, chunks, edits) {
   let quote = null;
-  for (let i = start; i < end; i++) {
-    const ch = code[i];
-    if (quote) {
-      if (ch === '\\') i++;
-      else if (ch === quote) quote = null;
-      continue;
+  let comment = false;
+  for (const [index, [start, end]] of chunks.entries()) {
+    const afterValue = index > 0;
+    const beforeValue = index < chunks.length - 1;
+    for (let i = start; i < end; i++) {
+      const ch = code[i];
+      if (comment) {
+        if (code.startsWith('*/', i)) {
+          comment = false;
+          i++;
+        }
+        continue;
+      }
+      if (quote) {
+        if (ch === '\\') i++;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        continue;
+      }
+      if (code.startsWith('/*', i)) {
+        comment = true;
+        i++;
+        continue;
+      }
+      if (!ASCII_SPACE.test(ch)) continue;
+      let j = i;
+      while (j < end && ASCII_SPACE.test(code[j])) j++;
+      const run = code.slice(i, j);
+      if (run.includes('\n')) {
+        const tightBefore = i === start ? !afterValue : /[{};]/.test(code[i - 1]);
+        const tightAfter = j === end ? !beforeValue : /[{}]/.test(code[j]);
+        const tight = tightBefore || tightAfter;
+        if (tight || run !== ' ') edits.push([i, j, tight ? '' : ' ']);
+      }
+      i = j - 1;
     }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      continue;
-    }
-    if (!ASCII_SPACE.test(ch)) continue;
-    let j = i;
-    while (j < end && ASCII_SPACE.test(code[j])) j++;
-    const run = code.slice(i, j);
-    if (run.includes('\n')) {
-      const tight = i === start || j === end || /[{};]/.test(code[i - 1]) || /[{}]/.test(code[j]);
-      if (tight || run !== ' ') edits.push([i, j, tight ? '' : ' ']);
-    }
-    i = j - 1;
   }
 }
