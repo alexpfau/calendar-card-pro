@@ -1,0 +1,116 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { cardPrivateMembers } from '../rollup.config.mjs';
+
+/**
+ * The rule a production build renames the card's private members by (`cardPrivateMembers` in
+ * `rollup.config.mjs`), over small source trees. The rule is what keeps a rename from reaching a
+ * member that something reads by name, and the suite imports source, so nothing else here would
+ * see it go wrong; `check:bundle` reads the built card for the same thing.
+ */
+
+const roots: string[] = [];
+
+function tree(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), 'card-members-'));
+  roots.push(root);
+  for (const [path, text] of Object.entries(files)) {
+    const file = join(root, 'src', path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+  return join(root, 'src');
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe('cardPrivateMembers', () => {
+  it('renames the undecorated private and protected members a class reaches through this', () => {
+    const src = tree({
+      'card.ts': `
+        class Card extends Base {
+          private _a = 1;
+          protected _b(): void {}
+          private get _c() { return this._a; }
+          constructor(private readonly _d: number) { super(); }
+          public _e = 2;
+          _f = 3;
+          protected render() { return super._g; }
+          private plain = 0;
+          protected abstract readonly _h: string;
+        }
+      `,
+    });
+    expect(cardPrivateMembers(src)).toEqual({ names: ['_a', '_b', '_c', '_d', '_h'], kept: [] });
+  });
+
+  it('keeps a name wherever src uses it in a way a rename cannot follow', () => {
+    const src = tree({
+      'a.ts': `
+        class A {
+          private _decorated = 0;
+          private _typed = 0;
+          private _keyed = 0;
+          private _destructured = 0;
+          private _foreign = 0;
+          private _public = 0;
+          private _fine = 0;
+          m(other: A) {
+            const { _destructured } = this;
+            changed.has('_decorated');
+            return other._foreign + _destructured + this._fine;
+          }
+        }
+        interface Shape { _typed?: number }
+        const literal = { _keyed: 1 };
+      `,
+      'b.ts': `class B { @state() private _decorated = 0; _public = 1; }`,
+    });
+    expect(cardPrivateMembers(src)).toEqual({
+      names: ['_fine'],
+      kept: ['_decorated', '_destructured', '_foreign', '_keyed', '_public', '_typed'],
+    });
+  });
+
+  it("leaves the editor's members to the editor build", () => {
+    const src = tree({
+      'card.ts': `class Card { private _card = 0; private _both = 0; }`,
+      'rendering/editor/element.ts': `class Editor { private _editor = 0; private _both = 0; }`,
+    });
+    expect(cardPrivateMembers(src).names).toEqual(['_both', '_card']);
+  });
+
+  it('allows a renamed name in a type, where it is erased', () => {
+    const src = tree({
+      'card.ts': `
+        class Card { private _a = 0; }
+        type A = NonNullable<Card['_a']>;
+        let key: '_a' | '_b';
+      `,
+    });
+    expect(cardPrivateMembers(src).names).toEqual(['_a']);
+  });
+
+  it('refuses to start when a renamed name is read by its string', () => {
+    const src = tree({
+      'card.ts': `class Card { private _a = 0; protected updated(changed: Map<string, unknown>) { changed.has('_a'); } }`,
+    });
+    expect(() => cardPrivateMembers(src)).toThrow(
+      /card\.ts quotes _a, which the card build renames/,
+    );
+  });
+
+  it('refuses to start when a template binds a renamed name as a property', () => {
+    const src = tree({
+      'card.ts':
+        'class Card { private _a = 0; render() { return html`<x-y\n  ._a=${1}></x-y>`; } }',
+    });
+    expect(() => cardPrivateMembers(src)).toThrow(/card\.ts binds \._a in a template/);
+  });
+});
