@@ -20,8 +20,13 @@
  * all. A connection change, or a list's new lease, ends every reservation it touches: work still
  * waiting is canceled, a write in flight ends unknown, and an acknowledged one unconfirmed.
  *
- * The concrete writes (check-off, rename, due, notes, delete, add and its attribution) are built
- * on this by the surfaces that offer them.
+ * A move claims its target list ({@link TodoOps.claim}, spec §3.4, §12.3): at most one claim per
+ * list, won once no add to it is in flight, and while one is held or waiting every other add to
+ * that list waits behind it, in send order, its gates run again when it goes. An add to a list no
+ * claim names goes at once.
+ *
+ * The concrete writes (check-off, rename, due, notes, delete, add and its attribution, a move) are
+ * built on this by the surfaces that offer them.
  */
 
 import type { TodoItem } from './store';
@@ -122,6 +127,34 @@ export interface Operation {
 export const SEND_TIMEOUT = 15_000;
 /** How long an acknowledged write may wait for a snapshot to confirm it. */
 export const CONFIRM_TIMEOUT = 15_000;
+/** How long a move may wait to claim its target before it ends with nothing sent. */
+export const CLAIM_TIMEOUT = 15_000;
+
+/**
+ * A move's claim on its target list (spec §3.4, §12.3 step 2): won once no add to the list is in
+ * flight and no earlier claim holds it, and while it is held or waiting, every other add to the
+ * list waits behind it.
+ */
+export interface Claim {
+  readonly listId: string;
+  /** Resolves true once it is held, false when it is not won in time or the connection moved. */
+  readonly granted: Promise<boolean>;
+  /** Whether it is held now. */
+  readonly held: boolean;
+  /** Lets it go, held or not: the adds waiting behind it go, in send order. */
+  release(): void;
+}
+
+/** What a move follows of the coordinator while it runs. */
+export interface OpsWatcher {
+  /** A snapshot the store accepted under a list's current lease, a baseline never. */
+  snapshot?(listId: string, items: readonly TodoItem[], seq: number, lease: number): void;
+  /**
+   * What a running write can no longer rely on: a list subscribed afresh or let go (its id), or
+   * the connection dropped or came back (undefined).
+   */
+  ended?(listId: string | undefined, reason: Reason): void;
+}
 
 /** An add (spec §3.5): `add_item` on a list, with no uid until a snapshot shows one. */
 export interface AddRequest {
@@ -134,6 +167,11 @@ export interface AddRequest {
   readonly bits: number;
   /** The starting card's own gates, as a write's. */
   readonly gate?: () => Reason | null;
+  /**
+   * The held claim a move sends its copy under: the add goes past the adds waiting behind it,
+   * and a snapshot never attributes it by the single-uid fallback (spec §3.5).
+   */
+  readonly claim?: Claim;
   /** Told each time the add moves on, or is attributed. */
   readonly onChange?: (add: AddOperation) => void;
 }
@@ -247,7 +285,10 @@ class Add implements AddOperation {
   readonly settled: Promise<AddOperation>;
   private resolve!: (add: AddOperation) => void;
 
-  constructor(readonly request: AddRequest) {
+  constructor(
+    readonly request: AddRequest,
+    private readonly moved: (add: Add) => void,
+  ) {
     this.settled = new Promise((resolve) => (this.resolve = resolve));
   }
 
@@ -275,6 +316,7 @@ class Add implements AddOperation {
     }
     if (FINAL.has(outcome)) this.resolve(this);
     this.request.onChange?.(this);
+    this.moved(this);
   }
 
   /**
@@ -290,12 +332,33 @@ class Add implements AddOperation {
     if (this.outcome === 'sending') this.seen = true;
     else if (this.outcome === 'acknowledged') this.move('confirmed');
     else this.request.onChange?.(this);
+    this.moved(this);
   }
 }
 
 /** A run's hold on items, which only its own writes pass (`TodoOps.reserve`). */
 interface Hold {
   readonly owner: object;
+}
+
+/** A claim on a list's adds, in its list's line (`TodoOps.claim`). */
+class ClaimEntry implements Claim {
+  held = false;
+  done = false;
+  timer?: ReturnType<typeof setTimeout>;
+  readonly granted: Promise<boolean>;
+  resolve!: (held: boolean) => void;
+
+  constructor(
+    readonly listId: string,
+    private readonly drop: (claim: ClaimEntry) => void,
+  ) {
+    this.granted = new Promise((resolve) => (this.resolve = resolve));
+  }
+
+  release(): void {
+    this.drop(this);
+  }
 }
 
 /** Text as an add's title compares with an item's: trimmed and case-folded. */
@@ -318,8 +381,23 @@ export class TodoOps {
   private readonly adds = new Map<string, Add[]>();
   /** Each list's uids already given to an add, so no uid is given twice. */
   private readonly attributed = new Map<string, Set<string>>();
+  /** Each list's line of claims and the adds waiting behind one, in order. */
+  private readonly lines = new Map<string, Array<ClaimEntry | Add>>();
+  private readonly watchers = new Set<OpsWatcher>();
+  private pumping = false;
+  private pumpAgain = new Set<string>();
+  /** Moves each time the connection comes back or is let go (`invalidate`). */
+  private epoch = 0;
 
   constructor(private readonly host: OpsHost) {}
+
+  /**
+   * The coordinator's generation: it moves whenever every write begun before ends with the
+   * connection (`invalidate`), so a move can tell it began on one that has since come back.
+   */
+  get generation(): number {
+    return this.epoch;
+  }
 
   /**
    * Starts a write. Its reservation is taken here, before anything waits; a write on an item
@@ -373,6 +451,19 @@ export class TodoOps {
   }
 
   /**
+   * Whether an item is held by a run's hold (`reserve`) under this owner, and by nothing else.
+   *
+   * @param listId - The list
+   * @param uid - The item
+   * @param owner - The run
+   * @returns Whether it is
+   */
+  heldBy(listId: string, uid: string, owner: object): boolean {
+    const held = this.reserved.get(keyOf(listId, uid));
+    return held !== undefined && !(held instanceof Write) && held.owner === owner;
+  }
+
+  /**
    * Holds items for a run, atomically and before anything waits: every item not reserved already
    * is held, and only writes naming the same `owner` pass the hold until it is released.
    *
@@ -403,17 +494,93 @@ export class TodoOps {
   /**
    * Sends an add (spec §3.5). It has no uid until a snapshot shows one, so it holds no
    * reservation; what it holds is a place among its list's unresolved adds until a snapshot
-   * attributes it, or it is refused.
+   * attributes it, or it is refused. While a claim on its list is held or waiting it waits
+   * behind it, in send order, and its gates run again when it goes (spec §3.4).
    *
    * @param request - The add
    * @returns The add, already final where it could not be sent
    */
   add(request: AddRequest): AddOperation {
-    const add = new Add(request);
+    const add = new Add(request, (each) => this.addMoved(each));
     const blocked = this.addGate(add);
     if (blocked) {
       add.move('blocked', blocked);
       return add;
+    }
+    const line = this.lines.get(request.listId);
+    if (request.claim) {
+      // Only the held claim at the head of its list's line sends past the adds behind it.
+      if (line?.[0] !== request.claim || !request.claim.held) add.move('blocked', 'claim');
+      else this.sendAdd(add);
+      return add;
+    }
+    if (line?.length) line.push(add);
+    else this.sendAdd(add);
+    return add;
+  }
+
+  /**
+   * Claims a list for a move (spec §3.4, §12.3 step 2): held once no add to the list is in flight
+   * and every claim before it has gone, within {@link CLAIM_TIMEOUT}. While it is held or waiting,
+   * every other add to the list waits behind it.
+   *
+   * @param listId - The target list
+   * @returns The claim
+   */
+  claim(listId: string): Claim {
+    const claim = new ClaimEntry(listId, (each) => this.dropClaim(each));
+    const line = this.lines.get(listId) ?? [];
+    line.push(claim);
+    this.lines.set(listId, line);
+    claim.timer = setTimeout(() => {
+      if (!claim.held) this.dropClaim(claim);
+    }, CLAIM_TIMEOUT);
+    this.pump(listId);
+    return claim;
+  }
+
+  /**
+   * Follows the coordinator while a move runs.
+   *
+   * @param watcher - What to tell
+   * @returns Stops following
+   */
+  watch(watcher: OpsWatcher): () => void {
+    this.watchers.add(watcher);
+    return () => this.watchers.delete(watcher);
+  }
+
+  /**
+   * A list's latest snapshot, its sequence and lease, as the store holds it.
+   *
+   * @param listId - The list
+   * @returns It, if the store holds the list
+   */
+  list(listId: string): ReturnType<OpsHost['list']> {
+    return this.host.list(listId);
+  }
+
+  /**
+   * A list's feature bits, read from its state now.
+   *
+   * @param listId - The list
+   * @returns The bits; 0 where Home Assistant has no state for it
+   */
+  mask(listId: string): number {
+    return Number(this.host.hass()?.states?.[listId]?.attributes?.supported_features) || 0;
+  }
+
+  /**
+   * Sends an add whose turn came: its gates run again, then `add_item`.
+   *
+   * @param add - The add
+   */
+  private sendAdd(add: Add): void {
+    const { request } = add;
+    const blocked = this.addGate(add);
+    if (blocked) {
+      add.move('blocked', blocked);
+      return;
     }
     const list = this.host.list(request.listId);
     add.seqAtSend = list?.seq ?? 0;
@@ -443,7 +610,112 @@ export class TodoOps {
         this.forgetAdd(add);
       },
     );
-    return add;
+  }
+
+  /**
+   * An add moved on: a claim waiting for its list's adds to land may be won now.
+   *
+   * @param add - The add
+   */
+  private addMoved(add: Add): void {
+    if (this.lines.has(add.listId)) this.pump(add.listId);
+  }
+
+  /**
+   * Whether an add to a list is in flight: sent, and neither answered nor attributed.
+   *
+   * @param listId - The list
+   * @returns Whether one is
+   */
+  private inFlight(listId: string): boolean {
+    return (this.adds.get(listId) ?? []).some(
+      (add) => add.unresolved && (add.outcome === 'sending' || add.outcome === 'acknowledged'),
+    );
+  }
+
+  /**
+   * Moves a list's line on: adds at its head go, in order, and a claim at its head is held once
+   * no add to the list is in flight. Re-entered from an add it sends, it only notes the list.
+   *
+   * @param listId - The list
+   */
+  private pump(listId: string): void {
+    if (this.pumping) {
+      this.pumpAgain.add(listId);
+      return;
+    }
+    this.pumping = true;
+    try {
+      let next: string | undefined = listId;
+      while (next !== undefined) {
+        this.pumpAgain.delete(next);
+        this.pumpLine(next);
+        next = this.pumpAgain.values().next().value;
+      }
+    } finally {
+      this.pumping = false;
+    }
+  }
+
+  /**
+   * One pass over a list's line (`pump`).
+   *
+   * @param listId - The list
+   */
+  private pumpLine(listId: string): void {
+    const line = this.lines.get(listId);
+    while (line?.length) {
+      const head = line[0];
+      if (head instanceof Add) {
+        line.shift();
+        this.sendAdd(head);
+        continue;
+      }
+      if (head.held || this.inFlight(listId)) return;
+      head.held = true;
+      clearTimeout(head.timer);
+      head.resolve(true);
+      return;
+    }
+    this.lines.delete(listId);
+  }
+
+  /**
+   * Lets a claim go, held or not, and the adds behind it on.
+   *
+   * @param claim - The claim
+   */
+  private dropClaim(claim: ClaimEntry): void {
+    if (claim.done) return;
+    claim.done = true;
+    clearTimeout(claim.timer);
+    const line = this.lines.get(claim.listId);
+    if (line) {
+      const at = line.indexOf(claim);
+      if (at >= 0) line.splice(at, 1);
+    }
+    if (!claim.held) claim.resolve(false);
+    claim.held = false;
+    this.pump(claim.listId);
+  }
+
+  /**
+   * Ends what waits in a list's line: claims not yet held are refused, and adds waiting behind
+   * one end blocked with nothing sent. A held claim stays until its move lets it go.
+   *
+   * @param listId - The list
+   * @param reason - Why
+   */
+  private clearLine(listId: string, reason: Reason): void {
+    const line = this.lines.get(listId);
+    if (!line) return;
+    for (const entry of [...line]) {
+      if (entry instanceof Add) {
+        line.splice(line.indexOf(entry), 1);
+        entry.move('blocked', reason);
+      } else if (!entry.held) this.dropClaim(entry);
+    }
+    if (!line.length) this.lines.delete(listId);
   }
 
   /**
@@ -476,6 +748,7 @@ export class TodoOps {
       else write.seen = true;
     }
     this.attribute(listId, items, seq);
+    for (const watcher of [...this.watchers]) watcher.snapshot?.(listId, items, seq, lease);
   }
 
   /**
@@ -516,7 +789,8 @@ export class TodoOps {
       });
     }
     const left = pending.filter((add) => add.unresolved);
-    if (left.length === 1) {
+    // A move's copy is never taken by the fallback: only its own exact match confirms it.
+    if (left.length === 1 && !left[0].request.claim) {
       const candidates = fresh(left[0]);
       if (candidates.length === 1) {
         given.add(candidates[0].uid as string);
@@ -528,8 +802,11 @@ export class TodoOps {
 
   /** The connection came back, or no card uses it any more: every reservation ends. */
   invalidate(): void {
+    this.epoch += 1;
     for (const write of [...this.active]) this.end(write, 'connection');
     for (const pending of this.adds.values()) for (const add of pending) this.endAdd(add);
+    for (const listId of [...this.lines.keys()]) this.clearLine(listId, 'connection');
+    for (const watcher of [...this.watchers]) watcher.ended?.(undefined, 'connection');
   }
 
   /** The connection dropped: a write waiting for its result will never learn it. */
@@ -540,13 +817,15 @@ export class TodoOps {
     for (const pending of this.adds.values()) {
       for (const add of pending) if (add.outcome === 'sending') add.move('unknown', 'connection');
     }
+    for (const watcher of [...this.watchers]) watcher.ended?.(undefined, 'offline');
   }
 
   /**
    * A list was subscribed afresh, or let go: every reservation on it ends, since the new lease's
    * first snapshot is a baseline and confirms nothing sent before it. Its unresolved adds stay
    * unresolved, since they may land later; once the list is let go for good (`gone`), they are
-   * forgotten with it.
+   * forgotten with it. A claim waiting on it is refused; adds waiting behind a claim on a list let
+   * go end blocked, and on one subscribed afresh go once the claim does, their gates run again.
    *
    * @param listId - The list
    * @param gone - Whether the list was let go, rather than subscribed afresh
@@ -554,10 +833,15 @@ export class TodoOps {
   endList(listId: string, gone = false): void {
     for (const write of [...this.active]) if (write.listId === listId) this.end(write, 'lease');
     for (const add of this.adds.get(listId) ?? []) this.endAdd(add);
+    for (const claim of [...(this.lines.get(listId) ?? [])]) {
+      if (claim instanceof ClaimEntry && !claim.held) this.dropClaim(claim);
+    }
     if (gone) {
+      this.clearLine(listId, 'lease');
       this.adds.delete(listId);
       this.attributed.delete(listId);
     }
+    for (const watcher of [...this.watchers]) watcher.ended?.(listId, 'lease');
   }
 
   /**
@@ -610,6 +894,20 @@ export class TodoOps {
    */
   private addGate(add: Add): Reason | null {
     const { listId, bits, gate } = add.request;
+    return this.listGate(listId, bits, gate);
+  }
+
+  /**
+   * A list's gates (spec §3.4): the connection open, the list available and holding a snapshot of
+   * its current lease, writes allowed by version and transport, every bit asked for, and the
+   * starter's own gates.
+   *
+   * @param listId - The list
+   * @param bits - The feature bits needed
+   * @param gate - The starter's own gates
+   * @returns Why nothing may be sent to it, or null
+   */
+  listGate(listId: string, bits: number, gate?: () => Reason | null): Reason | null {
     if (!this.host.online()) return 'offline';
     const hass = this.host.hass();
     const state = hass?.states?.[listId];
@@ -661,6 +959,22 @@ export class TodoOps {
    */
   private gate(write: Write): Reason | null {
     const { listId, uid, bits, gate } = write.request;
+    return this.itemGate(listId, uid, bits, gate);
+  }
+
+  /**
+   * An item's gates (spec §3.4): the connection open, the list available, writes allowed by
+   * version and transport, the list's current lease delivered a snapshot, the uid present exactly
+   * once in it, no item titled with that uid (Home Assistant finds an item by uid **or** title),
+   * every needed bit, and the starter's own gates.
+   *
+   * @param listId - The list
+   * @param uid - The item
+   * @param bits - The feature bits needed
+   * @param gate - The starter's own gates
+   * @returns Why nothing may be sent for it, or null
+   */
+  itemGate(listId: string, uid: string, bits: number, gate?: () => Reason | null): Reason | null {
     if (!this.host.online()) return 'offline';
     const hass = this.host.hass();
     const state = hass?.states?.[listId];
