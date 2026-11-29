@@ -19,6 +19,7 @@ import {
 } from './helpers/editor-host';
 import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
+import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as TodoList from '../src/rendering/editor/todo-list';
 
@@ -527,19 +528,31 @@ describe('a list’s page', () => {
     );
   });
 
-  it('names what each list can do from its mask, Move only beside another list that adds', () => {
+  it('names what each list can do from its mask, Move only once it ships, beside another list that adds', () => {
     const states = hass().states;
     const h = { states } as Types.Hass;
     expect(TodoList.factKeys('todo.inbox', ['todo.inbox'], h)).toEqual(['todo_list.fact.add_only']);
-    expect(TodoList.factKeys('todo.groceries', ['todo.groceries'], h)).toEqual([
+    const groceries = [
       'todo_list.fact.add',
       'todo_list.fact.check_off',
       'todo_list.fact.rename',
       'todo_list.fact.delete',
-    ]);
-    expect(TodoList.factKeys('todo.groceries', ['todo.groceries', 'todo.inbox'], h)).toContain(
-      'todo_list.fact.move',
-    );
+    ];
+    expect(TodoList.factKeys('todo.groceries', ['todo.groceries'], h)).toEqual(groceries);
+    // The card cannot move a to-do at this landing, so no list says it can (spec §18.2).
+    expect(TodoConfig.TODO_SURFACES.has('move')).toBe(false);
+    const beside = ['todo.groceries', 'todo.inbox'];
+    expect(TodoList.factKeys('todo.groceries', beside, h)).toEqual(groceries);
+    TodoConfig.TODO_SURFACES.add('move');
+    try {
+      expect(TodoList.factKeys('todo.groceries', beside, h)).toEqual([
+        ...groceries,
+        'todo_list.fact.move',
+      ]);
+      expect(TodoList.factKeys('todo.groceries', ['todo.groceries'], h)).toEqual(groceries);
+    } finally {
+      TodoConfig.TODO_SURFACES.delete('move');
+    }
     const none = { states: { 'todo.x': list('X', 0) } } as unknown as Types.Hass;
     expect(TodoList.factKeys('todo.x', ['todo.x'], none)).toEqual(['todo_list.fact.read_only']);
     expect(TodoList.factKeys('todo.gone', ['todo.gone'], none)).toEqual([]);
