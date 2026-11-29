@@ -779,6 +779,38 @@ describe('a press on a Grid pill or marker', () => {
     expect(part()).toBeNull();
   });
 
+  it('keeps today’s band row while the last overdue one, on another day, is checked off', async () => {
+    unlayOut = layOutGrid();
+    // Tuesday's two markers, the first overdue and the second done; today has no to-do of its own.
+    const late = pushed('a', 'Mend the fence', { due: '2026-06-16T14:00:00Z' });
+    const next = pushed('b', 'Sweep the porch', {
+      due: '2026-06-16T16:00:00Z',
+      status: 'completed',
+    });
+    lists = { [CHORES]: [late, next], [SHOPPING]: [] };
+    const card = await mount({ start_date: '2026-06-16' });
+    const band = () => [
+      $(card, '.grid-allday-band')?.style.gridTemplateRows ?? 'no band',
+      ...$$(card, '.todo-grid-pill, .todo-grid-strut').map((each) =>
+        `${styleOf(each, 'grid-column')}/${styleOf(each, 'grid-row')} ${text(each)}`.trim(),
+      ),
+    ];
+    const before = band();
+    expect(before).toEqual(['repeat(1, auto)', '3/1 1 overdue']);
+    const marker = layOutLine(
+      $$(card, '.todo-grid-marker').find(
+        (each) => text(each.querySelector('.todo-grid-title')) === 'Mend the fence',
+      )!,
+    );
+    pressLine(marker, 'mouse', ON_RING);
+    await play(card, 100);
+    // The entry's row is held by its strut, so the plane under the band stays where it was.
+    expect(band()).toEqual(['repeat(1, auto)', '3/1']);
+    pressLine(marker, 'mouse', ON_RING);
+    await play(card, 100);
+    expect(band()).toEqual(before);
+  });
+
   it('opens the Day Panel from a mouse on a collapsed marker’s ring, checking nothing off', async () => {
     const { card, shown, sent } = await setUp();
     const group = layOutLine($(card, '.todo-grid-group')!);

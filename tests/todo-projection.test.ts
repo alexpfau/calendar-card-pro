@@ -1269,6 +1269,22 @@ describe('a wide month’s lines as a status changes', () => {
   });
 });
 
+describe('an empty today as its last overdue to-do is checked off', () => {
+  it('keeps List’s "No events" where Grid alone would hold the entry’s place', async () => {
+    // Monday the 22nd, no event or to-do on it; Chores' one to-do overdue since the 17th.
+    vi.setSystemTime(new Date('2026-06-22T10:00:00Z'));
+    lists = { [CHORES]: [pushed('c1', 'Call the dentist', { due: '2026-06-17' })], [SHOPPING]: [] };
+    const card = await mount({ view: 'list', days_to_show: 2, todos: { sidebar: 'open' } }, 1200);
+    const today = () => dayOf(card, '2026-06-22')!;
+    expect(text(today())).toContain('1 overdue');
+    expect(today().querySelector('.empty-day-title')).toBeNull();
+    $$<HTMLInputElement>(card, '.todo-sb input[type="checkbox"]')[0]!.click();
+    await play(card, 100);
+    expect(text(today())).not.toContain('overdue');
+    expect(today().querySelector('.empty-day-title')).not.toBeNull();
+  });
+});
+
 describe('every layout’s events', () => {
   it.each([
     ['list', 400, {}],

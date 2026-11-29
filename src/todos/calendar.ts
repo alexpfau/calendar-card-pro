@@ -1089,7 +1089,12 @@ export function createCalendar(
       for (const [key, todos] of projection.days) {
         attached.set(key, calendarDay(session, key, todos, projection, calendar));
       }
-      if (projection.overdue > 0 && !attached.has(projection.today)) {
+      // Today carries its overdue entry; in Grid also while the entry keeps a place it has emptied
+      // (`entryPlace`), as today leaving the days would take its band row and mark with it, moving
+      // the plane within a window. Elsewhere an empty day attached would lose its "No events".
+      const entryDay =
+        projection.overdue > 0 || (calendar.view === 'grid' && projection.entryPlace);
+      if (entryDay && !attached.has(projection.today)) {
         attached.set(
           projection.today,
           calendarDay(session, projection.today, [], projection, calendar),
