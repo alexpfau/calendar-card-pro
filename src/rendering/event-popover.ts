@@ -163,13 +163,15 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected readonly _panelWidth = POPOVER_WIDTH;
 
+  /** The to-do session this popover owns until it ends it (`_endTodo`). */
+  private _todo: Model.PopoverParams['todo'];
+
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
   }
 
   protected _clear(): void {
-    // A to-do's session ends with the popover, once (`disconnectedCallback`).
-    this._params?.todo?.dispose();
+    this._endTodo();
     this._params = undefined;
     this._draft = undefined;
     this._original = undefined;
@@ -191,9 +193,10 @@ export class EventPopover extends Shell.PopoverShell {
     // Opened again while still playing its way out: gone at once, so it opens afresh.
     if (this._closing) this._closeNow();
     // A session it held already ends here, as closing would end it.
-    if (this._params?.todo && this._params.todo !== params.todo) this._params.todo.dispose();
+    if (this._todo !== params.todo) this._endTodo();
     // A to-do's session draws and keeps everything itself; the popover places and closes it.
     if (params.todo) {
+      this._todo = params.todo;
       this._params = params;
       this._onClosed = params.closed;
       this._openId++;
@@ -592,7 +595,14 @@ export class EventPopover extends Shell.PopoverShell {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._followPress(false);
-    this._params?.todo?.dispose();
+    this._endTodo();
+  }
+
+  /** Ends the to-do session this popover still owns, once: on close, detach or another's open. */
+  private _endTodo(): void {
+    const todo = this._todo;
+    this._todo = undefined;
+    todo?.dispose();
   }
 
   /**
@@ -854,7 +864,9 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected render(): TemplateResult | typeof nothing {
     const params = this._params;
-    if (params?.todo) return params.todo.render();
+    // A session already ended is never drawn again, as after a detach.
+    if (params?.todo)
+      return this._todo === params.todo ? params.todo.render() : html`<dialog></dialog>`;
     const draft = this._draft;
     if (!params || !draft) return html`<dialog></dialog>`;
 

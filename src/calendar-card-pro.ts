@@ -2937,14 +2937,15 @@ class CalendarCardPro extends LitElement {
 
   /**
    * A to-do surface's markup, made the first time it is drawn once `todos.js` is here; empty
-   * until then, its region held at its size.
+   * until then, its region held at its size. Never made while the card is detached: a render
+   * queued before it was removed would make one nothing disposes (`connectedCallback`).
    *
    * @param form - Which surface
    * @returns Its markup
    */
   private _todoSurface(form: 'sidebar' | 'view'): TemplateResult {
     const runtime = this._todos;
-    if (!runtime?.createSurface) return html``;
+    if (!runtime?.createSurface || !this.isConnected) return html``;
     let surface = this._todoSurfaces.get(form);
     if (!surface)
       this._todoSurfaces.set(form, (surface = runtime.createSurface(this._todoHost, form)));
@@ -3776,6 +3777,8 @@ class CalendarCardPro extends LitElement {
     if (this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size) {
       this._todos?.attachStyles(this.shadowRoot!);
       adoptTodoSeams(this.shadowRoot!);
+      // Disconnecting disposed its surfaces, and nothing else draws them afresh.
+      this.requestUpdate();
     }
 
     // Provisional: the load below re-arms it for the data's own deadline once it lands.

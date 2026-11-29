@@ -9,7 +9,9 @@
  *
  * - **acknowledged**: Home Assistant's result arrived, and the write awaits a snapshot;
  * - **confirmed**: the result succeeded **and** a snapshot received after the send, under the
- *   same lease, shows the expected values, in either order of arrival;
+ *   same lease, shows the expected values, in either order of arrival. A lease's first snapshot,
+ *   and the first after the connection comes back, are baselines: they answer a request sent
+ *   before the write, so the store never shows them here;
  * - **rejected**: the service returned an error;
  * - **unknown**: no result within {@link SEND_TIMEOUT}, or the connection dropped while waiting.
  *
@@ -36,8 +38,13 @@ export interface OpsHost {
   hass(): Hass | undefined;
   /** Whether the websocket is open. */
   online(): boolean;
-  /** A list's latest snapshot, its sequence and its lease, if the store holds it. */
-  list(listId: string): { items: readonly TodoItem[]; seq: number; lease: number } | undefined;
+  /**
+   * A list's latest snapshot, its sequence, its lease, and whether that lease has delivered one
+   * yet, if the store holds it.
+   */
+  list(
+    listId: string,
+  ): { items: readonly TodoItem[]; seq: number; lease: number; fresh: boolean } | undefined;
 }
 
 /** Where a write stands. The last seven are final. */
@@ -323,9 +330,9 @@ export class TodoOps {
 
   /**
    * The gates (spec §3.4): the connection open, the list available, writes allowed by
-   * version and transport, the uid present exactly once in the latest snapshot, no item titled
-   * with that uid (Home Assistant finds an item by uid **or** title), every needed bit, and the
-   * starter's own gates.
+   * version and transport, the list's current lease delivered a snapshot, the uid present exactly
+   * once in it, no item titled with that uid (Home Assistant finds an item by uid **or** title),
+   * every needed bit, and the starter's own gates.
    *
    * @param write - The write
    * @returns Why it may not be sent, or null
@@ -337,7 +344,10 @@ export class TodoOps {
     const state = hass?.states?.[listId];
     if (!state || state.state === 'unavailable' || state.state === 'unknown') return 'unavailable';
     if (!canWrite(hass)) return 'version';
-    const items = this.host.list(listId)?.items ?? [];
+    const list = this.host.list(listId);
+    // Items from before a new lease delivered may be gone, and nothing sent now could be confirmed.
+    if (list && !list.fresh) return 'lease';
+    const items = list?.items ?? [];
     if (!uid || items.filter((item) => item.uid === uid).length !== 1) return 'missing';
     if (items.some((item) => item.summary === uid)) return 'ambiguous';
     if ((Number(state.attributes?.supported_features) & bits) !== bits) return 'unsupported';

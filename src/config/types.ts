@@ -1841,6 +1841,8 @@ export interface Hass {
     connected?: boolean;
     /** `ready` fires each time the connection comes back, once it has subscribed again. */
     addEventListener?: (type: 'ready' | 'disconnected', listener: () => void) => void;
+    /** Takes a listener `addEventListener` added off again. */
+    removeEventListener?: (type: 'ready' | 'disconnected', listener: () => void) => void;
   };
   /** Sends a one-shot WebSocket command; optional so callers can degrade gracefully. */
   callWS?: <T = unknown>(message: WebSocketMessage) => Promise<T>;

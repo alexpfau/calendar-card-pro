@@ -1,7 +1,7 @@
 /**
  * A fake Home Assistant for to-do tests: a connection that subscribes to `todo/item/subscribe`
  * and lets a test push snapshots, answer `todo/item/list`, and answer each `call_service` as it
- * likes, with `ready` and `disconnected` fired on demand.
+ * likes, with `ready` and `disconnected` fired on demand and the listeners for them in view.
  *
  * It refuses `calendar/event/subscribe` with `unknown_command`, as every fake here must unless
  * the test is about live calendars (AGENTS.md), and resolves nothing it does not know.
@@ -128,6 +128,9 @@ export function fakeTodoHass(options: FakeOptions = {}) {
     addEventListener: (type: 'ready' | 'disconnected', listener: () => void) => {
       listeners[type].add(listener);
     },
+    removeEventListener: (type: 'ready' | 'disconnected', listener: () => void) => {
+      listeners[type].delete(listener);
+    },
   };
 
   const hass = {
@@ -146,6 +149,8 @@ export function fakeTodoHass(options: FakeOptions = {}) {
     calls,
     reads,
     refuse,
+    /** The `ready` and `disconnected` listeners the connection holds now. */
+    listeners,
     /** The live subscriptions of a list, oldest first. */
     live: (listId: string) =>
       subscriptions.filter((sub) => sub.listId === listId && !sub.unsubscribed),

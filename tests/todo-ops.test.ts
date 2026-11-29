@@ -8,7 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
 import { CONFIRM_TIMEOUT, type Operation, SEND_TIMEOUT, type WriteRequest } from '../src/todos/ops';
-import { LINGER, type TodoItem, createTodoStore, normalizeItems } from '../src/todos/store';
+import {
+  FALLBACK_READ,
+  LINGER,
+  type TodoItem,
+  createTodoStore,
+  normalizeItems,
+} from '../src/todos/store';
 import { canWrite, parseVersion } from '../src/todos/version';
 
 const CHORES = 'todo.chores';
@@ -313,6 +319,50 @@ describe('outcomes', () => {
     fake.calls[0].resolve(null);
     await settle();
     expect(write).toMatchObject({ outcome: 'unknown', reason: 'lease' });
+  });
+
+  it('sends nothing while its list waits for a new lease’s first snapshot', async () => {
+    const { fake, ops, card } = await setup();
+    card.refresh();
+    await settle();
+    expect(card.list(CHORES)?.fresh).toBe(false);
+    const write = ops.start(checkOff());
+    await settle();
+    expect(write).toMatchObject({ outcome: 'blocked', reason: 'lease' });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('is not confirmed by a lease’s first push after a read made the list fresh', async () => {
+    const { fake, ops, card } = await setup();
+    card.refresh();
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.reads[0].resolve({ items: ITEMS });
+    await settle();
+    expect(card.list(CHORES)?.fresh).toBe(true);
+    const write = ops.start(checkOff());
+    await settle();
+    fake.calls[0].resolve(null);
+    await settle();
+    // The subscription's first push answers a request sent before the write: a baseline.
+    fake.push(CHORES, done('a'));
+    expect(write.outcome).toBe('acknowledged');
+    fake.push(CHORES, done('a'));
+    expect(write.outcome).toBe('confirmed');
+  });
+
+  it('is not confirmed by the first push after the connection comes back', async () => {
+    const { fake, ops } = await setup();
+    fake.emit('disconnected');
+    fake.emit('ready');
+    const write = ops.start(checkOff());
+    await settle();
+    fake.calls[0].resolve(null);
+    await settle();
+    // The library sent the subscription again before ready; its first push is a baseline.
+    fake.push(CHORES, done('a'));
+    expect(write.outcome).toBe('acknowledged');
+    fake.push(CHORES, done('a'));
+    expect(write.outcome).toBe('confirmed');
   });
 
   it('takes confirmation only from a later snapshot under the lease it was sent in', async () => {

@@ -409,6 +409,68 @@ describe('the fallback read', () => {
   });
 });
 
+describe('the connection’s listeners', () => {
+  const held = (fake: ReturnType<typeof fakeTodoHass>) => [
+    fake.listeners.ready.size,
+    fake.listeners.disconnected.size,
+  ];
+
+  it('are let go once nothing uses the connection, after the linger, and taken again', async () => {
+    const { fake, card } = setup();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    expect(held(fake)).toEqual([1, 1]);
+    const ops = card.ops!;
+    card.release();
+    await vi.advanceTimersByTimeAsync(LINGER - 1);
+    expect(held(fake)).toEqual([1, 1]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(held(fake)).toEqual([0, 0]);
+    // Nor does it keep the last `hass`: a write through it finds no Home Assistant at all.
+    const write = ops.start({
+      listId: CHORES,
+      uid: 'a',
+      service: 'update_item',
+      bits: 0,
+      confirms: () => true,
+    });
+    expect(write).toMatchObject({ outcome: 'blocked', reason: 'unavailable' });
+
+    card.update(fake.hass, [CHORES]);
+    await settle();
+    expect(held(fake)).toEqual([1, 1]);
+    // And they still work: a list silent since the connection came back is subscribed afresh.
+    fake.emit('disconnected');
+    fake.emit('ready');
+    await vi.advanceTimersByTimeAsync(RECONNECT_TIMEOUT);
+    expect(fake.of(CHORES)).toHaveLength(3);
+  });
+
+  it('are let go of a connection a card left for another, and at once where it held no list', async () => {
+    const { fake, card } = setup();
+    await settle();
+    const other = fakeTodoHass({ lists: { [CHORES]: '1' } });
+    card.update(other.hass, [CHORES]);
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect([held(fake), held(other)]).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+    const empty = createTodoStore(Logger).consume(() => {});
+    const third = fakeTodoHass();
+    empty.update(third.hass, []);
+    expect(held(third)).toEqual([1, 1]);
+    empty.release();
+    expect(held(third)).toEqual([0, 0]);
+    // And a card with no list that moves to another connection lets the first one go at once.
+    const moving = createTodoStore(Logger).consume(() => {});
+    const fourth = fakeTodoHass();
+    moving.update(fourth.hass, []);
+    moving.update(fakeTodoHass().hass, []);
+    expect(held(fourth)).toEqual([0, 0]);
+  });
+});
+
 describe('readFresh', () => {
   it('reads a list once, apart from the subscription', async () => {
     const { fake, card } = setup();
@@ -420,5 +482,38 @@ describe('readFresh', () => {
       ['a', { kind: 'date', y: 2026, m: 11, d: 26 }],
     ]);
     expect(card.list(CHORES)?.status).toBe('loading');
+  });
+
+  it('rejects an answer from a connection the card no longer holds the list on', async () => {
+    const answer = { items: [{ uid: 'a', summary: 'Old' }] };
+    // A replaced connection.
+    const replaced = setup();
+    await settle();
+    const first = replaced.card.readFresh(CHORES);
+    replaced.card.update(fakeTodoHass({ lists: { [CHORES]: '1' } }).hass, [CHORES]);
+    replaced.fake.reads[0].resolve(answer);
+    await expect(first).rejects.toThrow(/stale/);
+    // The connection came back while the read was out.
+    const back = setup();
+    await settle();
+    const second = back.card.readFresh(CHORES);
+    back.fake.emit('disconnected');
+    back.fake.emit('ready');
+    back.fake.reads[0].resolve(answer);
+    await expect(second).rejects.toThrow(/stale/);
+    // The card let go of the list.
+    const left = setup();
+    await settle();
+    const third = left.card.readFresh(CHORES);
+    left.card.update(left.fake.hass, []);
+    left.fake.reads[0].resolve(answer);
+    await expect(third).rejects.toThrow(/stale/);
+    // Released.
+    const gone = setup();
+    await settle();
+    const fourth = gone.card.readFresh(CHORES);
+    gone.card.release();
+    gone.fake.reads[0].resolve(answer);
+    await expect(fourth).rejects.toThrow(/stale/);
   });
 });

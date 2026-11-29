@@ -122,6 +122,8 @@ interface Subscription {
   quiet: boolean;
   /** Whether its unsubscribe was sent. */
   dropped: boolean;
+  /** Whether it pushed since it was subscribed or sent again: its first push is a baseline. */
+  pushed: boolean;
   unsubscribe: Promise<(() => void) | null>;
 }
 
@@ -149,6 +151,8 @@ interface Registry {
   hass: Hass | undefined;
   readonly lists: Map<string, Entry>;
   readonly ops: TodoOps;
+  /** Its `ready` and `disconnected` listeners while it is in use, else null (`retire`). */
+  listeners: { ready: () => void; disconnected: () => void } | null;
 }
 
 interface Consumer {
@@ -315,20 +319,30 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
 
   /**
    * The registry of a connection, made on first use, with its `ready` and `disconnected`
-   * listeners.
+   * listeners, which it takes again where they were let go (`retire`).
    *
    * @param connection - The connection
    * @returns Its registry
    */
   function registryOf(connection: Connection): Registry {
     const known = registries.get(connection);
-    if (known) return known;
+    if (known) {
+      listen(known);
+      return known;
+    }
     const host: OpsHost = {
       hass: () => registry.hass,
       online: () => connection.connected !== false,
       list: (listId) => {
         const entry = registry.lists.get(listId);
-        return entry && { items: entry.items, seq: entry.seq, lease: entry.sub?.lease ?? 0 };
+        return (
+          entry && {
+            items: entry.items,
+            seq: entry.seq,
+            lease: entry.sub?.lease ?? 0,
+            fresh: entry.fresh,
+          }
+        );
       },
     };
     const registry: Registry = {
@@ -337,30 +351,64 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       hass: undefined,
       lists: new Map(),
       ops: new TodoOps(host),
+      listeners: null,
     };
     registries.set(connection, registry);
-    connection.addEventListener?.('disconnected', () => registry.ops.disconnected());
-    connection.addEventListener?.('ready', () => {
-      // A `ready` follows a disconnect: what was queued or in flight before it proves nothing.
-      registry.generation = generations += 1;
-      registry.ops.invalidate();
-      for (const entry of registry.lists.values()) {
-        if (entry.failure) {
-          open(registry, entry);
-          continue;
-        }
-        if (!entry.sub) continue;
-        entry.sub.quiet = true;
-        // The library sends every subscription again before `ready`; one silent 30 s later is
-        // subscribed afresh, as `live-calendars.ts` does for calendars. A push clears the timer.
-        clearTimeout(entry.watchdog);
-        entry.watchdog = setTimeout(() => {
-          Logger.warn(`No to-do update for ${entry.listId} since reconnecting`);
-          open(registry, entry);
-        }, RECONNECT_TIMEOUT);
-      }
-    });
+    listen(registry);
     return registry;
+  }
+
+  /**
+   * Adds a registry's `ready` and `disconnected` listeners, unless it holds them.
+   *
+   * @param registry - The registry
+   */
+  function listen(registry: Registry): void {
+    if (registry.listeners) return;
+    const listeners = {
+      disconnected: () => registry.ops.disconnected(),
+      ready: () => {
+        // A `ready` follows a disconnect: what was queued or in flight before it proves nothing.
+        registry.generation = generations += 1;
+        registry.ops.invalidate();
+        for (const entry of registry.lists.values()) {
+          if (entry.failure) {
+            open(registry, entry);
+            continue;
+          }
+          if (!entry.sub) continue;
+          entry.sub.quiet = true;
+          // Sent again before `ready`, its next push answers that: a baseline (`receive`).
+          entry.sub.pushed = false;
+          // The library sends every subscription again before `ready`; one silent 30 s later is
+          // subscribed afresh, as `live-calendars.ts` does for calendars. A push clears the timer.
+          clearTimeout(entry.watchdog);
+          entry.watchdog = setTimeout(() => {
+            Logger.warn(`No to-do update for ${entry.listId} since reconnecting`);
+            open(registry, entry);
+          }, RECONNECT_TIMEOUT);
+        }
+      },
+    };
+    registry.listeners = listeners;
+    registry.connection.addEventListener?.('disconnected', listeners.disconnected);
+    registry.connection.addEventListener?.('ready', listeners.ready);
+  }
+
+  /**
+   * Lets a registry no card uses and no list lingers in go of its listeners and its last `hass`,
+   * so the connection holds nothing of it; `registryOf` takes them again.
+   *
+   * @param registry - The registry
+   */
+  function retire(registry: Registry): void {
+    const listeners = registry.listeners;
+    if (!listeners || registry.lists.size) return;
+    if ([...consumers].some((consumer) => consumer.registry === registry)) return;
+    registry.listeners = null;
+    registry.hass = undefined;
+    registry.connection.removeEventListener?.('disconnected', listeners.disconnected);
+    registry.connection.removeEventListener?.('ready', listeners.ready);
   }
 
   /**
@@ -413,6 +461,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       closed: false,
       quiet: false,
       dropped: false,
+      pushed: false,
       unsubscribe: Promise.resolve(null),
     };
     entry.sub = sub;
@@ -436,8 +485,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       read(registry, entry.listId).then(
         (payload) => {
           // Never over a snapshot received after it was asked for.
+          // Asked before any push: a baseline, as the subscription's first push is.
           if (entry.sub === sub && entry.seq === asked && registry.generation === generation) {
-            accept(registry, entry, payload);
+            accept(registry, entry, payload, true);
           }
         },
         () => {},
@@ -468,14 +518,16 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   }
 
   /**
-   * Takes a snapshot pushed or read, unless it is malformed, and shows it to the coordinator.
+   * Takes a snapshot pushed or read, unless it is malformed, and shows it to the coordinator. A
+   * baseline, answering a request sent before any write it might show, confirms none of them.
    *
    * @param registry - Its registry
    * @param entry - The list
    * @param payload - `{ items }`
+   * @param baseline - Whether it is a baseline
    * @returns Whether it was taken
    */
-  function accept(registry: Registry, entry: Entry, payload: unknown): boolean {
+  function accept(registry: Registry, entry: Entry, payload: unknown, baseline: boolean): boolean {
     const items = normalizeItems(entry.listId, payload, entry.seq + 1);
     if (!items) {
       Logger.warn(`Ignored a malformed snapshot of ${entry.listId}`, payload);
@@ -486,7 +538,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.items = items;
     entry.fresh = true;
     entry.pushedAt = Date.now();
-    registry.ops.snapshot(entry.listId, items, entry.seq, entry.sub?.lease ?? 0);
+    if (!baseline) registry.ops.snapshot(entry.listId, items, entry.seq, entry.sub?.lease ?? 0);
     notify(entry, change);
     armBoundary();
     return true;
@@ -510,7 +562,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     clearTimeout(entry.watchdog);
     clearTimeout(entry.reload);
     entry.watchdog = entry.reload = undefined;
-    accept(registry, entry, message);
+    const baseline = !sub.pushed;
+    sub.pushed = true;
+    accept(registry, entry, message, baseline);
   }
 
   /**
@@ -627,6 +681,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       close(registry, entry);
       registry.ops.endList(listId);
       registry.lists.delete(listId);
+      retire(registry);
     }, LINGER);
   }
 
@@ -658,6 +713,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             // A replaced connection: what its writes would still prove, nothing will see.
             if (previous && ![...consumers].some((other) => other.registry === previous)) {
               previous.ops.invalidate();
+              retire(previous);
             }
           }
           if (!consumers.has(consumer)) {
@@ -714,11 +770,18 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         async readFresh(listId) {
           const registry = consumer.registry;
           if (!registry) throw new Error('No connection');
-          const items = normalizeItems(
-            listId,
-            await read(registry, listId),
-            registry.lists.get(listId)?.seq ?? 0,
-          );
+          const generation = registry.generation;
+          const payload = await read(registry, listId);
+          // An answer from a connection the card left, one that came back meanwhile, or a list
+          // the card no longer holds, describes nothing it shows.
+          if (
+            consumer.registry !== registry ||
+            registry.generation !== generation ||
+            !consumer.lists.has(listId)
+          ) {
+            throw new Error(`A stale read of ${listId}`);
+          }
+          const items = normalizeItems(listId, payload, registry.lists.get(listId)?.seq ?? 0);
           if (!items) throw new Error(`A malformed list of ${listId}`);
           return items;
         },
@@ -726,11 +789,13 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           return consumer.registry?.ops;
         },
         release() {
+          const registry = consumer.registry;
           releaseAll(consumer);
           consumer.registry = null;
           if (consumers.delete(consumer) && !consumers.size) {
             document.removeEventListener('visibilitychange', onVisible);
           }
+          if (registry) retire(registry);
           armBoundary();
         },
       };

@@ -613,6 +613,39 @@ describe('◧ and the sidebar', () => {
     expect($(starts, '.todo-view')).not.toBeNull();
   });
 
+  it('creates no surface for a render queued before the card was removed, and again once back', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ ...LIST_CARD, view: 'list' });
+    const created: string[] = [];
+    const disposed: string[] = [];
+    Object.assign(card, {
+      _todos: {
+        attachStyles() {},
+        detachStyles() {},
+        strings: () => ({}),
+        createSurface: (_host: unknown, form: string) => {
+          created.push(form);
+          return {
+            render: () => html`<p class="surface">${form}</p>`,
+            dispose: () => disposed.push(form),
+          };
+        },
+      },
+    });
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    expect([created, disposed]).toEqual([['view'], []]);
+    card.requestUpdate();
+    card.remove();
+    await card.updateComplete;
+    await settle([card]);
+    expect([created, disposed]).toEqual([['view'], ['view']]);
+    document.body.appendChild(card);
+    await settle([card]);
+    expect([created, disposed]).toEqual([['view', 'view'], ['view']]);
+    expect($(card, '.todo-view .surface')?.textContent).toBe('view');
+  });
+
   it('starts as the policy says without a toolbar, and stores nothing', async () => {
     TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ todo_lists: [CHORES], view: 'list' }, 1200);
@@ -1249,6 +1282,34 @@ describe('the renderers’ and the popover’s seams', () => {
     );
     popover.remove();
     expect(session.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('end a session once when detached and then reused for another', async () => {
+    const session = () => ({
+      render: vi.fn(() => html`<p>Water the plants</p>`),
+      dispose: vi.fn(),
+    });
+    const [first, second] = [session(), session()];
+    const popover = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+      showDialog(params: unknown): void;
+    };
+    popover.showDialog({ mode: 'event', calendarId: ANNA, todo: first });
+    document.body.appendChild(popover);
+    await settle([popover as never]);
+    popover.remove();
+    expect(first.dispose).toHaveBeenCalledTimes(1);
+    const drawn = first.render.mock.calls.length;
+    // Attached again before anything new is shown: a disposed session is never drawn.
+    document.body.appendChild(popover);
+    (popover as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([popover as never]);
+    expect(first.render).toHaveBeenCalledTimes(drawn);
+    popover.showDialog({ mode: 'event', calendarId: ANNA, todo: second });
+    await settle([popover as never]);
+    expect(first.dispose).toHaveBeenCalledTimes(1);
+    expect(second.render).toHaveBeenCalled();
+    popover.remove();
+    expect([first.dispose.mock.calls.length, second.dispose.mock.calls.length]).toEqual([1, 1]);
   });
 
   it('end a to-do’s session once on close, and the one a new session replaces', async () => {

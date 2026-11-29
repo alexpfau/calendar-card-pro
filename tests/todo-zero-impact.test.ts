@@ -10,6 +10,11 @@
  * activity, from what was read from `hass` to every storage call and its bytes. A variant whose
  * record equals another's is written once and named beside it.
  *
+ * Every card case runs twice against the same records: with no to-do surface on, as a release
+ * before they all are ships, and with every one on. In the second pass a case that mounts a card
+ * with lists first really loads `todos.js`, through the real loader, before its own configuration
+ * drops them.
+ *
  * A record that differs is a stop, not something to update: the change has altered a card that
  * has no lists. Never run `vitest -u` on this file, and never delete a record to make it pass.
  * When the editor gains its Add To-do List button, the one approved difference, the comparison
@@ -19,15 +24,29 @@
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 
+import { readFileSync } from 'node:fs';
+
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Recorder, deliverWidth, serializeDocument, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import * as EventUtils from '../src/utils/events';
+import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
+
+// The card's import of todos.js goes through the real loader to the real module; only the fetch
+// is replaced, by the module the build would have written.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -38,6 +57,17 @@ vi.mock('../src/utils/logger', () => ({
   initializeLogger: vi.fn(),
   printVersionInfo: vi.fn(),
 }));
+
+type TodoSurface = typeof TodoConfig.TODO_SURFACES extends Set<infer S> ? S : never;
+
+/** Every to-do surface, each named, so a new one fails to compile until it is listed. */
+const EVERY_SURFACE = Object.keys({
+  view: true,
+  sidebar: true,
+  calendar: true,
+  filter: true,
+  move: true,
+} satisfies Record<TodoSurface, true>) as TodoSurface[];
 
 const NOW = new Date('2026-06-17T10:00:00Z');
 const ANNA = 'calendar.anna';
@@ -507,7 +537,9 @@ interface CaseRecord {
 async function record(
   entry: Case,
   variant: (config: Record<string, unknown>) => Record<string, unknown>,
+  surfaces = false,
 ): Promise<CaseRecord> {
+  if (surfaces) for (const surface of EVERY_SURFACE) TodoConfig.TODO_SURFACES.add(surface);
   const recorder = new Recorder();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
@@ -570,6 +602,7 @@ async function record(
     document.body.replaceChildren();
     recorder.uninstall();
     vi.useRealTimers();
+    TodoConfig.TODO_SURFACES.clear();
   }
 }
 
@@ -577,7 +610,7 @@ async function record(
  * Every variant's record for a case. Each distinct document and each distinct activity is
  * written once, and every variant names the two it produced.
  */
-async function recordAll(entry: Case): Promise<string> {
+async function recordAll(entry: Case, surfaces = false): Promise<string> {
   const doms: string[] = [];
   const activities: string[] = [];
   const index: string[] = [];
@@ -588,7 +621,7 @@ async function recordAll(entry: Case): Promise<string> {
     return list.length;
   };
   for (const [name, variant] of VARIANTS) {
-    const { dom, activity } = await record(entry, variant);
+    const { dom, activity } = await record(entry, variant, surfaces);
     // The case itself must reach what it acts on; only another layout may miss it.
     if (name === 'no key') expect(dom).not.toMatch(/^#act (nothing matched|no event)/m);
     index.push(`${name}: dom ${intern(doms, dom)}, activity ${intern(activities, activity)}`);
@@ -624,6 +657,177 @@ describe('a card without a to-do list', () => {
       await expect(await recordAll(entry)).toMatchFileSnapshot(
         `./__snapshots__/todo-zero-impact/${entry.name}.txt`,
       );
+    });
+  }
+});
+
+/**
+ * The one case allowed to differ with every surface on: `reconfigured-from-a-list`, a card whose
+ * lists really loaded before its configuration dropped them. A card with lists draws them in a
+ * template of its own, so dropping the last list rebuilds the card's DOM once. That is approved,
+ * and reversible should a later landing draw lists inside the plain template; every card that
+ * never had lists stays byte for byte as recorded.
+ *
+ * Its record is compared, unchanged, after a rule that allows the rebuild and nothing more:
+ *
+ * 1. Each style attribute is read as its declarations, sorted. A fresh element writes its styles
+ *    in Lit's order and spacing; one updated in place is written back by the CSSOM.
+ * 2. Each resize observer is named by the functions that make and stop it rather than by number,
+ *    and one stop, make and observe of the head-pin observer and of the month probes' observer
+ *    is dropped: the rebuild stops the observers watching the old elements and makes new ones
+ *    for the new elements.
+ * 3. Three declarations may differ, each exactly once, because happy-dom's CSSOM gets the
+ *    in-place path the record took wrong where a browser does not (measured in this suite):
+ *    - Lit clears a property it never wrote with `style.opacity = null`, which happy-dom writes
+ *      as `opacity: null`;
+ *    - happy-dom keeps `height: 760px` when Lit clears it with `style.height = null`;
+ *    - happy-dom drops a `color-mix()` background once it writes a style back in place.
+ *
+ * Anything else, an element, a text node, a declaration or an observer, fails it.
+ */
+const REBUILT_ONCE = 'reconfigured-from-a-list';
+
+/** A resize observer's role, by the functions that make and stop it. */
+const OBSERVER_ROLES: Readonly<Record<string, string>> = {
+  _syncHeadPin: 'head pin',
+  _stopHeadPinObserver: 'head pin',
+  _watchMonthProbes: 'month probes',
+  _stopMonthProbes: 'month probes',
+};
+
+/** The observers the rebuild makes again, once each. */
+const REMADE = ['head pin', 'month probes'];
+
+/** The declarations happy-dom's in-place path records otherwise: property, recorded, rebuilt. */
+const HAPPY_DOM_IN_PLACE: ReadonlyArray<readonly [string, string | undefined, string | undefined]> =
+  [
+    ['opacity', 'null', undefined],
+    ['height', '760px', undefined],
+    [
+      'background-color',
+      undefined,
+      'color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent)',
+    ],
+  ];
+
+const OBSERVER_LINE =
+  /ResizeObserver #\d+ (?:created|observe|disconnect).* by CalendarCardPro\.(\w+) @/;
+const STYLE = / style="([^"]*)"/g;
+
+/**
+ * A record's lines with each observer of a known role named by it.
+ *
+ * @param text - A record
+ * @returns Its lines
+ */
+const namedObservers = (text: string) =>
+  text.split('\n').map((line) => {
+    const role = OBSERVER_ROLES[OBSERVER_LINE.exec(line)?.[1] ?? ''];
+    return role ? line.replace(/#\d+/, `[${role}]`) : line;
+  });
+
+/**
+ * A style attribute's declarations.
+ *
+ * @param css - Its text
+ * @returns Each property's value
+ */
+function declarations(css: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const declaration of css.split(';')) {
+    const at = declaration.indexOf(':');
+    if (at > 0) found.set(declaration.slice(0, at).trim(), declaration.slice(at + 1).trim());
+  }
+  return found;
+}
+
+/**
+ * How a rebuilt record differs from its record beyond the rebuild, as the rule above reads it.
+ *
+ * @param rebuilt - The record taken with every surface on
+ * @param recorded - The record as written
+ * @returns Where it differs beyond the rule, or null where it does not
+ */
+function beyondRebuild(rebuilt: string, recorded: string): string | null {
+  const ours = namedObservers(rebuilt);
+  const kept: string[] = [];
+  const remade: string[] = [];
+  for (let at = 0; at < ours.length; at += 1) {
+    const role = /ResizeObserver \[([^\]]+)\] disconnect/.exec(ours[at])?.[1];
+    if (role && ours[at + 1]?.includes(`ResizeObserver [${role}] created`)) {
+      remade.push(role);
+      at += 1;
+      while (ours[at + 1]?.includes(`ResizeObserver [${role}] observe`)) at += 1;
+      continue;
+    }
+    kept.push(ours[at]);
+  }
+  if ([...remade].sort().join() !== REMADE.join()) return `observers made again: ${remade}`;
+  const theirs = namedObservers(recorded);
+  if (kept.length !== theirs.length) return `${kept.length} lines, not ${theirs.length}`;
+  const used = HAPPY_DOM_IN_PLACE.map(() => 0);
+  for (const [line, mine] of kept.entries()) {
+    const written = theirs[line];
+    if (mine === written) continue;
+    if (mine.replace(STYLE, '') !== written.replace(STYLE, '')) return `line ${line + 1}`;
+    const styles = [...mine.matchAll(STYLE)].map((match) => declarations(match[1]));
+    const writtenStyles = [...written.matchAll(STYLE)].map((match) => declarations(match[1]));
+    for (const [index, style] of styles.entries()) {
+      const other = writtenStyles[index];
+      for (const property of new Set([...style.keys(), ...other.keys()])) {
+        if (style.get(property) === other.get(property)) continue;
+        const quirk = HAPPY_DOM_IN_PLACE.findIndex(
+          ([name, before, after]) =>
+            name === property && before === other.get(property) && after === style.get(property),
+        );
+        if (quirk === -1) return `line ${line + 1}: ${property}`;
+        used[quirk] += 1;
+      }
+    }
+  }
+  return used.every((count) => count === 1) ? null : `happy-dom differences used ${used}`;
+}
+
+describe('a card without a to-do list, with every to-do surface on', () => {
+  for (const entry of CASES) {
+    it(`records the same: ${entry.name}`, { timeout: 120_000 }, async () => {
+      const load = vi.mocked(Loader.loadTodos);
+      const before = load.mock.results.length;
+      const path = `./__snapshots__/todo-zero-impact/${entry.name}.txt`;
+      const text = await recordAll(entry, true);
+      if (entry.name === REBUILT_ONCE) {
+        const recorded = readFileSync(new URL(path, import.meta.url), 'utf8');
+        expect(text, 'the rebuild is gone: compare this case strictly').not.toBe(recorded);
+        expect(beyondRebuild(text, recorded)).toBeNull();
+        // The rule rejects anything else: an element, a text node, a declaration, an observer.
+        const lines = text.split('\n');
+        const card = lines.findIndex((line) => line.includes('<ha-card'));
+        const words = lines.findIndex((line, at) => at > card && /^\s+"[^"]+"$/.test(line));
+        const planted = [
+          [...lines.slice(0, card + 1), '<span class="planted"></span>', ...lines.slice(card + 1)],
+          lines.map((line, at) => (at === words ? line.replace(/"$/, ' planted"') : line)),
+          lines.map((line, at) =>
+            at === card ? line.replace('style="', 'style="color:red;') : line,
+          ),
+          lines.flatMap((line) =>
+            line.includes('ResizeObserver #0 disconnect')
+              ? ['"ResizeObserver #9 created by CalendarCardPro._syncHeadPin @ x",', line]
+              : [line],
+          ),
+        ];
+        for (const change of planted)
+          expect(beyondRebuild(change.join('\n'), recorded)).not.toBeNull();
+      } else {
+        await expect(text).toMatchFileSnapshot(path);
+      }
+      const loaded = load.mock.results.slice(before);
+      if (entry.afterListCard || entry.reconfiguredFrom) {
+        // The card with lists before it really had the runtime, so its leaving is what is proved.
+        expect(loaded.length).toBeGreaterThan(0);
+        for (const result of loaded) await expect(result.value).resolves.toHaveProperty('store');
+      } else {
+        expect(loaded).toEqual([]);
+      }
     });
   }
 });
