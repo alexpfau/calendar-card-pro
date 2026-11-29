@@ -132,7 +132,11 @@ function renderRefreshOutcome(outcome: 'done' | 'failed'): TemplateResult {
  */
 export interface TodoStructure {
   sidebar?: TemplateResult;
-  view?: TemplateResult;
+  /**
+   * The To-dos view, handed the toolbar's heading row to draw over its pane, as the dock draws it
+   * over the calendar (spec §7.2); undefined where the toolbar draws no heading row.
+   */
+  view?: (heading?: TemplateResult) => TemplateResult;
   titleRow?: (title: TemplateResult) => TemplateResult;
   /** What the to-do surfaces last said, read out by the card's status region. */
   status?: string;
@@ -318,9 +322,13 @@ export function renderMainCardStructure(
   if (todo) {
     // A card with to-do lists draws through a template of its own, so a card without keeps this
     // one, node for node (spec §6.1). Docked, the toolbar's heading row moves into the calendar
-    // column beside the sidebar; the To-dos view takes the calendar's place while it shows.
-    const rows = todo.sidebar ? Toolbar.toolbarRows(toolbar, titleBlock) : undefined;
-    const header = rows?.[0] ?? toolbarBlock ?? todo.titleRow?.(titleBlock) ?? titleBlock;
+    // column beside the sidebar; the To-dos view takes the calendar's place while it shows, and
+    // the heading row moves into its pane, beside the rail, alike. The action row keeps its one
+    // place in the header in every body, so a press on a control there keeps its element and
+    // focus across a switch.
+    const rows = Toolbar.toolbarRows(toolbar, titleBlock);
+    const header = rows?.[0] ?? todo.titleRow?.(titleBlock) ?? titleBlock;
+    const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
     const calendar = html`<div class=${contentClass}>${content}</div>`;
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3).
     return html`<ha-card
@@ -344,10 +352,10 @@ export function renderMainCardStructure(
       @dragstart=${handlers.nativeDrag ?? nothing}
     >
       ${lead}${toolbar.refresh ? nothing : renderCorner(refreshPhase, isLoading)}
-      <div class=${headerClass}>${header}</div>
+      <div class=${headerClass}>${header}${heading}</div>
       ${
         todo.view
-          ? html`<div class="todo-view">${todo.view}</div>`
+          ? html`<div class="todo-view">${todo.view(rows?.[1])}</div>`
           : todo.sidebar
             ? html`<div class="todo-dock">
                 ${todo.sidebar}

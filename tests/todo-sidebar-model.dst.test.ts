@@ -149,6 +149,19 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
         written(far, { year: '2-digit', month: 'numeric', day: 'numeric' }),
       );
     });
+
+    it.each(moments)('dates a checked row due on an earlier day, never Today, at %s', (_, now) => {
+      const clock: Clock = { language: 'en', hour24: true, now };
+      // A row checked off is not overdue, and is held in its slot until the sidebar releases it.
+      const word = (days: number) => {
+        const due = parseDue(plusDays(date, days));
+        return shortDue(due, dueState(due, false, now), clock, 'Overdue', false);
+      };
+      expect(word(-1)).toBe(written(plusDays(date, -1), { month: 'short', day: 'numeric' }));
+      expect(word(-5)).toBe(written(plusDays(date, -5), { month: 'short', day: 'numeric' }));
+      expect(word(0)).toBe('Today');
+      expect(word(3)).toBe(written(plusDays(date, 3), { weekday: 'short' }));
+    });
   });
 
   it('offers Today while a list loads, keeps dates or holds a dated to-do, and not otherwise', () => {

@@ -243,7 +243,8 @@ export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: st
 /**
  * A due as a sidebar row says it in Lists mode (spec §6.4): "Overdue", "Today" or the time today,
  * "Tomorrow", a short weekday within the week, a month and day this year, and the year as well
- * beyond it, numeric in a narrow sidebar. Empty when undated.
+ * beyond it, numeric in a narrow sidebar; an earlier day that is not overdue, a checked row's, by
+ * its date. Empty when undated.
  *
  * @param due - The due
  * @param state - What it means now
@@ -264,10 +265,13 @@ export function shortDue(
   if (state.overdue) return overdueWord;
   const { language, now } = clock;
   const days = daysFrom(day, now);
-  if (days <= 0)
+  if (days === 0)
     return due.kind === 'datetime' ? timeText(due.at, clock) : relativeDay(language, 0);
   if (days === 1) return relativeDay(language, 1);
-  if (days < 7) return upperFirst(format(language, { weekday: 'short' }).format(day), language);
+  // An earlier day that is not overdue is a checked row's, held in its slot: its date.
+  if (days > 1 && days < 7) {
+    return upperFirst(format(language, { weekday: 'short' }).format(day), language);
+  }
   if (day.getFullYear() === new Date(now).getFullYear()) {
     return format(language, { month: 'short', day: 'numeric' }).format(day);
   }

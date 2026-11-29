@@ -1,7 +1,7 @@
 /**
  * Every member of the to-do choice store and what it may hold, for `todos.js`, which reads the
- * ones the card does not: the sidebar's mode, the To-dos view's destination and rail, and the add
- * form's mode (spec §8.8). The card reads its own three with a table of its own
+ * ones the card does not: the sidebar's mode, the To-dos view's destination, and the add form's
+ * mode (spec §8.8). The card reads its own three with a table of its own
  * (`utils/todo-choice.ts`), so these validators stay out of the eager file.
  */
 
@@ -13,6 +13,5 @@ export const TODO_CHOICE_MEMBERS: Required<ChoiceMembers> = {
   sidebarMode: (value) => value === 'lists' || value === 'today',
   hiddenLists: (value) => Array.isArray(value) && value.every((id) => typeof id === 'string'),
   destination: (value) => typeof value === 'string',
-  railOpen: (value) => typeof value === 'boolean',
   add: (value) => value === 'event' || value === 'todo',
 };

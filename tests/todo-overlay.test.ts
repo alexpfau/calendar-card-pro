@@ -324,7 +324,7 @@ describe('the full-size card of a card with lists', () => {
       all(root, '.todo-add-switch button').find((each) => text(each) === words)!;
     mode(form.shadowRoot!, 'To-do').click();
     await settle([form, card]);
-    const title = form.shadowRoot!.querySelector<HTMLInputElement>('input.cell.title')!;
+    const title = form.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Bins out';
     title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     await settle([form, card]);

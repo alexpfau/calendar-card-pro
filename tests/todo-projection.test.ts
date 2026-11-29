@@ -12,6 +12,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOutMonthList } from './helpers/month-geometry';
+import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
 import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, serializeNodes, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -946,6 +947,344 @@ describe('a wide month', () => {
   });
 });
 
+describe('a press on a wide month line', () => {
+  /** A wide month, Saturday's one to-do's line laid out, its writes and dialogs watched. */
+  const setUp = async (features = 127) => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'month' }, 1200);
+    if (features !== 127) {
+      const hass = card.hass as unknown as { states: Record<string, { attributes: object }> };
+      const chores = hass.states[CHORES];
+      card.hass = {
+        ...card.hass,
+        states: {
+          ...hass.states,
+          [CHORES]: {
+            ...chores,
+            attributes: { ...chores.attributes, supported_features: features },
+          },
+        },
+      } as unknown as Types.Hass;
+      await play(card);
+    }
+    const calls = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+    const shown: string[] = [];
+    card.addEventListener('show-dialog', (ev) =>
+      shown.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag),
+    );
+    const line = () => layOutLine($(card, '#month-todo-2026-06-20-1')!);
+    const sent = () =>
+      calls.mock.calls
+        .map(([message]) => message as { service?: string })
+        .filter((message) => message.service === 'update_item');
+    return { card, line, sent, shown };
+  };
+
+  it('checks it off from a mouse on its ring, sent once the cancel window ends', async () => {
+    const { card, line, sent, shown } = await setUp();
+    expect(line().classList.contains('todo-checkable')).toBe(true);
+    pressLine(line(), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(shown).toEqual([]);
+    expect(line().classList.contains('todo-completed')).toBe(true);
+    expect(line().querySelector('.todo-line-ring')!.classList.contains('done')).toBe(true);
+    expect(sent()).toEqual([]);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toEqual([
+      {
+        type: 'call_service',
+        domain: 'todo',
+        service: 'update_item',
+        target: { entity_id: CHORES },
+        service_data: { item: 'sat', status: 'completed' },
+      },
+    ]);
+  });
+
+  it('takes it back with a second click on its ring within the window', async () => {
+    const { card, line, sent, shown } = await setUp();
+    pressLine(line(), 'mouse', ON_RING);
+    await play(card, 100);
+    pressLine(line(), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(line().classList.contains('todo-completed')).toBe(false);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toEqual([]);
+    expect(shown).toEqual([]);
+  });
+
+  it('is not held by the line keeping focus as the keyboard takes over, as no checkbox was pressed', async () => {
+    const { card, line, sent } = await setUp();
+    pressLine(line(), 'mouse', ON_RING);
+    // The click leaves the line focused, and the next key makes the keyboard the modality.
+    line().focus();
+    line().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }),
+    );
+    expect(modality.keyboard).toBe(true);
+    await play(card, 100);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('opens its details from any other press: the title, a touch, a pen, a slide off the ring, another button or a key', async () => {
+    const { card, line, sent, shown } = await setUp();
+    const presses: Array<() => void> = [
+      () => pressLine(line(), 'mouse', ON_TITLE),
+      () => pressLine(line(), 'touch', ON_RING),
+      () => pressLine(line(), 'pen', ON_RING),
+      // Down on the ring and up on the title, as a press that slid off it.
+      () => pressLine(line(), 'mouse', ON_RING, { up: ON_TITLE }),
+      // Down on the ring with another button than the main one.
+      () => pressLine(line(), 'mouse', ON_RING, { button: 1 }),
+      // A mouse that went down on the ring and left it, then the line's Enter: a click with no
+      // pointer behind it.
+      () => {
+        line().dispatchEvent(
+          new PointerEvent('pointerdown', {
+            pointerType: 'mouse',
+            clientX: ON_RING.x,
+            clientY: ON_RING.y,
+            bubbles: true,
+            composed: true,
+          }),
+        );
+        line().click();
+      },
+    ];
+    for (const [at, press] of presses.entries()) {
+      press();
+      await play(card, 100);
+      expect(shown, `press ${at}`).toHaveLength(at + 1);
+      expect(line().classList.contains('todo-completed'), `press ${at}`).toBe(false);
+      document.body.querySelector(EVENT_POPOVER_TAG)?.remove();
+    }
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toEqual([]);
+    expect(new Set(shown)).toEqual(new Set([EVENT_POPOVER_TAG]));
+  });
+
+  it('opens its details from a mouse on its ring where its list cannot check it', async () => {
+    // Create, delete and dates, without update.
+    const { card, line, sent, shown } = await setUp(1 | 2 | 16);
+    expect(line().classList.contains('todo-checkable')).toBe(false);
+    pressLine(line(), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(shown).toEqual([EVENT_POPOVER_TAG]);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toEqual([]);
+  });
+});
+
+describe('a wide month’s lines as a status changes', () => {
+  /** Today's lines, entry and a kept track's strut, each as `title@row`, from the top. */
+  const today = (card: Card) =>
+    // The only strut in these cards is today's, and a strut is drawn before the day's lines.
+    $$(card, '.todo-month-strut, .month-line.todo-line[data-todo-day="2026-06-17"]').map((line) =>
+      line.classList.contains('todo-month-strut')
+        ? `${line.getAttribute('aria-hidden') === 'true' ? 'strut' : 'shown strut'}@${line.style.gridRow}`
+        : `${text(line.querySelector('.month-line-title'))}@${line.style.gridRow}`,
+    );
+  const lineOf = (card: Card, title: string) =>
+    layOutLine(
+      $$(card, '.month-line.todo-line').find(
+        (line) => text(line.querySelector('.month-line-title')) === title,
+      )!,
+    );
+  /** A wide month with room on today for its entry and both its to-dos, its sidebar closed. */
+  const setUp = async (items: unknown[]) => {
+    lists = { [CHORES]: items, [SHOPPING]: [] };
+    const card = await mount({ view: 'month', todos: { sidebar: 'closed' } }, 1200);
+    (card as unknown as { _monthCapacity: number })._monthCapacity = 7;
+    card.requestUpdate();
+    await play(card);
+    return card;
+  };
+  const FEED = pushed('x', 'Feed the cat', { due: '2026-06-17T09:00:00Z' });
+  /** Pushes a snapshot and lets the card draw it, within a window still open. */
+  const pushNow = async (card: Card, items: unknown[]) => {
+    subscribers.get(CHORES)!({ items: structuredClone(items) });
+    await play(card, 100);
+  };
+  const WALK = pushed('y', 'Walk the dog', { due: '2026-06-17T15:00:00Z' });
+
+  it('keeps every line where it is as the last overdue one is checked off, and back', async () => {
+    const card = await setUp([FEED, WALK]);
+    const before = today(card);
+    expect(before).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    // The entry's track stays, held unseen, so the ring a second click finds is the same one.
+    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(today(card)).toEqual(before);
+  });
+
+  it('holds the entry’s track until Home Assistant confirms the check-off, then gives it up', async () => {
+    const card = await setUp([FEED, WALK]);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    // Another device dates a to-do on another day within the window: the track is still held.
+    await push(card, CHORES, [FEED, WALK, pushed('z', 'Oil the hinges', { due: '2026-06-24' })]);
+    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    await push(card, CHORES, [
+      { ...FEED, status: 'completed' },
+      WALK,
+      pushed('z', 'Oil the hinges', { due: '2026-06-24' }),
+    ]);
+    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+  });
+
+  it('holds it while another check-off’s to-do leaves its day within the window', async () => {
+    // Where completed to-dos leave the days, one sent leaves its day: no line on today moves.
+    lists = {
+      [CHORES]: [pushed('a', 'Oil the hinges', { due: '2026-06-16' }), FEED, WALK],
+      [SHOPPING]: [],
+    };
+    const card = await mount(
+      { view: 'month', todos: { sidebar: 'closed', show_completed: false } },
+      1200,
+    );
+    (card as unknown as { _monthCapacity: number })._monthCapacity = 7;
+    card.requestUpdate();
+    await play(card);
+    expect(today(card)).toEqual(['2 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+    pressLine(lineOf(card, 'Oil the hinges'), 'mouse', ON_RING);
+    await play(card, 1000);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    // The first window ends: its to-do leaves Tuesday, and today keeps every line.
+    vi.advanceTimersByTime(TODO_GRACE_MS - 1000);
+    await play(card, 100);
+    expect($$(card, '.month-line.todo-line').map((line) => text(line))).not.toContain(
+      'Oil the hinges',
+    );
+    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    // So the second click at the same spot takes Feed the cat back, and nothing of it is sent.
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(lineOf(card, 'Feed the cat').classList.contains('todo-completed')).toBe(false);
+  });
+
+  it('moves no line for a confirmation that comes within another press’s window', async () => {
+    const PLAY = pushed('p', 'Play the piano', { due: '2026-06-17T17:00:00Z' });
+    const card = await setUp([FEED, WALK, PLAY]);
+    expect(today(card)).toEqual([
+      '1 overdue@5',
+      'Feed the cat@6',
+      'Walk the dog@7',
+      'Play the piano@8',
+    ]);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 1000);
+    pressLine(lineOf(card, 'Walk the dog'), 'mouse', ON_RING);
+    await play(card, 100);
+    // Feed the cat's window ends and Home Assistant confirms it, within Walk the dog's.
+    vi.advanceTimersByTime(TODO_GRACE_MS - 1000);
+    await pushNow(card, [{ ...FEED, status: 'completed' }, WALK, PLAY]);
+    const held = ['strut@5', 'Feed the cat@6', 'Walk the dog@7', 'Play the piano@8'];
+    expect(today(card)).toEqual(held);
+    // So a click at the same spot takes Walk the dog back, and Play the piano is left alone.
+    pressLine(lineOf(card, 'Walk the dog'), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(lineOf(card, 'Walk the dog').classList.contains('todo-completed')).toBe(false);
+    expect(lineOf(card, 'Play the piano').classList.contains('todo-completed')).toBe(false);
+    // With no check-off left to take back, the place follows Home Assistant again.
+    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6', 'Play the piano@7']);
+  });
+
+  it('moves no line for a reopen confirmed within another press’s window', async () => {
+    const PLAY = pushed('p', 'Play the piano', { due: '2026-06-17T17:00:00Z' });
+    const card = await setUp([{ ...FEED, status: 'completed' }, WALK, PLAY]);
+    const before = ['Feed the cat@5', 'Walk the dog@6', 'Play the piano@7'];
+    expect(today(card)).toEqual(before);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 1000);
+    pressLine(lineOf(card, 'Walk the dog'), 'mouse', ON_RING);
+    await play(card, 100);
+    vi.advanceTimersByTime(TODO_GRACE_MS - 1000);
+    await pushNow(card, [FEED, WALK, PLAY]);
+    expect(today(card)).toEqual(before);
+    vi.advanceTimersByTime(1500);
+    await play(card, 100);
+    expect(today(card)).toEqual([
+      '1 overdue@5',
+      ...before.map((line) => line.replace(/@(\d)/, (_, row) => `@${Number(row) + 1}`)),
+    ]);
+  });
+
+  it('counts an entry a reopen brings in the date row, moving no line, until it is confirmed', async () => {
+    const card = await setUp([{ ...FEED, status: 'completed' }, WALK]);
+    const before = today(card);
+    expect(before).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(today(card)).toEqual(before);
+    expect(text($(card, '#month-todo-2026-06-17-mark'))).toBe('1');
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(today(card)).toEqual(before);
+    await push(card, CHORES, [FEED, WALK]);
+    expect(today(card)).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+  });
+
+  it('leaves nothing behind from a reopen taken back', async () => {
+    const card = await setUp([{ ...FEED, status: 'completed' }, WALK]);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
+    await play(card, 100);
+    expect($(card, '#month-todo-2026-06-17-mark')).toBeNull();
+    // Walk the dog falls due: its entry takes a track, as time's always does.
+    vi.advanceTimersByTime(5 * 60 * 60_000 + 60_000);
+    await play(card);
+    expect(today(card)).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+  });
+
+  it('keeps no track for an entry gone with a list off the days', async () => {
+    // Shopping counts toward the entry and draws nothing on the days.
+    const card = await setUp([WALK]);
+    await push(card, SHOPPING, [pushed('s1', 'Milk', { due: '2026-06-15' })]);
+    expect(today(card)).toEqual(['1 overdue@5', 'Walk the dog@6']);
+    await push(card, SHOPPING, []);
+    expect(today(card)).toEqual(['Walk the dog@5']);
+  });
+
+  it('gives an entry that time brings a track, as it always has', async () => {
+    const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17T10:30:00Z' }), WALK]);
+    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+    vi.advanceTimersByTime(45 * 60_000);
+    await play(card);
+    expect(today(card)).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+  });
+});
+
+describe('an empty today as its last overdue to-do is checked off', () => {
+  it('keeps List’s "No events" where Grid alone would hold the entry’s place', async () => {
+    // Monday the 22nd, no event or to-do on it; Chores' one to-do overdue since the 17th.
+    vi.setSystemTime(new Date('2026-06-22T10:00:00Z'));
+    lists = { [CHORES]: [pushed('c1', 'Call the dentist', { due: '2026-06-17' })], [SHOPPING]: [] };
+    const card = await mount({ view: 'list', days_to_show: 2, todos: { sidebar: 'open' } }, 1200);
+    const today = () => dayOf(card, '2026-06-22')!;
+    expect(text(today())).toContain('1 overdue');
+    expect(today().querySelector('.empty-day-title')).toBeNull();
+    $$<HTMLInputElement>(card, '.todo-sb input[type="checkbox"]')[0]!.click();
+    await play(card, 100);
+    expect(text(today())).not.toContain('overdue');
+    expect(today().querySelector('.empty-day-title')).not.toBeNull();
+  });
+});
+
 describe('every layout’s events', () => {
   it.each([
     ['list', 400, {}],
@@ -1520,6 +1859,43 @@ describe('what the to-do stylesheet keeps', () => {
       (element) => element.style.getPropertyValue('--calendar-card-title-max-lines') === '2',
     );
     expect(writer?.contains(title)).toBe(true);
+  });
+
+  it('shows a mouse over an open ring the dot it will draw, on a marker too, and no finger', () => {
+    const color = 'var(--calendar-card-todo-ring, var(--secondary-text-color))';
+    expect(
+      rules().filter((rule) => rule.selector.includes('.todo-line-ring:not(.done):hover')),
+    ).toEqual([
+      {
+        at: '@media (hover: hover) and (pointer: fine)',
+        selector: '.todo-checkable > .todo-line-ring:not(.done):hover',
+        declarations: [
+          `background: radial-gradient( circle, color-mix( in srgb, ${color} 50%, transparent ) 0 30%, transparent 32% )`,
+        ],
+      },
+    ]);
+    // A marker's target is drawn over it (::before): its ring is lifted over that, or a mouse over
+    // the ring is over the target, and the hover never reaches the ring.
+    expect(
+      rules().filter((rule) => rule.selector === '.todo-grid-marker > .todo-line-ring'),
+    ).toEqual([
+      {
+        at: '',
+        selector: '.todo-grid-marker > .todo-line-ring',
+        declarations: ['position: relative'],
+      },
+    ]);
+  });
+
+  it('holds the overdue entry’s kept place, in Month and in Grid’s mark, unseen and taking no press', () => {
+    // The strut carries the entry line's own classes, so its box is the entry's; only this hides it.
+    expect(rules().filter((rule) => rule.selector === '.todo-month-strut')).toEqual([
+      { at: '', selector: '.todo-month-strut', declarations: ['visibility: hidden'] },
+    ]);
+    // So is the overdue part of Grid's mark, held where it was.
+    expect(rules().filter((rule) => rule.selector === '.todo-grid-held')).toEqual([
+      { at: '', selector: '.todo-grid-held', declarations: ['visibility: hidden'] },
+    ]);
   });
 
   it('hides a compact entry’s words from sight only, so assistive technology still reads them', async () => {

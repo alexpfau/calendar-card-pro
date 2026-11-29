@@ -27,6 +27,7 @@ import {
 } from './grid-plan';
 import type { TodoKit } from './kit';
 import type { DayTodo } from './project';
+import { ringClicked, ringDown } from './ring';
 import type { Session } from './session';
 import { dayName } from './text';
 import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
@@ -40,6 +41,8 @@ const MARK_GAP = 4;
 /** What Grid's parts take of the calendar's words and presses (`calendar.ts`). */
 export interface GridHelpers {
   open(session: Session, todo: DayTodo, anchor: Element, inPanel: boolean): void;
+  /** A mouse click on a pill's or a marker's ring: its check-off (`ring.ts`). */
+  checkRing(session: Session, todo: DayTodo, anchor: Element): void;
   pressEntry(day: CalendarDay, ev: Event): void;
   overdueWords(session: Session, count: number): string;
   todoPanelName(session: Session): string;
@@ -187,10 +190,18 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }`;
   };
 
-  const classesOf = (base: string, todo: DayTodo) =>
+  const classesOf = (base: string, todo: DayTodo, one = true) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${
       todo.row.done ? ' todo-completed' : ''
-    }`;
+    }${one && todo.row.checkable ? ' todo-checkable' : ''}`;
+
+  /** A click on one to-do's pill or marker: its check-off from a mouse on the ring, else details. */
+  const pressOne = (session: Session, todo: DayTodo, ev: MouseEvent) => {
+    ev.stopPropagation();
+    const anchor = ev.currentTarget as Element;
+    if (ringClicked(ev)) h.checkRing(session, todo, anchor);
+    else h.open(session, todo, anchor, false);
+  };
 
   /** A date-only to-do's pill in the band, opening its details. */
   const pill = (day: CalendarDay, todo: DayTodo, column: number, row: number) => {
@@ -203,10 +214,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       data-todo-day=${day.key}
       data-todo-focus="grid"
       data-key=${todo.row.key}
-      @click=${(ev: MouseEvent) => {
-        ev.stopPropagation();
-        h.open(session, todo, ev.currentTarget as Element, false);
-      }}
+      @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+      @click=${(ev: MouseEvent) => pressOne(session, todo, ev)}
       .calendarCardDaySlot=${COVERED}
     >
       ${face(todo)}
@@ -251,27 +260,33 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       head.inline[column] ?? 0
     }px; ${head.below ? `margin-block-start: ${block}px` : `margin-block-end: ${block}px`}`;
     const overdueText = session.inDirection(String(day.overdue));
-    const overduePart = overdue
-      ? day.route
-        ? html`<button
-            type="button"
-            class="todo-grid-overdue todo-target"
-            aria-label=${session.inDirection(
-              `${h.overdueWords(session, day.overdue)}${h.separator(session)}${h.todoPanelName(session)}`,
-            )}
-            data-todo-focus="entry"
-            @click=${(ev: Event) => h.pressEntry(day, ev)}
-            .calendarCardDaySlot=${COVERED}
-          >
-            ${h.glyph()}<span>${overdueText}</span>
-          </button>`
-        : html`<span class="todo-grid-overdue"
-            >${h.glyph()}<span aria-hidden="true">${overdueText}</span
-            ><span class="todo-grid-words"
-              >${session.inDirection(h.overdueWords(session, day.overdue))}</span
-            ></span
+    // Its place held while its last overdue to-do's check-off is not yet confirmed: the mark keeps
+    // its width, so the marks never move to a line of their own, or back, within the window.
+    const overduePart = !overdue
+      ? nothing
+      : day.overdue === 0
+        ? html`<span class="todo-grid-overdue todo-grid-held" aria-hidden="true"
+            >${h.glyph()}<span>${session.inDirection(String(Math.max(day.settled, 1)))}</span></span
           >`
-      : nothing;
+        : day.route
+          ? html`<button
+              type="button"
+              class="todo-grid-overdue todo-target"
+              aria-label=${session.inDirection(
+                `${h.overdueWords(session, day.overdue)}${h.separator(session)}${h.todoPanelName(session)}`,
+              )}
+              data-todo-focus="entry"
+              @click=${(ev: Event) => h.pressEntry(day, ev)}
+              .calendarCardDaySlot=${COVERED}
+            >
+              ${h.glyph()}<span>${overdueText}</span>
+            </button>`
+          : html`<span class="todo-grid-overdue"
+              >${h.glyph()}<span aria-hidden="true">${overdueText}</span
+              ><span class="todo-grid-words"
+                >${session.inDirection(h.overdueWords(session, day.overdue))}</span
+              ></span
+            >`;
     const more = h.moreText(session, count);
     const countPart =
       count > 0
@@ -326,10 +341,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         data-todo-day=${day.key}
         data-todo-focus="grid"
         data-key=${first.todo.row.key}
-        @click=${(ev: MouseEvent) => {
-          ev.stopPropagation();
-          h.open(session, first.todo, ev.currentTarget as Element, false);
-        }}
+        @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+        @click=${(ev: MouseEvent) => pressOne(session, first.todo, ev)}
         .calendarCardDaySlot=${COVERED}
       >
         ${face(first.todo)}
@@ -339,7 +352,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const more = h.moreText(session, placed.ids.length - 1);
     return html`<button
       type="button"
-      class=${classesOf('todo-grid-marker todo-grid-group', first.todo)}
+      class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}
       style=${style}
       aria-label=${`${first.todo.row.item.summary} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
       data-todo-day=${day.key}
@@ -369,6 +382,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   /** Whether a day draws today's overdue entry: it holds one, and no open sidebar shows it. */
   const entryShown = (day: CalendarDay) => day.overdue > 0 && !day.sidebarOpen;
 
+  /**
+   * Whether a day's entry asks for a band row: it has its place (`CalendarDay.entryPlace`), and no
+   * open sidebar shows it. A reopen not yet confirmed asks for none, so the band never moves
+   * within its window (spec §4.4).
+   */
+  const entryWanted = (day: CalendarDay) => day.entryPlace && !day.sidebarOpen;
+
   const leaf = (input: TodoGridInput): TodoGridParts => {
     const days = input.days as ReadonlyArray<CalendarDay | undefined>;
     const first = days.find(Boolean);
@@ -384,7 +404,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         (day) =>
           day && {
             todos: day.todos.filter((todo) => todo.minute === null),
-            entry: entryShown(day) || (state.entries.has(day.key) && !day.sidebarOpen),
+            entry: entryWanted(day) || (state.entries.has(day.key) && !day.sidebarOpen),
           },
       ),
       input.banners,
@@ -412,7 +432,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const markers = placed && placed.sig === times.sig ? placed.plan : undefined;
       const hidden = markers ? markers.hidden.length : times.slotted.length;
       const count = plan.left + times.laneless + hidden;
-      const overdue = day.overdue > 0 && plan.entryRow === undefined;
+      // Its overdue part where the entry has its place and no band row, drawn or held unseen.
+      const overdue = day.entryPlace && plan.entryRow === undefined;
       if (count > 0 || overdue) marks.push(mark(day, column, count, overdue, state.head));
       if (times.slotted.length === 0) return;
       const byId = new Map(times.slotted.map((slot) => [slot.todo.row.key, slot] as const));
@@ -667,7 +688,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       state.timed = [];
       // What moves the band and the plane: the to-dos drawn and their minutes, and a sidebar that
       // takes the entry. An entry that leaves with its last overdue to-do is a status and keeps
-      // its row until something moves; one that comes where no row is kept moves the band. The
+      // its row until something moves; one that comes where no row is kept moves the band, once
+      // Home Assistant holds its overdue to-do (`entryWanted`). The
       // card hands only the days Grid draws, so a to-do leaving a day before them moves nothing.
       const shown = [...days];
       const key = shown
@@ -678,7 +700,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
               .join(',')}`,
         )
         .join(';');
-      const entries = shown.filter(entryShown).map((day) => day.key);
+      const entries = shown.filter(entryWanted).map((day) => day.key);
       if (key !== state.key) {
         state.key = key;
         state.entries = new Set(entries);

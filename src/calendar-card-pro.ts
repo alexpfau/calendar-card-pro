@@ -1819,6 +1819,8 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       },
       openDay: (date, anchor) => this._openDayPanel(date, anchor, false, true),
+      leftOpen: () => this._sidebarShown,
+      toggleLeft: () => this._toggleLeft(),
     };
   }
 
@@ -3193,17 +3195,20 @@ class CalendarCardPro extends LitElement {
    * A to-do surface's markup; empty until `todos.js` is here, its region held at its size.
    *
    * @param form - Which surface
+   * @param heading - The To-dos view's heading row, which the view draws over its pane; drawn here
+   * itself while there is no view to draw it
    * @returns Its markup
    */
-  private _todoSurface(form: 'sidebar' | 'view'): TemplateResult {
+  private _todoSurface(form: 'sidebar' | 'view', heading?: TemplateResult): TemplateResult {
     // Missing, stale or refused: said in the body, which a layout press still leaves (spec §7.11).
     if (this._todos === null) {
-      return html`<p class="todo-load-failed">
-        ${Localize.getTranslations(this.effectiveLanguage).loadFailed}
-        ${this._haString('panel.todo') ?? 'To-do lists'}
-      </p>`;
+      return html`${heading ?? nothing}
+        <p class="todo-load-failed">
+          ${Localize.getTranslations(this.effectiveLanguage).loadFailed}
+          ${this._haString('panel.todo') ?? 'To-do lists'}
+        </p>`;
     }
-    return this._todoSurfaceOf(form)?.render() ?? html``;
+    return this._todoSurfaceOf(form)?.render(heading) ?? html`${heading ?? nothing}`;
   }
 
   /**
@@ -3260,11 +3265,6 @@ class CalendarCardPro extends LitElement {
       else if (this._todoCold && !fills) classes.push('todo-cold');
       fills ||= this._todoHold !== null || this._todoCold;
     }
-    // The sidebar's width, by which the To-dos body's heading row stands in where the calendar's
-    // sits beside it.
-    if (showing && this._headingBesideDock) {
-      style['--todo-dock-inline'] = `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`;
-    }
     // A height the card has, the view fills and scrolls inside, rather than growing it: a Month
     // in a Sections slot fills through its own rule, which the view does not read (spec §7.9).
     if (showing && fills) style['--calendar-card-content-flex'] = '1 1 0';
@@ -3294,7 +3294,9 @@ class CalendarCardPro extends LitElement {
             ${this._todoSurface('sidebar')}
           </aside>`
         : undefined,
-      view: this._showsTodos ? this._todoSurface('view') : undefined,
+      // The toolbar's heading row, the title over the pane's heading, is drawn in the pane, as the
+      // dock draws it over the calendar, so it sits beside the rail and moves when the rail does.
+      view: this._showsTodos ? (heading) => this._todoSurface('view', heading) : undefined,
       titleRow: Config.resolveToolbar(this.config).show ? undefined : this._titleRow(),
       status: this._todoStatus,
     };
@@ -3359,13 +3361,20 @@ class CalendarCardPro extends LitElement {
       overdue: chrome?.overdue,
       controls: 'todo-sidebar',
       inert: this._isBeingEdited,
-      onActivate: () => {
-        this._sidebarShown = this._storedSidebar = !this._sidebarShown;
-        this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
-        this._reconcileDock();
-        this.requestUpdate();
-      },
+      onActivate: () => this._toggleLeft(),
     };
+  }
+
+  /**
+   * `◧`'s press, in either body: opens or closes the left column, the sidebar beside the calendar
+   * and the rail beside the To-dos view alike, and remembers it on this device (spec §6.3, §9.1).
+   */
+  private _toggleLeft(): void {
+    if (this._isBeingEdited) return;
+    this._sidebarShown = this._storedSidebar = !this._sidebarShown;
+    this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
+    this._reconcileDock();
+    this.requestUpdate();
   }
 
   /**
@@ -3429,7 +3438,6 @@ class CalendarCardPro extends LitElement {
       heading: undefined,
       navigation: undefined,
       titled: !!this.effectiveTitle?.trim(),
-      besideDock: this._headingBesideDock,
       railButton:
         rail?.fits && Config.resolveToolbar(this.config).todos
           ? {
@@ -3461,15 +3469,6 @@ class CalendarCardPro extends LitElement {
     );
   }
 
-  /**
-   * Whether the calendar body's heading row sits beside the docked sidebar, in the calendar
-   * column: the To-dos body's then keeps that place, whatever its rail does, so the title does not
-   * move on a switch.
-   */
-  private get _headingBesideDock(): boolean {
-    return this._todoSetup.kind === 'mixed' && this._docked && this._sidebarShown;
-  }
-
   /** Whether the sidebar is drawn: docked and open, beside the calendar body. */
   private get _drawsSidebar(): boolean {
     return this._docked && this._sidebarShown && !this._showsTodos;
@@ -3493,24 +3492,38 @@ class CalendarCardPro extends LitElement {
   private _syncDock(widthPx: number): boolean {
     const setup = this._todoSetup;
     const before = `${this._docked}${this._sidebarShown}`;
-    if (setup.kind !== 'mixed' || !TodoConfig.TODO_SURFACES.has('sidebar')) {
+    // The left column is the sidebar beside the calendar and the rail beside the To-dos view, one
+    // state for both, so a switch moves neither it nor the title over the pane (spec §6.3, §7.2).
+    const docks = setup.kind === 'mixed' && TodoConfig.TODO_SURFACES.has('sidebar');
+    const rails = setup.kind !== 'none' && TodoConfig.TODO_SURFACES.has('view');
+    if (!docks && !rails) {
       this._docked = this._sidebarShown = false;
       return before !== 'falsefalse';
     }
     // The configured layout while the card is being edited, which is what it draws then
-    // (`effectiveView`), whatever the switcher picked.
-    const view = this._isBeingEdited ? this.config.view : this.requestedView;
-    this._docked = TodoConfig.dockFits(
-      widthPx,
-      (calendarPx) => this._layoutKeeps(view, widthPx, calendarPx),
-      this._docked,
-    );
+    // (`effectiveView`), whatever the switcher picked. A card of lists alone has none, and its
+    // rail starts as any layout but Month's would.
+    const view =
+      setup.kind === 'todo-only'
+        ? 'list'
+        : this._isBeingEdited
+          ? this.config.view
+          : this.requestedView;
+    this._docked =
+      docks &&
+      TodoConfig.dockFits(
+        widthPx,
+        (calendarPx) => this._layoutKeeps(view, widthPx, calendarPx),
+        this._docked,
+      );
     const toolbar = Config.resolveToolbar(this.config);
     // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
     const choice =
       this.overlayFrame?.todos || (toolbar.show && toolbar.todos && !this._isBeingEdited);
+    // A card of lists alone has no sidebar, and `todos.sidebar` is not offered for it: its rail
+    // starts open, as Automatic opens one.
     this._sidebarShown = TodoConfig.sidebarOpens(
-      setup,
+      setup.kind === 'todo-only' ? { ...setup, sidebar: 'auto' } : setup,
       view,
       widthPx,
       choice ? this._storedSidebar : undefined,
@@ -10369,8 +10382,11 @@ class CalendarCardPro extends LitElement {
       },
       openerCardId: this._todoHost.cardId,
       surface: this._todosShown ? 'todos' : 'calendar',
-      // Its state where it docks a sidebar; where none fits, the overlay decides as a card does.
-      ...(this._docked && { sidebarOpen: this._sidebarShown }),
+      // Its left column's state where it docks a sidebar or the viewer chose one; otherwise the
+      // overlay decides as a card does.
+      ...((this._docked || this._storedSidebar !== undefined) && {
+        sidebarOpen: this._sidebarShown,
+      }),
       hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
       ...this._todos?.overlayState?.(this._todoHost),
     };

@@ -1612,7 +1612,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The to-do sidebar's button, first in the toolbar on a card with to-do lists.
   'toolbar.todos': 'Sidebar Button',
   'toolbar.todos.helper':
-    'Shows or hides the to-do sidebar, or the list rail in the To-dos view, where the card is wide enough.',
+    'Shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough.',
   'toolbar.todos.aliases': 'sidebar, side panel, dock, rail',
   'toolbar.legend.option.off.label': 'Off',
   'toolbar.legend.option.menu.label': 'Menu',
@@ -1640,7 +1640,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.controls.hint': 'Pressed controls show in the toolbar. Search needs Date Navigation.',
   // After it on a card with to-do lists, or in its place on one with lists alone.
   'toolbar.controls.hint_todos':
-    'Sidebar Button shows or hides the to-do sidebar, or the list rail in the To-dos view, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+    'Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
   'toolbar.controls.add_event': 'Add Event',
   'toolbar.controls.reset': 'Reset',
   'toolbar.controls.refresh': 'Refresh',
@@ -1682,7 +1682,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.todos_changing': 'Changing To-dos',
   'todos.sidebar': 'Sidebar',
   'todos.sidebar.helper':
-    'Beside the calendar where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
+    'Beside the calendar, and as the To-dos view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
   'todos.sidebar.option.auto.label': 'Automatic',
   'todos.sidebar.option.open.label': 'Open',
   'todos.sidebar.option.closed.label': 'Closed',

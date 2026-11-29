@@ -53,19 +53,25 @@ todos:
 - List and Columns show up to eight to-dos a day, then **+N more**, which opens the day's panel
   with all of it.
 - Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins
-  the day's **+N more**, which names events and to-dos apart. Narrower, a small ring under a day's
-  date marks its to-dos, and the day's list below the month holds them after its events.
+  the day's **+N more**, which names events and to-dos apart. While a check-off or a reopen can
+  still be taken back, no line moves: the overdue count keeps its line, empty, when its last to-do
+  is checked off, and one a reopen brings back is counted after the date, until Home Assistant has
+  the change. Narrower, a small ring under a day's date marks its to-dos, and the day's list below
+  the month holds them after its events.
 - Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
   and one with a time at that time, wherever no event is drawn. To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted after the day's date,
   as **+2**, which opens the day's panel. Checking off the last overdue to-do empties today's band
   row for it, and the row keeps its height until a to-do on a day Grid shows is added, removed or
-  moved, so Grid's events never shift for a check-off.
+  moved, so Grid's events never shift for a check-off. A count a reopen brings back is shown after
+  the date until Home Assistant has the change.
 - While any list holds an overdue to-do, today starts with a count such as **2 overdue**, which
   opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
 - The circle [checks a to-do off](#checking-off-editing), and its title opens its details; in the
-  day's panel, both leave the panel open. A list hidden with the
+  day's panel, both leave the panel open. On Month's and Grid's narrow lines, a mouse click on the
+  ring checks the to-do off, and any other press, a finger's on the ring included, opens its
+  details, where the **Completed** row checks it off. A list hidden with the
   [filter](#hiding-lists-with-the-filter) leaves the days too.
 
 ::: details When a To-do Is Not on Its Day
@@ -136,7 +142,8 @@ todos:
 
 Where the sidebar fits, it starts the same way with or without a toolbar: Automatic (the default)
 opens it, except on a Month card under about 1,000 px; authors can choose Open or Closed instead. A
-toolbar adds the sidebar button, so each viewer can change it, and their device remembers.
+toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
+[To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
 
 - **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
   ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
@@ -181,8 +188,10 @@ view: todos
   **All** each list as a card of its next to-dos, and **Completed** what was checked off, by list.
   A list under **My Lists** opens on its own, with a field at the top to add to it.
 - Today and Scheduled appear once a list can keep due dates, or holds a to-do that has one.
-- On a card at least 720 px wide, and tall enough, the destinations sit in a rail beside the to-dos, and the
-  toolbar's sidebar button shows or hides it. Narrower, they move into a menu under the title.
+- On a card at least 720 px wide, and tall enough, the destinations sit in a rail beside the to-dos,
+  where the sidebar sits beside the calendar. The rail and the sidebar are open or closed together,
+  so the toolbar's sidebar button shows or hides both. Narrower, they move into a menu under the
+  title.
 - Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**. From the To-dos view, a press
@@ -191,8 +200,8 @@ view: todos
   from Today and tomorrow from Scheduled. Its form opens on To-do, with
   [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
   beside the small switcher, while the To-dos view shows.
-- With a toolbar, the title stays the small label it is over the month, in the same place, so a
-  switch moves nothing but the view below it.
+- With a toolbar, the title is the small label over the view's heading, beside the rail, as it sits
+  over the month beside the sidebar.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
 
@@ -240,7 +249,7 @@ the card it came from would open on, and what you add with there is not remember
 Press a to-do's circle to check it off, and press it again within 3 seconds to take that back:
 only then is it sent to Home Assistant. A checked to-do stays where it is until the list has been
 left alone for 5 seconds, then moves to Completed. Press a to-do's title for its details, to
-rename it, give it notes or a due date, or delete it.
+rename it, give it notes or a due date, check it off or reopen it, or delete it.
 
 ```yaml
 todos:
@@ -253,6 +262,8 @@ todos:
   adding stay available.
 - What a to-do offers also depends on its list: a list that keeps no due dates offers none, and a
   list that only takes new items says **Add only**.
+- In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
+  to take that back, and says when it was completed where the list records that.
 - A check-off still waiting when the card goes away, such as on a switch of dashboard view, is sent
   at once.
 

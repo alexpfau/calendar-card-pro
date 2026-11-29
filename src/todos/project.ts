@@ -15,6 +15,7 @@
  * comes before, and after every other.
  */
 
+import { dueState } from './due';
 import type { ListModel, Model, RowModel } from './model';
 import type { CalendarEventData, TodoListConfig } from '../config/types';
 
@@ -143,6 +144,25 @@ export function projectTodos(input: ProjectionInput): Map<string, DayTodo[]> {
  */
 export function overdueCount(input: ProjectionInput): number {
   return shownLists(input).reduce((sum, list) => sum + list.overdueCount, 0);
+}
+
+/**
+ * The overdue number as the lists hold it: {@link overdueCount} with no check-off still waiting
+ * to be sent or confirmed, so a press here that has not settled changes nothing of it.
+ *
+ * @param input - The model and the lists' settings
+ * @returns The number
+ */
+export function settledOverdueCount(input: ProjectionInput): number {
+  const { now } = input.model;
+  return shownLists(input).reduce(
+    (sum, list) =>
+      sum +
+      list.rows.filter(
+        (row) => row.item.state !== 'completed' && dueState(row.item.due, true, now).overdue,
+      ).length,
+    0,
+  );
 }
 
 //-----------------------------------------------------------------------------
@@ -360,7 +380,7 @@ export interface MonthDayRoom {
 
 /** Where a day's to-dos go in a wide month (spec §4.5). */
 export interface MonthPlan {
-  /** The overdue entry's track, where today draws it on a line. */
+  /** The overdue entry's track, where today draws it on a line or keeps it empty. */
   readonly entryTrack?: number;
   /** Each drawn to-do's track, in the day's order. */
   readonly lines: ReadonlyArray<{ readonly todo: DayTodo; readonly track: number }>;
@@ -400,10 +420,16 @@ export function freeTracks(room: MonthDayRoom): number[] {
  * on the last free track, else, only where no event is hidden, to the date-row mark; at zero
  * capacity with events hidden, nowhere visible.
  *
+ * The entry takes a track while the lists as Home Assistant holds them have an overdue to-do
+ * (`track`), so a check-off or a reopen that can still be taken back moves no line: the last
+ * overdue one checked off leaves the entry's track held, and one reopened is counted in the
+ * date-row mark, until Home Assistant confirms it.
+ *
  * @param room - The day's room after its events
  * @param todos - The day's to-dos, in order
  * @param overdue - The overdue entry's number on today, else 0
  * @param sidebarOpen - Whether the sidebar is open, which takes the entry to the date-row mark
+ * @param track - Whether the entry has a track, drawn or held
  * @returns The plan
  */
 export function planMonthDay(
@@ -411,9 +437,10 @@ export function planMonthDay(
   todos: readonly DayTodo[],
   overdue: number,
   sidebarOpen: boolean,
+  track = overdue > 0,
 ): MonthPlan {
   const free = freeTracks(room);
-  const wantsEntry = overdue > 0 && !sidebarOpen;
+  const wantsEntry = track && !sidebarOpen;
   const items = (wantsEntry ? 1 : 0) + todos.length;
   const eventHidden = room.hidden > 0;
   // Every item fits on a free track.

@@ -56,7 +56,7 @@ describe('the to-do choice store', () => {
 
   it('forgets a card’s entry on Reset, and the key once no entry is left', () => {
     const storage = memoryStorage();
-    writeTodoChoice('anna', { railOpen: false }, storage, 1);
+    writeTodoChoice('anna', { destination: 'all' }, storage, 1);
     writeTodoChoice('ben', { add: 'todo' }, storage, 2);
     writeTodoChoice('anna', null, storage, 3);
     expect(Object.keys(stored(storage)!.choices)).toEqual(['ben']);
@@ -87,19 +87,22 @@ describe('the to-do choice store', () => {
             sidebarMode: 'today',
             hiddenLists: ['todo.a', 7],
             laterMember: { kept: true },
+            // An earlier build's rail, now the sidebar's state too: kept, never read.
+            railOpen: false,
             at: 5,
           },
         },
       }),
     );
     expect(readTodoChoice('card', storage, TODO_CHOICE_MEMBERS)).toEqual({ sidebarMode: 'today' });
-    writeTodoChoice('card', { railOpen: true }, storage, 6);
+    writeTodoChoice('card', { destination: 'today' }, storage, 6);
     expect(stored(storage)!.choices.card).toEqual({
       surface: 'drawer',
       sidebarMode: 'today',
       hiddenLists: ['todo.a', 7],
       laterMember: { kept: true },
-      railOpen: true,
+      railOpen: false,
+      destination: 'today',
       at: 6,
     });
   });
@@ -127,7 +130,7 @@ describe('the to-do choice store', () => {
         surface: 'todos',
         sidebarOpen: false,
         hiddenLists: ['todo.a'],
-        railOpen: true,
+        destination: 'all',
         add: 'todo',
       },
       storage,
