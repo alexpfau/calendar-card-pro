@@ -637,10 +637,7 @@ describe('a calendar to-do that leaves', () => {
   });
 });
 
-/**
- * Columns with the sidebar closed: at 900 px with `auto`, the sidebar docks and the card draws List
- * beside it, as it did before this landing.
- */
+/** Columns with the sidebar closed, which at 900 px leaves the columns the whole card. */
 const COLUMNS = { view: 'column', todos: { sidebar: 'closed' } };
 
 /** Whether a card drew Columns, so a test of them cannot pass on List. */
@@ -659,6 +656,20 @@ describe('Columns', () => {
       '○ Take out the recycling',
     ]);
     expect($$(card, '.todo-entry')).toHaveLength(1);
+  });
+
+  it('draws a day’s to-dos in its column beside the sidebar where both fit', async () => {
+    const card = await mount({ view: 'column', days_to_show: 4 }, 1200);
+    expect($(card, '.todo-sb')).not.toBeNull();
+    expect($$(card, '.day-column')).toHaveLength(4);
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
+      '⊙',
+      '○ Call the dentist',
+      '○ Empty the dishwasher',
+      'Dentist',
+      'Football',
+      '○ Take out the recycling',
+    ]);
   });
 
   it('adds a row under the lanes for to-dos, every column spanning it', async () => {
