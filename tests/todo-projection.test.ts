@@ -420,6 +420,16 @@ describe('List', () => {
     );
   });
 
+  it('adds a day only to-dos are on once a compact card is unfolded, not while it is folded', async () => {
+    const card = await mount({ view: 'list', days_to_show: 14, compact_days_to_show: 7 });
+    // Tuesday the 23rd holds no event, only Chores' "Renew the car insurance".
+    expect(dayOf(card, '2026-06-23')).toBeNull();
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toContain('○ Call the dentist');
+    (card as unknown as { isExpanded: boolean }).isExpanded = true;
+    await play(card);
+    expect(rowsOf(dayOf(card, '2026-06-23')!)).toEqual(['○ Renew the car insurance']);
+  });
+
   it('keeps a laned day’s to-dos in a row of their own under the lanes', async () => {
     const card = await mount({ view: 'list', days_to_show: 4, lanes: true }, 900);
     const across = $$(card, '.lane-day > .lane-across');

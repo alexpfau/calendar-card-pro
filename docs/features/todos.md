@@ -20,10 +20,55 @@ todo_lists:
 ```
 
 - An entry that names no `todo.*` entity is left out, with a warning in the browser's console.
-- `show_in_calendar: false` keeps a list's dated to-dos off calendar days, for a list such as
-  groceries that has no dates worth showing there.
+- `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
+  for a list such as groceries that has no dates worth showing there.
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
   writes these entries, and each list's page sets its name, color and calendar days.
+
+## 📅 On Calendar Days
+
+A to-do with a due date shows on its day among the day's events, in List, Columns and Month and in
+the day's panel, so a day shows what is planned and what needs doing together. Each to-do keeps its
+list's color and its circle, ready to check off.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+view: list
+todos:
+  show_completed: false
+```
+
+| Option                          | Type    | Default | Description                                             |
+| ------------------------------- | ------- | ------- | ------------------------------------------------------- |
+| `todo_lists → show_in_calendar` | boolean | `true`  | Whether the list's dated to-dos appear on calendar days |
+| `todos → show_completed`        | boolean | `true`  | Whether completed to-dos stay on their day, dimmed      |
+
+- A to-do with a date alone comes after the day's all-day events; one with a time sits at that
+  time, after an event that starts the same minute. Events never move to make room, and under
+  `event_order: latest_first` the to-dos run latest first, as the events do.
+- List and Columns show up to eight to-dos a day, then **+N more**, which opens the day's panel
+  with all of it.
+- Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins
+  the day's **+N more**, which names events and to-dos apart. Narrower, a small ring under a day's
+  date marks its to-dos, and the day's list below the month holds them after its events.
+- While any list holds an overdue to-do, today starts with a count such as **2 overdue**, which
+  opens the [sidebar](#the-sidebar) on its Overdue section, or the
+  [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
+- The circle [checks a to-do off](#checking-off-editing), and its title opens its details; in the
+  day's panel, both leave the panel open. A list hidden with the
+  [filter](#hiding-lists-with-the-filter) leaves the days too.
+
+::: details When a To-do Is Not on Its Day
+A to-do shows on a day only with a due date, from a list without `show_in_calendar: false`, on a
+day the card shows. Grid shows no to-dos on its days, and a compact card that is folded adds no
+day for to-dos alone. With `show_completed: false`, a checked to-do stays on its day for the 3
+seconds it can be taken back, then leaves. The overdue count on today covers every list, including
+those kept off the days.
+:::
 
 ## 🗂️ The Sidebar
 
