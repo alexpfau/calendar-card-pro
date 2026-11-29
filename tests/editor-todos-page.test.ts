@@ -325,6 +325,46 @@ describe('Card & Header on a card with lists', () => {
     );
   });
 
+  it('withholds them on Full Size as well, and draws them there on a card with a calendar', async () => {
+    const chips = (editor: Editor) =>
+      [
+        ...editor.shadowRoot!.querySelectorAll<HTMLElement>(
+          '.page-group[data-heading="heading_toolbar"] .chip[data-field]',
+        ),
+      ].map((chip) => chip.dataset.field);
+    const gated = (editor: Editor) =>
+      [
+        ...editor.shadowRoot!.querySelectorAll(
+          '.page-group[data-heading="heading_toolbar"] .setting-gated',
+        ),
+      ].map((each) => each.textContent?.trim());
+    const overlay = { overlay: { toolbar: { show: true } } };
+
+    const alone = await mountEditor(todoOnly(overlay));
+    await goPage(alone, 'full_size');
+    expect(chips(alone)).toEqual([
+      'actions:overlay.toolbar.add_event',
+      'actions:overlay.toolbar.reset',
+      'actions:overlay.toolbar.refresh',
+    ]);
+    expect(gated(alone)).toEqual([
+      'Appears once the card has a calendar: View Switcher, Calendar Filter, Search Button, Date Navigation.',
+    ]);
+
+    const beside = await mountEditor(mixed(overlay));
+    await goPage(beside, 'full_size');
+    expect(chips(beside)).toEqual([
+      'actions:overlay.toolbar.add_event',
+      'actions:overlay.toolbar.view_switcher',
+      'actions:overlay.toolbar.legend',
+      'actions:overlay.toolbar.reset',
+      'actions:overlay.toolbar.refresh',
+      'actions:overlay.toolbar.search',
+      'actions:overlay.toolbar.navigation',
+    ]);
+    expect(gated(beside)).toEqual([]);
+  });
+
   it('names the to-do lock under Taps, after the events’ own', async () => {
     const editor = await mountEditor(mixed());
     await goPage(editor, 'taps_refresh');
@@ -466,10 +506,11 @@ describe('what each surface offers to start on and to switch to', () => {
     expect(values(chassisSchemas('en', merged).displayView[0])).toEqual(expected);
     const shown = { ...config, toolbar: { show: true } };
     const switcher = nodeOf(shown, 'card:toolbar.view_switcher_layouts');
-    // A card with lists alone has no switcher at all.
-    expect(values(switcher)).toEqual((config.entities as unknown[]).length === 0 ? [] : expected);
+    // A card with lists alone has no switcher at all, on the card or full size.
+    const alone = (config.entities as unknown[]).length === 0;
+    expect(values(switcher)).toEqual(alone ? [] : expected);
     expect(values(nodeOf(shown, 'actions:overlay.toolbar.view_switcher_layouts'))).toEqual(
-      expected,
+      alone ? [] : expected,
     );
   });
 

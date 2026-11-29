@@ -129,15 +129,24 @@ export const CALENDAR_TOOLBAR_FIELDS: ReadonlyArray<FieldId> = [
   'card:toolbar.navigation',
 ];
 
+/** The same controls on the full-size card's toolbar, which Full Size withholds alike. */
+export const FULL_SIZE_CALENDAR_FIELDS: ReadonlyArray<FieldId> = CALENDAR_TOOLBAR_FIELDS.map(
+  (id) => id.replace(/^card:toolbar\./, 'actions:overlay.toolbar.') as FieldId,
+);
+
 /**
  * Whether a field waits on a calendar where the card has lists and none: a to-do field for a
- * mixed card, or a toolbar control that acts on calendars.
+ * mixed card, or a toolbar control that acts on calendars, on the card or full size.
  *
  * @param id - Field id
  * @returns `true` for a field a to-do-only card withholds
  */
 export function needsCalendar(id: FieldId): boolean {
-  return TODO_FIELDS[id] === 'mixed' || CALENDAR_TOOLBAR_FIELDS.includes(id);
+  return (
+    TODO_FIELDS[id] === 'mixed' ||
+    CALENDAR_TOOLBAR_FIELDS.includes(id) ||
+    FULL_SIZE_CALENDAR_FIELDS.includes(id)
+  );
 }
 
 /**
