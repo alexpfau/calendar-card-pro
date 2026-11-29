@@ -197,11 +197,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* In the month heading's type, which it stands in for: the title's size and color, the name
-       bold as the month's is, the count beside it at the regular weight, as the year sits. */
+       bold as the month's is. Gaps in em, so they follow the title's size. */
     .todo-pane-heading {
       display: flex;
       align-items: baseline;
-      gap: 8px;
+      gap: 0.3333em;
       min-inline-size: 0;
       margin: 0;
       color: var(--calendar-card-color-title, var(--primary-text-color));
@@ -209,6 +209,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: var(--ha-font-weight-normal, 400);
       letter-spacing: -0.012em;
       line-height: 1.2;
+    }
+
+    /* The count, and a list's "· Read only", a quieter size on the name's baseline: what the
+       heading holds, not part of its name. */
+    .todo-pane-heading .todo-count,
+    .todo-pane-heading .todo-tag {
+      font-size: 0.75em;
+      letter-spacing: 0;
     }
 
     .todo-pane-heading:focus {
@@ -230,7 +238,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-title-menu {
       display: flex;
       align-items: baseline;
-      gap: 6px;
+      gap: 0.3333em;
       min-block-size: 44px;
       min-inline-size: 0;
       padding: 0;

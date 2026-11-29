@@ -1067,7 +1067,7 @@ describe('the title in the To-dos view', () => {
     expect($(card, '.todo-sidebar')).not.toBeNull();
   });
 
-  it('starts the rail as the sidebar starts, without a toolbar and on a card of lists alone', async () => {
+  it('starts the rail as the sidebar starts, and open on a card of lists alone', async () => {
     TodoConfig.TODO_SURFACES.add('sidebar');
     const closed = await mount(
       { ...LIST_CARD, title: 'Family', todos: { sidebar: 'closed' } },
@@ -1078,14 +1078,40 @@ describe('the title in the To-dos view', () => {
     expect($(closed, '.todo-rail')).toBeNull();
     expect($(closed, '.todo-title-menu')).not.toBeNull();
 
+    // A card of lists alone has no sidebar, and the editor offers no Sidebar setting for it: its
+    // rail starts open whatever the YAML says, and its button closes it.
     const bare = await mount(
-      { todo_lists: [CHORES, SHOPPING], view: 'todos', todos: { sidebar: 'closed' } },
+      {
+        entities: [],
+        todo_lists: [CHORES, SHOPPING],
+        toolbar: { show: true },
+        todos: { sidebar: 'closed' },
+      },
       home(),
     );
+    expect((bare as unknown as { _todoSetup: { kind: string } })._todoSetup.kind).toBe('todo-only');
     expect($(bare, '.todo-view-surface')).not.toBeNull();
+    expect($(bare, '.todo-rail')).not.toBeNull();
+    await press(bare, '[aria-controls="todo-rail"]');
     expect($(bare, '.todo-rail')).toBeNull();
-    const open = await mount({ todo_lists: [CHORES, SHOPPING], view: 'todos' }, home());
-    expect($(open, '.todo-rail')).not.toBeNull();
+  });
+
+  it('keeps the title live while the card is edited, every to-do control inert', async () => {
+    const card = await mount({ ...LIST_CARD, title: 'Family', view: 'todos' }, home());
+    Object.assign(card, { editMode: true });
+    await settle([card]);
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+    // Out of every inert subtree, so Pick From Preview and assistive technology still reach it.
+    expect($(card, '.toolbar-heading')!.closest('[inert]')).toBeNull();
+    for (const part of ['.todo-pane-title', '.todo-pane-body']) {
+      expect($(card, part)!.closest('[inert]'), part).not.toBeNull();
+    }
+    expect($$(card, '.todo-view-surface input, .todo-view-surface button').length).toBeGreaterThan(
+      0,
+    );
+    for (const control of $$(card, '.todo-view-surface input, .todo-view-surface button')) {
+      expect(control.closest('[inert]')).not.toBeNull();
+    }
   });
 
   it('lets a press on the title reach the card, and keeps every other press in the view', async () => {

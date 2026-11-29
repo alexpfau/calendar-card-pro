@@ -3520,8 +3520,10 @@ class CalendarCardPro extends LitElement {
     // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
     const choice =
       this.overlayFrame?.todos || (toolbar.show && toolbar.todos && !this._isBeingEdited);
+    // A card of lists alone has no sidebar, and `todos.sidebar` is not offered for it: its rail
+    // starts open, as Automatic opens one.
     this._sidebarShown = TodoConfig.sidebarOpens(
-      setup,
+      setup.kind === 'todo-only' ? { ...setup, sidebar: 'auto' } : setup,
       view,
       widthPx,
       choice ? this._storedSidebar : undefined,

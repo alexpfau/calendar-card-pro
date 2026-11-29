@@ -1237,7 +1237,7 @@ describe('the seams’ stylesheet', () => {
     expect(of('.todo-pane-heading')).toEqual([
       ['display', 'flex'],
       ['align-items', 'baseline'],
-      ['gap', '8px'],
+      ['gap', '0.3333em'],
       ['min-inline-size', '0'],
       ['margin', '0'],
       ['color', 'var(--calendar-card-color-title, var(--primary-text-color))'],
@@ -1250,6 +1250,29 @@ describe('the seams’ stylesheet', () => {
       'font-weight',
       'var(--ha-font-weight-bold, 700)',
     ]);
+    // Its count, and a list's tag, quieter: three quarters of the name's size, regular, in the
+    // secondary color, on its baseline.
+    expect(
+      todo
+        .filter(
+          (decl) =>
+            decl.selectors.join(', ') ===
+            '.todo-pane-heading .todo-count, .todo-pane-heading .todo-tag',
+        )
+        .map((decl) => [decl.property, decl.value]),
+    ).toEqual([
+      ['font-size', '0.75em'],
+      ['letter-spacing', '0'],
+    ]);
+    expect(
+      todo
+        .filter((decl) => decl.selectors.includes('.todo-count'))
+        .map((decl) => [decl.property, decl.value]),
+    ).toEqual([
+      ['color', 'var(--secondary-text-color)'],
+      ['font-weight', '400'],
+    ]);
+    expect(of('.todo-title-menu')).toContainEqual(['gap', '0.3333em']);
     // The month's own, which it matches.
     const month = declarations(cardStyles.cssText);
     const monthOf = (selector: string, property: string) =>

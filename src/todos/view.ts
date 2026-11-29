@@ -1298,7 +1298,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       const headingName = html`${nameless ? nothing : html`<span class=${list ? 'todo-pane-name todo-list-heading' : 'todo-pane-name'} style=${list ? `--calendar-card-todo-ring:${list.color}` : ''} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}`}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
-        ?inert=${host.inert()}
         @pointerdown=${(ev: Event) => {
           if (!onHeading(ev)) ev.stopPropagation();
           touch();
@@ -1332,6 +1331,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           two
             ? html`<nav
                 class="todo-rail"
+                ?inert=${host.inert()}
                 id="todo-rail"
                 aria-label=${session.t().viewTodos}
                 @keydown=${railKeys}
@@ -1342,7 +1342,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         }
         <section class="todo-pane" aria-labelledby="todo-pane-title">
           ${heading ?? nothing}
-          <div class="todo-pane-title">
+          <div class="todo-pane-title" ?inert=${host.inert()}>
             <h2 class="todo-pane-heading" id="todo-pane-title" tabindex=${two ? '-1' : nothing}>
               ${
                 two
@@ -1380,9 +1380,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
                   </dialog>`
             }
           </div>
-          ${old ? html`<p class="todo-notice">${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
+          ${old ? html`<p class="todo-notice" ?inert=${host.inert()}>${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
           <div
             class="todo-pane-body"
+            ?inert=${host.inert()}
             @scroll=${(ev: Event) => scroll.set(destination, (ev.target as HTMLElement).scrollTop)}
           >
             ${content}
