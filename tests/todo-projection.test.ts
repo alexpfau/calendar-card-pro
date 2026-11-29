@@ -501,9 +501,19 @@ describe('a calendar to-do that leaves', () => {
   });
 });
 
+/**
+ * Columns with the sidebar closed: at 900 px with `auto`, the sidebar docks and the card draws List
+ * beside it, as it did before this landing.
+ */
+const COLUMNS = { view: 'column', todos: { sidebar: 'closed' } };
+
+/** Whether a card drew Columns, so a test of them cannot pass on List. */
+const drewColumns = (card: Card) => $$(card, '.day-column').length > 0;
+
 describe('Columns', () => {
   it('heads today’s column with the entry and merges the rest by time', async () => {
-    const card = await mount({ view: 'column', days_to_show: 4 }, 900);
+    const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    expect(drewColumns(card)).toBe(true);
     expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
       '⊙',
       '○ Call the dentist',
@@ -516,7 +526,7 @@ describe('Columns', () => {
   });
 
   it('adds a row under the lanes for to-dos, every column spanning it', async () => {
-    const card = await mount({ view: 'column', days_to_show: 3, lanes: true }, 1200);
+    const card = await mount({ ...COLUMNS, days_to_show: 3, lanes: true }, 1200);
     const grid = $(card, '.column-grid')!;
     expect(grid.style.gridTemplateRows).toBe('auto auto repeat(3, auto)');
     expect($$(card, '.day-column').every((column) => /span 4/.test(column.style.gridRow))).toBe(
@@ -614,12 +624,13 @@ describe('every layout’s events', () => {
     ['list', 400, {}],
     ['list', 400, { event_order: 'latest_first' }],
     ['list', 400, { compact_events_to_show: 3 }],
-    ['column', 900, {}],
-    ['column', 1200, { show_empty_days: false, days_to_show: 7 }],
+    ['column', 900, COLUMNS],
+    ['column', 1200, { ...COLUMNS, show_empty_days: false, days_to_show: 7 }],
     ['list', 900, { lanes: true }],
   ])('stay where they are in %s at %i px (%o)', async (view, width, extra) => {
     lists[CHORES] = BUSY;
     const busy = await mount({ view, days_to_show: 4, ...extra }, width);
+    expect(drewColumns(busy)).toBe(view === 'column');
     const withTodos = eventPlaces(busy);
     busy.remove();
     nothingOnDays();
@@ -748,7 +759,8 @@ describe('the overdue entry', () => {
 describe('the Day Panel', () => {
   it('opens from a Columns day’s "+N more", and closes with the layout it came from', async () => {
     lists[CHORES] = BUSY;
-    const card = await mount({ view: 'column', days_to_show: 4, toolbar: { show: true } }, 900);
+    const card = await mount({ ...COLUMNS, days_to_show: 4, toolbar: { show: true } }, 900);
+    expect(drewColumns(card)).toBe(true);
     const more = $(card, '.todo-cal-more')!;
     more.click();
     await play(card);
@@ -762,8 +774,10 @@ describe('the Day Panel', () => {
       view: 'list',
       days_to_show: 4,
       toolbar: { show: true },
+      todos: { sidebar: 'closed' },
     });
     await play(card);
+    expect(drewColumns(card)).toBe(false);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
   });
 
@@ -896,9 +910,9 @@ describe('the records of each layout', () => {
   it.each([
     ['list', { view: 'list', days_to_show: 7 }, 400],
     ['list-latest-first', { view: 'list', days_to_show: 7, event_order: 'latest_first' }, 400],
-    ['columns', { view: 'column', days_to_show: 4 }, 900],
+    ['columns', { ...COLUMNS, days_to_show: 4 }, 900],
     ['list-lanes', { view: 'list', days_to_show: 4, lanes: true }, 900],
-    ['columns-lanes', { view: 'column', days_to_show: 3, lanes: true }, 1200],
+    ['columns-lanes', { ...COLUMNS, days_to_show: 3, lanes: true }, 1200],
     ['month-wide', { view: 'month' }, 1200],
     ['month-narrow-day-list', { view: 'month' }, 375],
   ])('records %s', async (name, config, width) => {
