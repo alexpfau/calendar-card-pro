@@ -24,7 +24,7 @@ import type { TodoLeaves } from '../rendering/todo-seam';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 4;
+export const KIT_VERSION = 5;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -106,6 +106,10 @@ export interface TodoHost {
   store(patch: TodoChoice): void;
   /** Opens the card's popover on a to-do session, beside a control. */
   openPopover(session: TodoPopoverSession, anchor?: Element): void;
+  /**
+   * Draws the card again for its to-dos. A status update: Grid refits its events only where what
+   * it draws of the to-dos moved, which `TodoRuntime.gridMoved` says (spec §4.4).
+   */
   requestUpdate(): void;
   /** Says something in the card's status region. */
   announce(text: string): void;
@@ -235,6 +239,13 @@ export interface TodoRuntime {
    * and the chain a focused to-do that left hands focus down (spec §8.7, §13.3).
    */
   calendarUpdated?(host: TodoHost): void;
+  /**
+   * Whether what Grid draws of the host's to-dos moved since the card last asked: an item added,
+   * removed or moved to another day or minute, or the day headers' second line coming or going.
+   * Grid refits its events then, and only then, for its to-dos: a check-off or a pending state
+   * never runs its refits (spec §4.4).
+   */
+  gridMoved?(host: TodoHost): boolean;
   /**
    * The host's Day Panel closed: a to-do's details stacked above it close with it, an overdue
    * entry pressed in it routes, and where its anchor went (`lost`, the day it opened for) focus

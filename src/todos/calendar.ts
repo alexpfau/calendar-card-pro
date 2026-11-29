@@ -14,6 +14,7 @@
 import type { TemplateResult } from 'lit';
 
 import { deepActive } from './checkoff';
+import { createGrid } from './grid';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import type { Model, RowModel } from './model';
@@ -75,6 +76,7 @@ const COVERED = Object.freeze({ kind: 'covered' });
 /** What the to-dos on calendar days hand the runtime. */
 export interface CalendarParts {
   compose(days: EventsByDay[], host: TodoHost): EventsByDay[];
+  gridMoved(host: TodoHost): boolean;
   todosOn(start: Date, days: number, host: TodoHost): unknown[];
   readonly leaves: TodoLeaves;
   updated(host: TodoHost): void;
@@ -746,8 +748,21 @@ export function createCalendar(
   // THE LEAVES
   //---------------------------------------------------------------------------
 
+  const grid = createGrid(kit, {
+    open,
+    pressEntry,
+    overdueWords,
+    todoPanelName,
+    separator,
+    moreText,
+    moreParts,
+    denseName,
+    glyph,
+    laneOf: () => undefined,
+  });
+
   const leaves: TodoLeaves = {
-    day: (_layout, _todos, events) => events(),
+    grid: grid.leaf,
     rows: rowsLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),
@@ -966,8 +981,6 @@ export function createCalendar(
       if (!session) return days;
       remember(session);
       const calendar = host.calendar();
-      // Grid's to-dos are the next landing's.
-      if (calendar.view === 'grid') return days;
       const projection = project(session);
       const attached = new Map<string, CalendarDay>();
       for (const [key, todos] of projection.days) {
@@ -979,6 +992,7 @@ export function createCalendar(
           calendarDay(session, projection.today, [], projection, calendar),
         );
       }
+      if (calendar.view === 'grid') grid.composed(session, attached.values());
       const first = calendar.first;
       const last = new Date(
         first.getFullYear(),
@@ -1015,9 +1029,14 @@ export function createCalendar(
       });
     },
     leaves,
+    gridMoved(host) {
+      const session = sessionOf(host);
+      return session ? grid.moved(session) : false;
+    },
     updated(host) {
       const session = sessionOf(host);
       if (!session) return;
+      grid.measure(session);
       const was = focused.get(session);
       focused.delete(session);
       const active = activeIn(host.root());

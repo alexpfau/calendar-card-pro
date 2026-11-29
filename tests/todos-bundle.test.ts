@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { distFiles } from '../rollup.config.mjs';
 import { VERSION } from '../src/config/constants';
 import { TODO_SURFACES } from '../src/config/todo-config';
-import { aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
+import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
 import { todoStrings } from '../src/todos/strings';
@@ -228,7 +228,7 @@ describe('the card asking for todos.js', () => {
 
   it('hands the layouts the leaves of the runtime it loads', async () => {
     TODO_SURFACES.add('calendar');
-    const leaves = { day: () => html`<i>to-dos</i>` };
+    const leaves = { grid: () => html`<i>to-dos</i>` };
     await import('../src/calendar-card-pro');
     const load = vi.mocked(Loader.loadTodos);
     load.mockImplementation(() =>
@@ -242,7 +242,7 @@ describe('the card asking for todos.js', () => {
     });
     await Promise.resolve();
     await Promise.resolve();
-    expect(aroundDay('list', ['x'], () => html`events`).strings.join('')).toBe('<i>to-dos</i>');
+    expect(todoLeavesOf([{ todos: ['x'] }])).toBe(leaves);
     setTodoLeaves(undefined);
     load.mockReset();
     load.mockImplementation(

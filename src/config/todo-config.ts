@@ -20,7 +20,7 @@ import { isConfigBlock } from '../utils/helpers';
  * widen the set to reach seams whose surface is not drawn yet; it goes once every surface is.
  * While it is empty a card with lists behaves as one without: nothing is loaded or drawn for it.
  * The To-dos view (landing 2), the sidebar and the filter's lists (landing 3) and the calendar's
- * days (landing 4) are on; Move is not. Grid draws its days' to-dos from the next landing.
+ * days in every layout (landing 4) are on; Move is not.
  */
 export const TODO_SURFACES = new Set<'view' | 'sidebar' | 'calendar' | 'filter' | 'move'>([
   'view',

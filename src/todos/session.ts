@@ -30,6 +30,8 @@ export class Session {
   private stopModality?: () => void;
   /** Told whenever the model may have moved, beside the host. */
   readonly watchers = new Set<() => void>();
+  /** What runs once the host goes, with its lists. */
+  private readonly releases = new Set<() => void>();
 
   /**
    * @param host - The card, Day Panel, popover or overlay card
@@ -237,6 +239,15 @@ export class Session {
     };
   }
 
+  /**
+   * Runs something once the host goes, as its lists are let go.
+   *
+   * @param release - What to run
+   */
+  onRelease(release: () => void): void {
+    this.releases.add(release);
+  }
+
   /** Tracks the input modality while a surface that draws checkboxes exists. */
   trackModality(): () => void {
     if (this.modalityStops++ === 0) this.stopModality = trackModality();
@@ -255,5 +266,7 @@ export class Session {
     this.stopModality?.();
     this.modalityStops = 0;
     this.watchers.clear();
+    for (const release of [...this.releases]) release();
+    this.releases.clear();
   }
 }

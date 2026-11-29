@@ -1721,10 +1721,10 @@ class CalendarCardPro extends LitElement {
         this._storeTodoChoice(patch);
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
-      requestUpdate: () => this.requestUpdate(),
+      requestUpdate: () => this._repaintInPlace(),
       announce: (text) => {
         this._todoStatus = text;
-        this.requestUpdate();
+        this._repaintInPlace();
       },
       focusTarget: () => this,
       hiddenLists: () => {
@@ -2443,11 +2443,12 @@ class CalendarCardPro extends LitElement {
   private _bareUpdateRequestsSeen = 0;
 
   /**
-   * True only while a clock repaint is requesting itself: the now line's tick, or the minute
-   * tick of countdowns and progress bars (`_tickClock`). Neither moves a block, so neither
-   * counts as a bare request.
+   * True only while a repaint that moves no block is requesting itself (`_repaintInPlace`): the
+   * now line's tick, the minute tick of countdowns and progress bars (`_tickClock`), or a to-do's
+   * status (`_makeTodoHost`). None counts as a bare request; what Grid draws of the to-dos says
+   * for itself when it moved (`TodoRuntime.gridMoved`).
    */
-  private _clockRepainting = false;
+  private _repaintingInPlace = false;
 
   /**
    * Whether a bare `requestUpdate()`, a clock repaint's included, is waiting in the current
@@ -4680,11 +4681,19 @@ class CalendarCardPro extends LitElement {
     }
 
     this._nowLineDayKey = dayKey;
-    this._clockRepainting = true;
+    this._repaintInPlace();
+  }
+
+  /**
+   * Draws the card again for something that moves no block: the clock, or a to-do's status. Not a
+   * bare request, so Grid refits nothing for it (`_gridDisclosureChanged`).
+   */
+  private _repaintInPlace(): void {
+    this._repaintingInPlace = true;
     try {
       this.requestUpdate();
     } finally {
-      this._clockRepainting = false;
+      this._repaintingInPlace = false;
     }
   }
 
@@ -4919,16 +4928,11 @@ class CalendarCardPro extends LitElement {
     Logger.debug(`Clock repaint due ${new Date(this._clockTimerAt ?? Date.now()).toISOString()}`);
     this._clockTimerId = null;
     this._clockTimerAt = null;
-    this._clockRepainting = true;
-    try {
-      this.requestUpdate();
-    } finally {
-      this._clockRepainting = false;
-    }
+    this._repaintInPlace();
   }
 
   /**
-   * Counts every bare update request except a clock repaint (see `_bareUpdateRequests`), and
+   * Counts every bare update request except a repaint in place (see `_bareUpdateRequests`), and
    * marks any bare request as pending for `shouldUpdate`.
    *
    * Lit calls this from its own constructor, before the counter's initializer has run, hence
@@ -4937,7 +4941,7 @@ class CalendarCardPro extends LitElement {
   override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
     if (args[0] === undefined) {
       this._bareUpdatePending = true;
-      if (!this._clockRepainting) {
+      if (!this._repaintingInPlace) {
         this._bareUpdateRequests = (this._bareUpdateRequests ?? 0) + 1;
       }
     }
@@ -6871,7 +6875,9 @@ class CalendarCardPro extends LitElement {
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
     // draws re-measures neither, and neither does a clock repaint. A resize reaches
     // the cascade through the width observer.
-    const gridChanged = this._gridDisclosureChanged(changedProps);
+    // What Grid draws of the to-dos moved: asked every update, so a move is told once.
+    const todosMoved = this._todoDays && this._todos?.gridMoved?.(this._todoHost) === true;
+    const gridChanged = this._gridDisclosureChanged(changedProps) || todosMoved;
     // Read before the passes below run: each can request another update from in here, and
     // that request belongs to the next update, not to this one.
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;

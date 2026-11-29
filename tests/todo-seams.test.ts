@@ -22,7 +22,7 @@ import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation'
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as MonthRender from '../src/rendering/month';
 import { cardStyles } from '../src/rendering/styles';
-import { type TodoLeaves, aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
+import { type TodoLeaves, setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
@@ -1425,10 +1425,13 @@ describe('the renderers’ and the popover’s seams', () => {
   const mark = (layout: string, todos: unknown) =>
     html`<span class="todo-day" data-layout=${layout} data-todos=${String(todos)}><b></b></span>`;
   const leaves: TodoLeaves = {
-    day: (layout, todos, events) =>
-      html`<div class="todo-day" data-layout=${layout} data-todos=${String(todos)}>
-        ${events()}
-      </div>`,
+    // Each day's to-dos after Grid's own parts, never in their place.
+    grid: (input) => ({
+      bandRows: 0,
+      band: [],
+      head: [],
+      plane: input.days.filter(Boolean).map((todos) => mark('grid', todos)),
+    }),
     // The day's events in their own order, then one row marking its to-dos.
     rows: (layout, todos, rows) => [
       ...rows.events.map((_event, index) => rows.event(index, index, rows.events.length + 1)),
@@ -1450,16 +1453,11 @@ describe('the renderers’ and the popover’s seams', () => {
 
   afterEach(() => setTodoLeaves(undefined));
 
-  it('draw a day through the leaves only where it holds to-dos and the leaves are here', () => {
-    const events = vi.fn(() => html`events`);
-    expect(aroundDay('list', ['x'], events)).toBe(events.mock.results[0].value);
+  it('are reached only where a day holds to-dos and the leaves are here', () => {
+    expect(todoLeavesOf([{ todos: ['x'] }])).toBeUndefined();
     setTodoLeaves(leaves);
-    events.mockClear();
-    expect(aroundDay('list', undefined, events).strings.join('')).toBe('events');
-    events.mockClear();
-    const drawn = aroundDay('grid', ['x'], events);
-    expect(drawn.values).toContain('grid');
-    expect(events).toHaveBeenCalledTimes(1);
+    expect(todoLeavesOf([{}, { todos: undefined }])).toBeUndefined();
+    expect(todoLeavesOf([{}, { todos: ['x'] }])).toBe(leaves);
   });
 
   /** A card in a layout, with a runtime that puts one to-do on every day. */

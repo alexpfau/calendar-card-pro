@@ -25,7 +25,7 @@ import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
 import * as TextScale from './text-scale';
-import { aroundDay } from './todo-seam';
+import { todoLeavesOf } from './todo-seam';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -1207,11 +1207,10 @@ function renderOverflow(
   horizontal: BlockHorizontal,
   mark: TextDirection.LanguageMark,
 ): TemplateResult {
-  // A bare numeral, deliberately. No card translation carries a "+N more" phrase, and
-  // adding one would mean a new key in all 35 language files for a label that reads the
-  // same in every one of them. The hidden summaries are on the title attribute. Its sign
-  // still sides with the line it is on, so a card whose language runs against the dashboard
-  // marks it, or "+2" reads "2+".
+  // A bare numeral, deliberately: the strip is often a sliver too narrow for a word, and the card's
+  // "+N more" (`moreEvents`) would ellipsize to nothing there. The hidden summaries are on the
+  // title attribute. Its sign still sides with the line it is on, so a card whose language runs
+  // against the dashboard marks it, or "+2" reads "2+".
   const label = TextDirection.inLanguageDirection(`+${overflow.hidden.length}`, mark);
 
   return html`
@@ -1740,6 +1739,21 @@ export function renderGridGroupedEvents(
   );
 
   const banners = layoutBanners(gridDays, maxRows);
+  // A card's to-dos, where its days hold any (spec §4.4): each part drawn after one of the grid's
+  // own, the band's after its banners, the marks after the day headers, the markers after the day
+  // rules, so nothing of a day without them changes.
+  const todos = todoLeavesOf(gridDays)?.grid({
+    days: gridDays.map((day) => day.todos),
+    banners: banners.map(({ placement, row }) => ({
+      column: placement.columnIndex,
+      span: placement.span,
+      row,
+    })),
+    maxRows,
+    startMin: band.startMin,
+    endMin: band.endMin,
+    lanes: lanes.map((lane) => lane.key),
+  });
   // The all-day band below takes `grid-template-columns: subgrid` rather than repeating the
   // parent's own template. The two have to agree on where every day column starts, and
   // neither can be the authority: repeating `${axisWidth} repeat(N, 1fr)` inside the band
@@ -1762,7 +1776,7 @@ export function renderGridGroupedEvents(
   // event of their own the band opens one row for it, sized by that banner as every row here is
   // by its banners. A height written for the row instead would restate the banner's padding and
   // line height, a second copy of both for the band to drift from.
-  const bandRows = Math.max(bannerRows, bandOpenForNew ? 1 : 0);
+  const bandRows = Math.max(bannerRows, todos?.bandRows ?? 0, bandOpenForNew ? 1 : 0);
   const banded = bandRows > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
@@ -1909,17 +1923,20 @@ export function renderGridGroupedEvents(
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
       <div class="grid-head">
         ${renderWeekNumbers(gridDays, config)}
-        ${gridDays.map((day, index) =>
-          renderDayHeader(
-            day,
-            config,
-            language,
-            index,
-            weatherForecasts,
-            hass,
-            dayLabelIds[index],
-            dayAdd,
+        ${withTodoPart(
+          gridDays.map((day, index) =>
+            renderDayHeader(
+              day,
+              config,
+              language,
+              index,
+              weatherForecasts,
+              hass,
+              dayLabelIds[index],
+              dayAdd,
+            ),
           ),
+          todos?.head,
         )}
       </div>
       <div class="grid-allday-row">
@@ -1937,17 +1954,20 @@ export function renderGridGroupedEvents(
                   })}
                   .calendarCardDaySlot=${Activation.COLUMNS_IN_HEAD}
                 >
-                  ${banners.map((banner) =>
-                    renderBanner(
-                      banner.event,
-                      banner.placement,
-                      banner.row,
-                      config,
-                      language,
-                      hass,
-                      eventsTappable,
-                      dayLabelIds[banner.placement.columnIndex],
+                  ${withTodoPart(
+                    banners.map((banner) =>
+                      renderBanner(
+                        banner.event,
+                        banner.placement,
+                        banner.row,
+                        config,
+                        language,
+                        hass,
+                        eventsTappable,
+                        dayLabelIds[banner.placement.columnIndex],
+                      ),
                     ),
+                    todos?.band,
                   )}
                 </div>
               `
@@ -1958,29 +1978,39 @@ export function renderGridGroupedEvents(
       ${showAxisLabels ? renderAxis(band, config, hass) : nothing} ${renderRules(gridDays.length)}
       ${Grid.bandEndHasRule(band, slotMinutes) ? renderGridEndRule(hourLineColor) : nothing}
       ${gridDays.map((day, index) =>
-        aroundDay('grid', day.todos, () =>
-          renderDayBody(
-            day,
-            band,
-            config,
-            language,
-            index,
-            maxLanes,
-            cascadeThresholdMin,
-            overflowStripPct,
-            showNowLine,
-            now,
-            weatherForecasts,
-            hass,
-            eventsTappable,
-            dayLabelIds[index],
-            lanes,
-          ),
+        renderDayBody(
+          day,
+          band,
+          config,
+          language,
+          index,
+          maxLanes,
+          cascadeThresholdMin,
+          overflowStripPct,
+          showNowLine,
+          now,
+          weatherForecasts,
+          hass,
+          eventsTappable,
+          dayLabelIds[index],
+          lanes,
         ),
       )}
-      ${separators(bodyRows)}
+      ${withTodoPart(separators(bodyRows), todos?.plane)}
     </div>
   `;
+}
+
+/**
+ * A part of the grid's own, with a part of a card's to-dos after it: the same array where there is
+ * none, so a card without them draws exactly what it did.
+ *
+ * @param parts - The grid's own
+ * @param todo - The to-dos' part, or undefined
+ * @returns What the binding draws
+ */
+function withTodoPart(parts: unknown[], todo: unknown): unknown[] {
+  return todo === undefined ? parts : [...parts, todo];
 }
 
 /**
