@@ -113,6 +113,7 @@ export interface TodoHost {
   requestUpdate(): void;
   /** Says something in the card's status region. */
   announce(text: string): void;
+  /** The card itself, where focus goes when nothing of it nearer is left (`Session.focusTarget`). */
   focusTarget(): HTMLElement;
 }
 

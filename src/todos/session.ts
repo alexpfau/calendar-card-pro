@@ -157,9 +157,40 @@ export class Session {
     return mark && text ? `${mark}${text}${mark}` : text;
   }
 
-  /** What this device chose for the card's to-dos, every member `todos.js` reads. */
+  /**
+   * What this device chose for the card's to-dos, every member `todos.js` reads. The overlay's
+   * card takes its opener's choices, and reads nothing (spec §8.6).
+   */
   stored(): TodoChoice {
-    return this.host.stored(TODO_CHOICE_MEMBERS);
+    const frame = this.host.frame();
+    return frame
+      ? {
+          destination: frame.destination,
+          railOpen: frame.railOpen,
+          hiddenLists: [...frame.hiddenLists],
+        }
+      : this.host.stored(TODO_CHOICE_MEMBERS);
+  }
+
+  /**
+   * Where focus goes when every nearer place is gone (spec §13.3): the action row's first control,
+   * the capsule, the card's tap control, then `ha-card`, which a card with lists makes focusable
+   * for this, and at last the card itself.
+   *
+   * @returns The target
+   */
+  focusTarget(): HTMLElement {
+    const root = this.host.root();
+    for (const selector of [
+      '.toolbar-actions button',
+      '.todo-capsule',
+      '.card-tap-control',
+      'ha-card',
+    ]) {
+      const found = root?.querySelector<HTMLElement>(selector);
+      if (found) return found;
+    }
+    return this.host.focusTarget();
   }
 
   /**

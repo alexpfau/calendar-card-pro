@@ -62,6 +62,13 @@ export function install(kit: TodoKit): TodoRuntime {
     (root instanceof Document ? root.head : root).appendChild(style);
   };
 
+  /**
+   * Whether a host may hold a session: it holds one, or its card is on the page. A detached card's
+   * queued update still asks for its chrome and syncs, and a session made then is one nothing
+   * releases, its lists subscribed for good; connecting again syncs it (`connectedCallback`).
+   */
+  const onPage = (host: TodoHost) => sessions.has(host) || host.root()?.host.isConnected !== false;
+
   /** A host's session, made the first time it is asked for. */
   const sessionOf = (host: TodoHost): Session => {
     let session = sessions.get(host);
@@ -99,6 +106,7 @@ export function install(kit: TodoKit): TodoRuntime {
       };
     },
     chrome(host): TodoChrome {
+      if (!onPage(host)) return { count: 0, overdue: false, capsuleName: '', canAdd: false };
       const session = sessionOf(host);
       const model = session.model();
       const hidden = new Set(host.frame()?.hiddenLists ?? session.stored().hiddenLists ?? []);
@@ -128,7 +136,7 @@ export function install(kit: TodoKit): TodoRuntime {
       };
     },
     sync(host) {
-      sessionOf(host).sync();
+      if (onPage(host)) sessionOf(host).sync();
     },
     release(host) {
       const session = sessions.get(host);

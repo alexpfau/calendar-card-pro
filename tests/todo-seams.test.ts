@@ -653,6 +653,20 @@ describe('◧ and the sidebar', () => {
     expect($(card, '.todo-view .surface')?.textContent).toBe('view');
   });
 
+  it('measures a to-do-only card’s chrome before todos.js is here, so its floor holds from the start', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ entities: undefined, todo_lists: [CHORES] }, 800);
+    vi.spyOn($(card, 'ha-card.todo-floor')!, 'getBoundingClientRect').mockReturnValue({
+      height: 360,
+    } as DOMRect);
+    vi.spyOn($(card, 'ha-card > .todo-view')!, 'getBoundingClientRect').mockReturnValue({
+      height: 236,
+    } as DOMRect);
+    card.requestUpdate();
+    await settle([card]);
+    expect($(card, 'ha-card')!.style.getPropertyValue('--todo-chrome-block-size')).toBe('124px');
+  });
+
   it('starts as the policy says without a toolbar, and stores nothing', async () => {
     TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ todo_lists: [CHORES], view: 'list' }, 1200);

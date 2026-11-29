@@ -520,10 +520,11 @@ describe('the To-dos view', () => {
     expect(active?.closest<HTMLElement>('[data-key]')?.dataset.key).toBe(key(CHORES, 'v1'));
   });
 
-  it('sends nothing early when the overlay closes on a held check-off', async () => {
+  it('opens the overlay where its opener is, and sends nothing early when it closes', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
     (card as unknown as { _openOverlay(): void })._openOverlay();
     const params = requests[requests.length - 1].dialogParams as { todos: unknown };
     const inner = document.createElement('calendar-card-pro-dev') as Card & {
@@ -537,7 +538,7 @@ describe('the To-dos view', () => {
     deliverWidth(inner, 1200);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await loaded(inner);
-    await press(inner, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    expect(selected(inner)).toBe(`list:${SHOPPING}`);
     await press(inner, `[data-key="${CSS.escape(key(SHOPPING, 'm1'))}"] input`);
     inner.remove();
     await settle([inner, card]);

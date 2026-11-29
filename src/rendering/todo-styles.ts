@@ -179,36 +179,34 @@ export const todoSeamStyles: CSSResult = css`
     min-height: 0;
   }
 
+  /* The viewport's height unit for the two rules below: dvh only where it is understood, set as a
+     unit rather than written into each rule twice, since a declaration holding var() parses
+     everywhere and a dvh form would override the vh one where dvh is unknown (spec 7.9). */
+  ha-card {
+    --todo-vh: 1vh;
+  }
+
+  @supports (height: 1dvh) {
+    ha-card {
+      --todo-vh: 1dvh;
+    }
+  }
+
   /* A mixed card that starts on To-dos has measured nothing: this height, under its own cap, until
-     its first switch to a layout. The dvh form stands only where dvh is understood: a declaration
-     holding var() parses everywhere and would override the vh one where it is not (spec 7.9). */
+     its first switch to a layout. */
   ha-card.todo-cold {
-    height: min(480px, 70vh);
+    height: min(480px, 70 * var(--todo-vh));
   }
 
   /* A to-do-only card from 720px: a floor that brings its body to 360px, the chrome measured into
      --todo-chrome-block-size, under the viewport's cap and the author's (--todo-cap), which win. */
   ha-card.todo-floor {
-    max-height: min(90vh, var(--todo-cap, 100000px));
+    max-height: min(90 * var(--todo-vh), var(--todo-cap, 100000px));
     min-height: min(
-      calc(360px + var(--todo-chrome-block-size, 0px)),
-      90vh,
+      360px + var(--todo-chrome-block-size, 0px),
+      90 * var(--todo-vh),
       var(--todo-cap, 100000px)
     );
-  }
-
-  @supports (height: 1dvh) {
-    ha-card.todo-cold {
-      height: min(480px, 70dvh);
-    }
-    ha-card.todo-floor {
-      max-height: min(90dvh, var(--todo-cap, 100000px));
-      min-height: min(
-        calc(360px + var(--todo-chrome-block-size, 0px)),
-        90dvh,
-        var(--todo-cap, 100000px)
-      );
-    }
   }
 
   .todo-load-failed {

@@ -1465,7 +1465,7 @@ export function createView(session: Session): ViewSurface {
       const memo = focusMemo;
       if (memo && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
         const active = deepActive();
-        if (!active || active === document.body || active === host.focusTarget()) {
+        if (!active || active === document.body || active === session.focusTarget()) {
           const at = memo.order.indexOf(memo.key);
           const group = surface.querySelector<HTMLElement>(
             `[data-group="${CSS.escape(memo.group)}"]`,
@@ -1491,14 +1491,14 @@ export function createView(session: Session): ViewSurface {
         focusTitle = false;
         (
           surface.querySelector<HTMLElement>('.todo-title-menu, #todo-pane-title[tabindex]') ??
-          host.focusTarget()
+          session.focusTarget()
         ).focus({ preventScroll: true });
       }
       // The rail went while it held focus: to the title menu button (spec §7.2).
       if (railFocused && !surface.querySelector('.todo-rail')) {
         railFocused = false;
         const active = deepActive();
-        if (!active || active === document.body || active === host.focusTarget()) {
+        if (!active || active === document.body || active === session.focusTarget()) {
           surface.querySelector<HTMLElement>('.todo-title-menu')?.focus({ preventScroll: true });
         }
       }
