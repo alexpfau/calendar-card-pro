@@ -8,6 +8,7 @@
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOutMonthList } from './helpers/month-geometry';
@@ -18,6 +19,7 @@ import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
@@ -1340,5 +1342,119 @@ describe('the records of each layout', () => {
     await expect(
       `# day-panel-from-list\n${declarations(serializeNodes([panel.shadowRoot!.querySelector('.day-panel')!]))}\n`,
     ).toMatchFileSnapshot('./__snapshots__/todo-projection/day-panel-from-list.txt');
+  });
+});
+
+describe('what the to-do stylesheet keeps', () => {
+  /**
+   * The to-do stylesheet's rules, each with the at-rules it sits in and its declarations as
+   * written: happy-dom computes no container query and no line clamp, so these are read by value.
+   */
+  const rules = () => {
+    const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+    const out: Array<{ at: string; selector: string; declarations: string[] }> = [];
+    const within: string[] = [];
+    let start = 0;
+    for (let at = 0; at < source.length; at += 1) {
+      if (source[at] === '}') {
+        within.pop();
+        start = at + 1;
+      } else if (source[at] === '{') {
+        const prelude = source.slice(start, at).trim().replace(/\s+/g, ' ');
+        if (prelude.startsWith('@')) {
+          within.push(prelude);
+          start = at + 1;
+          continue;
+        }
+        const end = source.indexOf('}', at);
+        const declarations = source
+          .slice(at + 1, end)
+          .split(';')
+          .map((each) => each.trim().replace(/\s+/g, ' '))
+          .filter(Boolean);
+        for (const selector of prelude.split(',')) {
+          out.push({ at: within.join(' '), selector: selector.trim(), declarations });
+        }
+        at = end;
+        start = end + 1;
+      }
+    }
+    return out;
+  };
+
+  it('cuts a to-do’s title at the card’s title_max_lines, with room for marks above and below', async () => {
+    expect(rules().filter((rule) => rule.selector === '.todo-cell .todo-title')).toEqual([
+      {
+        at: '',
+        selector: '.todo-cell .todo-title',
+        declarations: [
+          'display: -webkit-box',
+          '-webkit-box-orient: vertical',
+          '-webkit-line-clamp: var(--calendar-card-title-max-lines, none)',
+          'overflow: hidden',
+          'padding-block: 0.375em 0.2em',
+          'margin-block: -0.375em -0.2em',
+          'white-space: normal',
+          'overflow-wrap: anywhere',
+        ],
+      },
+    ]);
+    // The property it reads is the one the card writes from title_max_lines, above its to-dos.
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3, title_max_lines: 2 });
+    const title = detailsOf(card, 'Pack the swim bag').querySelector('.todo-title')!;
+    const writer = [...card.shadowRoot!.querySelectorAll<HTMLElement>('[style]')].find(
+      (element) => element.style.getPropertyValue('--calendar-card-title-max-lines') === '2',
+    );
+    expect(writer?.contains(title)).toBe(true);
+  });
+
+  it('hides a compact entry’s words from sight only, so assistive technology still reads them', async () => {
+    const hidden = [
+      'position: absolute',
+      'inline-size: 1px',
+      'block-size: 1px',
+      'overflow: hidden',
+      'clip-path: inset(50%)',
+      'white-space: nowrap',
+    ];
+    const all = rules();
+    expect(
+      all
+        .filter((rule) =>
+          / \.todo-entry-(words|count)$|^\.todo-entry-(words|count)$/.test(rule.selector),
+        )
+        .map(({ at, selector, declarations }) => [at, selector, declarations]),
+    ).toEqual([
+      ['', '.todo-entry-count', ['display: none']],
+      ['@container todo-entry (width < 9em)', '.todo-entry-words', hidden],
+      ['@container todo-entry (width < 9em)', '.todo-entry-count', ['display: inline']],
+      ['@container todo-dl-head (width < 15em)', '.todo-dl-head .todo-entry-words', hidden],
+      [
+        '@container todo-dl-head (width < 15em)',
+        '.todo-dl-head .todo-entry-count',
+        ['display: inline'],
+      ],
+      ['@container todo-dl-head (width < 19em)', '.todo-dl-today .todo-entry-words', hidden],
+      [
+        '@container todo-dl-head (width < 19em)',
+        '.todo-dl-today .todo-entry-count',
+        ['display: inline'],
+      ],
+    ]);
+    // Where the entry is no button, its words are all it reads: its count and glyph are hidden.
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 7,
+        toolbar: { show: true, todos: false, view_switcher_layouts: ['list', 'month'] },
+        todos: { sidebar: 'closed' },
+      },
+      1200,
+    );
+    const entry = $(card, 'span.todo-entry')!;
+    expect(text(entry.querySelector('.todo-entry-words'))).toBe('2 overdue');
+    expect(entry.querySelector('.todo-entry-count')?.getAttribute('aria-hidden')).toBe('true');
+    expect(entry.querySelector('.todo-entry-glyph')?.getAttribute('aria-hidden')).toBe('true');
   });
 });
