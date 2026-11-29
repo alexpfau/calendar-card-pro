@@ -6,6 +6,7 @@ import type { HaFormSchema, SelectorSchema } from './ha-form';
 import { foldsWhileTyped, normalizeFieldValue, normalizeRootValue, optionPath } from './normalize';
 import { walkSchema } from './panels';
 import * as Synthetic from './synthetic';
+import { todoSetupOf, todosApply } from './todos';
 import * as Value from './value';
 import {
   BLOCK_KEYS,
@@ -152,14 +153,19 @@ export function workspaceConfig(
 
 /**
  * The layout a card opens in, as the card reads it: its `view`, or List where that is missing or
- * names no layout (`ViewConfig.validateView`). The editor's chips and its form data both read it
- * here, so the two cannot disagree about which layout the switcher always offers.
+ * names no layout (`ViewConfig.validateView`). Under `view: todos` on a card with lists and a
+ * calendar it is the layout a calendar choice returns to, the first the switcher's list writes
+ * (`TodoSetup.returnLayout`), as the card rewrites it (spec §2.2); on a card without lists that
+ * view names no layout. The editor's chips and its form data both read it here, so the two cannot
+ * disagree about which layout the switcher always offers.
  *
  * @param config - The card's configuration
  * @returns The starting layout
  */
 export function startingView(config: Readonly<Types.Config>): Types.EffectiveView {
-  return ViewConfig.VIEWS.includes(config.view) ? config.view : 'list';
+  if (ViewConfig.VIEWS.includes(config.view)) return config.view;
+  const setup = (config.view as unknown) === 'todos' ? todoSetupOf(config) : undefined;
+  return setup?.startsOnTodos ? setup.returnLayout : 'list';
 }
 
 /**
@@ -212,6 +218,8 @@ export function workspaceFormData(
     // layout the card opens in, whatever layout is being edited.
     toolbar: Value.toolbarFormBlock({ ...projected, view: startingView(config) }),
     overlay: Value.overlayFormBlock(projected),
+    // The To-dos page's settings, each at the value the card reads, on a card with lists alone.
+    ...(todosApply(config) ? { todos: Value.todosFormBlock(projected) } : {}),
     ...Synthetic.deriveSyntheticData(projected, held, viewForWorkspace(workspace)),
   };
   for (const [key, text] of Object.entries(pending)) {
