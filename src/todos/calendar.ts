@@ -107,6 +107,8 @@ export function createCalendar(
   const tracking = new WeakSet<Session>();
   /** Where an overdue entry pressed in the Day Panel routes, once the panel has closed. */
   const routes = new WeakMap<Session, 'sidebar' | 'view'>();
+  /** Where focus goes once the details stacked above a closed Day Panel have closed too. */
+  const afterStacked = new WeakMap<Session, () => void>();
 
   interface Projection {
     readonly days: Map<string, DayTodo[]>;
@@ -277,6 +279,9 @@ export function createCalendar(
     const ended = whenEnded(inner, () => {
       const panel = panels.get(session);
       if (panel) panels.set(session, { status: panel.status });
+      const then = afterStacked.get(session);
+      afterStacked.delete(session);
+      then?.();
     });
     host.openPopover(
       {
@@ -853,6 +858,17 @@ export function createCalendar(
   const live = (element: HTMLElement | null | undefined) =>
     element?.isConnected ? element : undefined;
 
+  /** Whether an element is inside a dialog that has closed, across shadow roots: nowhere to be. */
+  const inClosedDialog = (element: Element) => {
+    for (let at: Element | null = element; at;) {
+      const dialog = at.closest('dialog');
+      if (dialog) return !dialog.open;
+      const root = at.getRootNode();
+      at = root instanceof ShadowRoot ? root.host : null;
+    }
+    return false;
+  };
+
   /** An element focus can be moved to, given `tabindex="-1"` where it takes none of its own. */
   const focusable = (element: HTMLElement | undefined) => {
     if (element && element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
@@ -1014,33 +1030,39 @@ export function createCalendar(
       if (!session) return;
       const panel = panels.get(session);
       panels.delete(session);
-      panel?.close?.();
       const to = routes.get(session);
       routes.delete(session);
+      // Its anchor gone, focus goes to the day it opened for, else the card's terminal target
+      // (spec §4.7), where closing has left it nowhere: once the details stacked above it have
+      // played their way out too, since until then focus is theirs.
+      const toDay = () => {
+        const now = deepActive();
+        const root = host.root();
+        const left = now?.getRootNode();
+        const nowhere =
+          !now ||
+          now === document.body ||
+          now === root?.host ||
+          inClosedDialog(now) ||
+          (left instanceof ShadowRoot && !!left.querySelector('.day-panel'));
+        if (!lost || !nowhere) return;
+        const key = dayKey(lost);
+        const label = root?.getElementById(`calendar-card-day-${key}`);
+        const day =
+          label?.closest<HTMLElement>('.month-day, .column-day-header, .date-column') ??
+          root?.querySelector<HTMLElement>(
+            `.day-add-button[aria-describedby="calendar-card-day-${key}"]`,
+          ) ??
+          undefined;
+        (focusable(day) ?? session.focusTarget()).focus({ preventScroll: true });
+      };
+      if (panel?.close && !to && lost) afterStacked.set(session, toDay);
+      panel?.close?.();
       if (to) {
         route(host, to);
         return;
       }
-      // Its anchor gone, focus goes to the day it opened for, else the card's terminal target
-      // (spec §4.7), where closing has left it nowhere.
-      const now = deepActive();
-      const root = host.root();
-      const left = now?.getRootNode();
-      const nowhere =
-        !now ||
-        now === document.body ||
-        now === root?.host ||
-        (left instanceof ShadowRoot && !!left.querySelector('.day-panel'));
-      if (!lost || !nowhere) return;
-      const key = dayKey(lost);
-      const label = root?.getElementById(`calendar-card-day-${key}`);
-      const day =
-        label?.closest<HTMLElement>('.month-day, .column-day-header, .date-column') ??
-        root?.querySelector<HTMLElement>(
-          `.day-add-button[aria-describedby="calendar-card-day-${key}"]`,
-        ) ??
-        undefined;
-      (focusable(day) ?? session.focusTarget()).focus({ preventScroll: true });
+      if (!panel?.close) toDay();
     },
   };
 }

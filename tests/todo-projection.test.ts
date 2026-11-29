@@ -624,6 +624,39 @@ describe('a calendar to-do that leaves', () => {
     expect(now?.textContent).toContain('18');
   });
 
+  it('gives focus to its day once a to-do’s details above it have played their way out', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')]
+      .find((body) => text(body.querySelector('.todo-title')) === 'Errand 5')!
+      .click();
+    await play(card);
+    const details = document.body.querySelector(EVENT_POPOVER_TAG) as HTMLElement & {
+      _leave(): unknown[];
+    };
+    expect(details.shadowRoot!.querySelector('dialog')?.open).toBe(true);
+    let played: () => void = () => {};
+    // A way out that takes until it is played, as the browser's animation does.
+    details._leave = () => [
+      { finished: new Promise<void>((resolve) => (played = resolve)), cancel: () => {} },
+    ];
+    await push(
+      card,
+      CHORES,
+      BUSY.filter((item) => !/^t[0-2]$/.test((item as { uid: string }).uid)),
+    );
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    played();
+    await play(card);
+    expect(details.shadowRoot!.querySelector('dialog')?.open).toBe(false);
+    const now = card.shadowRoot!.activeElement as HTMLElement | null;
+    expect(now?.classList.contains('date-column')).toBe(true);
+    expect(now?.textContent).toContain('18');
+  });
+
   it('is not sent while the keyboard stays on its checkbox, with no sidebar or To-dos view', async () => {
     const card = await mount({ view: 'list', days_to_show: 7 });
     expect($(card, '.todo-sb, .todo-view')).toBeNull();
