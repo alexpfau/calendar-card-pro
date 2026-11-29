@@ -82,6 +82,7 @@ import {
   type PageDef,
   type PageId,
   STARTING_LAYOUT_BLOCK,
+  TODO_PAGES,
   isUnscopedPage,
   keepsNoLayoutCopy,
   placementOf,
@@ -4361,12 +4362,12 @@ export class CalendarCardProEditor extends LitElement {
       }
       // A whole-card setting this topic names, by a row that opens it at home. One a withheld
       // heading handed on to this one comes after its own settings.
-      for (const { id } of plan.references) {
-        const field = present.get(id);
+      for (const { id, off } of plan.references) {
+        const field = off ? known(id) : present.get(id);
         if (field === undefined) continue;
         items.push({
           at: order.get(id) ?? order.size,
-          drawn: keyed(`${ownerPrefix}:${id}:reference`, this._renderReference(field, ctx)),
+          drawn: keyed(`${ownerPrefix}:${id}:reference`, this._renderReference(field, ctx, off)),
         });
       }
       // The layouts holding the setting a whole-card one goes with, after it.
@@ -5223,9 +5224,10 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param field - The setting
    * @param ctx - Schema context
+   * @param off - Whether it waits on the toolbar, which is hidden: its value reads "Toolbar off"
    * @returns The row
    */
-  private _renderReference(field: IndexedField, ctx: SchemaCtx): TemplateResult {
+  private _renderReference(field: IndexedField, ctx: SchemaCtx, off?: boolean): TemplateResult {
     const home = placementOf(field.id)?.page;
     const page = PAGES.find((each) => each.id === home);
     const where = page === undefined ? '' : this._pageTitle(page, ctx);
@@ -5240,14 +5242,15 @@ export class CalendarCardProEditor extends LitElement {
         ? undefined
         : (Summary.wordValue(field, raw, ctx.language, this._describe) ??
           (typeof raw === 'object' ? undefined : String(raw)));
-    const value =
-      worded ??
-      Unset.unsetWord(
-        field.id,
-        (k, values) => this._string(ctx, k, values),
-        (name) => this._string(ctx, name),
-        this._todayTile(),
-      );
+    const value = off
+      ? this._string(ctx, 'state.toolbar_off')
+      : (worded ??
+        Unset.unsetWord(
+          field.id,
+          (k, values) => this._string(ctx, k, values),
+          (name) => this._string(ctx, name),
+          this._todayTile(),
+        ));
     const whole = this._string(ctx, 'state.whole_card');
     const focusKey = `reference:${field.id}`;
     return ShownView.referenceRow({
@@ -5466,6 +5469,10 @@ export class CalendarCardProEditor extends LitElement {
     if (route.kind !== 'page') return false;
     if (route.scope !== undefined) {
       return topicsFor(route.scope).some((candidate) => candidate.id === route.page);
+    }
+    // The To-dos page is a card with lists' alone (spec §18.1): once the last list goes, so does it.
+    if (TODO_PAGES.has(route.page) && (!this._config || !Todos.todosApply(this._config))) {
+      return false;
     }
     return PAGES.some((candidate) => candidate.id === route.page);
   }

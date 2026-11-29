@@ -229,6 +229,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Drawn alone while the editor's language is on its way, where Home Assistant has no word.
   'state.loading': 'Loading…',
   'state.whole_card': 'Whole Card',
+  // The Sidebar Button's row on the To-dos page while the toolbar it sits in is hidden.
+  'state.toolbar_off': 'Toolbar off',
   // Under a Grid setting while Layout Defaults stores a value Grid's own default overrides.
   'state.ignored': "Uses {layout}'s Default, Not {value} From Layout Defaults",
   'state.from_all_layouts': 'From Layout Defaults',

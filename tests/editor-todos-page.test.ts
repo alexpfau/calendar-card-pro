@@ -101,11 +101,13 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await editor.updateComplete;
     expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
     expect(headings(editor)).toEqual(['Sidebar', 'In the Calendar', 'Changing To-dos']);
-    // Every setting the page holds, Show and Minimum Rows folded until opened.
+    // Every setting the page holds, Show and Minimum Rows folded until opened, and the Sidebar
+    // Button's row, which says the toolbar is off here (spec §18.3).
     expect(drawn(group(editor, 'heading.todos_sidebar'))).toEqual([
       'card:todos.sidebar',
       'card:todos.sidebar_mode',
       'card:todos.sidebar_min_rows',
+      '→ card:toolbar.todos',
     ]);
     expect(
       [...root.querySelectorAll<HTMLElement>('.setting.open[data-setting^="card:todos."]')].map(
@@ -139,6 +141,25 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     expect(editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim()).toBe(
       'Card & Header',
     );
+  });
+
+  it('names the Sidebar Button with the toolbar hidden too, saying the toolbar is off', async () => {
+    for (const config of [mixed(), mixed({ toolbar: { show: false } }), todoOnly()]) {
+      const editor = await mountEditor(config);
+      await goPage(editor, 'todos');
+      const row = editor.shadowRoot!.querySelector<HTMLElement>(
+        '[data-reference="card:toolbar.todos"]',
+      );
+      expect(row, JSON.stringify(config)).not.toBeNull();
+      expect(row!.querySelector('.setting-value')?.textContent?.trim()).toBe('Toolbar off');
+      expect(row!.textContent).toContain('Card & Header');
+      row!.querySelector<HTMLElement>('button')!.click();
+      await editor.updateComplete;
+      expect(editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim()).toBe(
+        'Card & Header',
+      );
+      editor.remove();
+    }
   });
 
   it('shows each setting at the card’s value and writes it under todos:, reset to its default', async () => {
@@ -335,6 +356,29 @@ describe('the Layouts block’s To-dos row on a card with lists', () => {
     editor.setConfig(plain);
     await editor.updateComplete;
     expect(row()).toBeNull();
+  });
+
+  it('leaves the To-dos page for the overview when the last list goes while it is open', async () => {
+    const plain = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
+    const editor = await mountEditor(mixed({ toolbar: { show: true } }));
+    await goPage(editor, 'todos');
+    expect(editor.shadowRoot!.querySelector('[data-page="todos"]')).not.toBeNull();
+    // A change made there is a step Undo could reach, until the YAML changes under it.
+    await changeField(editor, 'card:todos.allow_edit', false);
+    editor.setConfig(plain);
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector('[data-page="todos"]')).toBeNull();
+    expect(editor.shadowRoot!.querySelector('.overview')).not.toBeNull();
+    // The place is gone, not hidden: the list coming back does not reopen it, and Undo has no step
+    // to take back there.
+    const writes = reportsOf(editor).length;
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="undo"]')?.click();
+    await editor.updateComplete;
+    expect(reportsOf(editor)).toHaveLength(writes);
+    editor.setConfig(mixed());
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector('[data-page="todos"]')).toBeNull();
+    expect(editor.shadowRoot!.querySelector('.overview')).not.toBeNull();
   });
 
   it('writes view: todos and nothing more beside a list that leaves To-dos out', async () => {

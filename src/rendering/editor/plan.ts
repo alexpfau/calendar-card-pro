@@ -154,8 +154,12 @@ export interface HeadingPlan {
     readonly unmet: Prereq;
     readonly source: 'here' | 'all-layouts';
   }>;
-  /** Whole-card settings named here by a row that opens them at home, in registry order. */
-  readonly references: ReadonlyArray<{ readonly id: FieldId }>;
+  /**
+   * Whole-card settings named here by a row that opens them at home, in registry order. `off`:
+   * the setting waits on the toolbar, which is hidden, so its row says so (the Sidebar Button's,
+   * spec §18.3).
+   */
+  readonly references: ReadonlyArray<{ readonly id: FieldId; readonly off?: true }>;
   /**
    * Whether the kind of card withholds the whole heading: every setting under it waits on a
    * calendar the card does not have (`gates.ts` › `CALENDAR_GATE`). The page draws one line for
@@ -1080,6 +1084,10 @@ function planHeadings(headings: ReadonlyArray<HeadingDef>, ctx: PlanCtx): Headin
     for (const [id, placed] of fieldsInDrawOrder(heading, ctx.workspace, ctx.present.fields)) {
       if (placed === 'reference') {
         if (ctx.present.fields.has(id)) references.push({ id });
+        // The Sidebar Button's row is a card with lists' while its toolbar is hidden too, saying so.
+        else if (id === SIDEBAR_BUTTON && todosApply(ctx.config) && ctx.universe.fields.has(id)) {
+          references.push({ id, off: true });
+        }
         continue;
       }
       // A copy is drawn, gated and folded as at home.
