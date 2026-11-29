@@ -82,6 +82,7 @@ export const WEIGHTS = {
   'tests/editor-search-aliases.test.ts': 14,
   'tests/editor-shown-set.test.ts': 14,
   'tests/month-cache-key.test.ts': 14,
+  'tests/todo-dock-fit.test.ts': 14,
   'tests/editor-audit.test.ts': 13,
   'tests/grid-draw-add.test.ts': 13,
   'tests/month-narrow.test.ts': 13,
