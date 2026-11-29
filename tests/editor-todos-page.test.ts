@@ -322,6 +322,21 @@ describe('the Layouts block’s To-dos row on a card with lists', () => {
     await editor.updateComplete;
   }
 
+  it('comes and goes as the card gains and loses its lists, while the editor stays open', async () => {
+    const plain = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
+    const editor = await mountEditor(plain);
+    const row = (): Element | null =>
+      editor.shadowRoot!.querySelector('.layout-block [data-focus="nav:todos"]');
+    expect(row()).toBeNull();
+    // A list added in the YAML editor arrives as a new configuration, not as a reload.
+    editor.setConfig(mixed());
+    await editor.updateComplete;
+    expect(row()).not.toBeNull();
+    editor.setConfig(plain);
+    await editor.updateComplete;
+    expect(row()).toBeNull();
+  });
+
   it('writes view: todos and nothing more beside a list that leaves To-dos out', async () => {
     const editor = await mountEditor(
       mixed({ toolbar: { show: true, view_switcher_layouts: ['month', 'list'] }, view: 'month' }),
