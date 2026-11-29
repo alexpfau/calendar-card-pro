@@ -1847,22 +1847,25 @@ export function toolbarRows(
 
 /**
  * Render the title row of a card with lists drawn without a toolbar: the title at its start, and
- * at its end + while the To-dos view shows (its room kept otherwise) and the minimal switcher.
+ * at its end + while the To-dos view shows (its room kept otherwise), the minimal switcher and, in
+ * an overlay, Close.
  *
  * @param title - The title block
  * @param add - +, null to keep its room, undefined for none
  * @param switcher - The minimal switcher, or none
+ * @param close - The overlay's Close, or none
  * @returns The row
  */
 export function renderTitleRow(
   title: TemplateResult,
   add: AddEventButton | null | undefined,
   switcher: ViewSwitcher | undefined,
+  close?: CloseButton,
 ): TemplateResult {
   return html`<div class="todo-title-row">
     ${title}
     <div class="todo-title-end card-toolbar">
-      ${add ? renderAddEventButton(add) : add === null ? SLOT : nothing}${switcher ? renderViewSwitcher(switcher, false) : nothing}
+      ${add ? renderAddEventButton(add) : add === null ? SLOT : nothing}${switcher ? renderViewSwitcher(switcher, false) : nothing}${close ? renderCloseButton(close) : nothing}
     </div>
   </div>`;
 }

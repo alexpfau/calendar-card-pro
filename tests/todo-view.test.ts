@@ -887,6 +887,55 @@ describe('+ in the To-dos view', () => {
   });
 });
 
+describe('an overlay drawn without a toolbar', () => {
+  it.each([
+    ['titled', 'Family'],
+    ['untitled', undefined],
+  ])('keeps +, the switcher and Close in its title row, %s', async (_name, title) => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, title, overlay: { toolbar: { show: false } } }, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="today"]');
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    const params = requests[requests.length - 1].dialogParams as {
+      config: Record<string, unknown>;
+      todos: unknown;
+    };
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, hidden: [], todos: params.todos };
+    inner.setConfig(params.config);
+    inner.hass = at.hass;
+    inner.addEventListener('show-dialog', (ev) =>
+      requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+    );
+    document.body.appendChild(inner);
+    await settle([inner]);
+    deliverWidth(inner, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await loaded(inner);
+    expect(selected(inner)).toBe('today');
+    expect($(inner, '.toolbar-actions, .toolbar-heading')).toBeNull();
+    expect($$(inner, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'toolbar-button add-event-button',
+      'view-switcher',
+      'toolbar-button close-button',
+    ]);
+    const before = requests.length;
+    await press(inner, '.todo-title-end > .add-event-button');
+    expect(requests.length).toBe(before + 1);
+    // Back on the calendar, the overlay's own layout, Grid by default: + keeps its room and Close
+    // stays last.
+    await press(inner, '.todo-title-end [data-view="grid"]');
+    expect($$(inner, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'todos-slot',
+      'view-switcher',
+      'toolbar-button close-button',
+    ]);
+  });
+});
+
 describe('the title in the To-dos view', () => {
   it('stays the small label, where the calendar’s is beside the sidebar, with the rail or without', async () => {
     TodoConfig.TODO_SURFACES.add('sidebar');

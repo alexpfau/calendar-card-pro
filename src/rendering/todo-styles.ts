@@ -79,9 +79,9 @@ export const todoSeamStyles: CSSResult = css`
   }
 
   /* The title row without a toolbar: the title, wrapping within its own block, and at the row's
-     end + and the minimal switcher, centered on the title's first line, one line of it tall. The
-     row keeps the title's margin below it, with a title or without. The end is a .card-toolbar
-     for the toolbar's fills, without the toolbar's inset. */
+     end +, the minimal switcher and, in an overlay, Close, centered on the title's first line,
+     one line of it tall. The row keeps the title's margin below it, with a title or without. The
+     end is a .card-toolbar for the toolbar's fills, without the toolbar's inset. */
   .todo-title-row {
     display: flex;
     align-items: flex-start;
@@ -100,9 +100,10 @@ export const todoSeamStyles: CSSResult = css`
     flex: none;
     align-items: center;
     gap: 8px;
-    block-size: calc(
-      1.33 * var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))
-    );
+    /* The title's own size, however title_font_size writes it, so 1.33em is one line of the
+       title; the buttons inside set sizes of their own. */
+    font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
+    block-size: 1.33em;
     margin-inline-start: auto;
     padding-inline-start: 0;
   }

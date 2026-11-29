@@ -9,7 +9,7 @@
  */
 
 import { css, html } from 'lit';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
@@ -21,6 +21,7 @@ import type * as Types from '../src/config/types';
 import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as MonthRender from '../src/rendering/month';
+import { cardStyles } from '../src/rendering/styles';
 import { type TodoLeaves, aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { todoStyles } from '../src/todos/styles';
@@ -340,6 +341,29 @@ describe('the dock', () => {
   });
 });
 
+/**
+ * Closes dialogs as a browser does, with the close event queued as a task rather than dispatched
+ * inside `close()`, which happy-dom does: a render can then come between the two.
+ */
+function queueDialogCloseEvents(): void {
+  const close = HTMLDialogElement.prototype.close;
+  const spy = vi.spyOn(HTMLDialogElement.prototype, 'close');
+  onTestFinished(() => spy.mockRestore());
+  spy.mockImplementation(function (this: HTMLDialogElement, value?: string) {
+    const dispatch = this.dispatchEvent;
+    this.dispatchEvent = (event: Event) => {
+      if (event.type !== 'close') return dispatch.call(this, event);
+      setTimeout(() => dispatch.call(this, event), 0);
+      return true;
+    };
+    try {
+      close.call(this, value);
+    } finally {
+      this.dispatchEvent = dispatch;
+    }
+  });
+}
+
 describe('a card with lists', () => {
   it('draws nothing new while no surface is on', async () => {
     const card = await mount({ ...LIST_CARD, view: 'month' });
@@ -440,6 +464,56 @@ describe('a card with lists', () => {
     await settle([card]);
     expect(showModal).toHaveBeenCalledTimes(1);
     expect($<HTMLDialogElement>(card, '.layout-menu')!.open).toBe(true);
+  });
+
+  it('closes the pill’s open menu when the pill turns to returning, and never says it expanded', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    queueDialogCloseEvents();
+    const card = await mount({ ...LIST_CARD, view: 'month' }, 200);
+    const pill = () => $(card, '.view-switcher-pill')!;
+    const menu = () => $<HTMLDialogElement>(card, '.layout-menu')!;
+    pill().click();
+    await settle([card]);
+    expect([menu().open, pill().getAttribute('aria-expanded')]).toEqual([true, 'true']);
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      ...LIST_CARD,
+      view: 'todos',
+    });
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    expect($(card, '.todo-view')).not.toBeNull();
+    expect(menu().open).toBe(false);
+    expect([pill().getAttribute('aria-haspopup'), pill().getAttribute('aria-expanded')]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it('closes the pill’s open menu when editing turns it to returning', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    queueDialogCloseEvents();
+    const card = await mount({ ...LIST_CARD, view: 'todos' }, 200);
+    const pill = () => $(card, '.view-switcher-pill')!;
+    const menu = () => $<HTMLDialogElement>(card, '.layout-menu')!;
+    // Back on the calendar, then the menu.
+    pill().click();
+    await settle([card]);
+    pill().click();
+    await settle([card]);
+    expect(menu().open).toBe(true);
+    Object.assign(card, { editMode: true });
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    expect($(card, '.todo-view')).not.toBeNull();
+    expect(menu().open).toBe(false);
+    expect([pill().getAttribute('aria-haspopup'), pill().getAttribute('aria-expanded')]).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it('keeps the pill on To-dos while the card is edited', async () => {
@@ -1053,6 +1127,58 @@ describe('the seams’ stylesheet', () => {
     expect(1000 - TodoConfig.sidebarWidth(1000) - parseFloat(value('.todo-dock', 'gap')!)).toBe(
       TodoConfig.calendarWidth(1000),
     );
+  });
+
+  it('holds the title row’s and the To-dos heading row’s rules by value', () => {
+    const own = [
+      '.todo-title-row',
+      '.todo-title-row > .card-header',
+      '.todo-title-end',
+      '.view-switcher.split.returns .view-switcher-caret',
+      '.toolbar-heading.todos-body',
+      '.toolbar-heading.beside-dock',
+    ];
+    expect(
+      seams
+        .filter((decl) => decl.selectors.some((selector) => own.includes(selector)))
+        .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]),
+    ).toEqual([
+      ['.view-switcher.split.returns .view-switcher-caret', 'visibility', 'hidden'],
+      ['.todo-title-row', 'display', 'flex'],
+      ['.todo-title-row', 'align-items', 'flex-start'],
+      ['.todo-title-row', 'gap', '8px'],
+      ['.todo-title-row', 'margin-block-end', '16px'],
+      ['.todo-title-row > .card-header', 'flex', '1 1 auto'],
+      ['.todo-title-row > .card-header', 'min-width', '0'],
+      ['.todo-title-row > .card-header', 'margin-block-end', '0'],
+      ['.todo-title-end', 'display', 'flex'],
+      ['.todo-title-end', 'flex', 'none'],
+      ['.todo-title-end', 'align-items', 'center'],
+      ['.todo-title-end', 'gap', '8px'],
+      // One line of the title tall, in the title's own size, whatever unit it is written in.
+      [
+        '.todo-title-end',
+        'font-size',
+        'var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))',
+      ],
+      ['.todo-title-end', 'block-size', '1.33em'],
+      ['.todo-title-end', 'margin-inline-start', 'auto'],
+      ['.todo-title-end', 'padding-inline-start', '0'],
+      ['.toolbar-heading.todos-body', 'margin-bottom', '0'],
+      [
+        '.toolbar-heading.beside-dock',
+        'margin-inline-start',
+        'calc(var(--todo-dock-inline, 0px) + 16px)',
+      ],
+    ]);
+    // The title's own size and line height, which the end group's are read from.
+    const card = declarations(cardStyles.cssText).filter((decl) =>
+      decl.selectors.includes('.card-header'),
+    );
+    expect(card.find((decl) => decl.property === 'font-size')?.value).toBe(
+      'var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))',
+    );
+    expect(card.find((decl) => decl.property === 'line-height')?.value).toBe('1.33');
   });
 
   it('stands the To-dos heading row in as the dock does, and tops the pane’s heading like the month', () => {

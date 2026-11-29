@@ -3157,23 +3157,43 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The title row of a card with lists drawn without a toolbar: the title, then at its end + and
-   * the minimal switcher on a mixed card, or + alone on a to-do-only card. + adds a to-do while the
-   * To-dos view shows, where a list can take one; the calendar keeps its room, so a switch moves
-   * nothing and never rewraps the title.
+   * What the title row of a card with lists drawn without a toolbar holds at its end: + and the
+   * minimal switcher on a mixed card, or + alone on a to-do-only card, and the overlay's Close
+   * last, which then makes no toolbar of its own. + adds a to-do while the To-dos view shows, where
+   * a list can take one; the calendar keeps its room, so a switch moves nothing and never rewraps
+   * the title.
    *
-   * @returns The row's builder, or undefined where the title stands alone
+   * @returns Its controls, or undefined where no title row is drawn
    */
-  private _titleRow(): ((title: TemplateResult) => TemplateResult) | undefined {
+  private _titleRowParts():
+    | {
+        add: Toolbar.AddEventButton | null | undefined;
+        switcher?: Toolbar.ViewSwitcher;
+        close?: Toolbar.CloseButton;
+      }
+    | undefined {
+    if (this._todoSetup.kind === 'none' || TodoConfig.TODO_SURFACES.size === 0) return undefined;
+    if (Config.resolveToolbar(this.config).show) return undefined;
     const switcher = this._minimalSwitcher();
-    const todoOnly = this._todoSetup.kind === 'todo-only';
-    if (!switcher && !todoOnly) return undefined;
+    if (!switcher && this._todoSetup.kind !== 'todo-only') return undefined;
     const adds =
       Config.resolveToolbar(this.config).addEvent &&
       this._todos?.chrome?.(this._todoHost).canAdd !== false;
     const add = !adds ? undefined : this._showsTodos ? this._todoAddButton() : null;
-    if (!switcher && !add) return undefined;
-    return (title) => Toolbar.renderTitleRow(title, add, switcher);
+    const close = this._closeButton();
+    if (!switcher && !add && !close) return undefined;
+    return { add, switcher, close };
+  }
+
+  /**
+   * The title row of a card with lists drawn without a toolbar (`_titleRowParts`).
+   *
+   * @returns The row's builder, or undefined where the title stands alone
+   */
+  private _titleRow(): ((title: TemplateResult) => TemplateResult) | undefined {
+    const parts = this._titleRowParts();
+    if (!parts) return undefined;
+    return (title) => Toolbar.renderTitleRow(title, parts.add, parts.switcher, parts.close);
   }
 
   /**
@@ -11103,7 +11123,8 @@ class CalendarCardPro extends LitElement {
       refresh: this._refreshButton(),
       search: todoOnly ? undefined : this._searchButton(),
       overlay: this._overlayButton(),
-      close: this._closeButton(),
+      // In the title row where a card with lists draws one without a toolbar (`_titleRowParts`).
+      close: this._titleRowParts()?.close ? undefined : this._closeButton(),
       addEvent: todoOnly ? this._todoOnlyAddButton() : this._addEventButton(),
       customButtons: this._customButtons(),
     };
@@ -13187,11 +13208,13 @@ class CalendarCardPro extends LitElement {
    * Whether an open menu of the collapsed switcher still has its button after the coming render.
    *
    * @returns False where the switcher draws its segments again or goes, the card is being edited,
-   *   or hidden
+   *   or hidden, and where the pill beside To-dos turns to returning to the layout, which opens no
+   *   menu
    */
   private _layoutMenuMayStayOpen(): boolean {
     if (this._isBeingEdited || this.hidden) return false;
-    return this._headerToolbar().viewSwitcher?.collapsed === true;
+    const switcher = this._headerToolbar().viewSwitcher;
+    return switcher?.collapsed === true && switcher.selected !== 'todos';
   }
 
   //-----------------------------------------------------------------------------
