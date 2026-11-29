@@ -476,6 +476,45 @@ describe('the To-dos view', () => {
   });
 });
 
+describe('the ways in', () => {
+  /** Presses a control the keyboard is on, and says whether it still is once the card drew. */
+  async function keepsFocus(card: Card, selector: string): Promise<boolean> {
+    const control = $(card, selector)!;
+    control.focus();
+    control.click();
+    await settle([card]);
+    return card.shadowRoot!.activeElement === $(card, selector);
+  }
+
+  it('keeps focus on the switcher’s segment both ways', async () => {
+    const card = await mount(LIST_CARD, home());
+    expect(await keepsFocus(card, '[data-view="todos"]')).toBe(true);
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+    expect(await keepsFocus(card, '[data-view="month"]')).toBe(true);
+    expect($(card, '.todo-view-surface')).toBeNull();
+  });
+
+  it('keeps focus on To-dos beside the collapsed pill', async () => {
+    const card = await mount(LIST_CARD, home(), 300);
+    expect(await keepsFocus(card, '.view-switcher.split > [data-view="todos"]')).toBe(true);
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+  });
+
+  it('keeps focus on the capsule both ways', async () => {
+    const card = await mount(
+      { ...LIST_CARD, toolbar: { show: true, view_switcher: false } },
+      home(),
+    );
+    const status = () => text($(card, '[role="status"].todo-status, .todo-status'));
+    expect(await keepsFocus(card, '.todo-capsule')).toBe(true);
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+    expect(status()).toBe('To-dos');
+    expect(await keepsFocus(card, '.todo-capsule')).toBe(true);
+    expect($(card, '.todo-view-surface')).toBeNull();
+    expect(status()).toBe('Calendar');
+  });
+});
+
 describe('the to-do popover', () => {
   /** A card on Chores, with Dust the shelves' details open. */
   async function details() {

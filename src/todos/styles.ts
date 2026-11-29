@@ -341,9 +341,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-badge,
-    .todo-overdue-mark,
     .todo-overdue-word {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /* The Today tile's mark takes the dot's ink (spec 17.1), defined on the card. */
+    .todo-overdue-mark {
+      color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));
     }
 
     .todo-dot {

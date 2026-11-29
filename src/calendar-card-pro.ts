@@ -3114,10 +3114,11 @@ class CalendarCardPro extends LitElement {
     const chrome = showing ? undefined : this._todos?.chrome?.(this._todoHost);
     // "Calendar" is a card string, in the card's language, from todos.js (spec §8.3); English
     // until it arrives.
-    const label = showing
-      ? ((this._todos?.strings(this.effectiveLanguage) as { calendar?: string } | undefined)
-          ?.calendar ?? 'Calendar')
-      : Localize.getTranslations(this.effectiveLanguage).viewTodos;
+    const calendar =
+      (this._todos?.strings(this.effectiveLanguage) as { calendar?: string } | undefined)
+        ?.calendar ?? 'Calendar';
+    const todos = Localize.getTranslations(this.effectiveLanguage).viewTodos;
+    const label = showing ? calendar : todos;
     return Toolbar.renderCapsule({
       label,
       name: chrome?.capsuleName ?? label,
@@ -3125,7 +3126,11 @@ class CalendarCardPro extends LitElement {
       overdue: chrome?.overdue,
       showing,
       inert: this._isBeingEdited,
-      onActivate: () => this._showTodos(!showing),
+      onActivate: () => {
+        this._showTodos(!showing);
+        // Its words change and focus stays on it, so the switch is said (spec §8.3).
+        this._todoStatus = showing ? calendar : todos;
+      },
     });
   }
 

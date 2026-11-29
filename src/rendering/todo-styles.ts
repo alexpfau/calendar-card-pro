@@ -9,6 +9,38 @@
 import { type CSSResult, css } from 'lit';
 
 export const todoSeamStyles: CSSResult = css`
+  /* The overdue dot's ink (spec 17.1), on the card so the view's Today tile reads it too: the
+     warning color, then an sRGB floor, an Oklab mix and the chroma put back, each where the browser
+     has it. A theme's --calendar-card-todo-overdue paints the dot instead. */
+  :host {
+    --todo-dot-ink: var(--warning-color, #ffa600);
+    --todo-dot-ink: color-mix(
+      in srgb,
+      var(--warning-color, #ffa600) 55%,
+      var(--primary-text-color)
+    );
+  }
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    :host {
+      --todo-dot-ink: color-mix(
+        in oklab,
+        var(--warning-color, #ffa600) 70%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    :host {
+      --todo-dot-ink: oklab(
+        from color-mix(in oklab, var(--warning-color, #ffa600) 70%, var(--primary-text-color)) l
+          calc(a * 1.8) calc(b * 1.8)
+      );
+    }
+  }
+
   /* The room kept for the sidebar button where it will be drawn, so nothing moves on a switch. */
   .todos-slot {
     flex: none;
@@ -37,7 +69,7 @@ export const todoSeamStyles: CSSResult = css`
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--error-color, #db4437);
+    background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
     box-shadow: 0 0 0 2px var(--calendar-card-background-color, var(--card-background-color));
   }
 
