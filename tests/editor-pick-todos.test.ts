@@ -258,167 +258,181 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   return drawn;
 }
 
+/**
+ * Nine cards drawn, several pressed into place: about 1 s alone, and over 5 s on a loaded CI runner,
+ * so the two tests that draw them all take longer than the default.
+ */
+const RENDERS_TIMEOUT = 30_000;
+
 describe('Pick From Preview’s to-do parts', () => {
-  it('match every selector, and leave no drawn to-do part to a catch-all', async () => {
-    const at = home();
-    const matched = new Set<string>();
-    const unmapped: string[] = [];
-    const absorbed = new Set<string>();
-    let elements = 0;
-    for (const { name, card } of await renders(at)) {
-      const root = card.shadowRoot!;
-      for (const [selectors] of TODO_PICK_PARTS) {
-        for (const selector of selectors.split(', ')) {
-          if (root.querySelector(selector)) matched.add(selector);
+  it(
+    'match every selector, and leave no drawn to-do part to a catch-all',
+    { timeout: RENDERS_TIMEOUT },
+    async () => {
+      const at = home();
+      const matched = new Set<string>();
+      const unmapped: string[] = [];
+      const absorbed = new Set<string>();
+      let elements = 0;
+      for (const { name, card } of await renders(at)) {
+        const root = card.shadowRoot!;
+        for (const [selectors] of TODO_PICK_PARTS) {
+          for (const selector of selectors.split(', ')) {
+            if (root.querySelector(selector)) matched.add(selector);
+          }
+        }
+        for (const element of leaves(root)) {
+          if (element.closest(TODO_SURFACES) === null) continue;
+          elements++;
+          const part = partOn(pathOf(element), card);
+          const entry = part && entryOf(part.element);
+          const label = [element.localName, ...element.classList].join('.');
+          if (entry === undefined || PICK_CATCH_ALLS.has(entry.group)) {
+            unmapped.push(`${name}: ${label}`);
+          } else if (part!.element !== element) {
+            absorbed.add(`${entry.selector} ⊃ ${label}`);
+          }
         }
       }
-      for (const element of leaves(root)) {
-        if (element.closest(TODO_SURFACES) === null) continue;
-        elements++;
-        const part = partOn(pathOf(element), card);
-        const entry = part && entryOf(part.element);
-        const label = [element.localName, ...element.classList].join('.');
-        if (entry === undefined || PICK_CATCH_ALLS.has(entry.group)) {
-          unmapped.push(`${name}: ${label}`);
-        } else if (part!.element !== element) {
-          absorbed.add(`${entry.selector} ⊃ ${label}`);
+      // The denominator: nine renders drew to-do surfaces worth checking.
+      expect(elements).toBeGreaterThan(100);
+      expect(
+        TODO_PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
+          (each) => !matched.has(each),
+        ),
+      ).toEqual([]);
+      expect([...new Set(unmapped)]).toEqual([]);
+      // What each to-do part takes in from inside it, pinned whole, as the card's own are.
+      expect([...absorbed].sort()).toEqual([
+        // A list's chip and its row in the filter's menu: that list.
+        '.legend-chip.todo-list ⊃ span.legend-chip-label',
+        '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
+        '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
+        '.todo-board-card ⊃ span.todo-badge',
+        '.todo-board-card ⊃ span.todo-count',
+        '.todo-board-card ⊃ span.todo-dot',
+        '.todo-board-card ⊃ span.todo-list-name',
+        '.todo-board-card ⊃ svg.todo-icon',
+        '.todo-board-card ⊃ svg.todo-icon.todo-chevron',
+        '.todo-group[data-group^="completed:"] ⊃ button.todo-button.todo-clear',
+        '.todo-group[data-group^="completed:"] ⊃ h3.todo-group-heading.todo-list-heading',
+        '.todo-group[data-group^="fold:"] ⊃ span',
+        '.todo-group[data-group^="fold:"] ⊃ span.todo-count',
+        '.todo-group[data-group^="fold:"] ⊃ svg.todo-icon.todo-chevron',
+        '.todo-pane-title ⊃ span.todo-count',
+        '.todo-pane-title ⊃ span.todo-pane-name',
+        '.todo-pane-title ⊃ span.todo-pane-name.todo-list-heading',
+        '.todo-rail ⊃ h3.todo-rail-heading',
+        '.todo-rail-row[data-at^="list:"] ⊃ span.todo-count',
+        '.todo-rail-row[data-at^="list:"] ⊃ span.todo-dot',
+        '.todo-rail-row[data-at^="list:"] ⊃ span.todo-list-name',
+        '.todo-row[data-key] ⊃ bdi',
+        '.todo-row[data-key] ⊃ bdi.todo-overdue-word',
+        '.todo-row[data-key] ⊃ input.todo-ring',
+        '.todo-row[data-key] ⊃ span',
+        '.todo-row[data-key] ⊃ span.todo-title',
+        '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ button.todo-route',
+        '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-count',
+        '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-list-name.todo-sb-section-coming',
+        '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-list-name.todo-sb-section-overdue',
+        '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-list-name.todo-sb-section-today',
+        '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ svg.todo-icon.todo-chevron',
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-badge',
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-count',
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-dot',
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-list-name.todo-list-heading',
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon',
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon.todo-chevron',
+        '.todo-sb-foot ⊃ span.todo-list-name',
+        '.todo-sb-foot ⊃ svg.todo-icon.todo-chevron',
+        '.todo-sb-mode ⊃ button.todo-sb-segment',
+        '.todo-sb-mode ⊃ span.todo-count',
+        // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
+        '.todo-sidebar ⊃ div.todo-sb-status',
+        '.todo-sidebar ⊃ span',
+        '.todo-sidebar ⊃ span.todo-check',
+        '.todo-sidebar ⊃ span.todo-meta',
+        '.todo-sidebar ⊃ span.todo-meta.todo-sb-due',
+        '.todo-sidebar ⊃ span.todo-title',
+        '.todo-tiles ⊃ span.todo-overdue-mark',
+        '.todo-tiles ⊃ span.todo-tile-count',
+        '.todo-tiles ⊃ span.todo-tile-name',
+        '.todo-tiles ⊃ svg.todo-icon',
+        // A list's add row and a pending add, which name no list `todos.js` marks: the view.
+        '.todo-view ⊃ div.todo-pending',
+        '.todo-view ⊃ input.todo-add-field',
+        '.todo-view ⊃ span',
+        '.todo-view ⊃ span.todo-ring.dotted',
+        '.todo-view ⊃ span.todo-visually-hidden',
+        '.todo-view ⊃ svg.todo-icon',
+        '.todos-button ⊃ svg.toolbar-button-icon',
+        '.todos-entry ⊃ span.toolbar-button-label',
+        '.todos-entry ⊃ span.view-switcher-probe',
+        '.todos-entry ⊃ span.view-switcher-probe.view-switcher-page',
+        '.view-switcher[data-minimal] > button ⊃ span.toolbar-button-label',
+        '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe',
+        '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe.view-switcher-page',
+        '.view-switcher[data-minimal] > button ⊃ svg.view-switcher-icon',
+      ]);
+    },
+  );
+
+  it(
+    'opens the page of the list a part belongs to, picked in the editor',
+    { timeout: RENDERS_TIMEOUT },
+    async () => {
+      const at = home();
+      // Every part of one list the renders draw, as the picker finds it under the pointer.
+      const parts = new Map<Element, PickedPart>();
+      for (const { card } of await renders(at)) {
+        for (const element of card.shadowRoot!.querySelectorAll('*')) {
+          const part = partOn(pathOf(element), card);
+          if (part !== undefined && 'todoList' in part.target) parts.set(part.element, part);
         }
       }
-    }
-    // The denominator: nine renders drew to-do surfaces worth checking.
-    expect(elements).toBeGreaterThan(100);
-    expect(
-      TODO_PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
-        (each) => !matched.has(each),
-      ),
-    ).toEqual([]);
-    expect([...new Set(unmapped)]).toEqual([]);
-    // What each to-do part takes in from inside it, pinned whole, as the card's own are.
-    expect([...absorbed].sort()).toEqual([
-      // A list's chip and its row in the filter's menu: that list.
-      '.legend-chip.todo-list ⊃ span.legend-chip-label',
-      '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
-      '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
-      '.todo-board-card ⊃ span.todo-badge',
-      '.todo-board-card ⊃ span.todo-count',
-      '.todo-board-card ⊃ span.todo-dot',
-      '.todo-board-card ⊃ span.todo-list-name',
-      '.todo-board-card ⊃ svg.todo-icon',
-      '.todo-board-card ⊃ svg.todo-icon.todo-chevron',
-      '.todo-group[data-group^="completed:"] ⊃ button.todo-button.todo-clear',
-      '.todo-group[data-group^="completed:"] ⊃ h3.todo-group-heading.todo-list-heading',
-      '.todo-group[data-group^="fold:"] ⊃ span',
-      '.todo-group[data-group^="fold:"] ⊃ span.todo-count',
-      '.todo-group[data-group^="fold:"] ⊃ svg.todo-icon.todo-chevron',
-      '.todo-pane-title ⊃ span.todo-count',
-      '.todo-pane-title ⊃ span.todo-pane-name',
-      '.todo-pane-title ⊃ span.todo-pane-name.todo-list-heading',
-      '.todo-rail ⊃ h3.todo-rail-heading',
-      '.todo-rail-row[data-at^="list:"] ⊃ span.todo-count',
-      '.todo-rail-row[data-at^="list:"] ⊃ span.todo-dot',
-      '.todo-rail-row[data-at^="list:"] ⊃ span.todo-list-name',
-      '.todo-row[data-key] ⊃ bdi',
-      '.todo-row[data-key] ⊃ bdi.todo-overdue-word',
-      '.todo-row[data-key] ⊃ input.todo-ring',
-      '.todo-row[data-key] ⊃ span',
-      '.todo-row[data-key] ⊃ span.todo-title',
-      '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ button.todo-route',
-      '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-count',
-      '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-list-name.todo-sb-section-coming',
-      '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-list-name.todo-sb-section-overdue',
-      '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-list-name.todo-sb-section-today',
-      '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ svg.todo-icon.todo-chevron',
-      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-badge',
-      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-count',
-      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-dot',
-      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-list-name.todo-list-heading',
-      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon',
-      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon.todo-chevron',
-      '.todo-sb-foot ⊃ span.todo-list-name',
-      '.todo-sb-foot ⊃ svg.todo-icon.todo-chevron',
-      '.todo-sb-mode ⊃ button.todo-sb-segment',
-      '.todo-sb-mode ⊃ span.todo-count',
-      // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
-      '.todo-sidebar ⊃ div.todo-sb-status',
-      '.todo-sidebar ⊃ span',
-      '.todo-sidebar ⊃ span.todo-check',
-      '.todo-sidebar ⊃ span.todo-meta',
-      '.todo-sidebar ⊃ span.todo-meta.todo-sb-due',
-      '.todo-sidebar ⊃ span.todo-title',
-      '.todo-tiles ⊃ span.todo-overdue-mark',
-      '.todo-tiles ⊃ span.todo-tile-count',
-      '.todo-tiles ⊃ span.todo-tile-name',
-      '.todo-tiles ⊃ svg.todo-icon',
-      // A list's add row and a pending add, which name no list `todos.js` marks: the view.
-      '.todo-view ⊃ div.todo-pending',
-      '.todo-view ⊃ input.todo-add-field',
-      '.todo-view ⊃ span',
-      '.todo-view ⊃ span.todo-ring.dotted',
-      '.todo-view ⊃ span.todo-visually-hidden',
-      '.todo-view ⊃ svg.todo-icon',
-      '.todos-button ⊃ svg.toolbar-button-icon',
-      '.todos-entry ⊃ span.toolbar-button-label',
-      '.todos-entry ⊃ span.view-switcher-probe',
-      '.todos-entry ⊃ span.view-switcher-probe.view-switcher-page',
-      '.view-switcher[data-minimal] > button ⊃ span.toolbar-button-label',
-      '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe',
-      '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe.view-switcher-page',
-      '.view-switcher[data-minimal] > button ⊃ svg.view-switcher-icon',
-    ]);
-  });
+      expect(parts.size).toBeGreaterThan(0);
 
-  it('opens the page of the list a part belongs to, picked in the editor', async () => {
-    const at = home();
-    // Every part of one list the renders draw, as the picker finds it under the pointer.
-    const parts = new Map<Element, PickedPart>();
-    for (const { card } of await renders(at)) {
-      for (const element of card.shadowRoot!.querySelectorAll('*')) {
-        const part = partOn(pathOf(element), card);
-        if (part !== undefined && 'todoList' in part.target) parts.set(part.element, part);
+      // The editor of the same card picks each, and opens the page of the list it names.
+      const editor = await mountEditor(
+        { entities: [ANNA], todo_lists: [CHORES, SHOPPING], toolbar: { show: true } },
+        { hass: at.hass },
+      );
+      const keys = [CHORES, SHOPPING];
+      const opened = new Map<string, Set<string>>();
+      const mismatched: string[] = [];
+      for (const part of parts.values()) {
+        // Each from the overview, so a pick that opens nothing reads as the overview, never as the
+        // page an earlier pick left open.
+        await goOverview(editor);
+        (editor as unknown as Picks)._pickPart(part);
+        await editor.updateComplete;
+        const page =
+          editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
+        const list = keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ?? `(${page})`;
+        const selector = entryOf(part.element)!.selector;
+        opened.set(selector, new Set([...(opened.get(selector) ?? []), list]));
+        // Each part opens its own list, as a viewer reads it off the part.
+        // A list's folded done to-dos say only how many: they are the list whose pane holds them.
+        const pane = part.element.closest('.todo-view')?.querySelector('.todo-pane-title');
+        const shown = listShown(part.element) ?? (pane ? listShown(pane) : undefined);
+        if (shown !== list)
+          mismatched.push(`${selector} "${words(part.element)}": ${list}, not ${shown}`);
       }
-    }
-    expect(parts.size).toBeGreaterThan(0);
-
-    // The editor of the same card picks each, and opens the page of the list it names.
-    const editor = await mountEditor(
-      { entities: [ANNA], todo_lists: [CHORES, SHOPPING], toolbar: { show: true } },
-      { hass: at.hass },
-    );
-    const keys = [CHORES, SHOPPING];
-    const opened = new Map<string, Set<string>>();
-    const mismatched: string[] = [];
-    for (const part of parts.values()) {
-      // Each from the overview, so a pick that opens nothing reads as the overview, never as the
-      // page an earlier pick left open.
-      await goOverview(editor);
-      (editor as unknown as Picks)._pickPart(part);
-      await editor.updateComplete;
-      const page =
-        editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
-      const list = keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ?? `(${page})`;
-      const selector = entryOf(part.element)!.selector;
-      opened.set(selector, new Set([...(opened.get(selector) ?? []), list]));
-      // Each part opens its own list, as a viewer reads it off the part.
-      // A list's folded done to-dos say only how many: they are the list whose pane holds them.
-      const pane = part.element.closest('.todo-view')?.querySelector('.todo-pane-title');
-      const shown = listShown(part.element) ?? (pane ? listShown(pane) : undefined);
-      if (shown !== list)
-        mismatched.push(`${selector} "${words(part.element)}": ${list}, not ${shown}`);
-    }
-    expect(mismatched).toEqual([]);
-    expect(
-      Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
-    ).toEqual({
-      '.legend-chip.todo-list': [CHORES, SHOPPING],
-      '.legend-menu-row.todo-list': [CHORES, SHOPPING],
-      '.todo-row[data-key]': [CHORES, SHOPPING],
-      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head': [CHORES, SHOPPING],
-      '.todo-board-card': [CHORES, SHOPPING],
-      '.todo-group[data-group^="completed:"]': [CHORES],
-      '.todo-group[data-group^="fold:"]': [CHORES],
-      '.todo-rail-row[data-at^="list:"]': [CHORES, SHOPPING],
-    });
-  });
+      expect(mismatched).toEqual([]);
+      expect(
+        Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
+      ).toEqual({
+        '.legend-chip.todo-list': [CHORES, SHOPPING],
+        '.legend-menu-row.todo-list': [CHORES, SHOPPING],
+        '.todo-row[data-key]': [CHORES, SHOPPING],
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head': [CHORES, SHOPPING],
+        '.todo-board-card': [CHORES, SHOPPING],
+        '.todo-group[data-group^="completed:"]': [CHORES],
+        '.todo-group[data-group^="fold:"]': [CHORES],
+        '.todo-rail-row[data-at^="list:"]': [CHORES, SHOPPING],
+      });
+    },
+  );
 
   it('takes a to-do entity among the calendars for a calendar, in the filter’s menu and its chips', async () => {
     const at = home();
