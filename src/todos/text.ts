@@ -109,6 +109,17 @@ function format(language: string, options: Intl.DateTimeFormatOptions): Intl.Dat
 }
 
 /**
+ * A day named in full, as the card names a day's "+N more": "Thursday, November 26".
+ *
+ * @param day - The day
+ * @param language - The card's language
+ * @returns The name
+ */
+export function dayName(day: Date, language: string): string {
+  return format(language, { weekday: 'long', month: 'long', day: 'numeric' }).format(day);
+}
+
+/**
  * "Today" or "Tomorrow" in the card's language, capitalized as it stands alone.
  *
  * @param language - The card's language

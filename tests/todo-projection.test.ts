@@ -1,0 +1,1460 @@
+/**
+ * To-dos on calendar days, with the real `todos.js` behind the card's own loader (spec §4): their
+ * rows in List and Columns, a wide month's lines, marks and combined "+N more", a narrow month's
+ * ring and its Day List's one fit, the Day Panel from any layout, the overdue entry's three
+ * routes, and what each layout's events keep: their days, their order and their tracks, which no
+ * to-do ever moves. Only Home Assistant and the layout's sizes are fakes.
+ *
+ * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
+ */
+
+import { css } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { layOutMonthList } from './helpers/month-geometry';
+import { pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, serializeNodes, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import { todoStyles } from '../src/todos/styles';
+import * as EventUtils from '../src/utils/events';
+import * as Loader from '../src/utils/todos-loader';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const NOW = new Date('2026-06-17T10:00:00Z');
+const ANNA = 'calendar.anna';
+const BEN = 'calendar.ben';
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass: Types.Hass;
+  requestUpdate(): void;
+  readonly updateComplete: Promise<boolean>;
+};
+
+const timed = (calendar: string, summary: string, date: string, from: string, to: string) => ({
+  calendar,
+  summary,
+  start: { dateTime: `${date}T${from}:00Z` },
+  end: { dateTime: `${date}T${to}:00Z` },
+});
+
+/** The goldens' events (`todo-projection-goldens.test.ts`). */
+const EVENTS = [
+  { calendar: BEN, summary: 'Holiday', start: { date: '2026-06-15' }, end: { date: '2026-06-16' } },
+  timed(ANNA, 'Physio', '2026-06-16', '07:30', '08:15'),
+  timed(BEN, 'School run', '2026-06-16', '08:00', '08:30'),
+  timed(ANNA, 'Haircut', '2026-06-16', '11:00', '11:30'),
+  timed(BEN, 'Choir', '2026-06-16', '17:00', '18:00'),
+  timed(ANNA, 'Standup', '2026-06-17', '08:00', '08:15'),
+  { ...timed(ANNA, 'Dentist', '2026-06-17', '15:00', '16:00'), location: 'Main Street 1' },
+  timed(BEN, 'Football', '2026-06-17', '18:00', '19:30'),
+  timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00'),
+  timed(ANNA, 'Lunch with David', '2026-06-18', '12:00', '13:00'),
+  timed(BEN, 'Swimming', '2026-06-18', '16:00', '17:00'),
+  timed(BEN, 'Piano', '2026-06-18', '17:30', '18:15'),
+  timed(ANNA, 'Book club', '2026-06-18', '19:00', '21:00'),
+  { calendar: BEN, summary: 'Camp', start: { date: '2026-06-19' }, end: { date: '2026-06-22' } },
+  timed(ANNA, 'Market', '2026-06-24', '11:00', '11:30'),
+];
+
+/** Chores shows on calendar days; Shopping does not, and still counts as overdue. */
+const CHORE_ITEMS = [
+  pushed('c1', 'Call the dentist', { due: '2026-06-17' }),
+  pushed('c2', 'Take out the recycling', { due: '2026-06-17T18:00:00Z' }),
+  pushed('c3', 'Empty the dishwasher', { due: '2026-06-17T08:00:00Z', status: 'completed' }),
+  pushed('c4', 'Water the plants', { due: '2026-06-16' }),
+  pushed('c5', 'Pack the swim bag', { due: '2026-06-18' }),
+  pushed('c6', 'Dust the shelves'),
+  pushed('c7', 'Renew the car insurance', { due: '2026-06-23' }),
+];
+const SHOPPING_ITEMS = [
+  pushed('s1', 'Milk', { due: '2026-06-15' }),
+  pushed('s2', 'Bread', { due: '2026-06-20' }),
+];
+
+let lists: Record<string, unknown[]> = {};
+/** Each list's subscriber, so a test can push what Home Assistant would. */
+let subscribers = new Map<string, (message: unknown) => void>();
+
+/** Home Assistant with both calendars and both lists, whose lists push their items. */
+function fakeHass(): Types.Hass {
+  const state = (id: string, name: string, value = 'off', features = 7) => ({
+    entity_id: id,
+    state: value,
+    attributes: { friendly_name: name, supported_features: features },
+    last_changed: '2026-06-17T08:00:00Z',
+    last_updated: '2026-06-17T08:00:00Z',
+  });
+  return {
+    states: {
+      [ANNA]: state(ANNA, 'Anna'),
+      [BEN]: state(BEN, 'Ben'),
+      [CHORES]: state(CHORES, 'Chores', '5', 127),
+      [SHOPPING]: state(SHOPPING, 'Shopping', '2', 127),
+    },
+    locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+    language: 'en',
+    config: { country: 'DE', time_zone: 'UTC', version: '2026.6.0' },
+    themes: { darkMode: false },
+    user: { id: 'u-anna', is_admin: true },
+    entities: {},
+    devices: {},
+    areas: {},
+    connection: {
+      subscribeMessage: (
+        callback: (message: unknown) => void,
+        message: Record<string, unknown>,
+      ) => {
+        if (message.type !== 'todo/item/subscribe') {
+          return Promise.reject({ code: 'unknown_command' });
+        }
+        const items = lists[message.entity_id as string] ?? [];
+        subscribers.set(message.entity_id as string, callback);
+        setTimeout(() => callback({ items: structuredClone(items) }), 0);
+        return Promise.resolve(() => {});
+      },
+      subscribeEvents: () => Promise.resolve(() => {}),
+      sendMessagePromise: () => new Promise(() => {}),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+    callWS: () => new Promise(() => {}),
+    callService: () => Promise.resolve({}),
+    callApi: (_method: string, path: string) => {
+      const [, id, query] = /^calendars\/([^?]+)\?(.*)$/.exec(path) ?? [];
+      if (!id) return Promise.resolve([]);
+      const params = new URLSearchParams(query);
+      const from = Date.parse(params.get('start')!);
+      const to = Date.parse(params.get('end')!);
+      const at = (when: { dateTime?: string; date?: string }) =>
+        Date.parse(when.dateTime ?? `${when.date}T00:00:00Z`);
+      return Promise.resolve(
+        EVENTS.filter(
+          (event) => event.calendar === id && at(event.start) < to && at(event.end) > from,
+        ).map(({ calendar: _calendar, ...event }) => structuredClone(event)),
+      );
+    },
+    localize: (key: string) =>
+      ({
+        'ui.common.close': 'Close',
+        'ui.components.calendar.event.add': 'Add event',
+        'panel.todo': 'To-do lists',
+        'ui.components.todo.item.edit': 'Edit item',
+      })[key] ?? '',
+    formatEntityState: (_state: unknown, value?: string) => String(value ?? ''),
+  } as unknown as Types.Hass;
+}
+
+const LISTS = [CHORES, { entity: SHOPPING, show_in_calendar: false }];
+
+let recorder: Recorder;
+let unlayOut: () => void = () => {};
+let stopDialogs: () => void = () => {};
+
+/** Home Assistant's dialog manager, as far as `show-dialog` goes. */
+function dialogManager(): () => void {
+  const made = new Map<string, HTMLElement & { hass?: unknown; showDialog(p: unknown): void }>();
+  const listener = (event: Event) => {
+    const detail = (event as CustomEvent<{ dialogTag: string; dialogParams: unknown }>).detail;
+    if (!customElements.get(detail.dialogTag)) return;
+    let dialog = made.get(detail.dialogTag);
+    if (!dialog) {
+      dialog = document.createElement(detail.dialogTag) as never;
+      made.set(detail.dialogTag, dialog!);
+    }
+    dialog!.hass = (event.target as Card).hass;
+    dialog!.showDialog(detail.dialogParams);
+    if (!dialog!.isConnected) document.body.appendChild(dialog!);
+  };
+  document.addEventListener('show-dialog', listener);
+  return () => document.removeEventListener('show-dialog', listener);
+}
+
+/** Lets renders, frames and short timers run. */
+async function play(card: Card | null, ms = 1000): Promise<void> {
+  const elements = () => [
+    card,
+    ...document.body.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>('*'),
+  ];
+  await settle(elements());
+  for (let step = 0; step < ms; step += 50) {
+    vi.advanceTimersByTime(50);
+    await settle(elements(), 1);
+  }
+  await settle(elements());
+}
+
+/** Mounts a card at a width, its lists delivered, in a dashboard of a language. */
+async function mount(
+  config: Record<string, unknown>,
+  width = 400,
+  dashboard?: { language: string; isRTL: boolean },
+): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA, BEN],
+    todo_lists: LISTS,
+    ...config,
+  });
+  const hass = fakeHass();
+  if (dashboard) {
+    // As Home Assistant sends it, from which the dashboard's direction is read.
+    Object.assign(hass, {
+      language: dashboard.language,
+      translationMetadata: {
+        fragments: [],
+        translations: { [dashboard.language]: { nativeName: '', isRTL: dashboard.isRTL } },
+      },
+    });
+  }
+  card.hass = hass;
+  document.body.appendChild(card);
+  await play(card, 0);
+  deliverWidth(card, width);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await play(card);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await play(card);
+  return card;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector);
+const $$ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) => [
+  ...card.shadowRoot!.querySelectorAll<T>(selector),
+];
+const text = (element: Element | null | undefined) =>
+  (element?.textContent ?? '')
+    .replace(/[\u200e\u200f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  EventUtils.clearPageStore();
+  recorder = new Recorder();
+  recorder.install();
+  stopDialogs = dialogManager();
+  unlayOut = layOutMonthList({ room: 400 });
+  lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
+  subscribers = new Map();
+  document.body.replaceChildren();
+});
+
+afterEach(() => {
+  modality.keyboard = false;
+  unlayOut();
+  stopDialogs();
+  document.body.replaceChildren();
+  recorder.uninstall();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/**
+ * A record with each style attribute read as its declarations, sorted, happy-dom's `null` ones
+ * left out: a card with lists draws again as its lists arrive, so its styles are written back by
+ * happy-dom's CSSOM (`todo-projection-goldens.test.ts`).
+ */
+function declarations(record: string): string {
+  return record.replace(/ style="([^"]*)"/g, (_, value: string) => {
+    const parts = value
+      .split(';')
+      .map((part) => {
+        const at = part.indexOf(':');
+        return at === -1 ? '' : `${part.slice(0, at).trim()}: ${part.slice(at + 1).trim()}`;
+      })
+      .filter((part) => part !== '' && !part.endsWith(': null') && !part.endsWith(': '))
+      .sort();
+    return ` style=${JSON.stringify(parts.join('; '))}`;
+  });
+}
+
+/** The card's calendar region, as a record. */
+const region = (card: Card) => declarations(serializeNodes([$(card, '.content-container')!]));
+
+/** Each event the calendar region draws, by its title, with where it is: its day and place. */
+function eventPlaces(card: Card): string[] {
+  // A day's "No events" is no event: a day gaining to-dos drops it (spec §4.1).
+  return $$(card, '.event:not(.todo-cell):not(:has(.empty-day-title))').map((event) => {
+    const title = text(event.querySelector('.event-title, .month-line-title, .grid-banner-title'));
+    const day =
+      event
+        .closest<HTMLElement>('.day-column, .day-table, .lane-day')
+        ?.querySelector('[id^="calendar-card-day-"]')?.id ?? '';
+    const style = event.getAttribute('style') ?? '';
+    const grid =
+      /grid-column:[^;]*;\s*grid-row:[^;]*/.exec(declarations(` style="${style}"`))?.[0] ?? '';
+    return `${title} ${day} ${grid} ${event.id}`.trim();
+  });
+}
+
+/** The visible rows of a List or Columns day, in order: an event's title, ⊙, ○ a to-do, or +N. */
+function rowsOf(day: Element): string[] {
+  return [...day.querySelectorAll('.event, .todo-cell')].map((row) =>
+    row.classList.contains('todo-cell')
+      ? row.querySelector('.todo-entry')
+        ? '⊙'
+        : row.querySelector('.todo-cal-more')
+          ? text(row.querySelector('.todo-cal-more'))
+          : `○ ${text(row.querySelector('.todo-title'))}`
+      : text(row.querySelector('.event-title')),
+  );
+}
+
+/** Pushes a list's items as Home Assistant would, and lets the card draw them. */
+async function push(card: Card, list: string, items: unknown[]): Promise<void> {
+  subscribers.get(list)!({ items: structuredClone(items) });
+  await play(card);
+}
+
+/** The details button of the calendar to-do titled so. */
+const detailsOf = (card: Card, title: string) =>
+  $$(card, '.todo-cell .todo-body').find(
+    (body) => text(body.querySelector('.todo-title')) === title,
+  )!;
+
+const dayOf = (card: Card, key: string) =>
+  $(card, `#calendar-card-day-${key}`)?.closest('.day-table, .day-column') ?? null;
+
+/** With nothing of the lists on a day: Chores without dates, Shopping off the days. */
+function nothingOnDays(): void {
+  lists = {
+    [CHORES]: [pushed('c6', 'Dust the shelves')],
+    [SHOPPING]: SHOPPING_ITEMS.map((item) => ({ ...item, due: null })),
+  };
+}
+
+/** Ten more to-dos on Thursday, for "+N more", and one on Saturday under the bar. */
+const BUSY = [
+  ...CHORE_ITEMS,
+  ...Array.from({ length: 10 }, (_, at) =>
+    pushed(`t${at}`, `Errand ${at + 1}`, { due: '2026-06-18' }),
+  ),
+  pushed('sat', 'Change the bed sheets', { due: '2026-06-20' }),
+];
+
+describe('List', () => {
+  it('merges a day’s to-dos into its events by time, the overdue entry first on today', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
+      '⊙',
+      '○ Call the dentist',
+      '○ Empty the dishwasher',
+      'Dentist',
+      'Football',
+      '○ Take out the recycling',
+    ]);
+    // A day the page draws for its to-dos alone, and none past the page.
+    expect(rowsOf(dayOf(card, '2026-06-23')!)).toEqual(['○ Renew the car insurance']);
+    expect($(card, '#calendar-card-day-2026-06-24')).toBeNull();
+    // The date cell spans every row, a to-do's included.
+    expect($(card, '#calendar-card-day-2026-06-17')!.getAttribute('rowspan')).toBe('6');
+  });
+
+  it('reverses only the time under latest_first, events still first on a tie', async () => {
+    lists[CHORES] = [
+      ...CHORE_ITEMS,
+      pushed('tie', 'Bring the kit', { due: '2026-06-17T18:00:00Z' }),
+    ];
+    const card = await mount({ view: 'list', days_to_show: 7, event_order: 'latest_first' });
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
+      '⊙',
+      'Football',
+      '○ Take out the recycling',
+      '○ Bring the kit',
+      'Dentist',
+      '○ Empty the dishwasher',
+      '○ Call the dentist',
+    ]);
+  });
+
+  it('draws eight to-dos a day and "+N more" after the eighth, which opens the Day Panel', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    const rows = rowsOf(dayOf(card, '2026-06-18')!);
+    expect(rows.filter((row) => row.startsWith('○'))).toHaveLength(8);
+    expect(rows.filter((row) => !row.startsWith('○') && !row.startsWith('+'))).toEqual([
+      'Review',
+      'Lunch with David',
+      'Swimming',
+      'Piano',
+      'Book club',
+    ]);
+    const more = $(card, '.todo-cal-more')!;
+    expect(text(more)).toBe('+3 more');
+    expect(more.getAttribute('aria-label')).toBe('+3 more, 3 to-dos, Thursday, June 18');
+    more.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const listed = [...panel.shadowRoot!.querySelectorAll('.day-panel-rows .todo-title')];
+    expect(listed).toHaveLength(11);
+    // Every event the day has, as Month's panel lists them.
+    expect(
+      panel.shadowRoot!.querySelectorAll('.day-panel-rows .event:not(.todo-cell)'),
+    ).toHaveLength(5);
+  });
+
+  it('draws the date cell a to-do’s first row holds as an event’s first row draws it', async () => {
+    const withTodos = await mount({ view: 'list', days_to_show: 7 });
+    const first = serializeNodes([$(withTodos, '#calendar-card-day-2026-06-17')!]);
+    withTodos.remove();
+    nothingOnDays();
+    const plain = await mount({ view: 'list', days_to_show: 7 });
+    const events = serializeNodes([$(plain, '#calendar-card-day-2026-06-17')!]);
+    expect(declarations(first).replace(/rowspan="\d+"/, '')).toBe(
+      declarations(events).replace(/rowspan="\d+"/, ''),
+    );
+  });
+
+  it('adds a day only to-dos are on once a compact card is unfolded, not while it is folded', async () => {
+    const card = await mount({ view: 'list', days_to_show: 14, compact_days_to_show: 7 });
+    // Tuesday the 23rd holds no event, only Chores' "Renew the car insurance".
+    expect(dayOf(card, '2026-06-23')).toBeNull();
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toContain('○ Call the dentist');
+    (card as unknown as { isExpanded: boolean }).isExpanded = true;
+    await play(card);
+    expect(rowsOf(dayOf(card, '2026-06-23')!)).toEqual(['○ Renew the car insurance']);
+  });
+
+  it('keeps a laned day’s to-dos in a row of their own under the lanes', async () => {
+    const card = await mount({ view: 'list', days_to_show: 4, lanes: true }, 900);
+    const across = $$(card, '.lane-day > .lane-across');
+    expect(across.length).toBeGreaterThan(0);
+    expect(across.every((cell) => !cell.classList.contains('lane-over'))).toBe(true);
+    expect(across.flatMap((cell) => [...cell.querySelectorAll('.todo-title')]).map(text)).toContain(
+      'Call the dentist',
+    );
+    // No to-do sits in a lane.
+    expect($$(card, '.lane-cell:not(.lane-across) .todo-cell')).toEqual([]);
+  });
+});
+
+describe('a calendar to-do that leaves', () => {
+  const without = (...uids: string[]) =>
+    CHORE_ITEMS.filter((item) => !uids.includes((item as { uid: string }).uid));
+  const focused = (card: Card) => card.shadowRoot!.activeElement as HTMLElement | null;
+
+  it('hands focus to the next to-do on its day, else the one before it', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    detailsOf(card, 'Empty the dishwasher').focus();
+    await push(card, CHORES, without('c3'));
+    expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Take out the recycling');
+    await push(card, CHORES, without('c3', 'c2'));
+    expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Call the dentist');
+  });
+
+  it('hands focus to the next day drawn, which latest_first draws earlier', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    detailsOf(card, 'Pack the swim bag').focus();
+    await push(card, CHORES, without('c5'));
+    expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Renew the car insurance');
+    card.remove();
+    const latest = await mount({ view: 'list', days_to_show: 7, event_order: 'latest_first' });
+    detailsOf(latest, 'Pack the swim bag').focus();
+    await push(latest, CHORES, without('c5'));
+    // Today's first control, its overdue entry.
+    expect(focused(latest)?.dataset.todoFocus).toBe('entry');
+  });
+
+  it('hands focus to the card where no calendar to-do, nor its day, is left', async () => {
+    // Tuesday the 23rd holds this to-do alone, so it goes with it.
+    lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    detailsOf(card, 'Renew the car insurance').focus();
+    await push(card, CHORES, []);
+    expect(dayOf(card, '2026-06-23')).toBeNull();
+    // The card's terminal target: with no toolbar, the title row's To-dos button
+    // (`Session.focusTarget`).
+    expect(focused(card)?.closest('.todo-title-end')).not.toBeNull();
+  });
+
+  it('hands a focused checkbox’s focus to the next to-do’s details, never to the page', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    detailsOf(card, 'Empty the dishwasher')
+      .closest('.todo-cell')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .focus();
+    await push(card, CHORES, without('c3'));
+    expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Take out the recycling');
+  });
+
+  it('hands focus to the nearest to-do still drawn when the ones beside it leave too', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    // Today's three: Call the dentist, Empty the dishwasher, Take out the recycling.
+    detailsOf(card, 'Take out the recycling')
+      .closest('.todo-cell')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .focus();
+    await push(card, CHORES, without('c2', 'c3'));
+    expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Call the dentist');
+  });
+
+  it('hands focus to the day’s add button where its day keeps no to-do', async () => {
+    const card = await mount({
+      view: 'list',
+      days_to_show: 7,
+      day_tap_action: { action: 'add-event' },
+    });
+    detailsOf(card, 'Pack the swim bag').focus();
+    // Thursday's date cell, its add button in it, is drawn anew in its first event's row.
+    await push(card, CHORES, without('c5'));
+    const add = focused(card)!;
+    expect(add.classList.contains('day-add-button')).toBe(true);
+    expect(
+      add.closest('.day-table')!.querySelector('#calendar-card-day-2026-06-18'),
+    ).not.toBeNull();
+  });
+
+  it('hands focus to the day itself where no to-do is left: its date, column header or cell', async () => {
+    lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
+    const list = await mount({ view: 'list', days_to_show: 7 });
+    detailsOf(list, 'Pack the swim bag').focus();
+    await push(list, CHORES, []);
+    expect(focused(list)?.classList.contains('date-column')).toBe(true);
+    expect(focused(list)?.textContent).toContain('18');
+    list.remove();
+
+    lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
+    const columns = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    detailsOf(columns, 'Pack the swim bag').focus();
+    await push(columns, CHORES, []);
+    expect(focused(columns)?.classList.contains('column-day-header')).toBe(true);
+    expect(focused(columns)?.textContent).toContain('18');
+    columns.remove();
+
+    lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
+    const month = await mount({ view: 'month' }, 1200);
+    $(month, '.todo-line[data-key]')!.focus();
+    await push(month, CHORES, []);
+    expect(focused(month)?.getAttribute('aria-label')).toMatch(/^Tuesday, June 23/);
+  });
+
+  it('hands focus in the Day Panel to the next row’s details, then to its Close', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const inPanel = () => panel.shadowRoot!.activeElement as HTMLElement | null;
+    const details = (title: string) =>
+      [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')].find(
+        (body) => text(body.querySelector('.todo-title')) === title,
+      )!;
+    details('Pack the swim bag').focus();
+    await push(
+      card,
+      CHORES,
+      BUSY.filter((item) => (item as { uid: string }).uid !== 'c5'),
+    );
+    expect(text(inPanel()?.querySelector('.todo-title'))).toBe('Errand 1');
+  });
+
+  it('hands focus in the Day Panel to the nearest row still drawn', async () => {
+    lists = {
+      [CHORES]: [CHORE_ITEMS[0], CHORE_ITEMS[2], CHORE_ITEMS[1]],
+      [SHOPPING]: [],
+    };
+    const card = await mount({ view: 'month' }, 1200);
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const details = (title: string) =>
+      [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')].find(
+        (body) => text(body.querySelector('.todo-title')) === title,
+      );
+    details('Take out the recycling')!.focus();
+    await push(card, CHORES, [CHORE_ITEMS[0]]);
+    expect(panel.shadowRoot!.activeElement).toBe(details('Call the dentist'));
+  });
+
+  it('hands focus in the Day Panel to its Close where its day’s last to-do leaves', async () => {
+    // Today's one to-do, nothing overdue; the panel opened from today's cell, which stays.
+    lists = { [CHORES]: [CHORE_ITEMS[0]], [SHOPPING]: [] };
+    const card = await mount({ view: 'month' }, 1200);
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    panel.shadowRoot!.querySelector<HTMLInputElement>('.day-panel-rows input.todo-ring')!.focus();
+    await push(card, CHORES, []);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    expect(
+      (panel.shadowRoot!.activeElement as HTMLElement | null)?.classList.contains(
+        'day-panel-close',
+      ),
+    ).toBe(true);
+  });
+
+  it('closes as its anchor goes, in the same update, and gives focus to its day', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    // Thursday down to eight to-dos: its "+N more", the panel's anchor, goes.
+    await push(
+      card,
+      CHORES,
+      BUSY.filter((item) => !/^t[0-2]$/.test((item as { uid: string }).uid)),
+    );
+    expect($(card, '.todo-cal-more')).toBeNull();
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    const now = card.shadowRoot!.activeElement as HTMLElement | null;
+    expect(now?.classList.contains('date-column')).toBe(true);
+    expect(now?.textContent).toContain('18');
+  });
+
+  it('gives focus to its day once a to-do’s details above it have played their way out', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')]
+      .find((body) => text(body.querySelector('.todo-title')) === 'Errand 5')!
+      .click();
+    await play(card);
+    const details = document.body.querySelector(EVENT_POPOVER_TAG) as HTMLElement & {
+      _leave(): unknown[];
+    };
+    expect(details.shadowRoot!.querySelector('dialog')?.open).toBe(true);
+    let played: () => void = () => {};
+    // A way out that takes until it is played, as the browser's animation does.
+    details._leave = () => [
+      { finished: new Promise<void>((resolve) => (played = resolve)), cancel: () => {} },
+    ];
+    await push(
+      card,
+      CHORES,
+      BUSY.filter((item) => !/^t[0-2]$/.test((item as { uid: string }).uid)),
+    );
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    played();
+    await play(card);
+    expect(details.shadowRoot!.querySelector('dialog')?.open).toBe(false);
+    const now = card.shadowRoot!.activeElement as HTMLElement | null;
+    expect(now?.classList.contains('date-column')).toBe(true);
+    expect(now?.textContent).toContain('18');
+  });
+
+  it('is not sent while the keyboard stays on its checkbox, with no sidebar or To-dos view', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    expect($(card, '.todo-sb, .todo-view')).toBeNull();
+    const calls = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+    const sent = () =>
+      calls.mock.calls.filter(
+        ([message]) => (message as { service?: string }).service === 'update_item',
+      );
+    const ring = detailsOf(card, 'Call the dentist')
+      .closest('.todo-cell')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!;
+    ring.focus();
+    ring.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }));
+    ring.click();
+    await play(card, 100);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(sent()).toHaveLength(0);
+    ring.blur();
+    await play(card, 100);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('stays checked on its day through its cancel window where completed ones do not show', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7, todos: { show_completed: false } });
+    expect(detailsOf(card, 'Empty the dishwasher')).toBeUndefined();
+    const ring = () =>
+      detailsOf(card, 'Call the dentist')
+        ?.closest('.todo-cell')
+        ?.querySelector<HTMLInputElement>('input.todo-ring');
+    ring()!.click();
+    await play(card, 100);
+    expect(ring()?.checked).toBe(true);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 100);
+    await push(
+      card,
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'c1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    expect(ring()).toBeUndefined();
+  });
+});
+
+/** Columns with the sidebar closed, which at 900 px leaves the columns the whole card. */
+const COLUMNS = { view: 'column', todos: { sidebar: 'closed' } };
+
+/** Whether a card drew Columns, so a test of them cannot pass on List. */
+const drewColumns = (card: Card) => $$(card, '.day-column').length > 0;
+
+describe('Columns', () => {
+  it('heads today’s column with the entry and merges the rest by time', async () => {
+    const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    expect(drewColumns(card)).toBe(true);
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
+      '⊙',
+      '○ Call the dentist',
+      '○ Empty the dishwasher',
+      'Dentist',
+      'Football',
+      '○ Take out the recycling',
+    ]);
+    expect($$(card, '.todo-entry')).toHaveLength(1);
+  });
+
+  it('draws a day’s to-dos in its column beside the sidebar where both fit', async () => {
+    const card = await mount({ view: 'column', days_to_show: 4 }, 1200);
+    expect($(card, '.todo-sb')).not.toBeNull();
+    expect($$(card, '.day-column')).toHaveLength(4);
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
+      '⊙',
+      '○ Call the dentist',
+      '○ Empty the dishwasher',
+      'Dentist',
+      'Football',
+      '○ Take out the recycling',
+    ]);
+  });
+
+  it('adds a row under the lanes for to-dos, every column spanning it', async () => {
+    const card = await mount({ ...COLUMNS, days_to_show: 3, lanes: true }, 1200);
+    const grid = $(card, '.column-grid')!;
+    expect(grid.style.gridTemplateRows).toBe('auto auto repeat(3, auto)');
+    expect($$(card, '.day-column').every((column) => /span 4/.test(column.style.gridRow))).toBe(
+      true,
+    );
+    const cell = $(card, '.todo-across')!;
+    expect(cell.style.gridArea).toMatch(/^4 \/ 1/);
+    expect([...cell.querySelectorAll('.todo-title')].map(text)).toContain('Call the dentist');
+  });
+});
+
+describe('a wide month', () => {
+  const month = async (capacity?: number) => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'month' }, 1200);
+    if (capacity !== undefined) {
+      (card as unknown as { _monthCapacity: number })._monthCapacity = capacity;
+      card.requestUpdate();
+      await play(card);
+    }
+    return card;
+  };
+  const cell = (card: Card, key: string) =>
+    $$(card, '.month-day').find((each) => {
+      const date = new Date(
+        Number((each as unknown as { calendarCardMonthCell: number }).calendarCardMonthCell),
+      );
+      return (
+        EventUtils.emptyDay(date, {} as Types.Config, 'en').timestamp &&
+        date.getDate() === Number(key.slice(8)) &&
+        date.getMonth() === 5
+      );
+    })!;
+
+  it('follows board 11: hidden events count the rest, an exact fit marks the date row, a free track says "+N more"', async () => {
+    const card = await month();
+    // Thursday hides two events: its own "+N more" counts its to-dos too.
+    const thursday = $(card, '#month-item-2026-06-18-more')!;
+    expect(text(thursday)).toBe('+13 more');
+    expect(thursday.getAttribute('aria-label')).toBe(
+      '+13 more, 2 events, 11 to-dos, Thursday, June 18',
+    );
+    // Tuesday's four events fill its four tracks exactly: "○ +1" in the date row.
+    const tuesday = $$(card, '.todo-month-mark[data-todo-day="2026-06-16"] .todo-mark-plus');
+    expect(tuesday.map(text)).toEqual(['+1']);
+    // Today's one free track reads "+N more" for its three; the entry is the mark's part.
+    const today = $(card, '#month-todo-2026-06-17-more')!;
+    expect(today.style.gridRow).toBe('5');
+    expect(text(today)).toBe('+3 more');
+    expect(text($(card, '#month-todo-2026-06-17-mark'))).toBe('2');
+    // Saturday's to-do takes the track under the bar.
+    expect($(card, '#month-todo-2026-06-20-1')!.style.gridRow).toBe('3');
+    expect(cell(card, '2026-06-17').getAttribute('aria-label')).toBe(
+      'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue',
+    );
+    expect(cell(card, '2026-06-17').getAttribute('aria-owns')).toContain(
+      'month-todo-2026-06-17-more',
+    );
+  });
+
+  it('shows no count at zero capacity where events are hidden, and keeps both in the name', async () => {
+    const card = await month(0);
+    expect($$(card, '.month-more')).toEqual([]);
+    // Thursday hides its events: no count for its to-dos either. A day of to-dos alone marks them.
+    expect($$(card, '.todo-month-mark[data-todo-day="2026-06-18"]')).toEqual([]);
+    expect(
+      $$(card, '.todo-month-mark[data-todo-day="2026-06-23"] .todo-mark-plus').map(text),
+    ).toEqual(['+1']);
+    expect(cell(card, '2026-06-18').getAttribute('aria-label')).toBe(
+      'Thursday, June 18, 2026, 5 events, 11 to-dos',
+    );
+    // Today's overdue part still applies.
+    expect($(card, '#month-todo-2026-06-17-mark')).not.toBeNull();
+  });
+
+  it('never moves a bar, a line or a "+N more" of its events', async () => {
+    for (const capacity of [4, 2, 1, 0]) {
+      const busy = await month(capacity);
+      const withTodos = eventPlaces(busy);
+      busy.remove();
+      nothingOnDays();
+      const plain = await mount({ view: 'month' }, 1200);
+      (plain as unknown as { _monthCapacity: number })._monthCapacity = capacity;
+      plain.requestUpdate();
+      await play(plain);
+      expect(withTodos, `capacity ${capacity}`).toEqual(eventPlaces(plain));
+      plain.remove();
+      lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
+    }
+  });
+});
+
+describe('every layout’s events', () => {
+  it.each([
+    ['list', 400, {}],
+    ['list', 400, { event_order: 'latest_first' }],
+    ['list', 400, { compact_events_to_show: 3 }],
+    ['column', 900, COLUMNS],
+    ['column', 1200, { ...COLUMNS, show_empty_days: false, days_to_show: 7 }],
+    ['list', 900, { lanes: true }],
+  ])('stay where they are in %s at %i px (%o)', async (view, width, extra) => {
+    lists[CHORES] = BUSY;
+    const busy = await mount({ view, days_to_show: 4, ...extra }, width);
+    expect(drewColumns(busy)).toBe(view === 'column');
+    const withTodos = eventPlaces(busy);
+    busy.remove();
+    nothingOnDays();
+    const plain = await mount({ view, days_to_show: 4, ...extra }, width);
+    expect(withTodos.length).toBeGreaterThan(0);
+    expect(withTodos).toEqual(eventPlaces(plain));
+  });
+});
+
+describe('a narrow month’s Day List', () => {
+  const titles = (card: Card) =>
+    $$(card, '.month-day-list-rows .event, .month-day-list-rows .todo-cell').map((row) =>
+      row.classList.contains('todo-cell')
+        ? `○ ${text(row.querySelector('.todo-title'))}`
+        : text(row.querySelector('.event-title')),
+    );
+
+  it('fits its events first, then its to-dos, under one "+N more"', async () => {
+    unlayOut();
+    // Room for three rows and "+N more": two events, then the disclosure.
+    unlayOut = layOutMonthList({ room: 132 });
+    const card = await mount({ view: 'month' }, 375);
+    expect(titles(card)).toEqual(['Standup', 'Dentist']);
+    expect(text($(card, '.month-day-list-rows .month-day-list-more'))).toBe('+4 more');
+    expect($(card, '.month-day-list-rows .month-day-list-more')!.getAttribute('aria-label')).toBe(
+      '+4 more, 1 event, 3 to-dos, Wednesday, June 17',
+    );
+  });
+
+  it('lets a taller disclosure displace more than one row, an event never by a to-do', async () => {
+    unlayOut();
+    // Room for two rows and "+N more"; a disclosure 90px tall leaves room for one.
+    unlayOut = layOutMonthList({ room: 140, more: 90 });
+    const card = await mount({ view: 'month' }, 375);
+    expect(titles(card)).toEqual(['Standup']);
+    expect(text($(card, '.month-day-list-rows .month-day-list-more'))).toBe('+5 more');
+  });
+
+  it('lists every row where the room holds them, the entry beside the day', async () => {
+    const card = await mount({ view: 'month' }, 375);
+    expect(titles(card)).toEqual([
+      '○ Call the dentist',
+      'Standup',
+      '○ Empty the dishwasher',
+      'Dentist',
+      'Football',
+      '○ Take out the recycling',
+    ]);
+    const head = $(card, '.todo-dl-head')!;
+    expect(head.querySelector('.month-day-list-header')).not.toBeNull();
+    expect(head.querySelector('.month-day-list-header .todo-entry')).toBeNull();
+    expect(text(head.querySelector('.todo-entry .todo-entry-words'))).toBe('2 overdue');
+    // The ring after the capsule, in overdue ink on today, and the to-dos in each day's name.
+    expect($$(card, '.month-day.today .todo-narrow-ring.todo-overdue')).toHaveLength(1);
+    expect($(card, '.month-day.today')!.getAttribute('aria-label')).toBe(
+      'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue',
+    );
+  });
+
+  it('keeps today’s entry one press away while another day is selected', async () => {
+    const card = await mount({ view: 'month' }, 375);
+    const friday = $$(card, '.month-day').find((each) =>
+      each.getAttribute('aria-label')?.startsWith('Friday, June 19'),
+    )!;
+    friday.click();
+    await play(card);
+    expect(text($(card, '.todo-dl-today-word'))).toBe('Today ·');
+    expect(text($(card, '.todo-dl-today .todo-entry-words'))).toBe('2 overdue');
+    expect($(card, '.todo-dl-today .todo-entry')!.localName).toBe('button');
+  });
+});
+
+describe('the overdue entry', () => {
+  const press = async (card: Card, selector = '.todo-entry') => {
+    $(card, selector)!.click();
+    await play(card);
+  };
+
+  it('opens the sidebar in Today mode on its Overdue heading where the sidebar fits', async () => {
+    const card = await mount(
+      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    expect($(card, '.todo-sb')).toBeNull();
+    await press(card);
+    expect($(card, '.todo-sb')).not.toBeNull();
+    const focused = card.shadowRoot!.activeElement;
+    expect(
+      focused?.closest('.todo-sb-head')?.querySelector('.todo-sb-section-overdue'),
+    ).not.toBeNull();
+    expect(localStorage.getItem('calendar_card_pro_todo_choice') ?? '').toContain(
+      '"sidebarMode":"today"',
+    );
+  });
+
+  it('opens the To-dos view on Today where no viewer may open the sidebar', async () => {
+    for (const config of [
+      { toolbar: { show: true, todos: false }, todos: { sidebar: 'closed' } },
+      { todos: { sidebar: 'closed' } },
+    ]) {
+      const card = await mount({ view: 'list', days_to_show: 7, ...config }, 1200);
+      await press(card);
+      expect($(card, '.todo-view')).not.toBeNull();
+      expect(text($(card, '.todo-pane-title'))).toMatch(/^Today/);
+      card.remove();
+    }
+  });
+
+  it('is a status line, not a control, where it leads nowhere', async () => {
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 7,
+        toolbar: { show: true, todos: false, view_switcher_layouts: ['list', 'month'] },
+        todos: { sidebar: 'closed' },
+      },
+      1200,
+    );
+    const entry = $(card, '.todo-entry')!;
+    expect(entry.localName).toBe('span');
+    expect(entry.hasAttribute('role')).toBe(false);
+    expect(entry.hasAttribute('tabindex')).toBe(false);
+  });
+});
+
+describe('the Day Panel', () => {
+  it('opens from a Columns day’s "+N more", and closes with the layout it came from', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ ...COLUMNS, days_to_show: 4, toolbar: { show: true } }, 900);
+    expect(drewColumns(card)).toBe(true);
+    const more = $(card, '.todo-cal-more')!;
+    more.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement & { _params?: unknown }>(DAY_PANEL_TAG)!;
+    expect(panel.shadowRoot!.querySelector('.day-panel')).not.toBeNull();
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA, BEN],
+      todo_lists: LISTS,
+      view: 'list',
+      days_to_show: 4,
+      toolbar: { show: true },
+      todos: { sidebar: 'closed' },
+    });
+    await play(card);
+    expect(drewColumns(card)).toBe(false);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+  });
+
+  it('checks a to-do off in place, and stacks its details above it', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const box = panel.shadowRoot!.querySelector<HTMLInputElement>(
+      '.day-panel-rows input.todo-ring',
+    )!;
+    box.click();
+    await play(card, 100);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    expect(
+      panel.shadowRoot!.querySelector<HTMLInputElement>('.day-panel-rows input.todo-ring')!.checked,
+    ).toBe(true);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 100);
+    const shown: string[] = [];
+    card.addEventListener('show-dialog', (ev) =>
+      shown.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag),
+    );
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows .todo-body')!.click();
+    await play(card);
+    expect(shown).toEqual([EVENT_POPOVER_TAG]);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    // The panel takes its stacked details with it.
+    const popover = document.body.querySelector<HTMLElement & { _params?: unknown }>(
+      EVENT_POPOVER_TAG,
+    )!;
+    expect(popover._params).toBeDefined();
+    (card as unknown as { _dayPanel: { close(): void } })._dayPanel.close();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    expect(popover._params).toBeUndefined();
+  });
+
+  /** Opens today's Day Panel from a wide month's cell, as Enter on it does. */
+  const openToday = async (card: Card) => {
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.focus();
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    return document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+  };
+
+  it('leads today’s rows with the entry', async () => {
+    const card = await mount({ view: 'month' }, 1200);
+    const panel = await openToday(card);
+    const first = panel.shadowRoot!.querySelector('.day-panel-rows tr');
+    expect(first?.querySelector('.todo-entry')).not.toBeNull();
+  });
+
+  it('routes its entry once it has played its way out, as its modal leaves the card inert', async () => {
+    const card = await mount(
+      { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    const panel = (await openToday(card)) as HTMLElement & { _leave(): unknown[] };
+    let played: () => void = () => {};
+    // A way out that takes until it is played, as the browser's animation does.
+    panel._leave = () => [
+      { finished: new Promise<void>((resolve) => (played = resolve)), cancel: () => {} },
+    ];
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows .todo-entry')!.click();
+    await play(card, 100);
+    expect($(card, '.todo-sb')).toBeNull();
+    played();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    expect($(card, '.todo-sb')).not.toBeNull();
+  });
+
+  it('closes before its entry opens the sidebar', async () => {
+    const card = await mount(
+      { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    const panel = await openToday(card);
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows .todo-entry')!.click();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    expect($(card, '.todo-sb')).not.toBeNull();
+  });
+});
+
+describe('what stays drawn as a day’s to-dos come and go', () => {
+  const without = (...uids: string[]) =>
+    CHORE_ITEMS.filter((item) => !uids.includes((item as { uid: string }).uid));
+  const marketDue = pushed('m1', 'Buy flowers', { due: '2026-06-24T12:00:00Z' });
+
+  it('keeps a wide month’s cell, its focus and the Day Panel opened from it', async () => {
+    const card = await mount({ view: 'month' }, 1200);
+    const cell = () =>
+      $$(card, '.month-day').find((each) =>
+        each.getAttribute('aria-label')?.startsWith('Tuesday, June 23'),
+      )!;
+    const before = cell();
+    expect(before.getAttribute('aria-label')).toContain('1 to-do');
+    before.click();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    await push(card, CHORES, without('c7'));
+    card.requestUpdate();
+    await play(card);
+    expect(cell()).toBe(before);
+    expect(before.getAttribute('aria-label')).not.toContain('to-do');
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+  });
+
+  it('keeps a focused wide month cell focused as its day gains a to-do', async () => {
+    const card = await mount({ view: 'month' }, 1200);
+    const cell = $$(card, '.month-day').find((each) =>
+      each.getAttribute('aria-label')?.startsWith('Wednesday, June 24'),
+    )!;
+    cell.focus();
+    await push(card, CHORES, [...CHORE_ITEMS, marketDue]);
+    expect(cell.isConnected).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe(cell);
+  });
+
+  it('keeps a List day’s event rows as the day gains and loses a to-do', async () => {
+    const card = await mount({ view: 'list', days_to_show: 14 });
+    const market = () =>
+      $$(card, 'td.event').find((row) => text(row.querySelector('.event-title')) === 'Market')!;
+    const before = market();
+    await push(card, CHORES, [...CHORE_ITEMS, marketDue]);
+    expect(rowsOf(dayOf(card, '2026-06-24')!)).toEqual(['Market', '○ Buy flowers']);
+    expect(market()).toBe(before);
+    await push(card, CHORES, CHORE_ITEMS);
+    expect(market()).toBe(before);
+  });
+
+  it('keeps a Columns day’s event rows as the day gains a to-do', async () => {
+    const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    // Friday holds Camp and no to-do.
+    const camp = () =>
+      $$(card, '.event').find((row) => text(row.querySelector('.event-title')) === 'Camp')!;
+    const before = camp();
+    await push(card, CHORES, [
+      ...CHORE_ITEMS,
+      pushed('m2', 'Pack the tent', { due: '2026-06-19' }),
+    ]);
+    expect(rowsOf(dayOf(card, '2026-06-19')!)).toEqual(['Camp', '○ Pack the tent']);
+    expect(camp()).toBe(before);
+  });
+
+  it('keeps the Day List’s event rows as the day gains a to-do', async () => {
+    // Nothing overdue, so a day with no to-do of its own carries none of today's either.
+    lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
+    const card = await mount({ view: 'month' }, 375);
+    $$(card, '.month-day')
+      .find((each) => each.getAttribute('aria-label')?.startsWith('Wednesday, June 24'))!
+      .click();
+    await play(card);
+    const listed = () =>
+      $$(card, '.month-day-list-rows td.event').find(
+        (row) => text(row.querySelector('.event-title')) === 'Market',
+      )!;
+    const before = listed();
+    expect(before).toBeDefined();
+    expect($(card, '.month-day-list-rows .todo-cell')).toBeNull();
+    await push(card, CHORES, [CHORE_ITEMS[6], marketDue]);
+    expect(text($(card, '.month-day-list-rows .todo-cell .todo-title'))).toBe('Buy flowers');
+    expect(listed()).toBe(before);
+  });
+});
+
+describe('a card without lists, as it drew before them', () => {
+  /** Renames an event, refreshes the card's events, and puts the name back after. */
+  async function renamed(card: Card, from: string, run: () => Promise<void>): Promise<void> {
+    const event = EVENTS.find((each) => each.summary === from)!;
+    event.summary = `${from} (moved)`;
+    try {
+      await (card as unknown as { updateEvents(force?: boolean): Promise<void> }).updateEvents(
+        true,
+      );
+      await play(card);
+      await run();
+    } finally {
+      event.summary = from;
+    }
+  }
+
+  /** An event's own tap target among rows, by its title. */
+  const target = (root: ParentNode, title: string) => {
+    const row = [...root.querySelectorAll<HTMLElement>('.event')].find((each) =>
+      text(each.querySelector('.event-title')).startsWith(title),
+    )!;
+    return row.matches('[tabindex]') ? row : row.querySelector<HTMLElement>('[tabindex]')!;
+  };
+
+  it('keeps the Day List’s rows by their place, focus with them', async () => {
+    const card = await mount({ view: 'month', todo_lists: undefined }, 375);
+    const list = () => $(card, '.month-day-list-rows')!;
+    const dentist = target(list(), 'Dentist');
+    dentist.focus();
+    await renamed(card, 'Dentist', async () => {
+      expect(target(list(), 'Dentist (moved)')).toBe(dentist);
+      expect(card.shadowRoot!.activeElement).toBe(dentist);
+    });
+  });
+
+  it('keeps the Day Panel’s rows by their place', async () => {
+    const card = await mount({ view: 'month', todo_lists: undefined }, 1200);
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const rows = () =>
+      document.body
+        .querySelector<HTMLElement>(DAY_PANEL_TAG)!
+        .shadowRoot!.querySelector('.day-panel-rows')!;
+    const dentist = target(rows(), 'Dentist');
+    await renamed(card, 'Dentist', async () => {
+      expect(target(rows(), 'Dentist (moved)')).toBe(dentist);
+    });
+  });
+
+  it.each([
+    ['List', { view: 'list', days_to_show: 4, todo_lists: undefined }, 400],
+    ['Columns', { ...COLUMNS, days_to_show: 4, todo_lists: undefined }, 900],
+  ])(
+    'keeps %s’s rows by their calendar, title and place, as before',
+    async (_name, config, width) => {
+      const card = await mount(config, width);
+      const root = card.shadowRoot!;
+      const dentist = target(root, 'Dentist');
+      const football = target(root, 'Football');
+      await renamed(card, 'Dentist', async () => {
+        // Keyed by the title as well, a renamed row is drawn anew; another keeps its element.
+        expect(target(root, 'Dentist (moved)')).not.toBe(dentist);
+        expect(target(root, 'Football')).toBe(football);
+      });
+    },
+  );
+
+  it('keeps an empty day’s notice under List’s lanes by its place as its words change', async () => {
+    const config = {
+      view: 'list',
+      days_to_show: 7,
+      lanes: true,
+      show_empty_days: true,
+      todo_lists: undefined,
+    };
+    const card = await mount(config, 1200);
+    const notice = () => $(card, '.lane-across tr');
+    const before = notice();
+    expect(before).not.toBeNull();
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA, BEN],
+      ...config,
+      empty_day_text: 'Nothing on',
+    });
+    await play(card);
+    expect(text(notice())).toContain('Nothing on');
+    expect(notice()).toBe(before);
+  });
+});
+
+describe('the card’s words among a day’s to-dos', () => {
+  const LRM = '\u200e';
+  const RLM = '\u200f';
+  const raw = (card: Card, selector: string) =>
+    ($(card, selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const english = { language: 'en' };
+
+  it('keep an English card’s order on a right-to-left dashboard', async () => {
+    lists[CHORES] = BUSY;
+    const he = { language: 'he', isRTL: true };
+    const list = await mount({ ...english, view: 'list', days_to_show: 3 }, 400, he);
+    expect(raw(list, '.todo-entry-words')).toBe(`${LRM}2 overdue${LRM}`);
+    expect(raw(list, '.todo-cal-more')).toBe(`${LRM}+3 more${LRM}`);
+    const recycling = detailsOf(list, 'Take out the recycling');
+    expect(recycling.querySelector('.todo-title')!.getAttribute('dir')).toBe('auto');
+    expect(recycling.querySelector('.todo-meta')?.textContent).toBe(`${LRM}18:00${LRM}`);
+    list.remove();
+    const wide = await mount({ ...english, view: 'month' }, 1200, he);
+    expect(raw(wide, '.month-more.todo-cal')).toMatch(new RegExp(`^${LRM}\\+\\d+ more${LRM}$`));
+    expect(raw(wide, '.todo-month-mark .todo-mark-plus')).toMatch(
+      new RegExp(`^${LRM}\\+\\d+${LRM}$`),
+    );
+    wide.remove();
+    const narrow = await mount({ ...english, view: 'month' }, 375, he);
+    $$(narrow, '.month-day')
+      .find((each) => each.getAttribute('aria-label')?.startsWith('Friday, June 19'))!
+      .click();
+    await play(narrow);
+    expect(raw(narrow, '.todo-dl-today-word')).toBe(`${LRM}Today${LRM} ·`);
+  });
+
+  it('keep a Hebrew card’s order on a left-to-right dashboard', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ language: 'he', view: 'list', days_to_show: 3 }, 400, {
+      language: 'en',
+      isRTL: false,
+    });
+    const words = raw(card, '.todo-entry-words');
+    expect(words.startsWith(RLM) && words.endsWith(RLM)).toBe(true);
+    expect(raw(card, '.todo-cal-more')).toBe(`${RLM}עוד +3${RLM}`);
+  });
+
+  it('carry no mark where the dashboard runs the card’s way', async () => {
+    const card = await mount({ ...english, view: 'list', days_to_show: 3 }, 400, {
+      language: 'en',
+      isRTL: false,
+    });
+    expect(raw(card, '.todo-entry-words')).toBe('2 overdue');
+  });
+});
+
+describe('what a card without dated to-dos draws', () => {
+  it('draws every layout as it does without lists', async () => {
+    nothingOnDays();
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    expect($$(card, '.todo-cal, .todo-cell')).toEqual([]);
+  });
+});
+
+describe('the records of each layout', () => {
+  it.each([
+    ['list', { view: 'list', days_to_show: 7 }, 400],
+    ['list-latest-first', { view: 'list', days_to_show: 7, event_order: 'latest_first' }, 400],
+    ['columns', { ...COLUMNS, days_to_show: 4 }, 900],
+    ['list-lanes', { view: 'list', days_to_show: 4, lanes: true }, 900],
+    ['columns-lanes', { ...COLUMNS, days_to_show: 3, lanes: true }, 1200],
+    ['month-wide', { view: 'month' }, 1200],
+    ['month-narrow-day-list', { view: 'month' }, 375],
+  ])('records %s', async (name, config, width) => {
+    lists[CHORES] = BUSY;
+    const card = await mount(config, width);
+    await expect(`# ${name}\n${region(card)}\n`).toMatchFileSnapshot(
+      `./__snapshots__/todo-projection/${name}.txt`,
+    );
+  });
+
+  it('records the Day Panel opened from List', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    await expect(
+      `# day-panel-from-list\n${declarations(serializeNodes([panel.shadowRoot!.querySelector('.day-panel')!]))}\n`,
+    ).toMatchFileSnapshot('./__snapshots__/todo-projection/day-panel-from-list.txt');
+  });
+});
+
+describe('what the to-do stylesheet keeps', () => {
+  /**
+   * The to-do stylesheet's rules, each with the at-rules it sits in and its declarations as
+   * written: happy-dom computes no container query and no line clamp, so these are read by value.
+   */
+  const rules = () => {
+    const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+    const out: Array<{ at: string; selector: string; declarations: string[] }> = [];
+    const within: string[] = [];
+    let start = 0;
+    for (let at = 0; at < source.length; at += 1) {
+      if (source[at] === '}') {
+        within.pop();
+        start = at + 1;
+      } else if (source[at] === '{') {
+        const prelude = source.slice(start, at).trim().replace(/\s+/g, ' ');
+        if (prelude.startsWith('@')) {
+          within.push(prelude);
+          start = at + 1;
+          continue;
+        }
+        const end = source.indexOf('}', at);
+        const declarations = source
+          .slice(at + 1, end)
+          .split(';')
+          .map((each) => each.trim().replace(/\s+/g, ' '))
+          .filter(Boolean);
+        for (const selector of prelude.split(',')) {
+          out.push({ at: within.join(' '), selector: selector.trim(), declarations });
+        }
+        at = end;
+        start = end + 1;
+      }
+    }
+    return out;
+  };
+
+  it('cuts a to-do’s title at the card’s title_max_lines, with room for marks above and below', async () => {
+    expect(rules().filter((rule) => rule.selector === '.todo-cell .todo-title')).toEqual([
+      {
+        at: '',
+        selector: '.todo-cell .todo-title',
+        declarations: [
+          'display: -webkit-box',
+          '-webkit-box-orient: vertical',
+          '-webkit-line-clamp: var(--calendar-card-title-max-lines, none)',
+          'overflow: hidden',
+          'padding-block: 0.375em 0.2em',
+          'margin-block: -0.375em -0.2em',
+          'white-space: normal',
+          'overflow-wrap: anywhere',
+        ],
+      },
+    ]);
+    // The property it reads is the one the card writes from title_max_lines, above its to-dos.
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3, title_max_lines: 2 });
+    const title = detailsOf(card, 'Pack the swim bag').querySelector('.todo-title')!;
+    const writer = [...card.shadowRoot!.querySelectorAll<HTMLElement>('[style]')].find(
+      (element) => element.style.getPropertyValue('--calendar-card-title-max-lines') === '2',
+    );
+    expect(writer?.contains(title)).toBe(true);
+  });
+
+  it('hides a compact entry’s words from sight only, so assistive technology still reads them', async () => {
+    const hidden = [
+      'position: absolute',
+      'inline-size: 1px',
+      'block-size: 1px',
+      'overflow: hidden',
+      'clip-path: inset(50%)',
+      'white-space: nowrap',
+    ];
+    const all = rules();
+    expect(
+      all
+        .filter((rule) =>
+          / \.todo-entry-(words|count)$|^\.todo-entry-(words|count)$/.test(rule.selector),
+        )
+        .map(({ at, selector, declarations }) => [at, selector, declarations]),
+    ).toEqual([
+      ['', '.todo-entry-count', ['display: none']],
+      ['@container todo-entry (width < 9em)', '.todo-entry-words', hidden],
+      ['@container todo-entry (width < 9em)', '.todo-entry-count', ['display: inline']],
+      ['@container todo-dl-head (width < 15em)', '.todo-dl-head .todo-entry-words', hidden],
+      [
+        '@container todo-dl-head (width < 15em)',
+        '.todo-dl-head .todo-entry-count',
+        ['display: inline'],
+      ],
+      ['@container todo-dl-head (width < 19em)', '.todo-dl-today .todo-entry-words', hidden],
+      [
+        '@container todo-dl-head (width < 19em)',
+        '.todo-dl-today .todo-entry-count',
+        ['display: inline'],
+      ],
+    ]);
+    // Where the entry is no button, its words are all it reads: its count and glyph are hidden.
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 7,
+        toolbar: { show: true, todos: false, view_switcher_layouts: ['list', 'month'] },
+        todos: { sidebar: 'closed' },
+      },
+      1200,
+    );
+    const entry = $(card, 'span.todo-entry')!;
+    expect(text(entry.querySelector('.todo-entry-words'))).toBe('2 overdue');
+    expect(entry.querySelector('.todo-entry-count')?.getAttribute('aria-hidden')).toBe('true');
+    expect(entry.querySelector('.todo-entry-glyph')?.getAttribute('aria-hidden')).toBe('true');
+  });
+});

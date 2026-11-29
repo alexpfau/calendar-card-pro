@@ -109,6 +109,11 @@ export interface SidebarSurface extends TodoSurfaceHandle {
   mode(): SidebarMode;
   /** Whether that mode is other than the one the author's `sidebar_mode` would draw now. */
   differs(): boolean;
+  /**
+   * Today mode, chosen as a press chooses it, with focus on its Overdue heading once drawn: where
+   * the overdue entry on a calendar day leads (spec §4.1, §8.7).
+   */
+  showOverdue(): void;
 }
 
 /**
@@ -121,6 +126,7 @@ export interface SidebarSurface extends TodoSurfaceHandle {
 export function createSidebar(
   session: Session,
   handoff: (destination: string) => void,
+  overdue = false,
 ): SidebarSurface {
   const { host, kit } = session;
   const { html, nothing, repeat } = kit.lit;
@@ -152,6 +158,8 @@ export function createSidebar(
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
   let dues: string[] = [];
   let disposed = false;
+  /** Whether focus goes to the Overdue heading once it is drawn. */
+  let toOverdue = false;
   const stopModality = session.trackModality();
   const stopPointer = () => {
     if (!pointerDown) return;
@@ -846,8 +854,22 @@ export function createSidebar(
     }
   };
 
+  /** Today mode from the overdue entry, a press, and focus on its Overdue heading. */
+  const showOverdue = () => {
+    if (host.inert()) return;
+    if (modeOf(session.model()) !== 'today') {
+      chosen = 'today';
+      host.store({ sidebarMode: 'today' });
+      release();
+    }
+    toOverdue = true;
+    host.requestUpdate();
+  };
+  if (overdue) showOverdue();
+
   return {
     mode: () => modeOf(session.model()),
+    showOverdue,
 
     differs: () => {
       const model = session.model();
@@ -1003,6 +1025,16 @@ export function createSidebar(
     updated(): void {
       const surface = root();
       if (!surface) return;
+      if (toOverdue) {
+        const heading = surface.querySelector<HTMLElement>('.todo-sb-section-overdue');
+        if (heading) {
+          toOverdue = false;
+          const target =
+            heading.closest<HTMLElement>('button') ?? heading.closest<HTMLElement>('h3');
+          if (target?.localName === 'h3') target.tabIndex = -1;
+          target?.focus({ preventScroll: true });
+        }
+      }
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
       if (!observer && typeof ResizeObserver === 'function') {

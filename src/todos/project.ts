@@ -1,0 +1,422 @@
+/**
+ * Which to-dos stand on which calendar day, and in what order beside the day's events (spec §3.3,
+ * §4.1): the day model every layout's leaves draw from, before and after the layout's budgets.
+ * Pure, and free of Lit and of the page, so it is tested on its own and under every zone.
+ *
+ * A record is on calendar days when its list shows on them (`show_in_calendar`), is available
+ * and is shown by the filter, its due is dated, and it is open, or completed while
+ * `show_completed` is on, or held in its cancel window whatever that says (spec decision 68).
+ * Days are the to-dos' local calendar days (`DueState.dayKey`).
+ *
+ * Events keep their sequence; to-dos are merged into it by a key whose primary part is time: a
+ * date-only to-do sits with the day's all-day events and after them, a timed one by its minute,
+ * after any event of the same minute. Under `latest_first` the primary direction reverses and the
+ * ties do not. The merge never moves an event: a to-do goes before the first event its time
+ * comes before, and after every other.
+ */
+
+import type { ListModel, Model, RowModel } from './model';
+import type { CalendarEventData, TodoListConfig } from '../config/types';
+
+/** How many to-do rows List and Columns draw on a day before "+N more" (spec §4.1). */
+export const TODO_ROWS_PER_DAY = 8;
+
+/** One to-do on a calendar day. */
+export interface DayTodo {
+  readonly row: RowModel;
+  readonly list: ListModel;
+  /** Its due's minute of the local day, or null for a date-only to-do. */
+  readonly minute: number | null;
+}
+
+/** What the day model is built from. */
+export interface ProjectionInput {
+  readonly model: Model;
+  /** The lists as configured, for `show_in_calendar`. */
+  readonly lists: readonly TodoListConfig[];
+  readonly showCompleted: boolean;
+  /** The lists the card's filter hides (spec §9.6). */
+  readonly hidden: ReadonlySet<string>;
+}
+
+/** A day's to-dos and, on today, its overdue entry (spec §4.1). */
+export interface ProjectedDay {
+  readonly key: string;
+  readonly todos: readonly DayTodo[];
+  /** Open overdue to-dos in the shown lists, on today; absent elsewhere and at zero. */
+  readonly overdue?: number;
+}
+
+/**
+ * A local day's key, `YYYY-MM-DD`.
+ *
+ * @param date - The day
+ * @returns Its key
+ */
+export function dayKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate(),
+  ).padStart(2, '0')}`;
+}
+
+/**
+ * The lists whose to-dos the calendar view counts: available, and shown by the filter (spec §3.6).
+ *
+ * @param input - The model and the filter
+ * @returns The lists
+ */
+function shownLists(input: ProjectionInput): ListModel[] {
+  return input.model.lists.filter((list) => list.available && !input.hidden.has(list.id));
+}
+
+/**
+ * Whether a row stands on its day: dated, and open, completed while completed ones show, or held
+ * in its cancel window.
+ *
+ * @param row - The row
+ * @param showCompleted - `todos.show_completed`
+ * @returns Whether it does
+ */
+function onDays(row: RowModel, showCompleted: boolean): boolean {
+  if (!row.due.dayKey) return false;
+  return !row.done || showCompleted || row.intent?.state === 'held';
+}
+
+/**
+ * Two to-dos in a day's order: date-only first, then by time, then by list and provider order.
+ *
+ * @param a - A to-do
+ * @param b - Another
+ * @returns Their order
+ */
+function byTime(a: DayTodo, b: DayTodo): number {
+  return compareAt(at(a), at(b)) || byList(a, b);
+}
+
+/** A to-do's place in time on its day: its due instant, or before every instant if date-only. */
+const at = (todo: DayTodo) =>
+  todo.row.item.due.kind === 'datetime' ? todo.row.item.due.at : -Infinity;
+
+/** Two instants' order, `-Infinity` (date-only) equal to itself. */
+const compareAt = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
+
+/** Two to-dos of one instant: by list, then provider order. */
+const byList = (a: DayTodo, b: DayTodo) =>
+  a.list.order - b.list.order || a.row.item.providerIndex - b.row.item.providerIndex;
+
+/**
+ * Every on-the-days to-do, by its day, each day's in order (spec §3.3, §4.1).
+ *
+ * @param input - The model, the lists' options and the filter
+ * @returns The days holding to-dos, by key
+ */
+export function projectTodos(input: ProjectionInput): Map<string, DayTodo[]> {
+  const inCalendar = new Set(
+    input.lists.filter((list) => list.show_in_calendar).map((list) => list.entity),
+  );
+  const days = new Map<string, DayTodo[]>();
+  for (const list of shownLists(input)) {
+    if (!inCalendar.has(list.id)) continue;
+    for (const row of list.rows) {
+      if (!onDays(row, input.showCompleted)) continue;
+      const due = row.item.due;
+      const minute =
+        due.kind === 'datetime'
+          ? new Date(due.at).getHours() * 60 + new Date(due.at).getMinutes()
+          : null;
+      const key = row.due.dayKey!;
+      const day = days.get(key) ?? [];
+      day.push({ row, list, minute });
+      days.set(key, day);
+    }
+  }
+  for (const todos of days.values()) todos.sort(byTime);
+  return days;
+}
+
+/**
+ * The overdue entry's number: open overdue to-dos in the shown lists, whether or not their list
+ * shows on calendar days (spec §3.6, §4.1).
+ *
+ * @param input - The model and the filter
+ * @returns The number
+ */
+export function overdueCount(input: ProjectionInput): number {
+  return shownLists(input).reduce((sum, list) => sum + list.overdueCount, 0);
+}
+
+//-----------------------------------------------------------------------------
+// ORDER BESIDE EVENTS
+//-----------------------------------------------------------------------------
+
+/** One item of a day in the order it is drawn. */
+export type DayItem =
+  | { readonly kind: 'entry' }
+  | { readonly kind: 'event'; readonly index: number }
+  | { readonly kind: 'todo'; readonly todo: DayTodo }
+  | { readonly kind: 'more'; readonly count: number };
+
+/** The all-day tier's place in time: before every minute of the day. */
+const ALL_DAY = -1;
+
+/**
+ * An event's place in time on a day: the all-day tier, or the minute it starts that day; a timed
+ * event that started on an earlier day starts this one at its first minute.
+ *
+ * @param event - The event, as grouping lists it on the day
+ * @param key - The day's key
+ * @returns Its place
+ */
+function eventTime(event: CalendarEventData, key: string): number {
+  const at = event.start?.dateTime;
+  if (!at) return ALL_DAY;
+  const start = new Date(at);
+  if (Number.isNaN(start.getTime())) return ALL_DAY;
+  return dayKey(start) < key ? 0 : start.getHours() * 60 + start.getMinutes();
+}
+
+/**
+ * A day's events and to-dos in the order they are drawn (spec §4.1): the overdue entry first,
+ * the events in their own sequence, each to-do before the first event its time comes before. On a
+ * tie, the event comes first in either direction.
+ *
+ * @param events - The day's events, in the order grouping lists them, already reversed under
+ *   `latest_first`
+ * @param todos - The day's to-dos, in their own order
+ * @param key - The day's key
+ * @param latestFirst - Whether the day reads latest first
+ * @param entry - Whether the day starts with the overdue entry
+ * @returns The items
+ */
+export function mergeDay(
+  events: readonly CalendarEventData[],
+  todos: readonly DayTodo[],
+  key: string,
+  latestFirst: boolean,
+  entry = false,
+): DayItem[] {
+  const time = (todo: DayTodo) => todo.minute ?? ALL_DAY;
+  // Later instants first under `latest_first`, ties still in list and provider order.
+  const queue = latestFirst
+    ? [...todos].sort((a, b) => compareAt(at(b), at(a)) || byList(a, b))
+    : [...todos];
+  const comesBefore = (todo: DayTodo, event: CalendarEventData) =>
+    latestFirst ? time(todo) > eventTime(event, key) : time(todo) < eventTime(event, key);
+  const items: DayItem[] = entry ? [{ kind: 'entry' }] : [];
+  let next = 0;
+  events.forEach((event, index) => {
+    while (next < queue.length && comesBefore(queue[next], event)) {
+      items.push({ kind: 'todo', todo: queue[next++] });
+    }
+    items.push({ kind: 'event', index });
+  });
+  while (next < queue.length) items.push({ kind: 'todo', todo: queue[next++] });
+  return items;
+}
+
+/**
+ * A List or Columns day's items, its to-dos capped at {@link TODO_ROWS_PER_DAY} with one
+ * "+N more" after the last drawn (spec §4.1). Events are never capped here.
+ *
+ * @param items - The day's items, merged
+ * @returns The items drawn
+ */
+export function capTodos(items: readonly DayItem[]): DayItem[] {
+  const todos = items.filter((item) => item.kind === 'todo').length;
+  if (todos <= TODO_ROWS_PER_DAY) return [...items];
+  const drawn: DayItem[] = [];
+  let seen = 0;
+  for (const item of items) {
+    if (item.kind === 'todo') {
+      seen += 1;
+      if (seen > TODO_ROWS_PER_DAY) continue;
+      drawn.push(item);
+      if (seen === TODO_ROWS_PER_DAY) {
+        drawn.push({ kind: 'more', count: todos - TODO_ROWS_PER_DAY });
+      }
+      continue;
+    }
+    drawn.push(item);
+  }
+  return drawn;
+}
+
+//-----------------------------------------------------------------------------
+// DAYS
+//-----------------------------------------------------------------------------
+
+/** A day as grouping hands it over, as far as composing reads it. */
+export interface GroupedDay {
+  readonly timestamp: number;
+  readonly events: readonly CalendarEventData[];
+  readonly todos?: unknown;
+}
+
+/**
+ * A card's drawn days with to-dos attached (spec §4.1). It never removes, reorders, re-slices or
+ * changes an event day or an event in it: a day gaining to-dos takes a `todos` member, and loses
+ * only the synthesized "No events" row (`_isEmptyDay`), so that never sits beside to-dos. A day
+ * holding only to-dos is added inside the page the layout draws, and none while a compact card is
+ * collapsed; nothing else changes, and a card none of whose to-dos lands gets its days back as
+ * they were.
+ *
+ * @param days - The days, as grouping hands them over, in their order
+ * @param attached - What to attach to each day holding to-dos, by day key
+ * @param bounds - The first and last day the page draws, local midnights; null for none added
+ * @param latestFirst - Whether the days run latest first
+ * @param makeDay - A day holding no event, as grouping would make it
+ * @returns The days
+ */
+export function composeDays<D extends GroupedDay, T>(
+  days: readonly D[],
+  attached: ReadonlyMap<string, T>,
+  bounds: { readonly first: Date; readonly last: Date } | null,
+  latestFirst: boolean,
+  makeDay: (date: Date) => D,
+): D[] {
+  if (attached.size === 0) return days as D[];
+  const seen = new Set<string>();
+  const composed = days.map((day) => {
+    const key = dayKey(new Date(day.timestamp));
+    seen.add(key);
+    const todos = attached.get(key);
+    if (todos === undefined) return day;
+    return {
+      ...day,
+      events: day.events.some((event) => event._isEmptyDay)
+        ? day.events.filter((event) => !event._isEmptyDay)
+        : day.events,
+      todos,
+    };
+  });
+  if (!bounds) return composed;
+  const first = dayKey(bounds.first);
+  const last = dayKey(bounds.last);
+  let added = false;
+  for (const [key, todos] of attached) {
+    if (seen.has(key) || key < first || key > last) continue;
+    const [y, m, d] = key.split('-').map(Number);
+    composed.push({ ...makeDay(new Date(y, m - 1, d)), todos });
+    added = true;
+  }
+  if (added) {
+    composed.sort((a, b) => (latestFirst ? b.timestamp - a.timestamp : a.timestamp - b.timestamp));
+  }
+  return composed;
+}
+
+//-----------------------------------------------------------------------------
+// WIDE MONTH
+//-----------------------------------------------------------------------------
+
+/** What a wide month's week tells the leaves about one day (`month-layout.ts`). */
+export interface MonthDayRoom {
+  /** The line tracks under the date, from 0. */
+  readonly capacity: number;
+  /** The tracks events hold that day, a line set larger holding each of its own. */
+  readonly taken: ReadonlySet<number>;
+  /** Events the day hides. */
+  readonly hidden: number;
+  /** Whether the day draws its "+N more" on its last track. */
+  readonly more: boolean;
+}
+
+/** Where a day's to-dos go in a wide month (spec §4.5). */
+export interface MonthPlan {
+  /** The overdue entry's track, where today draws it on a line. */
+  readonly entryTrack?: number;
+  /** Each drawn to-do's track, in the day's order. */
+  readonly lines: ReadonlyArray<{ readonly todo: DayTodo; readonly track: number }>;
+  /** A "+N more" on the last free track, for the to-dos it and the tracks after it cannot hold. */
+  readonly moreTrack?: { readonly track: number; readonly count: number };
+  /** To-dos the day's drawn "+N more" counts with its hidden events. */
+  readonly onMore: number;
+  /** The date-row mark's count part, from 1; 0 for none. */
+  readonly markCount: number;
+  /** Whether the date-row mark draws the overdue part. */
+  readonly markOverdue: boolean;
+  /** To-dos the day draws nowhere and counts nowhere visible: in the cell's name alone. */
+  readonly unseen: number;
+}
+
+/**
+ * The tracks a day leaves free once its events are laid out: never one an event holds, nor the
+ * one its "+N more" takes.
+ *
+ * @param room - The day's room
+ * @returns The free tracks, from the top
+ */
+export function freeTracks(room: MonthDayRoom): number[] {
+  const free: number[] = [];
+  for (let track = 0; track < room.capacity; track += 1) {
+    if (room.taken.has(track)) continue;
+    if (room.more && track === room.capacity - 1) continue;
+    free.push(track);
+  }
+  return free;
+}
+
+/**
+ * Where a wide month day's to-dos go (spec §4.5). They never enter the event layout: they take the
+ * tracks it left free, the overdue entry first on today, then the day's to-dos in order. What
+ * they cannot hold goes to the day's drawn "+N more" where an event is hidden, else to a "+N more"
+ * on the last free track, else, only where no event is hidden, to the date-row mark; at zero
+ * capacity with events hidden, nowhere visible.
+ *
+ * @param room - The day's room after its events
+ * @param todos - The day's to-dos, in order
+ * @param overdue - The overdue entry's number on today, else 0
+ * @param sidebarOpen - Whether the sidebar is open, which takes the entry to the date-row mark
+ * @returns The plan
+ */
+export function planMonthDay(
+  room: MonthDayRoom,
+  todos: readonly DayTodo[],
+  overdue: number,
+  sidebarOpen: boolean,
+): MonthPlan {
+  const free = freeTracks(room);
+  const wantsEntry = overdue > 0 && !sidebarOpen;
+  const items = (wantsEntry ? 1 : 0) + todos.length;
+  const eventHidden = room.hidden > 0;
+  // Every item fits on a free track.
+  if (items <= free.length) {
+    return {
+      ...(wantsEntry && { entryTrack: free[0] }),
+      lines: todos.map((todo, index) => ({ todo, track: free[index + (wantsEntry ? 1 : 0)] })),
+      onMore: 0,
+      markCount: 0,
+      markOverdue: overdue > 0 && !wantsEntry,
+      unseen: 0,
+    };
+  }
+  // Too many: the day's own "+N more" counts the rest where an event is hidden, else the last
+  // free track becomes one, and the tracks before it hold what they can.
+  const room1 = room.more ? free.length : Math.max(0, free.length - 1);
+  const entryDrawn = wantsEntry && room1 > 0;
+  const drawn = Math.max(0, room1 - (entryDrawn ? 1 : 0));
+  const lines = todos
+    .slice(0, drawn)
+    .map((todo, index) => ({ todo, track: free[index + (entryDrawn ? 1 : 0)] }));
+  const left = todos.length - lines.length;
+  const base = {
+    ...(entryDrawn && { entryTrack: free[0] }),
+    lines,
+    markOverdue: overdue > 0 && !entryDrawn,
+  };
+  if (room.more) return { ...base, onMore: left, markCount: 0, unseen: 0 };
+  if (free.length > 0) {
+    return {
+      ...base,
+      moreTrack: { track: free[free.length - 1], count: left },
+      onMore: 0,
+      markCount: 0,
+      unseen: 0,
+    };
+  }
+  // No free track: the date-row mark counts them where no event is hidden; at zero capacity with
+  // events hidden, the cell's name alone says so.
+  return eventHidden
+    ? { ...base, onMore: 0, markCount: 0, unseen: left }
+    : { ...base, onMore: 0, markCount: left, unseen: 0 };
+}

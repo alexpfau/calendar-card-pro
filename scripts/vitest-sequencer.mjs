@@ -34,8 +34,8 @@ import { relative, sep } from 'node:path';
  * runs of one commit (46151803543, attempts 1 and 2, Nov 28), since in each one of the four
  * runners ran every file 35 to 40% slower than the other three, a different one each time. The
  * six `editor-field-index` files, split since, from the lower of two runs of their own
- * (46155827293 and 46156430514, Nov 28), and `todo-zero-impact` likewise once it ran every case
- * a second time with every to-do surface on (46209559550 and 46210669808, Nov 29).
+ * (46155827293 and 46156430514, Nov 28), and `todo-zero-impact` likewise once the calendar's days
+ * took to-dos (46270613045 and 46272678948, Nov 29: 143 s on a slow runner, 110 s on another).
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -43,6 +43,7 @@ import { relative, sep } from 'node:path';
  */
 export const WEIGHTS = {
   'tests/editor-workspace.test.ts': 133,
+  'tests/todo-zero-impact.test.ts': 110,
   'tests/editor-warm-up-corpus-1.test.ts': 97,
   'tests/editor-warm-up-corpus-2.test.ts': 97,
   'tests/editor-warm-up-corpus-3.test.ts': 97,
@@ -53,7 +54,6 @@ export const WEIGHTS = {
   'tests/editor-warm-up-corpus-8.test.ts': 97,
   'tests/editor-warm-up-corpus-9.test.ts': 97,
   'tests/editor-reachability-2.test.ts': 83,
-  'tests/todo-zero-impact.test.ts': 79,
   'tests/editor-reachability-3.test.ts': 76,
   'tests/editor-reachability-1.test.ts': 75,
   'tests/editor-grid-reconciliation.test.ts': 57,
@@ -78,6 +78,7 @@ export const WEIGHTS = {
   'tests/compact-payloads-emitted.test.ts': 16,
   'tests/font-size-nesting.test.ts': 16,
   'tests/layout-switch.dst.test.ts': 15,
+  'tests/todo-projection.test.ts': 15,
   'tests/editor-search-aliases.test.ts': 14,
   'tests/editor-shown-set.test.ts': 14,
   'tests/month-cache-key.test.ts': 14,

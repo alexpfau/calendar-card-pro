@@ -1,0 +1,472 @@
+/**
+ * The day model of to-dos on calendar days (spec §3.3, §4.1, §4.5): which to-dos stand on a day,
+ * their order beside the day's events, List's and Columns' cap, Month's free tracks, and the
+ * days a layout gains. Pure functions over models built here; the clock's half is in
+ * `todo-project.dst.test.ts`. Wednesday, June 17, 2026, 10:00 UTC.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import type { CalendarEventData } from '../src/config/types';
+import { type Due, NO_DUE, dueState, parseDue } from '../src/todos/due';
+import type { ListModel, Model, RowModel } from '../src/todos/model';
+import {
+  type DayItem,
+  type DayTodo,
+  type MonthDayRoom,
+  TODO_ROWS_PER_DAY,
+  capTodos,
+  composeDays,
+  dayKey,
+  freeTracks,
+  mergeDay,
+  overdueCount,
+  planMonthDay,
+  projectTodos,
+} from '../src/todos/project';
+import type { TodoItem } from '../src/todos/store';
+
+const NOW = Date.parse('2026-06-17T10:00:00Z');
+
+/** A row of a list: open unless `done`, held in its cancel window where `held`. */
+function row(
+  listId: string,
+  index: number,
+  { due = NO_DUE, done = false, held = false }: { due?: Due; done?: boolean; held?: boolean } = {},
+): RowModel {
+  const item: TodoItem = {
+    listId,
+    uid: `u${index}`,
+    identity: true,
+    providerIndex: index,
+    summary: `${listId} ${index}`,
+    description: null,
+    state: done && !held ? 'completed' : 'open',
+    noStatus: false,
+    due,
+    seq: 1,
+  };
+  return {
+    key: `uid\n${listId}\nu${index}`,
+    listId,
+    item,
+    done,
+    due: dueState(due, !done, NOW),
+    checkable: true,
+    ...(held && {
+      intent: { state: 'held', target: 'completed' } as unknown as RowModel['intent'],
+    }),
+  };
+}
+
+/** A list in a model. */
+function list(id: string, order: number, rows: RowModel[], available = true): ListModel {
+  const open = rows.filter((each) => !each.done);
+  return {
+    id,
+    name: id,
+    color: '#888',
+    order,
+    status: 'ready',
+    available,
+    mask: 127,
+    writable: true,
+    can: { add: true, check: true, edit: true, delete: true },
+    keeps: { date: true, time: true, notes: true },
+    dated: true,
+    rows,
+    openCount: available ? open.length : 0,
+    overdueCount: available ? open.filter((each) => each.due.overdue).length : 0,
+    fresh: true,
+  };
+}
+
+const date = (value: string) => parseDue(value);
+
+/** Chores shows on calendar days; Shopping does not. */
+const CHORES = list('todo.chores', 0, [
+  row('todo.chores', 0, { due: date('2026-06-17T18:00:00Z') }),
+  row('todo.chores', 1, { due: date('2026-06-17') }),
+  row('todo.chores', 2, { due: date('2026-06-16') }),
+  row('todo.chores', 3),
+  row('todo.chores', 4, { due: date('2026-06-17T08:00:00Z'), done: true }),
+  row('todo.chores', 5, { due: date('2026-06-18'), done: true, held: true }),
+]);
+const SHOPPING = list('todo.shopping', 1, [
+  row('todo.shopping', 0, { due: date('2026-06-15') }),
+  row('todo.shopping', 1, { due: date('2026-06-17') }),
+]);
+const MODEL: Model = { lists: [CHORES, SHOPPING], now: NOW };
+const CONFIGS = [
+  { entity: 'todo.chores', show_in_calendar: true },
+  { entity: 'todo.shopping', show_in_calendar: false },
+];
+
+const titles = (todos: readonly DayTodo[] | undefined) =>
+  (todos ?? []).map((todo) => todo.row.item.summary);
+
+describe('which to-dos stand on calendar days', () => {
+  const input = { model: MODEL, lists: CONFIGS, showCompleted: true, hidden: new Set<string>() };
+
+  it('takes dated to-dos of the lists shown on days, on their day, date-only first', () => {
+    const days = projectTodos(input);
+    expect([...days.keys()].sort()).toEqual(['2026-06-16', '2026-06-17', '2026-06-18']);
+    // Date-only before timed, timed by time; Shopping keeps off days, undated never stands on one.
+    expect(titles(days.get('2026-06-17'))).toEqual([
+      'todo.chores 1',
+      'todo.chores 4',
+      'todo.chores 0',
+    ]);
+    expect(days.get('2026-06-17')!.map((todo) => todo.minute)).toEqual([null, 480, 1080]);
+  });
+
+  it('keeps completed ones off while they are hidden, unless held in their window', () => {
+    const days = projectTodos({ ...input, showCompleted: false });
+    expect(titles(days.get('2026-06-17'))).toEqual(['todo.chores 1', 'todo.chores 0']);
+    // A check-off in its cancel window stays where it was (spec decision 68).
+    expect(titles(days.get('2026-06-18'))).toEqual(['todo.chores 5']);
+  });
+
+  it('leaves out a list the filter hides, and one that is unavailable', () => {
+    expect(projectTodos({ ...input, hidden: new Set(['todo.chores']) }).size).toBe(0);
+    const gone = { ...MODEL, lists: [{ ...CHORES, available: false }, SHOPPING] };
+    expect(projectTodos({ ...input, model: gone }).size).toBe(0);
+  });
+
+  it('orders ties by list, then by the provider', () => {
+    const a = list('todo.a', 0, [
+      row('todo.a', 1, { due: date('2026-06-20') }),
+      row('todo.a', 0, { due: date('2026-06-20') }),
+    ]);
+    const b = list('todo.b', 1, [row('todo.b', 0, { due: date('2026-06-20') })]);
+    const days = projectTodos({
+      model: { lists: [b, a].sort((x, y) => x.order - y.order), now: NOW },
+      lists: [
+        { entity: 'todo.a', show_in_calendar: true },
+        { entity: 'todo.b', show_in_calendar: true },
+      ],
+      showCompleted: true,
+      hidden: new Set(),
+    });
+    expect(titles(days.get('2026-06-20'))).toEqual(['todo.a 0', 'todo.a 1', 'todo.b 0']);
+  });
+
+  it('counts the overdue entry over every shown list, on days or not', () => {
+    // Chores' June 16 and Shopping's June 15: Shopping is off days, and still counted.
+    expect(overdueCount(input)).toBe(2);
+    expect(overdueCount({ ...input, hidden: new Set(['todo.shopping']) })).toBe(1);
+  });
+});
+
+/** A timed event on June 17. */
+const timed = (summary: string, from: string): CalendarEventData => ({
+  summary,
+  start: { dateTime: `2026-06-17T${from}:00Z` },
+  end: { dateTime: `2026-06-17T${from}:30Z` },
+});
+const allDay = (summary: string): CalendarEventData => ({
+  summary,
+  start: { date: '2026-06-17' },
+  end: { date: '2026-06-18' },
+});
+
+/** A to-do on June 17: date-only, or at a time. */
+const todo = (name: string, at?: string, order = 0, index = 0): DayTodo => {
+  const each = row('todo.x', index, {
+    due: at ? date(`2026-06-17T${at}:00Z`) : date('2026-06-17'),
+  });
+  return {
+    row: { ...each, item: { ...each.item, summary: name } },
+    list: { ...CHORES, order },
+    minute: at ? Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) : null,
+  };
+};
+
+const names = (items: DayItem[], events: CalendarEventData[]) =>
+  items.map((item) =>
+    item.kind === 'event'
+      ? events[item.index].summary
+      : item.kind === 'todo'
+        ? `○ ${item.todo.row.item.summary}`
+        : item.kind === 'more'
+          ? `+${item.count}`
+          : '⊙',
+  );
+
+describe('a day’s order beside its events', () => {
+  const events = [allDay('Camp'), timed('Standup', '08:00'), timed('Dentist', '15:00')];
+  const todos = [todo('Call', undefined), todo('Bins', '08:00'), todo('Plants', '12:00')];
+
+  it('puts date-only to-dos after the all-day events and timed ones by time, events first on a tie', () => {
+    expect(names(mergeDay(events, todos, '2026-06-17', false), events)).toEqual([
+      'Camp',
+      '○ Call',
+      'Standup',
+      '○ Bins',
+      '○ Plants',
+      'Dentist',
+    ]);
+  });
+
+  it('reverses the primary direction only under latest_first', () => {
+    // Grouping has already reversed the events; to-dos keep list and provider order on a tie.
+    const reversed = [...events].reverse();
+    const tied = [todo('Late A', '15:00', 0, 0), todo('Late B', '15:00', 0, 1)];
+    expect(names(mergeDay(reversed, [...todos, ...tied], '2026-06-17', true), reversed)).toEqual([
+      'Dentist',
+      '○ Late A',
+      '○ Late B',
+      '○ Plants',
+      'Standup',
+      '○ Bins',
+      'Camp',
+      '○ Call',
+    ]);
+  });
+
+  it('orders to-dos of one minute by their instant in either direction', () => {
+    const second = (name: string, seconds: number, index: number): DayTodo => {
+      const each = todo(name, '09:00', 0, index);
+      const due = each.row.item.due as { kind: 'datetime'; at: number };
+      return {
+        ...each,
+        row: {
+          ...each.row,
+          item: { ...each.row.item, due: { ...due, at: due.at + seconds * 1000 } },
+        },
+      };
+    };
+    const both = [second('At :10', 10, 0), second('At :50', 50, 1)];
+    expect(names(mergeDay([], both, '2026-06-17', false), [])).toEqual(['○ At :10', '○ At :50']);
+    expect(names(mergeDay([], both, '2026-06-17', true), [])).toEqual(['○ At :50', '○ At :10']);
+  });
+
+  it('starts today with the overdue entry, and draws it on a day without events', () => {
+    expect(names(mergeDay(events, [], '2026-06-17', false, true), events)[0]).toBe('⊙');
+    expect(names(mergeDay([], todos, '2026-06-17', false, true), [])).toEqual([
+      '⊙',
+      '○ Call',
+      '○ Bins',
+      '○ Plants',
+    ]);
+  });
+
+  it('reads an event that started on an earlier day as starting at the day’s first minute', () => {
+    const carried: CalendarEventData = {
+      summary: 'Night shift',
+      start: { dateTime: '2026-06-16T22:00:00Z' },
+      end: { dateTime: '2026-06-17T06:00:00Z' },
+    };
+    expect(
+      names(mergeDay([carried], [todo('Early', '00:00')], '2026-06-17', false), [carried]),
+    ).toEqual(['Night shift', '○ Early']);
+  });
+
+  it('never moves an event, over any mix and either direction', () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    for (let round = 0; round < 300; round += 1) {
+      const count = Math.floor(random() * 6);
+      // Events in any order, as grouping's quirks may leave them.
+      const day = Array.from({ length: count }, (_, at) =>
+        random() < 0.2
+          ? allDay(`E${at}`)
+          : timed(`E${at}`, `${String(Math.floor(random() * 24)).padStart(2, '0')}:00`),
+      );
+      const items = Array.from({ length: Math.floor(random() * 6) }, (_, at) =>
+        random() < 0.3
+          ? todo(`T${at}`)
+          : todo(`T${at}`, `${String(Math.floor(random() * 24)).padStart(2, '0')}:00`, 0, at),
+      );
+      for (const latest of [false, true]) {
+        const merged = mergeDay(day, items, '2026-06-17', latest, random() < 0.5);
+        expect(merged.flatMap((item) => (item.kind === 'event' ? [item.index] : []))).toEqual(
+          day.map((_, at) => at),
+        );
+        expect(merged.filter((item) => item.kind === 'todo')).toHaveLength(items.length);
+      }
+    }
+  });
+});
+
+describe('List’s and Columns’ cap', () => {
+  it('draws eight to-dos a day and one "+N more" after the eighth, never capping events', () => {
+    const events = [timed('Standup', '08:00'), timed('Dentist', '23:00')];
+    const many = Array.from({ length: 11 }, (_, at) => todo(`T${at}`, '12:00', 0, at));
+    const drawn = capTodos(mergeDay(events, many, '2026-06-17', false));
+    expect(names(drawn, events)).toEqual([
+      'Standup',
+      ...many.slice(0, TODO_ROWS_PER_DAY).map((each) => `○ ${each.row.item.summary}`),
+      '+3',
+      'Dentist',
+    ]);
+    const few = mergeDay(events, many.slice(0, 8), '2026-06-17', false);
+    expect(capTodos(few)).toEqual(few);
+  });
+});
+
+describe('a wide month day', () => {
+  const room = (capacity: number, taken: number[], hidden = 0, more = false): MonthDayRoom => ({
+    capacity,
+    taken: new Set(taken),
+    hidden,
+    more,
+  });
+  const todos = (count: number) => Array.from({ length: count }, (_, at) => todo(`T${at}`));
+
+  it('takes only the tracks events leave free, never the "+N more" track', () => {
+    expect(freeTracks(room(4, [0, 2]))).toEqual([1, 3]);
+    expect(freeTracks(room(4, [0], 2, true))).toEqual([1, 2]);
+    expect(freeTracks(room(0, []))).toEqual([]);
+  });
+
+  it('counts the rest on the day’s own "+N more" where events are hidden (board 11, Thursday)', () => {
+    const plan = planMonthDay(room(4, [0, 1, 2], 2, true), todos(6), 0, false);
+    expect(plan.lines).toEqual([]);
+    expect(plan.onMore).toBe(6);
+    expect(plan.markCount).toBe(0);
+  });
+
+  it('marks the date row where the tracks hold events exactly and none is hidden (Saturday)', () => {
+    const plan = planMonthDay(room(4, [0, 1, 2, 3]), todos(1), 0, false);
+    expect(plan).toMatchObject({ lines: [], onMore: 0, markCount: 1, markOverdue: false });
+  });
+
+  it('turns the last free track into "+N more" for what it cannot hold (a free track)', () => {
+    const plan = planMonthDay(room(4, [0]), todos(6), 0, false);
+    expect(plan.lines.map((line) => line.track)).toEqual([1, 2]);
+    expect(plan.moreTrack).toEqual({ track: 3, count: 4 });
+    // With one free track, that line alone.
+    expect(planMonthDay(room(4, [0, 1, 2]), todos(2), 0, false)).toMatchObject({
+      lines: [],
+      moreTrack: { track: 3, count: 2 },
+    });
+  });
+
+  it('draws the overdue entry on today’s first free track, else as the date-row mark’s part', () => {
+    expect(planMonthDay(room(4, [0]), todos(1), 2, false)).toMatchObject({
+      entryTrack: 1,
+      lines: [{ track: 2 }],
+      markOverdue: false,
+    });
+    // With the sidebar open, or no free track, it is the mark's overdue part; both parts at once.
+    expect(planMonthDay(room(4, [0]), todos(1), 2, true)).toMatchObject({
+      lines: [{ track: 1 }],
+      markOverdue: true,
+    });
+    expect(planMonthDay(room(4, [0, 1, 2, 3]), todos(3), 2, false)).toMatchObject({
+      markCount: 3,
+      markOverdue: true,
+    });
+  });
+
+  it('shows no count at zero capacity with events hidden, and keeps them in the name', () => {
+    expect(planMonthDay(room(0, [], 3, false), todos(2), 1, false)).toMatchObject({
+      lines: [],
+      onMore: 0,
+      markCount: 0,
+      markOverdue: true,
+      unseen: 2,
+    });
+  });
+
+  it('counts every to-do once: drawn, on a "+N more", on the mark or in the name alone', () => {
+    for (let capacity = 0; capacity <= 5; capacity += 1) {
+      for (let taken = 0; taken <= capacity; taken += 1) {
+        for (const more of capacity >= 1 ? [false, true] : [false]) {
+          for (let count = 0; count <= 7; count += 1) {
+            const day = room(
+              capacity,
+              Array.from(
+                { length: Math.min(taken, more ? capacity - 1 : capacity) },
+                (_, at) => at,
+              ),
+              more ? 1 : capacity === 0 && taken > 0 ? 1 : 0,
+              more,
+            );
+            const plan = planMonthDay(day, todos(count), 0, false);
+            const counted =
+              plan.lines.length +
+              (plan.moreTrack?.count ?? 0) +
+              plan.onMore +
+              plan.markCount +
+              plan.unseen;
+            expect(counted).toBe(count);
+            const free = freeTracks(day);
+            const used = [...plan.lines.map((line) => line.track)];
+            if (plan.moreTrack) used.push(plan.moreTrack.track);
+            expect(used.every((track) => free.includes(track))).toBe(true);
+            expect(new Set(used).size).toBe(used.length);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('the days a layout draws', () => {
+  interface Day {
+    timestamp: number;
+    events: CalendarEventData[];
+    todos?: string;
+  }
+  const at = (day: number) => new Date(2026, 5, day).getTime();
+  const made = (date: Date): Day => ({ timestamp: date.getTime(), events: [] });
+  const empty: CalendarEventData = {
+    summary: 'No events',
+    start: { date: '2026-06-18' },
+    end: { date: '2026-06-18' },
+    _isEmptyDay: true,
+  };
+  const days: Day[] = [
+    { timestamp: at(17), events: [timed('Standup', '08:00')] },
+    { timestamp: at(18), events: [empty] },
+    { timestamp: at(20), events: [timed('Swim', '09:00')] },
+  ];
+  const bounds = { first: new Date(2026, 5, 17), last: new Date(2026, 5, 23) };
+
+  it('gives the days back as they were where no to-do lands', () => {
+    expect(composeDays(days, new Map(), bounds, false, made)).toBe(days);
+  });
+
+  it('attaches to-dos, drops "No events" beside them, and never changes an event day', () => {
+    const composed = composeDays(
+      days,
+      new Map([
+        ['2026-06-17', 'a'],
+        ['2026-06-18', 'b'],
+      ]),
+      bounds,
+      false,
+      made,
+    );
+    expect(composed.map((day) => [dayKey(new Date(day.timestamp)), day.todos])).toEqual([
+      ['2026-06-17', 'a'],
+      ['2026-06-18', 'b'],
+      ['2026-06-20', undefined],
+    ]);
+    expect(composed[0].events).toBe(days[0].events);
+    expect(composed[1].events).toEqual([]);
+    expect(composed[2]).toBe(days[2]);
+  });
+
+  it('adds a day of to-dos alone inside the page only, and none while collapsed', () => {
+    const attached = new Map([
+      ['2026-06-19', 'c'],
+      ['2026-06-24', 'out'],
+      ['2026-06-10', 'out'],
+    ]);
+    expect(
+      composeDays(days, attached, bounds, false, made).map((day) =>
+        dayKey(new Date(day.timestamp)),
+      ),
+    ).toEqual(['2026-06-17', '2026-06-18', '2026-06-19', '2026-06-20']);
+    expect(composeDays(days, attached, null, false, made)).toHaveLength(3);
+    // Latest first, the added day takes its place in that order.
+    expect(
+      composeDays([...days].reverse(), attached, bounds, true, made).map((day) =>
+        dayKey(new Date(day.timestamp)),
+      ),
+    ).toEqual(['2026-06-20', '2026-06-19', '2026-06-18', '2026-06-17']);
+  });
+});

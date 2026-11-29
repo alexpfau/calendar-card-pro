@@ -92,6 +92,10 @@ const CHORE_ITEMS = [
   pushed('c1', 'Clean the windows', { status: 'completed' }),
 ];
 const SHOPPING_ITEMS = [pushed('m1', 'Milk'), pushed('e1', 'Eggs')];
+/** Nine more of Chores' to-dos on Saturday, for a day's "+N more" in each layout. */
+const SATURDAY_ERRANDS = Array.from({ length: 9 }, (_, at) =>
+  pushed(`r${at}`, `Errand ${at + 1}`, { due: '2026-11-21' }),
+);
 
 /** Home Assistant with two lists and one calendar. */
 function home() {
@@ -126,6 +130,9 @@ const frames = {
   cancel: window.cancelAnimationFrame,
 };
 
+/** The to-do surfaces this build turns on, which every test here starts from and goes back to. */
+const SHIPPED_SURFACES = [...TodoConfig.TODO_SURFACES];
+
 beforeEach(() => {
   recorder = new Recorder();
   vi.useFakeTimers();
@@ -135,17 +142,13 @@ beforeEach(() => {
     setTimeout(() => callback(Date.now()), 16) as unknown as number;
   window.cancelAnimationFrame = (id) => clearTimeout(id);
   recorder.install();
-  for (const surface of ['view', 'sidebar', 'filter'] as const) {
-    TodoConfig.TODO_SURFACES.add(surface);
-  }
+  for (const surface of SHIPPED_SURFACES) TodoConfig.TODO_SURFACES.add(surface);
 });
 
 afterEach(() => {
   document.body.replaceChildren();
   TodoConfig.TODO_SURFACES.clear();
-  for (const surface of ['view', 'sidebar', 'filter'] as const) {
-    TodoConfig.TODO_SURFACES.add(surface);
-  }
+  for (const surface of SHIPPED_SURFACES) TodoConfig.TODO_SURFACES.add(surface);
   vi.useRealTimers();
   recorder.uninstall();
   window.requestAnimationFrame = frames.request;
@@ -153,7 +156,12 @@ afterEach(() => {
 });
 
 /** Mounts a card at a width, measured, `todos.js` in, both lists delivered. */
-async function mount(config: Record<string, unknown>, at: Home, width = 1200): Promise<Card> {
+async function mount(
+  config: Record<string, unknown>,
+  at: Home,
+  width = 1200,
+  extra: unknown[] = [],
+): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
   card.hass = at.hass;
@@ -164,7 +172,7 @@ async function mount(config: Record<string, unknown>, at: Home, width = 1200): P
   await settle([card]);
   await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
   await settle([card]);
-  at.fake.push(CHORES, CHORE_ITEMS);
+  at.fake.push(CHORES, [...CHORE_ITEMS, ...extra]);
   at.fake.push(SHOPPING, SHOPPING_ITEMS);
   await settle([card]);
   // The sidebar's probes and scroller, measured as a browser would lay them out.
@@ -215,7 +223,9 @@ function leaves(root: ShadowRoot): Element[] {
 /** The to-do surfaces: what `todos.js` draws, the toolbar's two ways in, and a list's filter. */
 const TODO_SURFACES =
   '.todo-sidebar, .todo-view, .view-switcher[data-minimal], .todo-status, .todos-button, .todos-entry, ' +
-  '.legend-chip.todo-list, .legend-menu-row.todo-list';
+  '.legend-chip.todo-list, .legend-menu-row.todo-list, ' +
+  '.todo-cell, .todo-line, .todo-month-mark, .todo-narrow-row, .todo-dl-head .todo-entry, ' +
+  '.month-more.todo-cal';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
 function entryOf(element: Element): { group: string; selector: string } | undefined {
@@ -255,11 +265,27 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   drawn.push({ name: 'the filter’s chips', card: chips });
   const alone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING] }, at);
   drawn.push({ name: 'lists alone', card: alone });
+  // The calendar's days: List's rows, its overdue entry and "+N more"; a wide month's lines, its
+  // entry on a free track, a "+N more" of to-dos and the date-row mark; a narrow month's ring and
+  // its Day List's entry. On lists of their own, so the errands reach no render above.
+  const busy = home();
+  const closed = { ...mixed, todos: { sidebar: 'closed' } };
+  const list = await mount(
+    { ...closed, view: 'list', days_to_show: 3 },
+    busy,
+    1200,
+    SATURDAY_ERRANDS,
+  );
+  drawn.push({ name: 'List’s days', card: list });
+  const month = await mount(closed, busy, 1200, SATURDAY_ERRANDS);
+  drawn.push({ name: 'a wide month’s days', card: month });
+  const narrow = await mount(closed, busy, 375, SATURDAY_ERRANDS);
+  drawn.push({ name: 'a narrow month’s days', card: narrow });
   return drawn;
 }
 
 /**
- * Nine cards drawn, several pressed into place: about 1 s alone, and over 5 s on a loaded CI runner,
+ * Twelve cards drawn, several pressed into place: about 1 s alone, and over 5 s on a loaded CI runner,
  * so the two tests that draw them all take longer than the default.
  */
 const RENDERS_TIMEOUT = 30_000;
@@ -294,7 +320,7 @@ describe('Pick From Preview’s to-do parts', () => {
           }
         }
       }
-      // The denominator: nine renders drew to-do surfaces worth checking.
+      // The denominator: twelve renders drew to-do surfaces worth checking.
       expect(elements).toBeGreaterThan(100);
       expect(
         TODO_PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
@@ -314,11 +340,29 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-board-card ⊃ span.todo-list-name',
         '.todo-board-card ⊃ svg.todo-icon',
         '.todo-board-card ⊃ svg.todo-icon.todo-chevron',
+        // A day's to-do cell and its overdue entry's cell: the hidden "Edit item" their details
+        // buttons are described by, once a day, which no pointer meets.
+        '.todo-cell-entry ⊃ span',
+        '.todo-cell[data-key] ⊃ span',
+        // The overdue entry, its line on a wide month's free track, and its part of the date-row
+        // mark: the To-dos page, as "+N more" of to-dos and a narrow day's ring are.
+        '.todo-entry ⊃ span.todo-entry-count',
+        '.todo-entry ⊃ span.todo-entry-words',
+        '.todo-entry ⊃ svg.todo-entry-glyph',
+        '.todo-entry ⊃ svg.todo-icon.todo-chevron',
+        '.todo-entry-line ⊃ svg.todo-entry-glyph',
         '.todo-group[data-group^="completed:"] ⊃ button.todo-button.todo-clear',
         '.todo-group[data-group^="completed:"] ⊃ h3.todo-group-heading.todo-list-heading',
         '.todo-group[data-group^="fold:"] ⊃ span',
         '.todo-group[data-group^="fold:"] ⊃ span.todo-count',
         '.todo-group[data-group^="fold:"] ⊃ svg.todo-icon.todo-chevron',
+        // A to-do's line on a wide month: its list.
+        '.todo-line[data-key] ⊃ span.todo-line-bang',
+        '.todo-line[data-key] ⊃ span.todo-line-ring',
+        '.todo-month-mark ⊃ span.todo-mark-overdue-n',
+        '.todo-month-mark ⊃ svg.todo-entry-glyph',
+        '.todo-narrow-row ⊃ span.todo-narrow-ring.todo-cal',
+        '.todo-narrow-row ⊃ span.todo-narrow-ring.todo-cal.todo-overdue',
         '.todo-pane-title ⊃ span.todo-count',
         '.todo-pane-title ⊃ span.todo-pane-name',
         '.todo-pane-title ⊃ span.todo-pane-name.todo-list-heading',
@@ -369,6 +413,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todos-entry ⊃ span.toolbar-button-label',
         '.todos-entry ⊃ span.view-switcher-probe',
         '.todos-entry ⊃ span.view-switcher-probe.view-switcher-page',
+        // A narrow card's switcher draws its icon.
+        '.todos-entry ⊃ svg.view-switcher-icon',
         '.view-switcher[data-minimal] > button ⊃ span.toolbar-button-label',
         '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe',
         '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe.view-switcher-page',
@@ -430,6 +476,9 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-group[data-group^="completed:"]': [CHORES],
         '.todo-group[data-group^="fold:"]': [CHORES],
         '.todo-rail-row[data-at^="list:"]': [CHORES, SHOPPING],
+        // A day's to-dos, in List and a month's Day List, and on a wide month's lines.
+        '.todo-cell[data-key]': [CHORES],
+        '.todo-line[data-key]': [CHORES],
       });
     },
   );

@@ -1,0 +1,1522 @@
+# month-narrow-day-list
+<div class="content-container">
+  #comment "?lit$#$"
+  #text "\n    "
+  <div role="grid" class=" month-container month-narrow " lang="en" aria-label="June 2026" style="--calendar-card-month-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent)">
+    #text "\n      "
+    #comment "?lit$#$"
+    <div class="month-weekdays" role="row">
+      #text "\n    "
+      #comment "?lit$#$"
+      #text "\n    "
+      #comment "?lit$#$"
+      #comment ""
+      <div role="columnheader" class=" month-weekday " aria-label="Monday">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "Mon"
+        #text "\n        "
+      #comment ""
+      #comment ""
+      <div role="columnheader" class=" month-weekday " aria-label="Tuesday">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "Tue"
+        #text "\n        "
+      #comment ""
+      #comment ""
+      <div role="columnheader" class=" month-weekday " aria-label="Wednesday">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "Wed"
+        #text "\n        "
+      #comment ""
+      #comment ""
+      <div role="columnheader" class=" month-weekday " aria-label="Thursday">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "Thu"
+        #text "\n        "
+      #comment ""
+      #comment ""
+      <div role="columnheader" class=" month-weekday " aria-label="Friday">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "Fri"
+        #text "\n        "
+      #comment ""
+      #comment ""
+      <div role="columnheader" class=" month-weekday weekend " aria-label="Saturday">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "Sat"
+        #text "\n        "
+      #comment ""
+      #comment ""
+      <div role="columnheader" class=" month-weekday weekend " aria-label="Sunday">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "Sun"
+        #text "\n        "
+      #comment ""
+      #text "\n  "
+    #text "\n      "
+    #comment "?lit$#$"
+    #comment ""
+    <div class="month-week" role="row">
+      #text "\n          "
+      #comment "?lit$#$"
+      #text "\n          "
+      #comment "?lit$#$"
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 1, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "1"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, June 2, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "2"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Wednesday, June 3, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "3"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Thursday, June 4, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "4"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Friday, June 5, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "5"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, June 6, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "6"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, June 7, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "7"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #text "\n        "
+    #comment ""
+    #comment ""
+    <div class="month-week" role="row">
+      #text "\n          "
+      #comment "?lit$#$"
+      #text "\n          "
+      #comment "?lit$#$"
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 8, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "8"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, June 9, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "9"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Wednesday, June 10, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "10"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Thursday, June 11, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "11"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Friday, June 12, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "12"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, June 13, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "13"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, June 14, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "14"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #text "\n        "
+    #comment ""
+    #comment ""
+    <div class="month-week" role="row">
+      #text "\n          "
+      #comment "?lit$#$"
+      #text "\n          "
+      #comment "?lit$#$"
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 15, 2026, 1 event" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "15"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events, 1 to-do" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "16"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="todo-narrow-row" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="month-narrow-marks" aria-hidden="true">
+            #comment "?lit$#$"
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+          #comment "?lit$#$"
+          <span class="todo-narrow-ring todo-cal">
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day today month-selected " tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue" aria-selected="true" aria-current="date">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day today-tile" style="color: var(--calendar-card-today-indicator-ink)">
+            #comment "?lit$#$"
+            #text "17"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="todo-narrow-row" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="month-narrow-marks" aria-hidden="true">
+            #comment "?lit$#$"
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+          #comment "?lit$#$"
+          <span class="todo-narrow-ring todo-cal todo-overdue">
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day tomorrow " tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events, 11 to-dos" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "18"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="todo-narrow-row" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="month-narrow-marks" aria-hidden="true">
+            #comment "?lit$#$"
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+          #comment "?lit$#$"
+          <span class="todo-narrow-ring todo-cal">
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "19"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, 1 to-do" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "20"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="todo-narrow-row" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="month-narrow-marks" aria-hidden="true">
+            #comment "?lit$#$"
+            #comment ""
+            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+            #comment ""
+          #comment "?lit$#$"
+          <span class="todo-narrow-ring todo-cal">
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "21"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+        #text "\n  "
+      #comment ""
+      #text "\n        "
+    #comment ""
+    #comment ""
+    <div class="month-week" role="row">
+      #text "\n          "
+      #comment "?lit$#$"
+      #text "\n          "
+      #comment "?lit$#$"
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, June 22, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "22"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Tuesday, June 23, 2026, No events, 1 to-do" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "23"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="todo-narrow-row" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="month-narrow-marks" aria-hidden="true">
+            #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="todo-narrow-ring todo-cal">
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "24"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Thursday, June 25, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "25"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, June 26, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "26"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 27, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "27"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 28, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "28"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #text "\n        "
+    #comment ""
+    #comment ""
+    <div class="month-week" role="row">
+      #text "\n          "
+      #comment "?lit$#$"
+      #text "\n          "
+      #comment "?lit$#$"
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, June 29, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "29"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Tuesday, June 30, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "30"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Wednesday, July 1, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "1"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Thursday, July 2, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "2"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Friday, July 3, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "3"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Saturday, July 4, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "4"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Sunday, July 5, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "5"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #text "\n        "
+    #comment ""
+    #comment ""
+    <div class="month-week" role="row">
+      #text "\n          "
+      #comment "?lit$#$"
+      #text "\n          "
+      #comment "?lit$#$"
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Monday, July 6, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "6"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Tuesday, July 7, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "7"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Wednesday, July 8, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "8"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Thursday, July 9, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "9"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Friday, July 10, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day">
+            #comment "?lit$#$"
+            #text "10"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Saturday, July 11, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "11"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #comment ""
+      <div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Sunday, July 12, 2026, No events" aria-selected="false">
+        #text "\n    "
+        <span class="month-date">
+          <span class="day" style="color: var(--secondary-text-color)">
+            #comment "?lit$#$"
+            #text "12"
+        #text "\n    "
+        #comment "?lit$#$"
+        <span class="month-narrow-marks" aria-hidden="true">
+          #comment "?lit$#$"
+        #text "\n  "
+      #comment ""
+      #text "\n        "
+    #comment ""
+    #text "\n    "
+  #text "\n    "
+  #comment "?lit$#$"
+  <div class="month-day-list" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-month-list-min: 72px; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1">
+    #text "\n    "
+    #comment "?lit$#$"
+    <div class="todo-cal todo-dl-head">
+      #comment "?lit$#$"
+      <div class="month-day-list-header">
+        #comment "?lit$#$"
+        <span class="month-day-list-date" id="calendar-card-day-2026-06-17" lang="en">
+          <span class="month-day-list-name">
+            #comment "?lit$#$"
+            #text "Wednesday, June 17, 2026"
+          <span class="month-day-list-fit" aria-hidden="true">
+            #comment "?lit$#$"
+            <span class="month-day-list-rest">
+              #comment "?lit$#$"
+              <span class="month-day-list-fit">
+                #comment "?lit$#$"
+                <span class="month-day-list-rest">
+                  #comment "?lit$#$"
+                  <span class="month-day-list-fit">
+                    #comment "?lit$#$"
+                    <span class="month-day-list-rest">
+                      #comment "?lit$#$"
+                      <span class="month-day-list-fit">
+                        #comment "?lit$#$"
+                        <span class="month-day-list-rest">
+                          #comment "?lit$#$"
+                          <span class="month-day-list-fit">
+                            #comment "?lit$#$"
+                            <span class="month-day-list-rest">
+                              #comment "?lit$#$"
+                              <span class="month-day-list-fit">
+                                #comment "?lit$#$"
+                                <span class="month-day-list-rest">
+                                  #comment "?lit$#$"
+                                <span class="month-day-list-form">
+                                  #comment "?lit$#$"
+                                  #text "17"
+                            <span class="month-day-list-form">
+                              #comment "?lit$#$"
+                              #text "Jun 17"
+                        <span class="month-day-list-form">
+                          #comment "?lit$#$"
+                          #text "Wed, Jun 17"
+                    <span class="month-day-list-form">
+                      #comment "?lit$#$"
+                      #text "Wed, Jun 17, 2026"
+                <span class="month-day-list-form">
+                  #comment "?lit$#$"
+                  #text "Wed, June 17, 2026"
+            <span class="month-day-list-form">
+              #comment "?lit$#$"
+              #text "Wednesday, June 17, 2026"
+      #comment "?lit$#$"
+      <button type="button" data-todo-focus="entry" class="todo-entry todo-cal todo-target todo-entry-compact" data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
+        #text "\n      "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <svg class="todo-entry-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z">
+        <span class="todo-entry-words">
+          #comment "?lit$#$"
+          #text "2 overdue"
+        <span class="todo-entry-count" aria-hidden="true">
+          #comment "?lit$#$"
+          #text "2"
+        #comment "?lit$#$"
+        #text "\n    "
+    #text "\n    "
+    <div class="month-day-list-rows" lang="en">
+      #comment "?lit$#$"
+      #comment "?lit$#$"
+      <table class="month-day-table with-event-gap">
+        #text "\n    "
+        #comment "?lit$#$"
+        #comment ""
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <tr class="todo-tr">
+          #text "\n          "
+          #comment "?lit$#$"
+          #text "\n          "
+          <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc1">
+            #text "\n            "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <div class="todo-row" data-key="uid\ntodo.chores\nc1">
+              #text "\n    "
+              <label class="todo-check">
+                <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Call the dentist" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+                  @checked false
+                  @value "on"
+                  @indeterminate false
+              #text "\n    "
+              <button type="button" class="todo-body" aria-label="Call the dentist" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+                #text "\n      "
+                <span class="todo-text">
+                  #comment "?lit$#$"
+                  <span class="todo-title" dir="auto">
+                    #comment "?lit$#$"
+                    #text "Call the dentist"
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+              #text "\n    "
+              #comment "?lit$#$"
+              <span hidden="" id="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+                #comment "?lit$#$"
+                #text "Today, Chores"
+              #text "\n  "
+            #comment "?lit$#$"
+            <span hidden="" id="todo-day-rows-2026-06-17-edit">
+              #comment "?lit$#$"
+              #text "Edit item"
+            #comment "?"
+            #text "\n          "
+          #text "\n        "
+        #comment "?"
+        #comment ""
+        #comment ""
+        #comment "?lit$#$"
+        <tr class="event-gap-row" aria-hidden="true">
+          #text "\n    "
+          <td class="event-gap-cell">
+          #text "\n  "
+        #comment "?lit$#$"
+        <tr>
+          #text "\n    "
+          <td class=" event event-middle past-event event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+            #text "\n      "
+            #comment "?lit$#$"
+            <span class="event-accent-bar">
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n    "
+              <div class="event-content time-beside-title">
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                <div class="summary-row">
+                  #text "\n        "
+                  <div class="summary summary-scroll">
+                    #comment "?lit$#$"
+                    <span class="event-title title-scrollable" dir="ltr">
+                      #text "\n          "
+                      #comment "?lit$#$"
+                      #text "Standup"
+                      #text "\n        "
+                  #text "\n        "
+                  <div class="title-aside">
+                    #text "\n          "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #comment "?lit$#$"
+                    <div class="time">
+                      <div class="time-actual">
+                        #comment "?lit$#$"
+                        #comment "?lit$#$"
+                        <span>
+                          #comment "?lit$#$"
+                          #text "8:00 - 8:15"
+                    #text "\n        "
+                  #text "\n      "
+                #text "\n    "
+                #text "\n      "
+                <div class="time-location">
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text " "
+                  #comment "?lit$#$"
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                #text "\n    "
+              #text "\n  "
+              #text "\n            "
+            #text "\n    "
+          #text "\n  "
+        #comment "?"
+        #comment ""
+        #comment ""
+        #comment "?lit$#$"
+        <tr class="event-gap-row" aria-hidden="true">
+          #text "\n                    "
+          <td class="event-gap-cell">
+          #text "\n                  "
+        #comment "?lit$#$"
+        <tr class="todo-tr">
+          #text "\n          "
+          #comment "?lit$#$"
+          #text "\n          "
+          <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc3">
+            #text "\n            "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3">
+              #text "\n    "
+              <label class="todo-check">
+                <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Empty the dishwasher" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+                  @checked true
+                  @value "on"
+                  @indeterminate false
+              #text "\n    "
+              <button type="button" class="todo-body" aria-label="Empty the dishwasher" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+                #text "\n      "
+                <span class="todo-text">
+                  #comment "?lit$#$"
+                  <span class="todo-title" dir="auto">
+                    #comment "?lit$#$"
+                    #text "Empty the dishwasher"
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  <span class="todo-meta">
+                    #comment "?lit$#$"
+                    #text "08:00"
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+              #text "\n    "
+              #comment "?lit$#$"
+              <span hidden="" id="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+                #comment "?lit$#$"
+                #text "08:00, Chores"
+              #text "\n  "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n          "
+          #text "\n        "
+        #comment "?"
+        #comment ""
+        #comment ""
+        #comment "?lit$#$"
+        <tr class="event-gap-row" aria-hidden="true">
+          #text "\n    "
+          <td class="event-gap-cell">
+          #text "\n  "
+        #comment "?lit$#$"
+        <tr>
+          #text "\n    "
+          <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+            #text "\n      "
+            #comment "?lit$#$"
+            <span class="event-accent-bar">
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n    "
+              <div class="event-content time-beside-title">
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                <div class="summary-row">
+                  #text "\n        "
+                  <div class="summary summary-scroll">
+                    #comment "?lit$#$"
+                    <span class="event-title title-scrollable" dir="ltr">
+                      #text "\n          "
+                      #comment "?lit$#$"
+                      #text "Dentist"
+                      #text "\n        "
+                  #text "\n        "
+                  <div class="title-aside">
+                    #text "\n          "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #comment "?lit$#$"
+                    <div class="time">
+                      <div class="time-actual">
+                        #comment "?lit$#$"
+                        #comment "?lit$#$"
+                        <span>
+                          #comment "?lit$#$"
+                          #text "15:00 - 16:00"
+                    #text "\n        "
+                  #text "\n      "
+                #text "\n    "
+                #text "\n      "
+                <div class="time-location">
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text " "
+                  #comment "?lit$#$"
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  <div class="location">
+                    #text "\n                "
+                    <ha-icon icon="mdi:map-marker-outline">
+                    #text "\n                "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Main Street 1"
+                    #text "\n              "
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                #text "\n    "
+              #text "\n  "
+              #text "\n            "
+            #text "\n    "
+          #text "\n  "
+        #comment "?"
+        #comment ""
+        #comment ""
+        #comment "?lit$#$"
+        <tr class="event-gap-row" aria-hidden="true">
+          #text "\n    "
+          <td class="event-gap-cell">
+          #text "\n  "
+        #comment "?lit$#$"
+        <tr>
+          #text "\n    "
+          <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+            #text "\n      "
+            #comment "?lit$#$"
+            <span class="event-accent-bar">
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n    "
+              <div class="event-content time-beside-title">
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                <div class="summary-row">
+                  #text "\n        "
+                  <div class="summary summary-scroll">
+                    #comment "?lit$#$"
+                    <span class="event-title title-scrollable" dir="ltr">
+                      #text "\n          "
+                      #comment "?lit$#$"
+                      #text "Football"
+                      #text "\n        "
+                  #text "\n        "
+                  <div class="title-aside">
+                    #text "\n          "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #comment "?lit$#$"
+                    <div class="time">
+                      <div class="time-actual">
+                        #comment "?lit$#$"
+                        #comment "?lit$#$"
+                        <span>
+                          #comment "?lit$#$"
+                          #text "18:00 - 19:30"
+                    #text "\n        "
+                  #text "\n      "
+                #text "\n    "
+                #text "\n      "
+                <div class="time-location">
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text " "
+                  #comment "?lit$#$"
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                #text "\n    "
+              #text "\n  "
+              #text "\n            "
+            #text "\n    "
+          #text "\n  "
+        #comment "?"
+        #comment ""
+        #comment ""
+        #comment "?lit$#$"
+        <tr class="event-gap-row" aria-hidden="true">
+          #text "\n                    "
+          <td class="event-gap-cell">
+          #text "\n                  "
+        #comment "?lit$#$"
+        <tr class="todo-tr">
+          #text "\n          "
+          #comment "?lit$#$"
+          #text "\n          "
+          <td class="event todo-cal todo-cell todo-target todo-cell-todo event-last" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc2">
+            #text "\n            "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <div class="todo-row" data-key="uid\ntodo.chores\nc2">
+              #text "\n    "
+              <label class="todo-check">
+                <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Take out the recycling" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+                  @checked false
+                  @value "on"
+                  @indeterminate false
+              #text "\n    "
+              <button type="button" class="todo-body" aria-label="Take out the recycling" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+                #text "\n      "
+                <span class="todo-text">
+                  #comment "?lit$#$"
+                  <span class="todo-title" dir="auto">
+                    #comment "?lit$#$"
+                    #text "Take out the recycling"
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  <span class="todo-meta">
+                    #comment "?lit$#$"
+                    #text "18:00"
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+              #text "\n    "
+              #comment "?lit$#$"
+              <span hidden="" id="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+                #comment "?lit$#$"
+                #text "18:00, Chores"
+              #text "\n  "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n          "
+          #text "\n        "
+        #comment "?"
+        #comment ""
+        #text "\n  "
+      #comment "?lit$#$"
+      #comment "?"
+    #text "\n  "
+  #text "\n    "
+  #comment "?lit$#$"
+  <div aria-hidden="true" inert="" class="month-day-list-probe" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1">
+    #text "\n    "
+    #comment "?lit$#$"
+    <table class="month-day-table with-event-gap">
+      #text "\n    "
+      #comment "?lit$#$"
+      #comment ""
+      <tr>
+        #text "\n    "
+        <td class=" event event-first past-event " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="event-accent-bar">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content time-beside-title">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            <div class="summary-row">
+              #text "\n        "
+              <div class="summary summary-scroll">
+                #comment "?lit$#$"
+                <span class="event-title title-scrollable" dir="ltr">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Standup"
+                  #text "\n        "
+              #text "\n        "
+              <div class="title-aside">
+                #text "\n          "
+                #comment "?lit$#$"
+                #comment "?"
+                #comment "?lit$#$"
+                <div class="time">
+                  <div class="time-actual">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span>
+                      #comment "?lit$#$"
+                      #text "8:00 - 8:15"
+                #text "\n        "
+              #text "\n      "
+            #text "\n    "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text " "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n    "
+        #text "\n  "
+      #comment ""
+      #comment ""
+      #comment "?lit$#$"
+      <tr class="event-gap-row" aria-hidden="true">
+        #text "\n    "
+        <td class="event-gap-cell">
+        #text "\n  "
+      #comment "?lit$#$"
+      <tr>
+        #text "\n    "
+        <td class=" event event-middle " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="event-accent-bar">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content time-beside-title">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            <div class="summary-row">
+              #text "\n        "
+              <div class="summary summary-scroll">
+                #comment "?lit$#$"
+                <span class="event-title title-scrollable" dir="ltr">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Dentist"
+                  #text "\n        "
+              #text "\n        "
+              <div class="title-aside">
+                #text "\n          "
+                #comment "?lit$#$"
+                #comment "?"
+                #comment "?lit$#$"
+                <div class="time">
+                  <div class="time-actual">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span>
+                      #comment "?lit$#$"
+                      #text "15:00 - 16:00"
+                #text "\n        "
+              #text "\n      "
+            #text "\n    "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text " "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              <div class="location">
+                #text "\n                "
+                <ha-icon icon="mdi:map-marker-outline">
+                #text "\n                "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Main Street 1"
+                #text "\n              "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n    "
+        #text "\n  "
+      #comment "?"
+      #comment ""
+      #comment ""
+      #comment "?lit$#$"
+      <tr class="event-gap-row" aria-hidden="true">
+        #text "\n    "
+        <td class="event-gap-cell">
+        #text "\n  "
+      #comment "?lit$#$"
+      <tr>
+        #text "\n    "
+        <td class=" event event-middle " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="event-accent-bar">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content time-beside-title">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            <div class="summary-row">
+              #text "\n        "
+              <div class="summary summary-scroll">
+                #comment "?lit$#$"
+                <span class="event-title title-scrollable" dir="ltr">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Football"
+                  #text "\n        "
+              #text "\n        "
+              <div class="title-aside">
+                #text "\n          "
+                #comment "?lit$#$"
+                #comment "?"
+                #comment "?lit$#$"
+                <div class="time">
+                  <div class="time-actual">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span>
+                      #comment "?lit$#$"
+                      #text "18:00 - 19:30"
+                #text "\n        "
+              #text "\n      "
+            #text "\n    "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text " "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n    "
+        #text "\n  "
+      #comment "?"
+      #comment ""
+      #comment ""
+      #comment "?lit$#$"
+      <tr class="event-gap-row" aria-hidden="true">
+        #text "\n                    "
+        <td class="event-gap-cell">
+        #text "\n                  "
+      #comment "?lit$#$"
+      <tr class="todo-tr">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "\n          "
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc1">
+          #text "\n            "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="todo-row" data-key="uid\ntodo.chores\nc1">
+            #text "\n    "
+            <label class="todo-check">
+              <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Call the dentist" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+                @checked false
+                @value "on"
+                @indeterminate false
+            #text "\n    "
+            <button type="button" class="todo-body" aria-label="Call the dentist" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+              #text "\n      "
+              <span class="todo-text">
+                #comment "?lit$#$"
+                <span class="todo-title" dir="auto">
+                  #comment "?lit$#$"
+                  #text "Call the dentist"
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment "?"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <span hidden="" id="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+              #comment "?lit$#$"
+              #text "Today, Chores"
+            #text "\n  "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-staged-2026-06-17-edit">
+            #comment "?lit$#$"
+            #text "Edit item"
+          #comment "?"
+          #text "\n          "
+        #text "\n        "
+      #comment "?"
+      #comment ""
+      #comment ""
+      #comment "?lit$#$"
+      <tr class="event-gap-row" aria-hidden="true">
+        #text "\n                    "
+        <td class="event-gap-cell">
+        #text "\n                  "
+      #comment "?lit$#$"
+      <tr class="todo-tr">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "\n          "
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc3">
+          #text "\n            "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3">
+            #text "\n    "
+            <label class="todo-check">
+              <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Empty the dishwasher" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+                @checked true
+                @value "on"
+                @indeterminate false
+            #text "\n    "
+            <button type="button" class="todo-body" aria-label="Empty the dishwasher" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+              #text "\n      "
+              <span class="todo-text">
+                #comment "?lit$#$"
+                <span class="todo-title" dir="auto">
+                  #comment "?lit$#$"
+                  #text "Empty the dishwasher"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="todo-meta">
+                  #comment "?lit$#$"
+                  #text "08:00"
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment "?"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <span hidden="" id="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+              #comment "?lit$#$"
+              #text "08:00, Chores"
+            #text "\n  "
+          #comment "?lit$#$"
+          #comment "?"
+          #text "\n          "
+        #text "\n        "
+      #comment "?"
+      #comment ""
+      #comment ""
+      #comment "?lit$#$"
+      <tr class="event-gap-row" aria-hidden="true">
+        #text "\n                    "
+        <td class="event-gap-cell">
+        #text "\n                  "
+      #comment "?lit$#$"
+      <tr class="todo-tr">
+        #text "\n          "
+        #comment "?lit$#$"
+        #text "\n          "
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo event-last" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc2">
+          #text "\n            "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="todo-row" data-key="uid\ntodo.chores\nc2">
+            #text "\n    "
+            <label class="todo-check">
+              <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Take out the recycling" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+                @checked false
+                @value "on"
+                @indeterminate false
+            #text "\n    "
+            <button type="button" class="todo-body" aria-label="Take out the recycling" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+              #text "\n      "
+              <span class="todo-text">
+                #comment "?lit$#$"
+                <span class="todo-title" dir="auto">
+                  #comment "?lit$#$"
+                  #text "Take out the recycling"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="todo-meta">
+                  #comment "?lit$#$"
+                  #text "18:00"
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment "?"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <span hidden="" id="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+              #comment "?lit$#$"
+              #text "18:00, Chores"
+            #text "\n  "
+          #comment "?lit$#$"
+          #comment "?"
+          #text "\n          "
+        #text "\n        "
+      #comment "?"
+      #comment ""
+      #text "\n  "
+    <button class="month-day-list-more" type="button">
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "+6 more"
+      #text "\n    "
+    #text "\n  "
+  #text "\n  "

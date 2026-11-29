@@ -48,6 +48,8 @@ export interface DayPanelHandle {
   changed(): void;
   /** Close, as for Escape: the card is about to be edited, hidden, resized or taken away. */
   close(): void;
+  /** The panel's shadow root once it draws, where a day's to-dos add their stylesheet. */
+  root(): ShadowRoot | null;
 }
 
 /** How the rows' titles are fitted beside their times, as the card decides it for its own. */
@@ -264,6 +266,7 @@ export class DayPanel extends Shell.PopoverShell {
         this._version += 1;
       },
       close: () => this._close(),
+      root: () => (this.renderRoot as ShadowRoot | undefined) ?? null,
     });
     this._wantOpen = true;
     this.requestUpdate();
