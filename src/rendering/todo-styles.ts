@@ -72,12 +72,6 @@ export const todoSeamStyles: CSSResult = css`
     padding: 0;
   }
 
-  /* While To-dos shows, the pill returns to the layout and opens no menu: its caret goes, its room
-     kept, so the pictogram stays where it was. */
-  .view-switcher.split.returns .view-switcher-caret {
-    visibility: hidden;
-  }
-
   /* The title row without a toolbar: the title, wrapping within its own block, and at the row's
      end +, the minimal switcher and, in an overlay, Close, centered on the title's first line,
      one line of it tall. The row keeps the title's margin below it, with a title or without. The
@@ -108,16 +102,13 @@ export const todoSeamStyles: CSSResult = css`
     padding-inline-start: 0;
   }
 
-  /* The To-dos view's heading row: the title as the small label it is over the month, over the
-     view's own heading. Where the calendar's heading row sits beside the docked sidebar, this one
-     stands in by the sidebar's width and the dock's gap, so the title keeps its place on a switch
-     whether or not the view draws its rail; the layout's own inset stays. */
+  /* The To-dos view's heading row: the title as the small label it is over the month, drawn in
+     the view's pane over the pane's own heading, as the dock draws it over the calendar, so it
+     sits beside the rail and moves with the pane when the rail goes. It starts where the pane's
+     heading does, in every layout. */
   .toolbar-heading.todos-body {
     margin-bottom: 0;
-  }
-
-  .toolbar-heading.beside-dock {
-    margin-inline-start: calc(var(--todo-dock-inline, 0px) + 16px);
+    padding-inline-start: 0;
   }
 
   /* The dock: the sidebar at the inline start, 16px, then the calendar column, which keeps the
@@ -128,6 +119,19 @@ export const todoSeamStyles: CSSResult = css`
     gap: 16px;
     flex: 1 1 auto;
     min-height: 0;
+  }
+
+  /* List starts the card 8px in, where every other layout starts it 16px in, and its toolbar adds
+     the 8px back. The dock and the To-dos view do the same, so the sidebar and the rail stand
+     where they stand in every layout; the dock's gap gives the 8px back, so List's own column,
+     and the title over it, start where they always did. */
+  ha-card:not(.column-view, .grid-view, .month-view) > .todo-dock,
+  ha-card:not(.column-view, .grid-view, .month-view) > .todo-view {
+    margin-inline-start: 8px;
+  }
+
+  ha-card:not(.column-view, .grid-view, .month-view) > .todo-dock {
+    gap: 8px;
   }
 
   .todo-calendar {

@@ -20,6 +20,8 @@ import {
   offersDates,
   openRows,
   railCounts,
+  scheduledRows,
+  todayRows,
 } from '../src/todos/model';
 import type { TodoItem } from '../src/todos/store';
 
@@ -165,8 +167,8 @@ describe('a row kept in place after a press', () => {
   const reopened = row('todo.a', 2);
   const chores = list('todo.a', [row('todo.a', 0), checked, reopened]);
   const kept: Kept = new Map([
-    [checked.key, 'open'],
-    [reopened.key, 'done'],
+    [checked.key, { side: 'open' }],
+    [reopened.key, { side: 'done' }],
   ]);
 
   it('stays where it was pressed, and is not shown twice', () => {
@@ -174,6 +176,58 @@ describe('a row kept in place after a press', () => {
     expect(indexes(completedRows(chores, kept))).toEqual([2]);
     expect(indexes(openRows(chores, NONE_KEPT))).toEqual([0, 2]);
     expect(indexes(completedRows(chores, NONE_KEPT))).toEqual([1]);
+  });
+
+  it('keeps an overdue row among the overdue ones once it is checked off', () => {
+    const late = (index: number, day: string, done = false) =>
+      row('todo.a', index, { due: parseDue(day), done });
+    const rows = [
+      late(0, '2026-06-10'),
+      late(1, '2026-06-12'),
+      late(2, '2026-06-14'),
+      late(3, '2026-06-20'),
+    ];
+    const order = indexes(openRows(list('todo.a', rows), NONE_KEPT));
+    expect(order).toEqual([0, 1, 2, 3]);
+    // The oldest, checked: done, so no longer overdue, but kept where it was pressed, by its due
+    // as it was then.
+    const checkedRows = [late(0, '2026-06-10', true), ...rows.slice(1)];
+    const held: Kept = new Map([[rows[0].key, { side: 'open', due: rows[0].due }]]);
+    expect(indexes(openRows(list('todo.a', checkedRows), held))).toEqual(order);
+  });
+
+  it('keeps a reopened row where it was in Completed once its completion time is gone', () => {
+    const rows = [
+      row('todo.a', 0, { done: true, completedAt: NOW - 60_000 }),
+      row('todo.a', 1, { done: true, completedAt: NOW - 3_600_000 }),
+      row('todo.a', 2, { done: true, completedAt: NOW - 7_200_000 }),
+      row('todo.a', 3, { done: true }),
+    ];
+    expect(indexes(completedRows(list('todo.a', rows), NONE_KEPT))).toEqual([0, 1, 2, 3]);
+    // Row 1 reopened: its write landed, so the snapshot no longer has a completion time.
+    const reopenedRows = [rows[0], row('todo.a', 1), ...rows.slice(2)];
+    const held: Kept = new Map([[rows[1].key, { side: 'done', completedAt: NOW - 3_600_000 }]]);
+    expect(indexes(completedRows(list('todo.a', reopenedRows), held))).toEqual([0, 1, 2, 3]);
+  });
+
+  it('keeps a checked row in its place in Today and Scheduled', () => {
+    const rows = [
+      row('todo.a', 0, { due: parseDue('2026-06-10') }),
+      row('todo.a', 1, { due: parseDue('2026-06-12') }),
+      row('todo.a', 2, { due: parseDue('2026-06-17') }),
+      row('todo.a', 3, { due: parseDue('2026-06-20') }),
+    ];
+    const before = todayRows(model(list('todo.a', rows)), NONE_KEPT);
+    expect([indexes(before.overdue), indexes(before.today)]).toEqual([[0, 1], [2]]);
+    expect(indexes(scheduledRows(model(list('todo.a', rows)), NONE_KEPT))).toEqual([0, 1, 2, 3]);
+    const checkedRows = [
+      row('todo.a', 0, { due: parseDue('2026-06-10'), done: true }),
+      ...rows.slice(1),
+    ];
+    const held: Kept = new Map([[rows[0].key, { side: 'open', due: rows[0].due }]]);
+    const after = todayRows(model(list('todo.a', checkedRows)), held);
+    expect([indexes(after.overdue), indexes(after.today)]).toEqual([[0, 1], [2]]);
+    expect(indexes(scheduledRows(model(list('todo.a', checkedRows)), held))).toEqual([0, 1, 2, 3]);
   });
 });
 

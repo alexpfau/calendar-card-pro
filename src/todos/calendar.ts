@@ -30,8 +30,10 @@ import {
   overdueCount,
   planMonthDay,
   projectTodos,
+  settledOverdueCount,
   splitByLane,
 } from './project';
+import { ringClicked, ringDown } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import { countText, dayName, relativeDay, timeText } from './text';
@@ -49,6 +51,15 @@ export interface CalendarDay {
   readonly todos: readonly DayTodo[];
   /** The overdue entry's number where the day is today, else 0. */
   readonly overdue: number;
+  /** Today's overdue number as Home Assistant holds the lists (`settledOverdueCount`), else 0. */
+  readonly settled: number;
+  /**
+   * Whether today's overdue entry has its place, on today; else false: a wide month's line, Grid's
+   * band row or the overdue part of Grid's mark, drawn or held unseen. It follows {@link settled},
+   * and stays as it was while any check-off can still be taken back, so no press moves a line
+   * under the pointer within a window (spec §4.4, §4.5).
+   */
+  readonly entryPlace: boolean;
   /** Today's overdue number on every day of a page today is on, for a Day List's header. */
   readonly todayOverdue: number;
   readonly latestFirst: boolean;
@@ -114,10 +125,15 @@ export function createCalendar(
   const routes = new WeakMap<Session, 'sidebar' | 'view'>();
   /** Where focus goes once the details stacked above a closed Day Panel have closed too. */
   const afterStacked = new WeakMap<Session, () => void>();
+  /** Whether today's overdue entry last had its place, by session (`CalendarDay.entryPlace`). */
+  const entryPlaces = new WeakMap<Session, boolean>();
 
   interface Projection {
     readonly days: Map<string, DayTodo[]>;
     readonly overdue: number;
+    /** The overdue number with no check-off still pending (`settledOverdueCount`). */
+    readonly settled: number;
+    readonly entryPlace: boolean;
     readonly today: string;
   }
 
@@ -135,7 +151,19 @@ export function createCalendar(
       showCompleted: session.todos().show_completed,
       hidden: new Set(hidden),
     };
-    const value = { days: projectTodos(input), overdue: overdueCount(input), today };
+    const settled = settledOverdueCount(input);
+    const held = model.lists.some((list) => list.rows.some((row) => row.intent?.state === 'held'));
+    // Kept as it was while a check-off is held, across midnight too, which costs at most a window.
+    const was = entryPlaces.get(session);
+    const entryPlace = held && was !== undefined ? was : settled > 0;
+    entryPlaces.set(session, entryPlace);
+    const value = {
+      days: projectTodos(input),
+      overdue: overdueCount(input),
+      settled,
+      entryPlace,
+      today,
+    };
     projected.set(model, { hidden: hiddenKey, today, value });
     // Days holding to-dos draw their checkboxes, here and in the Day Panel, whose cancel window
     // the keyboard holds open (spec §13.1): the modality is tracked from then until the session
@@ -167,6 +195,8 @@ export function createCalendar(
       date: new Date(y, m - 1, d),
       todos,
       overdue: key === projection.today ? projection.overdue : 0,
+      settled: key === projection.today ? projection.settled : 0,
+      entryPlace: key === projection.today && projection.entryPlace,
       todayOverdue,
       latestFirst: calendar.latestFirst,
       route: routeOf(session.host, calendar),
@@ -265,6 +295,38 @@ export function createCalendar(
           ),
       }) ?? 'ignored';
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
+    host.requestUpdate();
+  };
+
+  /**
+   * A mouse click on a dense line's ring (`ring.ts`): the same deferred check-off as a checkbox's,
+   * with no checkbox to hold its window open, so it is sent once the window ends. A to-do its list
+   * cannot check opens its details, which say why.
+   */
+  const checkRing = (session: Session, todo: DayTodo, anchor: Element) => {
+    const { host } = session;
+    const row = todo.row;
+    if (host.inert()) return;
+    if (!row.checkable) {
+      open(session, todo, anchor, false);
+      return;
+    }
+    const intent = row.intent;
+    if (!row.item.uid || intent?.state === 'sending' || intent?.state === 'acknowledged') return;
+    session.consumer.checkoffs?.press({
+      listId: row.listId,
+      uid: row.item.uid,
+      current: row.done ? 'completed' : 'open',
+      cardId: host.cardId,
+      by: session.consumer,
+      gate: session.gate(row.listId),
+      settled: (settled) =>
+        announce(
+          session,
+          false,
+          session.inDirection(`${row.item.summary}: ${checkoffText(settled, session.strings())}`),
+        ),
+    });
     host.requestUpdate();
   };
 
@@ -587,14 +649,27 @@ export function createCalendar(
     const day = todos as CalendarDay;
     const { session } = day;
     const language = session.host.language();
-    const plan = planMonthDay(room(cell), day.todos, day.overdue, day.sidebarOpen);
+    const plan = planMonthDay(room(cell), day.todos, day.overdue, day.sidebarOpen, day.entryPlace);
     const column = String(cell.column + 1);
     const at = (track: number) => `grid-column: ${column}; grid-row: ${track + 2}`;
     const owns: string[] = [];
     // Keyed, so a line keeps its element while the day's others come and go.
     const parts: Array<readonly [string, TemplateResult]> = [];
     const add = (key: string, part: TemplateResult) => parts.push([key, part]);
-    if (plan.entryTrack !== undefined) {
+    // A track kept for an entry gone with its last overdue to-do holds its height, unseen: an empty
+    // track would close, and move the lines under it.
+    if (plan.entryTrack !== undefined && day.overdue === 0) {
+      add(
+        'entry',
+        html`<div
+          class="month-line todo-line todo-entry-line todo-month-strut"
+          aria-hidden="true"
+          style=${at(plan.entryTrack)}
+        >
+          ${glyph()}<span class="month-line-title">${'\u00a0'}</span>
+        </div>`,
+      );
+    } else if (plan.entryTrack !== undefined) {
       const id = monthId(day, 'entry');
       if (day.route) owns.push(id);
       add(
@@ -640,7 +715,7 @@ export function createCalendar(
       add(
         todo.row.key,
         html`<div
-          class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}`}
+          class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}${todo.row.checkable ? ' todo-checkable' : ''}`}
           id=${id}
           role="button"
           tabindex="-1"
@@ -648,9 +723,11 @@ export function createCalendar(
           aria-label=${denseName(session, todo)}
           data-todo-day=${day.key}
           data-key=${todo.row.key}
-          @click=${(ev: Event) => {
+          @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+          @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
-            open(session, todo, ev.currentTarget as Element, false);
+            if (ringClicked(ev)) checkRing(session, todo, ev.currentTarget as Element);
+            else open(session, todo, ev.currentTarget as Element, false);
           }}
           .calendarCardDaySlot=${COVERED}
         >
@@ -767,6 +844,7 @@ export function createCalendar(
 
   const grid = createGrid(kit, {
     open,
+    checkRing,
     pressEntry,
     overdueWords,
     todoPanelName,
@@ -1011,7 +1089,12 @@ export function createCalendar(
       for (const [key, todos] of projection.days) {
         attached.set(key, calendarDay(session, key, todos, projection, calendar));
       }
-      if (projection.overdue > 0 && !attached.has(projection.today)) {
+      // Today carries its overdue entry; in Grid also while the entry keeps a place it has emptied
+      // (`entryPlace`), as today leaving the days would take its band row and mark with it, moving
+      // the plane within a window. Elsewhere an empty day attached would lose its "No events".
+      const entryDay =
+        projection.overdue > 0 || (calendar.view === 'grid' && projection.entryPlace);
+      if (entryDay && !attached.has(projection.today)) {
         attached.set(
           projection.today,
           calendarDay(session, projection.today, [], projection, calendar),

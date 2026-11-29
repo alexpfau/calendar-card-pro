@@ -42,7 +42,9 @@ import { relative, sep } from 'node:path';
  * `editor-grid-badge-scope`, `todo-sidebar`, `compact-payloads` and `view-days-to-show-host` from
  * the lower of the two `feature/v7.0` runs 46303723923 and 46277528835 (Nov 29). The last two read
  * 9.4 and 7.7 s there, under 10 s, and are weighed all the same, which is nearer what they cost
- * than `DEFAULT_WEIGHT`.
+ * than `DEFAULT_WEIGHT`. `todo-grid` and `editor-month-day-list` once a mouse could check a to-do
+ * off from its ring, from the lower of 46319150391 and 46320195002 (Nov 29), whose `todo-grid`
+ * differ by one test.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -79,6 +81,7 @@ export const WEIGHTS = {
   'tests/editor-card-actions.test.ts': 22,
   'tests/editor-search-config-keys.test.ts': 20,
   'tests/todo-projection-goldens.test.ts': 20,
+  'tests/todo-grid.test.ts': 20,
   'tests/editor-field-index-walk-5.test.ts': 18,
   'tests/editor-split-review.dst.test.ts': 18,
   'tests/editor-hass-read-set.test.ts': 17,
@@ -92,11 +95,11 @@ export const WEIGHTS = {
   'tests/editor-shown-set.test.ts': 14,
   'tests/month-cache-key.test.ts': 14,
   'tests/todo-dock-fit.test.ts': 14,
+  'tests/editor-month-day-list.test.ts': 14,
   'tests/editor-audit.test.ts': 13,
   'tests/grid-draw-add.test.ts': 13,
   'tests/month-narrow.test.ts': 13,
   'tests/todo-view.test.ts': 13,
-  'tests/editor-month-day-list.test.ts': 12,
   'tests/editor-panel-search.test.ts': 12,
   'tests/editor-quick-setup.test.ts': 12,
   'tests/editor-search-full.test.ts': 12,
@@ -106,7 +109,6 @@ export const WEIGHTS = {
   'tests/editor-misplaced-notice.test.ts': 11,
   'tests/editor-pages.test.ts': 11,
   'tests/event-details.test.ts': 11,
-  'tests/todo-grid.test.ts': 11,
   'tests/editor-gates.test.ts': 10,
   'tests/editor-grid-badge-scope.test.ts': 10,
   'tests/editor-pick-todos.test.ts': 10,
