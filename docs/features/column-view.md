@@ -25,6 +25,10 @@ toolbar's date navigation draws fewer columns, down to two, keeping today, and p
 a card without it keeps every day as columns or falls back to the list layout. See
 [Showing Fewer Columns on Narrow Cards](#showing-fewer-columns-on-narrow-cards).
 
+On a card with [to-do lists](/features/todos#on-calendar-days), each column holds the day's dated
+to-dos among its events. Beside a docked [sidebar](/features/todos#the-sidebar), the columns keep
+every day they would draw without it, since the sidebar docks only where they do.
+
 ## 📱 Showing Fewer Columns on Narrow Cards
 
 A card too narrow for all its days drops columns one at a time, down to `min_days_to_show`, so a

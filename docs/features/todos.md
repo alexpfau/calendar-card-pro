@@ -19,11 +19,23 @@ todo_lists:
     show_in_calendar: false
 ```
 
-- An entry that names no `todo.*` entity is left out, with a warning in the browser's console.
+- An entry that names no `todo.*` entity is left out, with a warning in the browser's console. A
+  list named twice is read from its first entry.
+- A `todo.*` entity under `entities` is not read there, since a to-do list is not a calendar. The
+  visual editor says so and offers **Move to To-do Lists**.
 - `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
   for a list such as groceries that has no dates worth showing there.
+- A list without `color` takes one from the card's own palette, chosen to stand apart from the
+  calendars' colors.
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
   writes these entries, and each list's page sets its name, color, calendar days and lane.
+
+::: details Home Assistant Versions
+To-do lists show from Home Assistant 2023.12 and can be changed from 2024.1. Before 2023.12 each
+list says **Needs Home Assistant 2023.12 or later**; from 2023.12 until 2024.1 the lists show
+read only, and the sidebar and the To-dos view say once that changing them needs 2024.1. Where the
+card cannot read Home Assistant's version, it shows the lists read only.
+:::
 
 ## 📅 On Calendar Days
 
@@ -205,6 +217,33 @@ view: todos
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
 
+### Without a To-dos View
+
+A card whose `view_switcher_layouts` leaves out `todos` keeps its to-dos on calendar days and in
+the sidebar, and has no To-dos view: reminders on the calendar, and nothing more.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+toolbar:
+  show: true
+  view_switcher_layouts:
+    - list
+    - month
+```
+
+- The view switcher offers the layouts alone, and without a toolbar the card draws no small
+  switcher.
+- The sidebar's headers and headings open nothing, and it has no **Open To-dos**. Today's overdue
+  count opens the sidebar where it shows or its button can open it, and is plain text elsewhere.
+- A to-do without a due date shows only in the sidebar, so a card too narrow for one does not
+  show it at all. The [visual editor](/features/editor#to-do-lists) says so, and offers **Add
+  To-dos to Switcher**.
+- `view: todos` gives the card its To-dos view whatever the list says, and starts it there.
+
 ## ➕ Adding Events & To-dos
 
 On a card with to-do lists, **+** adds a to-do as well as an event. Where the card can add both, its
@@ -251,28 +290,120 @@ only then is it sent to Home Assistant. A checked to-do stays where it is until 
 left alone for 5 seconds, then moves to Completed. Press a to-do's title for its details, to
 rename it, give it notes or a due date, check it off or reopen it, or delete it.
 
-```yaml
-todos:
-  allow_edit: false
-  allow_delete: false
-```
-
-- `allow_edit: false` keeps to-dos from being renamed, dated or noted, and `allow_delete: false`
-  keeps them from being deleted and a list's completed to-dos from being removed. Checking off and
-  adding stay available.
-- What a to-do offers also depends on its list: a list that keeps no due dates offers none, and a
-  list that only takes new items says **Add only**.
+- What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
+  the [lock](#locking-a-wall-tablet) narrows it further.
 - In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
   to take that back, and says when it was completed where the list records that.
+- In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**, where
+  **Remove completed items** deletes them all, after asking. It counts them as it goes, such as
+  **Removed 3 of 7**.
 - A check-off still waiting when the card goes away, such as on a switch of dashboard view, is sent
   at once.
 
 ::: details When a Change Does Not Save
 **Not saved** says why Home Assistant refused a change, and **Not confirmed yet** means it took the
 change but the list has not shown it since. Neither is retried. While the keyboard stays on a
-checked circle, it can be taken back for up to 30 seconds. Writing to a list needs Home Assistant
-2024.1 or later; before that, every list is read only.
+checked circle, it can be taken back for up to 30 seconds.
 :::
+
+## 🔒 Locking a Wall Tablet
+
+`allow_edit` and `allow_delete` under `todos` keep a card's to-dos from being changed or deleted,
+for a wall tablet where everyone checks things off but nobody should rename or remove them by
+accident.
+
+```yaml
+todos:
+  allow_edit: false
+  allow_delete: false
+```
+
+| Option                 | Type    | Default | Description                                                          |
+| ---------------------- | ------- | ------- | -------------------------------------------------------------------- |
+| `todos → allow_edit`   | boolean | `true`  | Whether a to-do can be renamed, dated or noted                       |
+| `todos → allow_delete` | boolean | `true`  | Whether a to-do can be deleted, or a list's completed to-dos removed |
+
+- Checking off, reopening and adding stay available either way.
+- With `allow_edit: false`, a to-do's details show its title, due date and notes as plain text.
+  With `allow_delete: false`, they offer no **Delete**, and a list offers no **Remove completed
+  items**.
+- The lock is read when a change is sent, so changing it applies at once, even to details already
+  open.
+- The [full-size card](#opening-the-card-full-size) keeps the card's lock, and nothing under
+  `overlay` loosens it.
+
+::: details The Lock Is Not Access Control
+The lock is part of the card's configuration: anyone who can edit the dashboard can turn it off,
+and Home Assistant's own To-do lists panel, other cards and automations still change the lists. A
+value other than `true` or `false` reads as `true`, with a warning in the browser's console, and
+the visual editor says so.
+:::
+
+## 🧩 What Each List Can Do
+
+What a list takes is up to its integration: Local To-do takes everything, while a shopping list may
+keep no dates or notes. The card offers only what the list takes, so nothing is typed into a field
+the list would throw away.
+
+```yaml
+todo_lists:
+  - todo.chores # Local To-do: dates, times and notes
+  - todo.shopping_list # titles alone
+```
+
+| The list takes                | What the card offers                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| New items                     | **+**, a list's add field and the add form; a list that takes new items but no changes says **Add only** |
+| Changes                       | The circle, and renaming in a to-do's details                                                            |
+| Deleting                      | **Delete** in a to-do's details, and **Remove completed items**                                          |
+| Due dates, or dates and times | A due date in the add form and the details, and a time where the list keeps one                          |
+| Notes                         | The notes field in the add form and the details                                                          |
+
+- A list that takes none of them shows its to-dos read only, with a thinner circle and **Read
+  only** beside its name.
+- What a to-do brings with it is always shown, even where the list cannot change it, such as a
+  due date on a list that takes none.
+- A list's page in the [visual editor](/features/editor#to-do-lists) lists what it takes, under
+  **What This List Can Do**.
+
+::: details When a List Is Unavailable
+A list Home Assistant reports as unavailable leaves the calendar days and every count. Its place in
+the sidebar and the To-dos view keeps what it last showed, read only and marked **Unavailable**,
+and the add form leaves it out. It comes back as it is once Home Assistant has it again.
+:::
+
+::: details Checking What a List Declares
+Find the list in **Settings → Tools → States** and read its `supported_features` attribute: 1 is
+adding, 2 deleting, 4 changing, 8 reordering, which the card does not use, 16 due dates, 32 due
+dates with a time and 64 notes, added together, so 127 is everything Local To-do takes. A list
+without the attribute declares none of them.
+:::
+
+::: details When a Change Arrives Late
+A change made in another app reaches Home Assistant as often as the list's integration asks for
+it, which for some cloud services is every few minutes or less often. Until then the card shows the
+list as Home Assistant last had it. A change made on the card that the list has not shown back
+within 15 seconds reads **Not confirmed yet**.
+:::
+
+## 🔁 To-dos That Show Twice
+
+Some integrations, such as Todoist, Habitica and Grocy, put their tasks on a calendar as well as
+in a to-do list. A card with both shows such a to-do twice on its day: once as an event, once as a
+to-do.
+
+```yaml
+todo_lists:
+  - entity: todo.household
+    show_in_calendar: false
+```
+
+- `show_in_calendar: false` keeps the list's to-dos off the days, so its calendar's events show
+  them there alone, while the sidebar and the To-dos view still hold the list.
+- The [visual editor](/features/editor#to-do-lists) says when a list and a calendar on the card
+  come from one such integration, and offers **Hide From Calendar**, which writes that line.
+- A list the card names under both `entities` and `todo_lists` is offered once in the
+  [filter](#hiding-lists-with-the-filter), as a list.
 
 ## 🙈 Hiding Lists With the Filter
 
