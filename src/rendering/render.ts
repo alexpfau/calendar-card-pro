@@ -13,7 +13,7 @@ import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
-import { aroundDay } from './todo-seam';
+import { todoLeaves } from './todo-seam';
 import * as Toolbar from './toolbar';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -812,6 +812,29 @@ export function renderDay(
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
   const eventGap = ViewConfig.hasEventGap(config);
   const repeatedCountdowns = Presentation.repeatedCountdowns(day.events, config, language);
+  const leaves = todoLeaves(day.todos);
+  // An event's row at its place among the day's rows, which a day of events alone numbers as
+  // its events; a day holding to-dos too has the leaves place its events among them.
+  const eventRow = (index: number, at = index, rows?: number) => {
+    const row = renderEvent(
+      day.events[index],
+      day,
+      at,
+      config,
+      language,
+      isToday,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelId,
+      dayAdd,
+      repeatedCountdowns.has(index),
+      undefined,
+      rows,
+    );
+
+    return eventGap && at > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
+  };
 
   return html`
     ${daySeparator}
@@ -827,30 +850,84 @@ export function renderDay(
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
-      ${repeat(
-        day.events,
-        (event, index) => `${event._entityId}-${event.summary}-${index}`,
-        (event, index) => {
-          const row = renderEvent(
-            event,
-            day,
-            index,
-            config,
-            language,
-            isToday,
-            weatherForecasts,
-            hass,
-            eventsTappable,
-            dayLabelId,
-            dayAdd,
-            repeatedCountdowns.has(index),
-          );
-
-          return eventGap && index > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
-        },
-      )}
+      ${
+        leaves
+          ? leaves.rows('list', day.todos, {
+              events: day.events.length,
+              event: eventRow,
+              date: (rows) =>
+                renderListDateCell(
+                  day,
+                  config,
+                  language,
+                  isToday,
+                  rows,
+                  weatherForecasts,
+                  hass,
+                  dayAdd,
+                  dayLabelId,
+                ),
+              gap: eventGap,
+            })
+          : repeat(
+              day.events,
+              (event, index) => `${event._entityId}-${event.summary}-${index}`,
+              (_event, index) => eventRow(index),
+            )
+      }
     </table>
   `;
+}
+
+/**
+ * A list day's date cell, where its first row is a to-do's (spec §4.2): the cell `renderEvent`
+ * draws in the first event row, spanning every row of the day, its to-dos' included. The markup
+ * is `renderEvent`'s own, whitespace and all, so a day reads the same whichever row comes first;
+ * `tests/todo-projection.test.ts` holds the two to the same DOM.
+ *
+ * @param day - The day
+ * @param config - Card configuration
+ * @param language - Language code for translations
+ * @param isToday - Whether the day is today
+ * @param rows - The day's rows, to-dos included
+ * @param weatherForecasts - Fetched forecasts, if any
+ * @param hass - Home Assistant instance
+ * @param dayAdd - How to draw the day's add button, or undefined for none
+ * @param dayLabelId - The id the date carries
+ * @returns The cell
+ */
+function renderListDateCell(
+  day: Types.EventsByDay,
+  config: Types.Config,
+  language: string,
+  isToday: boolean,
+  rows: number,
+  weatherForecasts?: Types.WeatherForecasts,
+  hass?: Types.Hass | null,
+  dayAdd?: Activation.DayAddButtons,
+  dayLabelId?: string,
+): TemplateResult {
+  const dayDate = new Date(day.timestamp);
+  const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
+  const rowSpan = ViewConfig.hasEventGap(config) ? rows * 2 - 1 : rows;
+  // The same text as `renderEvent`'s date cell, which its whitespace is part of.
+  // prettier-ignore
+  return html`
+            <td
+              class="date-column ${isWeekendDay ? 'weekend' : ''}"
+              rowspan="${rowSpan}"
+              style="position: relative;"
+              id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+            >
+              ${renderDayAddButton(
+                renderDateColumn(dayDate, config, language, isToday, weatherForecasts, hass),
+                day.timestamp,
+                dayAdd,
+                dayLabelId,
+              )}
+              ${Leaves.renderTodayIndicator(config, isToday)}
+            </td>
+          `;
 }
 
 /**
@@ -1032,28 +1109,37 @@ function renderListLaneAcross(
   eventsTappable = false,
   dayLabelId?: string,
 ): TemplateResult | typeof nothing {
-  if (events.length === 0) return nothing;
+  // A day's to-dos belong to no lane yet: they take this row of their own under the lanes.
+  const leaves = todoLeaves(day.todos);
+  if (events.length === 0 && !leaves) return nothing;
   const acrossDay: Types.EventsByDay = { ...day, events: [...events] };
+  const row = (index: number, at = index, rows?: number) =>
+    renderEvent(
+      acrossDay.events[index],
+      acrossDay,
+      at,
+      config,
+      language,
+      isToday,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelId,
+      undefined,
+      false,
+      { id: '' },
+      rows,
+    );
 
-  return html`<div class=${over ? 'lane-cell lane-across lane-over' : 'lane-cell lane-across'}>
+  return html`<div
+    class=${over && !leaves ? 'lane-cell lane-across lane-over' : 'lane-cell lane-across'}
+  >
     <table class="day-table">
-      ${acrossDay.events.map((event, index) =>
-        renderEvent(
-          event,
-          acrossDay,
-          index,
-          config,
-          language,
-          isToday,
-          weatherForecasts,
-          hass,
-          eventsTappable,
-          dayLabelId,
-          undefined,
-          false,
-          { id: '' },
-        ),
-      )}
+      ${
+        leaves
+          ? leaves.rows('list', day.todos, { events: events.length, event: row })
+          : acrossDay.events.map((_event, index) => row(index))
+      }
     </table>
   </div>`;
 }
@@ -1291,7 +1377,7 @@ export function renderGroupedEvents(
 
       return html`
         ${separator}
-        ${aroundDay('list', day.todos, () =>
+        ${
           laneHeads
             ? renderLaneDay(
                 day,
@@ -1315,8 +1401,8 @@ export function renderGroupedEvents(
                 hass,
                 eventsTappable,
                 dayAdd,
-              ),
-        )}
+              )
+        }
       `;
     })}
   `;
@@ -1406,6 +1492,7 @@ function renderDayAddButton(
  * @param lane - Where the row is drawn in a lane's column (`lanes`), that lane: the row then
  *   draws no date of its own, its button is described by the day's date and the lane's name, and
  *   it leaves out the label the lane's header already shows
+ * @param rows - The day's rows, its to-dos' included where it holds any
  * @returns TemplateResult for the event
  */
 function renderEvent(
@@ -1422,6 +1509,7 @@ function renderEvent(
   dayAdd?: Activation.DayAddButtons,
   countdownRepeated = false,
   lane?: LaneRender.LaneOfEvent,
+  rows = day.events.length,
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = lane
@@ -1436,10 +1524,10 @@ function renderEvent(
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
 
   const isFirst = index === 0;
-  const isLast = index === day.events.length - 1;
+  const isLast = index === rows - 1;
   const isMiddle = !isFirst && !isLast;
   // The day's date cell spans the gap rows between its events as well as the events.
-  const rowSpan = ViewConfig.hasEventGap(config) ? day.events.length * 2 - 1 : day.events.length;
+  const rowSpan = ViewConfig.hasEventGap(config) ? rows * 2 - 1 : rows;
 
   const eventClasses = {
     event: true,

@@ -1123,12 +1123,34 @@ describe('the filter with lists', () => {
 });
 
 describe('the renderers’ and the popover’s seams', () => {
+  /** A layout's mark of a day's to-dos, holding a child so a test can tell it drew. */
+  const mark = (layout: string, todos: unknown) =>
+    html`<span class="todo-day" data-layout=${layout} data-todos=${String(todos)}><b></b></span>`;
   const leaves: TodoLeaves = {
     day: (layout, todos, events) =>
       html`<div class="todo-day" data-layout=${layout} data-todos=${String(todos)}>
         ${events()}
       </div>`,
+    // The day's events in their own order, then one row marking its to-dos.
+    rows: (layout, todos, rows) => [
+      ...Array.from({ length: rows.events }, (_, index) =>
+        rows.event(index, index, rows.events + 1),
+      ),
+      layout === 'column'
+        ? mark(layout, todos)
+        : html`<tr>
+            <td class="event">${mark(layout, todos)}</td>
+          </tr>`,
+    ],
+    count: () => 1,
+    more: () => '',
+    month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
+    narrow: (todos) => ({ name: '', ring: mark('month-narrow', todos) }),
+    header: (_todos, header) => header,
   };
+  /** A template's text, its nested templates' included. */
+  const text = (result: unknown): string =>
+    JSON.stringify(result, (_, value) => (typeof value === 'function' ? undefined : value));
 
   afterEach(() => setTodoLeaves(undefined));
 
@@ -1192,8 +1214,6 @@ describe('the renderers’ and the popover’s seams', () => {
         undefined,
         todos,
       );
-    const text = (result: unknown): string =>
-      JSON.stringify(result, (_, value) => (typeof value === 'function' ? undefined : value));
     expect(text(list(['t']))).toContain('day-rows');
     expect(text(list(['t']))).not.toContain('month-day-list-empty');
     expect(text(list())).toContain('month-day-list-empty');
@@ -1233,8 +1253,8 @@ describe('the renderers’ and the popover’s seams', () => {
         false,
         todos,
       );
-    expect((rows(['t']) as { values: unknown[] }).values).toContain('day-rows');
-    expect((rows() as { values: unknown[] }).values).not.toContain('day-rows');
+    expect(text(rows(['t']))).toContain('day-rows');
+    expect(text(rows())).not.toContain('day-rows');
   });
 
   it('hand the Day List and the Day Panel their day’s to-dos', async () => {
@@ -1279,8 +1299,8 @@ describe('the renderers’ and the popover’s seams', () => {
       card,
     );
     const panel = detail.dialogParams!.source.rows();
-    expect(panel.values).toContain('day-rows');
-    expect(panel.values).toContain(today);
+    expect(text(panel)).toContain('day-rows');
+    expect(text(panel)).toContain(today);
   });
 
   it('compose nothing while the calendar’s days take no to-dos', async () => {

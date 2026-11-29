@@ -1,22 +1,76 @@
 /**
  * Where the layouts hand a day holding to-dos to `todos.js` (spec §4.1). The card composes its
- * days with the runtime's `composeTodoDays`, which only ever adds a `todos` member, and each
- * renderer draws a day through {@link aroundDay}: a day without to-dos, or any day before
- * `todos.js` arrives, takes the renderer's own path, untouched.
+ * days with the runtime's `composeTodoDays`, which only ever adds a `todos` member and days that
+ * hold nothing else, and each renderer hands such a day to the leaves at a binding it already
+ * has: the leaves draw the day's rows with the layout's own event rows among them, in the day's
+ * order. A day without to-dos, or any day before `todos.js` arrives, takes the renderer's own
+ * path, untouched.
  */
 
 import type { TemplateResult } from 'lit';
 
+import type { MonthWeekLayout } from '../utils/month-layout';
+
 /** Which layout draws the day. */
 export type TodoLayout = 'list' | 'column' | 'grid' | 'month' | 'month-narrow' | 'day-rows';
 
-/** What `todos.js` draws a day holding to-dos with, around the layout's own markup for it. */
+/** What a layout hands the leaves to draw a day's rows, its events among them. */
+export interface TodoRows {
+  /** How many events the day draws. */
+  readonly events: number;
+  /** An event's row, by its index among the day's events, at its place among `rows` rows. */
+  event(index: number, at: number, rows: number): TemplateResult;
+  /** The date cell a list's first row holds, spanning the rows. */
+  date?(rows: number): TemplateResult;
+  /** Whether a gap row sets each row apart from the one before. */
+  readonly gap?: boolean;
+  /** How many to-do rows a fitted Day List draws; the rest are its "+N more"'s. */
+  readonly todos?: number;
+  /** Events first, then to-dos: the order a Day List's fit measures them in. */
+  readonly staged?: boolean;
+  /** Whether the overdue entry leads the rows, as in the Day Panel; a Day List's is its header's. */
+  readonly entry?: boolean;
+}
+
+/** What a wide month's week tells the leaves about a day holding to-dos. */
+export interface TodoMonthDay {
+  readonly column: number;
+  readonly date: Date;
+  /** The line tracks under a date. */
+  readonly capacity: number;
+  readonly layout: MonthWeekLayout;
+  /** Opens the day's panel from a "+N more" beside a button. */
+  readonly more?: (date: Date, button: HTMLElement) => void;
+}
+
+/** What the leaves add to a wide month day. */
+export interface TodoMonthCell {
+  /** The ids of what the day's cell owns besides its events. */
+  readonly owns: readonly string[];
+  /** The cell's name after its events' count: ", 3 to-dos, 2 overdue". */
+  readonly name: string;
+  /** To-dos the day's own "+N more" counts beside its hidden events. */
+  readonly onMore: number;
+  /** The lines, the date-row mark and any "+N more" of the day's own, each on the week's grid. */
+  readonly items: TemplateResult;
+}
+
+/** What the layouts draw a day holding to-dos with. */
 export interface TodoLeaves {
-  day(
-    layout: TodoLayout,
-    todos: unknown,
-    events: () => TemplateResult | typeof import('lit').nothing,
-  ): TemplateResult;
+  /** A day around the layout's own markup for it, where it draws no rows of its own: Grid's. */
+  day(layout: TodoLayout, todos: unknown, events: () => TemplateResult): TemplateResult;
+  /** A day's rows, its events among them, in the day's order (spec §4.1). */
+  rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
+  /** How many rows a day's to-dos take in a Day List. */
+  count(todos: unknown): number;
+  /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */
+  more(todos: unknown, events: number, hidden: number): string;
+  /** A wide month day's to-dos, placed on the tracks its events leave free (spec §4.5). */
+  month(todos: unknown, day: TodoMonthDay): TodoMonthCell;
+  /** A narrow month day's to-do mark and its name's to-dos (spec §4.6). */
+  narrow(todos: unknown): { readonly name: string; readonly ring: TemplateResult };
+  /** A Day List's header with the overdue entry beside it (spec §4.6). */
+  header(todos: unknown, header: TemplateResult): TemplateResult;
 }
 
 let leaves: TodoLeaves | undefined;
@@ -28,6 +82,16 @@ let leaves: TodoLeaves | undefined;
  */
 export function setTodoLeaves(value: TodoLeaves | undefined): void {
   leaves = value;
+}
+
+/**
+ * The leaves where a day holds to-dos and they are here.
+ *
+ * @param todos - The day's `todos`, as `composeTodoDays` attached them
+ * @returns The leaves, or undefined for the layout's own path
+ */
+export function todoLeaves(todos: unknown): TodoLeaves | undefined {
+  return todos ? leaves : undefined;
 }
 
 /**
@@ -43,5 +107,5 @@ export function aroundDay<T extends TemplateResult | typeof import('lit').nothin
   todos: unknown,
   events: () => T,
 ): T | TemplateResult {
-  return todos && leaves ? leaves.day(layout, todos, events) : events();
+  return todos && leaves ? leaves.day(layout, todos, events as () => TemplateResult) : events();
 }

@@ -68,10 +68,10 @@ import * as Render from './rendering/render';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import * as TextScale from './rendering/text-scale';
-import { setTodoLeaves } from './rendering/todo-seam';
+import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import type { TodoHost, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import type { TodoCalendar, TodoHost, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
@@ -1735,6 +1735,49 @@ class CalendarCardPro extends LitElement {
       },
       openTodos: (destination) => this._showTodos(true, { destination }),
       showLists: () => this._showLists(),
+      calendar: () => this._todoCalendar(),
+      emptyDay: (date) =>
+        EventUtils.emptyDay(date, this.effectiveConfig, this.effectiveLanguage, this.hass),
+      openSidebar: () => {
+        if (this._sidebarShown) return;
+        this._sidebarShown = this._storedSidebar = true;
+        this._storeTodoChoice({ sidebarOpen: true });
+        this._reconcileDock();
+        this.requestUpdate();
+      },
+      openDay: (date, anchor) => this._openDayPanel(date, anchor, false, true),
+    };
+  }
+
+  /**
+   * What the to-dos on calendar days read of the body on screen (spec §4.1): the page's days,
+   * whether a compact list is collapsed, its order, and the sidebar the overdue entry can open,
+   * which needs `◧` unless the sidebar is open already.
+   *
+   * @returns The calendar
+   */
+  private _todoCalendar(): TodoCalendar {
+    const view = this.effectiveView;
+    const config = this.effectiveConfig;
+    const range = this._pageRange(this._pageShown);
+    const toolbar = Config.resolveToolbar(this.config);
+    return {
+      view,
+      first: range.start,
+      days: range.days,
+      collapsed:
+        !this.isExpanded &&
+        ViewConfig.viewAppliesCompactLimits(view) &&
+        Boolean(config.compact_days_to_show || config.compact_events_to_show),
+      latestFirst: this._listsLatestFirst,
+      sidebar:
+        this._todoSetup.kind !== 'mixed' || !this._docked
+          ? undefined
+          : this._sidebarShown
+            ? 'open'
+            : toolbar.show && toolbar.todos && !this._isBeingEdited
+              ? 'closed'
+              : undefined,
     };
   }
 
@@ -1783,6 +1826,12 @@ class CalendarCardPro extends LitElement {
       TodoConfig.TODO_SURFACES.has('view') && (setup.kind === 'todo-only' || setup.startsOnTodos)
     );
   }
+
+  /**
+   * Where the open Day Panel came from on a card with lists: the layout that drew its "+N more",
+   * and that control. Null on a card without lists, whose panel keeps Month's own rule.
+   */
+  private _dayPanelOrigin: { view: Types.EffectiveView; anchor: HTMLElement } | null = null;
 
   /** Whether the sidebar docks at the width measured last, and whether it shows (spec §6.2). */
   private _docked = false;
@@ -5595,7 +5644,10 @@ class CalendarCardPro extends LitElement {
     );
     const index = FormatUtils.getCalendarDayDiff(rowsStart, selected);
     const day = FormatUtils.getLocalDateKey(selected);
-    const count = (dayLists[index] ?? []).length;
+    const dayTodos = this._todosOn(rowsStart, dayLists.length);
+    // The day's to-dos are listed after its events, by the same fit (spec §4.6).
+    const todos = dayTodos?.[index];
+    const count = (dayLists[index] ?? []).length + (todoLeaves(todos)?.count(todos) ?? 0);
     const listed = ring ? Search.ringRows(dayLists[index] ?? [], ring) : null;
     const found = listed?.found ?? false;
     // The rows the card fitted to this day, else none until it has; a pick past them is behind
@@ -5618,7 +5670,7 @@ class CalendarCardPro extends LitElement {
         dayLists: listed
           ? dayLists.map((list, each) => (each === index ? listed.rows : list))
           : dayLists,
-        dayTodos: this._todosOn(rowsStart, dayLists.length),
+        dayTodos,
         weatherForecasts: this.weatherForecasts,
         dayAdd: this._dayAddButtons,
         shown,
@@ -5836,6 +5888,10 @@ class CalendarCardPro extends LitElement {
     }
     this._dayPanel?.close();
     this._dayPanelNarrow = this._drawsNarrowMonth;
+    // On a card with lists the panel opens from any layout's "+N more" and belongs to it: it
+    // closes when that layout, or the anchor, goes (spec §4.7). Month's own rule holds elsewhere.
+    this._dayPanelOrigin =
+      this._todoSetup.kind === 'none' ? null : { view: this.effectiveView, anchor };
     if (returnToAnchor) {
       anchor.focus({ preventScroll: true });
     } else {
@@ -5848,33 +5904,41 @@ class CalendarCardPro extends LitElement {
     // A narrow month list's "+N more" spans the list, so the panel, and the popover of a row
     // pressed in it, open beside its words, as they do beside a wide day's.
     const at = origin && returnToAnchor ? { ...origin, rect: Feedback.wordsBox(anchor) } : origin;
+    // Month's presentation, whichever layout it opened from.
+    const config = () =>
+      this.effectiveView === 'month'
+        ? this.effectiveConfig
+        : this._drawnConfig(this._pageShown, 'month');
     const params: DayPanel.DayPanelParams = {
       source: {
         rows: () => {
           const ring = this._searchRing;
           const events = MonthDay.monthDayEvents(
             this._shownEvents,
-            this.effectiveConfig,
+            config(),
             day,
             this.effectiveLanguage,
             this.hass,
           );
+          const todos = this._todosOn(day, 1)?.[0];
+          const root = todos ? this._dayPanel?.root() : null;
+          if (root) this._todos?.attachStyles(root);
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
               ? Search.ringRows(events, ring.target).rows
               : events,
-            this.effectiveConfig,
+            config(),
             this.effectiveLanguage,
             this.safeHass,
             this._eventsActivatable,
             this.weatherForecasts,
             undefined,
             false,
-            this._todosOn(day, 1)?.[0],
+            todos,
           );
         },
         titleFit: () => {
-          const rows = MonthDay.monthRowsConfig(this.effectiveConfig);
+          const rows = MonthDay.monthRowsConfig(config());
           return {
             cutLines: Helpers.titlesCutBesideTime(rows, 'month')
               ? Number(rows.title_max_lines) || 0
@@ -5893,7 +5957,9 @@ class CalendarCardPro extends LitElement {
         attach: (panel) => {
           this._dayPanel = panel;
           return () => {
-            if (this._dayPanel === panel) this._dayPanel = null;
+            if (this._dayPanel !== panel) return;
+            this._dayPanel = null;
+            this._dayPanelOrigin = null;
           };
         },
         activate: (target, origin, gesture) =>
@@ -6599,12 +6665,17 @@ class CalendarCardPro extends LitElement {
     this._syncMonthForm();
     // The day panel belongs to the "+N more" it opened from, a wide day's or a narrow list's,
     // and goes with the form that drew it.
+    const origin = this._dayPanelOrigin;
     if (
       this._dayPanel &&
       (this._isBeingEdited ||
         this.hidden ||
-        this.effectiveView !== 'month' ||
-        this._monthNarrow !== this._dayPanelNarrow)
+        (origin
+          ? origin.view !== this.effectiveView ||
+            this._showsTodos ||
+            !origin.anchor.isConnected ||
+            (origin.view === 'month' && this._monthNarrow !== this._dayPanelNarrow)
+          : this.effectiveView !== 'month' || this._monthNarrow !== this._dayPanelNarrow))
     ) {
       this._dayPanel.close();
     }
@@ -6739,6 +6810,8 @@ class CalendarCardPro extends LitElement {
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time.
     this._dayPanel?.changed();
+    // Focus a to-do route moved, or a to-do that left had (spec §8.7, §13.3).
+    if (TodoConfig.TODO_SURFACES.has('calendar')) this._todos?.calendarUpdated?.(this._todoHost);
 
     const hassJustAvailable = changedProps.has('hass') && this.hass && !changedProps.get('hass');
 
@@ -10908,11 +10981,15 @@ class CalendarCardPro extends LitElement {
       // and a full empty time axis in grid.
       const ring = this._searchRing;
       const ringTarget = ring && this._pageShown === ring.page ? ring.target : null;
-      const ringed = Search.ringIn(shownDays(this.groupedEvents), ringTarget);
+      // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
+      const ringed = Search.ringIn(
+        shownDays(this._composeTodoDays(this.groupedEvents)),
+        ringTarget,
+      );
       this._searchRingDrawn = ringed.found;
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
-      const days = this._composeTodoDays(ringed.days);
+      const days = ringed.days;
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;
       const narrowView = rowsStart && this._monthNarrowView(rowsStart, ringTarget);

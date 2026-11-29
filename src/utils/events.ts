@@ -2494,6 +2494,38 @@ export function groupEventsByDay(
   return days.slice(0, effectiveDaysToShow + addedToday);
 }
 
+/**
+ * A day holding no event, as grouping makes the days it fills in, for a day the card draws only
+ * for its to-dos (spec §4.1).
+ *
+ * @param date - The day's local midnight
+ * @param config - Card configuration, resolved for the view
+ * @param language - Card language
+ * @param hass - Home Assistant, whose locale decides the week's first day
+ * @returns The day
+ */
+export function emptyDay(
+  date: Date,
+  config: Types.Config,
+  language: string,
+  hass?: Pick<Types.Hass, 'locale'> | null,
+): Types.EventsByDay {
+  const translations = Localize.getTranslations(language);
+  return {
+    weekday: translations.daysOfWeek[date.getDay()],
+    day: date.getDate(),
+    month: translations.months[date.getMonth()],
+    timestamp: date.getTime(),
+    events: [],
+    weekNumber: calculateWeekNumberWithMajorityRule(
+      date,
+      config,
+      FormatUtils.getFirstDayOfWeek(config.first_day_of_week, hass?.locale),
+    ),
+    monthNumber: date.getMonth(),
+  };
+}
+
 function getEntityIndex(entityId: string | undefined, config: Types.Config): number {
   if (!entityId) return Number.MAX_SAFE_INTEGER;
 

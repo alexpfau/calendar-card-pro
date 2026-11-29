@@ -17,14 +17,14 @@ import type { styleMap } from 'lit/directives/style-map.js';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
-import type { Config, EventsByDay, Hass, Translations } from '../config/types';
+import type { Config, EffectiveView, EventsByDay, Hass, Translations } from '../config/types';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 3;
+export const KIT_VERSION = 4;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -127,6 +127,34 @@ export interface TodoHost {
   openTodos(destination: string): void;
   /** Shows every list the filter hides, leaving hidden calendars hidden (spec §6.8). */
   showLists(): void;
+  /** The calendar's days as the body on screen draws them, for its to-dos (spec §4.1). */
+  calendar(): TodoCalendar;
+  /** A day holding no event, as grouping makes one, for a day only to-dos are on. */
+  emptyDay(date: Date): EventsByDay;
+  /**
+   * Opens the sidebar, as `◧` does, where the overdue entry routes to it (spec §4.1, §8.7);
+   * nothing where it is open already.
+   */
+  openSidebar(): void;
+  /** Opens a day's Day Panel beside the control pressed, from any layout (spec §4.7). */
+  openDay(date: Date, anchor: HTMLElement): void;
+}
+
+/** What the to-dos on calendar days read of the body on screen (spec §4.1). */
+export interface TodoCalendar {
+  readonly view: EffectiveView;
+  /** The first day the page draws and how many, inside which a day of to-dos alone is added. */
+  readonly first: Date;
+  readonly days: number;
+  /** Whether a compact list is collapsed, which adds no day. */
+  readonly collapsed: boolean;
+  /** Whether the list reads latest first. */
+  readonly latestFirst: boolean;
+  /**
+   * The sidebar the overdue entry can open: `open`, `closed` where `◧` opens it, or undefined
+   * where it does not fit or no viewer may open it (spec §4.1).
+   */
+  readonly sidebar?: 'open' | 'closed';
 }
 
 /** A to-do surface one host draws: the sidebar or the To-dos view. */
@@ -209,6 +237,11 @@ export interface TodoRuntime {
    * Panel hold them, from the landing that projects them (spec §4.6, §4.7).
    */
   todosOn?(start: Date, days: number, host: TodoHost): unknown[];
+  /**
+   * After the card's every update while its calendar's days hold to-dos: focus a route moved,
+   * and the chain a focused to-do that left hands focus down (spec §8.7, §13.3).
+   */
+  calendarUpdated?(host: TodoHost): void;
   /**
    * What the overlay's card takes of the host's To-dos view beyond the eager state: its
    * destination, sidebar mode, rail and add mode (spec §8.6).
