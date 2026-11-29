@@ -7,8 +7,8 @@ agent-facing summary plus the things that are easy to get wrong.
 ## Project
 
 Calendar Card Pro is a custom Lovelace card for Home Assistant, written in TypeScript
-with Lit 3 and bundled with Rollup into two ES modules — the card and its editor. It is
-distributed via HACS.
+with Lit 3 and bundled with Rollup into three ES modules — the card, its editor, and the to-do
+lists' file. It is distributed via HACS.
 
 There is **no runtime framework beyond Lit** — no React, no state library. Keep it that
 way; bundle size is a design constraint.
@@ -24,17 +24,17 @@ production bundle by 3 bytes, all of which were a bug fix.
 These are the npm scripts. Do not invent others — add one only when a command is run often
 enough that people will otherwise get it wrong.
 
-| Command                | Output                                                 | Element names                                           | Logging |
-| ---------------------- | ------------------------------------------------------ | ------------------------------------------------------- | ------- |
-| `npm run dev`          | `dist/calendar-card-pro-dev.js` + `dist/editor-dev.js` | `calendar-card-pro-dev`, `calendar-card-pro-dev-editor` | verbose |
-| `npm run build`        | `dist/calendar-card-pro.js` + `dist/editor.js`         | `calendar-card-pro`, `calendar-card-pro-editor`         | silent  |
-| `npm run lint`         | — (eslint, `--fix`)                                    |                                                         |         |
-| `npm run format`       | — (prettier, `--write`)                                |                                                         |         |
-| `npm test`             | — (vitest, single run)                                 |                                                         |         |
-| `npm run check:format` | — (prettier, `--check`)                                |                                                         |         |
-| `npm run check:i18n`   | — (translation wiring check)                           |                                                         |         |
-| `npm run check:docs`   | — (docs/config parity check)                           |                                                         |         |
-| `npm run check:bundle` | — (emitted-file check)                                 |                                                         |         |
+| Command                | Output                                                                       | Element names                                           | Logging |
+| ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- | ------- |
+| `npm run dev`          | `dist/calendar-card-pro-dev.js` + `dist/editor-dev.js` + `dist/todos-dev.js` | `calendar-card-pro-dev`, `calendar-card-pro-dev-editor` | verbose |
+| `npm run build`        | `dist/calendar-card-pro.js` + `dist/editor.js` + `dist/todos.js`             | `calendar-card-pro`, `calendar-card-pro-editor`         | silent  |
+| `npm run lint`         | — (eslint, `--fix`)                                                          |                                                         |         |
+| `npm run format`       | — (prettier, `--write`)                                                      |                                                         |         |
+| `npm test`             | — (vitest, single run)                                                       |                                                         |         |
+| `npm run check:format` | — (prettier, `--check`)                                                      |                                                         |         |
+| `npm run check:i18n`   | — (translation wiring check)                                                 |                                                         |         |
+| `npm run check:docs`   | — (docs/config parity check)                                                 |                                                         |         |
+| `npm run check:bundle` | — (emitted-file check)                                                       |                                                         |         |
 
 `lint` covers **`src/`, `tests/` and `scripts/`**; `format` and `check:format` cover the
 **whole repo**. `scripts/` was outside both until v4 — 220 KB of logic that gates every PR,
@@ -60,10 +60,10 @@ Three further scripts build the documentation site (see _Documenting a change_):
 `docs:dev` (dev server), `docs:build` (static build into `docs/.vitepress/dist/`, the
 command Cloudflare runs), and `docs:preview` (serve the built output).
 
-**The card ships as two bundles and a file per editor language.** `rollup.config.mjs`
-exports an **array of two configs**, so each build emits the pair named in the table above,
-and the editor is fetched only when someone opens it — which keeps it off every dashboard
-load. The editor build also writes each editor translation but British English into a file
+**The card ships as three bundles and a file per editor language.** `rollup.config.mjs`
+exports an **array of three configs**, so each build emits the files named in the table above.
+The editor is fetched only when someone opens it — which keeps it off every dashboard load —
+and `todos.js` only by a card with to-do lists (see _The to-do file_ below). The editor build also writes each editor translation but British English into a file
 of its own, `editor-de.js` and so on (`editor-dev-de.js` in a dev build), and the editor
 fetches only the language it is drawn in. Every file has a stable, human-readable name.
 `hacs.json` names the card and needs no change; HACS downloads every asset attached to a
@@ -73,10 +73,24 @@ file must sit directly in `dist/`** because HACS fetches no subdirectories, **`i
 must survive into the output** (below), **both bundles stamp the same version** so the card
 can warn when a stale editor is paired with a fresh card, and **each language file carries
 the version and a fingerprint of the English keys**, so the editor refuses a stale one and
-shows English instead. `npm run check:bundle` enforces all five, and also that no
+shows English instead. `todos.js` keeps the first three, carries the card's version and its own
+kit version, and the card refuses it on either mismatch. `npm run check:bundle` enforces all
+of that, and also that no
 translation is left inside `editor.js`, and no Day.js locale inside it or a language file:
 any editor import that leads to `utils/format.ts` brings Day.js and every locale with it,
 about 29 KB, which is why `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand.
+
+**The to-do file.** Everything a card with to-do lists needs beyond the eager seams lives in
+`todos.js`: its stylesheet, its strings in every card language, the store and the write
+coordinator (`src/todos/store.ts`, `ops.ts`), and, as later landings add them, the views and the
+sidebar. The card imports it once per page, by a URL it
+computes beside its own (`src/utils/todos-loader.ts` › `todosModuleUrl`, query copied as for the
+editor), and hands it Lit and the logger through a kit (`src/todos/kit.ts`), so it carries no
+Lit runtime and defines no element. The build fails if anything outside `src/todos/` and
+`src/translations/todos/` reaches its graph (`rollup.config.mjs` › `todosGraph`). Until every
+to-do surface is on, the card asks for it only for a surface in `TODO_SURFACES`
+(`src/config/todo-config.ts`), which a landing widens; a card without lists never asks for it,
+and `tests/todo-zero-impact.test.ts` holds every such card's DOM and activity byte for byte.
 
 **Why a language is a file of its own.** The translations were half the editor: 539 KB of
 1,040 KB raw, measured on a production build of cd58d4ac, and every editor open downloaded
@@ -258,6 +272,13 @@ defaulting to `false` renders nothing and is invisible to it unless a test sets 
 branches were missed that way, including two the suite existed to protect. When you add a
 config option, add a test that turns it on.
 
+🚨 **`tests/todo-zero-impact.test.ts` is the proof that to-do lists cost a card without them
+nothing**, and it is read the same way. For each no-list configuration it records the card's
+and the editor's DOM, line per node, and everything they did: `hass` reads, messages, fetches,
+timers, observers, listeners, stylesheets and storage, bytes included. The records were taken
+on the tree before any to-do code existed. A diff there means a card without lists changed,
+whatever the change was for; read it, and fix the code rather than the record.
+
 🚨 **A fake `hass.connection.subscribeMessage` must refuse `calendar/event/subscribe`.** Since
 v5.1 the card subscribes to every calendar it shows (`src/utils/live-calendars.ts`). A fake that
 resolves any subscription and never pushes leaves each calendar waiting
@@ -273,6 +294,12 @@ Assistant can judge (`src/utils/core-conditions.ts`). A fake that resolves it an
 harmless there, as such a calendar stays hidden until an answer comes, which is what a test of
 those conditions expects anyway; to make one show, push an answer, as `withCore` in
 `tests/visibility-card.test.ts` does.
+
+**The same holds for `todo/item/subscribe`.** A card with to-do lists subscribes to each
+(`src/todos/store.ts`), and a fake that resolves the subscription and never pushes leaves every
+list loading. Unless the test is about to-dos, refuse it with
+`Promise.reject({ code: 'unknown_command' })`, which the card reads as to-do lists not set up;
+`tests/helpers/todo-fakes.ts` has a fake that pushes snapshots and answers writes.
 
 🚨 **A configuration is never changed once it has been resolved, and neither is the answer.**
 `resolveEffectiveConfig` remembers its answer per configuration object and view, and
@@ -1256,8 +1283,8 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    passes the tag/`package.json` check — would otherwise have produced a complete,
    publishable draft release built from code that never went through the release PR.
 7. `.github/workflows/release.yml` builds and creates a **draft** GitHub release. It
-   attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, `editor.js` and every
-   `editor-<code>.js`, a set `check:bundle` has already asserted. Publish it manually.
+   attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, `editor.js`, every
+   `editor-<code>.js` and `todos.js`, a set `check:bundle` has already asserted. Publish it manually.
 8. **Answer the issues the release resolved.** The merge to `main` closes whichever ones a
    commit message named with a closing keyword, and leaves every other one open — see
    _Branch model_. So part of this now happens for you, silently, and the part that
@@ -1378,7 +1405,8 @@ visual editor, a failure that appears nowhere near the omission that caused it. 
 own" in as many words. If the file layout ever changes again, those two pages are the fix;
 there is no packaging step to lean on. A language file is optional by design: without it the
 editor opens in English, and logs which file it could not load. Both pages say so, and that a
-manual installer needs only the language they use.
+manual installer needs only the language they use. `todos.js` is optional the same way: only a
+card with to-do lists loads it, and without it those lists say they could not load.
 
 **The convenience zip was removed, deliberately, before v4 shipped.** Up to that point the
 release also attached a flat `calendar-card-pro.zip` holding the same two files plus a
@@ -1412,8 +1440,8 @@ between them.**
 
 - **One bundled file.** A single asset, so there is nothing to choose. Splitting the editor
   out is what took this card off this shape.
-- **Attach every chunk and absorb the cost.** This card's shape: the card, its editor and one
-  file per editor language. Every HACS user downloads all of them, used or not, and nothing in
+- **Attach every chunk and absorb the cost.** This card's shape: the card, its editor, one
+  file per editor language, and the to-do file. Every HACS user downloads all of them, used or not, and nothing in
   `hacs.json` narrows that (see below), so the cost is simply paid. Splitting the languages
   out cost HACS nothing to speak of, because it stores the same bytes as before in more files;
   what it bought is the browser fetching one language rather than all of them.
@@ -1433,9 +1461,9 @@ it only with those three costs in hand.
 failure it prevents is invisible from the manifest — which is why this warning lives here
 rather than as a comment in the file, JSON having nowhere to put one. Today HACS reaches
 `gather_files_to_download()` with releases in play, appends _every_ asset and returns, so
-both `.js` files arrive. Setting `content_in_root: true` makes `update_filenames()` skip
+every `.js` file arrives. Setting `content_in_root: true` makes `update_filenames()` skip
 the release-asset branch entirely and resolve `filename` against the repository tree, and
-the download narrows to that one file. `editor.js` would stop being delivered. The card
+the download narrows to that one file. `editor.js` and `todos.js` would stop being delivered. The card
 would still render for every HACS user; it would 404 only when someone opens the visual
 editor, so the break would look like an editor bug and not a packaging change.
 
@@ -1706,7 +1734,10 @@ This is the most error-prone area of the codebase; the same mistake has shipped
 repeatedly. A language is only fully wired up when **all** of these are done:
 
 1. `src/translations/languages/<code>.json` — must contain every **top-level** key present
-   in `en.json`. `en.json` is the reference. **Card strings only.** An `editor` section
+   in `en.json`. `en.json` is the reference. The language's to-do strings go beside it in
+   `src/translations/todos/<code>.json`, imported and registered in `src/todos/strings.ts`,
+   because they ship in `todos.js` rather than on every dashboard; `check:i18n` fails on a
+   missing file, a missing registration, or a to-do key in `languages/`. **Card strings only.** An `editor` section
    here is now a `check:i18n` error, because these files are imported statically for all
    39 languages and land on every dashboard load.
 

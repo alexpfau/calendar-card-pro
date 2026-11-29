@@ -41,6 +41,7 @@ import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
 import { generateCustomPropertiesObject } from './styles';
 import * as TextScale from './text-scale';
+import { aroundDay } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import { DEFAULT_CONFIG, asksForToolbar } from '../config/config';
 import * as Constants from '../config/constants';
@@ -127,6 +128,8 @@ export interface MonthNarrow {
   readonly selected: Date;
   /** Each of the page's days' events, as the day model lists them (`monthDayLists`). */
   readonly dayLists: ReadonlyArray<ReadonlyArray<Types.CalendarEventData>>;
+  /** Each day's to-dos, as `dayLists` holds its events; on a card with lists alone. */
+  readonly dayTodos?: ReadonlyArray<unknown>;
   /** Forecasts for the list's rows, as a list row shows them. */
   readonly weatherForecasts?: Types.WeatherForecasts;
   /** The list's header as a button that adds on its day, while a tap on a day adds. */
@@ -885,19 +888,21 @@ function renderWeek(
       })}
     >
       ${week.starts.map((start, column) =>
-        renderDay(
-          start,
-          column,
-          headerMonth,
-          config,
-          language,
-          {
-            count: (week.days[column]?.events ?? []).filter((event) => !event._isEmptyDay).length,
-            focused: FormatUtils.getLocalDateKey(start) === focusKey,
-            owns: owns[column],
-          },
-          hass,
-          dayLabelIds[column],
+        aroundDay('month', week.days[column]?.todos, () =>
+          renderDay(
+            start,
+            column,
+            headerMonth,
+            config,
+            language,
+            {
+              count: (week.days[column]?.events ?? []).filter((event) => !event._isEmptyDay).length,
+              focused: FormatUtils.getLocalDateKey(start) === focusKey,
+              owns: owns[column],
+            },
+            hass,
+            dayLabelIds[column],
+          ),
         ),
       )}
       ${
@@ -1432,15 +1437,17 @@ function renderNarrowMonth(
               : nothing
           }
           ${starts.map((start, column) =>
-            renderNarrowDay(
-              start,
-              page.dimAgainst,
-              FormatUtils.getLocalDateKey(start) === selectedKey,
-              FormatUtils.getLocalDateKey(start) === focusKey,
-              narrow.dayLists[row * 7 + column] ?? [],
-              config,
-              language,
-              hass,
+            aroundDay('month-narrow', narrow.dayTodos?.[row * 7 + column], () =>
+              renderNarrowDay(
+                start,
+                page.dimAgainst,
+                FormatUtils.getLocalDateKey(start) === selectedKey,
+                FormatUtils.getLocalDateKey(start) === focusKey,
+                narrow.dayLists[row * 7 + column] ?? [],
+                config,
+                language,
+                hass,
+              ),
             ),
           )}
         </div>`;
@@ -1458,6 +1465,7 @@ function renderNarrowMonth(
       narrow.shown,
       narrow.more,
       narrow.scroll,
+      narrow.dayTodos?.[selectedIndex],
     )}
     ${
       selectedEvents.length > 0 && !narrow.scroll
@@ -1580,7 +1588,23 @@ export function renderMonthDayRows(
   weatherForecasts?: Types.WeatherForecasts,
   dayLabelId?: string,
   oneLine = false,
+  todos?: unknown,
 ): TemplateResult | typeof nothing {
+  // The Day List's and the Day Panel's rows, through the leaves where the day holds to-dos.
+  if (todos) {
+    return aroundDay('day-rows', todos, () =>
+      renderMonthDayRows(
+        events,
+        config,
+        language,
+        hass,
+        eventsTappable,
+        weatherForecasts,
+        dayLabelId,
+        oneLine,
+      ),
+    );
+  }
   if (events.length === 0) return nothing;
   const rows = MonthDay.monthRowsConfig(config, oneLine);
   const gap = ViewConfig.hasEventGap(rows);
@@ -1836,6 +1860,7 @@ export function renderMonthDayList(
   shown?: number,
   more?: MonthNarrow['more'],
   scroll?: MonthListScroll,
+  todos?: unknown,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -1854,10 +1879,11 @@ export function renderMonthDayList(
     scroll && scroll.below > 0 && events.length > 0
       ? renderListBelow(Math.min(scroll.below, events.length), language, hass, scroll.page)
       : nothing;
+  // A day with to-dos goes through their seam even with no events, which then says nothing.
   const rows =
-    events.length > 0
+    events.length > 0 || todos
       ? html`${
-          listed > 0
+          listed > 0 || todos
             ? renderMonthDayRows(
                 events.slice(0, listed),
                 config,
@@ -1867,6 +1893,7 @@ export function renderMonthDayList(
                 weatherForecasts,
                 labelId,
                 true,
+                todos,
               )
             : nothing
         }${

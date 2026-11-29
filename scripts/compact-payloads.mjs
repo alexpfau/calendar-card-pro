@@ -404,6 +404,14 @@ export function validateDayjsUsage(code, id = 'source.ts') {
           ts.isCallExpression(node.arguments[0]) &&
           node.arguments[0].expression.getText(ast) === 'languageFileUrl' &&
           node.arguments[0].arguments.length === 2
+        ) &&
+        // `todos.js`, by the URL `todosModuleUrl` builds beside the card, which its loader is
+        // handed as `href`; it is our own bundle, which imports no Day.js.
+        !(
+          id.replace(/\\/g, '/').endsWith('/src/utils/todos-loader.ts') &&
+          node.arguments.length === 1 &&
+          ts.isIdentifier(node.arguments[0]) &&
+          node.arguments[0].text === 'href'
         )
       ) {
         fail(id, 'Unrecognized dynamic import could bypass the Day.js source guard');

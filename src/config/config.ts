@@ -3,6 +3,7 @@
  */
 
 import * as Constants from './constants';
+import { NO_TODOS, TODO_SURFACES, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
 import * as Helpers from '../utils/helpers';
@@ -519,6 +520,8 @@ export interface ResolvedToolbar {
   size: Types.ToolbarSize;
   /** The buttons the configuration adds, in the order written; entries it cannot draw left out. */
   buttons: ReadonlyArray<Types.ToolbarButtonConfig>;
+  /** The sidebar button, on a card with a to-do list. */
+  todos: boolean;
 }
 
 /** Every value `toolbar.legend` accepts. */
@@ -581,6 +584,8 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
     legend,
     size,
     buttons: Array.isArray(block.buttons) ? block.buttons.filter(isToolbarButton) : [],
+    // On unless written off; its default lives in `todos/config.ts` › TODO_DEFAULTS.
+    todos: block.todos !== false,
   };
 }
 
@@ -626,6 +631,32 @@ export function switcherOffers(
 }
 
 /**
+ * What the view switcher draws: the layouts `switcherOffers`' rule names, then To-dos last where
+ * the card has lists and the To-dos view is reachable (spec §8.1–8.2), a single layout allowed
+ * beside it. On a card without lists it is `switcherOffers`. Layouts alone go on deciding the
+ * load and the cache key, so a switch to To-dos never refetches.
+ *
+ * @param config - Configuration, merged or raw
+ * @param setup - The card's to-do setup
+ * @returns The entries in the switcher's order, or none without a switcher
+ */
+export function switcherEntries(
+  config: Readonly<Pick<Types.Config, 'toolbar' | 'view'>>,
+  setup: TodoSetup = NO_TODOS,
+): ReadonlyArray<Types.SwitcherEntry> {
+  if (!TODO_SURFACES.has('view')) return switcherOffers(config);
+  // A to-do-only card's body is the To-dos view alone: no layout to switch to (spec §8.5).
+  if (setup.kind === 'todo-only') return [];
+  if (setup.kind !== 'mixed' || !setup.reachable) return switcherOffers(config);
+  const toolbar = resolveToolbar(config);
+  if (!toolbar.show || !toolbar.viewSwitcher) return [];
+  return [
+    ...VIEWS.filter((view) => view === config.view || toolbar.switcherViews.includes(view)),
+    'todos',
+  ];
+}
+
+/**
  * Whether the configuration asks for a toolbar that holds a control: `show` on, with any control
  * on, a switcher that offers two layouts, or a button of its own. Search is not counted: the card
  * draws it only beside the date navigation, which it opens a match's day with, so it never makes
@@ -651,7 +682,10 @@ export function asksForToolbar(config: Readonly<Pick<Types.Config, 'toolbar' | '
     toolbar.refresh ||
     toolbar.legend !== false ||
     toolbar.buttons.length > 0 ||
-    switcherOffers(config).length > 0
+    switcherEntries(
+      config,
+      resolveTodoSetup(config as Readonly<Record<string, unknown>>, config as Types.Config),
+    ).length > 0
   );
 }
 

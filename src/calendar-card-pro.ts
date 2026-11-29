@@ -34,6 +34,7 @@ import { customElement, property } from 'lit/decorators.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as OverlayConfig from './config/overlay';
+import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
 import * as ViewConfig from './config/view';
 import * as Actions from './interaction/actions';
@@ -67,7 +68,10 @@ import * as Render from './rendering/render';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import * as TextScale from './rendering/text-scale';
+import { setTodoLeaves } from './rendering/todo-seam';
+import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import type { TodoHost, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
@@ -104,6 +108,8 @@ import {
   type TitleScrollMeasurement,
   supportsTitleMotion,
 } from './utils/title-motion-controller';
+import * as TodoChoice from './utils/todo-choice';
+import * as TodosLoader from './utils/todos-loader';
 import * as ToolbarFold from './utils/toolbar-fold';
 import * as ViewChoice from './utils/view-choice';
 import * as Visibility from './utils/visibility';
@@ -423,6 +429,12 @@ type LoadMode = 'navigate' | 'page' | 'cache' | 'reprocess' | 'network' | 'reloa
 
 /** The controls a render draws in the header toolbar, before it decides on the switcher's words. */
 type ToolbarControls = Omit<Toolbar.HeaderToolbar, 'labeled' | 'large'>;
+
+/** Counts the cards that made a to-do host, so each owns its own check-offs. */
+let todoHosts = 0;
+
+/** The room `◧` and its gap take where it is not drawn but will be (`ActionRow.spacerPx`). */
+const TODOS_SLOT_PX = Constants.UI.TOOLBAR_COMMAND_WIDTH + Constants.UI.TOOLBAR_COMMAND_GAP;
 
 /**
  * An event drawn as a target of its own, which a search pick moves focus to: list view's button
@@ -1132,6 +1144,7 @@ class CalendarCardPro extends LitElement {
 
     this._adoptHiddenCalendars(detail.hidden);
     this._hiddenMatchesStorage = detail.stored;
+    if (detail.listsStored !== undefined) this._listsMatchStorage = detail.listsStored;
   };
 
   /**
@@ -1150,12 +1163,28 @@ class CalendarCardPro extends LitElement {
     const storage = ViewChoice.deviceStorage();
     if (storage === null || change.storageArea !== storage) return;
 
-    const hidden = ViewChoice.hiddenCalendarsChange(
-      change,
-      this._configFingerprint,
-      this._startHiddenCalendars(),
-    );
-    if (hidden === undefined) return;
+    // Hidden calendars and hidden lists live under two keys; a write to either keeps the other's.
+    const lists = new Set(this._todoSetup.lists);
+    const current = [...this._hiddenCalendars];
+    let hidden: string[] | undefined;
+    if (change.key === TodoChoice.TODO_CHOICE_STORAGE_KEY) {
+      if (lists.size === 0) return;
+      hidden = [...current.filter((id) => !lists.has(id)), ...this._storedHiddenLists()];
+    } else {
+      hidden = ViewChoice.hiddenCalendarsChange(
+        change,
+        this._configFingerprint,
+        this._startHiddenCalendars(),
+      );
+      if (hidden === undefined) return;
+      // Another tab cleared storage (`key` null): its lists went with it.
+      hidden = [
+        ...hidden,
+        ...(change.key === null
+          ? this._storedHiddenLists()
+          : current.filter((id) => lists.has(id))),
+      ];
+    }
     this._adoptHiddenCalendars(hidden);
     this._hiddenMatchesStorage = true;
   };
@@ -1177,8 +1206,13 @@ class CalendarCardPro extends LitElement {
     );
     if (stored === undefined) return;
 
-    const calendars = new Set(Legend.legendCalendarIds(this.config.entities));
-    const next = stored.filter((id) => calendars.has(id));
+    const calendars = new Set(this._filterIds);
+    // Lists storage did not take stay as this card holds them, as the calendars would.
+    const lists = new Set(this._todoSetup.lists);
+    const heldLists = this._listsMatchStorage
+      ? this._storedHiddenLists()
+      : [...this._hiddenCalendars].filter((id) => lists.has(id));
+    const next = [...stored, ...heldLists].filter((id) => calendars.has(id));
     const current = this._hiddenCalendars;
     if (next.length === current.size && next.every((id) => current.has(id))) return;
     this._adoptHiddenCalendars(next);
@@ -1191,7 +1225,7 @@ class CalendarCardPro extends LitElement {
    * @param hidden - Entity ids of the calendars hidden now
    */
   private _adoptHiddenCalendars(hidden: ReadonlyArray<string>): void {
-    const calendars = new Set(Legend.legendCalendarIds(this.config.entities));
+    const calendars = new Set(this._filterIds);
     const shown = hidden.filter((id) => calendars.has(id));
     this._hiddenCalendars = shown.length > 0 ? new Set(shown) : NO_HIDDEN_CALENDARS;
     this.requestUpdate();
@@ -1632,6 +1666,77 @@ class CalendarCardPro extends LitElement {
    * in, which the overlay builds its card's from (`_openOverlay`).
    */
   private _rawConfig: Readonly<Record<string, unknown>> = {};
+
+  /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
+  private _todos?: TodoRuntime | null;
+
+  /** What the card's to-do lists ask for (`TodoConfig.resolveTodoSetup`); none without lists. */
+  private _todoSetup: TodoConfig.TodoSetup = TodoConfig.NO_TODOS;
+
+  /** True while the To-dos view shows in the calendar's place (spec §8.2). */
+  private _todosShown = false;
+
+  /**
+   * This card as the to-do surfaces reach it. In the overlay it owns nothing of its own: its
+   * check-offs belong to the card that opened it (spec §8.6, §13.1).
+   *
+   * @returns The host
+   */
+  private _makeTodoHost(): TodoHost {
+    const ownId = String((todoHosts += 1));
+    const opener = () => this.overlayFrame?.todos?.openerCardId;
+    return {
+      get cardId() {
+        return opener() ?? ownId;
+      },
+      hass: () => this.hass,
+      setup: () => this._todoSetup,
+      language: () => this.effectiveLanguage,
+      requestUpdate: () => this.requestUpdate(),
+      announce: (text) => {
+        this._todoStatus = text;
+        this.requestUpdate();
+      },
+      focusTarget: () => this,
+    };
+  }
+
+  /**
+   * Whether the To-dos view shows in the calendar's place. While the card is edited, the body is
+   * the configured one, whatever this device chose (spec §8.2).
+   */
+  private get _showsTodos(): boolean {
+    if (!this._isBeingEdited) return this._todosShown;
+    const setup = this._todoSetup;
+    return (
+      TodoConfig.TODO_SURFACES.has('view') && (setup.kind === 'todo-only' || setup.startsOnTodos)
+    );
+  }
+
+  /** Whether the sidebar docks at the width measured last, and whether it shows (spec §6.2). */
+  private _docked = false;
+  private _sidebarShown = false;
+
+  /** The device's own sidebar choice, read only while `◧` is drawn (spec §6.3). */
+  private _storedSidebar?: boolean;
+
+  /** The to-do surfaces this card draws, made once `todos.js` is here, disposed on disconnect. */
+  private readonly _todoSurfaces = new Map<'sidebar' | 'view', TodoSurfaceHandle>();
+
+  /** What the to-do surfaces last said in the card's status region. */
+  private _todoStatus = '';
+
+  /** This card as the to-do surfaces reach it. */
+  private readonly _todoHost: TodoHost = this._makeTodoHost();
+
+  /** The card's own width, where `_measuredWidthPx` is its layout's beside a docked sidebar. */
+  private _cardWidthPx: number | null = null;
+
+  /** Whether the sidebar's open state was decided for this configuration yet (spec §6.3). */
+  private _sidebarDecided = false;
+
+  /** Whether storage holds the lists this card hides, as `_hiddenMatchesStorage` its calendars. */
+  private _listsMatchStorage = true;
 
   /**
    * The view this device picked with the toolbar's switcher, or null to follow `view`.
@@ -2738,9 +2843,314 @@ class CalendarCardPro extends LitElement {
    * @returns Entity ids
    */
   private _legendCalendarIds(): string[] {
-    const ids = Legend.legendCalendarIds(this.config.entities);
+    const ids = this._filterIds;
     const gone = this._visibility.calendars;
     return gone.size === 0 ? ids : ids.filter((id) => !gone.has(id));
+  }
+
+  /**
+   * Every id the filter can hide: the legend's calendars, then the card's to-do lists where the
+   * filter offers them (`TodoConfig.filterableIds`). Every reader of the hidden set reads it, or a
+   * hidden list would come back.
+   */
+  private get _filterIds(): string[] {
+    return TodoConfig.filterableIds(
+      Legend.legendCalendarIds(this.config.entities),
+      TodoConfig.TODO_SURFACES.has('filter') ? this._todoSetup : TodoConfig.NO_TODOS,
+    );
+  }
+
+  /**
+   * What this device chose for this card's to-dos; nothing on a card without lists, which reads
+   * nothing.
+   *
+   * @param fingerprint - The configuration's fingerprint
+   * @returns The choice
+   */
+  private _todoChoice(fingerprint: string | null): TodoChoice.TodoChoice {
+    return this._todoSetup.kind === 'none' || fingerprint === null
+      ? {}
+      : TodoChoice.readTodoChoice(fingerprint);
+  }
+
+  /** The lists this device hides with the filter, which the to-do choice keeps. */
+  private _storedHiddenLists(): string[] {
+    return TodoConfig.TODO_SURFACES.has('filter')
+      ? (this._todoChoice(this._configFingerprint).hiddenLists ?? [])
+      : [];
+  }
+
+  /**
+   * Records a viewer's to-do choice on this device; never while the card is edited or in the
+   * overlay, which remembers nothing.
+   *
+   * @param patch - The members to change
+   * @returns Whether storage took it
+   */
+  private _storeTodoChoice(patch: TodoChoice.TodoChoice): boolean {
+    return (
+      this._configFingerprint !== null &&
+      !this._isBeingEdited &&
+      TodoChoice.writeTodoChoice(this._configFingerprint, patch)
+    );
+  }
+
+  /**
+   * A card's days with its to-dos composed in, by `todos.js` where the calendar's days take them
+   * (spec §4.1); the days as they are anywhere else, which nothing else changes.
+   *
+   * @param days - The days drawn
+   * @returns The days, each with a `todos` member where it holds to-dos
+   */
+  private _composeTodoDays(days: Types.EventsByDay[]): Types.EventsByDay[] {
+    return TodoConfig.TODO_SURFACES.has('calendar') && this._todos?.composeTodoDays
+      ? this._todos.composeTodoDays(days, this._todoHost)
+      : days;
+  }
+
+  /**
+   * The to-dos of days from their first day, as the narrow month and the Day Panel hold them;
+   * `todos.js`'s, where the calendar's days take to-dos.
+   *
+   * @param start - The first day's local midnight
+   * @param days - How many days
+   * @returns Each day's to-dos, or undefined
+   */
+  private _todosOn(start: Date, days: number): unknown[] | undefined {
+    return TodoConfig.TODO_SURFACES.has('calendar')
+      ? this._todos?.todosOn?.(start, days, this._todoHost)
+      : undefined;
+  }
+
+  /**
+   * Shows the To-dos view in the calendar's place, or the calendar again, and remembers it on this
+   * device; the layout underneath, and its date in view, stay as they were.
+   *
+   * @param shown - Whether the To-dos view shows
+   */
+  private _showTodos(shown: boolean): void {
+    this._todosShown = shown;
+    this._storeTodoChoice({ surface: shown ? 'todos' : 'calendar' });
+    this._reconcileDock();
+    this.requestUpdate();
+  }
+
+  /**
+   * A to-do surface's markup, made the first time it is drawn once `todos.js` is here; empty
+   * until then, its region held at its size. Never made while the card is detached: a render
+   * queued before it was removed would make one nothing disposes (`connectedCallback`).
+   *
+   * @param form - Which surface
+   * @returns Its markup
+   */
+  private _todoSurface(form: 'sidebar' | 'view'): TemplateResult {
+    const runtime = this._todos;
+    if (!runtime?.createSurface || !this.isConnected) return html``;
+    let surface = this._todoSurfaces.get(form);
+    if (!surface)
+      this._todoSurfaces.set(form, (surface = runtime.createSurface(this._todoHost, form)));
+    return surface.render();
+  }
+
+  /**
+   * The capsule (spec §8.3): the To-dos view's way in on a mixed card that draws no switcher.
+   *
+   * @returns The capsule, or undefined for none
+   */
+  private _capsule(): TemplateResult | undefined {
+    const setup = this._todoSetup;
+    // Drawn only where no switcher is: in the switcher's slot, or the title row without a toolbar.
+    if (setup.kind !== 'mixed' || !setup.reachable || !TodoConfig.TODO_SURFACES.has('view')) {
+      return undefined;
+    }
+    const showing = this._showsTodos;
+    const chrome = showing ? undefined : this._todos?.chrome?.(this._todoHost);
+    // "Calendar" is a card string, in the card's language, from todos.js (spec §8.3); English
+    // until it arrives.
+    const label = showing
+      ? ((this._todos?.strings(this.effectiveLanguage) as { calendar?: string } | undefined)
+          ?.calendar ?? 'Calendar')
+      : Localize.getTranslations(this.effectiveLanguage).viewTodos;
+    return Toolbar.renderCapsule({
+      label,
+      name: chrome?.capsuleName ?? label,
+      count: chrome?.count,
+      overdue: chrome?.overdue,
+      showing,
+      inert: this._isBeingEdited,
+      onActivate: () => this._showTodos(!showing),
+    });
+  }
+
+  /**
+   * What a card with lists draws beside or in place of the calendar: the docked sidebar's region,
+   * the To-dos view while it shows, and the title row holding the capsule where no toolbar draws
+   * one. Undefined on a card without lists, and while no to-do surface is on, which keeps the
+   * card's own template.
+   *
+   * @param capsule - The capsule, where the card draws one
+   * @returns The structure, or undefined
+   */
+  private _todoStructure(capsule: TemplateResult | undefined): Render.TodoStructure | undefined {
+    if (this._todoSetup.kind === 'none' || TodoConfig.TODO_SURFACES.size === 0) return undefined;
+    const name = this._haString('panel.todo') ?? 'To-do lists';
+    return {
+      sidebar:
+        this._docked && this._sidebarShown && !this._showsTodos
+          ? html`<aside
+              class="todo-sidebar"
+              id="todo-sidebar"
+              role="region"
+              aria-label=${name}
+              aria-busy=${this._todos ? 'false' : 'true'}
+              style=${`inline-size:${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`}
+            >
+              ${this._todoSurface('sidebar')}
+            </aside>`
+          : undefined,
+      view: this._showsTodos ? this._todoSurface('view') : undefined,
+      titleRow:
+        capsule && !Config.resolveToolbar(this.config).show
+          ? (title) => html`<div class="todo-title-row">${title}${capsule}</div>`
+          : undefined,
+      status: this._todoStatus,
+    };
+  }
+
+  /**
+   * `◧`, the to-do sidebar's button: drawn exactly where it does something, on a card with lists
+   * whose toolbar keeps it, where the sidebar docks (spec §9.1).
+   *
+   * @returns The button, or undefined for none
+   */
+  private _todosButton(): Toolbar.TodosButton | undefined {
+    // While the To-dos view shows, its slot is kept and nothing is drawn in it until the view's
+    // rail can show (`todosSlot` in `_headerToolbar`).
+    if (!this._drawsTodosButton || this._showsTodos) return undefined;
+    return {
+      pressed: this._sidebarShown,
+      name: this._haString('panel.todo') ?? 'To-do lists',
+      controls: 'todo-sidebar',
+      inert: this._isBeingEdited,
+      onActivate: () => {
+        this._sidebarShown = this._storedSidebar = !this._sidebarShown;
+        this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
+        this._reconcileDock();
+        this.requestUpdate();
+      },
+    };
+  }
+
+  /** Whether the calendar body draws `◧`: where the sidebar docks, on a toolbar that keeps it. */
+  private get _drawsTodosButton(): boolean {
+    const toolbar = Config.resolveToolbar(this.config);
+    return this._todoSetup.kind === 'mixed' && this._docked && toolbar.show && toolbar.todos;
+  }
+
+  /**
+   * Decides whether the sidebar docks at a card width, and whether it shows there (spec §6.2,
+   * §6.3), from the layout's live fit; on a mixed card whose sidebar is on. The first decision
+   * for a configuration takes the policy's line itself; later ones its hysteresis.
+   *
+   * @param widthPx - The card's width
+   * @returns Whether either changed
+   */
+  private _syncDock(widthPx: number): boolean {
+    const setup = this._todoSetup;
+    const before = `${this._docked}${this._sidebarShown}`;
+    if (setup.kind !== 'mixed' || !TodoConfig.TODO_SURFACES.has('sidebar')) {
+      this._docked = this._sidebarShown = false;
+      return before !== 'falsefalse';
+    }
+    const view = this.effectiveView;
+    this._docked = TodoConfig.dockFits(
+      widthPx,
+      (calendarPx) => this._layoutKeeps(view, widthPx, calendarPx),
+      this._docked,
+    );
+    const toolbar = Config.resolveToolbar(this.config);
+    this._sidebarShown = TodoConfig.sidebarOpens(
+      setup,
+      view,
+      widthPx,
+      toolbar.show && toolbar.todos && !this._isBeingEdited ? this._storedSidebar : undefined,
+      this._sidebarDecided ? this._sidebarShown : true,
+    );
+    this._sidebarDecided = true;
+    return before !== `${this._docked}${this._sidebarShown}`;
+  }
+
+  /**
+   * Whether a layout keeps at a calendar column this wide the form it has across the card, by its
+   * live fit with its current state: a month's form, a fitted layout's day count, a list's room.
+   * A month narrow across the card does not dock into it.
+   *
+   * @param view - The layout
+   * @param cardPx - The card's width
+   * @param calendarPx - The calendar column's width
+   * @returns Whether it keeps its form
+   */
+  private _layoutKeeps(view: Types.EffectiveView, cardPx: number, calendarPx: number): boolean {
+    if (view === 'list') return calendarPx >= 400;
+    if (view === 'month') {
+      const weeks =
+        ViewConfig.resolveViewOption(this.config, 'show_week_numbers', 'month') !== null;
+      const minDay = ViewConfig.resolveMonthOption(this.config, 'min_day_width');
+      const narrow = (px: number) =>
+        MonthDay.monthNarrowAt(MonthDay.monthDayWidth(px, weeks), minDay, this._monthNarrow);
+      return !narrow(cardPx) && !narrow(calendarPx);
+    }
+    const now = { view: this._effectiveView, columns: this._columnCount };
+    const fit = (px: number) => ViewConfig.resolveColumnFit(view, this._fitConfig, px, now);
+    const [full, docked] = [fit(cardPx), fit(calendarPx)];
+    return full.view === docked.view && full.columns === docked.columns;
+  }
+
+  /**
+   * The width the layout fits: the calendar column's beside a docked, open sidebar, else the
+   * card's own.
+   *
+   * @param cardPx - The card's width
+   * @returns The layout's width
+   */
+  private _layoutWidth(cardPx: number): number {
+    return this._docked && this._sidebarShown && !this._showsTodos
+      ? TodoConfig.calendarWidth(cardPx)
+      : cardPx;
+  }
+
+  /**
+   * Decides the dock again after something other than a width moved it: a layout switch, the
+   * body, `◧`, Reset, the lists going. Where the layout's width changes with it, the layout is
+   * fitted afresh to the width it now has.
+   */
+  private _reconcileDock(): void {
+    const width = this._cardWidthPx;
+    if (width === null) return;
+    if (this._syncDock(width) || this._layoutWidth(width) !== this._measuredWidthPx) {
+      this._handleWidthMeasured(width);
+      this.requestUpdate();
+    }
+  }
+
+  /**
+   * Takes every to-do state off a card whose configuration lost its lists: the body, the dock,
+   * the surfaces, the status, and both to-do stylesheets, so it draws and adopts what a card
+   * without lists always did. Its layout is fitted to the card's width again once `setConfig`
+   * has the configuration whole.
+   */
+  private _deactivateTodos(): void {
+    this._todosShown = false;
+    this._storedSidebar = undefined;
+    this._sidebarDecided = false;
+    this._listsMatchStorage = true;
+    for (const surface of this._todoSurfaces.values()) surface.dispose();
+    this._todoSurfaces.clear();
+    this._todoStatus = '';
+    if (this.shadowRoot) {
+      releaseTodoSeams(this.shadowRoot);
+      this._todos?.detachStyles(this.shadowRoot);
+    }
   }
 
   /**
@@ -3364,6 +3774,12 @@ class CalendarCardPro extends LitElement {
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
+    if (this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size) {
+      this._todos?.attachStyles(this.shadowRoot!);
+      adoptTodoSeams(this.shadowRoot!);
+      // Disconnecting disposed its surfaces, and nothing else draws them afresh.
+      this.requestUpdate();
+    }
 
     // Provisional: the load below re-arms it for the data's own deadline once it lands.
     this.startRefreshTimer();
@@ -3405,6 +3821,8 @@ class CalendarCardPro extends LitElement {
     super.disconnectedCallback();
 
     this._stopWidthObserver();
+    for (const surface of this._todoSurfaces.values()) surface.dispose();
+    this._todoSurfaces.clear();
     this._stopGridDisclosureObserver();
     this._stopHeadPinObserver();
     this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
@@ -3500,16 +3918,18 @@ class CalendarCardPro extends LitElement {
       const width = entries[0]?.contentRect?.width;
 
       if (typeof width === 'number' && width > 0) {
+        // The toolbar and the layout are as wide as the calendar column beside a docked sidebar.
+        const layoutPx = this._layoutWidth(width);
         // The card moved under an open menu, which is placed by where its button was, and
         // under the search panel, whose beak points at the magnifier.
-        if (this._toolbarWidthPx !== null && Math.abs(width - this._toolbarWidthPx) > 0.5) {
+        if (this._toolbarWidthPx !== null && Math.abs(layoutPx - this._toolbarWidthPx) > 0.5) {
           Menu.closeMenus(this.renderRoot);
           this._search?.close();
           this._dayPanel?.close();
         }
-        this._syncToolbarLabels(width);
+        this._syncToolbarLabels(layoutPx);
         // A month's form is decided from the width alone.
-        if (this._syncMonthForm(width) && this.effectiveView === 'month') {
+        if (this._syncMonthForm(layoutPx) && this.effectiveView === 'month') {
           this.requestUpdate();
         }
         this._scheduleLegendFit();
@@ -4952,6 +5372,7 @@ class CalendarCardPro extends LitElement {
         dayLists: listed
           ? dayLists.map((list, each) => (each === index ? listed.rows : list))
           : dayLists,
+        dayTodos: this._todosOn(rowsStart, dayLists.length),
         weatherForecasts: this.weatherForecasts,
         dayAdd: this._dayAddButtons,
         shown,
@@ -5201,6 +5622,9 @@ class CalendarCardPro extends LitElement {
             this.safeHass,
             this._eventsActivatable,
             this.weatherForecasts,
+            undefined,
+            false,
+            this._todosOn(day, 1)?.[0],
           );
         },
         titleFit: () => {
@@ -5829,9 +6253,20 @@ class CalendarCardPro extends LitElement {
   /**
    * Records a new width and re-renders if it changes the layout.
    *
-   * @param widthPx - Measured content width in CSS pixels
+   * @param cardPx - The card's measured content width in CSS pixels
    */
-  private _handleWidthMeasured(widthPx: number): void {
+  private _handleWidthMeasured(cardPx: number): void {
+    // Beside a docked sidebar the layout fits the calendar column's width, which the dock is
+    // decided from first, by the layout's live fit (spec §6.2); the card's own width everywhere
+    // else, a card without lists always.
+    this._cardWidthPx = cardPx;
+    const docked = this._syncDock(cardPx);
+    const widthPx = this._layoutWidth(cardPx);
+    if (docked) {
+      this._syncToolbarLabels(widthPx);
+      this._syncMonthForm(widthPx);
+      this.requestUpdate();
+    }
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
     // measurement has confirmed it, as `_chooseView` fitted it; the cold entry rule is the
     // configured view's alone. Otherwise the first measurement undoes a pick the switcher
@@ -9046,6 +9481,36 @@ class CalendarCardPro extends LitElement {
 
     this.config = mergedConfig;
     this.config.entities = Config.normalizeEntities(this.config.entities);
+    const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
+    const dropsTodos = this._todoSetup.kind !== 'none' && todos.kind === 'none';
+    this._todoSetup = todos;
+    // A card that loses its lists draws, stores and adopts nothing of them from here on.
+    if (dropsTodos) this._deactivateTodos();
+    // `view: todos` on a card with lists starts on the To-dos view; the layout underneath is the
+    // one a calendar choice returns to. On a card without lists it is a typo like any other.
+    if (todos.kind !== 'none') {
+      if ((mergedConfig.view as string) === 'todos') mergedConfig.view = todos.returnLayout;
+      // In parallel with the calendars' first load; a card without lists never asks.
+      if (TodoConfig.TODO_SURFACES.size) {
+        if (this.shadowRoot) adoptTodoSeams(this.shadowRoot);
+        TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
+          (runtime) => {
+            this._todos = runtime;
+            setTodoLeaves(runtime.leaves);
+            // The configuration may have lost its lists while the file loaded. A card removed
+            // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
+            if (this._todoSetup.kind === 'none' || !this.isConnected) return;
+            if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
+            this.requestUpdate();
+          },
+          (error) => {
+            this._todos = null;
+            Logger.error('todos.js could not be loaded:', error);
+            if (this.isConnected) this.requestUpdate();
+          },
+        );
+      }
+    }
     Config.normalizeNumericOptions(this.config);
     // Reported here, on the value as written, because normalizing is what replaces it.
     Config.validateFoldedLengths(this.config);
@@ -9061,6 +9526,8 @@ class CalendarCardPro extends LitElement {
       );
     }
     for (const member of Config.unknownSwitcherViews(this.config)) {
+      // A card with lists offers To-dos for it; on one without, it names no layout, as before.
+      if (member === 'todos' && todos.kind !== 'none') continue;
       Logger.warn(
         'Layout left out of toolbar.view_switcher_layouts, as it names none: ' +
           `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
@@ -9164,6 +9631,8 @@ class CalendarCardPro extends LitElement {
     } else if (leftPage) {
       this._loadPage();
     }
+    // Once the configuration is whole: resolving it earlier would remember a half-normalized one.
+    if (dropsTodos || todos.kind !== 'none') this._reconcileDock();
   }
 
   /**
@@ -9196,14 +9665,27 @@ class CalendarCardPro extends LitElement {
         ? remembered
         : null;
 
-    const calendars = new Set(Legend.legendCalendarIds(this.config.entities));
+    // What this device chose for the card's to-dos: its body and its sidebar.
+    const todo = this._todoChoice(fingerprint);
+    const setup = this._todoSetup;
+    this._todosShown =
+      TodoConfig.TODO_SURFACES.has('view') &&
+      (setup.kind === 'todo-only' ||
+        (todo.surface ?? (setup.startsOnTodos ? 'todos' : 'calendar')) === 'todos');
+    this._storedSidebar = todo.sidebarOpen;
+    this._sidebarDecided = false;
+    this._listsMatchStorage = true;
+
+    const calendars = new Set(this._filterIds);
     // A device that chose nothing for this configuration, or whose storage cannot be read, starts
     // with the calendars the configuration starts hidden.
     const start = this._startHiddenCalendars();
     const stored = this._wantsLegend
       ? ViewChoice.readStoredHiddenCalendars(fingerprint, ViewChoice.deviceStorage(), start)
       : undefined;
-    const hidden = (stored ?? start).filter((id) => calendars.has(id));
+    const hidden = [...(stored ?? start), ...(todo.hiddenLists ?? [])].filter((id) =>
+      calendars.has(id),
+    );
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
     this._legendFold = null;
@@ -9225,7 +9707,14 @@ class CalendarCardPro extends LitElement {
     this._overlayFingerprint = fingerprint;
     this._configFingerprint = null;
     this._viewChoice = null;
-    const calendars = new Set(Legend.legendCalendarIds(this.config.entities));
+    // The opener's body, where the overlay offers it, else the calendar (spec §8.6), and its
+    // sidebar; shown, never stored.
+    this._todosShown =
+      TodoConfig.TODO_SURFACES.has('view') &&
+      frame.todos?.surface === 'todos' &&
+      frame.todos.setup.reachable;
+    this._storedSidebar = frame.todos?.sidebarOpen;
+    const calendars = new Set(this._filterIds);
     const hidden = frame.hidden.filter((id) => calendars.has(id));
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = false;
@@ -9275,6 +9764,38 @@ class CalendarCardPro extends LitElement {
    *
    * @param origin - Where the press was, and by what; none for one that came from no press
    */
+  /**
+   * What the overlay's card takes of this card's to-dos (`OverlayFrame.todos`): its setup and its
+   * device's state, so the full-size card opens as this one shows, and can neither add lists nor
+   * widen the lock.
+   *
+   * @returns The opener's to-do state
+   */
+  private _overlayTodos(): TodoConfig.OverlayTodos {
+    const lists = new Set(this._todoSetup.lists);
+    // The overlay offers To-dos as an `overlay.toolbar.view_switcher_layouts` the author wrote
+    // says, else exactly where this card does; its own `view` never starts it there (spec §8.6).
+    const overlay = this._rawConfig.overlay;
+    const written =
+      Helpers.isConfigBlock(overlay) && Helpers.isConfigBlock(overlay.toolbar)
+        ? overlay.toolbar.view_switcher_layouts
+        : undefined;
+    const authored = Array.isArray(written) ? (written as unknown[]) : undefined;
+    return {
+      setup: {
+        ...this._todoSetup,
+        startsOnTodos: false,
+        rawSwitcher: authored,
+        reachable: authored ? authored.includes('todos') : this._todoSetup.reachable,
+      },
+      openerCardId: this._todoHost.cardId,
+      surface: this._todosShown ? 'todos' : 'calendar',
+      sidebarOpen: this._sidebarShown,
+      hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
+      ...this._todos?.overlayState?.(this._todoHost),
+    };
+  }
+
   private _openOverlay(origin?: Feedback.PressOrigin): void {
     if (this._isBeingEdited || this.overlayFrame) {
       Logger.debug('Not opening the overlay while the card is being edited, or from inside one');
@@ -9287,6 +9808,7 @@ class CalendarCardPro extends LitElement {
       config: OverlayConfig.overlayConfig(this._rawConfig),
       day: this._dateInView(),
       hidden: [...this._activeHiddenCalendars],
+      ...(this._todoSetup.kind !== 'none' && { todos: this._overlayTodos() }),
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
       from: origin ?? originOf(this),
       pointer: origin?.pointerType !== undefined,
@@ -10080,7 +10602,7 @@ class CalendarCardPro extends LitElement {
       this._searchRingDrawn = ringed.found;
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
-      const days = ringed.days;
+      const days = this._composeTodoDays(ringed.days);
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;
       const narrowView = rowsStart && this._monthNarrowView(rowsStart, ringTarget);
@@ -10135,6 +10657,7 @@ class CalendarCardPro extends LitElement {
       this._tapControl(),
       this._weatherStale(Date.now()),
       this._listLanesScroll,
+      this._todoStructure(toolbar.capsule ?? this._capsule()),
     );
   }
 
@@ -10229,6 +10752,9 @@ class CalendarCardPro extends LitElement {
       navigation: this._dateNavigation(),
       legend,
       viewSwitcher: this._viewSwitcher(),
+      todos: this._todosButton(),
+      ...(this._showsTodos && this._drawsTodosButton && { todosSlot: true }),
+      capsule: Config.resolveToolbar(this.config).show ? this._capsule() : undefined,
       reset: this._resetButton(),
       refresh: this._refreshButton(),
       search: this._searchButton(),
@@ -10306,8 +10832,13 @@ class CalendarCardPro extends LitElement {
       controls.overlay,
       Toolbar.closeInActionRow(controls) ? controls.close : undefined,
     ]);
+    const views = controls.viewSwitcher.views.map((option) => option.view);
     return (
-      ToolbarFold.switcherLabelWidth(controls.viewSwitcher.views.map((option) => option.view)) +
+      ToolbarFold.switcherLabelWidth(
+        views.filter((view): view is Types.EffectiveView => view !== 'todos'),
+        views.includes('todos'),
+      ) +
+      (controls.todosSlot ? TODOS_SLOT_PX : 0) +
       ToolbarFold.groupWidth(Toolbar.startControls(controls).length) +
       ToolbarFold.groupWidth(end)
     );
@@ -10406,7 +10937,9 @@ class CalendarCardPro extends LitElement {
       toolbar.customButtons !== undefined ||
       toolbar.overlay !== undefined ||
       toolbar.close !== undefined ||
-      drawsEventTarget
+      drawsEventTarget ||
+      // Checkboxes and fields, from the first paint, on any card with lists (spec §4.1).
+      (this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size > 0)
     );
   }
 
@@ -11488,11 +12021,7 @@ class CalendarCardPro extends LitElement {
    */
   private get _wantsLegend(): boolean {
     const toolbar = Config.resolveToolbar(this.config);
-    return (
-      toolbar.show &&
-      toolbar.legend !== false &&
-      Legend.legendCalendarIds(this.config.entities).length > 0
-    );
+    return toolbar.show && toolbar.legend !== false && this._filterIds.length > 0;
   }
 
   /** Whether the configuration asks for the legend as chips, which fold where they do not fit. */
@@ -11522,23 +12051,47 @@ class CalendarCardPro extends LitElement {
     const hidden = this._activeHiddenCalendars;
     const registryColors = EntityColors.entityColors();
     const translations = Localize.getTranslations(this.effectiveLanguage);
-    const calendars = ids.map((id) => ({
-      id,
-      name: this._calendarName(id),
-      color: EventUtils.getEntityAccentColorWithOpacity(
+    // Lists are typed apart, named and colored as lists, never as calendars (spec §9.4).
+    const listIds = new Set(this._todoSetup.lists);
+    const lists = ids
+      .filter((id) => listIds.has(id))
+      .map((id) => {
+        const entry = [this.config.todo_lists]
+          .flat()
+          .find((item) => (item as Types.TodoListConfig | undefined)?.entity === id) as
+          Types.TodoListConfig | undefined;
+        return {
+          id,
+          name: entry?.name ?? String(this.hass?.states?.[id]?.attributes?.friendly_name ?? id),
+          color: entry?.color ?? 'var(--primary-color)',
+          shown: !hidden.has(id),
+        };
+      });
+    const calendars = ids
+      .filter((id) => !listIds.has(id))
+      .map((id) => ({
         id,
-        this.effectiveConfig,
-        undefined,
-        undefined,
-        registryColors,
-      ),
-      shown: !hidden.has(id),
-    }));
+        name: this._calendarName(id),
+        color: EventUtils.getEntityAccentColorWithOpacity(
+          id,
+          this.effectiveConfig,
+          undefined,
+          undefined,
+          registryColors,
+        ),
+        shown: !hidden.has(id),
+      }));
 
     return {
       calendars,
+      ...(lists.length > 0 && {
+        lists,
+        listsName: this._haString('panel.todo') ?? 'To-do lists',
+      }),
       name: this._haString('ui.components.calendar.my_calendars'),
-      folded: !this._wantsLegendChips || this._legendFoldedFor(this._legendSignature(calendars)),
+      folded:
+        !this._wantsLegendChips ||
+        this._legendFoldedFor(this._legendSignature([...calendars, ...lists])),
       inert: this._isBeingEdited,
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
@@ -11566,6 +12119,8 @@ class CalendarCardPro extends LitElement {
       // The chips and the arrows beside them are larger under `large`.
       Config.resolveToolbar(this.config).size,
       ...calendars.map((calendar) => `${calendar.id}\u0001${calendar.name}`),
+      // Beside a docked sidebar the heading row is the calendar column's, narrower than the card.
+      ...(this._todoSetup.kind === 'none' ? [] : [`dock:${this._layoutWidth(1000)}`]),
     ].join('\u0000');
   }
 
@@ -11650,9 +12205,18 @@ class CalendarCardPro extends LitElement {
     if (this._configFingerprint !== null) {
       // The configured start is forgotten rather than stored, so a reset and a choice that came
       // back to it read alike, and a card that starts nothing hidden stores no empty list.
+      // Hidden lists go to the to-do choice, so the legacy set keeps calendars alone.
+      const lists = new Set(this._todoSetup.lists);
+      const calendars = new Set([...next].filter((id) => !lists.has(id)));
+      if (lists.size > 0) {
+        const hidden = [...next].filter((id) => lists.has(id));
+        this._listsMatchStorage = this._storeTodoChoice({
+          hiddenLists: hidden.length > 0 ? hidden : undefined,
+        });
+      }
       this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(
         this._configFingerprint,
-        sameCalendars(next, this._startHiddenCalendars()) ? undefined : [...next],
+        sameCalendars(calendars, this._startHiddenCalendars()) ? undefined : [...calendars],
       );
     }
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
@@ -11673,6 +12237,7 @@ class CalendarCardPro extends LitElement {
       fingerprint: this._configFingerprint,
       hidden,
       stored,
+      ...(this._todoSetup.lists.length > 0 && { listsStored: this._listsMatchStorage }),
       source: this,
     };
     window.dispatchEvent(new CustomEvent(Legend.LEGEND_CHANGED_EVENT, { detail: change }));
@@ -11746,7 +12311,7 @@ class CalendarCardPro extends LitElement {
     const fitsFrom = Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN;
     this._legendWidthPx = cardWidth;
     this._legendFold = {
-      signature: this._legendSignature(legend.calendars),
+      signature: this._legendSignature([...legend.calendars, ...(legend.lists ?? [])]),
       unfoldAtPx: Math.max(fitsFrom, (this._legendUnfoldedAtPx ?? 0) + 1),
     };
     this._legendUnfoldedAtPx = null;
@@ -11975,11 +12540,16 @@ class CalendarCardPro extends LitElement {
     if (controls.search) end.push('search');
     if (controls.overlay) end.push('overlay');
     if (Toolbar.closeInActionRow(controls)) end.push('close');
+    const views = controls.viewSwitcher?.views ?? [];
     return {
       start: Toolbar.startControls(controls),
       end,
-      views: controls.viewSwitcher?.views.length ?? 0,
+      // The capsule, in the switcher's slot, counts as a switcher of one entry (spec §8.3); the
+      // measured guard folds further where it is wider.
+      views: views.length || (controls.capsule ? 1 : 0),
       insetPx: Constants.UI.TOOLBAR_ROW_INSET[this.effectiveView],
+      ...(views.some((option) => option.view === 'todos') && { todos: true }),
+      ...(controls.todosSlot && { spacerPx: TODOS_SLOT_PX }),
     };
   }
 
@@ -12091,18 +12661,10 @@ class CalendarCardPro extends LitElement {
     const wraps = boxes.some((box) => box.top > firstLineEnds - 0.5);
     if (!overflows && !wraps) return;
 
-    const plan = this._rowPlan(row, widthPx);
-    const folded = plan.overflow.length;
-    const canFold = row.start.length >= 3 && folded < row.start.length - 1;
-    let request: ToolbarFold.FoldRequest;
-    if (canFold) {
-      request = { atLeast: folded + 1, collapse: false };
-    } else if (row.views > 0 && !plan.collapsed) {
-      request = { atLeast: folded, collapse: true };
-    } else {
-      // Everything that can fold has: the end group wraps, as it does with no menu at all.
-      return;
-    }
+    // The planner's own next step, so the guard never asks for a fold it cannot make. With none
+    // left, everything that can fold has: the end group wraps, as it does with no menu at all.
+    const request = ToolbarFold.nextPlan(row, this._rowPlan(row, widthPx));
+    if (request === null) return;
 
     Logger.debug(`Toolbar row does not fit on one line at ${widthPx}px; folding one more step`);
     this._startFoldGuard = { widthPx, signature: JSON.stringify(row), request };
@@ -12151,6 +12713,7 @@ class CalendarCardPro extends LitElement {
       return null;
     }
     if (active.classList.contains('add-event-button')) return { kind: 'add' };
+    if (active.classList.contains('todos-button')) return { kind: 'todos' };
     if (!active.classList.contains('custom-button')) return null;
     const drawn = [...this.renderRoot.querySelectorAll('.toolbar-start > .custom-button')];
     return { kind: 'button', index: drawn.indexOf(active) };
@@ -12230,7 +12793,12 @@ class CalendarCardPro extends LitElement {
    * then draws it at every width (`_viewSwitcher`).
    */
   private get _wantsViewSwitcher(): boolean {
-    return this._switcherViews.length > 0;
+    return this._switcherEntries.length > 0;
+  }
+
+  /** What the switcher draws: its layouts, and To-dos on a card that offers them. */
+  private get _switcherEntries(): ReadonlyArray<Types.SwitcherEntry> {
+    return Config.switcherEntries(this.config, this._todoSetup);
   }
 
   /**
@@ -12258,16 +12826,17 @@ class CalendarCardPro extends LitElement {
     if (!this._wantsViewSwitcher) return undefined;
 
     const translations = Localize.getTranslations(this.effectiveLanguage);
-    const views = this._switcherViews.map((view) => ({
+    const views = this._switcherEntries.map((view) => ({
       view,
-      label: translations[Toolbar.VIEW_LABEL_KEYS[view]],
+      label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
     }));
 
-    const selected = this._isBeingEdited ? this.config.view : this.requestedView;
-    const current = views.find((option) => option.view === selected)?.label ?? '';
+    const layout = this._isBeingEdited ? this.config.view : this.requestedView;
+    const current = views.find((option) => option.view === layout)?.label ?? '';
     return {
       views,
-      selected,
+      selected: this._showsTodos ? 'todos' : layout,
+      layout,
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => current),
       inert: this._isBeingEdited,
@@ -12291,10 +12860,17 @@ class CalendarCardPro extends LitElement {
    *
    * @param view - The view picked
    */
-  private _chooseView(view: Types.EffectiveView): void {
+  private _chooseView(view: Types.SwitcherEntry): void {
     if (this._isBeingEdited) {
       Logger.debug('Not switching views while the card is being edited');
       return;
+    }
+    // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
+    // chosen as ever, the one already asked for included.
+    if (view === 'todos' || this._todosShown) {
+      if (!this._switcherEntries.includes(view)) return;
+      this._showTodos(view === 'todos');
+      if (view === 'todos') return;
     }
     if (!this._switcherViews.includes(view)) return;
 
@@ -12318,6 +12894,8 @@ class CalendarCardPro extends LitElement {
     this._effectiveView = fit.view;
     this._columnCount = fit.columns;
     if (fit.view !== before) this._openOnDate(carried);
+    // Another layout may dock where this one did not, or the other way round.
+    this._reconcileDock();
     this.requestUpdate();
   }
 
@@ -12395,7 +12973,11 @@ class CalendarCardPro extends LitElement {
    */
   private get _hasResettable(): boolean {
     return (
-      this._wantsNavigation || this._wantsViewSwitcher || this._wantsLegend || this._hasExpandAction
+      this._wantsNavigation ||
+      this._wantsViewSwitcher ||
+      this._wantsLegend ||
+      this._hasExpandAction ||
+      (this._todoSetup.kind === 'mixed' && TodoConfig.TODO_SURFACES.size > 0)
     );
   }
 
@@ -12442,8 +13024,27 @@ class CalendarCardPro extends LitElement {
       this._pageRequested !== null ||
       this._viewChoiceShows ||
       this._legendDiffersFromStart ||
+      this._todosDiffer ||
       (this.isExpanded && this.hasCompactModeLimits()) ||
       this._monthSelectionAway
+    );
+  }
+
+  /**
+   * Whether this device shows the card's to-dos otherwise than it starts: the other body, or a
+   * sidebar the viewer opened or closed against the policy at this width (spec §6.3).
+   */
+  private get _todosDiffer(): boolean {
+    const setup = this._todoSetup;
+    if (setup.kind !== 'mixed') return false;
+    const width = this._cardWidthPx ?? 0;
+    return (
+      this._todosShown !== (TodoConfig.TODO_SURFACES.has('view') && setup.startsOnTodos) ||
+      // A sidebar the viewer left otherwise than a first visit opens it, past the hysteresis.
+      (this._docked &&
+        this._storedSidebar !== undefined &&
+        this._sidebarShown !==
+          TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true))
     );
   }
 
@@ -12528,6 +13129,18 @@ class CalendarCardPro extends LitElement {
     Logger.debug('Resetting to the configuration');
     if (this._configFingerprint !== null) {
       this._hiddenMatchesStorage = ViewChoice.forgetChoice(this._configFingerprint);
+      // The to-do choices go with it: the body, the sidebar, the hidden lists (spec §8.8).
+      if (this._todoSetup.kind !== 'none') {
+        TodoChoice.writeTodoChoice(this._configFingerprint, null);
+      }
+    }
+    if (this._todoSetup.kind !== 'none') {
+      this._todosShown =
+        TodoConfig.TODO_SURFACES.has('view') &&
+        (this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos);
+      this._storedSidebar = undefined;
+      this._sidebarDecided = false;
+      this._reconcileDock();
     }
 
     if (this._viewChoice !== null) {

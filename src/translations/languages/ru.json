@@ -19,6 +19,7 @@
   "viewColumns": "Столбцы",
   "viewGrid": "Сетка",
   "viewMonth": "Месяц",
+  "viewTodos": "Задачи",
   "layout": "Макет",
   "layoutCurrent": "Макет: {view}",
   "openFullSize": "Открыть в полном размере",

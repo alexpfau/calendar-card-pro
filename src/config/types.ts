@@ -297,6 +297,15 @@ export interface Config {
    */
   overlay?: OverlayConfig;
 
+  /**
+   * Home Assistant to-do lists shown beside the calendars, in order: an entity id, or an entry
+   * naming one. As written; every reader takes the lists from `TodoSetup`
+   * (`config/todo-config.ts`) or, in full, from `todos/config.ts`, never from here.
+   */
+  todo_lists?: Array<string | TodoListEntry> | null;
+  /** Card-wide to-do options; does nothing on a card without a to-do list. */
+  todos?: TodosConfig | null;
+
   // Cache and refresh settings
   refresh_interval: number;
   refresh_on_navigate: boolean;
@@ -316,6 +325,12 @@ export interface Config {
 
 /** Views the card can render. */
 export type EffectiveView = 'list' | 'column' | 'grid' | 'month';
+
+/**
+ * What the view switcher offers on a card with to-do lists: the layouts, and the To-dos view as a
+ * sibling of them, never a fifth layout, so nothing keyed by `EffectiveView` can see it.
+ */
+export type SwitcherEntry = EffectiveView | 'todos';
 
 /**
  * The `overlay:` block: any option of the card, for the card the `overlay` action opens, which
@@ -1285,6 +1300,53 @@ export interface ToolbarConfig {
    * they fold into its menu from the last, before add does.
    */
   buttons?: ToolbarButtonConfig[];
+  /**
+   * The sidebar button, first in the action row, on a card with a to-do list: drawn only where
+   * the sidebar fits beside a calendar layout or the To-dos view's rail can show.
+   */
+  todos?: boolean;
+}
+
+/** One `todo_lists` entry as written: the object form beside the bare entity id. */
+export interface TodoListEntry {
+  entity?: unknown;
+  name?: unknown;
+  color?: unknown;
+  show_in_calendar?: unknown;
+}
+
+/** One to-do list, normalized (`todos/config.ts` › `normalizeTodoLists`). */
+export interface TodoListConfig {
+  /** A `todo.*` entity id. */
+  entity: string;
+  /** How the card names the list; Home Assistant's friendly name where absent. */
+  name?: string;
+  /** The list's ring and heading color; an automatic palette color where absent. */
+  color?: string;
+  /** Whether the list's dated to-dos appear on calendar days. */
+  show_in_calendar: boolean;
+}
+
+/** How the sidebar starts where it fits. */
+export type TodoSidebarPolicy = 'auto' | 'open' | 'closed';
+
+/** The mode the sidebar starts in. */
+export type TodoSidebarMode = 'lists' | 'today';
+
+/** The `todos:` block. */
+export interface TodosConfig {
+  /** Whether completed to-dos stay on their day, dimmed. */
+  show_completed?: boolean;
+  /** How the sidebar starts where it fits, the same with or without a toolbar. */
+  sidebar?: TodoSidebarPolicy;
+  /** The mode the sidebar starts in. */
+  sidebar_mode?: TodoSidebarMode;
+  /** The fewest rows each list keeps in the sidebar before it scrolls, 1 to 10. */
+  sidebar_min_rows?: number;
+  /** Whether a to-do can be renamed, dated, noted or moved. Narrows only. */
+  allow_edit?: boolean;
+  /** Whether a to-do can be deleted, a list cleared, or a to-do moved. Narrows only. */
+  allow_delete?: boolean;
 }
 
 /** One button the configuration adds to the toolbar. */
@@ -1637,6 +1699,11 @@ export interface EventsByDay {
   events: CalendarEventData[];
   weekNumber?: number | null;
   monthNumber?: number;
+  /**
+   * The day's to-dos, as `todos.js` composes them onto a card with lists (spec §4.1); opaque to
+   * everything but its leaves (`rendering/todo-seam.ts`). Absent on every other day.
+   */
+  todos?: unknown;
 }
 
 /**
@@ -1753,6 +1820,11 @@ export interface Hass {
     country?: string | null;
     /** Home Assistant's time zone, as an IANA name; pushed calendar events are written in it. */
     time_zone?: string;
+    /**
+     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list alone, which
+     * reads lists from 2023.12 and writes to them from 2024.1 (`todos.js`).
+     */
+    version?: string;
     /** Where the home is, which decides which of two towns of one name the popover maps. */
     latitude?: number;
     longitude?: number;
@@ -1769,6 +1841,8 @@ export interface Hass {
     connected?: boolean;
     /** `ready` fires each time the connection comes back, once it has subscribed again. */
     addEventListener?: (type: 'ready' | 'disconnected', listener: () => void) => void;
+    /** Takes a listener `addEventListener` added off again. */
+    removeEventListener?: (type: 'ready' | 'disconnected', listener: () => void) => void;
   };
   /** Sends a one-shot WebSocket command; optional so callers can degrade gracefully. */
   callWS?: <T = unknown>(message: WebSocketMessage) => Promise<T>;
@@ -2010,6 +2084,11 @@ export interface Translations {
   viewColumns: string;
   viewGrid: string;
   viewMonth: string;
+  /**
+   * The To-dos view's name: the switcher's entry beside the layouts and its pictogram's name, the
+   * capsule's word, on a card with to-do lists (spec §19.1).
+   */
+  viewTodos: string;
   /**
    * The view switcher's name, which its group carries for assistive technology, and the name of
    * the menu it opens where a narrow card collapses it into one button: "Layout".

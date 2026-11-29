@@ -44,6 +44,8 @@ const DEFAULTS = {
   legend: 'menu',
   size: 'normal',
   buttons: [],
+  // The sidebar button, on a card with a to-do list; its default lives in TODO_DEFAULTS.
+  todos: true,
 };
 
 describe('the toolbar configuration', () => {

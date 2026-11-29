@@ -22,6 +22,8 @@ import { loadEditorModule } from './load-editor-schema.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LANG_DIR = join(ROOT, 'src/translations/languages');
+const TODO_DIR = join(ROOT, 'src/translations/todos');
+const TODO_STRINGS_TS = join(ROOT, 'src/todos/strings.ts');
 const EDITOR_T9N_DIR = join(ROOT, 'src/rendering/editor/translations');
 const EDITOR_T9N_INDEX_TS = join(ROOT, 'src/rendering/editor/translations/index.ts');
 const LOCALIZE_TS = join(ROOT, 'src/translations/localize.ts');
@@ -658,6 +660,134 @@ function readRegistryKeys(editor) {
 // ---------------------------------------------------------------------------
 // Checks
 // ---------------------------------------------------------------------------
+
+/**
+ * The to-do strings (`src/translations/todos/`, spec §19.5), which only `todos.js` carries: the
+ * same files as the card's languages, regional casing included, each imported and registered by
+ * `src/todos/strings.ts`; each holding exactly the keys of `en.json`, of the same shape, with the
+ * same placeholders; and no to-do key on the eager path in `languages/*.json`, `viewTodos` alone
+ * excepted, which the switcher draws before `todos.js` arrives.
+ *
+ * A plural set is an object keyed by CLDR category: `other` always, as the fallback, and every
+ * other category the language reaches for counts 0 to 999 under `Intl.PluralRules`, and none it
+ * never reaches.
+ *
+ * @param {Map<string, {file: string, data: Record<string, unknown>}>} languages - The card's
+ * @param {{dir?: string, wiring?: string, fail?: Function}} where - Where to read and report, for a
+ *   test
+ * @returns {number} The to-do keys checked
+ */
+export function checkTodoStrings(
+  languages,
+  { dir = TODO_DIR, wiring = read(TODO_STRINGS_TS), fail = error } = {},
+) {
+  const files = readdirSync(dir)
+    .filter((file) => file.endsWith('.json'))
+    .sort();
+  const cardFiles = [...languages.values()].map(({ file }) => file).sort();
+  for (const file of cardFiles.filter((name) => !files.includes(name))) {
+    fail(`translations/todos/${file}`, 'is missing: every card language needs its to-do strings');
+  }
+  for (const file of files.filter((name) => !cardFiles.includes(name))) {
+    fail(`translations/todos/${file}`, 'names no card language in translations/languages/');
+  }
+  for (const file of files) {
+    const imported = new RegExp(
+      `import (\\w+) from '\\.\\./translations/todos/${file.replace('.', '\\.')}';`,
+    ).exec(wiring);
+    const code = basename(file, '.json').toLowerCase();
+    if (!imported) fail('src/todos/strings.ts', `never imports translations/todos/${file}`);
+    else if (!new RegExp(`(?:'${code}'|^\\s*${code}): ${imported[1]},`, 'm').test(wiring)) {
+      fail('src/todos/strings.ts', `imports ${file} but registers it under no '${code}' key`);
+    }
+  }
+  const parse = (file) => {
+    try {
+      return JSON.parse(read(join(dir, file)));
+    } catch (err) {
+      fail(`translations/todos/${file}`, `is not valid JSON: ${err.message}`);
+      return undefined;
+    }
+  };
+  const english = files.includes('en.json') ? parse('en.json') : undefined;
+  if (!english) {
+    fail(
+      'translations/todos/en.json',
+      'is missing — it is the reference every file is checked against',
+    );
+    return 0;
+  }
+  const placeholders = (text) =>
+    [...String(text).matchAll(/\{(\w+)\}/g)]
+      .map((m) => m[1])
+      .sort()
+      .join(',');
+  const reached = (code) => {
+    let rules;
+    try {
+      rules = new Intl.PluralRules(code);
+    } catch {
+      rules = new Intl.PluralRules('en');
+    }
+    return new Set(Array.from({ length: 1000 }, (_, count) => rules.select(count)));
+  };
+  for (const file of files) {
+    const data = file === 'en.json' ? english : parse(file);
+    if (!data) continue;
+    const where = `translations/todos/${file}`;
+    const code = basename(file, '.json');
+    for (const key of Object.keys(english)) {
+      if (!(key in data)) {
+        fail(where, `is missing \`${key}\``);
+        continue;
+      }
+      const [expected, actual] = [english[key], data[key]];
+      if (typeof expected === 'string') {
+        if (typeof actual !== 'string' || actual.trim() === '') {
+          fail(where, `\`${key}\` must be text`);
+        } else if (placeholders(actual) !== placeholders(expected)) {
+          fail(
+            where,
+            `\`${key}\` has placeholders {${placeholders(actual)}}, not {${placeholders(expected)}}`,
+          );
+        }
+        continue;
+      }
+      if (typeof actual !== 'object' || actual === null || Array.isArray(actual)) {
+        fail(where, `\`${key}\` must be a plural set`);
+        continue;
+      }
+      const needed = reached(code);
+      needed.add('other');
+      for (const category of needed) {
+        if (typeof actual[category] !== 'string')
+          fail(where, `\`${key}\` needs its \`${category}\` form`);
+      }
+      for (const category of Object.keys(actual)) {
+        if (!needed.has(category))
+          fail(where, `\`${key}\` has a \`${category}\` form ${code} never reaches`);
+        else if (placeholders(actual[category]) !== placeholders(expected.other)) {
+          fail(where, `\`${key}.${category}\` has placeholders unlike English's`);
+        }
+      }
+    }
+    for (const key of Object.keys(data)) {
+      if (!(key in english)) fail(where, `has \`${key}\`, which en.json does not`);
+    }
+  }
+  for (const { file, data } of languages.values()) {
+    for (const key of Object.keys(english)) {
+      if (key in data) {
+        fail(
+          `languages/${file}`,
+          `holds the to-do key \`${key}\`, which belongs in translations/todos/: every card ` +
+            'loads languages/ on every dashboard, and only a card with lists needs it',
+        );
+      }
+    }
+  }
+  return Object.keys(english).length;
+}
 
 /**
  * Every language file must carry every top-level key in en.json, with matching value shapes.
@@ -2439,6 +2569,7 @@ async function main() {
   const dayjsWiring = readDayjsWiring();
 
   checkLanguageParity(languages);
+  checkTodoStrings(languages);
   checkLocalizeWiring(languages, localize);
   await checkCardLanguageList(languages);
   checkNoEditorSectionsOnEagerPath(languages);

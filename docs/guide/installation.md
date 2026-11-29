@@ -49,6 +49,8 @@ repositories, so there is no custom repository to add.
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `editor-de.js` for German, or all of them.
 
+   If the card shows to-do lists, also download [todos.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/todos.js).
+
 2. **Put the files** into a folder of their own: in the folder that holds `configuration.yaml`,
    create `www/calendar-card-pro/` and copy them there. If you just created `www`, restart Home
    Assistant once; it serves that folder only if it was there at startup.
@@ -74,13 +76,16 @@ subfolder rather than `/config/www/` itself, where another file called `editor.j
 its place and stop the editor from opening.
 
 A language file goes beside them too. Without it, the visual editor opens in English.
+
+So does `todos.js`, which only a card with to-do lists loads. Without it, those lists say they
+couldn't load, and the rest of the card works.
 :::
 
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-763 KB, the editor at 560 KB and a language file at up to 65 KB, once per version before the
-browser caches them.
+782 KB, the editor at 561 KB, a language file at up to 65 KB and the to-do file at 17 KB, once
+per version before the browser caches them.
 
 For a smaller transfer, create the `.gz` files beside the originals:
 
@@ -88,7 +93,8 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to 220 KB, the editor to 162 KB and a language file to at most 15 KB. Delete or regenerate the `.gz`
+That brings the card to 226 KB, the editor to 163 KB, a language file to at most 15 KB and the
+to-do file to 4 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
 

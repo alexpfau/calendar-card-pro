@@ -11,6 +11,7 @@
   "viewColumns": "Stolpci",
   "viewGrid": "Mreža",
   "viewMonth": "Mesec",
+  "viewTodos": "Opravila",
   "layout": "Postavitev",
   "layoutCurrent": "Postavitev: {view}",
   "openFullSize": "Odpri v polni velikosti",

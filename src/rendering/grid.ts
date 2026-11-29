@@ -25,6 +25,7 @@ import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
 import * as TextScale from './text-scale';
+import { aroundDay } from './todo-seam';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -1957,22 +1958,24 @@ export function renderGridGroupedEvents(
       ${showAxisLabels ? renderAxis(band, config, hass) : nothing} ${renderRules(gridDays.length)}
       ${Grid.bandEndHasRule(band, slotMinutes) ? renderGridEndRule(hourLineColor) : nothing}
       ${gridDays.map((day, index) =>
-        renderDayBody(
-          day,
-          band,
-          config,
-          language,
-          index,
-          maxLanes,
-          cascadeThresholdMin,
-          overflowStripPct,
-          showNowLine,
-          now,
-          weatherForecasts,
-          hass,
-          eventsTappable,
-          dayLabelIds[index],
-          lanes,
+        aroundDay('grid', day.todos, () =>
+          renderDayBody(
+            day,
+            band,
+            config,
+            language,
+            index,
+            maxLanes,
+            cascadeThresholdMin,
+            overflowStripPct,
+            showNowLine,
+            now,
+            weatherForecasts,
+            hass,
+            eventsTappable,
+            dayLabelIds[index],
+            lanes,
+          ),
         ),
       )}
       ${separators(bodyRows)}

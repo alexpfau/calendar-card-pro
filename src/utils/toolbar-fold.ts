@@ -37,6 +37,8 @@ import { VIEWS } from '../config/views';
 
 /** One control of the action row's start group. */
 export type StartControl =
+  /** The to-do sidebar's button, `◧`, first wherever it is drawn. */
+  | { readonly kind: 'todos' }
   | { readonly kind: 'filter' }
   | { readonly kind: 'add' }
   /** A button of the configuration's own, by its place in the list as resolved. */
@@ -55,10 +57,18 @@ export interface ActionRow {
   start: ReadonlyArray<StartControl>;
   /** The end group's controls in the order drawn. */
   end: ReadonlyArray<EndControl>;
-  /** How many views the switcher draws, or none without a switcher. */
+  /** How many views the switcher draws, or none without a switcher; To-dos counts as one. */
   views: number;
   /** How far the row's content stands in from the card's edges, both together. */
   insetPx: number;
+  /** Whether the switcher offers To-dos beside the layouts. */
+  todos?: boolean;
+  /**
+   * The room kept for `◧` where it is not drawn but will be, `◧` and its gap, so a switch between
+   * the calendar and the To-dos view moves nothing. Not a control: never pinned, folded or
+   * focused.
+   */
+  spacerPx?: number;
 }
 
 /** The start group's controls the row draws, and those its menu holds, each in order. */
@@ -116,15 +126,19 @@ export function switcherWidth(views: number): number {
  * @param views - The views the switcher offers
  * @returns The width in CSS pixels
  */
-export function switcherLabelWidth(views: ReadonlyArray<Types.EffectiveView>): number {
+export function switcherLabelWidth(
+  views: ReadonlyArray<Types.EffectiveView>,
+  todos = false,
+): number {
   const {
     TOOLBAR_SWITCHER_LABEL_MIN_WIDTH: every,
     TOOLBAR_SWITCHER_WORD_WIDTH: words,
     TOOLBAR_SWITCHER_SEGMENT_PADDING: padding,
+    TOOLBAR_SWITCHER_TODOS_WORD_WIDTH: todosWord,
   } = Constants.UI;
   return VIEWS.filter((view) => !views.includes(view)).reduce(
     (width, view) => width - 2 * padding - words[view],
-    every,
+    every + (todos ? 2 * padding + todosWord : 0),
   );
 }
 
@@ -140,7 +154,25 @@ export function switcherLabelWidth(views: ReadonlyArray<Types.EffectiveView>): n
 export function cardWidthFor(row: ActionRow, startIcons: number): number {
   const gap = Constants.UI.TOOLBAR_COMMAND_GAP;
   const switcher = row.views > 0 ? switcherWidth(row.views) + gap : 0;
-  return row.insetPx + groupWidth(startIcons) + gap + switcher + groupWidth(row.end.length);
+  return (
+    row.insetPx +
+    (row.spacerPx ?? 0) +
+    groupWidth(startIcons) +
+    gap +
+    switcher +
+    groupWidth(row.end.length)
+  );
+}
+
+/**
+ * How many of the start group's first controls never fold: two while a drawn `◧` leads, so the
+ * filter after it, which the menu has no row for, is never folded away; one otherwise.
+ *
+ * @param row - What the row holds
+ * @returns The pinned controls
+ */
+export function pinnedCount(row: ActionRow): number {
+  return Math.min(row.start.length, row.start[0]?.kind === 'todos' ? 2 : 1);
 }
 
 /**
@@ -158,8 +190,8 @@ export function cardWidthFor(row: ActionRow, startIcons: number): number {
  */
 export function planStartGroup(row: ActionRow, cardPx: number, atLeast = 0): StartPlan {
   const { start } = row;
-  // The first control never folds, and a menu never holds one control alone.
-  const foldable = start.length - 1;
+  // The pinned controls never fold, and a menu never holds one control alone.
+  const foldable = start.length - pinnedCount(row);
   if (foldable < 2) return { visible: start, overflow: [] };
 
   const fits = (icons: number) => cardWidthFor(row, icons) <= cardPx;
@@ -180,15 +212,16 @@ export function planStartGroup(row: ActionRow, cardPx: number, atLeast = 0): Sta
 }
 
 /**
- * How many icons the start group draws at its narrowest, the menu button counted: its first
- * control and the menu button, or every control where fewer than three would leave a menu
- * holding one.
+ * How many icons the start group draws at its narrowest, the menu button counted: its pinned
+ * controls and the menu button, or every control where folding would leave a menu holding one.
  *
  * @param row - What the row holds
  * @returns The icons
  */
 export function narrowestStartIcons(row: ActionRow): number {
-  return row.start.length >= 3 ? 2 : row.start.length;
+  const pinned = pinnedCount(row);
+  const foldable = row.start.length - pinned;
+  return pinned + (foldable >= 2 ? 1 : foldable);
 }
 
 /**
@@ -224,4 +257,23 @@ export function planRow(
   // Collapsing, the start group stays at its narrowest even where the pill would leave it room.
   const atLeast = collapsed ? row.start.length : request.atLeast;
   return { ...planStartGroup(row, cardPx, atLeast), collapsed };
+}
+
+/**
+ * The next legal plan after the one drawn, for a row that still does not fit on one line: one
+ * more of the start group's controls into the menu (two where the menu first appears), and once
+ * none is left to fold, the switcher collapsed. The planner and the measured guard
+ * (`_syncStartFoldFit`) share it, so the guard never asks for a fold the planner cannot make.
+ *
+ * @param row - What the row holds
+ * @param plan - The plan drawn
+ * @returns The folds to ask for, or null where none is left and the row wraps
+ */
+export function nextPlan(row: ActionRow, plan: RowPlan): FoldRequest | null {
+  const folded = plan.overflow.length;
+  const foldable = row.start.length - pinnedCount(row);
+  if (foldable >= 2 && folded < foldable) {
+    return { atLeast: folded === 0 ? 2 : folded + 1, collapse: false };
+  }
+  return row.views > 0 && !plan.collapsed ? { atLeast: folded, collapse: true } : null;
 }

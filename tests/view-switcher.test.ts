@@ -1294,6 +1294,7 @@ describe('the resolved toolbar the card reads', () => {
       legend: false,
       size: 'normal',
       buttons: [],
+      todos: true,
     });
     // What it switches off: a shown toolbar draws every control but reset and Open Full Size by
     // default, search included (backlog item 182).
@@ -1310,6 +1311,7 @@ describe('the resolved toolbar the card reads', () => {
       legend: 'menu',
       size: 'normal',
       buttons: [],
+      todos: true,
     });
   });
 });

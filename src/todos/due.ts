@@ -1,0 +1,151 @@
+/**
+ * A to-do's due, read from the one field Home Assistant sends in three shapes (spec §3.2), and
+ * what it means at a given moment: overdue, due today, due soon.
+ *
+ * The test of shape is the presence of `T`, as Home Assistant's own card uses: midnight is a
+ * time, not a date. A date-only value is a civil date with no zone, placed on that local day and
+ * never parsed with `new Date('YYYY-MM-DD')`, which reads UTC midnight and lands a day early west
+ * of Greenwich. A datetime with an offset is an instant; one without is local wall time.
+ *
+ * Days are counted as civil dates, differenced in UTC from local fields, so a day with a clock
+ * change counts once, and a day with no 00:00, as the Azores' spring day has, still starts where
+ * the card's other days do (`utils/dates.ts`, which this file cannot import).
+ */
+
+/** A to-do's due: none, a civil date, or an instant in epoch milliseconds. */
+export type Due =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'date'; readonly y: number; readonly m: number; readonly d: number }
+  | { readonly kind: 'datetime'; readonly at: number };
+
+/** No due. */
+export const NO_DUE: Due = Object.freeze({ kind: 'none' });
+
+/** What a due means at a moment, for an open or a completed item. */
+export interface DueState {
+  /** The local day it falls on, as `YYYY-MM-DD`; absent when undated. */
+  readonly dayKey?: string;
+  /** Open, and past its day (a date) or its instant (a datetime). */
+  readonly overdue: boolean;
+  /** Open, on today's date, and not overdue. */
+  readonly dueToday: boolean;
+  /** Open, on one of the seven days after today. */
+  readonly dueSoon: boolean;
+}
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DATETIME =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?(Z|[+-]\d{2}(?::?\d{2})?)?$/i;
+
+/**
+ * Whether three numbers are a real calendar date.
+ *
+ * @param y - Year
+ * @param m - Month, 1 to 12
+ * @param d - Day of the month
+ * @returns Whether that date exists
+ */
+function realDate(y: number, m: number, d: number): boolean {
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/**
+ * Reads a due as Home Assistant sends it: `null`, `YYYY-MM-DD`, or an ISO datetime.
+ *
+ * @param value - The item's `due`
+ * @returns The due; none for anything absent or unreadable, which then draws as undated
+ */
+export function parseDue(value: unknown): Due {
+  if (typeof value !== 'string') return NO_DUE;
+  const text = value.trim();
+  const date = DATE.exec(text);
+  if (date) {
+    const [y, m, d] = [Number(date[1]), Number(date[2]), Number(date[3])];
+    return realDate(y, m, d) ? { kind: 'date', y, m, d } : NO_DUE;
+  }
+  const time = DATETIME.exec(text);
+  if (!time) return NO_DUE;
+  const [y, m, d, hh, mm, ss] = [1, 2, 3, 4, 5, 6].map((index) => Number(time[index] ?? 0));
+  if (!realDate(y, m, d) || hh > 23 || mm > 59 || ss > 59) return NO_DUE;
+  const ms = Number((time[7] ?? '').slice(0, 3).padEnd(3, '0'));
+  const zone = time[8];
+  if (!zone) return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm, ss, ms).getTime() };
+  let offset = 0;
+  if (zone.toUpperCase() !== 'Z') {
+    const digits = zone.slice(1).replace(':', '');
+    offset = (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2) || 0)) * 60_000;
+    if (zone[0] === '-') offset = -offset;
+  }
+  return { kind: 'datetime', at: Date.UTC(y, m - 1, d, hh, mm, ss, ms) - offset };
+}
+
+/**
+ * A civil date's day number, for counting days across clock changes.
+ *
+ * @param y - Year
+ * @param m - Month, 1 to 12
+ * @param d - Day of the month
+ * @returns Days since the epoch, as a calendar would count them
+ */
+function civilDay(y: number, m: number, d: number): number {
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+/**
+ * A due's local calendar date, or null when undated.
+ *
+ * @param due - The due
+ * @returns Its year, month (1 to 12) and day
+ */
+function dueDate(due: Due): readonly [number, number, number] | null {
+  if (due.kind === 'date') return [due.y, due.m, due.d];
+  if (due.kind !== 'datetime') return null;
+  const at = new Date(due.at);
+  return [at.getFullYear(), at.getMonth() + 1, at.getDate()];
+}
+
+/**
+ * What a due means at a moment (spec §3.2): a date-only due is overdue from the local midnight
+ * after its day, or that day's first moment where it has no midnight; a timed one from its
+ * instant, earlier today included. Due today is today's date and not overdue; due soon is one of
+ * the next seven days. A completed item is none of the three.
+ *
+ * @param due - The due
+ * @param open - Whether the item is open; a "no status" item counts as open
+ * @param now - The moment, in epoch milliseconds
+ * @returns Its day and flags
+ */
+export function dueState(due: Due, open: boolean, now: number): DueState {
+  const date = dueDate(due);
+  if (!date) return { overdue: false, dueToday: false, dueSoon: false };
+  const [y, m, d] = date;
+  const dayKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  if (!open) return { dayKey, overdue: false, dueToday: false, dueSoon: false };
+  const overdue =
+    due.kind === 'datetime' ? now >= due.at : now >= new Date(y, m - 1, d + 1).getTime();
+  const today = new Date(now);
+  const days =
+    civilDay(y, m, d) - civilDay(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  return { dayKey, overdue, dueToday: days === 0 && !overdue, dueSoon: days >= 1 && days <= 7 };
+}
+
+/** The longest delay `setTimeout` keeps; a longer one fires at once. */
+export const LONGEST_TIMER = 2 ** 31 - 1;
+
+/**
+ * When the flags of {@link dueState} next change for some item: the next local midnight, or the
+ * earliest future instant an open timed item falls due, whichever is sooner.
+ *
+ * @param dues - The dues of the open items
+ * @param now - The moment, in epoch milliseconds
+ * @returns Milliseconds until then, at most {@link LONGEST_TIMER}
+ */
+export function nextBoundary(dues: Iterable<Due>, now: number): number {
+  const today = new Date(now);
+  let next = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+  for (const due of dues) {
+    if (due.kind === 'datetime' && due.at > now && due.at < next) next = due.at;
+  }
+  return Math.min(next - now, LONGEST_TIMER);
+}

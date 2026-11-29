@@ -170,14 +170,22 @@ export function startsOnRowLink(
   for (const node of path) {
     if (node === boundary) return false;
     if (
-      (node as Element).localName === 'a' &&
-      (node as Element).classList?.contains(ROW_LINK_CLASS)
+      ((node as Element).localName === 'a' &&
+        (node as Element).classList?.contains(ROW_LINK_CLASS)) ||
+      (node as Element).classList?.contains(TODO_TARGET_CLASS)
     ) {
       return true;
     }
   }
   return false;
 }
+
+/**
+ * The class every to-do target carries (a check cell, a details button, a dense line, a marker,
+ * "+N more"), so a press on one is its own as a row link's is: it never falls through to a
+ * day-add, Grid's drag or the card's action (spec §4.1).
+ */
+export const TODO_TARGET_CLASS = 'todo-target';
 
 //-----------------------------------------------------------------------------
 // DAYS

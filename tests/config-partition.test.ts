@@ -67,12 +67,14 @@ function declaredConfigKeys(): string[] {
 
 /**
  * Options holding a nested block rather than a value of their own. `overlay` holds a whole
- * configuration, the card's own options for the card opened full size.
+ * configuration, the card's own options for the card opened full size, and `todos` the card-wide
+ * to-do options.
  */
 const CONTAINER_KEYS = [
   'weather',
   'toolbar',
   'overlay',
+  'todos',
   'list',
   'column',
   'time_grid',
@@ -108,6 +110,12 @@ const CARD_LEVEL_REASONS = {
 
   /** Editor-maintained marker for the persisted configuration shape. */
   metadata: ['config_version'],
+
+  /**
+   * The to-do lists a card shows, beside its calendars: the card's, whichever layout draws it,
+   * as `entities` is. To-dos have no per-view options at launch.
+   */
+  todos: ['todo_lists'],
 
   /**
    * What touching the card does. Stored whole rather than option by option; reconciled

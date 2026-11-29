@@ -1,0 +1,702 @@
+# editor: overview
+dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
+## dom 1
+<head>
+<body>
+  <calendar-card-pro-zero-impact-editor>
+    #shadow-root
+      #adopted 52811 e7a195804e2ab955
+      #comment ""
+      #text "\n      "
+      <div class="card-config">
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment ""
+        <div class="overview">
+          #text "\n      "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n      "
+          <div class="filter-bar search-row">
+            #text "\n        "
+            <div class="search-field">
+              #text "\n          "
+              <ha-form class="filter-form" data-hass="steady">
+                @schema [{"name":"search","selector":{"text":{"type":"search"}}}]
+                @data {"search":""}
+              #text "\n          "
+              #comment "?lit$#$"
+              #text "\n        "
+            #text "\n        "
+            #comment "?lit$#$"
+            <div class="history-controls">
+              #text "\n    "
+              #comment "?lit$#$"
+              <button type="button" class="icon-button history-button" data-focus="undo" aria-label="Undo" title="Undo" disabled="">
+                #text "\n      "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z">
+                  #text "\n  "
+                #text "\n    "
+              #comment "?lit$#$"
+              <button type="button" class="icon-button history-button" data-focus="redo" aria-label="Redo" title="Redo" disabled="">
+                #text "\n      "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z">
+                  #text "\n  "
+                #text "\n    "
+              #text "\n  "
+            #text " "
+            #comment "?lit$#$"
+            <div class="menu-wrap">
+              #text "\n    "
+              <button type="button" class="icon-button menu-button" data-focus="prefs-menu" aria-haspopup="menu" aria-label="Editor Preferences" title="Editor Preferences" aria-expanded="false" aria-controls="prefs-menu">
+                #text "\n      "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M16,12A2,2 0 0,1 18,10A2,2 0 0,1 20,12A2,2 0 0,1 18,14A2,2 0 0,1 16,12M10,12A2,2 0 0,1 12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12M4,12A2,2 0 0,1 6,10A2,2 0 0,1 8,12A2,2 0 0,1 6,14A2,2 0 0,1 4,12Z">
+                  #text "\n  "
+                #text "\n    "
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n  "
+            #text "\n      "
+          #text "\n    "
+          #comment "?"
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <section class="page-group cal-block" data-heading="calendars">
+            #text "\n      "
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Calendars"
+            #text "\n      "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="cal-list">
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment ""
+              #comment "?lit$#$"
+              #text "\n          "
+              <div class="cal-group" data-calendar="calendar.anna" data-reorder="calendar.anna">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "\n            "
+                #comment "?lit$#$"
+                #comment ""
+                <div class="cal-row" data-entry-row="0">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-focus="handle:calendar.anna" data-move-calendar="calendar.anna" aria-label="Move Anna" title="Drag to move Anna, or press Space" aria-pressed="false">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M21 11H3V9H21V11M21 13H3V15H21V13Z">
+                      #text "\n  "
+                    #text "\n  "
+                  #text "\n      "
+                  <button type="button" class="cal-body" data-focus="row:0" data-move-calendar="calendar.anna" aria-label="Edit Anna, All events">
+                    #text "\n        "
+                    <span class="cal-dot" aria-hidden="true" style="--cal-dot:var(--primary-color, #03a9f4);">
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    <span class="cal-text">
+                      #text "\n          "
+                      <span class="cal-title">
+                        #comment "?lit$#$"
+                        #text "Anna"
+                        #comment "?lit$#$"
+                      #text "\n          "
+                      #comment "?lit$#$"
+                      <span class="cal-summary">
+                        #comment "?lit$#$"
+                        #comment "?lit$#$"
+                        #text "All events"
+                      #text "\n        "
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                    #text "\n      "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="icon-button row-more" data-focus="more:entry:0" data-move-calendar="calendar.anna" aria-label="Actions for Anna" title="Actions for Anna" aria-expanded="false">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z">
+                      #text "\n  "
+                    #text "\n  "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment "?"
+                #comment ""
+                #text "\n          "
+              #comment ""
+              #comment ""
+              #comment "?lit$#$"
+              #text "\n          "
+              <div class="cal-group" data-calendar="calendar.ben" data-reorder="calendar.ben">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "\n            "
+                #comment "?lit$#$"
+                #comment ""
+                <div class="cal-row" data-entry-row="1">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-focus="handle:calendar.ben" data-move-calendar="calendar.ben" aria-label="Move Ben" title="Drag to move Ben, or press Space" aria-pressed="false">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M21 11H3V9H21V11M21 13H3V15H21V13Z">
+                      #text "\n  "
+                    #text "\n  "
+                  #text "\n      "
+                  <button type="button" class="cal-body" data-focus="row:1" data-move-calendar="calendar.ben" aria-label="Edit Ben, All events">
+                    #text "\n        "
+                    <span class="cal-dot" aria-hidden="true" style="--cal-dot:#64b5f6;">
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    <span class="cal-text">
+                      #text "\n          "
+                      <span class="cal-title">
+                        #comment "?lit$#$"
+                        #text "Ben"
+                        #comment "?lit$#$"
+                      #text "\n          "
+                      #comment "?lit$#$"
+                      <span class="cal-summary">
+                        #comment "?lit$#$"
+                        #comment "?lit$#$"
+                        #text "All events"
+                      #text "\n        "
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                    #text "\n      "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="icon-button row-more" data-focus="more:entry:1" data-move-calendar="calendar.ben" aria-label="Actions for Ben" title="Actions for Ben" aria-expanded="false">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z">
+                      #text "\n  "
+                    #text "\n  "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment "?"
+                #comment ""
+                #text "\n          "
+              #comment ""
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n  "
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            <button type="button" class="text-button with-icon add-action" data-focus="add-calendar">
+              #text "\n    "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
+                #text "\n  "
+              #comment "?lit$#$"
+              #text "Add Calendar"
+              #text "\n  "
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <section class="row-group">
+            #text "\n    "
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Whole Card"
+            #text "\n    "
+            #comment "?lit$#$"
+            <p class="hint frame-hint">
+              #comment "?lit$#$"
+              #text "The same in every layout."
+            #text "\n    "
+            <div class="rows">
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="nav-row" data-focus="nav:card_header" aria-labelledby="nav-nav-card_header-title" aria-describedby="nav-nav-card_header-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-nav-card_header-title">
+                    #comment "?lit$#$"
+                    #text "Card & Header"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-nav-card_header-summary">
+                    #comment "?lit$#$"
+                    #text "Title, colors and toolbar controls"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment ""
+              #comment ""
+              <button type="button" class="nav-row" data-focus="nav:events_weather_language" aria-labelledby="nav-nav-events_weather_language-title" aria-describedby="nav-nav-events_weather_language-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M7,10H12V15H7M19,19H5V8H19M19,3H18V1H16V3H8V1H6V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-nav-events_weather_language-title">
+                    #comment "?lit$#$"
+                    #text "Events, Weather & Language"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-nav-events_weather_language-summary">
+                    #comment "?lit$#$"
+                    #text "Start date, week start and time format"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment ""
+              #comment ""
+              <button type="button" class="nav-row" data-focus="nav:taps_refresh" aria-labelledby="nav-nav-taps_refresh-title" aria-describedby="nav-nav-taps_refresh-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M13 5C15.21 5 17 6.79 17 9C17 10.5 16.2 11.77 15 12.46V11.24C15.61 10.69 16 9.89 16 9C16 7.34 14.66 6 13 6S10 7.34 10 9C10 9.89 10.39 10.69 11 11.24V12.46C9.8 11.77 9 10.5 9 9C9 6.79 10.79 5 13 5M20 20.5C19.97 21.32 19.32 21.97 18.5 22H13C12.62 22 12.26 21.85 12 21.57L8 17.37L8.74 16.6C8.93 16.39 9.2 16.28 9.5 16.28H9.7L12 18V9C12 8.45 12.45 8 13 8S14 8.45 14 9V13.47L15.21 13.6L19.15 15.79C19.68 16.03 20 16.56 20 17.14V20.5M20 2H4C2.9 2 2 2.9 2 4V12C2 13.11 2.9 14 4 14H8V12L4 12L4 4H20L20 12H18V14H20V13.96L20.04 14C21.13 14 22 13.09 22 12V4C22 2.9 21.11 2 20 2Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-nav-taps_refresh-title">
+                    #comment "?lit$#$"
+                    #text "Taps & Refresh"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-nav-taps_refresh-summary">
+                    #comment "?lit$#$"
+                    #text "Tap and hold actions, editing and refresh"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment ""
+            #text "\n  "
+          #text "\n    "
+          #comment "?lit$#$"
+          <section class="page-group layout-block" data-heading="starting_layout">
+            #text "\n      "
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Layouts"
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="layouts-help">
+              #comment "?lit$#$"
+              <p class="hint">
+                #text "\n        "
+                #comment "?lit$#$"
+                #text "The circle picks the layout the card opens in."
+                #text " "
+                #comment "?lit$#$"
+                #text "With the "
+                <button type="button" class="text-button" data-focus="layouts:switcher">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "layout switcher"
+                #comment "?lit$#$"
+                #text " on, people can switch layouts on the card."
+                #text "\n      "
+              #text "\n      "
+              <p class="hint">
+                #comment "?lit$#$"
+                #text "Select a layout to change its own settings."
+            #text "\n    "
+            <fieldset class="displays layouts">
+              #text "\n      "
+              <legend class="visually-hidden">
+                #comment "?lit$#$"
+                #text "Starting Layout"
+              #text "\n      "
+              <div class="display-choices">
+                #text "\n        "
+                #comment "?lit$#$"
+                #comment ""
+                <div class="display-choice layout-choice">
+                  #text "\n              "
+                  <label class="layout-pick">
+                    #text "\n                "
+                    <input type="radio" name="view" value="list" data-focus="view:list" aria-label="List">
+                      @checked true
+                      @value "list"
+                      @indeterminate false
+                    #text "\n              "
+                  #text "\n              "
+                  <button type="button" class="layout-open" data-focus="layout:list" aria-label="List Settings" aria-describedby="layout-list-description">
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <img class="display-image" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+                    #text "\n                "
+                    <span class="display-text">
+                      #text "\n                  "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "List"
+                      #text "\n                  "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="layout-list-description">
+                        #comment "?lit$#$"
+                        #text "Days stacked, one per row"
+                      #text "\n                "
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                    #text "\n              "
+                  #text "\n            "
+                #comment ""
+                #comment ""
+                <div class="display-choice layout-choice">
+                  #text "\n              "
+                  <label class="layout-pick">
+                    #text "\n                "
+                    <input type="radio" name="view" value="column" data-focus="view:column" aria-label="Columns">
+                      @checked false
+                      @value "column"
+                      @indeterminate false
+                    #text "\n              "
+                  #text "\n              "
+                  <button type="button" class="layout-open" data-focus="layout:column" aria-label="Columns Settings" aria-describedby="layout-column-description">
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <img class="display-image" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%225%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2217.5%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%225%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%225%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2210.5%22%20width%3D%2213%22%20height%3D%2218.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2217.5%22%20y%3D%2210.5%22%20width%3D%2213%22%20height%3D%2218.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2210.5%22%20width%3D%2213%22%20height%3D%2218.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+                    #text "\n                "
+                    <span class="display-text">
+                      #text "\n                  "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Columns"
+                      #text "\n                  "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="layout-column-description">
+                        #comment "?lit$#$"
+                        #text "Days side by side"
+                      #text "\n                "
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                    #text "\n              "
+                  #text "\n            "
+                #comment ""
+                #comment ""
+                <div class="display-choice layout-choice">
+                  #text "\n              "
+                  <label class="layout-pick">
+                    #text "\n                "
+                    <input type="radio" name="view" value="grid" data-focus="view:grid" aria-label="Grid">
+                      @checked false
+                      @value "grid"
+                      @indeterminate false
+                    #text "\n              "
+                  #text "\n              "
+                  <button type="button" class="layout-open" data-focus="layout:grid" aria-label="Grid Settings" aria-describedby="layout-grid-description">
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <img class="display-image" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2224%22%20height%3D%223%22%20rx%3D%221.5%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2223%22%20width%3D%2211%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2219%22%20width%3D%2211%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+                    #text "\n                "
+                    <span class="display-text">
+                      #text "\n                  "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Grid"
+                      #text "\n                  "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="layout-grid-description">
+                        #comment "?lit$#$"
+                        #text "Days side by side on an hour axis"
+                      #text "\n                "
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                    #text "\n              "
+                  #text "\n            "
+                #comment ""
+                #comment ""
+                <div class="display-choice layout-choice">
+                  #text "\n              "
+                  <label class="layout-pick">
+                    #text "\n                "
+                    <input type="radio" name="view" value="month" data-focus="view:month" aria-label="Month">
+                      @checked false
+                      @value "month"
+                      @indeterminate false
+                    #text "\n              "
+                  #text "\n              "
+                  <button type="button" class="layout-open" data-focus="layout:month" aria-label="Month Settings" aria-describedby="layout-month-description">
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <img class="display-image" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2215%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+                    #text "\n                "
+                    <span class="display-text">
+                      #text "\n                  "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Month"
+                      #text "\n                  "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="layout-month-description">
+                        #comment "?lit$#$"
+                        #text "A whole month, a row per week"
+                      #text "\n                "
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                    #text "\n              "
+                  #text "\n            "
+                #comment ""
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              <p class="hint">
+                #comment "?lit$#$"
+                #text "When space is tight, Columns and Grid give up columns or fall back to List, with List’s own settings, and Month draws the Narrow Month."
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <div class="rows layout-defaults">
+              #comment "?lit$#$"
+              <button type="button" class="nav-row" data-focus="layout:shared" aria-labelledby="nav-layout-shared-title" aria-describedby="nav-layout-shared-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M8 13C6.14 13 4.59 14.28 4.14 16H2V18H4.14C4.59 19.72 6.14 21 8 21S11.41 19.72 11.86 18H22V16H11.86C11.41 14.28 9.86 13 8 13M8 19C6.9 19 6 18.1 6 17C6 15.9 6.9 15 8 15S10 15.9 10 17C10 18.1 9.1 19 8 19M19.86 6C19.41 4.28 17.86 3 16 3S12.59 4.28 12.14 6H2V8H12.14C12.59 9.72 14.14 11 16 11S19.41 9.72 19.86 8H22V6H19.86M16 9C14.9 9 14 8.1 14 7C14 5.9 14.9 5 16 5S18 5.9 18 7C18 8.1 17.1 9 16 9Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-layout-shared-title">
+                    #comment "?lit$#$"
+                    #text "Layout Defaults"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-layout-shared-summary">
+                    #comment "?lit$#$"
+                    #text "What a layout uses where it has no value of its own"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+            #comment "?"
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+          #text " "
+          #comment "?lit$#$"
+          <section class="row-group">
+            #text "\n    "
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Full Size"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="rows">
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="nav-row" data-focus="nav:full_size" aria-labelledby="nav-nav-full_size-title" aria-describedby="nav-nav-full_size-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-nav-full_size-title">
+                    #comment "?lit$#$"
+                    #text "Full-Size Settings"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-nav-full_size-summary">
+                    #comment "?lit$#$"
+                    #text "Layout, days and toolbar for the full-size view"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment ""
+            #text "\n  "
+          #text "\n    "
+          #comment "?lit$#$"
+          <section class="row-group">
+            #text "\n    "
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "More"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="rows">
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="nav-row" data-focus="more:audit" aria-labelledby="nav-more-audit-title" aria-describedby="nav-more-audit-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M3,5H9V11H3V5M5,7V9H7V7H5M11,7H21V9H11V7M11,15H21V17H11V15M5,20L1.5,16.5L2.91,15.09L5,17.17L9.59,12.59L11,14L5,20Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-more-audit-title">
+                    #comment "?lit$#$"
+                    #text "Stored Settings"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-more-audit-summary">
+                    #comment "?lit$#$"
+                    #text "What is set, grouped by where it lives"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment ""
+              #comment ""
+              <button type="button" class="nav-row" data-focus="more:example" aria-labelledby="nav-more-example-title" aria-describedby="nav-more-example-summary" data-quick-setup-open="">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M19,1L17.74,3.75L15,5L17.74,6.26L19,9L20.25,6.26L23,5L20.25,3.75M9,4L6.5,9.5L1,12L6.5,14.5L9,20L11.5,14.5L17,12L11.5,9.5M19,15L17.74,17.74L15,19L17.74,20.25L19,23L20.25,20.25L23,19L20.25,17.74">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-more-example-title">
+                    #comment "?lit$#$"
+                    #text "Start From an Example"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-more-example-summary">
+                    #comment "?lit$#$"
+                    #text "Quick Setup: an example card and a few questions"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment ""
+            #text "\n  "
+          #comment "?"
+          #text "\n    "
+        #comment ""
+        #text "\n        "
+        <div class="live-region" role="status" aria-live="polite">
+          #comment "?lit$#$"
+        #text "\n      "
+      #text "\n    "
+    #comment ""
+    <div inert="" aria-hidden="true">
+      #text "\n            "
+      <ha-form data-hass="live">
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"visibility","selector":{"object":{}}},{"name":"location_icon","selector":{"icon":{}}}]
+        @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
+      #text "\n            "
+      #comment "?lit$#$"
+      #text "\n          "

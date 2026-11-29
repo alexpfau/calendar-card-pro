@@ -23,6 +23,19 @@ export type PictogramRect = readonly [
 /** Every pictogram is drawn in this frame. */
 export const VIEW_PICTOGRAM_VIEWBOX = '0 0 48 32';
 
+/**
+ * The To-dos view's pictogram, a round check beside each of three lines; apart from
+ * {@link VIEW_PICTOGRAMS}, which holds the layouts alone.
+ */
+export const TODOS_PICTOGRAM: ReadonlyArray<PictogramRect> = [
+  ['3', '3.5', '6', '6', '3'],
+  ['13', '4.5', '31', '4', '2', '.4'],
+  ['3', '13', '6', '6', '3'],
+  ['13', '14', '31', '4', '2', '.4'],
+  ['3', '22.5', '6', '6', '3'],
+  ['13', '23.5', '31', '4', '2', '.4'],
+];
+
 export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray<PictogramRect>>> =
   {
     // A date, then the day's events beside it, three days stacked.
