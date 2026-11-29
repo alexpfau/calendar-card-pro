@@ -215,12 +215,9 @@ export class Checkoffs {
       confirms: (items) => {
         const item = items.find((each) => each.uid === press.uid);
         if (item) return shows(item);
-        // Gone after a completion its write acknowledged, on a provider that drops completed items.
-        return (
-          target === 'completed' &&
-          live.state === 'acknowledged' &&
-          this.host.dropsCompleted(press.listId)
-        );
+        // Gone after a completion was sent, on a provider that drops completed items. Seen while
+        // sending, it is kept and confirms only once the write is acknowledged (`TodoOps.send`).
+        return target === 'completed' && this.host.dropsCompleted(press.listId);
       },
       gate: () => {
         const item = this.host.items(press.listId)?.find((each) => each.uid === press.uid);

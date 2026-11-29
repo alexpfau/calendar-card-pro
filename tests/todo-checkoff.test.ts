@@ -196,6 +196,34 @@ describe('after the window', () => {
     expect(checkoffs.of(CHORES, 'b')?.state).toBe('unconfirmed');
   });
 
+  it('confirms a completion a dropping provider took off the list while sending, once acknowledged', async () => {
+    const { fake, press, checkoffs } = await setup();
+    (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
+    const settled = vi.fn();
+    press({ settled });
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    fake.push(CHORES, [ITEMS[1]]);
+    await settle();
+    expect(checkoffs.of(CHORES, 'a')?.state).toBe('sending');
+    fake.calls[0].resolve();
+    await settle();
+    expect(checkoffs.of(CHORES, 'a')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it('is still refused when Home Assistant refuses a completion the list already dropped', async () => {
+    const { fake, press, checkoffs } = await setup();
+    (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
+    press();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    fake.push(CHORES, [ITEMS[1]]);
+    await settle();
+    fake.calls[0].reject({ code: 'service_validation_error', message: 'No such item' });
+    await settle();
+    expect(checkoffs.of(CHORES, 'a')).toMatchObject({ state: 'failed', reason: 'No such item' });
+  });
+
   it('ignores presses while sending', async () => {
     const { press } = await setup();
     press();

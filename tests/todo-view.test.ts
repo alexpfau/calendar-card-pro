@@ -16,6 +16,7 @@ import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { SEND_TIMEOUT } from '../src/todos/ops';
+import { LINGER } from '../src/todos/store';
 import { FOLD_IDLE_MS, MOVED_GUARD_MS } from '../src/todos/view';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
@@ -222,6 +223,61 @@ describe('the To-dos view', () => {
     expect(text($(card, '.todo-title-menu'))).toContain('All');
     await press(card, `[data-group="board:${CHORES}"] .todo-route`);
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+  });
+
+  it('keeps the rail one Tab stop after the arrows moved it and a board card chose a list', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    const stops = () =>
+      $$(card, '#todo-rail .todo-tile, #todo-rail .todo-rail-row')
+        .filter((item) => item.tabIndex === 0)
+        .map((item) => item.dataset.at);
+    expect(stops()).toEqual(['all']);
+    const all = $(card, '#todo-rail .todo-tile[data-at="all"]')!;
+    all.focus();
+    all.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, composed: true }));
+    await settle([card]);
+    expect(stops()).toEqual(['today']);
+    expect(card.shadowRoot!.activeElement?.getAttribute('data-at')).toBe('today');
+    expect(selected(card)).toBe('all');
+
+    await press(card, `[data-group="board:${SHOPPING}"] .todo-route`);
+    expect(stops()).toEqual([`list:${SHOPPING}`]);
+    await press(card, '#todo-rail .todo-tile[data-at="completed"]');
+    expect(stops()).toEqual(['completed']);
+  });
+
+  it('describes each row by its due and its list, so two of one title can be told apart', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [pushed('k1', 'Milk', { due: '2026-11-20' })]);
+    at.fake.push(SHOPPING, [pushed('k2', 'Milk', { due: '2026-11-20' }), pushed('k3', 'Eggs')]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="today"]');
+    const described = (control: Element) =>
+      control
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => text(card.shadowRoot!.getElementById(id)));
+    const row = (listId: string, uid: string) =>
+      $(card, `[data-key="${CSS.escape(key(listId, uid))}"]`)!;
+    expect(described(row(CHORES, 'k1').querySelector('input.todo-ring')!)).toEqual([
+      'Today, Chores',
+    ]);
+    expect(described(row(SHOPPING, 'k2').querySelector('input.todo-ring')!)).toEqual([
+      'Today, Shopping',
+    ]);
+    expect(described(row(SHOPPING, 'k2').querySelector('.todo-body')!)).toEqual([
+      'Edit item',
+      'Today, Shopping',
+    ]);
+
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    expect(described(row(SHOPPING, 'k3').querySelector('.todo-body')!)).toEqual([
+      'Edit item',
+      'Shopping',
+    ]);
   });
 
   it('draws All for a Today the card no longer offers, and keeps what was chosen', async () => {
@@ -768,6 +824,29 @@ describe('the to-do popover', () => {
     ]);
   });
 
+  it('says in the popover when its check-off is refused, and in the card once it closed', async () => {
+    const { at, card, root } = await details();
+    root.querySelector<HTMLInputElement>('.todo-pop-head input.todo-ring')!.click();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    at.fake.calls[0].reject({ code: 'service_validation_error', message: 'No such item' });
+    await settle([card]);
+    expect(text(root.querySelector('[role="alert"]'))).toBe('Not saved: No such item');
+
+    (root.host as HTMLElement).remove();
+    await settle([card]);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-body`);
+    const again = await popover(card, at);
+    again.querySelector<HTMLInputElement>('.todo-pop-head input.todo-ring')!.click();
+    await settle([card]);
+    (again.host as HTMLElement).remove();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    at.fake.calls[1].reject({ code: 'service_validation_error', message: 'No such item' });
+    await settle([card]);
+    expect(text($(card, '.todo-status'))).toBe('Vacuum: Not saved: No such item');
+  });
+
   it('says the item is gone when a snapshot drops it, and offers no save', async () => {
     const { at, card, root } = await details();
     at.fake.push(
@@ -862,6 +941,26 @@ describe('the to-do popover', () => {
         service_data: { item: 'Bins in', due_date: '2026-11-20' },
       }),
     ]);
+  });
+});
+
+describe('a card removed before it drew', () => {
+  it('makes no session for it, and holds none of its lists once the linger ends', async () => {
+    const at = home();
+    // todos.js in, and its first card gone, so the next card finds the runtime there at once.
+    (await mount(LIST_CARD, at)).remove();
+    await vi.advanceTimersByTimeAsync(LINGER + 1000);
+    expect(at.fake.live(CHORES)).toEqual([]);
+
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...LIST_CARD });
+    card.hass = at.hass;
+    document.body.appendChild(card);
+    card.remove();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(LINGER + 1000);
+    expect(at.fake.live(CHORES)).toEqual([]);
+    expect(at.fake.live(SHOPPING)).toEqual([]);
   });
 });
 

@@ -71,7 +71,7 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import type { TodoHost, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import type { TodoChrome, TodoHost, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
@@ -1751,9 +1751,7 @@ class CalendarCardPro extends LitElement {
     const toolbar = Config.resolveToolbar(this.config);
     if (!toolbar.show || !toolbar.addEvent) return false;
     if (this._todoSetup.kind === 'todo-only') return true;
-    return (
-      this._writableCalendars.length > 0 && this._todos?.chrome?.(this._todoHost).canAdd === true
-    );
+    return this._writableCalendars.length > 0 && this._todoChrome()?.canAdd === true;
   }
 
   /**
@@ -3083,6 +3081,17 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * What `todos.js` says of the card's to-dos for its toolbar, or undefined until it is here. Never
+   * asked while the card is detached, for the reason `_todoSurfaceOf` gives: asking makes the
+   * card's session, and its lists' subscriptions with it.
+   *
+   * @returns The chrome, or undefined
+   */
+  private _todoChrome(): TodoChrome | undefined {
+    return this.isConnected ? this._todos?.chrome?.(this._todoHost) : undefined;
+  }
+
+  /**
    * A to-do surface's markup; empty until `todos.js` is here, its region held at its size.
    *
    * @param form - Which surface
@@ -3111,7 +3120,7 @@ class CalendarCardPro extends LitElement {
       return undefined;
     }
     const showing = this._showsTodos;
-    const chrome = showing ? undefined : this._todos?.chrome?.(this._todoHost);
+    const chrome = showing ? undefined : this._todoChrome();
     // "Calendar" is a card string, in the card's language, from todos.js (spec §8.3); English
     // until it arrives.
     const calendar =
@@ -3240,7 +3249,7 @@ class CalendarCardPro extends LitElement {
   private _todoOnlyAddButton(): Toolbar.AddEventButton | undefined {
     const toolbar = Config.resolveToolbar(this.config);
     if (!toolbar.show || !toolbar.addEvent) return undefined;
-    if (this._todos?.chrome?.(this._todoHost).canAdd === false) return undefined;
+    if (this._todoChrome()?.canAdd === false) return undefined;
     return {
       label: this._haString('ui.components.todo.item.add') ?? 'Add item',
       onActivate: (button, pressed) => {
@@ -3262,7 +3271,7 @@ class CalendarCardPro extends LitElement {
   private _todosBodyToolbar(toolbar: Toolbar.HeaderToolbar): Toolbar.HeaderToolbar {
     // The view first, so `◧` reads its rail in the frame that draws the view.
     this._todoSurfaceOf('view');
-    const chrome = this._todos?.chrome?.(this._todoHost);
+    const chrome = this._todoChrome();
     const rail = chrome?.rail;
     const name = this._haString('panel.todo') ?? 'To-do lists';
     return {
@@ -6669,7 +6678,9 @@ class CalendarCardPro extends LitElement {
   updated(changedProps: PropertyValues) {
     this._syncNewShown();
     this._keepTapFocus();
-    if (this._todoSetup.kind !== 'none' && this._todos) {
+    // Not while detached: an update queued before the card was removed would sync it a session
+    // nothing releases (`_todoSurfaceOf`); connecting again syncs it (`connectedCallback`).
+    if (this._todoSetup.kind !== 'none' && this._todos && this.isConnected) {
       if (changedProps.has('hass') || changedProps.has('config')) {
         this._todos.sync?.(this._todoHost);
       }

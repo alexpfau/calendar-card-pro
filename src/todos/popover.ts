@@ -11,6 +11,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import type { Intent } from './checkoff';
 import { type Due, NO_DUE } from './due';
 import type { ListModel, RowModel } from './model';
 import type { AddOperation, Operation, Reason } from './ops';
@@ -104,6 +105,22 @@ export function reasonText(reason: Reason | undefined, strings: TodoStrings): st
     default:
       return String(reason ?? '');
   }
+}
+
+/**
+ * What a check-off that ended without its change says: why it was not saved, or that nothing
+ * confirmed it. Nothing while it is held, sending or confirmed.
+ *
+ * @param intent - The check-off
+ * @param strings - The to-do strings
+ * @returns The words, or empty
+ */
+export function checkoffText(intent: Intent | undefined, strings: TodoStrings): string {
+  return intent?.state === 'failed'
+    ? fill(strings.saveFailed, { reason: reasonText(intent.reason, strings) })
+    : intent?.state === 'unconfirmed' || intent?.state === 'unknown'
+      ? strings.notConfirmed
+      : '';
 }
 
 /** What a session draws its rows with. */
@@ -241,6 +258,7 @@ export function itemSession(
   let touched = false;
   let gone = false;
   let last: RowModel | undefined;
+  let open = false;
   const watch = () => update();
   session.watchers.add(watch);
 
@@ -349,6 +367,7 @@ export function itemSession(
   return {
     attach(root, redraw) {
       update = redraw;
+      open = true;
       session.attach(root);
     },
     get label() {
@@ -365,6 +384,7 @@ export function itemSession(
     dispose() {
       session.watchers.delete(watch);
       update = () => {};
+      open = false;
     },
     render(closeIt) {
       const { html, nothing } = session.kit.lit;
@@ -406,8 +426,17 @@ export function itemSession(
               by: session.consumer,
               checkbox: box,
               gate: session.gate(listId),
+              // Said here while the popover is open, where the viewer is; in the card once closed.
+              settled: (intent) => {
+                const said = checkoffText(intent, session.strings());
+                if (open) {
+                  error = said;
+                  update();
+                } else session.host.announce(session.inDirection(`${item.summary}: ${said}`));
+              },
             })
           : 'ignored';
+        if (result === 'held') error = '';
         if (result !== 'held' && result !== 'canceled') box.checked = row.done;
         update();
       };

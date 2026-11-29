@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type FakeCall, fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { resolveTodos } from '../src/todos/config';
 import { buildModel } from '../src/todos/model';
 import { type AddOperation, CONFIRM_TIMEOUT } from '../src/todos/ops';
@@ -341,6 +342,23 @@ describe('what a list allows (spec §14, §3.9)', () => {
       );
     },
   );
+
+  it('sends nothing a list stopped allowing while the write waited, and says why', async () => {
+    const { fake, card } = await setup([pushed('a', 'Water the plants')], 1 + 4);
+    const settled = vi.fn();
+    expect(
+      card.checkoffs!.press({ listId: CHORES, uid: 'a', current: 'open', cardId: 'c', settled }),
+    ).toBe('held');
+    fake.hass.states[CHORES] = {
+      ...fake.hass.states[CHORES],
+      attributes: { ...fake.hass.states[CHORES].attributes, supported_features: 1 },
+    };
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(fake.calls).toEqual([]);
+    expect(settled).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'failed', reason: 'unsupported' }),
+    );
+  });
 
   it('allows nothing to write below Home Assistant 2024.1, or with no version', () => {
     for (const version of ['2023.12.4', 'next']) {

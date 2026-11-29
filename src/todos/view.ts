@@ -40,7 +40,7 @@ import {
   todayRows,
 } from './model';
 import type { AddOperation } from './ops';
-import { type AddSeed, addSession, itemSession, reasonText } from './popover';
+import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
 import type { Session } from './session';
 import {
   countText,
@@ -123,6 +123,8 @@ export function createView(session: Session): ViewSurface {
   let observed: Element | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let popoverOpen = false;
+  /** The rail's one Tab stop where the arrows left it; the selected choice until they move it. */
+  let railStop: Destination | undefined;
   let confirming: { listId: string; uids: string[] } | undefined;
   let focusMemo: { key: string; group: string; order: string[] } | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
@@ -176,6 +178,7 @@ export function createView(session: Session): ViewSurface {
   const choose = (next: Destination, announce = true) => {
     if (host.inert()) return;
     const model = session.model();
+    railStop = undefined;
     if (next !== destination) {
       releaseSettled(model);
       destination = next;
@@ -270,13 +273,10 @@ export function createView(session: Session): ViewSurface {
         by: session.consumer,
         checkbox: box,
         gate: session.gate(row.listId),
-        settled: (settledIntent) => {
-          const text =
-            settledIntent.state === 'failed'
-              ? fill(strings().saveFailed, { reason: reasonText(settledIntent.reason, strings()) })
-              : strings().notConfirmed;
-          host.announce(session.inDirection(`${row.item.summary}: ${text}`));
-        },
+        settled: (settledIntent) =>
+          host.announce(
+            session.inDirection(`${row.item.summary}: ${checkoffText(settledIntent, strings())}`),
+          ),
       }) ?? 'ignored';
     if (result === 'held') kept.set(row.key, side);
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
@@ -528,13 +528,17 @@ export function createView(session: Session): ViewSurface {
     const overdue = row.due.overdue && !row.done;
     const intent = row.intent;
     const busy = !!item.uid && !intent && !!session.consumer.ops?.busy(row.listId, item.uid);
-    const status =
-      intent?.state === 'failed'
-        ? fill(s.saveFailed, { reason: reasonText(intent.reason, s) })
-        : intent?.state === 'unconfirmed' || intent?.state === 'unknown'
-          ? s.notConfirmed
-          : '';
-    const statusId = status ? `todo-status-${encodeId(row.key)}` : undefined;
+    const status = checkoffText(intent, s);
+    const id = encodeId(row.key);
+    const statusId = status ? `todo-status-${id}` : undefined;
+    // Its due and list (spec §16), so two of one title from two lists are told apart; hidden, as
+    // the row shows them, and read only as the description the controls point at.
+    const due =
+      item.due.kind === 'none' ? '' : dueText(item.due, row.due, session.clock(), s.overdue);
+    const about = html`<span hidden id=${`todo-about-${id}`}
+      >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
+    >`;
+    const described = statusId ? `todo-about-${id} ${statusId}` : `todo-about-${id}`;
     const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;
     const classes = [
       'todo-row',
@@ -554,6 +558,7 @@ export function createView(session: Session): ViewSurface {
           type="button"
           class="todo-body todo-body-whole"
           aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
+          aria-describedby=${described}
           @click=${(ev: Event) => openItem(row, ev.currentTarget as Element)}
         >
           <span class="todo-check"
@@ -563,6 +568,7 @@ export function createView(session: Session): ViewSurface {
             ></span></span
           ><span class="todo-text">${body}</span>
         </button>
+        ${about}
       </div>`;
     }
     return html`<div class=${classes} data-key=${row.key} aria-busy=${busy ? 'true' : nothing}>
@@ -573,7 +579,7 @@ export function createView(session: Session): ViewSurface {
           style="--calendar-card-todo-ring:${list.color}"
           .checked=${row.done}
           aria-label=${name}
-          aria-describedby=${statusId ?? nothing}
+          aria-describedby=${described}
           aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
           @click=${(ev: MouseEvent) => press(ev, row, side)}
       /></span>
@@ -581,11 +587,12 @@ export function createView(session: Session): ViewSurface {
         type="button"
         class="todo-body"
         aria-label=${name}
-        aria-describedby=${statusId ?? nothing}
+        aria-describedby=${`todo-edit ${described}`}
         @click=${(ev: Event) => openItem(row, ev.currentTarget as Element)}
       >
         <span class="todo-text">${body}</span>
       </button>
+      ${about}
     </div>`;
   };
 
@@ -1175,6 +1182,14 @@ export function createView(session: Session): ViewSurface {
       }
       choose(at);
     };
+    // Where the arrows left the stop while it is still drawn, else the selected choice.
+    const stop =
+      railStop &&
+      [...tiles.map((tile) => tile.at), ...model.lists.map((list) => `list:${list.id}`)].includes(
+        railStop,
+      )
+        ? railStop
+        : destination;
     const selectedName = (name: string, count?: number, overdue?: boolean) =>
       session.inDirection(
         `${name}${count !== undefined ? `, ${count}` : ''}${overdue ? `, ${countText(s.overdueCount, language, counts.overdueCount)}` : ''}`,
@@ -1186,7 +1201,7 @@ export function createView(session: Session): ViewSurface {
             type="button"
             class=${selected ? 'todo-tile selected' : 'todo-tile'}
             data-at=${tile.at}
-            tabindex=${inMenu || selected ? '0' : '-1'}
+            tabindex=${inMenu || tile.at === stop ? '0' : '-1'}
             aria-current=${selected ? 'true' : nothing}
             aria-label=${selectedName(tile.name, tile.count, tile.overdue)}
             ?autofocus=${inMenu && selected}
@@ -1208,7 +1223,7 @@ export function createView(session: Session): ViewSurface {
           type="button"
           class=${selected ? 'todo-rail-row selected' : 'todo-rail-row'}
           data-at=${at}
-          tabindex=${inMenu || selected ? '0' : '-1'}
+          tabindex=${inMenu || at === stop ? '0' : '-1'}
           aria-current=${selected ? 'true' : nothing}
           aria-label=${session.inDirection(`${list.name}, ${list.available ? list.openCount : s.unavailable}`)}
           ?autofocus=${inMenu && selected}
@@ -1260,8 +1275,11 @@ export function createView(session: Session): ViewSurface {
     }
     ev.preventDefault();
     const target = items[Math.min(items.length - 1, Math.max(0, next))];
-    for (const item of items) item.tabIndex = item === target ? 0 : -1;
-    target?.focus();
+    if (!target) return;
+    // Drawn, not written here: a binding Lit did not write would keep its old stop beside the new.
+    railStop = target.dataset.at as Destination;
+    host.requestUpdate();
+    target.focus();
   };
 
   return {
@@ -1346,6 +1364,9 @@ export function createView(session: Session): ViewSurface {
               : undefined;
         }}
       >
+        <span hidden id="todo-edit"
+          >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
+        >
         ${
           two
             ? html`<nav
