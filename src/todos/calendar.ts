@@ -1017,13 +1017,21 @@ export function createCalendar(
           calendarDay(session, projection.today, [], projection, calendar),
         );
       }
-      if (calendar.view === 'grid') grid.composed(session, attached.values());
       const first = calendar.first;
       const last = new Date(
         first.getFullYear(),
         first.getMonth(),
         first.getDate() + calendar.days - 1,
       );
+      if (calendar.view === 'grid') {
+        // Only the days Grid draws: a to-do leaving one it does not draw moves nothing it draws.
+        const from = dayKey(first);
+        const to = dayKey(last);
+        grid.composed(
+          session,
+          [...attached.values()].filter((day) => day.key >= from && day.key <= to),
+        );
+      }
       return composeDays(
         days,
         attached,

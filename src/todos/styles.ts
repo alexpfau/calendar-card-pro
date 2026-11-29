@@ -1469,7 +1469,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        banner's shape with a neutral wash where a banner takes its calendar's color, and a ring
        before the title. One line; the title gives way first. */
     .todo-grid-pill,
-    .todo-grid-marker {
+    .todo-grid-marker,
+    .todo-grid-strut {
       display: flex;
       align-items: center;
       gap: 0.3em;
@@ -1491,8 +1492,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    .todo-grid-pill {
+    .todo-grid-pill,
+    .todo-grid-strut {
       font-size: var(--calendar-card-font-size-event);
+    }
+
+    /* The row an entry left with its last overdue to-do, held at the entry's height, unseen: the
+       entry's box, glyph and line, drawn nowhere and taking no press. */
+    .todo-grid-strut {
+      visibility: hidden;
+      pointer-events: none;
     }
 
     .todo-grid-title {

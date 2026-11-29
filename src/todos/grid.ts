@@ -354,6 +354,18 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     </button>`;
   };
 
+  /**
+   * The row of an entry that left with its last overdue to-do, held by what the entry drew, unseen:
+   * the band keeps its height until a to-do moves, since a status never moves Grid (spec §4.4).
+   */
+  const strut = (column: number, row: number) =>
+    html`<span
+      class="todo-grid-strut"
+      aria-hidden="true"
+      style=${`grid-column: ${column + 2}; grid-row: ${row}`}
+      >${h.glyph()}<span class="todo-grid-title">${'\u00a0'}</span></span
+    >`;
+
   /** Whether a day draws today's overdue entry: it holds one, and no open sidebar shows it. */
   const entryShown = (day: CalendarDay) => day.overdue > 0 && !day.sidebarOpen;
 
@@ -384,9 +396,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     days.forEach((day, column) => {
       if (!day) return;
       const plan = band.columns[column]!;
-      // A row kept for an entry that left with its last overdue to-do stays empty.
-      if (plan.entryRow !== undefined && entryShown(day)) {
-        bandItems.push([`entry-${day.key}`, entryPill(day, column, plan.entryRow)]);
+      if (plan.entryRow !== undefined) {
+        bandItems.push(
+          entryShown(day)
+            ? [`entry-${day.key}`, entryPill(day, column, plan.entryRow)]
+            : [`strut-${day.key}`, strut(column, plan.entryRow)],
+        );
       }
       for (const { todo, row } of plan.pills) {
         bandItems.push([todo.row.key, pill(day, todo, column, row)]);
@@ -652,7 +667,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       state.timed = [];
       // What moves the band and the plane: the to-dos drawn and their minutes, and a sidebar that
       // takes the entry. An entry that leaves with its last overdue to-do is a status and keeps
-      // its row until something moves; one that comes where no row is kept moves the band.
+      // its row until something moves; one that comes where no row is kept moves the band. The
+      // card hands only the days Grid draws, so a to-do leaving a day before them moves nothing.
       const shown = [...days];
       const key = shown
         .map(

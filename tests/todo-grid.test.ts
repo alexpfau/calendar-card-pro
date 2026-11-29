@@ -12,6 +12,7 @@
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
@@ -31,6 +32,7 @@ import {
   planGridBand,
   samePlan,
 } from '../src/todos/grid-plan';
+import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
@@ -821,31 +823,122 @@ describe('Grid’s events beside its to-dos', () => {
     expect(calls).toContain(true);
   });
 
+  /** Each hidden strut holding a row the entry left, as `column/row`. */
+  const struts = (card: Card) =>
+    $$(card, '.todo-grid-strut').map(
+      (strut) => `${styleOf(strut, 'grid-column')}/${styleOf(strut, 'grid-row')}`,
+    );
+
   it('refits for no check-off, the last overdue one’s included, keeping the entry’s row', async () => {
     unlayOut = layOutGrid();
     const card = await mount({ todos: { sidebar: 'closed', show_completed: true } });
     const rows = () => $(card, '.grid-allday-band')!.style.gridTemplateRows;
     const before = pills(card);
     expect(before).toEqual(['2/1 1 overdue', '2/2 Call the dentist', '3/1 Pack the swim bag']);
+    expect(struts(card)).toEqual([]);
     const calls = refits(card);
     const returned = CHORE_ITEMS.map((item) =>
       item.uid === 'g8' ? { ...item, status: 'completed' } : item,
     );
-    // Monday's books, the last overdue to-do, checked off: the entry goes, its row stays.
+    // Monday's books, the last overdue to-do, checked off: the entry goes, and a strut as tall
+    // holds its row, so the band keeps its height.
     await push(card, CHORES, returned);
     expect($(card, '.todo-grid-entry')).toBeNull();
     expect(pills(card)).toEqual(['2/2 Call the dentist', '3/1 Pack the swim bag']);
     expect(rows()).toBe('repeat(2, auto)');
+    expect(struts(card)).toEqual(['2/1']);
+    const strut = $(card, '.todo-grid-strut')!;
+    expect(strut.getAttribute('aria-hidden')).toBe('true');
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((full) => !full)).toBe(true);
-    // Taken back, it comes back to its row.
+    // Taken back, it comes back to its row, and the strut goes.
     await push(card, CHORES, CHORE_ITEMS);
     expect(pills(card)).toEqual(before);
+    expect(struts(card)).toEqual([]);
     expect(calls.every((full) => !full)).toBe(true);
     // A to-do that moves refits, and lets the row go.
+    await push(card, CHORES, returned);
+    expect(struts(card)).toEqual(['2/1']);
     await push(card, CHORES, [...returned, pushed('g9', 'Buy a gift', { due: '2026-06-19' })]);
     expect(calls).toContain(true);
     expect(pills(card)).toContain('2/1 Call the dentist');
+    expect(struts(card)).toEqual([]);
+  });
+
+  it('holds a kept row with the entry’s own box', () => {
+    // happy-dom lays nothing out, so the strut's height is the stylesheet's to say: whatever box
+    // the entry takes from its rules, the strut takes as well (the browser check measures it).
+    const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
+      selectors: selectors!.split(',').map((selector) => selector.trim()),
+      body: body!,
+    }));
+    const declared = (...selectors: string[]) => {
+      const out = new Map<string, string>();
+      for (const rule of rules) {
+        if (!selectors.some((selector) => rule.selectors.includes(selector))) continue;
+        for (const line of rule.body.split(';')) {
+          const at = line.indexOf(':');
+          if (at < 0) continue;
+          out.set(
+            line.slice(0, at).trim(),
+            line
+              .slice(at + 1)
+              .replace(/\s+/g, ' ')
+              .trim(),
+          );
+        }
+      }
+      return out;
+    };
+    const entry = declared('.todo-grid-pill', '.todo-grid-entry');
+    const strut = declared('.todo-grid-strut');
+    const box = [
+      'display',
+      'align-items',
+      'gap',
+      'box-sizing',
+      'margin',
+      'padding',
+      'border',
+      'font',
+      'font-size',
+      'line-height',
+      'white-space',
+    ];
+    expect(box.map((property) => [property, strut.get(property)])).toEqual(
+      box.map((property) => [property, entry.get(property)]),
+    );
+    expect(box.every((property) => entry.has(property))).toBe(true);
+    expect(strut.get('visibility')).toBe('hidden');
+  });
+
+  it('refits for a to-do leaving only a day it draws', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({ todos: { sidebar: 'closed', show_completed: false } });
+    const rows = () => $(card, '.grid-allday-band')!.style.gridTemplateRows;
+    expect(pills(card)).toEqual(['2/1 1 overdue', '2/2 Call the dentist', '3/1 Pack the swim bag']);
+    const calls = refits(card);
+    // Monday's books, completed where completed to-dos leave the days: they leave Monday, a day
+    // Grid does not draw, so nothing it draws moved but the entry, and its row is kept.
+    const returned = CHORE_ITEMS.map((item) =>
+      item.uid === 'g8' ? { ...item, status: 'completed' } : item,
+    );
+    await push(card, CHORES, returned);
+    expect($(card, '.todo-grid-entry')).toBeNull();
+    expect(rows()).toBe('repeat(2, auto)');
+    expect(struts(card)).toEqual(['2/1']);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((full) => !full)).toBe(true);
+    // Thursday's swim bag, completed, leaves a day Grid draws: that refits, and lets the row go.
+    await push(
+      card,
+      CHORES,
+      returned.map((item) => (item.uid === 'g6' ? { ...item, status: 'completed' } : item)),
+    );
+    expect(calls).toContain(true);
+    expect(pills(card)).toEqual(['2/1 Call the dentist']);
+    expect(struts(card)).toEqual([]);
   });
 
   it('keeps every event block, banner and header as its element while to-dos come and go', async () => {
