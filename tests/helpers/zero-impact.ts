@@ -484,6 +484,22 @@ const CONTROL_STATE: Readonly<Record<string, ReadonlyArray<string>>> = {
 export function serializeDocument(
   extra: Readonly<Record<string, ReadonlyArray<string>>> = {},
 ): string {
+  const lines = [...adoptedSheets(document).map((sheet) => `#adopted ${sheet}`)];
+  lines.push(serializeNodes([document.head, document.body], extra));
+  return lines.join('\n');
+}
+
+/**
+ * Nodes as {@link serializeDocument} writes them, each from depth 0.
+ *
+ * @param nodes - The nodes
+ * @param extra - Further properties to write, by tag
+ * @returns The record
+ */
+export function serializeNodes(
+  nodes: ReadonlyArray<Node>,
+  extra: Readonly<Record<string, ReadonlyArray<string>>> = {},
+): string {
   extra = { ...CONTROL_STATE, ...extra };
   const lines: string[] = [];
   const visit = (node: Node, depth: number) => {
@@ -521,9 +537,7 @@ export function serializeDocument(
         : element.childNodes;
     for (const child of children) visit(child, depth + 1);
   };
-  for (const sheet of adoptedSheets(document)) lines.push(`#adopted ${sheet}`);
-  visit(document.head, 0);
-  visit(document.body, 0);
+  for (const node of nodes) visit(node, 0);
   return lines.join('\n');
 }
 
