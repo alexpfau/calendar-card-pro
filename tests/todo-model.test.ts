@@ -181,7 +181,34 @@ describe('Today and Scheduled', () => {
   it('are offered where a list holds or can hold a due, and while any list loads', () => {
     const plain = list('todo.a', [row('todo.a', 0)]);
     expect(offersDates(model(plain))).toBe(false);
-    expect(offersDates(model(plain, list('todo.b', [], { fresh: false })))).toBe(true);
+    expect(offersDates(model(plain, list('todo.b', [], { status: 'loading', fresh: false })))).toBe(
+      true,
+    );
     expect(offersDates(model(plain, list('todo.b', [], { dated: true })))).toBe(true);
+  });
+
+  it('are not kept for a list that will not load, nor offered by one Home Assistant lacks', () => {
+    const plain = list('todo.a', [row('todo.a', 0)]);
+    // Neither ever becomes fresh: loading is a status, not the want of a snapshot.
+    for (const status of ['notFound', 'failed', 'notSetUp', 'needsVersion'] as const) {
+      expect(
+        offersDates(model(plain, list('todo.b', [], { status, available: false, fresh: false }))),
+        status,
+      ).toBe(false);
+    }
+    // An unavailable list counts nowhere (spec §15.2), whatever its mask says it could hold.
+    expect(
+      offersDates(
+        model(
+          plain,
+          list('todo.b', [], {
+            status: 'unavailable',
+            available: false,
+            dated: true,
+            fresh: false,
+          }),
+        ),
+      ),
+    ).toBe(false);
   });
 });

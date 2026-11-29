@@ -225,14 +225,15 @@ const showsOpen = (row: RowModel, kept: Kept) =>
   kept.get(row.key) === 'open' || (!row.done && kept.get(row.key) !== 'done');
 
 /**
- * Whether Today and Scheduled are offered: some list can hold a due or holds one. Kept while lists
- * load, so they never come and go as snapshots arrive (spec §7.4).
+ * Whether Today and Scheduled are offered: some list Home Assistant reports can hold a due or holds
+ * one. Kept while a list loads, so they never come and go as snapshots arrive (spec §7.4), but not
+ * for a list that will not load, which is never fresh; an unavailable list counts nowhere (§15.2).
  *
  * @param model - The model
  * @returns Whether they are
  */
 export function offersDates(model: Model): boolean {
-  return model.lists.some((list) => list.dated || !list.fresh);
+  return model.lists.some((list) => list.status === 'loading' || (list.available && list.dated));
 }
 
 /**
