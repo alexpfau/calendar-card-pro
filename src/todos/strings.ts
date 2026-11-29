@@ -45,8 +45,12 @@ import vi from '../translations/todos/vi.json';
 import zhCN from '../translations/todos/zh-CN.json';
 import zhTW from '../translations/todos/zh-TW.json';
 
-/** The to-do strings of one language. */
-export type TodoStrings = typeof en;
+/** The to-do strings of one language; a plural set holds the categories its language reaches. */
+export type TodoStrings = {
+  readonly [K in keyof typeof en]: (typeof en)[K] extends string
+    ? string
+    : Readonly<Record<string, string>>;
+};
 
 /** Every language's strings, by the lowercase code `localize.ts` registers the card's under. */
 export const TODO_STRINGS: Readonly<Record<string, TodoStrings>> = {

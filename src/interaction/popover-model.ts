@@ -64,6 +64,29 @@ export interface PopoverAnchor {
   pointerType?: string;
 }
 
+/**
+ * A to-do's session in the popover, from `todos.js` (spec §10, §11): it draws the panel's content
+ * and keeps its own state; the popover places it, frames it and closes it.
+ */
+export interface TodoPopoverSession {
+  /** The popover's root, where its styles go, and how to draw it again. */
+  attach?(root: ShadowRoot, update: () => void): void;
+  /**
+   * The panel's content.
+   *
+   * @param close - Closes the popover, as Cancel does
+   */
+  render(close: () => void): import('lit').TemplateResult;
+  /** Ends the session: on close, on detach, or when another takes its place. */
+  dispose(): void;
+  /** The dialog's accessible name, "To-do: Water the plants". */
+  readonly label?: string;
+  /** Its list's color, which the panel's accents take. */
+  readonly color?: string;
+  /** Whether a write is under way, which leaves Escape and Back to close it all the same. */
+  readonly busy?: boolean;
+}
+
 /** What the card hands the popover, through Home Assistant's `show-dialog`. */
 export interface PopoverParams {
   /** An existing event, or a new one. */
@@ -72,7 +95,7 @@ export interface PopoverParams {
    * A to-do's session, from `todos.js`, which the popover draws in place of an event's and
    * disposes when it closes (spec §11).
    */
-  todo?: { render(): import('lit').TemplateResult; dispose(): void };
+  todo?: TodoPopoverSession;
   /** The event's calendar, or for a new event the one preselected. */
   calendarId: string;
   /** The event as stored, for an existing one. */

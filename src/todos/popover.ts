@@ -1,0 +1,914 @@
+/**
+ * The to-do sessions of the card's popover (spec §10, §11): an existing item's details, editable
+ * in place as an event's are, and the add form in To-do mode. The popover frames, places and
+ * closes them (`rendering/event-popover.ts`); a session draws the content with the popover's own
+ * cells and buttons, keeps its draft and talks to the coordinator.
+ *
+ * Every input is gated by the list's live feature bits and the lock (spec §14, §3.9); every field
+ * that arrives is drawn. A field the lock withholds is plain text with no tag, as an event drawn
+ * under `allow_event_edit: false` is; one the list cannot write says "Read only".
+ */
+
+import type { TemplateResult } from 'lit';
+
+import type { Intent } from './checkoff';
+import { type Due, NO_DUE } from './due';
+import type { ListModel, RowModel } from './model';
+import type { AddOperation, Operation, Reason } from './ops';
+import type { Session } from './session';
+import type { TodoStrings } from './strings';
+import { completedText, dueLong, fill } from './text';
+import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
+import type { TodoPopoverSession } from '../interaction/popover-model';
+
+/** A due as the form edits it: a switch for the date, its value, and the time's. */
+interface DueDraft {
+  readonly on: boolean;
+  readonly date: string;
+  readonly timeOn: boolean;
+  readonly time: string;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * A local date as an input holds it.
+ *
+ * @param at - A moment
+ * @returns `YYYY-MM-DD`
+ */
+const dateValue = (at: Date) =>
+  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+
+/**
+ * A due as the form's draft.
+ *
+ * @param due - The due
+ * @param fallback - The day a switched-on date starts at
+ * @returns The draft
+ */
+function draftOf(due: Due, fallback: Date): DueDraft {
+  if (due.kind === 'date') {
+    return { on: true, date: `${due.y}-${pad(due.m)}-${pad(due.d)}`, timeOn: false, time: '' };
+  }
+  if (due.kind === 'datetime') {
+    const at = new Date(due.at);
+    return {
+      on: true,
+      date: dateValue(at),
+      timeOn: true,
+      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+    };
+  }
+  return { on: false, date: dateValue(fallback), timeOn: false, time: '' };
+}
+
+/**
+ * The due a draft names for a list: none, a date, or a date and time. A time inside a clock
+ * change's gap resolves forward, as JavaScript does.
+ *
+ * @param draft - The draft
+ * @param list - The list it goes to
+ * @returns The due, or null where a time is required and missing
+ */
+function dueFrom(draft: DueDraft, list: ListModel): Due | null {
+  if (!draft.on || !list.keeps.date) return NO_DUE;
+  const [y, m, d] = draft.date.split('-').map(Number);
+  if (!y || !m || !d) return NO_DUE;
+  const needsTime = list.keeps.time && !(list.mask & FEATURE.date);
+  const timed = (draft.timeOn || needsTime) && list.keeps.time;
+  if (!timed) return { kind: 'date', y, m, d };
+  if (!/^\d{2}:\d{2}$/.test(draft.time)) return needsTime ? null : { kind: 'date', y, m, d };
+  const [hh, mm] = draft.time.split(':').map(Number);
+  return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm).getTime() };
+}
+
+/**
+ * Why a write was not made, in words where the card has them; otherwise Home Assistant's message
+ * or the reason itself.
+ *
+ * @param reason - The reason
+ * @param strings - The to-do strings
+ * @returns The words
+ */
+export function reasonText(reason: Reason | undefined, strings: TodoStrings): string {
+  switch (reason) {
+    case 'unavailable':
+      return strings.unavailable;
+    case 'version':
+      return fill(strings.needsVersion, { version: '2024.1' });
+    case 'unsupported':
+    case 'locked':
+      return strings.readOnly;
+    case 'missing':
+      return strings.itemGone;
+    default:
+      return String(reason ?? '');
+  }
+}
+
+/**
+ * What a check-off that ended without its change says: why it was not saved, or that nothing
+ * confirmed it. Nothing while it is held, sending or confirmed.
+ *
+ * @param intent - The check-off
+ * @param strings - The to-do strings
+ * @returns The words, or empty
+ */
+export function checkoffText(intent: Intent | undefined, strings: TodoStrings): string {
+  return intent?.state === 'failed'
+    ? fill(strings.saveFailed, { reason: reasonText(intent.reason, strings) })
+    : intent?.state === 'unconfirmed' || intent?.state === 'unknown'
+      ? strings.notConfirmed
+      : '';
+}
+
+/** What a session draws its rows with. */
+interface Parts {
+  readonly session: Session;
+  readonly update: () => void;
+}
+
+/**
+ * The due editor: the date's switch and value, the time's where the list keeps it, and a required
+ * time on a list that keeps no date alone (mask 103).
+ *
+ * @param parts - The session
+ * @param list - The list it writes to
+ * @param draft - The due as drafted
+ * @param set - Takes a new draft
+ * @param touched - Whether the required time was left empty once, to show its error ink
+ * @returns The rows
+ */
+function dueEditor(
+  parts: Parts,
+  list: ListModel,
+  draft: DueDraft,
+  set: (draft: DueDraft) => void,
+  touched: () => void,
+  wasTouched: boolean,
+): TemplateResult {
+  const { html, nothing } = parts.session.kit.lit;
+  const label = parts.session.ha('ui.components.todo.item.due', 'Due date');
+  const needsTime = list.keeps.time && !(list.mask & FEATURE.date);
+  const strings = parts.session.strings();
+  const resolve = (time: string) => {
+    // The field shows a time a clock change moved, before it is added.
+    const [y, m, d] = draft.date.split('-').map(Number);
+    const [hh, mm] = time.split(':').map(Number);
+    if (!y || Number.isNaN(hh)) return time;
+    const at = new Date(y, m - 1, d, hh, mm);
+    return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  };
+  return html`<div class="cell todo-due open" role="group" aria-label=${label}>
+    <label class="row">
+      <span class="key">${label}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        class="switch"
+        .checked=${draft.on}
+        @change=${(ev: Event) => set({ ...draft, on: (ev.target as HTMLInputElement).checked })}
+      />
+    </label>
+    ${
+      draft.on
+        ? html`<div class="row">
+              <span class="key"></span>
+              <span class="fields">
+                <input
+                  type="date"
+                  aria-label=${label}
+                  .value=${draft.date}
+                  @change=${(ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value })}
+                />
+                ${
+                  draft.timeOn || needsTime
+                    ? html`<input
+                        type="time"
+                        aria-label=${strings.time}
+                        aria-required=${needsTime ? 'true' : nothing}
+                        .value=${draft.time}
+                        @change=${(ev: Event) => set({ ...draft, time: resolve((ev.target as HTMLInputElement).value) })}
+                        @blur=${() => {
+                          if (needsTime && !draft.time) touched();
+                        }}
+                      />`
+                    : nothing
+                }
+              </span>
+            </div>
+            ${
+              list.keeps.time && !needsTime
+                ? html`<label class="row">
+                    <span class="key">${strings.time}</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      class="switch"
+                      .checked=${draft.timeOn}
+                      @change=${(ev: Event) => set({ ...draft, timeOn: (ev.target as HTMLInputElement).checked })}
+                    />
+                  </label>`
+                : nothing
+            }
+            ${
+              needsTime && !draft.time
+                ? html`<div
+                    class=${wasTouched ? 'sub todo-required todo-error' : 'sub todo-required'}
+                  >
+                    ${parts.session.ha('ui.common.error_required', 'Required')}
+                  </div>`
+                : nothing
+            }`
+        : nothing
+    }
+  </div>`;
+}
+
+//-----------------------------------------------------------------------------
+// AN ITEM
+//-----------------------------------------------------------------------------
+
+/** Where the details popover stands (spec §11.1). */
+type Phase = 'edit' | 'sending' | 'delete' | 'unknown';
+
+/**
+ * The details popover of one item (spec §11): its ring, title, notes, completion, due, list and
+ * Delete, edited in place, Cancel and Save once something changed.
+ *
+ * @param session - The host's session
+ * @param listId - The item's list
+ * @param uid - The item, by uid; an item without one opens read-only, by its place
+ * @param key - The row's key, for an item without a uid
+ * @param done - Told when it closes after a write, for focus to move as the row leaves
+ * @returns The popover's session
+ */
+export function itemSession(
+  session: Session,
+  listId: string,
+  key: string,
+  done?: (deleted: boolean) => void,
+): TodoPopoverSession {
+  let update = () => {};
+  let phase: Phase = 'edit';
+  let error = '';
+  let draft: { summary?: string; description?: string | null; due?: DueDraft } = {};
+  let dueOpen = false;
+  let touched = false;
+  let gone = false;
+  let last: RowModel | undefined;
+  let open = false;
+  const watch = () => update();
+  session.watchers.add(watch);
+
+  const find = () => {
+    const list = session.model().lists.find((each) => each.id === listId);
+    return { list, row: list?.rows.find((row) => row.key === key) };
+  };
+
+  const close = (closeIt: () => void) => {
+    draft = {};
+    closeIt();
+  };
+
+  const save = (closeIt: () => void) => {
+    // Only from the form as edited: never twice, and never from a phase that sent already.
+    if (phase !== 'edit') return;
+    const { list, row } = find();
+    if (!list || !row || !row.item.uid) return;
+    const change: { -readonly [K in keyof Change]: Change[K] } = {};
+    if (
+      draft.summary !== undefined &&
+      draft.summary.trim() &&
+      draft.summary.trim() !== row.item.summary
+    ) {
+      change.summary = draft.summary.trim();
+    }
+    if (draft.description !== undefined && (draft.description || null) !== row.item.description) {
+      change.description = draft.description || null;
+    }
+    if (draft.due !== undefined) {
+      const due = dueFrom(draft.due, list);
+      if (due === null) {
+        touched = true;
+        update();
+        return;
+      }
+      if (!sameDue(due, row.item.due)) change.due = due;
+    }
+    if (!Object.keys(change).length) {
+      close(closeIt);
+      return;
+    }
+    const ops = session.consumer.ops;
+    if (!ops) return;
+    phase = 'sending';
+    error = '';
+    update();
+    const op = ops.start({
+      ...editWrite(listId, row.item.uid, change, list.mask, session.gate(listId, 'allow_edit')),
+      onChange: (write) => settle(write, closeIt),
+    });
+    settle(op, closeIt);
+  };
+
+  const settle = (op: Operation, closeIt: () => void) => {
+    if (op.outcome === 'waiting' || op.outcome === 'sending') return;
+    if (phase !== 'sending') return;
+    if (op.outcome === 'acknowledged' || op.outcome === 'confirmed') {
+      phase = 'edit';
+      close(closeIt);
+      done?.(false);
+      return;
+    }
+    if (op.outcome === 'unknown' || op.outcome === 'unconfirmed') {
+      phase = 'unknown';
+    } else {
+      phase = 'edit';
+      error = fill(session.strings().saveFailed, {
+        reason: reasonText(op.reason, session.strings()),
+      });
+    }
+    update();
+  };
+
+  const remove = (closeIt: () => void) => {
+    if (phase !== 'delete') return;
+    const { row } = find();
+    const ops = session.consumer.ops;
+    if (!row?.item.uid || !ops) return;
+    phase = 'sending';
+    update();
+    const settleDelete = (op: Operation) => {
+      if (op.outcome === 'waiting' || op.outcome === 'sending' || phase !== 'sending') return;
+      if (op.outcome === 'acknowledged' || op.outcome === 'confirmed') {
+        phase = 'edit';
+        close(closeIt);
+        done?.(true);
+        return;
+      }
+      phase = op.outcome === 'unknown' ? 'unknown' : 'edit';
+      if (phase === 'edit') {
+        error = fill(session.strings().saveFailed, {
+          reason: reasonText(op.reason, session.strings()),
+        });
+      }
+      update();
+    };
+    settleDelete(
+      ops.start({
+        ...deleteWrite(listId, row.item.uid, session.gate(listId, 'allow_delete')),
+        onChange: settleDelete,
+      }),
+    );
+  };
+
+  return {
+    attach(root, redraw) {
+      update = redraw;
+      open = true;
+      session.attach(root);
+    },
+    get label() {
+      const { row } = find();
+      const strings = session.strings();
+      return `${strings.todo}: ${row?.item.summary ?? last?.item.summary ?? ''}`;
+    },
+    get color() {
+      return find().list?.color;
+    },
+    get busy() {
+      return phase === 'sending';
+    },
+    dispose() {
+      session.watchers.delete(watch);
+      update = () => {};
+      open = false;
+    },
+    render(closeIt) {
+      const { html, nothing } = session.kit.lit;
+      const strings = session.strings();
+      const clock = session.clock();
+      const { list, row: found } = find();
+      if (found) last = found;
+      // Its uid left the list while open: frozen, never rebound to another item (spec §11.3).
+      if (!found && last) gone = true;
+      const row = found ?? last;
+      if (!list || !row) return html``;
+      const item = row.item;
+      const writable = list.writable && item.identity && !gone && phase !== 'unknown';
+      const updates = writable && (list.mask & FEATURE.update) !== 0;
+      const editable = (bit = 0) =>
+        updates && session.todos().allow_edit && (list.mask & bit) === bit;
+      const readOnlyTag = (bit = 0) =>
+        list.writable && !gone && !(list.mask & FEATURE.update && (list.mask & bit) === bit)
+          ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
+          : nothing;
+      const busy = phase === 'sending';
+      const shown = {
+        summary: draft.summary ?? item.summary,
+        description: draft.description !== undefined ? draft.description : item.description,
+      };
+      const dirty =
+        (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
+        (draft.description !== undefined && (draft.description || null) !== item.description) ||
+        (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due));
+      const intent = row.intent;
+      const check = (ev: Event) => {
+        const box = ev.target as HTMLInputElement;
+        const result = item.uid
+          ? session.consumer.checkoffs?.press({
+              listId,
+              uid: item.uid,
+              current: row.done ? 'completed' : 'open',
+              cardId: session.host.cardId,
+              by: session.consumer,
+              checkbox: box,
+              gate: session.gate(listId),
+              // Said here while the popover is open, where the viewer is; in the card once closed.
+              settled: (intent) => {
+                const said = checkoffText(intent, session.strings());
+                if (open) {
+                  error = said;
+                  update();
+                } else session.host.announce(session.inDirection(`${item.summary}: ${said}`));
+              },
+            })
+          : 'ignored';
+        if (result === 'held') error = '';
+        if (result !== 'held' && result !== 'canceled') box.checked = row.done;
+        update();
+      };
+      const status = item.noStatus
+        ? strings.noStatus
+        : row.done
+          ? item.completedAt !== undefined
+            ? session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
+                datetime: completedText(item.completedAt, clock),
+              })
+            : strings.completed
+          : '';
+      const dueWords = dueLong(item.due, clock) || strings.noDate;
+      const canDue = editable(FEATURE.update) && list.keeps.date && !busy;
+
+      return html`
+        <h2 id="popover-title" class="visually-hidden" tabindex="-1" autofocus>
+          ${strings.todo}: ${shown.summary}
+        </h2>
+        ${gone ? html`<div class="error" role="alert">${strings.itemGone}</div>` : nothing}
+        <div class="group todo-pop-head">
+          ${
+            row.checkable && !gone
+              ? html`<span class="todo-check"
+                  ><input
+                    type="checkbox"
+                    class="todo-ring"
+                    style="--calendar-card-todo-ring:${list.color}"
+                    .checked=${row.done}
+                    aria-label=${item.summary}
+                    aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
+                    @click=${check}
+                /></span>`
+              : html`<span class="todo-check"
+                  ><span
+                    class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}
+                    style="--calendar-card-todo-ring:${list.color}"
+                  ></span
+                ></span>`
+          }
+          ${
+            editable() && !busy
+              ? html`<input
+                  class="cell title"
+                  dir="auto"
+                  .value=${shown.summary}
+                  aria-label=${strings.todo}
+                  @input=${(ev: Event) => {
+                    draft = { ...draft, summary: (ev.target as HTMLInputElement).value };
+                    update();
+                  }}
+                  @keydown=${(ev: KeyboardEvent) => {
+                    if (ev.key === 'Enter' && !ev.isComposing) {
+                      ev.preventDefault();
+                      save(closeIt);
+                    }
+                  }}
+                />`
+              : html`<div class="cell title" dir="auto">${shown.summary}${readOnlyTag()}</div>`
+          }
+        </div>
+        ${
+          editable(FEATURE.notes) && !busy
+            ? html`<textarea
+                class="cell notes"
+                dir="auto"
+                .value=${shown.description ?? ''}
+                placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
+                aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
+                @input=${(ev: Event) => {
+                  draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
+                  update();
+                }}
+              ></textarea>`
+            : shown.description
+              ? html`<div class="cell notes" dir="auto">
+                  <span class="lines">${links(session, shown.description)}</span>
+                </div>`
+              : nothing
+        }
+        ${status ? html`<div class="sub todo-status-line">${status}</div>` : nothing}
+        ${
+          canDue && dueOpen
+            ? dueEditor(
+                { session, update },
+                list,
+                draft.due ?? draftOf(item.due, new Date(clock.now)),
+                (next) => {
+                  draft = { ...draft, due: next };
+                  update();
+                },
+                () => {
+                  touched = true;
+                  update();
+                },
+                touched,
+              )
+            : canDue
+              ? html`<button
+                  class="cell todo-due-summary"
+                  aria-expanded="false"
+                  aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
+                  @click=${() => {
+                    dueOpen = true;
+                    update();
+                  }}
+                >
+                  <span class="key">${session.ha('ui.components.todo.item.due', 'Due date')}</span>
+                  <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                </button>`
+              : html`<div class="cell todo-due-summary">
+                  <span class="key"
+                    >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
+                  >
+                  <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                </div>`
+        }
+        <div class="cell calendar">
+          <span class="dot" style="background:${list.color}"></span>
+          <span dir="auto">${list.name}</span>
+        </div>
+        ${!list.available ? html`<div class="sub">${list.name} · ${strings.unavailable}</div>` : nothing}
+        ${
+          !list.writable && list.available && !gone
+            ? html`<div class="sub">${fill(strings.needsVersion, { version: '2024.1' })}</div>`
+            : nothing
+        }
+        ${error ? html`<div class="error" role="alert">${error}</div>` : nothing}
+        ${
+          phase === 'delete'
+            ? html`<div
+                class="ask"
+                role="group"
+                aria-label=${session.ha('ui.components.todo.item.confirm_delete.prompt', 'Do you want to delete this item?')}
+              >
+                <b
+                  >${session.ha('ui.components.todo.item.confirm_delete.prompt', 'Do you want to delete this item?')}</b
+                >
+                <span dir="auto">${item.summary}</span>
+                <button
+                  class="btn"
+                  autofocus
+                  @click=${() => {
+                    phase = 'edit';
+                    update();
+                  }}
+                >
+                  ${session.ha('ui.common.cancel', 'Cancel')}
+                </button>
+                <button class="btn danger" @click=${() => remove(closeIt)}>
+                  ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
+                </button>
+              </div>`
+            : phase === 'unknown'
+              ? html`<div class="foot">
+                  <span class="sub">${strings.notConfirmed}</span>
+                  <button class="btn end" @click=${() => close(closeIt)}>
+                    ${session.ha('ui.common.close', 'Close')}
+                  </button>
+                </div>`
+              : busy
+                ? html`<div class="foot">
+                    <span class="spinner" role="progressbar"></span>
+                    <button class="btn end" @click=${() => close(closeIt)}>
+                      ${session.ha('ui.common.close', 'Close')}
+                    </button>
+                  </div>`
+                : (list.can.delete && item.identity && !gone) || dirty
+                  ? html`<div class="foot">
+                      ${
+                        list.can.delete && item.identity && !gone
+                          ? html`<button
+                              class="btn"
+                              @click=${() => {
+                                phase = 'delete';
+                                update();
+                              }}
+                            >
+                              ${session.ha('ui.common.delete', 'Delete')}
+                            </button>`
+                          : nothing
+                      }
+                      ${
+                        dirty && !gone
+                          ? html`<button class="btn end" @click=${() => close(closeIt)}>
+                                ${session.ha('ui.common.cancel', 'Cancel')}
+                              </button>
+                              <button class="btn primary" @click=${() => save(closeIt)}>
+                                ${session.ha('ui.common.save', 'Save')}
+                              </button>`
+                          : nothing
+                      }
+                    </div>`
+                  : nothing
+        }
+      `;
+    },
+  };
+}
+
+//-----------------------------------------------------------------------------
+// THE ADD FORM
+//-----------------------------------------------------------------------------
+
+/** Where the add form starts (spec §10.3). */
+export interface AddSeed {
+  /** The list it opens on. */
+  readonly listId: string;
+  /** Its due, or none. */
+  readonly due: Due;
+  /** A title already typed, as an add row's details button carries it. */
+  readonly title?: string;
+  /** Whether the due came from the press or the destination, so a list without dates says so. */
+  readonly seeded: boolean;
+}
+
+/**
+ * The add form in To-do mode, with no Event | To-do switch, which lands with the shared add
+ * (spec §10.1, §10.2): the title, notes, the due with its time, and the list, every field gated
+ * by the list chosen. A value the list cannot keep stays in the draft, unsent, and a sentence
+ * under the list says so; switching back restores it.
+ *
+ * @param session - The host's session
+ * @param seed - Where it starts
+ * @param added - Told when an add was sent and Home Assistant took it
+ * @returns The popover's session
+ */
+export function addSession(
+  session: Session,
+  seed: AddSeed,
+  added?: (add: AddOperation) => void,
+): TodoPopoverSession {
+  let update = () => {};
+  let listId = seed.listId;
+  let title = seed.title ?? '';
+  let notes = '';
+  let due: DueDraft = draftOf(seed.due, new Date());
+  let dueSet = seed.seeded;
+  let phase: 'edit' | 'sending' | 'unknown' = 'edit';
+  let error = '';
+  let touched = false;
+  // Once the list picker is drawn it stays, even with one list left to pick: replacing it with a
+  // label under the viewer's focus would drop that focus out of the open dialog.
+  let picker = false;
+  const watch = () => update();
+  session.watchers.add(watch);
+
+  const lists = () => session.model().lists.filter((list) => list.can.add);
+
+  const submit = (closeIt: () => void) => {
+    // Once sent, never again from this form: an uncertain add may have landed (spec §3.5).
+    if (phase !== 'edit') return;
+    const list = lists().find((each) => each.id === listId);
+    const ops = session.consumer.ops;
+    if (!list || !ops || !title.trim()) return;
+    const value = dueFrom(due, list);
+    if (value === null) {
+      touched = true;
+      update();
+      return;
+    }
+    const fields = addData(value, list.keeps.notes && notes.trim() ? notes.trim() : null);
+    phase = 'sending';
+    error = '';
+    update();
+    const follow = (add: AddOperation) => {
+      if (phase !== 'sending' || add.outcome === 'waiting' || add.outcome === 'sending') return;
+      if (add.outcome === 'acknowledged' || add.outcome === 'confirmed') {
+        phase = 'edit';
+        added?.(add);
+        closeIt();
+        return;
+      }
+      if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') phase = 'unknown';
+      else {
+        phase = 'edit';
+        error = fill(session.strings().saveFailed, {
+          reason: reasonText(add.reason, session.strings()),
+        });
+      }
+      update();
+    };
+    follow(
+      ops.add({
+        listId: list.id,
+        title: title.trim(),
+        data: fields.data,
+        bits: fields.bits,
+        gate: session.gate(list.id),
+        onChange: follow,
+      }),
+    );
+  };
+
+  return {
+    attach(root, redraw) {
+      update = redraw;
+      session.attach(root);
+    },
+    get label() {
+      return session.ha('ui.components.todo.item.add', 'Add item');
+    },
+    get color() {
+      return session.model().lists.find((each) => each.id === listId)?.color;
+    },
+    get busy() {
+      return phase === 'sending';
+    },
+    dispose() {
+      session.watchers.delete(watch);
+      update = () => {};
+    },
+    render(closeIt) {
+      const { html, nothing } = session.kit.lit;
+      const strings = session.strings();
+      const choices = lists();
+      // The list chosen stays chosen while it cannot take a to-do, and says so; Add waits until it
+      // can again or another is picked, never moving the to-do elsewhere unasked (spec §10.2).
+      const list = session.model().lists.find((each) => each.id === listId);
+      const addable = choices.some((each) => each.id === listId);
+      picker ||= choices.length > 1 || !addable;
+      if (!list && !choices.length) return html`<div class="cell">${strings.readOnly}</div>`;
+      const busy = phase === 'sending';
+      const editing = phase === 'edit';
+      const kept: string[] = [];
+      if (list && notes.trim() && !list.keeps.notes)
+        kept.push(fill(strings.descriptionNotKept, { list: list.name }));
+      if (list && due.on && dueSet && !list.keeps.date)
+        kept.push(fill(strings.dateNotKept, { list: list.name }));
+      else if (list && due.on && due.timeOn && list.keeps.date && !list.keeps.time) {
+        kept.push(fill(strings.timeNotKept, { list: list.name }));
+      }
+      const ready = editing && addable && !!list && !!title.trim() && dueFrom(due, list) !== null;
+      return html`
+        <h2 id="popover-title" class="visually-hidden" tabindex="-1">
+          ${session.ha('ui.components.todo.item.add', 'Add item')}
+        </h2>
+        <div class="group todo-pop-head">
+          <span class="todo-check"
+            ><span
+              class="todo-ring"
+              aria-hidden="true"
+              style="--calendar-card-todo-ring:${list?.color ?? 'var(--primary-color)'}"
+            ></span
+          ></span>
+          <input
+            class="cell title"
+            dir="auto"
+            autofocus
+            .value=${title}
+            ?disabled=${!editing}
+            placeholder=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
+            aria-label=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
+            @input=${(ev: Event) => {
+              title = (ev.target as HTMLInputElement).value;
+              update();
+            }}
+            @keydown=${(ev: KeyboardEvent) => {
+              if (ev.key === 'Enter' && !ev.isComposing) {
+                ev.preventDefault();
+                submit(closeIt);
+              }
+            }}
+          />
+        </div>
+        ${
+          list?.keeps.notes
+            ? html`<textarea
+                class="cell notes"
+                dir="auto"
+                .value=${notes}
+                ?disabled=${!editing}
+                placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
+                aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
+                @input=${(ev: Event) => {
+                  notes = (ev.target as HTMLTextAreaElement).value;
+                  update();
+                }}
+              ></textarea>`
+            : nothing
+        }
+        ${
+          list?.keeps.date
+            ? dueEditor(
+                { session, update },
+                list,
+                due,
+                (next) => {
+                  due = next;
+                  dueSet = true;
+                  update();
+                },
+                () => {
+                  touched = true;
+                  update();
+                },
+                touched,
+              )
+            : nothing
+        }
+        ${
+          picker
+            ? html`<label class="cell calendar popup">
+                <span class="dot" style="background:${list?.color ?? 'transparent'}"></span>
+                <select
+                  aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
+                  aria-describedby=${kept.length ? 'todo-kept' : nothing}
+                  ?disabled=${!editing}
+                  @change=${(ev: Event) => {
+                    listId = (ev.target as HTMLSelectElement).value;
+                    update();
+                  }}
+                >
+                  ${
+                    addable
+                      ? nothing
+                      : html`<option value=${listId} disabled selected>
+                          ${list?.name ?? listId} · ${strings.unavailable}
+                        </option>`
+                  }
+                  ${choices.map(
+                    (each) =>
+                      html`<option value=${each.id} ?selected=${each.id === listId}>
+                        ${each.name}
+                      </option>`,
+                  )}
+                </select>
+              </label>`
+            : html`<div class="cell calendar">
+                <span class="dot" style="background:${list?.color}"></span>
+                <span dir="auto">${list?.name}</span>
+              </div>`
+        }
+        ${kept.length ? html`<div class="sub" id="todo-kept">${kept.join(' ')}</div>` : nothing}
+        ${error ? html`<div class="error" role="alert">${error}</div>` : nothing}
+        ${
+          phase === 'unknown'
+            ? html`<div class="foot">
+                <span class="sub">${strings.notConfirmed}</span>
+                <button class="btn end" @click=${() => closeIt()}>
+                  ${session.ha('ui.common.close', 'Close')}
+                </button>
+              </div>`
+            : html`<div class="foot">
+                ${busy ? html`<span class="spinner" role="progressbar"></span>` : nothing}
+                <button class="btn end" @click=${() => closeIt()}>
+                  ${session.ha('ui.common.cancel', 'Cancel')}
+                </button>
+                <button class="btn primary" ?disabled=${!ready} @click=${() => submit(closeIt)}>
+                  ${session.ha('ui.common.add', 'Add')}
+                </button>
+              </div>`
+        }
+      `;
+    },
+  };
+}
+
+/**
+ * A note's text and links, through the card's guarded link path.
+ *
+ * @param session - The host's session
+ * @param text - The notes
+ * @returns Their pieces
+ */
+function links(session: Session, text: string): TemplateResult {
+  const { html } = session.kit.lit;
+  return html`${session.kit
+    .linkText(text)
+    .map((piece) =>
+      piece.href
+        ? html`<a href=${piece.href} target="_blank" rel="noopener noreferrer">${piece.text}</a>`
+        : html`${piece.text}`,
+    )}`;
+}

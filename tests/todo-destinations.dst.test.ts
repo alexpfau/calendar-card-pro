@@ -1,0 +1,223 @@
+/**
+ * The To-dos view's destinations under real zones (spec §7.4): Today's runs of overdue and due
+ * today, Scheduled's groups and their headings, the order rows take within a day, and the words a
+ * row says its due in.
+ *
+ * Named `.dst.test.ts`, so it runs under Berlin, Sydney, New York and the Azores, never UTC. Each
+ * case starts from a day that is one zone's clock change, the Azores' spring day without a 00:00
+ * among them, so a count of days in 24-hour spans, or a day read in UTC, moves a group or a run.
+ * The oracles are zone-free: a civil date is stepped with `Date.UTC`, and a weekday is read from
+ * it by `Intl` in UTC, never from the `Date` getters the code under test is built from. Where a
+ * moment matters, `Intl.DateTimeFormat` in the process's zone finds it. No zone is the only one
+ * able to fail a case here: counting days in 24-hour spans between local midnights fails 5 to 9
+ * cases in each zone, and reading today in UTC 18 to 30. The same span count from local noon,
+ * where `dueDay` anchors a date, is equivalent and passes, since no clock change moves noon a day.
+ */
+
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { type Due, dueState, parseDue } from '../src/todos/due';
+import { useIntlLocales } from '../src/todos/intl-locales';
+import {
+  type ListModel,
+  type Model,
+  NONE_KEPT,
+  type RowModel,
+  byDue,
+  todayRows,
+} from '../src/todos/model';
+import type { TodoItem } from '../src/todos/store';
+import { type Clock, dueText, scheduledGroup, scheduledHeading } from '../src/todos/text';
+import { intlLocales } from '../src/translations/intl-locales';
+
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** The local date and time of an instant, as `YYYY-MM-DD` and `HH:MM`, by `Intl`. */
+function local(at: number): { date: string; time: string } {
+  const part = Object.fromEntries(FORMAT.formatToParts(at).map(({ type, value }) => [type, value]));
+  return { date: `${part.year}-${part.month}-${part.day}`, time: `${part.hour}:${part.minute}` };
+}
+
+/** A civil date some days from another, without any zone. */
+function plusDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** The first instant whose local date is `date`, found by scanning minutes. */
+function firstMoment(date: string): number {
+  const [y, m, d] = date.split('-').map(Number);
+  let at = Date.UTC(y, m - 1, d) - 16 * 3_600_000;
+  while (local(at).date !== date) at += 60_000;
+  return at;
+}
+
+/** The last minute of a local date. */
+const lastMinute = (date: string) => firstMoment(plusDays(date, 1)) - 60_000;
+
+/** A civil date's names, read in UTC so no zone can move them. */
+function names(date: string): {
+  weekday: string;
+  abbreviated: string;
+  short: string;
+  long: string;
+} {
+  const [y, m, d] = date.split('-').map(Number);
+  const at = Date.UTC(y, m - 1, d, 12);
+  const read = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en', { timeZone: 'UTC', ...options }).format(at);
+  return {
+    weekday: read({ weekday: 'long' }),
+    abbreviated: read({ weekday: 'short' }),
+    short: read({ weekday: 'short', day: 'numeric' }),
+    long: read({ weekday: 'long', month: 'long', day: 'numeric' }),
+  };
+}
+
+/** Each zone's clock changes in 2026, the Azores' spring day among them, and two plain days. */
+const DAYS = [
+  '2026-01-15',
+  '2026-03-08',
+  '2026-03-28',
+  '2026-03-29',
+  '2026-04-05',
+  '2026-07-15',
+  '2026-10-04',
+  '2026-10-25',
+  '2026-11-01',
+  '2026-12-31',
+];
+
+/** A row for a due, open unless said otherwise. */
+function row(due: Due, index: number, now: number, done = false): RowModel {
+  const item: TodoItem = {
+    listId: 'todo.chores',
+    uid: `u${index}`,
+    identity: true,
+    providerIndex: index,
+    summary: `Item ${index}`,
+    description: null,
+    state: done ? 'completed' : 'open',
+    noStatus: false,
+    due,
+    seq: 1,
+  };
+  return {
+    key: `uid\ntodo.chores\nu${index}`,
+    listId: 'todo.chores',
+    item,
+    done,
+    due: dueState(due, !done, now),
+    checkable: true,
+  };
+}
+
+/** A model of one available list holding the rows. */
+function model(rows: RowModel[], now: number): Model {
+  const list = {
+    id: 'todo.chores',
+    available: true,
+    rows,
+  } as unknown as ListModel;
+  return { lists: [list], now };
+}
+
+beforeAll(() => useIntlLocales(intlLocales));
+
+describe(`the To-dos destinations under ${ZONE}`, () => {
+  it('runs in a zone with daylight saving, or proves nothing', () => {
+    expect(new Date(2026, 0, 1).getTimezoneOffset()).not.toBe(
+      new Date(2026, 6, 1).getTimezoneOffset(),
+    );
+  });
+
+  describe.each(DAYS)('on %s', (date) => {
+    const moments = [
+      ['its first moment', firstMoment(date)],
+      ['its last minute', lastMinute(date)],
+    ] as const;
+
+    it.each(moments)('groups Scheduled by day through 13 days, then by month, at %s', (_, now) => {
+      const group = (days: number, time = '') =>
+        scheduledGroup(parseDue(`${plusDays(date, days)}${time}`), false, now);
+      expect(group(0)).toBe(`day:${date}`);
+      expect(group(1)).toBe(`day:${plusDays(date, 1)}`);
+      expect(group(13)).toBe(`day:${plusDays(date, 13)}`);
+      expect(group(14)).toBe(`month:${plusDays(date, 14).slice(0, 7)}`);
+      expect(group(13, 'T23:30')).toBe(`day:${plusDays(date, 13)}`);
+      expect(group(14, 'T00:30')).toBe(`month:${plusDays(date, 14).slice(0, 7)}`);
+      // Overdue ones sit in today's group, wherever their own day was.
+      const overdue = parseDue(plusDays(date, -3));
+      expect(scheduledGroup(overdue, dueState(overdue, true, now).overdue, now)).toBe(
+        `day:${date}`,
+      );
+    });
+
+    it.each(moments)('heads Scheduled’s groups by their distance from today, at %s', (_, now) => {
+      const clock: Clock = { language: 'en', hour24: true, now };
+      const heading = (days: number) => scheduledHeading(`day:${plusDays(date, days)}`, clock);
+      expect(heading(0)).toBe('Today');
+      expect(heading(1)).toBe('Tomorrow');
+      for (const days of [2, 6]) expect(heading(days)).toBe(names(plusDays(date, days)).weekday);
+      for (const days of [7, 13]) expect(heading(days)).toBe(names(plusDays(date, days)).long);
+    });
+
+    it.each(moments)('splits Today into overdue and due today, at %s', (_, now) => {
+      const rows = [
+        row(parseDue(plusDays(date, -1)), 0, now),
+        row(parseDue(date), 1, now),
+        row(parseDue(plusDays(date, 1)), 2, now),
+        row(parseDue(`${plusDays(date, 1)}T00:30`), 3, now),
+        row(parseDue(plusDays(date, -2)), 4, now),
+        row(parseDue(date), 5, now, true),
+      ];
+      const { overdue, today } = todayRows(model(rows, now), NONE_KEPT);
+      expect(overdue.map((each) => each.item.providerIndex)).toEqual([4, 0]);
+      expect(today.map((each) => each.item.providerIndex)).toEqual([1]);
+    });
+  });
+
+  it.each(DAYS)('orders a day’s rows date-only first, then by instant, on %s', (date) => {
+    const now = firstMoment(date);
+    const at = (time: string) => parseDue(`${date}T${time}`);
+    const rows = [
+      row(at('23:30'), 0, now),
+      row(parseDue(plusDays(date, 1)), 1, now),
+      row(at('12:00'), 2, now),
+      row(parseDue(date), 3, now),
+      row(parseDue(plusDays(date, -1)), 4, now),
+      row({ kind: 'none' }, 5, now),
+    ];
+    expect([...rows].sort(byDue).map((each) => each.item.providerIndex)).toEqual([
+      4, 3, 2, 0, 1, 5,
+    ]);
+  });
+
+  it.each(DAYS)('says a due as a row does on %s', (date) => {
+    const late = lastMinute(date);
+    const clock: Clock = { language: 'en', hour24: true, now: late };
+    const say = (due: Due) => dueText(due, dueState(due, true, late), clock, 'Overdue');
+    expect(say(parseDue(date))).toBe('Today');
+    expect(say(parseDue(plusDays(date, -1)))).toBe(`Overdue, ${names(plusDays(date, -1)).short}`);
+    // A timed due earlier today is overdue at its time, which `Intl` reads in this zone.
+    const morning = parseDue(`${date}T08:00`);
+    expect(say(morning)).toBe(`Overdue, ${local((morning as { at: number }).at).time}`);
+    expect(say(parseDue(`${plusDays(date, 1)}T09:15`))).toBe('Tomorrow, 09:15');
+    const inThree = plusDays(date, 3);
+    expect(say(parseDue(inThree))).toBe(names(inThree).abbreviated);
+    const early = firstMoment(date);
+    const later = parseDue(`${date}T23:45`);
+    expect(dueText(later, dueState(later, true, early), { ...clock, now: early }, 'Overdue')).toBe(
+      '23:45',
+    );
+  });
+});

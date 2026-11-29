@@ -3,6 +3,10 @@
  * `todos.js` carries no Lit of its own. Comments here are stripped from the build like the
  * card's (`rollup.config.mjs` › `stripCssComments`), and `check:docs` reads it beside
  * `rendering/styles.ts` for the theme's documented defaults (Check 24).
+ *
+ * Adopted per root (spec §20.1): the card's, and the popover's while it holds a to-do session. Every
+ * rule uses logical properties, so a right-to-left dashboard mirrors it; every directional
+ * chevron mirrors too, and rings and the overdue mark do not (spec §6.9).
  */
 
 import type { CSSResult } from 'lit';
@@ -22,6 +26,806 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-surface {
       box-sizing: border-box;
       min-inline-size: 0;
+    }
+
+    /* The inks of spec 17.1, each a recipe over a source as the card's accent ink is: an sRGB
+       floor, an Oklab mix that keeps the hue, and a relative-color tier that puts the chroma back.
+       A theme overrides them through the public tokens, read with these as fallbacks. */
+    .todo-surface,
+    .todo-panel {
+      --todo-overdue-ink: color-mix(
+        in srgb,
+        var(--warning-color, #ffa600) 30%,
+        var(--primary-text-color)
+      );
+      --todo-error-ink: color-mix(
+        in srgb,
+        var(--error-color, #db4437) 30%,
+        var(--primary-text-color)
+      );
+      --todo-tint: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+      --todo-selected: color-mix(
+        in srgb,
+        var(--primary-color) 16%,
+        var(--calendar-card-toolbar-fill, transparent)
+      );
+    }
+
+    .todo-list-heading {
+      --todo-heading-ink: color-mix(
+        in srgb,
+        var(--calendar-card-todo-ring, var(--primary-color)) 30%,
+        var(--primary-text-color)
+      );
+    }
+
+    /* The overdue dot's ink, on the card, whose capsule draws the dot (the seams' stylesheet) and
+       whose Today tile's mark takes it too; brighter than the overdue text's, as a mark is small.
+       A theme's --calendar-card-todo-overdue paints the dot instead. */
+    :host {
+      --todo-dot-ink: color-mix(
+        in srgb,
+        var(--warning-color, #ffa600) 55%,
+        var(--primary-text-color)
+      );
+    }
+
+    /* Without color-mix() each ink above is invalid wherever it is read, so the floors here. */
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      :host {
+        --todo-dot-ink: var(--warning-color, #ffa600);
+      }
+      .todo-surface,
+      .todo-panel,
+      .todo-list-heading {
+        --todo-overdue-ink: var(--primary-text-color);
+        --todo-error-ink: var(--primary-text-color);
+        --todo-heading-ink: var(--primary-text-color);
+        --todo-tint: rgba(127, 127, 127, 0.06);
+        --todo-selected: rgba(127, 127, 127, 0.16);
+      }
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      :host {
+        --todo-dot-ink: color-mix(
+          in oklab,
+          var(--warning-color, #ffa600) 70%,
+          var(--primary-text-color)
+        );
+      }
+      .todo-surface,
+      .todo-panel {
+        --todo-overdue-ink: color-mix(
+          in oklab,
+          var(--warning-color, #ffa600) 45%,
+          var(--primary-text-color)
+        );
+        --todo-error-ink: color-mix(
+          in oklab,
+          var(--error-color, #db4437) 45%,
+          var(--primary-text-color)
+        );
+      }
+      .todo-list-heading {
+        --todo-heading-ink: color-mix(
+          in oklab,
+          var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+          var(--primary-text-color)
+        );
+      }
+    }
+
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      :host {
+        --todo-dot-ink: oklab(
+          from color-mix(in oklab, var(--warning-color, #ffa600) 70%, var(--primary-text-color)) l
+            calc(a * 1.8) calc(b * 1.8)
+        );
+      }
+      .todo-surface,
+      .todo-panel {
+        --todo-overdue-ink: oklab(
+          from color-mix(in oklab, var(--warning-color, #ffa600) 45%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+        --todo-error-ink: oklab(
+          from color-mix(in oklab, var(--error-color, #db4437) 45%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+      }
+      .todo-list-heading {
+        --todo-heading-ink: oklab(
+          from
+            color-mix(
+              in oklab,
+              var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+              var(--primary-text-color)
+            )
+            l calc(a * 2.2) calc(b * 2.2)
+        );
+      }
+    }
+
+    /* ===== The To-dos view (spec 7) ===== */
+
+    .todo-view-surface {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      gap: 16px;
+      min-block-size: 0;
+    }
+
+    .todo-view-surface.two-panes {
+      flex-direction: row;
+    }
+
+    /* The rail takes the sidebar's width, so the left column keeps it across a switch. */
+    .todo-rail {
+      flex: none;
+      inline-size: clamp(256px, 29%, 320px);
+      box-sizing: border-box;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 8px;
+      border-radius: var(--ha-card-border-radius, 12px);
+      background: var(--todo-tint);
+    }
+
+    .todo-pane {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+      min-block-size: 0;
+    }
+
+    .todo-pane-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 44px;
+    }
+
+    .todo-pane-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-inline-size: 0;
+      margin: 0;
+      font-size: 20px;
+      font-weight: 500;
+    }
+
+    .todo-pane-heading:focus {
+      outline: none;
+    }
+
+    .todo-pane-heading:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+
+    .todo-pane-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-title-menu {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-block-size: 44px;
+      min-inline-size: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .todo-menu-caret {
+      align-self: center;
+    }
+
+    .todo-menu .todo-menu-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-inline-size: 260px;
+      padding: 8px;
+    }
+
+    .todo-pane-add {
+      margin-inline-start: auto;
+    }
+
+    .todo-pane-body {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .todo-notice,
+    .todo-empty {
+      margin: 0;
+      padding: 12px 0;
+      color: var(--secondary-text-color);
+    }
+
+    /* Tiles grow with their text and fall to one column where two would overflow. */
+    .todo-tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
+      gap: 8px;
+    }
+
+    .todo-tile {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      grid-template-areas:
+        'disc count'
+        'name name';
+      align-items: center;
+      gap: 6px 8px;
+      min-block-size: 56px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.08));
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-tile-disc {
+      grid-area: disc;
+      display: grid;
+      place-items: center;
+      inline-size: 28px;
+      block-size: 28px;
+      border-radius: 50%;
+      background: var(--todo-disc);
+      color: var(--text-primary-color, #fff);
+    }
+
+    .todo-tile-count {
+      grid-area: count;
+      justify-self: end;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .todo-tile-name {
+      grid-area: name;
+      font-weight: 500;
+    }
+
+    .todo-rail-heading {
+      margin: 16px 4px 4px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .todo-rail-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      inline-size: 100%;
+      min-block-size: 44px;
+      padding-inline: 8px;
+      border: 0;
+      border-radius: 10px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-tile.selected,
+    .todo-rail-row.selected {
+      background: var(--todo-selected);
+      color: var(--primary-color);
+    }
+
+    .todo-tile:focus-visible,
+    .todo-rail-row:focus-visible,
+    .todo-body:focus-visible,
+    .todo-route:focus-visible,
+    .todo-button:focus-visible,
+    .todo-icon-button:focus-visible,
+    .todo-add-to:focus-visible,
+    .todo-fold:focus-visible,
+    .todo-more:focus-visible,
+    .todo-title-menu:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+    }
+
+    .todo-list-name {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-list-heading,
+    .todo-route .todo-list-name {
+      color: var(--todo-heading-ink);
+    }
+
+    .todo-count,
+    .todo-tag {
+      color: var(--secondary-text-color);
+      font-weight: 400;
+    }
+
+    .todo-badge,
+    .todo-overdue-word {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /* The Today tile's mark takes the dot's ink (spec 17.1), defined on the card above. */
+    .todo-overdue-mark {
+      color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));
+    }
+
+    .todo-dot {
+      flex: none;
+      inline-size: 10px;
+      block-size: 10px;
+      border-radius: 50%;
+      background: var(--calendar-card-todo-ring);
+    }
+
+    .todo-icon {
+      flex: none;
+      inline-size: 20px;
+      block-size: 20px;
+      fill: currentColor;
+    }
+
+    .todo-chevron:dir(rtl) {
+      transform: scaleX(-1);
+    }
+
+    /* ===== Rows (spec 6.7, 16): the ring in a 44px check cell, then the details button ===== */
+
+    .todo-rows {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .todo-row {
+      display: flex;
+      align-items: center;
+      min-block-size: 44px;
+      border-radius: 10px;
+    }
+
+    .todo-check {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 44px;
+      block-size: 44px;
+    }
+
+    .todo-ring {
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      inline-size: 1.25em;
+      block-size: 1.25em;
+      margin: 0;
+      border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
+      border-radius: 50%;
+      background: transparent;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    input.todo-ring {
+      cursor: pointer;
+    }
+
+    .todo-ring::before {
+      content: '';
+      inline-size: 0.6em;
+      block-size: 0.6em;
+      border-radius: 50%;
+      background: var(--calendar-card-todo-ring, var(--primary-color));
+      opacity: 0;
+      transform: scale(0.8);
+      transition:
+        opacity 120ms ease,
+        transform 120ms ease;
+    }
+
+    input.todo-ring:checked::before,
+    .todo-ring.done::before {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    input.todo-ring:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+
+    input.todo-ring[aria-disabled='true'] {
+      cursor: default;
+    }
+
+    .todo-ring.thin {
+      inline-size: 16px;
+      block-size: 16px;
+      border-width: 1px;
+    }
+
+    .todo-ring.dotted {
+      border-style: dotted;
+    }
+
+    .todo-ring.pending {
+      opacity: 0.4;
+    }
+
+    .todo-body {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      min-inline-size: 0;
+      min-block-size: 44px;
+      padding-block: 4px;
+      padding-inline: 0 8px;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-text {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .todo-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(--calendar-card-font-size-event, inherit);
+    }
+
+    .todo-meta,
+    .todo-line-status {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+      color: var(--secondary-text-color);
+    }
+
+    .todo-line-status,
+    .todo-error,
+    .todo-danger {
+      color: var(--todo-error-ink);
+    }
+
+    /* Done reads in the completed ink, dimmed, never struck through. */
+    .todo-completed .todo-title {
+      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+    }
+
+    .todo-busy {
+      opacity: 0.6;
+    }
+
+    .todo-hairline {
+      margin-block: 4px;
+      border: 0;
+      border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.3));
+    }
+
+    .todo-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .todo-group-heading {
+      margin: 12px 0 4px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-group-heading.todo-list-heading {
+      color: var(--todo-heading-ink);
+    }
+
+    .todo-more {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-block-size: 44px;
+      padding-inline: 12px;
+      border: 0;
+      background: none;
+      color: var(--primary-color);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    /* ===== All: the board (spec 7.5) ===== */
+
+    .todo-board {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+      gap: 12px;
+    }
+
+    .todo-board-card {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+      padding: 4px 8px 8px;
+      border-radius: 12px;
+      background: var(--todo-tint);
+    }
+
+    .todo-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 44px;
+    }
+
+    .todo-card-heading {
+      display: flex;
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .todo-route {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      gap: 8px;
+      min-inline-size: 0;
+      min-block-size: 44px;
+      padding-inline: 4px;
+      border: 0;
+      border-radius: 10px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-add-to,
+    .todo-icon-button {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 44px;
+      block-size: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    /* ===== A list (spec 7.6) ===== */
+
+    .todo-add-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-block-size: 44px;
+    }
+
+    .todo-add-field {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      padding-block: 10px;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+    }
+
+    .todo-add-field::placeholder {
+      color: var(--secondary-text-color);
+      opacity: 1;
+    }
+
+    .todo-add-field:focus-visible {
+      outline: none;
+      box-shadow: inset 0 -2px 0 var(--primary-color);
+    }
+
+    .todo-pending-row {
+      inline-size: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+    }
+
+    .todo-failed {
+      cursor: pointer;
+    }
+
+    .todo-fold {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 44px;
+      margin-block-start: 8px;
+      padding-inline: 8px;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .todo-fold[aria-expanded='true'] .todo-chevron {
+      transform: rotate(90deg);
+    }
+
+    .todo-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 36px;
+      padding-inline: 12px;
+      border: 0;
+      border-radius: 18px;
+      background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12));
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .todo-button[disabled] {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    .todo-clear {
+      align-self: flex-start;
+      margin-block: 4px;
+    }
+
+    .todo-confirm {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-block: 4px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--todo-tint);
+    }
+
+    .todo-confirm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .todo-progress {
+      margin: 4px 0;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-loading {
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .todo-spinner {
+      inline-size: 20px;
+      block-size: 20px;
+      border: 2px solid var(--divider-color, rgba(127, 127, 127, 0.3));
+      border-block-start-color: var(--primary-color);
+      border-radius: 50%;
+      animation: todo-spin 0.8s linear infinite;
+    }
+
+    @keyframes todo-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .todo-visually-hidden {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* ===== The popover's to-do sessions (spec 10, 11) ===== */
+
+    .todo-pop-head {
+      display: flex;
+      align-items: center;
+    }
+
+    .todo-pop-head .cell.title {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
+    .todo-due-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      inline-size: 100%;
+      text-align: start;
+    }
+
+    .todo-panel .todo-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-required.todo-error {
+      color: var(--todo-error-ink);
+    }
+
+    .todo-status-line {
+      padding-inline: 14px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .todo-ring::before {
+        transition: none;
+      }
+      .todo-spinner {
+        animation: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .todo-ring {
+        border-color: CanvasText;
+      }
+      .todo-ring::before {
+        background: Highlight;
+      }
+      .todo-tile,
+      .todo-rail-row {
+        outline: 1px solid CanvasText;
+      }
+      .todo-tile.selected,
+      .todo-rail-row.selected {
+        outline: 2px solid Highlight;
+      }
     }
   `;
 }

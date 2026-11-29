@@ -15,6 +15,7 @@
  * snapshot sequence, in order of receipt; and each write's operation id ({@link TodoOps}).
  */
 
+import { Checkoffs } from './checkoff';
 import { type Due, NO_DUE, nextBoundary, parseDue } from './due';
 import type { TodoKit } from './kit';
 import { type OpsHost, TodoOps } from './ops';
@@ -96,15 +97,30 @@ export interface TodoConsumer {
   readFresh(listId: string): Promise<TodoItem[]>;
   /** The write coordinator of this card's connection; undefined without one. */
   readonly ops: TodoOps | undefined;
+  /** The check-offs of this card's connection; undefined without one. */
+  readonly checkoffs: Checkoffs | undefined;
   /** Lets go of every list: on disconnecting. */
   release(): void;
 }
 
 /** The store `install` hands every card. */
 export interface TodoStore {
-  /** A consumer for one card, told of changes to the lists it holds. */
-  consume(onChange: (change: TodoChange) => void): TodoConsumer;
+  /**
+   * A consumer for one card, told of changes to the lists it holds; `owner` names the dashboard
+   * card whose check-offs it owns, for a card that owns them.
+   */
+  consume(onChange: (change: TodoChange) => void, owner?: () => string | undefined): TodoConsumer;
+  /**
+   * Sends every check-off a card made and still holds, at once, once: the card went away
+   * (spec §13.1), whatever other cards still lease its lists.
+   *
+   * @param cardId - The card
+   */
+  flush(cardId: string): void;
 }
+
+/** Integrations that drop an item once it is completed, which then confirms a completion. */
+const DROPS_COMPLETED = new Set(['todoist', 'vikunja', 'grocy']);
 
 /** How long a list stays subscribed after its last consumer lets go. */
 export const LINGER = 5_000;
@@ -151,6 +167,7 @@ interface Registry {
   hass: Hass | undefined;
   readonly lists: Map<string, Entry>;
   readonly ops: TodoOps;
+  readonly checkoffs: Checkoffs;
   /** Its `ready` and `disconnected` listeners while it is in use, else null (`retire`). */
   listeners: { ready: () => void; disconnected: () => void } | null;
 }
@@ -258,6 +275,8 @@ export function diffItems(
  */
 export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   const registries = new WeakMap<Connection, Registry>();
+  /** The registries in use, for a flush, which looks through every connection. */
+  const inUse = new Set<Registry>();
   const consumers = new Set<Consumer>();
   let generations = 0;
   let leases = 0;
@@ -345,12 +364,23 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         );
       },
     };
+    const ops = new TodoOps(host);
     const registry: Registry = {
       connection,
       generation: (generations += 1),
       hass: undefined,
       lists: new Map(),
-      ops: new TodoOps(host),
+      ops,
+      checkoffs: new Checkoffs({
+        ops,
+        items: (listId) => registry.lists.get(listId)?.items,
+        dropsCompleted: (listId) =>
+          DROPS_COMPLETED.has(registry.hass?.entities?.[listId]?.platform ?? ''),
+        changed: (listId) => {
+          const entry = registry.lists.get(listId);
+          if (entry) notify(entry);
+        },
+      }),
       listeners: null,
     };
     registries.set(connection, registry);
@@ -364,6 +394,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
    * @param registry - The registry
    */
   function listen(registry: Registry): void {
+    inUse.add(registry);
     if (registry.listeners) return;
     const listeners = {
       disconnected: () => registry.ops.disconnected(),
@@ -407,6 +438,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     if ([...consumers].some((consumer) => consumer.registry === registry)) return;
     registry.listeners = null;
     registry.hass = undefined;
+    inUse.delete(registry);
     registry.connection.removeEventListener?.('disconnected', listeners.disconnected);
     registry.connection.removeEventListener?.('ready', listeners.ready);
   }
@@ -539,6 +571,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.fresh = true;
     entry.pushedAt = Date.now();
     if (!baseline) registry.ops.snapshot(entry.listId, items, entry.seq, entry.sub?.lease ?? 0);
+    registry.checkoffs.snapshot(
+      entry.listId,
+      items,
+      new Set([...change.added, ...change.changed, ...change.removed]),
+    );
     notify(entry, change);
     armBoundary();
     return true;
@@ -679,7 +716,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.linger = setTimeout(() => {
       if (entry.holders.size) return;
       close(registry, entry);
-      registry.ops.endList(listId);
+      registry.ops.endList(listId, true);
       registry.lists.delete(listId);
       retire(registry);
     }, LINGER);
@@ -697,9 +734,12 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   }
 
   return {
-    consume(onChange) {
+    flush(cardId) {
+      for (const registry of [...inUse]) registry.checkoffs.flush(cardId);
+    },
+    consume(onChange, owner) {
       const consumer: Consumer = { notify: onChange, registry: null, lists: new Set() };
-      return {
+      const api: TodoConsumer = {
         update(hass, listIds) {
           const connection = hass?.connection;
           const registry =
@@ -710,6 +750,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           if (registry !== previous) {
             releaseAll(consumer);
             consumer.registry = registry;
+            // What it, or its closed overlay, holds on the old connection is never sent through it
+            // (spec §3.4).
+            previous?.checkoffs.abandon(api, owner?.());
             // A replaced connection: what its writes would still prove, nothing will see.
             if (previous && ![...consumers].some((other) => other.registry === previous)) {
               previous.ops.invalidate();
@@ -788,6 +831,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         get ops() {
           return consumer.registry?.ops;
         },
+        get checkoffs() {
+          return consumer.registry?.checkoffs;
+        },
         release() {
           const registry = consumer.registry;
           releaseAll(consumer);
@@ -799,6 +845,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           armBoundary();
         },
       };
+      return api;
     },
   };
 }

@@ -179,6 +179,23 @@ export interface ResetButton {
   onActivate: () => void;
 }
 
+/**
+ * An empty, inert slot of a control's width, where the To-dos body hides a control the calendar
+ * body draws: the plan is the calendar body's, so nothing moves on a switch (spec §7.10).
+ */
+const SLOT = html`<span class="todos-slot" aria-hidden="true" inert></span>`;
+
+/**
+ * The + the row draws: the calendar's, or in the To-dos body the to-do one, where a list can take
+ * a to-do.
+ *
+ * @param toolbar - The controls the card wants
+ * @returns The button, or undefined for none
+ */
+function addButtonOf(toolbar: Omit<HeaderToolbar, 'labeled'>): AddEventButton | undefined {
+  return toolbar.body === 'todos' ? toolbar.todoAdd : toolbar.addEvent;
+}
+
 /** The to-do sidebar's button, `◧`, first in the action row on a card with to-do lists. */
 export interface TodosButton {
   /** Pressed while the sidebar, or the To-dos view's rail, shows. */
@@ -332,6 +349,18 @@ export interface HeaderToolbar {
    * view moves nothing (`utils/toolbar-fold.ts` › `ActionRow.spacerPx`).
    */
   todosSlot?: boolean;
+  /**
+   * The To-dos view's body (spec §7.10): the calendar body's controls and fold plan, unchanged, with
+   * the filter and search kept as empty slots of their width, the heading row holding the title
+   * alone, `◧` toggling the rail, and + adding a to-do.
+   */
+  body?: 'todos';
+  /** `◧` for the To-dos view's rail, where the rail can show; its slot stays empty otherwise. */
+  railButton?: TodosButton;
+  /** + in the To-dos view, where a list can take a to-do; its slot stays empty otherwise. */
+  todoAdd?: AddEventButton;
+  /** Whether the card has a title, without which the To-dos body draws no heading row. */
+  titled?: boolean;
   /** The reset button, at the end of the action row, before refresh. */
   reset?: ResetButton;
   /** The refresh button, at the end of the action row, before search. */
@@ -634,15 +663,21 @@ function renderStartControl(
   toolbar: HeaderToolbar,
   control: StartControl,
 ): TemplateResult | typeof nothing {
+  const todosBody = toolbar.body === 'todos';
   switch (control.kind) {
     case 'todos':
+      if (todosBody) return toolbar.railButton ? renderTodosButton(toolbar.railButton) : SLOT;
       return toolbar.todos ? renderTodosButton(toolbar.todos) : nothing;
     case 'filter': {
+      if (todosBody) return SLOT;
       const legend = foldedLegend(toolbar);
       return legend ? renderLegendButton(legend) : nothing;
     }
-    case 'add':
-      return toolbar.addEvent ? renderAddEventButton(toolbar.addEvent) : nothing;
+    case 'add': {
+      const add = addButtonOf(toolbar);
+      if (add) return renderAddEventButton(add);
+      return todosBody && toolbar.addEvent ? SLOT : nothing;
+    }
     case 'button': {
       const button = toolbar.customButtons?.[control.index];
       return button ? renderCustomButton(button) : nothing;
@@ -670,7 +705,8 @@ function menuRowFor(
       onActivate: (button: HTMLElement, pressed: ButtonPress | undefined) => void;
     }
   | undefined {
-  if (control.kind === 'add' && toolbar.addEvent) {
+  const add = addButtonOf(toolbar);
+  if (control.kind === 'add' && add) {
     return {
       icon: html`<svg
         class="toolbar-button-icon custom-menu-icon"
@@ -680,8 +716,8 @@ function menuRowFor(
       >
         <path d=${mdiPlus}></path>
       </svg>`,
-      label: toolbar.addEvent.label ?? UNLOCALIZED_ADD_EVENT_NAME,
-      onActivate: toolbar.addEvent.onActivate,
+      label: add.label ?? UNLOCALIZED_ADD_EVENT_NAME,
+      onActivate: add.onActivate,
     };
   }
   const button = control.kind === 'button' ? toolbar.customButtons?.[control.index] : undefined;
@@ -777,8 +813,15 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
  */
 function renderStartGroup(toolbar: HeaderToolbar): Array<TemplateResult | typeof nothing> {
   const fold = toolbar.startFold;
-  // The room kept for `◧` comes first, as `◧` would; nothing in a row without it.
-  const slot = toolbar.todosSlot ? [html`<span class="todos-slot" aria-hidden="true"></span>`] : [];
+  // The room kept for `◧` comes first, as `◧` would; nothing in a row without it. The To-dos body
+  // draws its rail's `◧` there, where the rail can show.
+  const slot = toolbar.todosSlot
+    ? [
+        toolbar.body === 'todos' && toolbar.railButton
+          ? renderTodosButton(toolbar.railButton)
+          : html`<span class="todos-slot" aria-hidden="true"></span>`,
+      ]
+    : [];
   if (!fold || fold.plan.overflow.length === 0) {
     return [
       ...slot,
@@ -1647,7 +1690,7 @@ function renderActionRow(
     <div class="toolbar-end">
       ${toolbar.reset ? renderResetButton(toolbar.reset, resetAlone) : nothing}
       ${toolbar.refresh ? renderRefreshButton(toolbar.refresh) : nothing}
-      ${toolbar.search ? renderSearchButton(toolbar.search) : nothing}
+      ${toolbar.search ? (toolbar.body === 'todos' ? SLOT : renderSearchButton(toolbar.search)) : nothing}
       ${toolbar.overlay ? renderOverlayButton(toolbar.overlay) : nothing}
       ${toolbar.close ? renderCloseButton(toolbar.close) : nothing}
     </div>
@@ -1678,7 +1721,9 @@ function renderActionRow(
  * @returns The row
  */
 function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): TemplateResult {
-  const chips = drawsLegendChips(toolbar) ? toolbar.legend : undefined;
+  // The To-dos body's heading row holds the title alone: the filter, the month and the dates act
+  // on the calendar (spec §7.10).
+  const chips = drawsLegendChips(toolbar) && toolbar.body !== 'todos' ? toolbar.legend : undefined;
   const heading = toolbar.heading;
   const className = [
     'card-toolbar',
@@ -1729,20 +1774,6 @@ export function drawsToolbar(toolbar: HeaderToolbar): boolean {
 }
 
 /**
- * Render the header toolbar, or nothing when it would hold no control.
- *
- * Where it sits is the layout rule. With no control the header is exactly as it was before
- * there was a toolbar, and the caller draws the title itself. With one, the header is two rows
- * above the events: the action row, when it holds a control, then the heading row, which takes
- * the title in, as a small label over the month. The title keeps its element and classes there,
- * inside `.header-container` still. Which row a control sits on depends on the configuration
- * and, for the chips alone, on whether all of them fit; never on the dates.
- *
- * @param toolbar - The controls the card wants
- * @param title - The header's title block: the `h1`, or the empty placeholder without a title
- * @returns The toolbar, title included, or undefined when it would be empty
- */
-/**
  * The toolbar's two rows apart, for a card whose heading row moves into the calendar column
  * beside the docked to-do sidebar; undefined where no toolbar is drawn.
  *
@@ -1755,7 +1786,10 @@ export function toolbarRows(
   title: TemplateResult,
 ): [TemplateResult | typeof nothing, TemplateResult] | undefined {
   if (!drawsToolbar(toolbar)) return undefined;
-  return [renderActionRow(toolbar, toolbar.labeled === true), renderHeadingRow(toolbar, title)];
+  return [
+    renderActionRow(toolbar, toolbar.labeled === true),
+    drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : html``,
+  ];
 }
 
 /** What the card hands the wrapper for the capsule, the To-dos view's way in without a switcher. */
@@ -1799,6 +1833,20 @@ export function renderCapsule(capsule: Capsule): TemplateResult {
   </button>`;
 }
 
+/**
+ * Render the header toolbar, or nothing when it would hold no control.
+ *
+ * Where it sits is the layout rule. With no control the header is exactly as it was before
+ * there was a toolbar, and the caller draws the title itself. With one, the header is two rows
+ * above the events: the action row, when it holds a control, then the heading row, which takes
+ * the title in, as a small label over the month. The title keeps its element and classes there,
+ * inside `.header-container` still. Which row a control sits on depends on the configuration
+ * and, for the chips alone, on whether all of them fit; never on the dates.
+ *
+ * @param toolbar - The controls the card wants
+ * @param title - The header's title block: the `h1`, or the empty placeholder without a title
+ * @returns The toolbar, title included, or undefined when it would be empty
+ */
 export function renderHeaderToolbar(
   toolbar: HeaderToolbar,
   title: TemplateResult,
@@ -1806,5 +1854,16 @@ export function renderHeaderToolbar(
   if (!drawsToolbar(toolbar)) return undefined;
 
   const labeled = toolbar.labeled === true;
-  return html`${renderActionRow(toolbar, labeled)}${renderHeadingRow(toolbar, title)}`;
+  return html`${renderActionRow(toolbar, labeled)}${drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : nothing}`;
+}
+
+/**
+ * Whether the heading row is drawn: always, but in the To-dos body of a card without a title,
+ * where it would hold nothing (spec §7.10).
+ *
+ * @param toolbar - The controls the card wants
+ * @returns True to draw it
+ */
+function drawsHeadingRow(toolbar: HeaderToolbar): boolean {
+  return toolbar.body !== 'todos' || toolbar.titled === true;
 }

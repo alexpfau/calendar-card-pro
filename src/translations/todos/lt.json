@@ -1,5 +1,48 @@
 {
   "needsVersion": "Needs Home Assistant {version} or later",
   "notSetUp": "To-do lists aren't set up in Home Assistant.",
-  "unavailable": "Unavailable"
+  "unavailable": "Unavailable",
+  "todo": "To-do",
+  "overdue": "Overdue",
+  "overdueCount": {
+    "one": "{count} overdue",
+    "few": "{count} overdue",
+    "other": "{count} overdue"
+  },
+  "dueTodayCount": {
+    "one": "{count} due today",
+    "few": "{count} due today",
+    "other": "{count} due today"
+  },
+  "todoCount": {
+    "one": "{count} to-dos",
+    "few": "{count} to-dos",
+    "other": "{count} to-dos"
+  },
+  "noDate": "No date",
+  "time": "Time",
+  "readOnly": "Read only",
+  "addOnly": "Add only",
+  "completed": "Completed",
+  "open": "Open",
+  "noStatus": "No status",
+  "calendar": "Calendar",
+  "addWithDetails": "Add with details",
+  "addToList": "Add to {list}",
+  "adding": "Adding…",
+  "notConfirmed": "Not confirmed yet",
+  "saveFailed": "Not saved: {reason}",
+  "itemGone": "This to-do is no longer available.",
+  "descriptionNotKept": "{list} doesn't keep notes.",
+  "timeNotKept": "{list} doesn't keep times.",
+  "dateNotKept": "{list} doesn't keep dates.",
+  "clearProgress": "Removed {done} of {total}",
+  "nothingToday": "Nothing due today",
+  "allDone": "All done",
+  "scheduled": "Scheduled",
+  "all": "All",
+  "myLists": "My Lists",
+  "nothingScheduled": "Nothing scheduled",
+  "noCompleted": "No completed to-dos",
+  "noDueDates": "None of these lists keeps due dates."
 }

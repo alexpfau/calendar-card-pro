@@ -1781,7 +1781,17 @@ export interface Hass {
    */
   entities?: Record<
     string,
-    { entity_id: string; device_id?: string | null; area_id?: string | null; labels?: string[] }
+    {
+      entity_id: string;
+      device_id?: string | null;
+      area_id?: string | null;
+      labels?: string[];
+      /**
+       * The integration it belongs to. Read by a card with to-do lists alone, whose completions
+       * confirm by the item vanishing on integrations that drop completed items (`todos.js`).
+       */
+      platform?: string;
+    }
   >;
   devices?: Record<
     string,

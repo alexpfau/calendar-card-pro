@@ -28,11 +28,19 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Recorder, deliverWidth, serializeDocument, settle } from './helpers/zero-impact';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import {
+  Recorder,
+  callerInSrc,
+  deliverWidth,
+  serializeDocument,
+  settle,
+} from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
+import { LINGER } from '../src/todos/store';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint } from '../src/utils/view-choice';
@@ -688,7 +696,13 @@ describe('a card without a to-do list', () => {
  *    and one stop, make and observe of the head-pin observer and of the month probes' observer
  *    is dropped: the rebuild stops the observers watching the old elements and makes new ones
  *    for the new elements.
- * 3. Three declarations may differ, each exactly once, because happy-dom's CSSOM gets the
+ * 3. Each activity record may hold the card letting go of the lists it had, once each and nothing
+ *    more, since a card that drops its lists must release their leases or leak their
+ *    subscriptions: the list's 5 s linger timer (`releaseList`), the day-boundary timer stopped
+ *    with the store's last consumer (`armBoundary`), and the store's `visibilitychange` listener
+ *    removed with it. The timers after the linger's are numbered as though it were absent. That
+ *    the release then finishes, with nothing of the lists left, is proved apart below.
+ * 4. Three declarations may differ, each exactly once, because happy-dom's CSSOM gets the
  *    in-place path the record took wrong where a browser does not. Measured in this suite, and in
  *    Chromium and WebKit, where a card reconfigured in place, one rebuilt and a fresh one hold the
  *    same declarations and computed styles for all three:
@@ -711,6 +725,68 @@ const OBSERVER_ROLES: Readonly<Record<string, string>> = {
 
 /** The observers the rebuild makes again, once each. */
 const REMADE = ['head pin', 'month probes'];
+
+/** The card letting go of the lists it had: once each in every activity record. */
+const RELEASE = [
+  /^\s*"#\d+ setTimeout\(5000\) by releaseList @ src\/todos\/store\.ts",?$/,
+  /^\s*"clearTimeout\((?:#\d+|unknown)\) by armBoundary @ src\/todos\/store\.ts",?$/,
+  /^\s*"document remove visibilitychange by Object\.release @ src\/todos\/store\.ts",?$/,
+];
+
+/**
+ * A record without the release's lines, once each in every activity record, its timers numbered
+ * again in order of scheduling, and each line without the comma a removed neighbor leaves.
+ *
+ * @param text - A record
+ * @returns The record, or why the release is not as the rule allows
+ */
+function withoutRelease(text: string): { lines: string[] } | { error: string } {
+  const lines: string[] = [];
+  let counts: number[] | undefined;
+  const sections: number[][] = [];
+  for (const line of text.split('\n')) {
+    if (line.startsWith('## ')) {
+      counts = line.startsWith('## activity') ? [0, 0, 0] : undefined;
+      if (counts) sections.push(counts);
+    }
+    const which = RELEASE.findIndex((pattern) => pattern.test(line));
+    if (which === -1) {
+      lines.push(line);
+      continue;
+    }
+    if (!counts) return { error: `a release line outside an activity record: ${line}` };
+    counts[which] += 1;
+  }
+  const off = sections.find((each) => each.some((count) => count !== 1));
+  if (off) return { error: `release lines ${off}` };
+  return { lines: renumberTimers(lines) };
+}
+
+/**
+ * A record's lines with each activity record's timers numbered in order of scheduling, and no
+ * closing comma on an activity line. The record's DOM is left exactly as it is.
+ *
+ * @param lines - The record's lines
+ * @returns The lines
+ */
+function renumberTimers(lines: readonly string[]): string[] {
+  let numbers: Map<string, number> | undefined;
+  return lines.map((line) => {
+    if (line.startsWith('## ')) numbers = line.startsWith('## activity') ? new Map() : undefined;
+    if (!numbers) return line;
+    const timer =
+      /"(?:#(\d+) (?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\(|(?:clearTimeout|clearInterval|cancelAnimationFrame|cancelIdleCallback)\(#(\d+)\))/.exec(
+        line,
+      );
+    const id = timer?.[1] ?? timer?.[2];
+    let renamed = line;
+    if (id !== undefined) {
+      if (!numbers.has(id)) numbers.set(id, numbers.size);
+      renamed = line.replace(`#${id}`, `#${numbers.get(id)}`);
+    }
+    return renamed.replace(/,$/, '');
+  });
+}
 
 /** The declarations happy-dom's in-place path records otherwise: property, recorded, rebuilt. */
 const HAPPY_DOM_IN_PLACE: ReadonlyArray<readonly [string, string | undefined, string | undefined]> =
@@ -763,7 +839,9 @@ function declarations(css: string): Map<string, string> {
  * @returns Where it differs beyond the rule, or null where it does not
  */
 function beyondRebuild(rebuilt: string, recorded: string): string | null {
-  const ours = namedObservers(rebuilt);
+  const released = withoutRelease(rebuilt);
+  if ('error' in released) return released.error;
+  const ours = namedObservers(released.lines.join('\n'));
   const kept: string[] = [];
   const remade: string[] = [];
   for (let at = 0; at < ours.length; at += 1) {
@@ -777,7 +855,7 @@ function beyondRebuild(rebuilt: string, recorded: string): string | null {
     kept.push(ours[at]);
   }
   if ([...remade].sort().join() !== REMADE.join()) return `observers made again: ${remade}`;
-  const theirs = namedObservers(recorded);
+  const theirs = namedObservers(renumberTimers(recorded.split('\n')).join('\n'));
   if (kept.length !== theirs.length) return `${kept.length} lines, not ${theirs.length}`;
   const used = HAPPY_DOM_IN_PLACE.map(() => 0);
   for (const [line, mine] of kept.entries()) {
@@ -828,6 +906,10 @@ describe('a card without a to-do list, with every to-do surface on', () => {
               ? ['"ResizeObserver #9 created by CalendarCardPro._syncHeadPin @ x",', line]
               : [line],
           ),
+          // A second linger timer, where the release allows one per record.
+          lines.flatMap((line) =>
+            RELEASE[0].test(line) ? [line, line.replace(/#\d+/, '#99')] : [line],
+          ),
         ];
         for (const change of planted)
           expect(beyondRebuild(change.join('\n'), recorded)).not.toBeNull();
@@ -844,6 +926,171 @@ describe('a card without a to-do list, with every to-do surface on', () => {
       }
     });
   }
+});
+
+/**
+ * What `src/todos/` holds from the moment this is called: its timers still pending, and its
+ * listeners on the document and the window. The card's own code schedules no to-do timer, so
+ * this is everything to-dos can leave running.
+ *
+ * @returns The two, and a way to stop watching
+ */
+function watchTodos() {
+  const timers = new Map<unknown, string>();
+  const listeners: Array<{ target: string; type: string; listener: unknown; caller: string }> = [];
+  const restores: Array<() => void> = [];
+  const ours = (caller: string) => caller.includes('@ src/todos/');
+  for (const scope of [...new Set([globalThis, window])] as Array<Record<string, unknown>>) {
+    for (const [schedule, clear] of [
+      ['setTimeout', 'clearTimeout'],
+      ['setInterval', 'clearInterval'],
+      ['requestAnimationFrame', 'cancelAnimationFrame'],
+    ] as const) {
+      const realSchedule = scope[schedule] as (...args: unknown[]) => unknown;
+      const realClear = scope[clear] as (...args: unknown[]) => unknown;
+      scope[schedule] = function (this: unknown, callback: unknown, ...rest: unknown[]) {
+        const caller = callerInSrc();
+        if (!ours(caller) || typeof callback !== 'function')
+          return realSchedule.call(this, callback, ...rest);
+        let id: unknown;
+        const fired = (...args: unknown[]) => {
+          if (schedule !== 'setInterval') timers.delete(id);
+          return (callback as (...a: unknown[]) => unknown)(...args);
+        };
+        id = realSchedule.call(this, fired, ...rest);
+        timers.set(id, `${schedule} by ${caller}`);
+        return id;
+      };
+      scope[clear] = function (this: unknown, id: unknown) {
+        timers.delete(id);
+        return realClear.call(this, id);
+      };
+      restores.push(() => {
+        scope[schedule] = realSchedule;
+        scope[clear] = realClear;
+      });
+    }
+  }
+  for (const [name, target] of [
+    ['document', document],
+    ['window', window],
+  ] as const) {
+    const add = target.addEventListener;
+    const remove = target.removeEventListener;
+    target.addEventListener = function (this: EventTarget, ...args: Parameters<typeof add>) {
+      const caller = callerInSrc();
+      if (ours(caller)) listeners.push({ target: name, type: args[0], listener: args[1], caller });
+      return add.apply(this, args);
+    } as typeof add;
+    target.removeEventListener = function (this: EventTarget, ...args: Parameters<typeof remove>) {
+      const at = listeners.findIndex(
+        (each) => each.target === name && each.type === args[0] && each.listener === args[1],
+      );
+      if (at !== -1) listeners.splice(at, 1);
+      return remove.apply(this, args);
+    } as typeof remove;
+    restores.push(() => {
+      target.addEventListener = add;
+      target.removeEventListener = remove;
+    });
+  }
+  return {
+    timers: () => [...timers.values()],
+    listeners: () => listeners.map(({ target, type, caller }) => `${target} ${type} by ${caller}`),
+    stop: () => restores.reverse().forEach((restore) => restore()),
+  };
+}
+
+describe('a card that dropped its lists', () => {
+  it('lets go of every one once the linger ends', { timeout: 60_000 }, async () => {
+    const entry = CASES.find((each) => each.name === REBUILT_ONCE)!;
+    for (const surface of EVERY_SURFACE) TodoConfig.TODO_SURFACES.add(surface);
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    EventUtils.clearPageStore();
+    const watch = watchTodos();
+    const todo = fakeTodoHass({ lists: { 'todo.chores': '1' } });
+    // The calendar side keeps a `ready` listener per connection for good (live-calendars.ts), so
+    // the connection's listeners are told apart by who added them.
+    const addedBy = new Map<unknown, string>();
+    const addOn = todo.connection.addEventListener;
+    todo.connection.addEventListener = (type, listener) => {
+      addedBy.set(listener, callerInSrc());
+      addOn(type, listener);
+    };
+    const onConnection = () =>
+      [...todo.listeners.ready, ...todo.listeners.disconnected]
+        .map((listener) => addedBy.get(listener) ?? '')
+        .filter((caller) => caller.includes('@ src/todos/'));
+    const calendar = (id: string, name: string) => ({
+      entity_id: id,
+      state: 'off',
+      attributes: { friendly_name: name },
+      last_changed: '2026-06-17T08:00:00Z',
+      last_updated: '2026-06-17T08:00:00Z',
+    });
+    const hass = {
+      ...todo.hass,
+      states: { ...todo.hass.states, [ANNA]: calendar(ANNA, 'Anna'), [BEN]: calendar(BEN, 'Ben') },
+      locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+      language: 'en',
+      config: { country: 'DE', time_zone: 'UTC', version: '2026.11.0' },
+      themes: { darkMode: false },
+      user: { id: 'u-anna', is_admin: true },
+      entities: {},
+      devices: {},
+      areas: {},
+      callApi: () => Promise.resolve([]),
+      localize: (key: string) => STRINGS[key] ?? '',
+      formatEntityState: (_state: unknown, value?: string) => String(value ?? ''),
+    } as unknown as Types.Hass;
+    const full = (config: Record<string, unknown>) => ({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA, BEN],
+      ...config,
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    try {
+      card.setConfig(full(entry.reconfiguredFrom!));
+      card.hass = hass;
+      document.body.appendChild(card);
+      await play(card, 0);
+      deliverWidth(card, entry.width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await play(card);
+      await settleLoads(card);
+      todo.push('todo.chores', [pushed('w1', 'Water the plants')]);
+      await play(card);
+      // The list is really held: subscribed, watched for the connection and the tab, timed.
+      expect(todo.live('todo.chores')).toHaveLength(1);
+      expect(onConnection().length).toBeGreaterThan(0);
+      expect(watch.listeners()).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^document visibilitychange by .* @ src\/todos\/store\.ts$/),
+        ]),
+      );
+      expect(watch.timers().length).toBeGreaterThan(0);
+
+      card.setConfig(full(entry.config));
+      await play(card);
+      // Released, and lingering: the release has started and not yet finished.
+      expect(watch.timers()).toContain('setTimeout by releaseList @ src/todos/store.ts');
+      expect(todo.live('todo.chores')).toHaveLength(1);
+
+      await play(card, LINGER + 1000);
+      expect(watch.timers()).toEqual([]);
+      expect(watch.listeners()).toEqual([]);
+      expect(todo.live('todo.chores')).toEqual([]);
+      expect(onConnection()).toEqual([]);
+    } finally {
+      card.remove();
+      await play(null, 0);
+      watch.stop();
+      document.body.replaceChildren();
+      vi.useRealTimers();
+      TodoConfig.TODO_SURFACES.clear();
+    }
+  });
 });
 
 /** The card the editor is opened on, before each variant is laid over it. */

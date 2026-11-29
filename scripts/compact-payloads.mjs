@@ -901,6 +901,354 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
   return out;
 }
 
+/** Whether a node is an `html` or `css` template, as the collapse finds them. */
+function isTagged(node, tag) {
+  return ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && node.tag.text === tag;
+}
+
+/**
+ * The values under which a browser keeps a template's line breaks or its runs of spaces, as
+ * `white-space` (and its longhand `white-space-collapse`) writes them. Under any of them, the
+ * collapse's one space draws differently from the run it replaced.
+ */
+const KEEPS_WHITESPACE =
+  /(?:^|\s)(?:pre|pre-wrap|pre-line|break-spaces|preserve|preserve-breaks|preserve-spaces)(?=\s|$)/;
+
+/** Elements a browser draws under `white-space: pre` or `pre-wrap` by its own stylesheet. */
+const PRE_ELEMENTS = ['listing', 'plaintext', 'pre', 'textarea', 'xmp'];
+
+/** Elements with no content and no end tag. */
+const VOID_ELEMENTS = new Set([
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'source',
+  'track',
+  'wbr',
+]);
+
+/**
+ * Splits a selector list or a selector at its top-level occurrences of `at`, so `:is(a, b)` and
+ * `[title="a b"]` stay whole.
+ */
+function splitTopLevel(text, at) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (depth === 0 && at.test(ch)) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+/**
+ * Every `white-space` declaration in a stylesheet's text, with the style rule holding it.
+ * Comments go first; quotes and parentheses are tracked, so a brace or a semicolon inside a
+ * string or a condition ends nothing.
+ */
+function whiteSpaceDeclarations(text) {
+  const css = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  const rules = [];
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (depth > 0) continue;
+    else if (ch === '{') {
+      rules.push(css.slice(start, i).trim());
+      start = i + 1;
+    } else if (ch === ';' || ch === '}') {
+      const found = /^\s*white-space(?:-collapse)?\s*:\s*([^]*?)\s*$/i.exec(css.slice(start, i));
+      if (found) {
+        const rule = rules.findLast((prelude) => !prelude.startsWith('@')) ?? '';
+        out.push({ selector: rule, value: found[1].replace(/!important$/i, '').trim() });
+      }
+      if (ch === '}') rules.pop();
+      start = i + 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * What the stylesheets in `sources` draw under a `white-space` that keeps a template's
+ * whitespace: the classes of each such rule's subject, and the elements a browser draws that way
+ * by itself or a rule names by type. A rule on a pseudo-element draws generated content, not a
+ * template's text, and is left out. A rule whose subject names neither, such as `:host` or `*`,
+ * fails: the gate could not tell which text it reaches.
+ *
+ * @param sources - `[id, code]` of each source file
+ * @returns The classes and the element names
+ */
+export function whiteSpacePreRules(sources) {
+  const classes = new Set();
+  const elements = new Set(PRE_ELEMENTS);
+  for (const [id, code] of sources) {
+    if (!code.includes('css`')) continue;
+    const ast = parse(code, id);
+    walk(ast, (node) => {
+      if (!isTagged(node, 'css')) return;
+      const text = templateChunks(node.template, ast)
+        .map(([start, end]) => code.slice(start, end))
+        .join(' ');
+      for (const { selector, value } of whiteSpaceDeclarations(text)) {
+        if (!KEEPS_WHITESPACE.test(value)) continue;
+        for (const part of splitTopLevel(selector, /,/)) {
+          if (/::|:(?:before|after|first-line|first-letter)(?![\w-])/.test(part)) continue;
+          const subject = splitTopLevel(part, /[\s>+~]/).pop() ?? '';
+          const named = [...subject.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((match) => match[1]);
+          const type = /^[a-zA-Z][\w-]*/.exec(subject)?.[0];
+          if (named.length) named.forEach((name) => classes.add(name));
+          else if (type) elements.add(type.toLowerCase());
+          else {
+            fail(
+              id,
+              `white-space: ${value} on "${part}" names no class or element, so the template ` +
+                'whitespace gate cannot tell which text it reaches. Give the rule a class.',
+            );
+          }
+        }
+      }
+    });
+  }
+  return { classes, elements };
+}
+
+/**
+ * {@link whiteSpacePreRules} over every source file under `root/src`.
+ *
+ * @param root - The repository
+ * @returns The classes and the element names
+ */
+export function sourceWhiteSpacePreRules(root = process.cwd()) {
+  return whiteSpacePreRules(
+    sourceFiles(path.join(path.resolve(root), 'src')).map((file) => [
+      file,
+      readFileSync(file, 'utf8'),
+    ]),
+  );
+}
+
+/**
+ * Where {@link collapseTemplateWhitespace} would change what is drawn: a run of whitespace
+ * spanning a line break in an `html` template's static text, inside an element drawn under a
+ * `white-space` that keeps it. Such an element is one of `rules.elements`, or carries one of
+ * `rules.classes` in its `class` attribute, written there or in a binding whose expression names
+ * the class in a string (one hop through a variable of this file included), or has `white-space`
+ * in its `style`. Its descendants count too, since `white-space` is inherited: the templates an
+ * interpolation inside it writes out, and those of the functions and variables of this file it
+ * names, are read as wholly inside it.
+ *
+ * A template from another module, interpolated into such an element, is not followed.
+ *
+ * @param code - A source file
+ * @param id - Its path, for messages
+ * @param rules - From {@link whiteSpacePreRules}
+ * @returns Each such run: its line and column, and the element it is inside
+ */
+export function preTextViolations(code, id, rules) {
+  if (!code.includes('html`')) return [];
+  const ast = parse(code, id);
+  const declared = new Map();
+  walk(ast, (node) => {
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
+      node.name &&
+      ts.isIdentifier(node.name)
+    ) {
+      declared.set(node.name.text, [...(declared.get(node.name.text) ?? []), node]);
+    }
+  });
+  const referenced = (expression, visit) =>
+    walk(expression, (node) => {
+      if (!ts.isIdentifier(node)) return;
+      const parent = node.parent;
+      if (parent && ts.isPropertyAccessExpression(parent) && parent.name === node) return;
+      for (const declaration of declared.get(node.text) ?? []) visit(declaration);
+    });
+  const strings = (node) => {
+    const out = [];
+    walk(node, (each) => {
+      if (ts.isStringLiteralLike(each)) out.push(each.text);
+      else if (ts.isTemplateExpression(each)) {
+        out.push(each.head.text, ...each.templateSpans.map((span) => span.literal.text));
+      }
+    });
+    return out;
+  };
+  const namesClass = (expression) => {
+    const texts = strings(expression);
+    referenced(expression, (declaration) => {
+      if (ts.isVariableDeclaration(declaration) && declaration.initializer) {
+        texts.push(...strings(declaration.initializer));
+      }
+    });
+    return texts.some((text) => text.split(/\s+/).some((token) => rules.classes.has(token)));
+  };
+  const keepsStyle = (text) =>
+    /white-?space(?:-collapse)?/i.test(text) &&
+    /(?:pre|break-spaces|preserve)/i.test(text.slice(text.search(/white-?space/i)));
+
+  const found = new Map();
+  const queue = [];
+  const scanned = new Set();
+  const enqueue = (template, inherited) => {
+    const key = `${template.pos}:${inherited}`;
+    if (scanned.has(key)) return;
+    scanned.add(key);
+    queue.push([template, inherited]);
+  };
+  const followInside = (expression) => {
+    walk(expression, (node) => {
+      if (isTagged(node, 'html')) enqueue(node.template, true);
+    });
+    referenced(expression, (declaration) => {
+      const body = ts.isFunctionDeclaration(declaration)
+        ? declaration.body
+        : declaration.initializer;
+      if (body) followInside(body);
+    });
+  };
+
+  const scan = (template, inherited) => {
+    const chunks = templateChunks(template, ast);
+    const spans = ts.isNoSubstitutionTemplateLiteral(template) ? [] : template.templateSpans;
+    const open = [];
+    let tag = null;
+    let state = 'text';
+    const inside = () =>
+      inherited
+        ? 'a template interpolated inside such an element'
+        : open.findLast((element) => element.keeps)?.what;
+    const finish = (selfClosing) => {
+      if (tag.closing) {
+        const at = open.findLastIndex((element) => element.name === tag.name);
+        if (at >= 0) open.length = at;
+        return;
+      }
+      const attrs = tag.attrs;
+      const written = /(?:^|\s)class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs);
+      const tokens = (written?.slice(1).find((value) => value !== undefined) ?? '').split(/\s+/);
+      const style = /(?:^|\s)style\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+      const keeps =
+        tag.keeps ||
+        rules.elements.has(tag.name) ||
+        tokens.some((token) => rules.classes.has(token)) ||
+        (style !== null && keepsStyle(style[1] ?? style[2]));
+      if (!selfClosing && !VOID_ELEMENTS.has(tag.name)) {
+        open.push({
+          name: tag.name,
+          keeps,
+          what: `<${tag.name}${written ? ` class="${tokens.join(' ').trim()}"` : ''}>`,
+        });
+      }
+    };
+    chunks.forEach(([start, end], index) => {
+      for (let i = start; i < end; i++) {
+        const ch = code[i];
+        if (state === 'comment') {
+          if (code.startsWith('-->', i)) {
+            state = 'text';
+            i += 2;
+          }
+          continue;
+        }
+        if (state === '"' || state === "'") {
+          if (ch === state) state = 'tag';
+          tag.attrs += ch;
+          continue;
+        }
+        if (state === 'tag') {
+          if (ch === '"' || ch === "'") state = ch;
+          else if (ch === '>') {
+            finish(code[i - 1] === '/');
+            state = 'text';
+            continue;
+          }
+          tag.attrs += ch;
+          continue;
+        }
+        if (code.startsWith('<!--', i)) {
+          state = 'comment';
+          i += 3;
+          continue;
+        }
+        const opening = ch === '<' ? /^<(\/?)([a-zA-Z][\w-]*)/.exec(code.slice(i, end)) : null;
+        if (opening) {
+          tag = {
+            name: opening[2].toLowerCase(),
+            closing: opening[1] === '/',
+            attrs: ' ',
+            keeps: false,
+          };
+          state = 'tag';
+          i += opening[0].length - 1;
+          continue;
+        }
+        if (!ASCII_SPACE.test(ch)) continue;
+        let j = i;
+        while (j < end && ASCII_SPACE.test(code[j])) j++;
+        const what = inside();
+        if (what && code.slice(i, j).includes('\n')) {
+          const { line, character } = ast.getLineAndCharacterOfPosition(i);
+          found.set(i, { line: line + 1, column: character + 1, inside: what });
+        }
+        i = j - 1;
+      }
+      if (index >= spans.length) return;
+      const expression = spans[index].expression;
+      if (state === 'text') {
+        if (inside()) followInside(expression);
+      } else if (state !== 'comment') {
+        const binding = /(?:^|\s)[.?]?(class|classname|style)\s*=\s*(?:"[^"]*|'[^']*)?$/i.exec(
+          tag.attrs,
+        );
+        if (binding?.[1].toLowerCase() === 'style') {
+          if (keepsStyle(expression.getText(ast)) || strings(expression).some(keepsStyle)) {
+            tag.keeps = true;
+          }
+        } else if (binding && namesClass(expression)) tag.keeps = true;
+        tag.attrs += ' \0 ';
+      }
+    });
+  };
+
+  walk(ast, (node) => {
+    if (isTagged(node, 'html')) enqueue(node.template, false);
+  });
+  while (queue.length) scan(...queue.shift());
+  return [...found.values()].sort((a, b) => a.line - b.line || a.column - b.column);
+}
+
 /**
  * In a stylesheet, a run of whitespace spanning a line break goes entirely after a brace or a
  * semicolon or before a brace, and becomes one space elsewhere, where it may be a

@@ -37,7 +37,8 @@ export const todoSeamStyles: CSSResult = css`
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--error-color, #db4437);
+    /* Its ink comes with todos.js, as the overdue class does, which only that file's counts set. */
+    background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
     box-shadow: 0 0 0 2px var(--calendar-card-background-color, var(--card-background-color));
   }
 
@@ -137,9 +138,50 @@ export const todoSeamStyles: CSSResult = css`
     background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
   }
 
+  /* The To-dos view takes the events area's place and its share: from a basis of nothing where
+     the card has a height of its own, a Sections slot or a card height, so it fits that height and
+     scrolls inside it rather than growing the slot; its own height otherwise (card-size.ts). */
   .todo-view {
-    flex: 1 1 auto;
+    display: flex;
+    flex: var(--calendar-card-content-flex, 1 1 auto);
+    flex-direction: column;
     min-height: 0;
+  }
+
+  /* The viewport's height unit for the two rules below: dvh only where it is understood, set as a
+     unit rather than written into each rule twice, since a declaration holding var() parses
+     everywhere and a dvh form would override the vh one where dvh is unknown (spec 7.9). */
+  ha-card {
+    --todo-vh: 1vh;
+  }
+
+  @supports (height: 1dvh) {
+    ha-card {
+      --todo-vh: 1dvh;
+    }
+  }
+
+  /* A mixed card that starts on To-dos has measured nothing: this height, under its own cap, until
+     its first switch to a layout. */
+  ha-card.todo-cold {
+    height: min(480px, 70 * var(--todo-vh));
+  }
+
+  /* A to-do-only card from 720px: a floor that brings its body to 360px, the chrome measured into
+     --todo-chrome-block-size, under the viewport's cap and the author's (--todo-cap), which win. */
+  ha-card.todo-floor {
+    max-height: min(90 * var(--todo-vh), var(--todo-cap, 100000px));
+    min-height: min(
+      360px + var(--todo-chrome-block-size, 0px),
+      90 * var(--todo-vh),
+      var(--todo-cap, 100000px)
+    );
+  }
+
+  .todo-load-failed {
+    margin: 0;
+    padding: 12px 0;
+    color: var(--secondary-text-color);
   }
 
   .todo-status {

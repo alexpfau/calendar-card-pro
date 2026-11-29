@@ -1,0 +1,187 @@
+/**
+ * The To-dos view's destinations that read no clock (spec §3.6, §7.4 to §7.10): the board's row
+ * bound, the list + adds to, the rail's counts, the Completed order, rows kept in place after a
+ * press, and when Today and Scheduled are offered. The clock's half is in
+ * `todo-destinations.dst.test.ts`.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import { type Due, NO_DUE, dueState, parseDue } from '../src/todos/due';
+import {
+  type Kept,
+  type ListModel,
+  type Model,
+  NONE_KEPT,
+  type RowModel,
+  boardRows,
+  completedRows,
+  defaultList,
+  offersDates,
+  openRows,
+  railCounts,
+} from '../src/todos/model';
+import type { TodoItem } from '../src/todos/store';
+
+const NOW = Date.parse('2026-06-17T10:00:00Z');
+
+/** A row: open unless `done`, with a completion time where one is given. */
+function row(
+  listId: string,
+  index: number,
+  {
+    due = NO_DUE,
+    done = false,
+    completedAt,
+  }: { due?: Due; done?: boolean; completedAt?: number } = {},
+): RowModel {
+  const item: TodoItem = {
+    listId,
+    uid: `u${index}`,
+    identity: true,
+    providerIndex: index,
+    summary: `Item ${index}`,
+    description: null,
+    state: done ? 'completed' : 'open',
+    noStatus: false,
+    due,
+    completedAt,
+    seq: 1,
+  };
+  return {
+    key: `uid\n${listId}\nu${index}`,
+    listId,
+    item,
+    done,
+    due: dueState(due, !done, NOW),
+    checkable: true,
+  };
+}
+
+/** A list of rows, available, fresh and able to add unless said otherwise. */
+function list(id: string, rows: RowModel[], over: Partial<ListModel> = {}): ListModel {
+  return {
+    id,
+    name: id,
+    color: '#000',
+    order: 0,
+    status: 'ready',
+    available: true,
+    mask: 0,
+    writable: true,
+    can: { add: true, check: true, edit: true, delete: true },
+    keeps: { date: false, time: false, notes: false },
+    dated: rows.some((each) => each.item.due.kind !== 'none'),
+    rows,
+    openCount: rows.filter((each) => !each.done).length,
+    overdueCount: rows.filter((each) => each.due.overdue).length,
+    fresh: true,
+    ...over,
+  };
+}
+
+const model = (...lists: ListModel[]): Model => ({ lists, now: NOW });
+const indexes = (rows: readonly RowModel[]) => rows.map((each) => each.item.providerIndex);
+
+describe('a board card', () => {
+  it('draws six rows where that is all, else five and the rest as more', () => {
+    const rows = (count: number) => Array.from({ length: count }, (_, at) => row('todo.a', at));
+    expect(boardRows(rows(0))).toEqual({ rows: [], more: 0 });
+    expect(indexes(boardRows(rows(6)).rows)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(boardRows(rows(6)).more).toBe(0);
+    expect(indexes(boardRows(rows(7)).rows)).toEqual([0, 1, 2, 3, 4]);
+    expect(boardRows(rows(7)).more).toBe(2);
+  });
+});
+
+describe('the list + adds to', () => {
+  const undated = list('todo.undated', [], { order: 0 });
+  const dated = list('todo.dated', [], {
+    order: 1,
+    keeps: { date: true, time: false, notes: false },
+  });
+  const locked = list('todo.locked', [], {
+    can: { add: false, check: false, edit: false, delete: false },
+  });
+
+  it('is the first list that adds, preferring one that keeps dates on Today and Scheduled', () => {
+    expect(defaultList(model(undated, dated), 'all')?.id).toBe('todo.undated');
+    expect(defaultList(model(undated, dated), 'completed')?.id).toBe('todo.undated');
+    expect(defaultList(model(undated, dated), 'today')?.id).toBe('todo.dated');
+    expect(defaultList(model(undated, dated), 'scheduled')?.id).toBe('todo.dated');
+    expect(defaultList(model(locked, undated), 'today')?.id).toBe('todo.undated');
+  });
+
+  it('is a list’s own on its destination, and none where it cannot add', () => {
+    expect(defaultList(model(undated, dated), 'list:todo.dated')?.id).toBe('todo.dated');
+    expect(defaultList(model(undated, locked), 'list:todo.locked')).toBeUndefined();
+    expect(defaultList(model(locked), 'all')).toBeUndefined();
+  });
+});
+
+describe('the rail’s counts', () => {
+  it('counts open items in available lists only, done ones and unavailable lists aside', () => {
+    const counts = railCounts(
+      model(
+        list('todo.a', [
+          row('todo.a', 0, { due: parseDue('2026-06-15') }),
+          row('todo.a', 1, { due: parseDue('2026-06-17') }),
+          row('todo.a', 2, { due: parseDue('2026-06-17T09:00:00Z') }),
+          row('todo.a', 3, { due: parseDue('2026-06-20') }),
+          row('todo.a', 4),
+          row('todo.a', 5, { due: parseDue('2026-06-16'), done: true }),
+        ]),
+        list('todo.gone', [row('todo.gone', 0, { due: parseDue('2026-06-01') })], {
+          available: false,
+        }),
+      ),
+    );
+    expect(counts).toEqual({
+      today: 3,
+      overdue: true,
+      overdueCount: 2,
+      dueToday: 1,
+      scheduled: 4,
+      all: 5,
+    });
+  });
+});
+
+describe('Completed', () => {
+  it('puts known completion times first, newest first, then the rest in provider order', () => {
+    const chores = list('todo.a', [
+      row('todo.a', 0, { done: true }),
+      row('todo.a', 1, { done: true, completedAt: NOW - 3_600_000 }),
+      row('todo.a', 2),
+      row('todo.a', 3, { done: true, completedAt: NOW - 60_000 }),
+      row('todo.a', 4, { done: true }),
+    ]);
+    expect(indexes(completedRows(chores, NONE_KEPT))).toEqual([3, 1, 0, 4]);
+  });
+});
+
+describe('a row kept in place after a press', () => {
+  const checked = row('todo.a', 1, { done: true });
+  const reopened = row('todo.a', 2);
+  const chores = list('todo.a', [row('todo.a', 0), checked, reopened]);
+  const kept: Kept = new Map([
+    [checked.key, 'open'],
+    [reopened.key, 'done'],
+  ]);
+
+  it('stays where it was pressed, and is not shown twice', () => {
+    expect(indexes(openRows(chores, kept))).toEqual([0, 1]);
+    expect(indexes(completedRows(chores, kept))).toEqual([2]);
+    expect(indexes(openRows(chores, NONE_KEPT))).toEqual([0, 2]);
+    expect(indexes(completedRows(chores, NONE_KEPT))).toEqual([1]);
+  });
+});
+
+describe('Today and Scheduled', () => {
+  it('are offered where a list holds or can hold a due, and while any list loads', () => {
+    const plain = list('todo.a', [row('todo.a', 0)]);
+    expect(offersDates(model(plain))).toBe(false);
+    expect(offersDates(model(plain, list('todo.b', [], { fresh: false })))).toBe(true);
+    expect(offersDates(model(plain, list('todo.b', [], { dated: true })))).toBe(true);
+  });
+});

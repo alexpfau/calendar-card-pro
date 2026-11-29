@@ -12,6 +12,7 @@ import { type Plugin, type RollupCache, type RollupWatcherEvent, rollup, watch }
 import esbuild from 'rollup-plugin-esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import buildConfigs, { createBuildPlugins } from '../rollup.config.mjs';
 import {
   EDITOR_TRANSLATION_GLOB,
   collapseTemplateWhitespace,
@@ -21,8 +22,11 @@ import {
   frontCodeKeys,
   parseEditorTranslation,
   parseEnglishStrings,
+  preTextViolations,
+  sourceWhiteSpacePreRules,
   trimDayjsLocaleFields,
   validateDayjsUsage,
+  whiteSpacePreRules,
 } from '../scripts/compact-payloads.mjs';
 
 const require = createRequire(import.meta.url);
@@ -814,5 +818,136 @@ describe('template whitespace', () => {
   it('touches nothing outside html and css tagged templates', () => {
     expect(run('const a = `x\n  y`;')).toBeNull();
     expect(run('svg`<g>\n  </g>`; html`<p>x</p>`')).toBeNull();
+  });
+});
+
+describe('the template whitespace gate', () => {
+  const rules = (css: string) => {
+    const found = whiteSpacePreRules([['probe.ts', `css\`${css}\``]]);
+    return { classes: [...found.classes].sort(), elements: [...found.elements].sort() };
+  };
+  const PRE = { classes: new Set(['lines']), elements: new Set(['pre', 'textarea']) };
+  const at = (code: string) =>
+    preTextViolations(code, 'probe.ts', PRE).map(({ line, inside }) => [line, inside]);
+
+  it('reads the subject of every rule that keeps whitespace, and no other', () => {
+    expect(
+      rules(`
+        .a .lines, .b > .when:hover { white-space: pre-line; }
+        .kept { white-space-collapse: preserve; }
+        @supports (white-space: pre) { pre.code { white-space: pre-wrap !important; } }
+        .x::before, .y:after { white-space: pre; }
+        .nowrap { white-space: nowrap; }
+        dd { white-space: break-spaces; }
+      `),
+    ).toEqual({
+      classes: ['code', 'kept', 'lines', 'when'],
+      elements: ['dd', 'listing', 'plaintext', 'pre', 'textarea', 'xmp'],
+    });
+  });
+
+  it('refuses a rule whose subject names no class or element', () => {
+    expect(() => rules(':host { white-space: pre; }')).toThrow(/names no class or element/);
+    expect(() => rules('.a > * { white-space: pre-wrap; }')).toThrow(/names no class or element/);
+  });
+
+  it('finds a line break in static text inside such an element or its descendants', () => {
+    expect(
+      at(
+        'html`<p>\n  <span class="x lines">\n    <b>a\n  b</b></span>\n</p><span class="lines">one line</span>`',
+      ),
+    ).toEqual([
+      [2, '<span class="x lines">'],
+      [3, '<span class="x lines">'],
+    ]);
+    expect(at('html`<textarea>\n</textarea><textarea .value=${v}\n  ></textarea>`')).toEqual([
+      [1, '<textarea>'],
+    ]);
+    expect(at('html`<span class="lines">${text}</span>\n`')).toEqual([]);
+  });
+
+  it('finds the class or the style in a binding, through a variable of the file', () => {
+    expect(at("html`<p class=${on ? 'lines' : ''}>\n</p>`")).toHaveLength(1);
+    expect(
+      at("const c = ['a', 'lines'].join(' ');\nhtml`<p class=\"a ${c}\">\n</p>`"),
+    ).toHaveLength(1);
+    expect(at("html`<p .className=${'lines'}>\n</p><p class=${'other'}>\n</p>`")).toHaveLength(1);
+    expect(at('html`<p style="white-space: pre-wrap">\n</p><p style=${s}>\n</p>`')).toHaveLength(1);
+    expect(at("html`<p style=${styleMap({ whiteSpace: 'pre' })}>\n</p>`")).toHaveLength(1);
+  });
+
+  it('reads a template interpolated inside such an element as wholly inside it', () => {
+    expect(at('html`<span class="lines">${html`<b>\n</b>`}</span>`')).toHaveLength(1);
+    const code =
+      'function body() {\n  return html`<b>\n</b>`;\n}\nconst tail = html`<i>\n</i>`;\n' +
+      'html`<span class="lines">${body()}${tail}</span>`;\nhtml`<p>${body()}</p>`';
+    expect(at(code)).toEqual([
+      [2, 'a template interpolated inside such an element'],
+      [5, 'a template interpolated inside such an element'],
+    ]);
+  });
+
+  it('holds the real stylesheets to the classes they set, and finds every editor and to-do template clean', () => {
+    const real = sourceWhiteSpacePreRules();
+    expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([
+      ['lines', 'month-date-month', 'when'],
+      ['listing', 'plaintext', 'pre', 'textarea', 'xmp'],
+    ]);
+    const files = [join('src', 'todos'), join('src', 'rendering', 'editor')].flatMap(function list(
+      directory: string,
+    ): string[] {
+      return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? list(join(directory, entry.name))
+          : entry.name.endsWith('.ts')
+            ? [join(directory, entry.name)]
+            : [],
+      );
+    });
+    expect(files.length).toBeGreaterThan(100);
+    expect(
+      files.flatMap((file) => preTextViolations(readFileSync(file, 'utf8'), file, real)),
+    ).toEqual([]);
+  });
+
+  it('fails the editor’s and the to-do file’s builds on such a break, and only collapses theirs', () => {
+    const gated = (options: Record<string, boolean>) => {
+      const plugin = (createBuildPlugins(options) as Plugin[]).find(
+        (each) => each.name === 'collapse-template-whitespace',
+      );
+      if (!plugin) return undefined;
+      (plugin.buildStart as () => void).call({});
+      return (code: string, file: string) =>
+        (plugin.transform as (code: string, id: string) => unknown).call(
+          {},
+          code,
+          join(process.cwd(), file),
+        );
+    };
+    const planted = 'html`<span class="lines">\n  ${note}\n</span>`';
+    for (const [options, file] of [
+      [{ todos: true }, 'src/todos/probe.ts'],
+      [{ editor: true }, 'src/rendering/editor/probe.ts'],
+    ] as const) {
+      const transform = gated(options)!;
+      expect(() => transform(planted, file)).toThrow(
+        /probe\.ts:1:26: a line break in a template's static text inside <span class="lines">/,
+      );
+      expect(transform('html`<p>\n  x</p>`', file)).toEqual({ code: 'html`<p> x</p>`', map: null });
+      expect(transform(planted, 'src/rendering/probe.ts')).toBeNull();
+    }
+    expect(gated({})).toBeUndefined();
+    // The emitted files' own builds: the card's collapses no html, the editor's and todos.js's do.
+    const named = (buildConfigs as Array<{ input: string; plugins: Plugin[] }>).map(
+      ({ input, plugins }) => [
+        input,
+        plugins.some((plugin) => plugin?.name === 'collapse-template-whitespace'),
+      ],
+    );
+    expect(named).toEqual([
+      ['src/calendar-card-pro.ts', false],
+      ['src/rendering/editor/index.ts', true],
+      ['src/todos/index.ts', true],
+    ]);
   });
 });

@@ -7,7 +7,7 @@
  * while no surface is on.
  */
 
-import { html } from 'lit';
+import { css, html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
@@ -22,6 +22,7 @@ import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as MonthRender from '../src/rendering/month';
 import { type TodoLeaves, aroundDay, setTodoLeaves } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
+import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
 import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
@@ -653,6 +654,20 @@ describe('◧ and the sidebar', () => {
     expect($(card, '.todo-view .surface')?.textContent).toBe('view');
   });
 
+  it('measures a to-do-only card’s chrome before todos.js is here, so its floor holds from the start', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ entities: undefined, todo_lists: [CHORES] }, 800);
+    vi.spyOn($(card, 'ha-card.todo-floor')!, 'getBoundingClientRect').mockReturnValue({
+      height: 360,
+    } as DOMRect);
+    vi.spyOn($(card, 'ha-card > .todo-view')!, 'getBoundingClientRect').mockReturnValue({
+      height: 236,
+    } as DOMRect);
+    card.requestUpdate();
+    await settle([card]);
+    expect($(card, 'ha-card')!.style.getPropertyValue('--todo-chrome-block-size')).toBe('124px');
+  });
+
   it('starts as the policy says without a toolbar, and stores nothing', async () => {
     TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ todo_lists: [CHORES], view: 'list' }, 1200);
@@ -881,6 +896,24 @@ describe('the seams’ stylesheet', () => {
     );
   });
 
+  it('leaves the overdue dot’s ink to todos.js, which sets the dot and defines it on the card', () => {
+    expect(seams.filter((decl) => decl.property === '--todo-dot-ink')).toEqual([]);
+    const ink = declarations(todoStyles(css).cssText).filter(
+      (decl) => decl.property === '--todo-dot-ink',
+    );
+    // Each tier on the card, and the floor a browser without color-mix() can draw (spec 17.1).
+    expect(ink.map((decl) => [decl.at.join(), decl.selectors.join()])).toEqual([
+      ['', ':host'],
+      ['@supports not (color: color-mix(in srgb, red, blue))', ':host'],
+      ['@supports (color: color-mix(in oklab, red, blue))', ':host'],
+      [
+        '@supports (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))',
+        ':host',
+      ],
+    ]);
+    expect(ink[1].value).toBe('var(--warning-color, #ffa600)');
+  });
+
   it('is adopted once by a card with lists, after the card’s own sheets', async () => {
     TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount({ ...LIST_CARD });
@@ -1073,7 +1106,12 @@ describe('the filter with lists', () => {
     await settle([card]);
     // The body alone lights it.
     expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(false);
+    // The filter acts on the calendar, so the To-dos body hides it (spec §7.10): back there first.
+    $(card, '[data-view="list"]')!.click();
+    await settle([card]);
     await toggle(card, CHORES);
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
     const reset = $(card, '.reset-button')!;
     reset.click();
     await settle([card]);
