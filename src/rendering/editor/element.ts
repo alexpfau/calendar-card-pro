@@ -1573,7 +1573,7 @@ export class CalendarCardProEditor extends LitElement {
     // Anything else is a change from outside, an echo of an earlier write included: what it holds
     // cannot tell it from a genuine revert, such as Home Assistant's own Undo, and passing a revert
     // over would leave the editor holding what Home Assistant does not, for its next write to put
-    // back. Read as a change from outside, it can only close a page (`followEntryKeys`). Home
+    // back. Read as a change from outside, it can only close a page (`entryKeysFromOutside`). Home
     // Assistant answers each write with what it holds once the write settles
     // (`hui-element-editor.ts` › `_updateConfigElement`), so it sends no echo a later write overtook.
     const isEcho =
@@ -1585,13 +1585,13 @@ export class CalendarCardProEditor extends LitElement {
 
     // An echo of the editor's own write holds the entries its keys were moved with, or a Quick
     // Setup preview, which rebuilds the list a calendar at a time. A change from outside says
-    // nothing of its moves, so an entry keeps its key only where it can be told apart, and every
-    // other key retires with its page: a form left open for it then writes to no other entry
-    // (`write-frames.ts` › `followEntryKeys`).
+    // nothing of which entry is which, so where it changed the list at all every key retires with
+    // its page: a form left open for one then writes to no entry (`write-frames.ts` ›
+    // `entryKeysFromOutside`).
     const entities = Array.isArray(config.entities) ? config.entities : [];
     if (isEcho) this._carryEntryKeys(entities);
     else {
-      this._entryKeys = WriteFrames.followEntryKeys(
+      this._entryKeys = WriteFrames.entryKeysFromOutside(
         this._config?.entities ?? [],
         this._entryKeys,
         entities,

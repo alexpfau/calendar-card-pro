@@ -300,7 +300,7 @@ export function withValue(
 
 /**
  * Keys for a list whose length moved where nothing moved its keys with it, a fallback no write or
- * adopted configuration takes (`followEntryKeys` serves a change from outside): each place keeps
+ * adopted configuration takes (`entryKeysFromOutside` serves a change from outside): each place keeps
  * the key it had, and a place the list did not have before takes a new one.
  *
  * @param keys - The keys as they were
@@ -362,15 +362,14 @@ function calendarOf(entry: string | Types.EntityConfig): string {
 }
 
 /**
- * Keys for an entry list a configuration from outside the editor changed, as YAML edited
- * elsewhere or in another tab changes it. The change says nothing of which entry went where, so
- * an entry keeps its key only where it can be told apart: unchanged, and the only entry holding
- * what it holds both before and after, wherever the list moved it. Every other entry takes a new
- * key, and a key no entry kept retires, closing its page: a late edit from that page then writes
- * nothing. Closing a page is always safe; writing onto an entry the page was not opened for is
- * not, so nothing is guessed from a place or a likeness: an entry edited, one replaced, a calendar
- * re-pointed, and entries alike all take new keys. A list left exactly as it was keeps every key,
- * entries alike included, since nothing in it moved.
+ * Keys for an entry list after a configuration from outside the editor, as YAML edited elsewhere,
+ * another tab or Home Assistant's own Undo hands it over. Such a change says nothing of which entry
+ * is which: an entry moved cannot be told from two edited in place, an entry edited from one
+ * replaced, nor one entry from another holding the same, and a revert can hand an entry back what
+ * another held a moment before. So a list left exactly as it was, written the same way, keeps every
+ * key, and any other takes a new key for every entry: each key retires, closing its page, and a
+ * late edit from that page writes nothing. Closing a page is always safe; writing onto an entry
+ * the page was not opened for is not.
  *
  * @param before - The list as it was
  * @param keys - A key per entry of `before`
@@ -378,23 +377,12 @@ function calendarOf(entry: string | Types.EntityConfig): string {
  * @param mint - Makes a new key
  * @returns A key per entry of `after`, in order
  */
-export function followEntryKeys(
+export function entryKeysFromOutside(
   before: ReadonlyArray<string | Types.EntityConfig>,
   keys: ReadonlyArray<number>,
   after: ReadonlyArray<string | Types.EntityConfig>,
   mint: () => number,
 ): number[] {
-  // A block naming its calendar alone is the bare id written another way.
-  const held = (entry: unknown): unknown => (typeof entry === 'string' ? { entity: entry } : entry);
-  const alike = (a: unknown, b: unknown): boolean => deepEqual(held(a), held(b));
-  const known = before.slice(0, keys.length);
-  if (known.length === after.length && known.every((entry, at) => alike(entry, after[at]))) {
-    return [...keys.slice(0, after.length)];
-  }
-  const count = (list: ReadonlyArray<unknown>, entry: unknown): number =>
-    list.filter((each) => alike(each, entry)).length;
-  return after.map((entry) => {
-    const at = known.findIndex((each) => alike(each, entry));
-    return at >= 0 && count(known, entry) === 1 && count(after, entry) === 1 ? keys[at] : mint();
-  });
+  if (keys.length === before.length && deepEqual(before, after)) return [...keys];
+  return after.map(() => mint());
 }
