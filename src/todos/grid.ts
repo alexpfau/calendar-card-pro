@@ -17,12 +17,13 @@ import type { TemplateResult } from 'lit';
 import type { CalendarDay } from './calendar';
 import {
   type Box,
-  HIT_EXTRA,
   type MarkerPlan,
   type PlacedMarker,
   markerHeight,
+  markerTopStyle,
   placeMarkers,
   planGridBand,
+  samePlan,
 } from './grid-plan';
 import type { TodoKit } from './kit';
 import type { DayTodo } from './project';
@@ -84,6 +85,13 @@ interface GridState {
   observer?: ResizeObserver;
   /** A measurement waiting for the next frame (`observe`). */
   frame?: number;
+  /** Stops listening for fonts that load, which change a date's width and no size observed. */
+  fonts?: () => void;
+  /**
+   * The days whose overdue entry keeps its band row while no to-do moves: the last overdue one
+   * checked off is a status, which never moves the band (spec §4.4).
+   */
+  entries: ReadonlySet<string>;
   sizes: WeakMap<Element, string>;
   observed: Set<Element>;
 }
@@ -121,6 +129,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         head: { below: false, block: [], inline: [] },
         sizes: new WeakMap(),
         observed: new Set(),
+        entries: new Set(),
       };
       states.set(session, state);
       session.onRelease(() => stop(state!));
@@ -132,6 +141,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const stop = (state: GridState) => {
     if (state.frame !== undefined) cancelAnimationFrame(state.frame);
     state.frame = undefined;
+    state.fonts?.();
+    state.fonts = undefined;
     state.observer?.disconnect();
     state.observer = undefined;
     state.observed.clear();
@@ -300,9 +311,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const { session } = day;
     const first = todos.get(placed.ids[0])!;
     const lanes = Math.max(1, input.lanes.length);
-    const pct = ((placed.minute - input.startMin) / (input.endMin - input.startMin)) * 100;
-    // As placed: a marker the planner moved down off the plane's top edge keeps that place.
-    const top = placed.top <= HIT_EXTRA ? `max(${HIT_EXTRA}px, ${pct}%)` : `${pct}%`;
+    const top = markerTopStyle(placed, input.startMin, input.endMin);
     const at =
       first.lane < 0
         ? `top: ${top}`
@@ -345,6 +354,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     </button>`;
   };
 
+  /** Whether a day draws today's overdue entry: it holds one, and no open sidebar shows it. */
+  const entryShown = (day: CalendarDay) => day.overdue > 0 && !day.sidebarOpen;
+
   const leaf = (input: TodoGridInput): TodoGridParts => {
     const days = input.days as ReadonlyArray<CalendarDay | undefined>;
     const first = days.find(Boolean);
@@ -360,7 +372,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         (day) =>
           day && {
             todos: day.todos.filter((todo) => todo.minute === null),
-            entry: day.overdue > 0 && !day.sidebarOpen,
+            entry: entryShown(day) || (state.entries.has(day.key) && !day.sidebarOpen),
           },
       ),
       input.banners,
@@ -372,7 +384,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     days.forEach((day, column) => {
       if (!day) return;
       const plan = band.columns[column]!;
-      if (plan.entryRow !== undefined) {
+      // A row kept for an entry that left with its last overdue to-do stays empty.
+      if (plan.entryRow !== undefined && entryShown(day)) {
         bandItems.push([`entry-${day.key}`, entryPill(day, column, plan.entryRow)]);
       }
       for (const { todo, row } of plan.pills) {
@@ -426,15 +439,6 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     right: box.right - frame.left,
   });
 
-  const samePlan = (a: MarkerPlan, b: MarkerPlan) =>
-    a.hidden.join() === b.hidden.join() &&
-    a.markers.length === b.markers.length &&
-    a.markers.every(
-      (marker, index) =>
-        marker.ids.join() === b.markers[index].ids.join() &&
-        marker.minute === b.markers[index].minute,
-    );
-
   /** Watches what a measurement read, so a size that changes is measured again. */
   const observe = (session: Session, state: GridState, elements: readonly Element[]) => {
     if (typeof ResizeObserver === 'undefined') return;
@@ -470,18 +474,45 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }
       // In the next frame, never inside this delivery: the redraw a measurement asks for changes
       // sizes this observer watches, which the browser reports as a loop it could not finish.
-      if (moved && state.frame === undefined) {
-        state.frame = requestAnimationFrame(() => {
-          state.frame = undefined;
-          measure(session);
-        });
-      }
+      if (moved) later(session, state);
     });
     for (const element of wanted) {
       if (state.observed.has(element)) continue;
       state.observed.add(element);
       state.observer.observe(element);
     }
+    state.fonts ??= watchFonts(session, state);
+  };
+
+  /** Measures in the next frame, once however often it is asked. */
+  const later = (session: Session, state: GridState) => {
+    if (state.frame !== undefined) return;
+    state.frame = requestAnimationFrame(() => {
+      state.frame = undefined;
+      measure(session);
+    });
+  };
+
+  /**
+   * Measures again once fonts load, as Grid's own fitting does: a font that lands widens a date
+   * without changing a size the observer watches, and the marks after it would overlap it.
+   *
+   * @returns Stops listening
+   */
+  const watchFonts = (session: Session, state: GridState): (() => void) => {
+    const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+    if (!fonts) return () => {};
+    // `ready` is a promise, which nothing cancels: a late one finds the listener stopped.
+    let active = true;
+    const loaded = () => {
+      if (active) later(session, state);
+    };
+    void fonts.ready?.then(loaded);
+    fonts.addEventListener?.('loadingdone', loaded);
+    return () => {
+      active = false;
+      fonts.removeEventListener?.('loadingdone', loaded);
+    };
   };
 
   const measure = (session: Session) => {
@@ -619,16 +650,25 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       state.input = undefined;
       state.days = [];
       state.timed = [];
-      const key = [...days]
+      // What moves the band and the plane: the to-dos drawn and their minutes, and a sidebar that
+      // takes the entry. An entry that leaves with its last overdue to-do is a status and keeps
+      // its row until something moves; one that comes where no row is kept moves the band.
+      const shown = [...days];
+      const key = shown
         .map(
           (day) =>
-            `${day.key}:${day.overdue > 0 && !day.sidebarOpen ? 'e' : ''}:${day.todos
+            `${day.key}:${day.sidebarOpen ? 's' : ''}:${day.todos
               .map((todo) => `${todo.row.key}@${todo.minute ?? 'd'}`)
               .join(',')}`,
         )
         .join(';');
+      const entries = shown.filter(entryShown).map((day) => day.key);
       if (key !== state.key) {
         state.key = key;
+        state.entries = new Set(entries);
+        state.moved = true;
+      } else if (entries.some((day) => !state.entries.has(day))) {
+        state.entries = new Set([...state.entries, ...entries]);
         state.moved = true;
       }
     },

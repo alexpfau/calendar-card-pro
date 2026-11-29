@@ -14,7 +14,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { layOutGrid, setDateWidth } from './helpers/grid-geometry';
+import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
 import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -25,9 +25,11 @@ import {
   type Box,
   HIT_EXTRA,
   hitBox,
+  markerTopStyle,
   overlaps,
   placeMarkers,
   planGridBand,
+  samePlan,
 } from '../src/todos/grid-plan';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
@@ -239,11 +241,15 @@ const pills = (card: Card) =>
       `${styleOf(pill, 'grid-column')}/${styleOf(pill, 'grid-row')} ${text(pill.querySelector('.todo-grid-title'))}`,
   );
 
+/** A marker's top as its style writes it: happy-dom reads no `max()` back. */
+const topOf = (marker: HTMLElement) =>
+  /top:\s*([^;]+)/.exec(marker.getAttribute('style') ?? '')![1];
+
 /** Each drawn marker, as `column title top`. */
 const markers = (card: Card) =>
   $$(card, '.todo-grid-marker').map(
     (marker) =>
-      `${marker.closest<HTMLElement>('.todo-grid-day')!.dataset.column} ${text(marker)} ${styleOf(marker, 'top')}`,
+      `${marker.closest<HTMLElement>('.todo-grid-day')!.dataset.column} ${text(marker)} ${topOf(marker)}`,
   );
 
 /** Each day's mark, as `column text`. */
@@ -260,6 +266,7 @@ beforeEach(() => {
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: [] };
   subscribers = new Map();
   setDateWidth(60);
+  setPlaneHeight(900);
   document.body.replaceChildren();
 });
 
@@ -315,6 +322,13 @@ describe('the band plan', () => {
     expect(plan.rows).toBe(1);
   });
 });
+
+/** A top as a marker's style writes it, in pixels on a plane this tall. */
+const drawnTop = (style: string, height: number) => {
+  const share = /(-?[\d.]+)%/.exec(style);
+  const floor = /max\((-?[\d.]+)px/.exec(style);
+  return Math.max(floor ? Number(floor[1]) : -Infinity, (Number(share![1]) / 100) * height);
+};
 
 describe('the marker plan', () => {
   const base = {
@@ -418,11 +432,69 @@ describe('the marker plan', () => {
       for (const [index, hit] of hits.entries()) {
         expect(obstacles.some((box) => overlaps(box, hit))).toBe(false);
         expect(hits.some((other, at) => at !== index && overlaps(other, hit))).toBe(false);
-        expect(hit.top).toBeGreaterThanOrEqual(-HIT_EXTRA);
+        expect(hit.top).toBeGreaterThanOrEqual(0);
         expect(hit.bottom).toBeLessThanOrEqual(height + HIT_EXTRA);
       }
       const ids = [...plan.markers.flatMap((marker) => marker.ids), ...plan.hidden].sort();
       expect(ids).toEqual(todos.map((todo) => todo.id).sort());
+    }
+  });
+
+  // The plane resizes between two placements, and a measurement that finds the same plan keeps
+  // what is drawn: what is drawn must hold at the new size too.
+  it('keeps every drawn hit area in the plane and clear, as the plane resizes between placements', () => {
+    const next = random(46);
+    for (let day = 0; day < 1000; day += 1) {
+      const width = 90 + next() * 200;
+      const events = Array.from({ length: Math.floor(next() * 6) }, () => {
+        const start = 420 + next() * 860;
+        return { start, end: start + 5 + next() * 120, left: next() * width * 0.8 };
+      });
+      // Event blocks scale with the plane, and keep a minimum height in pixels.
+      const obstaclesAt = (height: number): Box[] =>
+        events.map(({ start, end, left }) => {
+          const top = ((start - 420) / 900) * height;
+          return {
+            top,
+            bottom: Math.max(top + 18, ((end - 420) / 900) * height),
+            left,
+            right: width,
+          };
+        });
+      const todos = Array.from({ length: 1 + Math.floor(next() * 8) }, (_, at) => ({
+        id: `t${at}`,
+        minute: next() < 0.3 ? 420 + Math.floor(next() * 3) : Math.floor(420 + next() * 890),
+        left: 0,
+        right: width,
+      })).sort((a, b) => a.minute - b.minute);
+      const markerHeight = 22;
+      const [from, to] = [200 + next() * 1700, 200 + next() * 1700];
+      const place = (height: number) =>
+        placeMarkers({
+          ...base,
+          height,
+          width,
+          markerHeight,
+          obstacles: obstaclesAt(height),
+          todos,
+        });
+      const before = place(from);
+      const after = place(to);
+      const drawn = samePlan(before, after) ? before : after;
+      const hits = drawn.markers.map((marker) =>
+        hitBox(
+          {
+            ...marker,
+            top: drawnTop(markerTopStyle(marker, base.startMin, base.endMin), to),
+          },
+          markerHeight,
+        ),
+      );
+      for (const [index, hit] of hits.entries()) {
+        expect(hit.top).toBeGreaterThanOrEqual(0);
+        expect(obstaclesAt(to).some((box) => overlaps(box, hit))).toBe(false);
+        expect(hits.some((other, at) => at !== index && overlaps(other, hit))).toBe(false);
+      }
     }
   });
 });
@@ -451,8 +523,8 @@ describe('Grid’s to-dos', () => {
     const card = await mount();
     expect(markers(card)).toEqual([
       // 10:30 and 10:40 meet: one marker opening the Day Panel. 14:00 on Thursday is free.
-      '0 Feed the cat · +1 more 23.333333333333332%',
-      '1 Pick up the parcel 46.666666666666664%',
+      '0 Feed the cat · +1 more max(1px, 23.333333333333332%)',
+      '1 Pick up the parcel max(1px, 46.666666666666664%)',
     ]);
     // Today counts the one over Football and the one after the drawn hours.
     expect(marks(card)).toEqual(['0 +2']);
@@ -540,6 +612,56 @@ describe('Grid’s to-dos', () => {
 });
 
 describe('Grid measuring again', () => {
+  it('keeps a marker at the first hour clear of the band as the plane shrinks', async () => {
+    setPlaneHeight(1800);
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: [...CHORE_ITEMS, pushed('g9', 'Feed the fish', { due: '2026-06-18T07:01:00Z' })],
+      [SHOPPING]: [],
+    };
+    const card = await mount();
+    const fish = () =>
+      $$(card, '.todo-grid-marker').find((marker) => text(marker).includes('Feed the fish'));
+    expect(fish()).toBeDefined();
+    expect(drawnTop(topOf(fish()!), 1800)).toBeGreaterThanOrEqual(HIT_EXTRA);
+    // Measured again at 300 px, the same plan: its 07:01 is a third of a pixel down now.
+    setPlaneHeight(300);
+    const thursday = $$(card, '.grid-container > .grid-day-body')[1];
+    expect(deliverWidth(thursday, 150, 300)).toBeGreaterThan(0);
+    await play(card, 100);
+    expect(fish()).toBeDefined();
+    expect(drawnTop(topOf(fish()!), 300)).toBeGreaterThanOrEqual(HIT_EXTRA);
+  });
+
+  it('measures again once a font has loaded, the header keeping its size', async () => {
+    // As a browser's document.fonts: every font loaded already, until one lands late.
+    const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
+    const added = vi.spyOn(fonts, 'addEventListener');
+    const removed = vi.spyOn(fonts, 'removeEventListener');
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    try {
+      unlayOut = layOutGrid();
+      const card = await mount();
+      const mark = () => $(card, '.todo-grid-mark')!;
+      expect(mark().style.marginInlineStart).toBe('64px');
+      // The font lands and widens the date; the header, and so every size observed, stays.
+      setDateWidth(78);
+      fonts.dispatchEvent(new Event('loadingdone'));
+      await play(card, 100);
+      expect(mark().style.marginInlineStart).toBe('82px');
+      // Grid's own fitting listens too; the card lets go of every listener it added.
+      const listeners = added.mock.calls.filter(([type]) => type === 'loadingdone');
+      expect(listeners.length).toBeGreaterThan(1);
+      card.remove();
+      await settle([card]);
+      for (const [, listener] of listeners) {
+        expect(removed.mock.calls).toContainEqual(['loadingdone', listener]);
+      }
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts;
+    }
+  });
+
   it('measures a size its observer reports in the next frame, never inside the report', async () => {
     unlayOut = layOutGrid();
     const card = await mount();
@@ -697,6 +819,33 @@ describe('Grid’s events beside its to-dos', () => {
     // A new one on Friday: the band takes it, and the events refit.
     await push(card, CHORES, [...CHORE_ITEMS, pushed('g9', 'Buy a gift', { due: '2026-06-19' })]);
     expect(calls).toContain(true);
+  });
+
+  it('refits for no check-off, the last overdue one’s included, keeping the entry’s row', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({ todos: { sidebar: 'closed', show_completed: true } });
+    const rows = () => $(card, '.grid-allday-band')!.style.gridTemplateRows;
+    const before = pills(card);
+    expect(before).toEqual(['2/1 1 overdue', '2/2 Call the dentist', '3/1 Pack the swim bag']);
+    const calls = refits(card);
+    const returned = CHORE_ITEMS.map((item) =>
+      item.uid === 'g8' ? { ...item, status: 'completed' } : item,
+    );
+    // Monday's books, the last overdue to-do, checked off: the entry goes, its row stays.
+    await push(card, CHORES, returned);
+    expect($(card, '.todo-grid-entry')).toBeNull();
+    expect(pills(card)).toEqual(['2/2 Call the dentist', '3/1 Pack the swim bag']);
+    expect(rows()).toBe('repeat(2, auto)');
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((full) => !full)).toBe(true);
+    // Taken back, it comes back to its row.
+    await push(card, CHORES, CHORE_ITEMS);
+    expect(pills(card)).toEqual(before);
+    expect(calls.every((full) => !full)).toBe(true);
+    // A to-do that moves refits, and lets the row go.
+    await push(card, CHORES, [...returned, pushed('g9', 'Buy a gift', { due: '2026-06-19' })]);
+    expect(calls).toContain(true);
+    expect(pills(card)).toContain('2/1 Call the dentist');
   });
 
   it('keeps every event block, banner and header as its element while to-dos come and go', async () => {

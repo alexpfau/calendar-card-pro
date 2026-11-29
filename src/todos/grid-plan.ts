@@ -178,6 +178,44 @@ export function hitBox(marker: Pick<PlacedMarker, 'top' | 'left' | 'right'>, hei
 }
 
 /**
+ * Whether two plans of a day draw the same: the same markers at the same minutes, and the same
+ * to-dos counted. A measurement that finds the same keeps what is drawn.
+ *
+ * @param a - One plan
+ * @param b - The other
+ * @returns Whether they draw the same
+ */
+export function samePlan(a: MarkerPlan, b: MarkerPlan): boolean {
+  return (
+    a.hidden.join() === b.hidden.join() &&
+    a.markers.length === b.markers.length &&
+    a.markers.every(
+      (marker, index) =>
+        marker.ids.join() === b.markers[index].ids.join() &&
+        marker.minute === b.markers[index].minute,
+    )
+  );
+}
+
+/**
+ * A marker's top as its style writes it: its minute's share of the plane, never nearer the plane's
+ * top than its hit area's extra, where the band above is another's target. As `placeMarkers`
+ * places it at any height, so a plan kept across a resize is drawn where it was checked.
+ *
+ * @param marker - The marker
+ * @param startMin - The drawn hours' first minute
+ * @param endMin - Their end
+ * @returns The CSS value
+ */
+export function markerTopStyle(
+  marker: Pick<PlacedMarker, 'minute'>,
+  startMin: number,
+  endMin: number,
+): string {
+  return `max(${HIT_EXTRA}px, ${((marker.minute - startMin) / (endMin - startMin)) * 100}%)`;
+}
+
+/**
  * Where a day's timed to-dos are drawn (spec §4.4). Until the plane is measured nothing is: every
  * one is counted. A to-do outside the drawn hours, or whose hit area crosses the plane's end, or
  * meets a drawn event, is counted. One whose hit area meets a marker already drawn joins it; else

@@ -1,7 +1,7 @@
 /**
  * Grid laid out as a browser would, where `todos.js` measures it (`src/todos/grid.ts` › `measure`):
  * happy-dom computes no layout. Day bodies are 150 px wide from x = 60 and 900 px tall from
- * y = 100, a pixel a minute over the default hours of 07:00 to 22:00; each event block sits where
+ * y = 100 (`setPlaneHeight`), a pixel a minute over the default hours of 07:00 to 22:00; each event block sits where
  * its own style puts it; day headers are 150 px wide and 50 tall, their date's line a set width
  * (`setDateWidth`); a day's mark is 30 px a part. Everything else measures as happy-dom does.
  */
@@ -36,6 +36,14 @@ export function setDateWidth(width: number): void {
   dateWidth = width;
 }
 
+/** How tall a day's plane is: 900 px, a pixel a minute, unless told otherwise. */
+let planeHeight = 900;
+
+/** Sets how tall a day's plane is, as a card height or a resize changes it. */
+export function setPlaneHeight(height: number): void {
+  planeHeight = height;
+}
+
 /**
  * Lays Grid out as a browser would where the measurement reads it (see the file's docblock).
  *
@@ -51,7 +59,7 @@ export function layOutGrid(): () => void {
         .filter((child) => child.matches(selector))
         .indexOf(element);
     if (this.matches('.grid-day-body'))
-      return rect(60 + index(this, '.grid-day-body') * 150, 100, 150, 900);
+      return rect(60 + index(this, '.grid-day-body') * 150, 100, 150, planeHeight);
     if (this.matches('.grid-day-header')) {
       return rect(60 + index(this, '.grid-day-header') * 150, 0, 150, 50);
     }

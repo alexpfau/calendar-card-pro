@@ -58,7 +58,9 @@ todos:
 - Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
   and one with a time at that time, wherever no event is drawn. To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted after the day's date,
-  as **+2**, which opens the day's panel.
+  as **+2**, which opens the day's panel. Checking off the last overdue to-do leaves today's band
+  row for it empty until a to-do is added, removed or moved, so Grid's events never shift for a
+  check-off.
 - While any list holds an overdue to-do, today starts with a count such as **2 overdue**, which
   opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
