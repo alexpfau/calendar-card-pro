@@ -255,10 +255,13 @@ export const PICK_CATCH_ALLS: ReadonlySet<string> = new Set([
  * sidebar button and the switcher's To-dos segment; what belongs to one list, by the key `todos.js`
  * gives its rows and blocks; the sidebar's mode, its Today headings and the sidebar itself; and the
  * To-dos view, whose capsule, rail, tiles, pane and board open the To-dos page. Each is drawn only
- * on a card with lists, so a card without lists meets none of them. They come before the
- * catch-alls (`PICK_ORDER`).
+ * on a card with lists, so a card without lists meets none of them. They come before the card's
+ * own parts (`PICK_ORDER`), since a list's chip in Calendar Filter is a calendar's chip as well.
  */
 export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
+  // A list's chip in Calendar Filter, and its row in the filter's menu, which name it by its id
+  // (`data-calendar`), as a calendar's do: that list's page.
+  ['.legend-chip.todo-list, .legend-menu-row[data-calendar^="todo."]', { todoList: true }],
   ['.todos-button', { page: 'card_header', heading: 'heading_toolbar', field: SIDEBAR_BUTTON }],
   [
     '.todos-entry',
@@ -290,11 +293,12 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
 ];
 
 /**
- * Every part in the order a pick decides an element by: the card's own, the to-do parts, then the
- * two catch-alls, so a to-do part is never taken for the space around it.
+ * Every part in the order a pick decides an element by: the to-do parts, which a card without
+ * lists never draws, before the card's own, so a list's chip is not taken for a calendar's; then
+ * the two catch-alls, so a to-do part is never taken for the space around it.
  */
 export const PICK_ORDER: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
-  ...PICK_PARTS.filter(([selectors]) => !PICK_CATCH_ALLS.has(selectors)),
   ...TODO_PICK_PARTS,
+  ...PICK_PARTS.filter(([selectors]) => !PICK_CATCH_ALLS.has(selectors)),
   ...PICK_PARTS.filter(([selectors]) => PICK_CATCH_ALLS.has(selectors)),
 ];

@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { goOverview, mountEditor } from './helpers/editor-host';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -27,7 +28,7 @@ import {
   fullSizeTarget,
 } from '../src/rendering/editor/pick';
 import { SIDEBAR_BUTTON } from '../src/rendering/editor/todos';
-import { partOn, todoListOf } from '../src/rendering/editor/views/pick';
+import { type PickedPart, partOn } from '../src/rendering/editor/views/pick';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -47,6 +48,9 @@ type Card = HTMLElement & {
   hass?: Types.Hass;
   updateComplete: Promise<unknown>;
 };
+
+/** The editor's own handling of a pick, handed a part as the picker finds it. */
+type Picks = { _pickPart(part: PickedPart): void };
 
 /** Chores keeps dates, times and notes; Shopping keeps none. */
 const LISTS = {
@@ -182,9 +186,10 @@ function leaves(root: ShadowRoot): Element[] {
   );
 }
 
-/** The to-do surfaces: what `todos.js` draws, and the toolbar's two ways in. */
+/** The to-do surfaces: what `todos.js` draws, the toolbar's two ways in, and a list's filter. */
 const TODO_SURFACES =
-  '.todo-sidebar, .todo-view, .todo-capsule, .todo-status, .todos-button, .todos-entry';
+  '.todo-sidebar, .todo-view, .todo-capsule, .todo-status, .todos-button, .todos-entry, ' +
+  '.legend-chip.todo-list, .legend-menu-row[data-calendar^="todo."]';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
 function entryOf(element: Element): { group: string; selector: string } | undefined {
@@ -216,6 +221,9 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   // Without a switcher, the capsule takes its slot.
   const capsule = await mount({ ...mixed, toolbar: { show: true, view_switcher: false } }, at);
   drawn.push({ name: 'the capsule', card: capsule });
+  // Calendar Filter as chips, a list's chip beside each calendar's; its menu is drawn above.
+  const chips = await mount({ ...mixed, toolbar: { show: true, legend: 'chips' } }, at);
+  drawn.push({ name: 'the filter’s chips', card: chips });
   const alone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING] }, at);
   drawn.push({ name: 'lists alone', card: alone });
   return drawn;
@@ -258,6 +266,10 @@ describe('Pick From Preview’s to-do parts', () => {
     expect([...new Set(unmapped)]).toEqual([]);
     // What each to-do part takes in from inside it, pinned whole, as the card's own are.
     expect([...absorbed].sort()).toEqual([
+      // A list's chip and its row in the filter's menu: that list.
+      '.legend-chip.todo-list ⊃ span.legend-chip-label',
+      '.legend-menu-row[data-calendar^="todo."] ⊃ input.legend-menu-check',
+      '.legend-menu-row[data-calendar^="todo."] ⊃ span.legend-menu-label',
       '.todo-board-card ⊃ span.todo-badge',
       '.todo-board-card ⊃ span.todo-count',
       '.todo-board-card ⊃ span.todo-dot',
@@ -326,17 +338,49 @@ describe('Pick From Preview’s to-do parts', () => {
     ]);
   });
 
-  it('names the list a part of one list belongs to', async () => {
+  it('opens the page of the list a part belongs to, picked in the editor', async () => {
     const at = home();
-    for (const { name, card } of await renders(at)) {
+    // Every part of one list the renders draw, as the picker finds it under the pointer.
+    const parts = new Map<Element, PickedPart>();
+    for (const { card } of await renders(at)) {
       for (const element of card.shadowRoot!.querySelectorAll('*')) {
         const part = partOn(pathOf(element), card);
-        if (part === undefined || !('todoList' in part.target)) continue;
-        expect([CHORES, SHOPPING], `${name}: ${element.className}`).toContain(
-          todoListOf(part.element),
-        );
+        if (part !== undefined && 'todoList' in part.target) parts.set(part.element, part);
       }
     }
+    expect(parts.size).toBeGreaterThan(0);
+
+    // The editor of the same card picks each, and opens the page of the list it names.
+    const editor = await mountEditor(
+      { entities: [ANNA], todo_lists: [CHORES, SHOPPING], toolbar: { show: true } },
+      { hass: at.hass },
+    );
+    const keys = [CHORES, SHOPPING];
+    const opened = new Map<string, Set<string>>();
+    for (const part of parts.values()) {
+      // Each from the overview, so a pick that opens nothing reads as the overview, never as the
+      // page an earlier pick left open.
+      await goOverview(editor);
+      (editor as unknown as Picks)._pickPart(part);
+      await editor.updateComplete;
+      const page =
+        editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
+      const list = keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ?? `(${page})`;
+      const selector = entryOf(part.element)!.selector;
+      opened.set(selector, new Set([...(opened.get(selector) ?? []), list]));
+    }
+    expect(
+      Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
+    ).toEqual({
+      '.legend-chip.todo-list': [CHORES, SHOPPING],
+      '.legend-menu-row[data-calendar^="todo."]': [CHORES, SHOPPING],
+      '.todo-row[data-key]': [CHORES, SHOPPING],
+      '.todo-sb-block[data-block-key^="list:"] .todo-sb-head': [CHORES, SHOPPING],
+      '.todo-board-card': [CHORES, SHOPPING],
+      '.todo-group[data-group^="completed:"]': [CHORES],
+      '.todo-group[data-group^="fold:"]': [CHORES],
+      '.todo-rail-row[data-at^="list:"]': [CHORES, SHOPPING],
+    });
   });
 
   it('opens the card’s own pages from the full-size card, but for the switcher’s segment', () => {

@@ -22,6 +22,7 @@ import * as Config from '../src/config/config';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as TodoList from '../src/rendering/editor/todo-list';
+import * as PickView from '../src/rendering/editor/views/pick';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
@@ -719,16 +720,18 @@ describe('the hints a card with lists can need', () => {
 
 describe('a to-do part picked in the preview', () => {
   /** The editor's own handling of a pick, handed a part as the picker finds it. */
-  type Picks = { _pickPart(part: { target: unknown; element: Element }): void };
+  type Picks = { _pickPart(part: PickView.PickedPart): void };
 
-  /** Picks a part of the preview the picker decided by `target`. */
-  async function pick(editor: Editor, target: unknown, element: Element): Promise<void> {
-    (editor as unknown as Picks)._pickPart({ target, element });
+  /** Picks an element of the preview, decided by the picker's own map (`partOn`). */
+  async function pick(editor: Editor, element: Element): Promise<void> {
+    const part = PickView.partOn([element]);
+    expect(part, element.outerHTML).toBeDefined();
+    (editor as unknown as Picks)._pickPart(part!);
     await editor.updateComplete;
     await editor.updateComplete;
   }
 
-  /** A part of the preview carrying what `todos.js` names it by. */
+  /** A part of the preview carrying the class and what `todos.js` names it by. */
   function part(attributes: Record<string, string>): HTMLElement {
     const element = document.createElement('div');
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
@@ -738,34 +741,34 @@ describe('a to-do part picked in the preview', () => {
   const open = (editor: Editor) =>
     editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
 
-  it('opens the page of the list a row, a block or a My Lists row belongs to', async () => {
+  it('opens the page of the list a row, a block, a My Lists row or a filter chip belongs to', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
       hass: hass(),
     });
-    await pick(editor, { todoList: true }, part({ 'data-key': 'uid\ntodo.groceries\nm1' }));
-    expect(open(editor)).toBe('todo_list:1');
-    await press(editor, 'back-top');
-    await pick(editor, { todoList: true }, part({ 'data-block-key': 'list:todo.chores' }));
-    expect(open(editor)).toBe('todo_list:0');
-    await press(editor, 'back-top');
-    await pick(editor, { todoList: true }, part({ 'data-at': 'list:todo.groceries' }));
-    expect(open(editor)).toBe('todo_list:1');
-    // A part naming a list the card no longer holds opens nothing.
-    await press(editor, 'back-top');
-    await pick(editor, { todoList: true }, part({ 'data-group': 'fold:todo.inbox' }));
-    expect(open(editor)).toBe('overview');
+    for (const [attributes, page] of [
+      [{ class: 'todo-row', 'data-key': 'uid\ntodo.groceries\nm1' }, 'todo_list:1'],
+      [{ class: 'todo-rail-row', 'data-at': 'list:todo.chores' }, 'todo_list:0'],
+      [{ class: 'legend-chip todo-list', 'data-calendar': 'todo.groceries' }, 'todo_list:1'],
+      [{ class: 'legend-menu-row', 'data-calendar': 'todo.chores' }, 'todo_list:0'],
+      // A part naming a list the card no longer holds opens nothing.
+      [{ class: 'todo-group', 'data-group': 'fold:todo.inbox' }, 'overview'],
+    ] as const) {
+      await pick(editor, part(attributes));
+      expect(open(editor), JSON.stringify(attributes)).toBe(page);
+      if (page !== 'overview') await press(editor, 'back-top');
+    }
   });
 
   it('opens the To-dos page for the view, or the lists on a card without a calendar', async () => {
     const mixed = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await pick(mixed, { todosView: true }, part({ class: 'todo-rail' }));
+    await pick(mixed, part({ class: 'todo-rail' }));
     expect(open(mixed)).toBe('todos');
 
     const alone = await mountEditor(
       { config_version: V, entities: [], todo_lists: ['todo.chores'] },
       { hass: hass() },
     );
-    await pick(alone, { todosView: true }, part({ class: 'todo-rail' }));
+    await pick(alone, part({ class: 'todo-rail' }));
     expect(open(alone)).toBe('overview');
     expect(
       alone.shadowRoot!.activeElement?.closest('[data-heading]')?.getAttribute('data-heading'),
