@@ -27,6 +27,7 @@ Find the change you are making, open the files named, and read the page beside t
 | Adding, editing, moving or deleting events            | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `calendar-card-pro.ts` for a dragged event (`_writeMove`) | [Interaction & Event Writes](/architecture-interaction)                                              |
 | The toolbar, paging, view switcher or calendar filter | `rendering/toolbar.ts`, `rendering/legend.ts`, `utils/paging.ts`                                                                                                                                                          | [Toolbar & Navigation](/architecture-toolbar)                                                        |
 | A configuration option or the editor                  | `config/`, `rendering/editor/`, then the module that reads the option                                                                                                                                                     | [Configuration Layers](#configuration-layers-editor-adoption), [Adding an Option](#adding-an-option) |
+| To-do lists: their loading, writes or surfaces        | `todos/`, `config/todo-config.ts`, `utils/todos-loader.ts`                                                                                                                                                                | [The To-do File](#the-to-do-file), [To-do Lists](#to-do-lists)                                       |
 | Translations                                          | `translations/` for the card, `rendering/editor/translations/` for the editor                                                                                                                                             | [Adding Translations](/contributing#adding-translations)                                             |
 
 ## 🗂️ Directory Structure
@@ -41,6 +42,7 @@ src/
 ├── config/                       # Configuration-related code
 │   ├── config.ts                 # DEFAULT_CONFIG and config helpers
 │   ├── constants.ts              # Application constants and defaults
+│   ├── todo-config.ts            # What a card knows of its lists before `todos.js`; the dock
 │   ├── types.ts                  # TypeScript interface definitions
 │   ├── view.ts                   # View blocks, defaults, density, fallback, the load window
 │   └── views.ts                  # The views, in order, free of imports
@@ -93,6 +95,9 @@ src/
 │   │   ├── split.ts              # Split This Calendar: when an entry can split, and what it writes
 │   │   ├── split-review.ts       # Where an entry's upcoming events land after a split
 │   │   ├── calendar-days.ts      # The card's week and clock rules, mirrored for Split's review
+│   │   ├── todos.ts              # What the editor shows a card with lists, decided once
+│   │   ├── todo-list.ts          # The To-do Lists block: entries, keys and their operations
+│   │   ├── todo-yaml.ts          # What adding the first list and removing the last write
 │   │   ├── word-lists.ts         # blocklist and allowlist read as words, and written back
 │   │   ├── reorder.ts            # Keyboard and pointer reordering as data
 │   │   ├── chips.ts              # Toggle chips: the event parts and the toolbar's controls
@@ -135,15 +140,49 @@ src/
 │   ├── leaves.ts                 # Leaf renderers shared across the views
 │   ├── presentation.ts           # Layout-independent per-event presentation models
 │   ├── accent-text.ts            # The `accent` text sentinel's fields and properties; CSS-free
+│   ├── todo-seam.ts              # Where the layouts hand a day's to-dos to `todos.js`
+│   ├── todo-styles.ts            # The eager to-do seams' CSS, adopted only with lists
 │   └── styles.ts                 # CSS styles and dynamic styling
+├── todos/                        # `todos.js`, the third bundle: only a card with lists loads it
+│   ├── index.ts                  # Build entry: `install` builds the runtime from the kit
+│   ├── kit.ts                    # The contract with the card: the kit, the host, the runtime
+│   ├── intl-locales.ts           # The card's `Intl` locale rule, handed over in the kit
+│   ├── config.ts                 # Lists and `todos:` resolved, their defaults and warnings
+│   ├── store.ts                  # The page's store: subscriptions, leases, snapshots
+│   ├── ops.ts                    # The write coordinator: reservations, gates, outcomes
+│   ├── writes.ts                 # Edits, deletes, adds and Remove Completed Items as writes
+│   ├── checkoff.ts               # Deferred check-offs: the cancel window and its flush
+│   ├── version.ts                # The Home Assistant versions reads and writes need
+│   ├── due.ts                    # A due as Home Assistant sends it; overdue, today and soon
+│   ├── model.ts                  # One card's lists and rows, derived from the store
+│   ├── session.ts                # One host's hold on the store, its model and its gates
+│   ├── choice.ts                 # The to-do choice members only `todos.js` reads
+│   ├── colors.ts                 # Each list's color, or the automatic palette's
+│   ├── project.ts                # Which to-dos stand on which day, among its events
+│   ├── calendar.ts               # To-dos on calendar days: the leaves the layouts call
+│   ├── grid-plan.ts              # Grid's pills and markers placed, pure
+│   ├── grid.ts                   # Grid's pills, markers and day marks, measured
+│   ├── ring.ts                   # A mouse click on a dense line's ring checks it off
+│   ├── row.ts                    # The to-do row every surface draws
+│   ├── sidebar-model.ts          # The sidebar's blocks in Lists and Today mode
+│   ├── fill.ts                   # How many rows each sidebar block draws, pure
+│   ├── sidebar.ts                # The sidebar, held still while a viewer works in it
+│   ├── view.ts                   # The To-dos view: rail, destinations, board and lists
+│   ├── add.ts                    # The add form's to-do half, its mode and its switch
+│   ├── popover.ts                # The popover's to-do sessions: details, editing, adding
+│   ├── text.ts                   # Counts, dues and day names, from `Intl`
+│   ├── strings.ts                # The to-do strings of every card language
+│   ├── styles.ts                 # The to-do surfaces' one stylesheet
+│   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── translations/                 # Localization support
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
 │   ├── localize.ts               # Translation functions
-│   └── languages/                # Translation files (39 supported languages)
-│       ├── en.json               # English translations
-│       ├── de.json               # German translations
-│       └── ...                   # Other language files
+│   ├── languages/                # Translation files (39 supported languages)
+│   │   ├── en.json               # English translations
+│   │   ├── de.json               # German translations
+│   │   └── ...                   # Other language files
+│   └── todos/                    # To-do strings per card language, shipped in `todos.js`
 └── utils/                        # Utility functions
     ├── events.ts                 # Calendar event fetching, caching and processing
     ├── live-calendars.ts         # Live calendar changes over `calendar/event/subscribe`
@@ -175,9 +214,11 @@ src/
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
     ├── view-choice.ts            # Per-device view choice and hidden calendars
+    ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
     ├── toolbar-fold.ts           # Which start controls fold into the menu
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card
+    ├── todos-loader.ts           # Loads `todos.js` beside the card, with the card's kit
     ├── links.ts                  # Web addresses in an event's text, as link pieces
     ├── weather.ts                # Weather data fetching and processing
     └── weather-i18n.ts           # Condition text in the card's language
@@ -296,16 +337,18 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 ## 📦 One Card, Its Editor & Its Languages
 
 The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, the
-editor, `editor.js`, and one file per editor language, `editor-de.js` and so on (each `-dev`
-suffixed in development builds). The card fetches the editor only when someone opens it, which
-keeps the editor off every dashboard load, and the editor fetches only the language it is drawn in.
+editor, `editor.js`, one file per editor language, `editor-de.js` and so on, and the to-do file,
+`todos.js` (each `-dev` suffixed in development builds). The card fetches the editor only when
+someone opens it, which keeps the editor off every dashboard load, the editor fetches only the
+language it is drawn in, and only a card with to-do lists fetches `todos.js`.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
 carrying its own cache-busting query onto it, where neither module graph sees it. A plain dynamic
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given. `npm run check:bundle` asserts the result after every build.
+was given, and the card finds `todos.js` the same way (`utils/todos-loader.ts`).
+`npm run check:bundle` asserts the result after every build.
 
 ### Editor Languages
 
@@ -325,7 +368,51 @@ answers settles the language anyway, and the editor shows it in English, key by 
 editor does not import it.
 
 The event popover and the search panel ship inside the card's file: every HACS user downloads every
-release asset, so a third file would spare nobody its bytes.
+release asset, so a file of their own would spare nobody its bytes.
+
+### The To-do File
+
+Everything a card with to-do lists draws and keeps its lists with, beyond what it must decide at
+once, is `todos.js`, built from `src/todos/index.ts`. Only a card with a valid list asks for it, in
+parallel with its calendars' first load, by a URL computed beside its own with its query copied on
+(`utils/todos-loader.ts` › `todosModuleUrl`), as the editor's is. HACS stores it like any release
+asset; a browser fetches it once per page, however many cards ask (`loadTodos`).
+
+- **Nothing of the card at run time.** The card hands the file a kit (`todos/kit.ts` ›
+  `TodoKit`): its own Lit, its logger and menu controller, and a few of its helpers, `intlLocales`
+  among them. The file carries no second Lit, and its `Intl` calls fall back as the card's do
+  (`todos/intl-locales.ts`, which `tests/intl-fallback.test.ts` holds to the card's own).
+  `rollup.config.mjs` › `todosGraph` fails the build if anything outside `src/todos/` and
+  `src/translations/todos/` reaches its graph, which is why `todos/icons.ts` copies its icon paths.
+- **Version and kit version.** The module exports `VERSION`, the card version it was built with,
+  and `KIT_VERSION`, the kit shape it expects. `loadTodos` refuses a module where either differs
+  from the card's, rather than warn, since a mismatched kit would draw with another build's Lit. A
+  failed or refused load is forgotten, so the next card to ask tries again, and the card says in
+  its body that the lists could not be loaded (`_todoSurface`).
+- **One runtime per page.** `install` runs once per module, and every card with lists on the page
+  shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the layouts draw a
+  day's to-dos with, and the stylesheet, adopted into each root that draws them.
+- **The eager seams.** What a card decides before the file arrives stays in the card and holds
+  nothing more: `config/todo-config.ts` (`resolveTodoSetup`: the card's kind, its list ids, whether
+  To-dos is reachable, the layout under it and how the sidebar starts, plus the dock's fit),
+  `utils/todo-choice.ts` (the choices the card reads itself), `rendering/todo-seam.ts` (the
+  interface the layouts call) and `rendering/todo-styles.ts` (the seams' stylesheet,
+  `adoptTodoSeams`). The to-do strings of every card language ship in the file
+  (`todos/strings.ts`).
+- **Defaults apart.** The to-do options' defaults are `TODO_DEFAULTS` in `todos/config.ts`, never
+  `DEFAULT_CONFIG`: merged into every card, they would reorder a YAML holding `todo_lists: []` and
+  change what minimizing keeps. `check:docs` reconciles them with the reference as it does
+  `DEFAULT_CONFIG`.
+
+::: warning A Card Without Lists Is Unchanged
+A card with no valid list gets `NO_TODOS`, a frozen record no other member of which is read, and
+nothing of the to-dos runs for it: no load, no stylesheet, no read of the to-do choice.
+`tests/todo-zero-impact.test.ts` holds that. For every configuration without a valid list it
+records the card's and the editor's DOM, one node to a line, and everything they did, from `hass`
+reads to storage bytes, against records taken before any to-do code existed. The editor's Add To-do
+List button is the one difference it allows. A diff there means a card without lists changed: fix
+the code, never the record.
+:::
 
 ### Compact Payloads, Readable Sources
 
@@ -375,7 +462,7 @@ in a string.
 
 ## 🧩 Module Responsibilities
 
-Seven layers, each with one job; a change usually belongs to exactly one of them. The companion
+Eight layers, each with one job; a change usually belongs to exactly one of them. The companion
 pages hold the module notes for `interaction/`, `rendering/` and most of `utils/`.
 
 1. **`calendar-card-pro.ts`** coordinates the lifecycle, state, gestures, timers and live
@@ -393,6 +480,8 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
    name selectors, never Home Assistant input elements, and everything but `element.ts`,
    `styles.ts` and `views/` is free of Lit and the DOM, so the tests and `check:i18n` can import a
    schema.
+8. **`todos/`** is `todos.js`, the third bundle, which only a card with to-do lists loads: their
+   store, their writes and every surface that draws them (see [To-do Lists](#to-do-lists)).
 
 The editor opens on an overview and shows each section on a page of its own. The builders in
 `schemas/` stay the authority on whether a field exists; the page registry (`pages.ts`) places each
@@ -418,15 +507,45 @@ In `translations/`, `language-codes.ts` imports nothing, so the editor can pick 
 the translation tables, and `dayjs.ts` owns relative time. `logger.ts` can be raised above errors
 at runtime in a released build, so a bug report can carry the output that explains it.
 
+### To-do Lists
+
+`todos.js` is layered like the card, from what the page shares to what one card draws.
+
+- **The store** (`todos/store.ts`) is one per page, holding what every card shares by connection,
+  list and item: raw snapshots in provider order, availability, freshness, and each connection's
+  write coordinator (`ops.ts`) and check-off ledger (`checkoff.ts`). See
+  [To-do Lists](/architecture-data#to-do-lists) and
+  [To-do Writes](/architecture-interaction#to-do-writes).
+- **A session** (`session.ts`) is one host's hold on the store: a card, or its Day Panel, its
+  popover or its overlay's card. It holds the host's store consumer and its lists and `todos:`
+  block as configured, the overlay's being its opener's, and builds the model (`model.ts` ›
+  `buildModel`) on every render: each list's name, color, feature bits, lock and status, each item
+  a row with its due flags. Order, names, colors and the filter are derived per card, so two cards
+  ordering the same lists differently never disagree.
+- **The surfaces** draw from that model: the sidebar and the To-dos view (`createSurface`), the
+  to-dos on calendar days (`calendar.ts`, through `rendering/todo-seam.ts`) and the popover's
+  to-do sessions (`popover.ts`), all with one row (`row.ts`). See
+  [Rendering & Views](/architecture-rendering#to-dos-on-calendar-days).
+- **The card** reaches all of it through the host it hands the runtime (`TodoHost`, built by
+  `_makeTodoHost`): its `hass`, setup, language, width, root and stored choices, and the calls back
+  into the card that open the popover, the Day Panel or the To-dos view. It keeps none of the
+  runtime's state.
+
 ## 🔀 Data Flow
 
-Events travel one read path, and every write comes back into it through a refresh.
+Events travel one read path, and every write comes back into it through a refresh. To-dos travel
+their own, with no cache and no refresh: each list is subscribed while a card holds it, and a write
+is confirmed by the snapshot that shows it.
 
 ```text
 Read   Home Assistant (REST or live push) → stored window or fetch → processEvents
          → groupEventsByDay → buildEventPresentation → List, Column or Grid
 Write  gesture, add button or drag → popover draft → calendar/event/* command
          → _refreshAfterWrite → refreshEvents on every card showing the calendar → Read
+To-do  todo/item/subscribe per list → store snapshot → Session.model
+         → sidebar, To-dos view, composeTodoDays → the layouts' leaves
+       check-off, popover or add row → TodoOps reservation and gates → todo.* service
+         → a later snapshot confirms it → To-do
 ```
 
 The read path and the write invalidation are on [Data Loading & Caching](/architecture-data); the
@@ -489,8 +608,8 @@ run every gate [AGENTS.md](https://github.com/alexpfau/calendar-card-pro/blob/de
 
 ### Adding an Option
 
-1. Give it a type in `config/types.ts`, a default in `DEFAULT_CONFIG`, and a runtime check where it
-   is read.
+1. Give it a type in `config/types.ts`, a default in `DEFAULT_CONFIG` (a to-do option's in
+   `TODO_DEFAULTS`; see [The To-do File](#the-to-do-file)), and a runtime check where it is read.
 2. Decide its scope: card-wide, overridable per view, or view-only. An option a view ignores needs
    a `VIEW_SCOPE` entry.
 3. Decide when it is read. A fetch-time option must reach the cache key and may not be overridden

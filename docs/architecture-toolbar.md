@@ -5,7 +5,8 @@ title: Toolbar & Navigation
 # Toolbar & Navigation
 
 This page is for contributors changing the header toolbar: the date navigation, the view switcher,
-the calendar filter, the menus, refresh and reset. No control writes the card's configuration. Most
+the calendar filter, the menus, refresh, reset and a card's to-do controls. No control writes the
+card's configuration. Most
 change only what this device shows, while add and the configuration's own buttons run actions (a
 new event, or any Home Assistant action), so this page is mostly about which state each control
 owns. Users'
@@ -183,7 +184,8 @@ As the card narrows the bar gives way in a fixed order, keeping one line per row
 
 1. The switcher's words become pictograms.
 2. The start group folds into a three-dot menu from its end, the configuration's buttons first, then
-   add. Its first control never folds, and a menu never holds one control.
+   add. Its first control never folds, nor, while ◧ leads, the control after it (`pinnedCount`),
+   and a menu never holds one control.
 3. The switcher collapses into one button, once the start group is at its narrowest
    (`collapseBelow`): 396px for the filter, add, four layouts and all three end controls. The
    start group then stays at its narrowest, so nothing comes back as the card narrows.
@@ -217,3 +219,67 @@ never fewer.
 
 The magnifier (`renderSearchButton`) is drawn only with the date navigation, since a pick pages the
 card. The panel is under [Search](/architecture-interaction#search).
+
+## ☑️ To-do Controls
+
+A card with to-do lists adds three things to the toolbar: ◧, the To-dos entry in the switcher, and
+its lists in the filter. A card without lists draws none of them, and its toolbar is exactly as the
+sections above describe.
+
+### The Sidebar Button
+
+◧ (`renderTodosButton`) opens and closes the left column: the sidebar beside the calendar and the
+rail beside the To-dos view, one state for both, stored as the to-do choice's `sidebarOpen`
+(`_toggleLeft`). The calendar body draws it on a card with calendars only where the sidebar docks
+and `toolbar → todos` keeps it (`_drawsTodosButton`), pressed while the sidebar shows. While the
+sidebar is closed and a shown list holds an overdue to-do, it carries the filter's dot and its name
+adds the count (`TodoChrome.overdueText`). In the To-dos body it toggles the rail, where the rail
+fits (`railButton`).
+
+- **First, and pinned.** It leads the start group (`startControls`), and while it does the planner
+  pins two controls rather than one (`utils/toolbar-fold.ts` › `pinnedCount`), so the folded
+  filter after it, which the menu has no row for, never folds away.
+- **Its room kept.** Where the calendar body draws no ◧ but the To-dos view may, from
+  `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
+  `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
+- **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
+  (`_todosBodyToolbar`): the filter and search stay as empty slots of their width, the heading row
+  holds the title alone, and + adds a to-do (`todoAdd`). A card that has no calendar to write to
+  keeps +'s room in the calendar body (`addSlot`) for the To-dos view's +.
+
+### The To-dos Entry
+
+To-dos is a sibling of the layouts, not a fifth layout: a switcher entry is a layout or `todos`
+(`SwitcherEntry`). `switcherEntries` in `config/config.ts` puts it after the layouts a card with
+calendars offers, where To-dos is reachable (`TodoSetup.reachable`: the YAML writes no
+`view_switcher_layouts`, writes one naming `todos`, or writes `view: todos`). Choosing it switches
+the card's body (`_showTodos`) and stores `surface` in the to-do choice; the requested layout and
+the view choice stay as they were, so a layout chosen from the To-dos view brings the calendar back
+and is then chosen as ever. `view: todos` starts the card on To-dos over the layout
+`returnLayout` names. A card of lists alone offers no entries, since its body is the To-dos view
+alone, with no month, dates, filter or search.
+
+- **Collapsed.** A collapsed switcher that offers To-dos is split (`renderSplitSwitcher`): the
+  layout pill, naming the layout underneath, and the To-dos segment on one track. On the calendar
+  the pill opens the menu, which lists the layouts alone; while To-dos shows, its first press
+  returns to the layout instead and names no popup.
+- **The minimal switcher.** A card with calendars whose toolbar draws no switcher of its own still
+  needs a way into To-dos, so it draws `_minimalSwitcher`: the layout underneath and To-dos. With a
+  toolbar it takes the switcher's place; without one it sits at the end of the title row
+  (`renderTitleRow`), with + while the To-dos view shows and the overlay's Close. Its layout segment
+  returns to the calendar and changes no layout, so it has no menu and never collapses
+  (`ViewSwitcher.fixed`, `ActionRow.fixed`).
+
+### Lists in the Filter
+
+The filter offers a card's lists after its calendars (`config/todo-config.ts` › `filterableIds`); a
+list also named under `entities:` is offered once, as a list. The menu then holds two sections, each a group named
+by its heading, and a list's chip and row carry the `todo-list` class: an 8px ring in the chip's
+start padding (`rendering/todo-styles.ts`), and the lists' heading as its description
+(`listsName`). Names and colors come from `todos.js` (`TodoChrome.lists`), the automatic palette
+included.
+
+The hidden set holds calendars and lists alike, but each half is stored under its own key, the
+lists' in the to-do choice's `hiddenLists`. A hidden list leaves the calendar's days, the sidebar,
+◧'s dot, the add form's default list and the overlay (`TodoHost.hiddenLists`); the To-dos view
+always shows every list. Show all, Hide all and Reset act on both halves.

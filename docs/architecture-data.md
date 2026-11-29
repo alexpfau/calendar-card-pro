@@ -5,8 +5,8 @@ title: Data Loading & Caching
 # Data Loading & Caching
 
 This page is for contributors changing what the card fetches, how long it keeps it, how live
-updates and timers reach the screen, or how a write makes stored data stale. For the map of the
-whole card, start at the [architecture overview](/architecture).
+updates and timers reach the screen, how a write makes stored data stale, or how to-do lists are
+subscribed. For the map of the whole card, start at the [architecture overview](/architecture).
 
 ## 🔀 Event Data Flow
 
@@ -93,6 +93,8 @@ Each store has one owner and one scope. Only the `localStorage` stores outlive a
 | Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                      | dropped on read if fetched before a write                       |
 | Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                | see [Search](/architecture-interaction#search)                  |
 | Device choice | `localStorage`, `utils/view-choice.ts`     | the switcher's view, the hidden calendars   | until the configuration changes; pruned past `MAX_VIEW_CHOICES` |
+| To-do choice  | `localStorage`, `utils/todo-choice.ts`     | a card with lists' body, sidebar and lists  | until the configuration changes; the newest `MAX_TODO_CHOICES`  |
+| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection   | while a card holds the list, then `LINGER`                      |
 | Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                    | 30 days, a miss 7 days, a failure an hour; 300 names            |
 
 No Home Assistant calendar searches text, or limits how many days it is asked for, so the search
@@ -133,6 +135,36 @@ configuration has moved on from, never reaches the screen. A new load path needs
 Pages away from home stay in the page store, so a tablet paging all week leaves nothing in storage
 shared with Home Assistant. A card that heard of a write while paged away fetches home on the way
 back (`_homeStale`).
+
+### To-do Choice
+
+A card with lists remembers what a viewer chose for its to-dos under its own key,
+`calendar_card_pro_todo_choice` (`TODO_CHOICE_STORAGE_KEY`), beside the device choice's, which it
+still writes its layout and hidden calendars to. Entries are keyed by the same configuration
+fingerprint, so an edit starts afresh.
+
+| Member        | Holds                                                                             | Read by    |
+| ------------- | --------------------------------------------------------------------------------- | ---------- |
+| `surface`     | the body shown, `calendar` or `todos`                                             | the card   |
+| `sidebarOpen` | the left column, sidebar or rail, open or closed; read only while ◧ is drawn      | the card   |
+| `hiddenLists` | the lists the filter hides                                                        | the card   |
+| `sidebarMode` | `lists` or `today`                                                                | `todos.js` |
+| `destination` | the To-dos view's: `today`, `scheduled`, `all`, `completed`, or `list:` and an id | `todos.js` |
+| `add`         | the add form's mode, `event` or `todo`                                            | `todos.js` |
+
+- **Two readers, two tables.** The card reads its three before `todos.js` arrives, with validators
+  of its own in `utils/todo-choice.ts` (`readTodoChoice`); `todos.js` reads the rest through
+  `TODO_CHOICE_MEMBERS` (`todos/choice.ts`), so the eager file carries none of their validators. A
+  member holding anything else is not read.
+- **Written on a choice only.** `writeTodoChoice` patches every member a choice changes in one read
+  and one write, and only on a viewer's explicit choice: never while the card is edited or in the
+  overlay (`_storeTodoChoice`). Reset forgets the card's entry. Where storage refuses a write, the
+  card keeps the choice for the session.
+- **Never over another build's.** An entry this build cannot parse, or of another version, is left
+  as it is, and members it does not know are kept.
+- **Two halves of one filter.** The filter's hidden set holds calendars and lists together, but
+  each half lives under its own key, and a `storage` event on either re-reads that half alone
+  (`_handleStorageChanged`).
 
 ### Cold Loads
 
@@ -181,6 +213,79 @@ connection is down, drops a failed resubscription silently, and can resubscribe 
 or reuse an old id on reconnect. Hence `ANSWER_TIMEOUT`, `RECONNECT_TIMEOUT` and unsubscribing only
 after a push. `STATE_PUSH_TIMEOUT` remakes a subscription that stays silent after its calendar's
 state changed (`observeStates`), because one stays bound to an entity its integration replaced.
+:::
+
+## ☑️ To-do Lists
+
+To-do lists never enter the event pipeline. `todos/store.ts` subscribes to each list a card shows
+and keeps what Home Assistant pushes, with no cache, no REST read and no refresh timer, and a card
+of lists alone loads no events and arms no refresh timer either. One store serves the page
+(`createTodoStore`, made once by `install`), with a registry per connection holding each list's
+last snapshot, that connection's write coordinator and its check-off ledger.
+
+- **Leases.** Each host holds a `TodoConsumer` and calls `update` with its `hass` and list ids on
+  connecting, on every change of its lists and on every `hass`. A list is subscribed over
+  `todo/item/subscribe` while any consumer holds it, once its entity has a state, and unsubscribed
+  `LINGER` after the last lets go, so a card drawn again on the same page keeps the subscription. A
+  replaced `hass.connection` moves every lease to the new connection.
+- **Snapshots.** `normalizeItems` reads either payload shape, keeps provider order and ignores a
+  malformed snapshot with a warning. An item can be written only where its uid is present and
+  appears once in its list (`identity`); one without is drawn read-only, keyed by its place. A
+  due keeps its shape (`due.ts` › `parseDue`): a date-only due is a civil date, never parsed as UTC
+  midnight.
+- **Freshness.** A list is `fresh` once its current subscription has delivered. Four generations
+  decide what a snapshot or a result may prove: the connection's, the list's lease, the snapshot's
+  sequence and each write's operation id. A lease's first snapshot is a baseline, answering a
+  request sent before any write, so it confirms none (see
+  [To-do Writes](/architecture-interaction#to-do-writes)).
+- **Fallback read.** An available list still without a snapshot `FALLBACK_READ` after subscribing
+  is read once with `todo/item/list`, kept as a baseline only if nothing arrived meanwhile on the
+  same connection.
+- **Reconnects.** On the connection's `ready` its generation moves and every reservation ends
+  (`TodoOps.invalidate`). Each subscription's next push is a baseline, and one still silent
+  `RECONNECT_TIMEOUT` later is subscribed afresh, as `live-calendars.ts` does; a list that had
+  failed is subscribed again at once. An integration reload silences a subscription with no error,
+  so a `last_changed` that moves with no push within `RELOAD_WINDOW` resubscribes the list, once.
+  Refresh subscribes every list the card holds afresh (`TodoConsumer.refresh`).
+- **Day boundaries.** One timer for the page, at the next local midnight or open due instant
+  (`armBoundary`, `due.ts` › `nextBoundary`), tells every consumer, so overdue and due-today flags
+  move with no snapshot; a tab coming back tells them at once.
+
+A list's name, feature bits and availability come from its state on `hass`, which the card watches
+because `hass-relevance.ts` › `configEntityIds` walks every entity id the configuration names; the
+merged configuration is never stripped of `todo_lists` for that reason.
+
+### List Status & the Version Floor
+
+Each list a card reads carries a status (`TodoListStatus`), which every surface says in its place.
+
+| Status         | When                                                                            |
+| -------------- | ------------------------------------------------------------------------------- |
+| `loading`      | subscribed, no snapshot yet                                                     |
+| `ready`        | the current subscription has delivered                                          |
+| `unavailable`  | its state is `unavailable` or `unknown`; it counts nowhere until it comes back  |
+| `notFound`     | it has no state, or was refused as `invalid_entity_id` or `not_found`           |
+| `needsVersion` | refused as `unknown_command` on a Home Assistant known to be older than 2023.12 |
+| `notSetUp`     | refused as `unknown_command` on any other, the to-do integration not loaded     |
+| `failed`       | any other refusal                                                               |
+
+A `failed` or `notFound` list is subscribed again when its state changes, and every refused list
+when the connection comes back.
+
+`todos/version.ts` holds two floors: `READS_FROM`, 2023.12, when `todo/item/subscribe` arrived, and
+`WRITES_FROM`, 2024.1, the first release that clears a due or notes with `null`. `parseVersion`
+reads `hass.config.version` as year, month and patch, and `atLeast` compares them as numbers, never
+as text, where `2024.10` would sort before `2024.9`. Reads ask for no version first: the
+subscription is tried, and the version only names a refusal. Writes need `canWrite`: a version
+known to be 2024.1 or later, and a way to send (`callWS`, else `sendMessagePromise`). An unknown or
+unreadable version reads but never writes, so the floor fails closed. The editor reads the same
+floors for its hints (`rendering/editor/todo-list.ts`).
+
+::: warning Test Fakes Refuse the Subscription
+A fake `hass.connection.subscribeMessage` that resolves `todo/item/subscribe` and never pushes
+leaves every list loading. Unless a test is about to-dos, refuse it with
+`Promise.reject({ code: 'unknown_command' })`, which the card reads as to-do lists not set up;
+`tests/helpers/todo-fakes.ts` has a fake that pushes snapshots and answers writes.
 :::
 
 ## ⏱️ Timers
