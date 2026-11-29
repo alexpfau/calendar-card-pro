@@ -689,7 +689,9 @@ describe('a card without a to-do list', () => {
  *    is dropped: the rebuild stops the observers watching the old elements and makes new ones
  *    for the new elements.
  * 3. Three declarations may differ, each exactly once, because happy-dom's CSSOM gets the
- *    in-place path the record took wrong where a browser does not (measured in this suite):
+ *    in-place path the record took wrong where a browser does not. Measured in this suite, and in
+ *    Chromium and WebKit, where a card reconfigured in place, one rebuilt and a fresh one hold the
+ *    same declarations and computed styles for all three:
  *    - Lit clears a property it never wrote with `style.opacity = null`, which happy-dom writes
  *      as `opacity: null`;
  *    - happy-dom keeps `height: 760px` when Lit clears it with `style.height = null`;
