@@ -1,0 +1,516 @@
+/**
+ * The to-do lists as data: `todo_lists` as written, a key per entry, and every change the
+ * overview's To-do Lists block and a list's page make to them (spec §18.1, §18.2, §18.6).
+ *
+ * The block shows a row per list the card draws: each `todo.*` id `todo_lists` names, once, at its
+ * first entry, in the order written, as `todos/config.ts` › `normalizeTodoLists` reads them. An
+ * entry that names no list, and a list named twice, stay as written; the block names them under its
+ * rows (`entryProblems`) and nothing here rewrites them, a move aside, which carries a repeated
+ * list with its first entry so the card still reads the same one.
+ *
+ * Keys travel with their entries, as the calendar list's do (`calendar-list.ts`): `keys` parallels
+ * the entries, so a list's page, which holds a key rather than a place, stays on its list after a
+ * move, a removal above it or an undo.
+ *
+ * DOM-free and free of Day.js, as the editor's own modules are.
+ */
+
+import type { ListsBefore } from './todo-yaml';
+import { todoListIds } from '../../config/todo-config';
+import type * as Types from '../../config/types';
+import { calendarColors, listColorTokens } from '../../todos/colors';
+import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
+import * as Helpers from '../../utils/helpers';
+
+/** The lists as stored: `todo_lists`, each entry as written, and a key per entry. */
+export interface TodoListState {
+  readonly todo_lists: ReadonlyArray<unknown>;
+  readonly keys: ReadonlyArray<number>;
+}
+
+/** One list the block draws. */
+export interface ListRow {
+  /** Its `todo.*` entity. */
+  readonly entity: string;
+  /** Its first entry's key, which its page holds. */
+  readonly key: number;
+  /** Its first entry's place in `todo_lists`. */
+  readonly index: number;
+}
+
+/** The fields a list's page edits, each a member of its entry. */
+export const LIST_FIELDS = ['name', 'color', 'show_in_calendar'] as const;
+
+/** A list's capabilities, as Home Assistant's `supported_features` bits name them. */
+export const LIST_FEATURE = {
+  create: 1,
+  delete: 2,
+  update: 4,
+  move: 8,
+  date: 16,
+  datetime: 32,
+  notes: 64,
+} as const;
+
+const TODO_ID = /^todo\.[a-z0-9_]+$/;
+
+/**
+ * `todo_lists` as a list of entries: a single string is one, any other value none.
+ *
+ * @param value - `todo_lists` as written
+ * @returns Its entries, as written
+ */
+export function entriesOf(value: unknown): unknown[] {
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? [...value] : [];
+}
+
+/**
+ * The entity an entry names, whichever form it is written in.
+ *
+ * @param entry - One entry as written
+ * @returns The entity, or whatever stands in its place
+ */
+export function entityOf(entry: unknown): unknown {
+  return Helpers.isConfigBlock(entry) ? entry.entity : entry;
+}
+
+/**
+ * Whether a value is a `todo.*` entity id the card reads as a list.
+ *
+ * @param value - Anything
+ * @returns `true` for a list's id
+ */
+export function isListId(value: unknown): value is string {
+  return typeof value === 'string' && TODO_ID.test(value);
+}
+
+/**
+ * The lists the block draws, in the order written: each `todo.*` id once, at its first entry.
+ *
+ * @param state - The lists
+ * @returns A row per list
+ */
+export function listRows(state: TodoListState): ListRow[] {
+  const rows: ListRow[] = [];
+  state.todo_lists.forEach((entry, index) => {
+    const entity = entityOf(entry);
+    if (!isListId(entity) || rows.some((row) => row.entity === entity)) return;
+    rows.push({ entity, key: state.keys[index], index });
+  });
+  return rows;
+}
+
+/**
+ * Adds a list at the end.
+ *
+ * @param state - The lists
+ * @param entity - The list's `todo.*` entity
+ * @param key - The new entry's key
+ * @returns The lists with it
+ */
+export function addList(state: TodoListState, entity: string, key: number): TodoListState {
+  return { todo_lists: [...state.todo_lists, entity], keys: [...state.keys, key] };
+}
+
+/**
+ * Moves a list to a place among the lists. A list named again later goes with its first entry, so
+ * the card keeps reading the same one; an entry that names no list stays where it is.
+ *
+ * @param state - The lists
+ * @param entity - The list to move
+ * @param to - Its new place among the lists, counting from zero; clamped to them
+ * @returns The lists, the one moved at its new place
+ */
+export function moveList(state: TodoListState, entity: string, to: number): TodoListState {
+  const order = listRows(state).map((row) => row.entity);
+  if (!order.includes(entity)) return { todo_lists: [...state.todo_lists], keys: [...state.keys] };
+  const rest = order.filter((each) => each !== entity);
+  rest.splice(Math.min(Math.max(0, Math.trunc(to) || 0), rest.length), 0, entity);
+  const placed: number[] = [];
+  const seen = new Set<string>();
+  let next = 0;
+  state.todo_lists.forEach((entry, index) => {
+    const id = entityOf(entry);
+    if (!isListId(id)) {
+      placed.push(index);
+      return;
+    }
+    if (seen.has(id)) return;
+    seen.add(id);
+    const list = rest[next++];
+    state.todo_lists.forEach((other, at) => {
+      if (entityOf(other) === list) placed.push(at);
+    });
+  });
+  return {
+    todo_lists: placed.map((index) => state.todo_lists[index]),
+    keys: placed.map((index) => state.keys[index]),
+  };
+}
+
+/**
+ * Removes a list: every entry naming it.
+ *
+ * @param state - The lists
+ * @param entity - The list to remove
+ * @returns The lists without it
+ */
+export function removeList(state: TodoListState, entity: string): TodoListState {
+  const kept = state.todo_lists.flatMap((entry, index) =>
+    entityOf(entry) === entity ? [] : [index],
+  );
+  return {
+    todo_lists: kept.map((index) => state.todo_lists[index]),
+    keys: kept.map((index) => state.keys[index]),
+  };
+}
+
+/**
+ * Keys for `todo_lists` after a change the YAML made as a whole, the last list's removal among
+ * them: an entry naming a list keeps the key that list's entry had, the first unused one, and any
+ * other entry takes a new one.
+ *
+ * @param before - The lists as they were
+ * @param after - `todo_lists` as it is now
+ * @param mint - Makes a new key
+ * @returns A key per entry of `after`
+ */
+export function carryListKeys(before: TodoListState, after: unknown, mint: () => number): number[] {
+  const queues = new Map<string, number[]>();
+  before.todo_lists.forEach((entry, at) => {
+    const id = entityOf(entry);
+    if (isListId(id)) queues.set(id, [...(queues.get(id) ?? []), before.keys[at]]);
+  });
+  return entriesOf(after).map((entry) => {
+    const id = entityOf(entry);
+    return (isListId(id) ? queues.get(id)?.shift() : undefined) ?? mint();
+  });
+}
+
+/**
+ * What `todo_lists` holds while the YAML names no list, for the session to keep (spec §18.5): the
+ * value to put back when the card's last list is removed.
+ *
+ * @param raw - The YAML
+ * @returns What it holds, or `undefined` where it names a list
+ */
+export function listsBefore(raw: Readonly<Record<string, unknown>>): ListsBefore | undefined {
+  if (todoListIds(raw.todo_lists).length > 0) return undefined;
+  return Helpers.hasOwn(raw, 'todo_lists')
+    ? { had: true, value: structuredClone(raw.todo_lists) }
+    : { had: false };
+}
+
+/**
+ * A list's form data: its name and color where written, and whether it shows on calendar days,
+ * on unless written off.
+ *
+ * @param entry - The entry as written
+ * @returns The data, by field name
+ */
+export function listFormData(entry: unknown): Record<string, unknown> {
+  const own = Helpers.isConfigBlock(entry) ? entry : {};
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string' && value !== '' ? value : undefined;
+  return {
+    name: text(own.name),
+    color: text(own.color),
+    show_in_calendar: own.show_in_calendar !== false,
+  };
+}
+
+/**
+ * Writes a list's form data into its entry, the members that moved and no other, so a member the
+ * YAML holds unchanged stays as written even where it says the default. A name or a color cleared
+ * leaves the entry; Show on Calendar Days turned on leaves it too, since on is the default. An entry
+ * left naming its list alone is written as the bare id.
+ *
+ * @param entries - `todo_lists` as written
+ * @param index - The entry's place
+ * @param data - Its whole form data (`listFormData`), as a form sent it: a member it leaves out is
+ *   one the change cleared
+ * @returns The entries after the change
+ */
+export function writeList(
+  entries: ReadonlyArray<unknown>,
+  index: number,
+  data: Readonly<Record<string, unknown>>,
+): unknown[] {
+  const next = [...entries];
+  if (index < 0 || index >= entries.length) return next;
+  const entry = entries[index];
+  const before = listFormData(entry);
+  const own: Record<string, unknown> = Helpers.isConfigBlock(entry)
+    ? { ...entry }
+    : { entity: entry };
+  let moved = false;
+  for (const key of LIST_FIELDS) {
+    if (data[key] === before[key]) continue;
+    moved = true;
+    const value = data[key];
+    if (key === 'show_in_calendar') {
+      if (value === false) own[key] = false;
+      else delete own[key];
+    } else if (typeof value === 'string' && value.trim() !== '') own[key] = value;
+    else delete own[key];
+  }
+  if (!moved) return next;
+  next[index] = Object.keys(own).length === 1 && isListId(own.entity) ? own.entity : own;
+  return next;
+}
+
+/**
+ * What the card calls a list: the name its entry writes, else Home Assistant's, else its id.
+ *
+ * @param entry - The entry as written
+ * @param hass - Home Assistant
+ * @returns The name
+ */
+export function listName(entry: unknown, hass?: Types.Hass): string {
+  const written = listFormData(entry).name;
+  if (typeof written === 'string' && written.trim() !== '') return written;
+  const entity = String(entityOf(entry) ?? '');
+  const friendly = hass?.states?.[entity]?.attributes?.friendly_name;
+  return typeof friendly === 'string' && friendly.trim() !== '' ? friendly : entity;
+}
+
+/**
+ * The line under a list's row (spec §18.1): whether its dated to-dos appear on calendar days, from
+ * Show on Calendar Days alone, never from what the list can write. None on a card with lists alone,
+ * where there are no calendar days.
+ *
+ * @param entry - The entry as written
+ * @param mixed - Whether the card has a calendar
+ * @returns `on` or `off`, or `undefined` where the row says nothing
+ */
+export function onCalendarDays(entry: unknown, mixed: boolean): 'on' | 'off' | undefined {
+  if (!mixed) return undefined;
+  return listFormData(entry).show_in_calendar === false ? 'off' : 'on';
+}
+
+/**
+ * The theme color each list draws in where its entry writes none, as the card assigns it
+ * (`todos/colors.ts` › `listColorTokens`), by entity.
+ *
+ * @param config - The card's configuration
+ * @returns Each list's theme color by name, `purple`; a list with its own color has none
+ */
+export function automaticColors(config: Readonly<Types.Config>): Map<string, string> {
+  const entries = entriesOf(config.todo_lists);
+  const lists = todoListIds(config.todo_lists).map((id) =>
+    entries.find((entry) => entityOf(entry) === id),
+  );
+  const tokens = listColorTokens(
+    lists.map((entry) => listFormData(entry).color as string | undefined),
+    calendarColors(config),
+  );
+  const colors = new Map<string, string>();
+  lists.forEach((entry, at) => {
+    const token = tokens[at];
+    if (token !== undefined) colors.set(String(entityOf(entry)), token);
+  });
+  return colors;
+}
+
+/**
+ * A list's `supported_features`, as Home Assistant reports it.
+ *
+ * @param entity - The list
+ * @param hass - Home Assistant
+ * @returns The mask; `undefined` where Home Assistant has no such list
+ */
+export function maskOf(entity: string, hass?: Types.Hass): number | undefined {
+  const state = hass?.states?.[entity];
+  if (state === undefined) return undefined;
+  const mask = Number(state.attributes?.supported_features ?? 0);
+  return Number.isFinite(mask) ? mask : 0;
+}
+
+/**
+ * Whether Home Assistant has a list but cannot reach it now.
+ *
+ * @param entity - The list
+ * @param hass - Home Assistant
+ * @returns `true` for an unavailable list
+ */
+export function unavailable(entity: string, hass?: Types.Hass): boolean {
+  const state = hass?.states?.[entity]?.state;
+  return state === 'unavailable' || state === 'unknown';
+}
+
+/**
+ * What a list can do, as the facts under What This List Can Do name it (spec §18.2), each a string
+ * key: what ships, in order. A list that only takes new to-dos says so in one word, and one that
+ * takes nothing reads as read-only. Move needs the list to delete and another list on the card to
+ * add, as the card's own move does.
+ *
+ * @param entity - The list
+ * @param lists - Every list on the card
+ * @param hass - Home Assistant
+ * @returns The keys; none where Home Assistant has no such list
+ */
+export function factKeys(
+  entity: string,
+  lists: ReadonlyArray<string>,
+  hass?: Types.Hass,
+): string[] {
+  const mask = maskOf(entity, hass);
+  if (mask === undefined) return [];
+  const has = (bit: number): boolean => (mask & bit) !== 0;
+  if (mask === LIST_FEATURE.create) return ['todo_list.fact.add_only'];
+  const facts: string[] = [];
+  if (has(LIST_FEATURE.create)) facts.push('todo_list.fact.add');
+  if (has(LIST_FEATURE.update)) facts.push('todo_list.fact.check_off', 'todo_list.fact.rename');
+  if (has(LIST_FEATURE.delete)) facts.push('todo_list.fact.delete');
+  if (has(LIST_FEATURE.date)) facts.push('todo_list.fact.due_dates');
+  if (has(LIST_FEATURE.datetime)) facts.push('todo_list.fact.times');
+  if (has(LIST_FEATURE.notes)) facts.push('todo_list.fact.notes');
+  const addsElsewhere = lists.some(
+    (other) => other !== entity && ((maskOf(other, hass) ?? 0) & LIST_FEATURE.create) !== 0,
+  );
+  if (has(LIST_FEATURE.delete) && addsElsewhere) facts.push('todo_list.fact.move');
+  return facts.length === 0 ? ['todo_list.fact.read_only'] : facts;
+}
+
+/**
+ * Whether a list can set due dates here: whether it takes a date or a date and time.
+ *
+ * @param entity - The list
+ * @param hass - Home Assistant
+ * @returns `false` only for a list Home Assistant has that takes neither
+ */
+export function takesDates(entity: string, hass?: Types.Hass): boolean {
+  const mask = maskOf(entity, hass);
+  return mask === undefined || (mask & (LIST_FEATURE.date | LIST_FEATURE.datetime)) !== 0;
+}
+
+/**
+ * The integrations that project their tasks onto calendars too (round 1's §16.4): a list and a
+ * calendar from one of them may show the same to-do twice on its day.
+ */
+export const PROJECTING_PLATFORMS: ReadonlySet<string> = new Set([
+  'todoist',
+  'habitica',
+  'grocy',
+  'donetick',
+  'home_tasks',
+  'taskmate',
+  'better_todo',
+]);
+
+/**
+ * The calendars on the card that may repeat a list's dated to-dos: those from the same integration,
+ * where it is one that projects its tasks onto calendars, read from Home Assistant's entity
+ * registry. A shared integration says only that they may overlap, never that they do, and nothing
+ * here compares titles.
+ *
+ * @param entity - The list
+ * @param config - The card's configuration
+ * @param hass - Home Assistant
+ * @returns The calendars' ids, in the card's order, each once
+ */
+export function overlappingCalendars(
+  entity: string,
+  config: Readonly<Types.Config>,
+  hass?: Types.Hass,
+): string[] {
+  const platform = hass?.entities?.[entity]?.platform;
+  if (platform === undefined || !PROJECTING_PLATFORMS.has(platform)) return [];
+  const ids: string[] = [];
+  for (const entry of config.entities ?? []) {
+    const id = Helpers.isConfigBlock(entry) ? entry.entity : entry;
+    if (typeof id !== 'string' || ids.includes(id)) continue;
+    if (hass?.entities?.[id]?.platform === platform) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * What Home Assistant's version allows the lists (spec §18.6): below 2023.12 the card shows none,
+ * below 2024.1 it shows them read-only. A version that cannot be read says nothing here.
+ *
+ * @param hass - Home Assistant
+ * @returns `hidden`, `read-only`, or `undefined` where nothing is held back
+ */
+export function versionFloor(hass?: Types.Hass): 'hidden' | 'read-only' | undefined {
+  const version = parseVersion(hass?.config?.version);
+  if (version === null) return undefined;
+  if (!atLeast(version, READS_FROM)) return 'hidden';
+  return atLeast(version, WRITES_FROM) ? undefined : 'read-only';
+}
+
+/** What `todo_lists` holds that the card does not read as written. */
+export interface EntryProblems {
+  /** Lists named more than once, by id, in the order first repeated; the card reads the first. */
+  readonly repeated: ReadonlyArray<string>;
+  /** How many entries name no `todo.*` entity; the card skips them. */
+  readonly invalid: number;
+  /** Whether `todo_lists` is a value that is no list at all. */
+  readonly notList: boolean;
+}
+
+/**
+ * What `todo_lists` holds that the card reads otherwise than written: lists named twice, entries
+ * naming no list, and a value that is no list.
+ *
+ * @param value - `todo_lists` as written
+ * @returns The problems
+ */
+export function entryProblems(value: unknown): EntryProblems {
+  const seen = new Set<string>();
+  const repeated: string[] = [];
+  let invalid = 0;
+  for (const entry of entriesOf(value)) {
+    const id = entityOf(entry);
+    if (!isListId(id)) invalid += 1;
+    else if (seen.has(id)) {
+      if (!repeated.includes(id)) repeated.push(id);
+    } else seen.add(id);
+  }
+  return {
+    repeated,
+    invalid,
+    notList:
+      value !== undefined && value !== null && typeof value !== 'string' && !Array.isArray(value),
+  };
+}
+
+/**
+ * The `todo.*` ids listed among the card's calendars, which the card cannot read there: each
+ * belongs in To-do Lists.
+ *
+ * @param config - The card's configuration
+ * @returns The ids, each once, in the order listed
+ */
+export function listsAmongCalendars(config: Readonly<Types.Config>): string[] {
+  const ids: string[] = [];
+  for (const entry of config.entities ?? []) {
+    const id = Helpers.isConfigBlock(entry) ? entry.entity : entry;
+    if (isListId(id) && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * Moves a `todo.*` id listed among the calendars to To-do Lists, as one change: every calendar
+ * entry naming it leaves `entities`, and the list joins `todo_lists` at its end unless it is there.
+ *
+ * @param raw - The YAML
+ * @param entity - The list
+ * @returns The entities left and `todo_lists` after the move
+ */
+export function moveToLists(
+  raw: Readonly<Record<string, unknown>>,
+  entity: string,
+): { entities: unknown[]; todo_lists: unknown[] } {
+  const entities = (Array.isArray(raw.entities) ? raw.entities : []).filter((entry: unknown) => {
+    const id = Helpers.isConfigBlock(entry) ? entry.entity : entry;
+    return id !== entity;
+  });
+  const lists = entriesOf(raw.todo_lists);
+  return {
+    entities,
+    todo_lists: lists.some((entry) => entityOf(entry) === entity) ? lists : [...lists, entity],
+  };
+}

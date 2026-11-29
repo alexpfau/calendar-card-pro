@@ -40,8 +40,12 @@ import { ACCENT_TEXT_KEYS } from '../accent-text';
 
 export { isColorNode };
 
-/** Where a color comes from, when it is not one the user picked. */
-export type ColorSource = 'default' | 'follow-card' | 'follow-ha' | 'calendar-accent' | 'row-text';
+/**
+ * Where a color comes from, when it is not one the user picked. `automatic` is a to-do list's: the
+ * palette color the card picks for it, kept clear of the calendars' (`todos/colors.ts`).
+ */
+export type ColorSource =
+  'default' | 'follow-card' | 'follow-ha' | 'calendar-accent' | 'row-text' | 'automatic';
 
 /** One color field's control: what it stores, what it absorbs and which rows it offers. */
 export interface ColorSpec {
@@ -196,6 +200,18 @@ function specFor(
   return { value, sources: [{ source: 'default', write: 'reset' }], custom: {}, sentinels: [] };
 }
 
+/**
+ * A to-do list's color (spec §18.2): Automatic, the palette color the card picks for the list, until
+ * a swatch or Custom is chosen. No Follow Home Assistant: a list has no color in Home Assistant's
+ * registry.
+ */
+export const TODO_LIST_COLOR_SPEC: ColorSpec = {
+  value: 'todo_list:color',
+  sources: [{ source: 'automatic', write: 'reset' }],
+  custom: {},
+  sentinels: [],
+};
+
 /** An owner's color specs, with the fields they name, the gated-off value fields included. */
 export interface ColorFields {
   readonly specs: ReadonlyMap<FieldId, ColorSpec>;
@@ -293,6 +309,7 @@ function isSource(
     case 'default':
       return unset(text) || (fallback !== undefined && text === fallback);
     case 'follow-card':
+    case 'automatic':
       return unset(text);
     case 'follow-ha':
       return text === ENTITY_COLOR_SENTINEL;
@@ -395,17 +412,19 @@ export function sourceLabel(source: ColorSource, spec: ColorSpec, language: stri
   const label =
     source === 'default'
       ? lookup(language, 'color.default')
-      : source === 'follow-card'
-        ? lookup(language, 'entity.accent_color_mode.option.inherit.label')
-        : source === 'follow-ha'
-          ? entry
-            ? lookup(language, 'entity.accent_color_mode.option.home_assistant.label')
-            : lookup(language, 'accent_color_mode.option.home_assistant.label')
-          : source === 'row-text'
-            ? lookup(language, 'allday_badge_color_mode.option.text.label')
-            : spec.mode !== undefined
-              ? lookup(language, 'allday_badge_color_mode.option.accent.label')
-              : lookup(language, 'color.calendar_color');
+      : source === 'automatic'
+        ? lookup(language, 'color.automatic')
+        : source === 'follow-card'
+          ? lookup(language, 'entity.accent_color_mode.option.inherit.label')
+          : source === 'follow-ha'
+            ? entry
+              ? lookup(language, 'entity.accent_color_mode.option.home_assistant.label')
+              : lookup(language, 'accent_color_mode.option.home_assistant.label')
+            : source === 'row-text'
+              ? lookup(language, 'allday_badge_color_mode.option.text.label')
+              : spec.mode !== undefined
+                ? lookup(language, 'allday_badge_color_mode.option.accent.label')
+                : lookup(language, 'color.calendar_color');
   return label ?? source;
 }
 

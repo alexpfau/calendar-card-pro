@@ -19,7 +19,7 @@ import { mdiCursorDefaultClickOutline } from '@mdi/js';
 import { type TemplateResult, css, html } from 'lit';
 
 import { icon } from './icon';
-import { PICK_PARTS, type PickTarget } from '../pick';
+import { PICK_ORDER, type PickTarget } from '../pick';
 
 /** The card's own tag, which the build renames with the card (`rollup.config.mjs`). */
 export const CARD_TAG = 'calendar-card-pro-dev';
@@ -140,11 +140,32 @@ export function partOn(path: ReadonlyArray<EventTarget>, card?: Element): Picked
   for (const each of path) {
     if (each === card) return undefined;
     if (!(each instanceof Element)) continue;
-    for (const [selector, target] of PICK_PARTS) {
+    for (const [selector, target] of PICK_ORDER) {
       if (each.matches(selector)) return { target, element: each };
     }
   }
   return undefined;
+}
+
+/**
+ * The to-do list a picked part belongs to, as `todos.js` names it: a row by its key
+ * (`uid\n<list>\n<uid>`), a sidebar block by `list:<list>`, a board card or a list's completed
+ * or folded group by `board:`, `completed:` or `fold:` and the list, a row under My Lists by
+ * `list:<list>` where the rail is, on it or what holds it.
+ *
+ * @param element - The part
+ * @returns The list's entity, or `undefined`
+ */
+export function todoListOf(element: Element): string | undefined {
+  const row = element.closest<HTMLElement>('[data-key]')?.dataset.key?.split('\n');
+  if (row !== undefined && row.length === 3 && row[1] !== '') return row[1];
+  const block = element.closest<HTMLElement>('[data-block-key^="list:"]')?.dataset.blockKey;
+  if (block !== undefined) return block.slice('list:'.length);
+  const group = element.closest<HTMLElement>('[data-group]')?.dataset.group;
+  const match = group === undefined ? null : /^(?:board|completed|fold):(.+)$/.exec(group);
+  if (match) return match[1];
+  const at = element.closest<HTMLElement>('[data-at^="list:"]')?.dataset.at;
+  return at?.slice('list:'.length);
 }
 
 /** What the picker asks of the editor. */

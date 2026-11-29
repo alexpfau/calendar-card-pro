@@ -29,7 +29,7 @@ import * as Entities from './entities';
 import { type FieldId, type IndexedField, buttonFieldIndex, entityFieldIndex } from './field-index';
 import { type GateData, needsText } from './gates';
 import * as EditorLocalize from './localize';
-import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK } from './pages';
+import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
   ENTRY_GROUPS,
@@ -47,6 +47,7 @@ import * as Routing from './routing';
 import * as Shown from './shown';
 import { interpolate } from './strings';
 import { type Describe, wordValue } from './summary';
+import * as TodoList from './todo-list';
 import { todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
@@ -76,7 +77,9 @@ export type SearchTarget =
   /** Split This Calendar, at the top of an entry's Which Events. */
   | { readonly kind: 'split'; readonly key: number }
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
-  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' };
+  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
+  /** A to-do list's page, by its key (spec §18.8). */
+  | { readonly kind: 'todo-list'; readonly key: number };
 
 /** A result that opens a field. */
 export type FieldTarget = Extract<
@@ -172,6 +175,8 @@ export interface SearchCtx extends SchemaCtx {
    */
   readonly entryWorkspace?: EditorWorkspace;
   readonly buttons: ReadonlyArray<SearchOwner>;
+  /** Each to-do list the card draws, with its key: on a card with lists alone. */
+  readonly lists?: ReadonlyArray<{ readonly entry: unknown; readonly key: number }>;
   /** The editor's strings, by literal key. */
   readonly t: (key: string) => string;
   readonly describe?: Describe;
@@ -1098,8 +1103,46 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     }
   }
   for (const owner of ctx.entries) rows.push(...entryRows(owner, ctx), splitRow(owner, ctx));
+  // A list's page, found by its name, on a card with lists alone (spec §18.8, §21).
+  if (lists) for (const owner of ctx.lists ?? []) rows.push(listPageRow(owner, ctx));
   rows.push(...haTabRows(ctx));
   return rows;
+}
+
+/**
+ * A to-do list's page: found by the list's name and id, and by the words a list's page is called
+ * by ("shopping list, groceries"), under To-do Lists.
+ *
+ * @param owner - The list's entry and its key
+ * @param owner.entry - The entry as written
+ * @param owner.key - Its key
+ * @param ctx - The index's context
+ * @returns Its row
+ */
+function listPageRow(
+  owner: { readonly entry: unknown; readonly key: number },
+  ctx: SearchCtx,
+): SearchEntry {
+  const name = TodoList.listName(owner.entry, ctx.hass);
+  const { lookup } = EditorLocalize;
+  const key = TODO_LIST_PAGE.titleKey;
+  return {
+    target: { kind: 'todo-list', key: owner.key },
+    label: name,
+    yamlPath: 'todo_lists',
+    crumbs: [ctx.t('todo_lists.title')],
+    status: { kind: 'info' },
+    tier: 1,
+    essential: true,
+    text: folded([
+      [name, 'label'],
+      [String(TodoList.entityOf(owner.entry) ?? ''), 'key'],
+      [ctx.t(key), 'heading'],
+      [lookup('en', key), 'heading'],
+      [lookup(ctx.language, `${key}.aliases`), 'alias'],
+      [lookup('en', `${key}.aliases`), 'alias'],
+    ]),
+  };
 }
 
 /**

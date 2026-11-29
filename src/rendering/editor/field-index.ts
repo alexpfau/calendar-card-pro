@@ -27,6 +27,7 @@ import {
   labelIconSourceOf,
   labelImageSourceOf,
 } from './schemas/entity';
+import { TODO_LIST_PATH, buildTodoListSchema } from './schemas/todo-list';
 import * as Synthetic from './synthetic';
 import * as Workspace from './workspace';
 import * as Config from '../../config/config';
@@ -47,7 +48,8 @@ import * as Lanes from '../../utils/lanes';
  *
  * The scope is the panel id for a card field (`events:show_time`,
  * `layout:time_grid.start_time`, `weather:weather.date.color`), `calendar` for a calendar
- * entry's field (`calendar:blocklist`) and `button` for a toolbar button's (`button:icon`).
+ * entry's field (`calendar:blocklist`), `button` for a toolbar button's (`button:icon`) and
+ * `todo_list` for a to-do list's (`todo_list:color`).
  * One option can be two ids, because two panels build it: `layout:day_spacing` outside Grid,
  * `separators:day_spacing` in Grid.
  */
@@ -384,6 +386,24 @@ export function buttonFieldIndex(buttonSchema: ReadonlyArray<HaFormSchema>): Fie
   return { fields };
 }
 
+/** A to-do list's fields, the same for every list: built once. */
+let todoListIndex: FieldIndex | undefined;
+
+/**
+ * Indexes a to-do list's fields, labeled under `schemas/todo-list.ts` › `TODO_LIST_PATH`. Every list
+ * declares the same three, so the index is built once; a card without lists never asks for it.
+ *
+ * @returns Fields by id, scoped `todo_list`
+ */
+export function todoListFieldIndex(): FieldIndex {
+  if (todoListIndex === undefined) {
+    const fields = new Map<FieldId, IndexedField>();
+    indexLeaves(fields, 'todo_list', buildTodoListSchema(), TODO_LIST_PATH, (name) => [name]);
+    todoListIndex = { fields };
+  }
+  return todoListIndex;
+}
+
 /**
  * A field's label, worded as the form it was built for words it today: through the label path
  * the index keeps for it, which its lifted form no longer hands `computeLabel` by itself.
@@ -412,7 +432,9 @@ export function fieldHelper(field: IndexedField, ctx: SchemaCtx): string | undef
   if (scope === 'calendar') {
     return computeSubformHelper(ctx.language, ctx.view, node, labelPath, entityScopeFor(node.name));
   }
-  if (scope === 'button') return computeSubformHelper(ctx.language, ctx.view, node, labelPath);
+  if (scope === 'button' || scope === 'todo_list') {
+    return computeSubformHelper(ctx.language, ctx.view, node, labelPath);
+  }
 
   return computeHelper(ctx.language, ctx.view, node, labelPath, true);
 }

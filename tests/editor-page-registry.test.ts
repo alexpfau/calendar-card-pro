@@ -25,6 +25,7 @@ import {
   type FamilyId,
   type HeadingDef,
   PAGES,
+  TODO_LIST_GROUPS,
   TODO_PAGES,
   WHOLE_CARD_PAGES,
   isBorrowed,
@@ -35,8 +36,9 @@ import {
 } from '../src/rendering/editor/pages';
 import { PANELS, walkSchema } from '../src/rendering/editor/panels';
 import { buildToolbarButtonSchema } from '../src/rendering/editor/schemas/card';
+import { buildTodoListSchema } from '../src/rendering/editor/schemas/todo-list';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
-import { isTodoField } from '../src/rendering/editor/todos';
+import { isTodoField, todosApply } from '../src/rendering/editor/todos';
 import { type EditorWorkspace, WORKSPACES } from '../src/rendering/editor/workspace';
 
 /** Every leaf the builders build, by id: the workspaces it is built in, and its nodes. */
@@ -87,6 +89,10 @@ const BUILT = (() => {
       for (const entry of state.config.entities ?? []) {
         walkInto(built, 'calendar', entrySchema(entry, ctx), workspace);
       }
+      // A list's page, on a card with lists (spec §18.2).
+      if (todosApply(state.config)) {
+        walkInto(built, 'todo_list', buildTodoListSchema(), workspace);
+      }
     }
     walkInto(built, 'button', buildToolbarButtonSchema(), workspace);
   }
@@ -107,6 +113,9 @@ const ENTRIES: ReadonlyArray<{
   ),
   ...ENTRY_GROUPS.flatMap((heading) =>
     heading.fields.map(([id, appearance]) => ({ id, appearance, page: 'entry', heading })),
+  ),
+  ...TODO_LIST_GROUPS.flatMap((heading) =>
+    heading.fields.map(([id, appearance]) => ({ id, appearance, page: 'todo_list', heading })),
   ),
 ];
 
@@ -725,12 +734,17 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:show_weather A LCGM',
     ],
   ],
+  // A list's page (spec §18.2): who the list is first, then where it appears. What This List Can
+  // Do draws facts and no field, so it holds no row here.
+  ['To-do List', 'Name & Color', '', ['todo_list:name E', 'todo_list:color E']],
+  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E']],
 ];
 
-/** Every heading in the registry, entry groups included. */
+/** Every heading in the registry, entry groups and a to-do list's included. */
 const HEADINGS: ReadonlyArray<HeadingDef> = [
   ...PAGES.flatMap((page) => page.headings),
   ...ENTRY_GROUPS,
+  ...TODO_LIST_GROUPS,
 ];
 
 describe('the page registry places every built field exactly once', () => {
@@ -743,14 +757,15 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
-    // Then the seven only a card with to-do lists builds: the Sidebar Button and the To-dos page's.
+    // Then the seven only a card with to-do lists builds: the Sidebar Button and the To-dos page's,
+    // and a list's page's three: its name, its color and Show on Calendar Days.
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(276);
-    expect(PLACED).toHaveLength(276);
+    expect(BUILT.size).toBe(279);
+    expect(PLACED).toHaveLength(279);
   });
 
   it('has no field built but unplaced', () => {
@@ -771,7 +786,12 @@ describe('the page registry places every built field exactly once', () => {
     for (const { id, page, heading } of PLACED) {
       const at = placementOf(id);
       expect(at?.page, id).toBe(page);
-      const headings = page === 'entry' ? ENTRY_GROUPS : PAGES.find((p) => p.id === page)!.headings;
+      const headings =
+        page === 'entry'
+          ? ENTRY_GROUPS
+          : page === 'todo_list'
+            ? TODO_LIST_GROUPS
+            : PAGES.find((p) => p.id === page)!.headings;
       expect(headings[at!.heading], id).toBe(heading);
     }
   });
@@ -827,6 +847,7 @@ describe('the page registry places every built field exactly once', () => {
         ),
       ),
       ...ENTRY_GROUPS.map((heading) => row('Calendar Entry', words(heading.key), heading.fields)),
+      ...TODO_LIST_GROUPS.map((heading) => row('To-do List', words(heading.key), heading.fields)),
     ];
     const markers = new Map<string, number>();
     for (const { appearance } of PLACED) {
@@ -914,6 +935,7 @@ describe('the page registry is consistent with itself', () => {
         page.headings.map((heading, at) => ({ where: page.id, heading, at })),
       ),
       ...ENTRY_GROUPS.map((heading, at) => ({ where: 'entry', heading, at })),
+      ...TODO_LIST_GROUPS.map((heading, at) => ({ where: 'todo_list', heading, at })),
     ]
       .filter(({ heading }) => heading.key === undefined || !(heading.key in EDITOR_STRINGS))
       .map(({ where, at }) => `${where} #${at}`);
@@ -1038,6 +1060,7 @@ describe('the page registry is consistent with itself', () => {
       'full-size-link',
       'own-buttons',
       'split',
+      'todo-facts',
       'weather-calendar-links',
     ]);
 

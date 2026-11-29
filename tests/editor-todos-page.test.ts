@@ -189,6 +189,30 @@ describe('the To-dos page on a card with a list and a calendar', () => {
   });
 });
 
+describe('Back from the To-dos page', () => {
+  it.each([
+    ['with a calendar', mixed(), '.layout-block'],
+    ['with lists alone', todoOnly(), '.row-group'],
+  ] as const)('lands on the row that opened it, on a card %s', async (_name, config, block) => {
+    // Both rows are `nav:todos`, the Layouts block's on a mixed card and Whole Card's on one with
+    // lists alone; never both at once, so focus comes back to the one the card draws.
+    const editor = await mountEditor(config);
+    const root = editor.shadowRoot!;
+    const rows = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].closest(block)).not.toBeNull();
+    rows[0].click();
+    await editor.updateComplete;
+    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
+    root.querySelector<HTMLElement>('[data-focus="back-top"]')!.click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    expect(root.querySelector('.page')).toBeNull();
+    expect(root.activeElement?.getAttribute('data-focus')).toBe('nav:todos');
+    expect(root.activeElement?.closest(block)).not.toBeNull();
+  });
+});
+
 describe('the To-dos page on a card with lists alone', () => {
   it('is a row under Whole Card, and draws Changing To-dos alone', async () => {
     const editor = await mountEditor(todoOnly({ toolbar: { show: true } }));

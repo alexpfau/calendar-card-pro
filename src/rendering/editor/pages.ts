@@ -94,10 +94,16 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
 /**
  * What a page draws besides its fields, at one heading. `full-size-lines` lists what `overlay:`
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
- * page, drawn while a tap or a hold opens it.
+ * page, drawn while a tap or a hold opens it; `todo-facts` is what a to-do list can do, read from
+ * Home Assistant.
  */
 export type HeadingExtra =
-  'own-buttons' | 'weather-calendar-links' | 'split' | 'full-size-lines' | 'full-size-link';
+  | 'own-buttons'
+  | 'weather-calendar-links'
+  | 'split'
+  | 'full-size-lines'
+  | 'full-size-link'
+  | 'todo-facts';
 
 /** One heading of a page, and the fields under it in order. */
 export interface HeadingDef {
@@ -971,6 +977,31 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
 ];
 
 /**
+ * A to-do list's page (spec §18.2), on a card with lists alone. Who the list is comes first, its
+ * name and then its color as the heading names them, both drawn on every list's page since every
+ * list has both; then the one decision a dated list needs, whether its to-dos appear on calendar
+ * days, which a card with lists alone withholds; then what the list can do, which no setting here
+ * changes, so it holds facts rather than fields.
+ */
+export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
+  {
+    key: 'heading.name_and_color',
+    fields: [
+      ['todo_list:name', E],
+      ['todo_list:color', E],
+    ],
+  },
+  { key: 'heading.where_it_appears', fields: [['todo_list:show_in_calendar', E]] },
+  { key: 'heading.what_list_can_do', fields: [], extras: ['todo-facts'] },
+];
+
+/**
+ * A to-do list's page as search finds it: by the list's name, and by the words on this key, which
+ * names the page in the result's trail.
+ */
+export const TODO_LIST_PAGE = { titleKey: 'todo_list.page' } as const;
+
+/**
  * Families: fields that mean little alone, offered, added and removed as one. A family's
  * heading is the heading keyed by its title.
  */
@@ -981,13 +1012,16 @@ export const FAMILIES: Readonly<Record<FamilyId, { titleKey: string; helperKey?:
   replace: { titleKey: 'heading_replace' },
 };
 
-type Placement = { readonly page: PageId | 'overview' | 'entry'; readonly heading: number };
+type Placement = {
+  readonly page: PageId | 'overview' | 'entry' | 'todo_list';
+  readonly heading: number;
+};
 
 let placements: ReadonlyMap<FieldId, Placement> | undefined;
 
 /**
- * Where a field is drawn: its page, or the overview, or a calendar entry's page, and the index
- * of its heading there. The overview has one run, heading 0.
+ * Where a field is drawn: its page, or the overview, a calendar entry's page or a to-do list's,
+ * and the index of its heading there. The overview has one run, heading 0.
  *
  * @param id - Field id
  * @returns The placement, or `undefined` for an id the registry does not place
@@ -1008,6 +1042,9 @@ export function placementOf(id: FieldId): Placement | undefined {
     }
     ENTRY_GROUPS.forEach((heading, index) =>
       place(heading.fields, { page: 'entry', heading: index }),
+    );
+    TODO_LIST_GROUPS.forEach((heading, index) =>
+      place(heading.fields, { page: 'todo_list', heading: index }),
     );
     placements = map;
   }

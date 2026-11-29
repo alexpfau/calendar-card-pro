@@ -17,9 +17,12 @@
  *
  * A record that differs is a stop, not something to update: the change has altered a card that
  * has no lists. Never run `vitest -u` on this file, and never delete a record to make it pass.
- * When the editor gains its Add To-do List button, the one approved difference, the comparison
- * leaves that button out by name rather than rewriting what was recorded. The editor's switcher
- * line is pinned function by function in `tests/editor-switcher-todos.test.ts`.
+ * The editor's Add To-do List button, beside Add Calendar on every card (spec §18.1), is the one
+ * approved difference: the editor's comparison leaves out exactly that element, the button whose
+ * `data-focus` is `add-todo-list` and what it holds, before comparing (`withoutAddTodoList`), and
+ * a plant below proves any other element added beside it still fails. The records were not
+ * rewritten for it. The editor's switcher line is pinned function by function in
+ * `tests/editor-switcher-todos.test.ts`.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
@@ -1235,6 +1238,32 @@ describe('a card that dropped its lists', () => {
   });
 });
 
+/** The one element the editor of a card without lists may draw beyond its records (spec §21). */
+const ADD_TODO_LIST = /^<button\b[^>]* data-focus="add-todo-list"[ >]/;
+
+/**
+ * A serialized document without the editor's Add To-do List button: its line and every line under
+ * it, found by its `data-focus` alone, so nothing else drawn beside it is left out.
+ *
+ * @param dom - The document, one node to a line (`serializeDocument`)
+ * @returns The document without that button
+ */
+function withoutAddTodoList(dom: string): string {
+  const kept: string[] = [];
+  let inside: number | undefined;
+  for (const line of dom.split('\n')) {
+    const indent = line.length - line.trimStart().length;
+    if (inside !== undefined && indent > inside) continue;
+    inside = undefined;
+    if (ADD_TODO_LIST.test(line.trimStart())) {
+      inside = indent;
+      continue;
+    }
+    kept.push(line);
+  }
+  return kept.join('\n');
+}
+
 /** The card the editor is opened on, before each variant is laid over it. */
 const EDITOR_CONFIG = {
   type: 'custom:calendar-card-pro',
@@ -1290,7 +1319,7 @@ async function recordEditor(
   recorder.install(seededStorage());
   const places = new Map<string, string>();
   const take = (place: string) =>
-    places.set(place, serializeDocument({ 'ha-form': ['schema', 'data'] }));
+    places.set(place, withoutAddTodoList(serializeDocument({ 'ha-form': ['schema', 'data'] })));
   try {
     if (!customElements.get(EDITOR_TAG)) {
       customElements.define(EDITOR_TAG, class extends CalendarCardProEditor {});
@@ -1361,6 +1390,62 @@ async function recordEditor(
     vi.useRealTimers();
   }
 }
+
+describe('the editor’s one approved difference', () => {
+  /** The overview as recorded, a card without lists, before Add To-do List existed. */
+  const recorded = readFileSync(
+    `${process.cwd()}/tests/__snapshots__/todo-zero-impact/editor-overview.txt`,
+    'utf8',
+  )
+    .split('## dom 1\n')[1]
+    .split('\n## dom ')[0];
+  const lines = recorded.split('\n');
+  const at = lines.findIndex((line) => line.includes('data-focus="add-calendar"'));
+  const indent = lines[at].length - lines[at].trimStart().length;
+  let end = at + 1;
+  while (end < lines.length && lines[end].length - lines[end].trimStart().length > indent) end++;
+  /** The record with lines put in right after Add Calendar's button. */
+  const beside = (added: ReadonlyArray<string>): string =>
+    [...lines.slice(0, end), ...added, ...lines.slice(end)].join('\n');
+  /** Add Calendar's button, its `data-focus` given another value. */
+  const copy = (focus: string): string[] =>
+    lines.slice(at, end).map((line) => line.replace('"add-calendar"', `"${focus}"`));
+
+  it('leaves out Add To-do List, and only it, before comparing', () => {
+    expect(at).toBeGreaterThan(0);
+    expect(withoutAddTodoList(beside(copy('add-todo-list')))).toBe(recorded);
+    // Planted: any other element beside it, or a Lit marker with it, still differs.
+    expect(withoutAddTodoList(beside(copy('add-something-else')))).not.toBe(recorded);
+    const marker = `${' '.repeat(indent)}#comment "?lit$#$"`;
+    expect(withoutAddTodoList(beside([...copy('add-todo-list'), marker]))).not.toBe(recorded);
+    expect(withoutAddTodoList(beside([marker, ...copy('add-todo-list')]))).not.toBe(recorded);
+    // Add Calendar itself is never left out.
+    expect(withoutAddTodoList(recorded)).toBe(recorded);
+  });
+
+  it('is drawn on a card without lists, so leaving it out is not vacuous', async () => {
+    if (!customElements.get(EDITOR_TAG)) {
+      customElements.define(EDITOR_TAG, class extends CalendarCardProEditor {});
+    }
+    const editor = document.createElement(EDITOR_TAG) as unknown as EditorUnderTest;
+    editor.hass = fakeHass(new Recorder());
+    editor.setConfig(structuredClone(EDITOR_CONFIG));
+    document.body.appendChild(editor);
+    await editor.updateComplete;
+    try {
+      const button = editor.shadowRoot!.querySelector('[data-focus="add-todo-list"]');
+      expect(button?.textContent?.trim()).toBe('Add To-do List');
+      // Right after Add Calendar, in the Calendars block.
+      expect(button?.previousElementSibling?.getAttribute('data-focus')).toBe('add-calendar');
+      const dom = serializeDocument({ 'ha-form': ['schema', 'data'] });
+      expect(dom).toContain('data-focus="add-todo-list"');
+      expect(withoutAddTodoList(dom)).not.toContain('add-todo-list');
+    } finally {
+      editor.remove();
+      document.body.replaceChildren();
+    }
+  });
+});
 
 describe('the editor, for a card without a to-do list', () => {
   it('records the same in every place it shows', { timeout: 300_000 }, async () => {

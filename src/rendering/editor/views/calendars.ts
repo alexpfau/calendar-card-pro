@@ -371,6 +371,151 @@ export function textButton(button: TextButton, classes = ''): TemplateResult {
 }
 
 /**
+ * Add Calendar and Add To-do List side by side, on a card without lists (spec §18.1). Add Calendar
+ * is drawn exactly as {@link textButton} draws it, its whitespace included, so a card without lists
+ * draws the same Add Calendar it always did and Add To-do List after it, nothing else changed: the
+ * one difference `tests/todo-zero-impact.test.ts` allows.
+ *
+ * @param button - Add Calendar
+ * @param second - Add To-do List
+ * @param classes - Further classes, the same on both
+ * @returns The two buttons
+ */
+export function textButtons(button: TextButton, second: TextButton, classes = ''): TemplateResult {
+  // Add Calendar's whitespace is textButton's to the character, and Prettier would reflow it.
+  // prettier-ignore
+  return html`<button
+    type="button"
+    class="text-button${button.iconPath ? ' with-icon' : ''}${classes}"
+    data-focus=${button.focus}
+    aria-label=${button.name ?? nothing}
+    ?disabled=${button.disabled === true}
+    @click=${button.onPress}
+  >
+    ${button.iconPath ? icon(button.iconPath) : nothing}${button.label}
+  </button><button
+    type="button"
+    class="text-button${second.iconPath ? ' with-icon' : ''}${classes}"
+    data-focus=${second.focus}
+    aria-label=${second.name ?? nothing}
+    ?disabled=${second.disabled === true}
+    @click=${second.onPress}
+  >
+    ${second.iconPath ? icon(second.iconPath) : nothing}${second.label}
+  </button>`;
+}
+
+/** One to-do list, as its row on the overview draws it. */
+export interface TodoListRowModel {
+  /** Its first entry's key, which its page holds. */
+  readonly key: number;
+  readonly entity: string;
+  readonly title: string;
+  /** The line under it: on calendar days or not, or what Home Assistant says of the list. */
+  readonly summary: string;
+  /** Whether the line under it warns: the list is missing or unavailable. */
+  readonly warning: boolean;
+  /** "Edit Chores, On calendar days". */
+  readonly editName: string;
+  /** A CSS color for the dot. */
+  readonly color?: string;
+  readonly handle: TemplateResult;
+  readonly grabbed?: boolean;
+  /** Its place in the keyboard grab's preview order, while there is one. */
+  readonly place?: number;
+  readonly more: MoreButton;
+  readonly strip?: TemplateResult;
+  readonly onOpen: () => void;
+}
+
+/**
+ * The To-do Lists block's rows (spec §18.1), each as a calendar's row is drawn: its drag handle, a
+ * dot in its color, its name and the line under it, a chevron, and its ⋮, with the line a removal
+ * left drawn where the removed row was. Each row is the reorder group of its own, carrying its
+ * list's entity for a pointer drag and its key for Alt+Arrow.
+ *
+ * @param rows - The lists, in list order
+ * @param status - The line a removal left, and the place among the lists it stands at
+ * @returns The list
+ */
+export function todoListRows(
+  rows: ReadonlyArray<TodoListRowModel>,
+  status?: { readonly at: number; readonly bar: TemplateResult },
+): TemplateResult {
+  const at = status === undefined ? -1 : Math.min(status.at, rows.length);
+  const previewing = rows.some((row) => row.place !== undefined);
+  return html`<div class="cal-list" style=${previewing ? `--bar: ${2 * at}` : nothing}>
+    ${repeat(
+      rows,
+      (row) => row.key,
+      (row, index) =>
+        html`${index === at ? status!.bar : nothing}
+          <div
+            class="cal-group${row.grabbed ? ' grabbed' : ''}"
+            style=${row.place === undefined ? nothing : `order: ${2 * row.place + 1}`}
+            data-todo-row=${row.key}
+            data-reorder=${row.entity}
+          >
+            <div class="cal-row" data-move-todo-list=${row.entity}>
+              ${row.handle}
+              <button
+                type="button"
+                class="cal-body"
+                data-focus=${`todo-row:${row.key}`}
+                aria-label=${row.editName}
+                @click=${row.onOpen}
+              >
+                <span
+                  class="cal-dot"
+                  aria-hidden="true"
+                  style=${styleMap(row.color ? { '--cal-dot': row.color } : {})}
+                ></span>
+                <span class="cal-text">
+                  <span class="cal-title">${row.title}</span>
+                  ${
+                    row.summary === ''
+                      ? nothing
+                      : html`<span class="cal-summary"
+                          >${row.warning ? icon(mdiAlertOutline, 'cal-missing') : nothing}${
+                            row.summary
+                          }</span
+                        >`
+                  }
+                </span>
+                ${icon(mdiChevronRight, 'nav-chevron')}
+              </button>
+              ${moreButton(row.more)}
+            </div>
+            ${row.strip ?? nothing}
+          </div>`,
+    )}
+    ${at === rows.length ? status!.bar : nothing}
+  </div>`;
+}
+
+/**
+ * A hint: a line saying what the card does with what is written, and the buttons that act on it.
+ *
+ * @param text - What it says
+ * @param warning - Whether it warns, drawn with the warning icon
+ * @param actions - Its buttons, after the words
+ * @param key - Its `data-hint` key, which names it to tests and Pick From Preview
+ * @returns The line
+ */
+export function hintLine(
+  text: string,
+  warning: boolean,
+  actions: ReadonlyArray<TextButton> = [],
+  key?: string,
+): TemplateResult {
+  return html`<div class="entry-notice${warning ? ' warning' : ''}" data-hint=${key ?? nothing}>
+    ${icon(warning ? mdiAlertOutline : mdiInformationOutline)}<span
+      >${text} ${actions.map((action) => textButton(action, ' link-button'))}</span
+    >
+  </div>`;
+}
+
+/**
  * Add Calendar, open: Home Assistant's picker, its helper, the line naming a calendar already on
  * the card with its Open, then Cancel and Add.
  *

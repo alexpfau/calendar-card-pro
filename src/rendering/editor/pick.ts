@@ -17,6 +17,7 @@
 
 import type { FieldId } from './field-index';
 import type { PageId } from './pages';
+import { SIDEBAR_BUTTON } from './todos';
 
 /** Where a part opens. */
 export type PickTarget =
@@ -33,20 +34,34 @@ export type PickTarget =
       readonly field?: FieldId;
     }
   /** The page of the calendar a legend chip names, by its `data-calendar`. */
-  | { readonly calendar: true };
+  | { readonly calendar: true }
+  /**
+   * The page of the to-do list a part of the card belongs to, which `todos.js` already names on it:
+   * a row by its key, a sidebar block, a board card or a list's completed or folded group
+   * (`views/pick.ts` › `todoListOf`).
+   */
+  | { readonly todoList: true }
+  /**
+   * The To-dos page, or on a card with lists and no calendar, which has no page of layouts to hold
+   * it, the overview's To-do Lists block (spec §18.9).
+   */
+  | { readonly todosView: true };
 
 /**
  * Where a part opens while the preview draws the card as full size opens it, on Full-Size
  * Settings: the toolbar's parts open the full-size card's own Toolbar there, at the setting of the
  * same name where the part names one. Every other part opens where it always does, since full size
- * takes it from the card; the toolbar's own buttons too, which full size takes from the card.
+ * takes it from the card; the toolbar's own buttons too, which full size takes from the card, and
+ * the to-do parts its opener owns, the sidebar's button, the sidebar, the rail and the rows.
  *
  * @param target - Where the part opens on the card's own pages
  * @returns Where it opens for the full-size card
  */
 export function fullSizeTarget(target: PickTarget): PickTarget {
-  if ('calendar' in target || target.page !== 'card_header') return target;
+  if (!('page' in target) || target.page !== 'card_header') return target;
   if (target.heading !== 'heading_toolbar') return target;
+  // The sidebar's button is the opener's, which the full-size card takes its to-dos from (§8.6).
+  if (target.field === SIDEBAR_BUTTON) return target;
   const field = target.field?.replace(/^card:toolbar\./, 'actions:overlay.toolbar.');
   return { page: 'full_size', heading: 'heading_toolbar', ...(field !== undefined && { field }) };
 }
@@ -234,3 +249,52 @@ export const PICK_CATCH_ALLS: ReadonlySet<string> = new Set([
   '.content-container',
   '.header-container, ha-card',
 ]);
+
+/**
+ * The to-do parts (spec §18.9), decided as the card's own are, innermost first: the toolbar's
+ * sidebar button and the switcher's To-dos segment; what belongs to one list, by the key `todos.js`
+ * gives its rows and blocks; the sidebar's mode, its Today headings and the sidebar itself; and the
+ * To-dos view, whose capsule, rail, tiles, pane and board open the To-dos page. Each is drawn only
+ * on a card with lists, so a card without lists meets none of them. They come before the
+ * catch-alls (`PICK_ORDER`).
+ */
+export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
+  ['.todos-button', { page: 'card_header', heading: 'heading_toolbar', field: SIDEBAR_BUTTON }],
+  [
+    '.todos-entry',
+    {
+      page: 'card_header',
+      heading: 'heading_toolbar',
+      field: 'card:toolbar.view_switcher_layouts',
+    },
+  ],
+  // A row of one list, a list's block in the sidebar, its board card, its completed and folded
+  // groups, its row under My Lists: that list's page.
+  [
+    '.todo-row[data-key], .todo-sb-block[data-block-key^="list:"] .todo-sb-head, .todo-board-card, .todo-group[data-group^="completed:"], .todo-group[data-group^="fold:"], .todo-rail-row[data-at^="list:"]',
+    { todoList: true },
+  ],
+  // The sidebar's mode, and the headings of Today's sections: how it starts.
+  [
+    '.todo-sb-mode, .todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head',
+    { page: 'todos', heading: 'heading.todos_sidebar', field: 'card:todos.sidebar_mode' },
+  ],
+  [
+    '.todo-sb-foot, .todo-sidebar',
+    { page: 'todos', heading: 'heading.todos_sidebar', field: 'card:todos.sidebar' },
+  ],
+  [
+    '.todo-capsule, .todo-rail, .todo-tiles, .todo-pane-title, .todo-board, .todo-view, .todo-status',
+    { todosView: true },
+  ],
+];
+
+/**
+ * Every part in the order a pick decides an element by: the card's own, the to-do parts, then the
+ * two catch-alls, so a to-do part is never taken for the space around it.
+ */
+export const PICK_ORDER: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
+  ...PICK_PARTS.filter(([selectors]) => !PICK_CATCH_ALLS.has(selectors)),
+  ...TODO_PICK_PARTS,
+  ...PICK_PARTS.filter(([selectors]) => PICK_CATCH_ALLS.has(selectors)),
+];

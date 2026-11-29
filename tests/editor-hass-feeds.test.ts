@@ -35,6 +35,7 @@ import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import {
   EDITOR_HASS_MEMBERS,
   LIVE_SELECTORS,
+  TODO_HASS_MEMBERS,
   editorEntityIds,
   editorHassKey,
   needsLiveHass,
@@ -214,6 +215,24 @@ describe('hass-key.ts', () => {
     }
     expect(editorHassKey(undefined, base, ids)).toBe(true);
     expect(editorHassKey(base, undefined, ids)).toBe(true);
+  });
+
+  it('moves its key for the registry, the core configuration and a list on a card with lists alone', () => {
+    const base = haWith();
+    const lists = editorEntityIds({
+      ...Config.DEFAULT_CONFIG,
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores', { entity: 'todo.groceries' }, { name: 'No entity' }],
+    } as unknown as Types.Config);
+    expect([...lists].sort()).toEqual(['calendar.anna', 'todo.chores', 'todo.groceries']);
+    // What a list's row and page draw (spec §18.10): its state, the registry and the version.
+    expect(editorHassKey(base, later(base, 'todo.chores'), lists, true)).toBe(true);
+    for (const member of TODO_HASS_MEMBERS) {
+      const moved = { ...base, [member]: {} } as Types.Hass;
+      expect(editorHassKey(base, moved, lists, true), member).toBe(true);
+      // A card without lists reads neither, so neither moves its key.
+      expect(editorHassKey(base, moved, ['calendar.anna']), member).toBe(false);
+    }
   });
 
   it('keeps the steady feed one object until the language, string table, locale or theme moves', () => {

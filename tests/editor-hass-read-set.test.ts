@@ -41,7 +41,11 @@ import {
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
-import { EDITOR_HASS_MEMBERS, editorEntityIds } from '../src/rendering/editor/hass-key';
+import {
+  EDITOR_HASS_MEMBERS,
+  TODO_HASS_MEMBERS,
+  editorEntityIds,
+} from '../src/rendering/editor/hass-key';
 import { walkSchema } from '../src/rendering/editor/panels';
 
 const recorder = vi.hoisted(() => {
@@ -169,6 +173,8 @@ const STATES = Object.fromEntries(
     ['weather.home', 'Home'],
     ['light.hall', 'Hall'],
     ['sensor.porch', 'Porch'],
+    ['todo.chores', 'Chores'],
+    ['todo.groceries', 'Groceries'],
   ].map(([id, name]) => [id, state(id, name)]),
 );
 
@@ -360,6 +366,41 @@ describe('what the editor reads of hass while it renders', () => {
     },
     30_000,
   );
+
+  it('reads the registry and the core configuration on a card with lists, and its lists', async () => {
+    const config = {
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores', { entity: 'todo.groceries', name: 'Shopping' }],
+      toolbar: { show: true },
+    };
+    const editor = (await mountEditor(config, { hass: recordedHass() })) as Editor;
+    const press = async (focus: string) => {
+      editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="${focus}"]`)!.click();
+      await editor.updateComplete;
+      readForms(editor);
+    };
+    editor.requestUpdate();
+    await editor.updateComplete;
+    readForms(editor);
+    await openPanels(editor);
+    readForms(editor);
+    // Each list's page, which names what the list can do and the hints its platform needs.
+    for (const key of [0, 1]) {
+      await press(`todo-row:${key}`);
+      expect(editor.shadowRoot!.querySelector('.todo-list-page')).not.toBeNull();
+      await press('back-top');
+    }
+
+    const allowed = new Set<string>([...EDITOR_HASS_MEMBERS, ...TODO_HASS_MEMBERS, 'states']);
+    const drawn = editorEntityIds({ ...Config.DEFAULT_CONFIG, ...config } as Types.Config);
+    // What only a card with lists reads, which the cards above never do (spec §18.10).
+    for (const member of TODO_HASS_MEMBERS) expect(recorder.members).toContain(member);
+    expect(recorder.states).toContain('todo.chores');
+    expect(recorder.states).toContain('todo.groceries');
+    expect([...recorder.members].filter((member) => !allowed.has(member))).toEqual([]);
+    expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
+  }, 30_000);
 
   it('is in its key while Quick Setup reviews the calendars it was given', async () => {
     const config = {

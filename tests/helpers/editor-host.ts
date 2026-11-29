@@ -71,6 +71,7 @@ import {
   fieldId,
   fieldLabel,
   parseFieldId,
+  todoListFieldIndex,
 } from '../../src/rendering/editor/field-index';
 import type { HaFormSchema } from '../../src/rendering/editor/ha-form';
 import * as HassKey from '../../src/rendering/editor/hass-key';
@@ -98,6 +99,8 @@ import {
   QUICK_SETUP_WEATHER_SCHEMA,
 } from '../../src/rendering/editor/schemas/quick-setup';
 import { chassisSchemas } from '../../src/rendering/editor/subforms';
+import * as TodoList from '../../src/rendering/editor/todo-list';
+import { todoOnly } from '../../src/rendering/editor/todos';
 import { universeIndex } from '../../src/rendering/editor/universe';
 import * as Value from '../../src/rendering/editor/value';
 import * as WordLists from '../../src/rendering/editor/word-lists';
@@ -542,6 +545,17 @@ function colorFieldsOf(
   readonly fields: ReadonlyArray<IndexedField>;
   readonly data: Record<string, unknown>;
 } {
+  // A to-do list's color, on its page: the list's own entry, by the key its page is drawn for.
+  const list = control.closest('.todo-list-page')?.getAttribute('data-page');
+  if (list) {
+    const reads = editor as unknown as { _todoListEntry(key: number): unknown };
+    const entry = reads._todoListEntry(Number(list.slice('todo_list:'.length)));
+    return {
+      spec: Colors.TODO_LIST_COLOR_SPEC,
+      data: TodoList.listFormData(entry),
+      fields: [todoListFieldIndex().fields.get(anchor)!],
+    };
+  }
   const config = heldConfig(editor);
   const key = keyOf(control.closest('.entry-page'));
   const entities = config?.entities ?? [];
@@ -1155,7 +1169,40 @@ export async function editLayout(editor: EditorElement, layout: string): Promise
     return;
   }
   await goOverview(editor);
+  // A card with lists alone withholds the Layouts block (spec §18.1): there is no layout to choose.
+  if (layoutsWithheld(editor)) return;
   await press(editor, `[data-focus="layout:${layout}"]`, `row for the ${layout} layout`);
+}
+
+/**
+ * Whether the editor offers a field on a card: everywhere, but on a card with to-do lists and no
+ * calendar, whose overview withholds the Layouts block (spec §18.1), so neither the starting layout
+ * nor a layout's topics are drawn.
+ *
+ * @param config - Configuration
+ * @param id - Field id
+ * @returns `false` for a field the card offers no row to
+ */
+export function offeredOn(config: Types.Config, id: FieldId): boolean {
+  if (!todoOnly(config)) return true;
+  const page = placementOf(id)?.page;
+  return page !== 'overview' && !TOPIC_PAGES.some((topic) => topic.id === page);
+}
+
+/**
+ * Whether the overview withholds the Layouts block, as it does on a card with to-do lists and no
+ * calendar: the block's heading is drawn with its one line and no layout row.
+ *
+ * @param editor - Editor element, on the overview
+ * @returns `true` where no layout can be chosen
+ */
+export function layoutsWithheld(editor: EditorElement): boolean {
+  const block = editor.shadowRoot?.querySelector('[data-heading="starting_layout"]');
+  return (
+    block !== null &&
+    block !== undefined &&
+    editor.shadowRoot!.querySelector('[data-focus^="layout:"]') === null
+  );
 }
 
 /**

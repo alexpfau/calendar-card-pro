@@ -52,6 +52,7 @@ import {
   PAGES,
   type PageDef,
   type PageId,
+  TODO_LIST_GROUPS,
   TODO_PAGES,
   WHOLE_CARD_PAGES,
   isBorrowed,
@@ -59,6 +60,7 @@ import {
 } from './pages';
 import * as Reset from './reset';
 import * as Routing from './routing';
+import { SHOW_IN_CALENDAR } from './schemas/todo-list';
 import { interpolate } from './strings';
 import {
   SYNTHETIC_FIELDS,
@@ -67,7 +69,14 @@ import {
   isSyntheticKey,
   refinementHolds,
 } from './synthetic';
-import { SIDEBAR_BUTTON, isTodoField, needsCalendar, todoOnly, todosApply } from './todos';
+import {
+  SIDEBAR_BUTTON,
+  isTodoField,
+  needsCalendar,
+  todoOnly,
+  todosApply,
+  todosMixed,
+} from './todos';
 import { universeIndex } from './universe';
 import { deepEqual, toStoredConfig } from './value';
 import { type EditorWorkspace, isLayoutCopyPath, storedPath, viewForWorkspace } from './workspace';
@@ -424,6 +433,7 @@ export function appearanceOf(id: FieldId): Appearance | undefined {
     };
     for (const page of PAGES) for (const heading of page.headings) each(heading.fields);
     for (const heading of ENTRY_GROUPS) each(heading.fields);
+    for (const heading of TODO_LIST_GROUPS) each(heading.fields);
     appearances = map;
   }
   return appearances.get(id);
@@ -1162,6 +1172,29 @@ export function planPage(page: PageDef, ctx: PlanCtx): { headings: HeadingPlan[]
     return { ...plan, references };
   });
   return { headings: moved };
+}
+
+/**
+ * What a to-do list's page draws (spec §18.2): every field, each on every list's page, and Show on
+ * Calendar Days withheld on a card with lists alone, its heading with it, as the To-dos page's
+ * headings are ("Appears once the card has a calendar."). What This List Can Do holds no field.
+ *
+ * @param config - The card's configuration
+ * @returns A plan per heading
+ */
+export function planTodoList(config: Readonly<Types.Config>): HeadingPlan[] {
+  const mixed = todosMixed(config);
+  return TODO_LIST_GROUPS.map((heading): HeadingPlan => {
+    const live: Array<HeadingPlan['live'][number]> = [];
+    const gated: Array<HeadingPlan['gated'][number]> = [];
+    for (const [id, appearance] of heading.fields) {
+      if (id === SHOW_IN_CALENDAR && !mixed) {
+        gated.push({ id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR });
+      } else live.push({ id, appearance, why: 'essential' });
+    }
+    const plan = { heading, live, add: [], gated, inactive: [], references: [] };
+    return live.length === 0 && gated.length > 0 ? { ...plan, withheld: true } : plan;
+  });
 }
 
 /**

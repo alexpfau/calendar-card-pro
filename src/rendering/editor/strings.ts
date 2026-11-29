@@ -169,6 +169,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overview.whole_card': 'Whole Card',
   'overview.whole_card.hint': 'The same in every layout.',
   'overview.layouts': 'Layouts',
+  // The Layouts block on a card with to-do lists and no calendar, which has no layout (spec §18.1).
+  'overview.layouts_todo_only': 'Layouts apply once the card has a calendar.',
   // The section between Layouts and More, holding the Full-Size Settings row.
   'overview.full_size': 'Full Size',
   // The line leading to the Full-Size Settings page, from Taps and from the toolbar's chips: what
@@ -364,6 +366,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Home Assistant, Calendar Accent Color and Row Text Color reuse their dropdown options' words.
   // A placeholder is never `{color}`: the en-GB derivation would spell it `{colour}`.
   'color.default': 'Default',
+  // A to-do list's color until one is chosen: the one the card picks for it.
+  'color.automatic': 'Automatic',
+  'color.automatic_named': 'Automatic · {color}',
   'color.calendar_color': 'Calendar Color',
   'color.follow_card.description': "The card's Accent Color, {value}",
   'color.follow_ha.card': "Each calendar's color in Home Assistant, where it holds one",
@@ -762,6 +767,70 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'calendars.empty_note': 'Add the calendars this card shows.',
   'calendars.filter': 'Filter Calendars',
   'calendars.no_match': 'No calendars match.',
+  // The To-do Lists block, on a card with a list, and Add To-do List beside Add Calendar until then
+  // (spec §18.1). Every key is looked up by a literal in code.
+  'todo_lists.title': 'To-do Lists',
+  'todo_lists.add': 'Add To-do List',
+  'todo_lists.pick': 'To-do List',
+  'todo_lists.pick.helper':
+    'Choose a to-do list, then press Add: it joins the card and its page opens.',
+  'todo_lists.chose': 'Chose {name}. Add puts it on the card and opens its page.',
+  'todo_lists.already': '{name} is already on the card.',
+  'todo_lists.open': 'Open {name}',
+  // The line under a list's row, from Show on Calendar Days alone.
+  'todo_lists.on_days': 'On calendar days',
+  'todo_lists.off_days': 'Not on calendar days',
+  'todo_lists.unavailable': 'Unavailable in Home Assistant',
+  // A to-do list's page (spec §18.2). Its title is the list's name; this names the page in search.
+  'todo_list.page': 'To-do List',
+  'todo_list.page.aliases': 'shopping list, groceries',
+  'heading.name_and_color': 'Name & Color',
+  'heading.where_it_appears': 'Where It Appears',
+  'heading.what_list_can_do': 'What This List Can Do',
+  'todo_list.name': 'Name',
+  'todo_list.name.helper':
+    'What the card calls this list. Left empty, it takes Home Assistant’s name.',
+  'todo_list.color': 'Color',
+  'todo_list.color.helper':
+    'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',
+  'todo_list.show_in_calendar': 'Show on Calendar Days',
+  'todo_list.show_in_calendar.helper':
+    'Dated to-dos appear on calendar days. This doesn’t change the sidebar or the To-dos view.',
+  'todo_list.show_in_calendar.no_dates':
+    '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
+  // What a list can do, read from Home Assistant: only what the card uses.
+  'todo_list.fact.add': 'Add',
+  'todo_list.fact.check_off': 'Check off',
+  'todo_list.fact.rename': 'Rename',
+  'todo_list.fact.delete': 'Delete',
+  'todo_list.fact.due_dates': 'Due dates',
+  'todo_list.fact.times': 'Times',
+  'todo_list.fact.notes': 'Notes',
+  'todo_list.fact.move': 'Move',
+  'todo_list.fact.add_only': 'Add only',
+  'todo_list.fact.read_only': 'Read only',
+  'todo_list.facts_note': 'Set by its integration.',
+  // What a card with lists can need saying (spec §18.6).
+  'hint.todos_not_in_switcher':
+    'To-dos isn’t in the layout switcher, so this card has no To-dos view. Undated to-dos then show only in the sidebar, which needs a wide card.',
+  'hint.add_todos_to_switcher': 'Add To-dos to Switcher',
+  'hint.todos_added_to_switcher': 'Added To-dos to the layout switcher.',
+  'hint.todos_lock_invalid':
+    '{setting} is written as {value}, which isn’t on or off, so it reads as on.',
+  'hint.todos_read_only_version':
+    'To-dos need Home Assistant 2024.1 or later to change items; they’re shown read-only.',
+  'hint.todos_hidden_version':
+    'To-dos need Home Assistant 2023.12 or later; until then the card doesn’t show them.',
+  'hint.todo_list_repeated': '{name} is listed more than once; the card reads its first entry.',
+  'hint.todo_list_invalid': 'Entries naming no to-do list: {count}. The card skips them.',
+  'hint.todo_list_among_calendars':
+    '{name} is a to-do list among the calendars, where the card can’t read it.',
+  'hint.move_to_todo_lists': 'Move to To-do Lists',
+  'hint.move_to_todo_lists_named': 'Move {name} to To-do Lists',
+  'hint.moved_to_todo_lists': 'Moved {name} to To-do Lists.',
+  'hint.todo_list_overlap':
+    'Dated to-dos from {list} may also appear on calendar days through {calendar}, from the same integration.',
+  'hint.hide_from_calendar': 'Hide From Calendar',
   // The strip of actions under a row. Moves act on a whole calendar; the names say whose, after
   // the words the button shows, so a name a person speaks to reach it holds them (WCAG 2.5.3).
   'strip.move_up': 'Move Up: {name}',

@@ -36,7 +36,7 @@ interface Family {
   field: string;
   /** Where it is set: on the card, or in one calendar's form; or a page, a tab, or a block of the
    * overview's own. */
-  scope: 'card' | 'calendar' | 'page' | 'ha-tab' | 'overview';
+  scope: 'card' | 'calendar' | 'page' | 'ha-tab' | 'overview' | 'todo-list';
   /** Users' words for it, none of which its label, helper or key contains. */
   queries: ReadonlyArray<string>;
   /** Searched on a card with to-do lists, its toolbar shown, which alone builds the setting. */
@@ -198,6 +198,13 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['wall tablet', 'lock'],
     todos: true,
   },
+  // A list's page, by the words people call a list: found under its name.
+  'todo_list.page.aliases': {
+    field: 'todo.chores',
+    scope: 'todo-list',
+    queries: ['shopping list', 'groceries'],
+    todos: true,
+  },
   'toolbar.todos.aliases': {
     field: 'todos',
     scope: 'card',
@@ -222,15 +229,20 @@ function rows(language: string, query: string, todos = false): Record<Family['sc
     ...Config.DEFAULT_CONFIG,
     ...(todos ? TODO_CARD : { entities: ['calendar.anna'] }),
   } as Types.Config;
-  const found = { card: [], calendar: [], page: [], 'ha-tab': [], overview: [] } as Record<
-    Family['scope'],
-    string[]
-  >;
+  const found = {
+    card: [],
+    calendar: [],
+    page: [],
+    'ha-tab': [],
+    overview: [],
+    'todo-list': [],
+  } as Record<Family['scope'], string[]>;
   for (const { entry } of search(searchIndex(config, { workspace: 'list', language }), query)) {
     const { target } = entry;
     if (target.kind === 'page') found.page.push(target.page);
     else if (target.kind === 'ha-tab') found['ha-tab'].push(target.tab);
     else if (target.kind === 'overview') found.overview.push(target.block);
+    else if (target.kind === 'todo-list') found['todo-list'].push(entry.label);
     else if (target.kind === 'split') continue;
     else {
       found[target.kind === 'field' ? 'card' : 'calendar'].push(parseFieldId(target.id).name);

@@ -26,6 +26,7 @@
 import { writtenButtons } from './buttons';
 import type { HaFormSchema } from './ha-form';
 import { withCardActionLabels } from './hass-localize';
+import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { isConfigBlock, labelParts } from '../../utils/helpers';
 import { isPersonEntityId } from '../../utils/person-pictures';
@@ -35,6 +36,14 @@ import { isPersonEntityId } from '../../utils/person-pictures';
  * by identity: Home Assistant replaces each one whole when it changes.
  */
 export const EDITOR_HASS_MEMBERS = ['language', 'locale', 'localize', 'themes'] as const;
+
+/**
+ * The members a card with to-do lists reads besides (spec §18.10): the entity registry, whose
+ * `platform` says a list and a calendar may repeat each other's to-dos, and Home Assistant's core
+ * configuration, whose version says whether lists can be changed. A card without lists reads
+ * neither.
+ */
+export const TODO_HASS_MEMBERS = ['entities', 'config'] as const;
 
 /** The selectors whose forms take the live feed: they read states or name the card's actions. */
 export const LIVE_SELECTORS = ['entity', 'icon', 'object', 'ui_action'] as const;
@@ -52,7 +61,8 @@ export const VALUE_SELECTORS = ['ui_action'] as const;
 
 /**
  * Every entity whose state the editor draws: the card's calendars, whose names head their panels,
- * the weather entity, the toolbar buttons' entities and the persons the calendars' labels name.
+ * the weather entity, the toolbar buttons' entities, the persons the calendars' labels name and the
+ * card's to-do lists, whose names, availability and abilities their rows and pages show.
  *
  * @param config - The configuration the editor holds
  * @param also - Further entities a render names, such as the calendars Quick Setup was given
@@ -79,25 +89,29 @@ export function editorEntityIds(
   for (const button of writtenButtons(config)) {
     if (isConfigBlock(button)) add(button.entity);
   }
+  for (const list of todoListIds(config.todo_lists)) add(list);
   return ids;
 }
 
 /**
- * Compares two `hass` objects by the editor's key: the members in `EDITOR_HASS_MEMBERS` and the
- * state of every entity the editor draws.
+ * Compares two `hass` objects by the editor's key: the members in `EDITOR_HASS_MEMBERS`, those in
+ * `TODO_HASS_MEMBERS` on a card with to-do lists, and the state of every entity the editor draws.
  *
  * @param previous - The `hass` the editor last saw, undefined before the first
  * @param next - The new `hass`
  * @param entityIds - The entities whose states the editor draws (`editorEntityIds`)
+ * @param lists - Whether the card has a to-do list
  * @returns True when the key moved and the editor must render
  */
 export function editorHassKey(
   previous: Types.Hass | undefined,
   next: Types.Hass | undefined,
   entityIds: Iterable<string>,
+  lists = false,
 ): boolean {
   if (!previous || !next) return previous !== next;
   if (EDITOR_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
+  if (lists && TODO_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
   if (previous.states === next.states) return false;
   for (const id of entityIds) {
     if (previous.states?.[id] !== next.states?.[id]) return true;
