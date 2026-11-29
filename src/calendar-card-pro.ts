@@ -8301,7 +8301,14 @@ class CalendarCardPro extends LitElement {
    */
   private _paintNew(): void {
     this._paintNewBlocks();
-    // Grid's to-dos step around the block, which this paints outside the card's update (spec §4.4).
+    this._newBlocksMoved();
+  }
+
+  /**
+   * Grid's to-dos step around the new event's block, and back once it goes, which happens outside
+   * the card's update (spec §4.4).
+   */
+  private _newBlocksMoved(): void {
     if (this._todoDays) this._todos?.gridPreviewed?.(this._todoHost);
   }
 
@@ -8533,6 +8540,7 @@ class CalendarCardPro extends LitElement {
       clearTimeout(this._newTimer);
       this._newTimer = undefined;
     }
+    this._newBlocksMoved();
   }
 
   /**

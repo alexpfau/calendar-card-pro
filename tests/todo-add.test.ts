@@ -408,6 +408,39 @@ describe('the add form shared with a to-do', () => {
     expect(date()?.value).toBe('2026-11-25');
   });
 
+  it('keeps a due date turned off after the event’s day was carried once', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    await setEventStart(popover, card, '2026-11-21');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    const date = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]');
+    expect(date()?.value).toBe('2026-11-21');
+    date()!.value = '2026-11-22';
+    date()!.dispatchEvent(new Event('change'));
+    await settle([popover, card]);
+    const toggle = root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle([popover, card]);
+    expect(date()).toBeNull();
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(date()).toBeNull();
+    // Moved again, the event's new day dates it again.
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    await setEventStart(popover, card, '2026-11-24');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(date()?.value).toBe('2026-11-24');
+  });
+
   it('says nothing of the toolbar’s today on a list without dates', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

@@ -334,6 +334,21 @@ describe('the marker plan', () => {
     });
   });
 
+  it('keeps a marker at the first hour clear of the plane’s top, its hit area whole', () => {
+    const plan = placeMarkers({ ...base, todos: [at('first', 420), at('soon', 420.5)] });
+    expect(plan.markers.map((marker) => [marker.ids, marker.top])).toEqual([
+      [['first', 'soon'], 1],
+    ]);
+    expect(hitBox(plan.markers[0], 22).top).toBe(0);
+    // An event right under its 24 px still hides it.
+    const covered = placeMarkers({
+      ...base,
+      obstacles: [{ top: 23.5, bottom: 60, left: 0, right: 150 }],
+      todos: [at('first', 420)],
+    });
+    expect(covered.hidden).toEqual(['first']);
+  });
+
   it('counts a to-do outside the hours, crossing their end, or over an event', () => {
     const plan = placeMarkers({
       ...base,
@@ -546,6 +561,19 @@ describe('Grid measuring again', () => {
       true,
     );
   });
+
+  it('hides the markers from a reported resize until they are measured again', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount();
+    const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
+    expect(stale().length).toBeGreaterThan(0);
+    expect(stale().every((each) => !each)).toBe(true);
+    const body = $(card, '.grid-container > .grid-day-body')!;
+    expect(deliverWidth(body, 150, 600)).toBeGreaterThan(0);
+    expect(stale().every((each) => each)).toBe(true);
+    await play(card, 100);
+    expect(stale().every((each) => !each)).toBe(true);
+  });
 });
 
 describe('a new event’s block in Grid', () => {
@@ -580,6 +608,13 @@ describe('a new event’s block in Grid', () => {
     expect(parcel()).toEqual([]);
     expect(marks(card).find((mark) => mark.startsWith('1 '))).toContain('+1');
     params!.changed!(draft(11));
+    await settle([card]);
+    expect(parcel()).toHaveLength(1);
+    // Back over it, then thrown away: the block goes, and the marker with it comes back.
+    params!.changed!(draft(14));
+    await settle([card]);
+    expect(parcel()).toEqual([]);
+    (params as unknown as { closed: () => void }).closed();
     await settle([card]);
     expect(parcel()).toHaveLength(1);
   });

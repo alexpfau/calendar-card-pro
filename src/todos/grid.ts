@@ -17,6 +17,7 @@ import type { TemplateResult } from 'lit';
 import type { CalendarDay } from './calendar';
 import {
   type Box,
+  HIT_EXTRA,
   type MarkerPlan,
   type PlacedMarker,
   markerHeight,
@@ -298,11 +299,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const { session } = day;
     const first = todos.get(placed.ids[0])!;
     const lanes = Math.max(1, input.lanes.length);
-    const top = ((placed.minute - input.startMin) / (input.endMin - input.startMin)) * 100;
+    const pct = ((placed.minute - input.startMin) / (input.endMin - input.startMin)) * 100;
+    // As placed: a marker the planner moved down off the plane's top edge keeps that place.
+    const top = placed.top <= HIT_EXTRA ? `max(${HIT_EXTRA}px, ${pct}%)` : `${pct}%`;
     const at =
       first.lane < 0
-        ? `top: ${top}%`
-        : `top: ${top}%; inset-inline-start: ${(first.lane * 100) / lanes}%; inline-size: ${100 / lanes}%`;
+        ? `top: ${top}`
+        : `top: ${top}; inset-inline-start: ${(first.lane * 100) / lanes}%; inline-size: ${100 / lanes}%`;
     const style = `${at}; --calendar-card-todo-ring: ${first.todo.list.color}`;
     if (placed.ids.length === 1) {
       return html`<button
@@ -454,7 +457,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }
       // In the next frame, never inside this delivery: the redraw a measurement asks for changes
       // sizes this observer watches, which the browser reports as a loop it could not finish.
+      // Until then the markers are not shown, since their places were read at the old pitch; a
+      // hidden layer keeps every size, so the observer reports nothing more (spec §4.4).
       if (moved && state.frame === undefined) {
+        for (const layer of layersIn(session)) layer.toggleAttribute('data-stale', true);
         state.frame = requestAnimationFrame(() => {
           state.frame = undefined;
           measure(session);
@@ -587,8 +593,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       changed = true;
     }
     observe(session, state, watched);
+    for (const layer of layersIn(session)) layer.removeAttribute('data-stale');
     if (changed) session.host.requestUpdate();
   };
+
+  /** Each day's marker layer the card draws now. */
+  const layersIn = (session: Session) => [
+    ...(session.host.root()?.querySelectorAll('.todo-grid-day') ?? []),
+  ];
 
   return {
     leaf,

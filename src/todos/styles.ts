@@ -1517,6 +1517,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       pointer-events: none;
     }
 
+    /* Between a size the observer reports and the measurement it waits a frame for. */
+    .todo-grid-day[data-stale] {
+      visibility: hidden;
+    }
+
     .todo-grid-marker {
       position: absolute;
       inset-inline-start: var(--calendar-card-grid-event-gap, 1px);

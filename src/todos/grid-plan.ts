@@ -206,7 +206,10 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
       hidden.push(todo.id);
       continue;
     }
-    const at = { top: (todo.minute - input.startMin) * pitch, left: todo.left, right: todo.right };
+    // No higher than its hit area's extra above the plane's top, where the band above it is
+    // another's target: so a marker at the first hour still takes the whole 24 px.
+    const top = Math.max(HIT_EXTRA, (todo.minute - input.startMin) * pitch);
+    const at = { top, left: todo.left, right: todo.right };
     const hit = hitBox(at, height);
     if (
       hit.bottom > input.height + HIT_EXTRA ||

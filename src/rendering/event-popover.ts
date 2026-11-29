@@ -172,6 +172,9 @@ export class EventPopover extends Shell.PopoverShell {
   /** The half a shared add form shows (`PopoverParams.shared`). */
   @state() private _addMode: Model.AddMode = 'event';
 
+  /** The event's day when the halves of a shared add form last agreed on it (`_switchMode`). */
+  private _carriedDay?: string;
+
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
   }
@@ -233,6 +236,7 @@ export class EventPopover extends Shell.PopoverShell {
     // A shared add keeps its to-do half for the whole showing, ended as a to-do's session is.
     this._todo = params.shared?.todo;
     this._addMode = params.shared?.mode ?? 'event';
+    this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
@@ -1084,19 +1088,24 @@ export class EventPopover extends Shell.PopoverShell {
     const draft = this._draft;
     if (!shared || !draft || mode === this._addMode || this._busy || shared.todo.busy) return;
     const carry = shared.todo.carry;
+    // The day only where the viewer moved the event since the halves last agreed on it, as the
+    // form opened or as To-do last handed it over: each half keeps its own seed otherwise, and a
+    // due date turned off in the to-do stays off.
+    const agreed =
+      this._carriedDay ?? (this._original && getLocalDateKey(this._original.times.start));
     if (mode === 'todo') {
-      // The day only where the viewer moved the event: each half keeps its own seed otherwise.
       const day = getLocalDateKey(draft.times.start);
-      const moved = !this._original || day !== getLocalDateKey(this._original.times.start);
       carry?.write({
         title: draft.summary,
         notes: draft.description,
-        ...(moved && { date: day }),
+        ...(day !== agreed && { date: day }),
       });
     } else if (carry) {
       const carried = carry.read();
       this._update({ summary: carried.title, description: carried.notes });
       if (carried.date) this._setStartDate(carried.date);
+      const now = this._draft;
+      this._carriedDay = now ? getLocalDateKey(now.times.start) : agreed;
     }
     this._editing = undefined;
     this._error = undefined;
