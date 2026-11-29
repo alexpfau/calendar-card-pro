@@ -454,6 +454,38 @@ describe('a list’s page', () => {
     expect(written(editor)).toEqual([7, 'todo.chores', 'todo.groceries']);
   });
 
+  it('resets a member whatever the entry holds, each Reset one undo step', async () => {
+    // Values no list reads, and Show on Calendar Days written as its default: a write of the
+    // default would change none of them.
+    const editor = await mountEditor(
+      card({
+        todo_lists: [{ entity: 'todo.chores', name: 42, color: 9, show_in_calendar: true }],
+      }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    for (const [member, left] of [
+      ['name', { entity: 'todo.chores', color: 9, show_in_calendar: true }],
+      ['color', { entity: 'todo.chores', show_in_calendar: true }],
+      ['show_in_calendar', 'todo.chores'],
+    ] as const) {
+      const steps = reportsOf(editor).length;
+      await press(editor, `reset:todo_list:${member}`);
+      expect(written(editor), member).toEqual([left]);
+      expect(reportsOf(editor), member).toHaveLength(steps + 1);
+    }
+    await undo(editor);
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', show_in_calendar: true }]);
+
+    const words = await mountEditor(
+      card({ todo_lists: [{ entity: 'todo.chores', show_in_calendar: 'no' }] }),
+      { hass: hass() },
+    );
+    await press(words, 'todo-row:0');
+    await press(words, 'reset:todo_list:show_in_calendar');
+    expect(written(words)).toEqual(['todo.chores']);
+  });
+
   it('stays on its list after a move and a removal above it, and a late change reaches it alone', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
       hass: hass(),

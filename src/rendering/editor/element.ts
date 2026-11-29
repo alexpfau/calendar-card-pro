@@ -5327,22 +5327,14 @@ export class CalendarCardProEditor extends LitElement {
     heading?: string,
   ): void {
     const ctx = this._ctx;
-    if (owner.kind === 'todo_list') {
-      // A list's member leaves its entry: a name or a color cleared, Show on Calendar Days on.
-      const value = field.id === SHOW_IN_CALENDAR ? true : undefined;
-      this._commit(
-        this._string(ctx, 'history.reset', { setting: label }),
-        undefined,
-        () => this._writeFieldValue(owner, field.id, value),
-        `field:${field.id}`,
-      );
-      this._focusAfterReset(field.id, heading);
-      return;
-    }
+    // A list's member leaves its entry as it is stored, whatever it holds: a name or a color
+    // cleared, Show on Calendar Days back on.
     const target: Reset.ResetTarget =
-      owner.kind === 'entry'
-        ? { kind: 'entry', key: owner.key, keys: field.configKeys }
-        : { kind: 'field', field, workspace: ctx.workspace ?? ctx.view };
+      owner.kind === 'todo_list'
+        ? { kind: 'todo_list', key: owner.key, members: field.configKeys }
+        : owner.kind === 'entry'
+          ? { kind: 'entry', key: owner.key, keys: field.configKeys }
+          : { kind: 'field', field, workspace: ctx.workspace ?? ctx.view };
     this._commit(
       this._string(ctx, 'history.reset', { setting: label }),
       undefined,

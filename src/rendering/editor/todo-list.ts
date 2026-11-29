@@ -261,6 +261,33 @@ export function writeList(
 }
 
 /**
+ * A list's entry with some of its members taken off as they are stored, whatever they hold: a
+ * Reset's change, which a write of the default cannot make where the entry holds a value no list
+ * reads (`name: 42`) or the default itself (`show_in_calendar: true`). An entry left naming its
+ * list alone is written as the bare id, as `writeList` writes it.
+ *
+ * @param entries - `todo_lists` as written
+ * @param index - The entry's place
+ * @param members - The members to take off
+ * @returns The entries, the same array where the entry holds none of them
+ */
+export function resetMembers(
+  entries: ReadonlyArray<unknown>,
+  index: number,
+  members: ReadonlyArray<string>,
+): ReadonlyArray<unknown> {
+  const entry = entries[index];
+  if (!Helpers.isConfigBlock(entry) || !members.some((key) => Helpers.hasOwn(entry, key))) {
+    return entries;
+  }
+  const own: Record<string, unknown> = { ...entry };
+  for (const key of members) delete own[key];
+  const next = [...entries];
+  next[index] = Object.keys(own).length === 1 && isListId(own.entity) ? own.entity : own;
+  return next;
+}
+
+/**
  * What the card calls a list: the name its entry writes, else Home Assistant's, else its id.
  *
  * @param entry - The entry as written
