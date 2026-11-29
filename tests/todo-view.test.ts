@@ -810,18 +810,106 @@ describe('the ways in', () => {
     expect($(card, '.todo-view-surface')).not.toBeNull();
   });
 
-  it('keeps focus on the capsule both ways', async () => {
-    const card = await mount(
-      { ...LIST_CARD, toolbar: { show: true, view_switcher: false } },
-      home(),
-    );
-    const status = () => text($(card, '[role="status"].todo-status, .todo-status'));
-    expect(await keepsFocus(card, '.todo-capsule')).toBe(true);
-    expect($(card, '.todo-view-surface')).not.toBeNull();
-    expect(status()).toBe('To-dos');
-    expect(await keepsFocus(card, '.todo-capsule')).toBe(true);
+  it('keeps focus on the minimal switcher’s segments both ways, in the toolbar and the title row', async () => {
+    for (const toolbar of [{ show: true, view_switcher: false }, { show: false }]) {
+      const card = await mount({ ...LIST_CARD, toolbar }, home());
+      expect(await keepsFocus(card, '[data-view="todos"]')).toBe(true);
+      expect($(card, '.todo-view-surface')).not.toBeNull();
+      expect(await keepsFocus(card, '[data-view="month"]')).toBe(true);
+      expect($(card, '.todo-view-surface')).toBeNull();
+      card.remove();
+    }
+  });
+
+  it('keeps focus on the pill when its first press returns to the layout', async () => {
+    const card = await mount(LIST_CARD, home(), 300);
+    await press(card, '.view-switcher.split > [data-view="todos"]');
+    expect(await keepsFocus(card, '.view-switcher-pill')).toBe(true);
     expect($(card, '.todo-view-surface')).toBeNull();
-    expect(status()).toBe('Calendar');
+    expect($<HTMLDialogElement>(card, '.layout-menu')!.open).toBe(false);
+  });
+});
+
+describe('+ in the To-dos view', () => {
+  it('takes the place the toolbar keeps for it where no calendar can be written', async () => {
+    // Anna's calendar takes no new events here, so the calendar draws no +.
+    const at = home();
+    const card = await mount({ ...LIST_CARD, toolbar: { show: true, legend: false } }, at);
+    expect($(card, '.toolbar-start .add-event-button')).toBeNull();
+    const start = () => $$(card, '.toolbar-start > *').map((each) => each.className);
+    // ◧'s room, then +'s.
+    expect(start()).toEqual(['todos-slot', 'todos-slot']);
+    await press(card, '[data-view="todos"]');
+    expect(start()).toEqual([
+      'toolbar-button todos-button pressed',
+      'toolbar-button add-event-button',
+    ]);
+    const add = $(card, '.toolbar-start .add-event-button');
+    expect(add?.getAttribute('aria-label')).toBe('Add item');
+    expect($(card, '.todo-pane-add')).toBeNull();
+    add!.click();
+    await settle([card]);
+    const root = await popover(card, at);
+    expect(root.querySelector('input.cell.title')).not.toBeNull();
+  });
+
+  it('is drawn in the title row without a toolbar, and only while the To-dos view shows', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, toolbar: { show: false }, title: 'Family' }, at);
+    expect($(card, '.todo-title-end > .add-event-button')).toBeNull();
+    await press(card, '[data-view="todos"]');
+    expect($(card, '.todo-title-end > .add-event-button')?.getAttribute('aria-label')).toBe(
+      'Add item',
+    );
+    expect($(card, '.todo-pane-add')).toBeNull();
+    await press(card, '.todo-title-end > .add-event-button');
+    expect(requests).toHaveLength(1);
+    await press(card, '[data-view="month"]');
+    expect($(card, '.todo-title-end > .todos-slot')).not.toBeNull();
+
+    // Neither + nor its room once no list takes a new to-do.
+    const states = { ...at.hass.states };
+    for (const id of [CHORES, SHOPPING]) {
+      states[id] = {
+        ...states[id],
+        attributes: { ...states[id].attributes, supported_features: 0 },
+      };
+    }
+    card.hass = { ...at.hass, states } as Types.Hass;
+    await settle([card]);
+    expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'view-switcher',
+    ]);
+    await press(card, '[data-view="todos"]');
+    expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'view-switcher',
+    ]);
+  });
+});
+
+describe('the title in the To-dos view', () => {
+  it('stays the small label over the view’s heading, over the pane beside the rail', async () => {
+    const card = await mount({ ...LIST_CARD, title: 'Family' }, home());
+    const heading = () => $(card, '.toolbar-heading');
+    expect(heading()?.classList.contains('no-month')).toBe(false);
+    await press(card, '[data-view="todos"]');
+    expect($(card, '.todo-rail')).not.toBeNull();
+    expect([...heading()!.classList]).toEqual([
+      'card-toolbar',
+      'toolbar-heading',
+      'todos-body',
+      'beside-rail',
+    ]);
+    expect(text($(card, '.toolbar-heading > .toolbar-identity > .card-header'))).toBe('Family');
+    // Without the rail, over the one pane.
+    await press(card, '[aria-controls="todo-rail"]');
+    expect([...heading()!.classList]).toEqual(['card-toolbar', 'toolbar-heading', 'todos-body']);
+  });
+
+  it('is not drawn without a title, where the heading row would hold nothing', async () => {
+    const card = await mount(LIST_CARD, home(), 300);
+    await press(card, '[data-view="todos"]');
+    expect($(card, '.toolbar-heading')).toBeNull();
   });
 });
 

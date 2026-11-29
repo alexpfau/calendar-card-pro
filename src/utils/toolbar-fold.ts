@@ -64,6 +64,11 @@ export interface ActionRow {
   /** Whether the switcher offers To-dos beside the layouts. */
   todos?: boolean;
   /**
+   * Whether the switcher never collapses: the minimal one, a layout and To-dos, which has no menu
+   * to collapse into (`Toolbar.ViewSwitcher.fixed`).
+   */
+  fixed?: boolean;
+  /**
    * The room kept for `◧` where it is not drawn but will be, `◧` and its gap, so a switch between
    * the calendar and the To-dos view moves nothing. Not a control: never pinned, folded or
    * focused.
@@ -226,7 +231,8 @@ export function narrowestStartIcons(row: ActionRow): number {
 
 /**
  * The card width below which the switcher collapses: the width the row needs on one line with
- * the start group at its narrowest and the switcher as pictograms. Nothing without a switcher.
+ * the start group at its narrowest and the switcher as pictograms. Nothing without a switcher;
+ * for one that never collapses (`ActionRow.fixed`), the width below which the row wraps.
  *
  * @param row - What the row holds
  * @returns The width in CSS pixels, or 0 for a row with no switcher
@@ -253,7 +259,8 @@ export function planRow(
   cardPx: number,
   request: FoldRequest = { atLeast: 0, collapse: false },
 ): RowPlan {
-  const collapsed = row.views > 0 && (request.collapse || cardPx < collapseBelow(row));
+  const collapsed =
+    row.views > 0 && !row.fixed && (request.collapse || cardPx < collapseBelow(row));
   // Collapsing, the start group stays at its narrowest even where the pill would leave it room.
   const atLeast = collapsed ? row.start.length : request.atLeast;
   return { ...planStartGroup(row, cardPx, atLeast), collapsed };
@@ -275,5 +282,7 @@ export function nextPlan(row: ActionRow, plan: RowPlan): FoldRequest | null {
   if (foldable >= 2 && folded < foldable) {
     return { atLeast: folded === 0 ? 2 : folded + 1, collapse: false };
   }
-  return row.views > 0 && !plan.collapsed ? { atLeast: folded, collapse: true } : null;
+  return row.views > 0 && !row.fixed && !plan.collapsed
+    ? { atLeast: folded, collapse: true }
+    : null;
 }

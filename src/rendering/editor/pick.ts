@@ -254,9 +254,10 @@ export const PICK_CATCH_ALLS: ReadonlySet<string> = new Set([
  * The to-do parts (spec §18.9), decided as the card's own are, innermost first: the toolbar's
  * sidebar button and the switcher's To-dos segment; what belongs to one list, by the key `todos.js`
  * gives its rows and blocks; the sidebar's mode, its Today headings and the sidebar itself; and the
- * To-dos view, whose capsule, rail, tiles, pane and board open the To-dos page. Each is drawn only
- * on a card with lists, so a card without lists meets none of them. They come before the card's
- * own parts (`PICK_ORDER`), since a list's chip in Calendar Filter is a calendar's chip as well.
+ * To-dos view, whose rail, tiles, pane and board open the To-dos page, as its way in, the minimal
+ * switcher, does. Each is drawn only on a card with lists, so a card without lists meets none of
+ * them. They come before the card's own parts (`PICK_ORDER`), since a list's chip in Calendar
+ * Filter is a calendar's chip as well.
  */
 export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
   // A list's chip in Calendar Filter, and its row in the filter's menu, which the legend marks as a
@@ -264,6 +265,9 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
   // id's domain, since a `todo.*` entity can be a calendar entry too, whose chip and row are a
   // calendar's.
   ['.legend-chip.todo-list, .legend-menu-row.todo-list', { todoList: true }],
+  // The minimal switcher, the To-dos view's way in where no switcher of the toolbar's is drawn,
+  // either segment: the To-dos page, as the rest of the view.
+  ['.view-switcher[data-minimal], .view-switcher[data-minimal] > button', { todosView: true }],
   ['.todos-button', { page: 'card_header', heading: 'heading_toolbar', field: SIDEBAR_BUTTON }],
   [
     '.todos-entry',
@@ -289,7 +293,7 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
     { page: 'todos', heading: 'heading.todos_sidebar', field: 'card:todos.sidebar' },
   ],
   [
-    '.todo-capsule, .todo-rail, .todo-tiles, .todo-pane-title, .todo-board, .todo-view, .todo-status',
+    '.todo-rail, .todo-tiles, .todo-pane-title, .todo-board, .todo-view, .todo-status',
     { todosView: true },
   ],
 ];

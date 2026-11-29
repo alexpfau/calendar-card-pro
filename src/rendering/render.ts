@@ -128,7 +128,7 @@ function renderRefreshOutcome(outcome: 'done' | 'failed'): TemplateResult {
 /**
  * What a card with to-do lists draws beside or in place of the calendar (spec §6.1): the docked
  * sidebar's region, the To-dos view while it shows, and a title row of its own where no toolbar
- * draws one, holding the capsule.
+ * draws one, holding + and the minimal switcher.
  */
 export interface TodoStructure {
   sidebar?: TemplateResult;

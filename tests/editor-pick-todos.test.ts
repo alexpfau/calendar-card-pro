@@ -214,7 +214,7 @@ function leaves(root: ShadowRoot): Element[] {
 
 /** The to-do surfaces: what `todos.js` draws, the toolbar's two ways in, and a list's filter. */
 const TODO_SURFACES =
-  '.todo-sidebar, .todo-view, .todo-capsule, .todo-status, .todos-button, .todos-entry, ' +
+  '.todo-sidebar, .todo-view, .view-switcher[data-minimal], .todo-status, .todos-button, .todos-entry, ' +
   '.legend-chip.todo-list, .legend-menu-row.todo-list';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
@@ -244,9 +244,12 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   await press(completed, '[data-view="todos"]');
   await press(completed, '.todo-tile[data-at="completed"]');
   drawn.push({ name: 'To-dos view, Completed', card: completed });
-  // Without a switcher, the capsule takes its slot.
-  const capsule = await mount({ ...mixed, toolbar: { show: true, view_switcher: false } }, at);
-  drawn.push({ name: 'the capsule', card: capsule });
+  // Without a switcher, the minimal one takes its slot; without a toolbar, the title row's end.
+  const minimal = await mount({ ...mixed, toolbar: { show: true, view_switcher: false } }, at);
+  drawn.push({ name: 'the minimal switcher', card: minimal });
+  const titleRow = await mount({ ...mixed, toolbar: { show: false } }, at);
+  await press(titleRow, '[data-view="todos"]');
+  drawn.push({ name: 'the title row', card: titleRow });
   // Calendar Filter as chips, a list's chip beside each calendar's; its menu is drawn above.
   const chips = await mount({ ...mixed, toolbar: { show: true, legend: 'chips' } }, at);
   drawn.push({ name: 'the filter’s chips', card: chips });
@@ -282,7 +285,7 @@ describe('Pick From Preview’s to-do parts', () => {
         }
       }
     }
-    // The denominator: seven renders drew to-do surfaces worth checking.
+    // The denominator: nine renders drew to-do surfaces worth checking.
     expect(elements).toBeGreaterThan(100);
     expect(
       TODO_PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
@@ -302,18 +305,14 @@ describe('Pick From Preview’s to-do parts', () => {
       '.todo-board-card ⊃ span.todo-list-name',
       '.todo-board-card ⊃ svg.todo-icon',
       '.todo-board-card ⊃ svg.todo-icon.todo-chevron',
-      '.todo-capsule ⊃ span.todo-capsule-label',
-      '.todo-capsule ⊃ svg.view-switcher-icon',
       '.todo-group[data-group^="completed:"] ⊃ button.todo-button.todo-clear',
       '.todo-group[data-group^="completed:"] ⊃ h3.todo-group-heading.todo-list-heading',
       '.todo-group[data-group^="fold:"] ⊃ span',
       '.todo-group[data-group^="fold:"] ⊃ span.todo-count',
       '.todo-group[data-group^="fold:"] ⊃ svg.todo-icon.todo-chevron',
-      '.todo-pane-title ⊃ span',
       '.todo-pane-title ⊃ span.todo-count',
       '.todo-pane-title ⊃ span.todo-pane-name',
       '.todo-pane-title ⊃ span.todo-pane-name.todo-list-heading',
-      '.todo-pane-title ⊃ svg.todo-icon',
       '.todo-rail ⊃ h3.todo-rail-heading',
       '.todo-rail-row[data-at^="list:"] ⊃ span.todo-count',
       '.todo-rail-row[data-at^="list:"] ⊃ span.todo-dot',
@@ -361,6 +360,10 @@ describe('Pick From Preview’s to-do parts', () => {
       '.todos-entry ⊃ span.toolbar-button-label',
       '.todos-entry ⊃ span.view-switcher-probe',
       '.todos-entry ⊃ span.view-switcher-probe.view-switcher-page',
+      '.view-switcher[data-minimal] > button ⊃ span.toolbar-button-label',
+      '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe',
+      '.view-switcher[data-minimal] > button ⊃ span.view-switcher-probe.view-switcher-page',
+      '.view-switcher[data-minimal] > button ⊃ svg.view-switcher-icon',
     ]);
   });
 

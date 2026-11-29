@@ -187,7 +187,7 @@ export class Session {
 
   /**
    * Where focus goes when every nearer place is gone (spec §13.3): the action row's first control,
-   * the capsule, the card's tap control, then `ha-card`, which a card with lists makes focusable
+   * the title row's, the card's tap control, then `ha-card`, which a card with lists makes focusable
    * for this, and at last the card itself.
    *
    * @returns The target
@@ -196,7 +196,7 @@ export class Session {
     const root = this.host.root();
     for (const selector of [
       '.toolbar-actions button',
-      '.todo-capsule',
+      '.todo-title-end button',
       '.card-tap-control',
       'ha-card',
     ]) {

@@ -2,7 +2,8 @@
  * The eager to-do seams (spec §6.2, §6.3, §8.1–8.3, §9.1–9.2, §8.6), each behind an empty
  * `TODO_SURFACES` until a landing widens it, which these tests do: the switcher's entries, the
  * fold planner's pinning and its guard, the dock's fit and starting state, `◧`, the split
- * switcher, the capsule, the body switch and what the device keeps of it, and the overlay's
+ * switcher, the minimal switcher and the title row, the body switch and what the device keeps of
+ * it, and the overlay's
  * share. A card without lists is the zero-impact suite's; here a card with lists draws nothing new
  * while no surface is on.
  */
@@ -252,6 +253,17 @@ describe('the fold planner with ◧', () => {
     expect(Fold.narrowestStartIcons(row(['todos', 'filter', 'add', 'button'], 5))).toBe(3);
   });
 
+  it('never collapses the minimal switcher, and folds its start group as ever', () => {
+    const fixed = { ...row(['filter', 'add', 'button', 'button'], 2), fixed: true };
+    const plan = Fold.planRow(fixed, 120);
+    expect(plan.collapsed).toBe(false);
+    expect(plan.visible.map((control) => control.kind)).toEqual(['filter']);
+    expect(Fold.nextPlan(fixed, plan)).toBeNull();
+    expect(Fold.planRow({ ...fixed, fixed: false }, 120).collapsed).toBe(true);
+    const narrow = Fold.planRow(fixed, 2000, { atLeast: 0, collapse: true });
+    expect([narrow.collapsed, narrow.overflow]).toEqual([false, []]);
+  });
+
   it('asks for the collapse only once nothing is left to fold, and nothing after it', () => {
     const pinned = row(['todos', 'filter', 'add'], 5);
     const wide = Fold.planRow(pinned, 1000);
@@ -331,7 +343,7 @@ describe('the dock', () => {
 describe('a card with lists', () => {
   it('draws nothing new while no surface is on', async () => {
     const card = await mount({ ...LIST_CARD, view: 'month' });
-    expect($$(card, '[data-view="todos"], .todos-button, .todo-dock, .todo-capsule')).toEqual([]);
+    expect($$(card, '[data-view="todos"], .todos-button, .todo-dock, .todo-title-row')).toEqual([]);
     expect($$(card, '.view-switcher-segment')).toHaveLength(4);
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
   });
@@ -392,41 +404,148 @@ describe('a card with lists', () => {
     expect($$(card, '.layout-menu-row').map((row) => row.dataset.view)).toEqual([...LAYOUTS]);
   });
 
-  it('offers the capsule where no switcher is drawn, and it switches the body both ways', async () => {
+  it('returns from To-dos on the pill’s first press, and opens its menu on the next', async () => {
     TodoConfig.TODO_SURFACES.add('view');
-    const card = await mount({ todo_lists: [CHORES] });
-    const capsule = () => $(card, '.todo-title-row > .todo-capsule')!;
-    expect(capsule().getAttribute('aria-label')).toBe('To-dos');
-    expect(capsule().hasAttribute('aria-pressed')).toBe(false);
-    capsule().click();
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    const card = await mount({ ...LIST_CARD, view: 'month' }, 300);
+    $(card, '.view-switcher.split > [data-view="todos"]')!.click();
     await settle([card]);
-    expect($(card, '.todo-view')).not.toBeNull();
-    expect(capsule().textContent?.trim()).toBe('Calendar');
-    // A card string, never Home Assistant's, so it shares the card's language.
-    Object.assign(card, {
-      _todos: { strings: () => ({ calendar: 'Kalender' }), attachStyles() {} },
-    });
-    card.requestUpdate();
-    await settle([card]);
-    expect(capsule().textContent?.trim()).toBe('Kalender');
-    capsule().click();
+    const pill = $(card, '.view-switcher-pill')!;
+    // While To-dos shows, a press opens nothing, so the pill names no popup and hides its caret.
+    const split = () => $(card, '.view-switcher.split')!.classList.contains('returns');
+    expect([
+      split(),
+      pill.getAttribute('aria-haspopup'),
+      pill.getAttribute('aria-expanded'),
+      pill.getAttribute('aria-pressed'),
+      pill.getAttribute('aria-label'),
+    ]).toEqual([true, null, null, 'false', 'Layout: Month']);
+
+    // A key's press, as a click with no detail, does what a pointer's does.
+    pill.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
     await settle([card]);
     expect($(card, '.todo-view')).toBeNull();
+    expect(card.requestedView).toBe('month');
+    expect(showModal).not.toHaveBeenCalled();
+    expect(stored()).toEqual([expect.objectContaining({ surface: 'calendar' })]);
+    expect($(card, '.view-switcher-pill')).toBe(pill);
+    expect([
+      split(),
+      pill.getAttribute('aria-haspopup'),
+      pill.getAttribute('aria-expanded'),
+      pill.getAttribute('aria-pressed'),
+    ]).toEqual([false, 'dialog', 'false', 'true']);
+
+    pill.click();
+    await settle([card]);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect($<HTMLDialogElement>(card, '.layout-menu')!.open).toBe(true);
   });
 
-  it('puts the capsule in the switcher’s slot where the toolbar draws no switcher', async () => {
+  it('keeps the pill on To-dos while the card is edited', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ ...LIST_CARD, view: 'todos', toolbar: { show: true } }, 300);
+    Object.assign(card, { editMode: true });
+    await settle([card]);
+    expect($(card, '.todo-view')).not.toBeNull();
+    $(card, '.view-switcher-pill')!.click();
+    await settle([card]);
+    expect($(card, '.todo-view')).not.toBeNull();
+  });
+
+  it('draws the minimal switcher in the title row without a toolbar, and switches both ways', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ todo_lists: [CHORES], view: 'month', title: 'Family' });
+    const segments = () => $$(card, '.todo-title-row > .todo-title-end .view-switcher-segment');
+    expect($(card, '.todo-title-row > .card-header')?.textContent).toBe('Family');
+    expect($(card, '.todo-title-end .view-switcher')?.getAttribute('aria-label')).toBe('Layout');
+    expect(
+      segments().map((each) => [each.dataset.view, each.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['month', 'true'],
+      ['todos', 'false'],
+    ]);
+    // Pictograms, named for assistive technology, and +'s room kept in the calendar.
+    expect(segments().map((each) => each.getAttribute('aria-label'))).toEqual(['Month', 'To-dos']);
+    expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'todos-slot',
+      'view-switcher',
+    ]);
+
+    // A press on the segment already pressed stores nothing.
+    segments()[0].click();
+    await settle([card]);
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+
+    segments()[1].click();
+    await settle([card]);
+    expect($(card, '.todo-view')).not.toBeNull();
+    expect(stored()).toEqual([expect.objectContaining({ surface: 'todos' })]);
+    expect(segments().map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect($(card, '.todo-title-end > .add-event-button')?.getAttribute('aria-label')).toBe(
+      'Add item',
+    );
+
+    segments()[0].click();
+    await settle([card]);
+    expect($(card, '.todo-view')).toBeNull();
+    expect(card.requestedView).toBe('month');
+    expect(stored()).toEqual([expect.objectContaining({ surface: 'calendar' })]);
+  });
+
+  it('shows the configured body while edited, the return layout beside To-dos, and keeps it', async () => {
     TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({
       todo_lists: [CHORES],
-      toolbar: { show: true, view_switcher: false },
+      view: 'todos',
+      toolbar: { view_switcher_layouts: ['grid', 'todos'] },
     });
-    expect($(card, '.toolbar-actions > .todo-capsule')).not.toBeNull();
-    expect($(card, '.todo-title-row')).toBeNull();
-    const withSwitcher = await mount({ todo_lists: [CHORES], toolbar: { show: true } });
-    expect($(withSwitcher, '.todo-capsule')).toBeNull();
+    Object.assign(card, { editMode: true });
+    await settle([card]);
+    const segments = $$(card, '.todo-title-end .view-switcher-segment');
+    expect(segments.map((each) => [each.dataset.view, each.getAttribute('aria-pressed')])).toEqual([
+      ['grid', 'false'],
+      ['todos', 'true'],
+    ]);
+    segments[0].click();
+    await settle([card]);
+    expect($(card, '.todo-view')).not.toBeNull();
   });
 
-  it('keeps the action row for a capsule alone, and Reset beside it is not alone', async () => {
+  it('keeps the title row without a title, and drops + where the toolbar drops it', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ todo_lists: [CHORES], toolbar: { add_event: false } });
+    expect($(card, '.todo-title-row > .card-header-placeholder')).not.toBeNull();
+    expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'view-switcher',
+    ]);
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    expect($(card, '.todo-title-end .add-event-button')).toBeNull();
+  });
+
+  it('puts the minimal switcher in the switcher’s slot where the toolbar draws none, never collapsed', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount(
+      { todo_lists: [CHORES], view: 'month', toolbar: { show: true, view_switcher: false } },
+      200,
+    );
+    const switcher = $(card, '.toolbar-actions > .view-switcher');
+    expect(switcher?.classList.contains('split')).toBe(false);
+    expect(
+      $$(card, '.toolbar-actions .view-switcher-segment').map((each) => each.dataset.view),
+    ).toEqual(['month', 'todos']);
+    expect($(card, '.view-switcher-pill')).toBeNull();
+    expect($(card, '.todo-title-row')).toBeNull();
+    const withSwitcher = await mount({ todo_lists: [CHORES], toolbar: { show: true } });
+    expect($$(withSwitcher, '.view-switcher-segment').map((each) => each.dataset.view)).toEqual([
+      ...LAYOUTS,
+      'todos',
+    ]);
+    expect($(withSwitcher, '.todo-title-row')).toBeNull();
+  });
+
+  it('keeps the action row for the minimal switcher alone, and Reset beside it is not alone', async () => {
     TodoConfig.TODO_SURFACES.add('view');
     const toolbar = {
       show: true,
@@ -439,9 +558,49 @@ describe('a card with lists', () => {
       add_event: false,
     };
     const card = await mount({ todo_lists: [CHORES], toolbar });
-    expect($(card, '.toolbar-actions > .todo-capsule')).not.toBeNull();
+    expect($(card, '.toolbar-actions > .view-switcher')).not.toBeNull();
     const reset = await mount({ todo_lists: [CHORES], toolbar: { ...toolbar, reset: true } });
     expect($(reset, '.reset-button')?.classList.contains('alone')).toBe(false);
+  });
+
+  it('draws no switcher on a card without the To-dos view, and + alone on a card of lists', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const calendarOnly = await mount({
+      todo_lists: [CHORES],
+      toolbar: { view_switcher_layouts: ['month', 'list'] },
+    });
+    expect($(calendarOnly, '.todo-title-row')).toBeNull();
+    expect($(calendarOnly, '.view-switcher')).toBeNull();
+    const todoOnly = await mount({ entities: [], todo_lists: [CHORES], title: 'Chores' });
+    expect($(todoOnly, '.todo-title-row .view-switcher')).toBeNull();
+    expect(
+      $$(todoOnly, '.todo-title-end > *').map((each) => each.getAttribute('aria-label')),
+    ).toEqual(['Add item']);
+    const silent = await mount({
+      entities: [],
+      todo_lists: [CHORES],
+      toolbar: { add_event: false },
+    });
+    expect($(silent, '.todo-title-row')).toBeNull();
+  });
+
+  it('keeps +’s room where no calendar can be written, for the To-dos view’s +', async () => {
+    TodoConfig.TODO_SURFACES.add('view');
+    const card = await mount({ ...LIST_CARD, view: 'month' }, 600);
+    const readOnly = hass();
+    (readOnly.states[ANNA].attributes as { supported_features: number }).supported_features = 0;
+    card.hass = readOnly;
+    await settle([card]);
+    expect($(card, '.toolbar-start .add-event-button')).toBeNull();
+    // After the folded filter, where + would be.
+    expect($$(card, '.toolbar-start > *').map((each) => each.className)).toEqual([
+      'toolbar-button legend-button',
+      'legend-menu',
+      'todos-slot',
+    ]);
+    const writable = await mount({ ...LIST_CARD, view: 'month' }, 600);
+    expect($$(writable, '.toolbar-start .add-event-button')).toHaveLength(1);
+    expect($(writable, '.toolbar-start .todos-slot')).toBeNull();
   });
 });
 

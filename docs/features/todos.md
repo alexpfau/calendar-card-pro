@@ -81,8 +81,7 @@ nothing when pressed.
 ## 📋 The To-dos View
 
 The To-dos view takes the calendar's place in the card, for working through the lists. Press
-**To-dos** in the view switcher, or the To-dos button where the toolbar draws no switcher, and
-press a layout to go back. `view: todos` starts the card there.
+**To-dos** in the view switcher, and press a layout to go back. `view: todos` starts the card there.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -100,6 +99,15 @@ view: todos
 - Today and Scheduled appear once a list can keep due dates, or holds a to-do that has one.
 - On a card at least 720 px wide, and tall enough, the destinations sit in a rail beside the to-dos, and the
   toolbar's sidebar button shows or hides it. Narrower, they move into a menu under the title.
+- Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
+  **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
+- On a narrow card the layouts fold into one button beside **To-dos**. From the To-dos view, a press
+  on it returns to the layout; on the calendar, it opens the list of layouts.
+- **+** adds a to-do to the list you are on, or else to the first list that takes one, due today
+  from Today and tomorrow from Scheduled. Without a toolbar it sits beside the small switcher, while
+  the To-dos view shows.
+- With a toolbar, the title stays the small label over the To-dos view's heading, as it is over the
+  month.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
 
@@ -162,5 +170,7 @@ todo_lists:
   - entity: todo.groceries
     name: Groceries
 ```
+
+Without a toolbar, **+** at the end of the title's line adds an item.
 
 **→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — every to-do option.

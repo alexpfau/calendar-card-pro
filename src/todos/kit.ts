@@ -104,10 +104,6 @@ export interface TodoHost {
   stored(members: ChoiceMembers): TodoChoice;
   /** Records a viewer's choice on this device; nothing while edited or in the overlay. */
   store(patch: TodoChoice): void;
-  /** Whether the toolbar draws its +, so the To-dos view's pane draws no Add of its own. */
-  toolbarAdds(): boolean;
-  /** Whether `toolbar.add_event` allows an add button at all. */
-  addsAllowed(): boolean;
   /** Opens the card's popover on a to-do session, beside a control. */
   openPopover(session: TodoPopoverSession, anchor?: Element): void;
   requestUpdate(): void;
@@ -138,13 +134,10 @@ export interface TodoSurfaceHandle {
   dispose(): void;
 }
 
-/** What the card's own controls show once `todos.js` counts: `◧`'s dot and the capsule's count. */
+/** What the card's own controls show once `todos.js` counts: `◧`'s dot, the rail and +. */
 export interface TodoChrome {
-  /** Open to-dos overdue or due today in the shown lists, and whether any is overdue. */
-  count: number;
+  /** Whether a shown list holds an overdue to-do. */
   overdue: boolean;
-  /** The capsule's accessible name, "To-dos 4, 2 due today, 2 overdue". */
-  capsuleName: string;
   /** The To-dos view's rail, for `◧` while the view shows: whether it fits, is open, and its toggle. */
   rail?: { readonly fits: boolean; readonly open: boolean; toggle(): void };
   /** Whether a list can take a new to-do, which the + in the To-dos view needs. */
