@@ -3336,8 +3336,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Decides whether the sidebar docks at a card width, and whether it shows there (spec §6.2,
-   * §6.3), from the layout's live fit; on a mixed card whose sidebar is on. The first decision
-   * for a configuration takes the policy's line itself; later ones its hysteresis.
+   * §6.3), from the fit of the layout the card asks for, never of a fallback it draws; on a mixed
+   * card whose sidebar is on. The first decision for a configuration takes the policy's line
+   * itself; later ones its hysteresis.
    *
    * @param widthPx - The card's width
    * @returns Whether either changed
@@ -3349,7 +3350,9 @@ class CalendarCardPro extends LitElement {
       this._docked = this._sidebarShown = false;
       return before !== 'falsefalse';
     }
-    const view = this.effectiveView;
+    // The configured layout while the card is being edited, which is what it draws then
+    // (`effectiveView`), whatever the switcher picked.
+    const view = this._isBeingEdited ? this.config.view : this.requestedView;
     this._docked = TodoConfig.dockFits(
       widthPx,
       (calendarPx) => this._layoutKeeps(view, widthPx, calendarPx),
@@ -3368,11 +3371,15 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a layout keeps at a calendar column this wide the form it has across the card, by its
-   * live fit with its current state: a month's form, a fitted layout's day count, a list's room.
-   * A month narrow across the card does not dock into it.
+   * Whether a layout keeps at a calendar column this wide the form it has across the card (spec
+   * §6.2): a month's form, a list's room, and for Columns and Grid the layout and day count the
+   * card draws at each width, fitted as it would fit them, so docking never sends either into its
+   * fallback. Asked of the layout the card asks for, never of a fallback it is drawing: a Columns
+   * card drawn as a list beside the sidebar would otherwise read as a list that fits there, and
+   * keep the sidebar that made it one. A month narrow across the card does not dock into it.
    *
-   * @param view - The layout
+   * @param view - The layout asked for (`requestedView`), or the configured one while the card is
+   *   being edited
    * @param cardPx - The card's width
    * @param calendarPx - The calendar column's width
    * @returns Whether it keeps its form
@@ -3387,10 +3394,33 @@ class CalendarCardPro extends LitElement {
         MonthDay.monthNarrowAt(MonthDay.monthDayWidth(px, weeks), minDay, this._monthNarrow);
       return !narrow(cardPx) && !narrow(calendarPx);
     }
-    const now = { view: this._effectiveView, columns: this._columnCount };
-    const fit = (px: number) => ViewConfig.resolveColumnFit(view, this._fitConfig, px, now);
+    // What `_handleWidthMeasured` fits (`_fitAt`); while the card is being edited and draws its
+    // configured layout in place of a pick, that layout fitted afresh (`_shownColumnCount`).
+    const fit = (px: number): ViewConfig.ColumnFit =>
+      view === this.requestedView
+        ? this._fitAt(px)
+        : ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
     const [full, docked] = [fit(cardPx), fit(calendarPx)];
     return full.view === docked.view && full.columns === docked.columns;
+  }
+
+  /**
+   * The layout the card draws at a width, from where it is now: what `_handleWidthMeasured`
+   * fits, and the dock's fit check asks of both widths it compares.
+   *
+   * @param widthPx - The width the layout would have
+   * @returns The layout and its day columns
+   */
+  private _fitAt(widthPx: number): ViewConfig.ColumnFit {
+    return this._measuredWidthPx === null && this._viewChoice !== null
+      ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, this._fitConfig, widthPx)
+      : ViewConfig.resolveColumnFitOnMeasurement(
+          this.requestedView,
+          this._fitConfig,
+          this._measuredWidthPx,
+          widthPx,
+          { view: this._effectiveView, columns: this._columnCount },
+        );
   }
 
   /**
@@ -6554,7 +6584,7 @@ class CalendarCardPro extends LitElement {
    */
   private _handleWidthMeasured(cardPx: number): void {
     // Beside a docked sidebar the layout fits the calendar column's width, which the dock is
-    // decided from first, by the layout's live fit (spec §6.2); the card's own width everywhere
+    // decided from first, by the fit this draws with (spec §6.2); the card's own width everywhere
     // else, a card without lists always.
     const before = this._cardWidthPx;
     this._cardWidthPx = cardPx;
@@ -6574,16 +6604,7 @@ class CalendarCardPro extends LitElement {
     // measurement has confirmed it, as `_chooseView` fitted it; the cold entry rule is the
     // configured view's alone. Otherwise the first measurement undoes a pick the switcher
     // granted: a reload at the width it was made at, or a press before the width settled.
-    const next =
-      this._measuredWidthPx === null && this._viewChoice !== null
-        ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, this._fitConfig, widthPx)
-        : ViewConfig.resolveColumnFitOnMeasurement(
-            this.requestedView,
-            this._fitConfig,
-            this._measuredWidthPx,
-            widthPx,
-            { view: this._effectiveView, columns: this._columnCount },
-          );
+    const next = this._fitAt(widthPx);
     // Two things on screen depend on the width without being the dashboard's layout: the day
     // columns the configured view is fitted to while it is being edited, and whether a grid
     // holding its days is crammed, which decides whether it swipes (`_swipeAvailable`).
