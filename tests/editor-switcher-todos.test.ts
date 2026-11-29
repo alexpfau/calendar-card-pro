@@ -386,6 +386,44 @@ describe('the switcher line on a card with a to-do list', () => {
     expect(press(unchecked, 'grid').toolbar).toEqual({ show: true });
   });
 
+  it('counts the starting entry the list leaves out as checked when the last box is checked', () => {
+    // The layout the card opens in is offered whether the list names it or not: checking Grid
+    // checks the last box, so the line goes.
+    const month = mixed({
+      view: 'month',
+      toolbar: { view_switcher_layouts: ['list', 'column', 'todos'] },
+    });
+    expect(boxes(switcher(month)).filter((box) => box.includes(':off'))).toEqual(['grid:off']);
+    expect(press(month, 'grid').toolbar).toEqual({ show: true });
+    // Under view: todos, To-dos is the starting entry; with List first written, dropping the line
+    // keeps List as the layout a calendar choice returns to.
+    const todos = mixed({
+      view: 'todos',
+      toolbar: { view_switcher_layouts: ['list', 'month', 'column'] },
+    });
+    expect(press(todos, 'grid').toolbar).toEqual({ show: true });
+    // Month written first returns to Month, which no line does: the line stays.
+    const fromMonth = mixed({
+      view: 'todos',
+      toolbar: { view_switcher_layouts: ['month', 'list', 'column'] },
+    });
+    expect((press(fromMonth, 'grid').toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual(
+      ['month', 'list', 'column', 'grid'],
+    );
+    // A member the card cannot draw keeps the line, every box checked though.
+    const agenda = mixed({
+      view: 'month',
+      toolbar: { view_switcher_layouts: ['agenda', 'list', 'column', 'todos'] },
+    });
+    expect((press(agenda, 'grid').toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual([
+      'agenda',
+      'list',
+      'column',
+      'todos',
+      'grid',
+    ]);
+  });
+
   it('minimizes todos: member by member against its authored block', () => {
     const raw = mixed({ todos: { allow_edit: true } });
     expect(

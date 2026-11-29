@@ -438,16 +438,14 @@ export function entryChips(state: SwitcherState): EntryChip[] {
 }
 
 /**
- * Whether a list names every entry and nothing else, so leaving it out offers the same.
+ * Whether a list holds nothing but entries the switcher offers, so leaving it out loses nothing
+ * written: a member the card cannot draw survives every write (spec §18.5).
  *
  * @param list - A list as written
- * @returns `true` for a list of every layout and To-dos
+ * @returns `true` for a list of layouts and To-dos alone
  */
-function namesEverything(list: ReadonlyArray<unknown>): boolean {
-  return (
-    list.every((member) => SWITCHER_ENTRIES.includes(member as Types.SwitcherEntry)) &&
-    SWITCHER_ENTRIES.every((entry) => list.includes(entry))
-  );
+function entriesOnly(list: ReadonlyArray<unknown>): boolean {
+  return list.every((member) => SWITCHER_ENTRIES.includes(member as Types.SwitcherEntry));
 }
 
 /**
@@ -455,9 +453,10 @@ function namesEverything(list: ReadonlyArray<unknown>): boolean {
  * §18.5). A written list is edited in place: a checked entry is appended, an unchecked one removed
  * where it stands, and nothing is sorted, so members the card cannot draw stay too. A list the
  * editor writes where none was is the entries checked, in `VIEWS` order with To-dos last. A press
- * that checks the last entry drops the line, where leaving it out offers the same: a list of
- * nothing else, a switcher that offers To-dos unwritten, and no `view: todos` returning to a
- * layout other than the one a card with no written list returns to (`NO_TODOS.returnLayout`).
+ * that leaves every checkbox checked drops the line, the starting entry counted though the list
+ * leaves it out, where leaving the line out offers the same: a list holding nothing the card cannot
+ * draw, a switcher that offers To-dos unwritten, and no `view: todos` returning to a layout other
+ * than the one a card with no written list returns to (`NO_TODOS.returnLayout`).
  *
  * @param state - The switcher
  * @param entry - The checkbox pressed
@@ -481,10 +480,16 @@ export function pressEntry(
     ? state.written.filter((member) => member !== entry)
     : [...state.written, entry];
   const first = list.find((member) => VIEWS.includes(member as Types.EffectiveView));
+  // Every entry checked after the press, the starting one among them though the list leaves it
+  // out (the layout the card opens in, or To-dos under `view: todos`), so it is the checkboxes
+  // that say whether the press checked the last one, not the members written.
+  const all = chips.every((each) => each.entry === entry || each.pressed);
   if (
     !chip.pressed &&
+    state.todosOption &&
     state.unwrittenOffersTodos &&
-    namesEverything(list) &&
+    all &&
+    entriesOnly(list) &&
     (!state.returnsToFirst || first === NO_TODOS.returnLayout)
   ) {
     return { remove: true };
@@ -516,6 +521,32 @@ export function entriesKeptOnStart(
   if (switcherOffers({ ...config, view: from }).length === 0) return undefined;
   if (switcherOffers({ ...config, view: to }).length > 0) return undefined;
   return { list: [...state.written, from] };
+}
+
+/**
+ * The full-size card's list beside a change of the layout it opens in, on a card with lists: what
+ * `entriesKeptOnStart` keeps for the card's own, read from the full-size card. A written list is
+ * kept in place, its order, its members the card cannot draw and To-dos among them, and the layout
+ * left is appended only where the list would otherwise leave one entry; one To-dos keeps is
+ * already two. A list `overlay:` does not write is written as `layoutsKeptOnStart` writes it on a
+ * card without lists, which is all it can hold.
+ *
+ * @param config - Merged configuration
+ * @param setup - The card's to-do setup, read with its YAML
+ * @param to - The layout full size opens in after the change
+ * @returns What to write to the full-size card's list, or `undefined` where none is needed
+ */
+export function fullSizeEntriesKept(
+  config: Readonly<Types.Config>,
+  setup: TodoSetup,
+  to: Types.EffectiveView,
+): SwitcherWrite | undefined {
+  const state = fullSizeSwitcher(config, setup);
+  if (state.todos) return undefined;
+  const target = fullSizeToolbarConfig(config.toolbar, config.overlay);
+  if (state.written !== undefined) return entriesKeptOnStart(target, state, to);
+  const layouts = layoutsKeptOnStart(target, state.starting as Types.EffectiveView, to);
+  return layouts === undefined ? undefined : { list: layouts };
 }
 
 /**

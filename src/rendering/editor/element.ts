@@ -2896,9 +2896,16 @@ export class CalendarCardProEditor extends LitElement {
         ? () => this._applyReset(cleared, [])
         : () => {
             this._writeOwned(frame, incoming);
-            // After the layout: the list's form counts the layout opened in as offered.
-            if (kept !== undefined) {
-              this._writeFieldValue(WriteFrames.CARD_OWNER, Chips.FULL_SIZE_LAYOUTS_FIELD, kept);
+            // After the layout: the list's form counts the layout opened in as offered. On a card
+            // with lists the YAML's own list is edited in place (spec §18.5).
+            if (kept !== undefined && 'layouts' in kept) {
+              this._writeFieldValue(
+                WriteFrames.CARD_OWNER,
+                Chips.FULL_SIZE_LAYOUTS_FIELD,
+                kept.layouts,
+              );
+            } else if (kept !== undefined) {
+              this._writeRaw((raw) => TodoYaml.withSwitcher(raw, kept.write, true));
             }
           },
       focusKey,
@@ -2915,22 +2922,32 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * The list of layouts the full-size card's switcher keeps beside a change of the layout it opens
    * in, where the list stored would otherwise leave it offering one, as Starting Layout keeps the
-   * card's own (`chips.ts` › `layoutsKeptOnStart`), so the two are written as one step.
+   * card's own (`chips.ts` › `layoutsKeptOnStart`), so the two are written as one step. On a card
+   * with lists the full-size card's list is read and written as the YAML writes it
+   * (`chips.ts` › `fullSizeEntriesKept`), so its order, To-dos and the members the card cannot draw
+   * stay.
    *
    * @param path - The data path of the field that moved, its name last
    * @param incoming - The form's whole data, as it sent it
-   * @returns The list to write beside it, or `undefined` where none is needed
+   * @returns The layouts to write beside it, the YAML's list on a card with lists, or `undefined`
+   *   where none is needed
    */
   private _fullSizeLayoutsKept(
     path: ReadonlyArray<string>,
     incoming: Record<string, unknown>,
-  ): Types.EffectiveView[] | undefined {
+  ): { layouts: Types.EffectiveView[] } | { write: Chips.SwitcherWrite } | undefined {
     if (path.join('.') !== `${FullSize.FULL_SIZE_KEY}.view`) return undefined;
     const to = Routing.atPath(incoming, [FullSize.FULL_SIZE_KEY], 'view');
     const view = ViewConfig.VIEWS.find((each) => each === to);
     if (view === undefined) return undefined;
+    const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
+    if (setup.kind !== 'none') {
+      const write = Chips.fullSizeEntriesKept(this._config!, setup, view);
+      return write === undefined ? undefined : { write };
+    }
     const before = FullSize.fullSizeToolbarConfig(this._config!.toolbar, this._config!.overlay);
-    return Chips.layoutsKeptOnStart(before, before.view as Types.EffectiveView, view);
+    const layouts = Chips.layoutsKeptOnStart(before, before.view as Types.EffectiveView, view);
+    return layouts === undefined ? undefined : { layouts };
   }
 
   /**
