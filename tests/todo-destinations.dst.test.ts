@@ -78,7 +78,9 @@ function names(date: string): {
   return {
     weekday: read({ weekday: 'long' }),
     abbreviated: read({ weekday: 'short' }),
-    short: read({ weekday: 'short', day: 'numeric' }),
+    // English writes the weekday first, "Mon 23" (spec §6.5), where `Intl`'s own weekday-and-day
+    // form puts the day first.
+    short: `${read({ weekday: 'short' })} ${d}`,
     long: read({ weekday: 'long', month: 'long', day: 'numeric' }),
   };
 }
