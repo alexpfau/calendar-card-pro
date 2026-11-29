@@ -718,6 +718,62 @@ forward:
 - an entry with its own **Compact Events to Show** clears it first, since two entries would
   double it.
 
+## ☑️ To-do Lists
+
+**Add To-do List**, beside **+ Add Calendar**, puts one of Home Assistant's to-do lists on the
+card, writing `todo_lists` as Add Calendar writes `entities`. [To-dos](/features/todos) says what
+the lists then do on the card.
+
+It works as Add Calendar does: choosing a list does nothing yet, and **Add** puts it on the card and
+opens its page. Once the card has a list, a **To-do Lists** block sits under Calendars, with a row
+per list: its color, its name and whether its dated to-dos show on calendar days. **Add To-do List**
+then moves to the block's foot. On a card of lists alone the block comes first, and the Layouts
+block waits for a calendar.
+
+- **Reordering** works as it does for calendars: drag a row by its handle, use **Move Up** and
+  **Move Down** in its ⋮, or **Alt+↑** and **Alt+↓** on a focused row.
+- **Remove**, in the row's ⋮ or at the foot of the list's page, asks nothing; **Undo** on the line
+  it leaves puts the list back.
+- **A list missing from Home Assistant** reads **Not found in Home Assistant** on its row.
+
+A list's page holds its **Name**, its **Color** and **Show on Calendar Days**. Color reads
+**Automatic** with the color the card picks for it until you choose one. Under them, **What This
+List Can Do** names what its integration lets the card do with it, such as **Add · Check off ·
+Rename · Delete · Due dates**.
+
+**→ [To-do list options](/features/todos#adding-to-do-lists)** — what each list can set.
+
+### The To-dos Page
+
+The **To-dos** page holds what applies to every list: how the sidebar starts (**Sidebar**,
+**Show** and **Minimum Rows**), **Show Completed To-dos** on calendar days, and the lock, **Allow
+Editing To-dos** and **Allow Deleting To-dos**. On a card with a calendar it opens from the
+**To-dos** row of the Layouts block, whose radio makes To-dos the layout the card opens in. On a
+card of lists alone it is under **Whole Card**, and the settings that act on a calendar wait for
+one.
+
+Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls. Where a layout
+switcher written without To-dos leaves the card no To-dos view, the To-dos page and the To-do
+Lists block say so and offer **Add To-dos to Switcher**.
+
+### The First List & the Last
+
+Adding the card's first list also adds To-dos to a layout switcher written out under **Layouts in
+Switcher**, in the same step, so **Undo** takes both back. Removing the last list takes the card
+back to how it was before: To-dos leaves the switcher, a card that opened in To-dos opens in the
+layout it returned to, and the `todos:` block and the Sidebar Button's line go.
+
+::: details What Removing the Last List Does Not Restore
+
+- A `todos:` block, a `toolbar.todos` line or a `todos` switcher entry written before the first
+  list was added goes too: on a card without lists none of them does anything.
+- A `view: todos` written before goes too, and the card opens in the first layout of its switcher.
+- A switcher written out with its four layouts, by unchecking To-dos, stays as written; on a card
+  without lists it draws what an unwritten one draws.
+- A `todo_lists` that held no list, such as `[]`, comes back as it was only in the editing session
+  that saw it; later, removing the last list leaves `todo_lists` out.
+  :::
+
 ## 🏷️ Per-Calendar Labels
 
 An entry page's **Name & Look** opens with **Accent Color**, then **Name**, the

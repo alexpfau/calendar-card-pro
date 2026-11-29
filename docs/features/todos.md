@@ -22,6 +22,8 @@ todo_lists:
 - An entry that names no `todo.*` entity is left out, with a warning in the browser's console.
 - `show_in_calendar: false` keeps a list's dated to-dos off calendar days, for a list such as
   groceries that has no dates worth showing there.
+- In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
+  writes these entries, and each list's page sets its name, color and calendar days.
 
 ## 🗂️ The Sidebar
 
