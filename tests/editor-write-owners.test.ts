@@ -20,8 +20,9 @@
  * never reset by a render, an action compared as the same object rather than an equal one, a
  * changed action merged into the one it replaces, a change written alone through `writeEntity`,
  * a moved calendar taking a new key, a key leaking into the configuration, focus left nowhere
- * after Remove, or moved where it was not, and keys handed out by place, or by calendar alone, on
- * a change from outside. They read what reached Home Assistant whole, keys and all.
+ * after Remove, or moved where it was not, and on a change from outside, keys handed out by place
+ * or by calendar alone, or an edited entry of a calendar with several handed a sibling's key. They
+ * read what reached Home Assistant whole, keys and all.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -912,7 +913,7 @@ describe('a configuration from outside the editor', () => {
     expect(reports).toEqual([]);
   });
 
-  it('keeps an entry it edited on its key, its page open on the new value', async () => {
+  it('keeps a calendar’s only entry on its key through an edit, its page open on the new value', async () => {
     const { editor } = await mount({ entities: [ANNA, { entity: BEN, label: 'B' }] });
     const [anna, ben] = keysOf(editor, 'entry');
     await openPageOf(editor, 'calendar:label', entry({ key: ben }));
@@ -922,6 +923,24 @@ describe('a configuration from outside the editor', () => {
     expect(keysOf(editor, 'entry')).toEqual([anna, ben]);
     expect(openPage(editor)).toBe(`entry:${ben}`);
     expect(valueOf(editor, 'calendar:label', entry({ key: ben }))).toBe('B2');
+  });
+
+  it('closes the page of an entry of a calendar with several that it replaced, and drops its late edit', async () => {
+    const allDay = { entity: ANNA, event_type: 'all_day' };
+    const { editor, reports } = await mount({
+      entities: [allDay, { entity: ANNA, event_type: 'timed' }],
+    });
+    const [first, timed] = keysOf(editor, 'entry');
+    await openPageOf(editor, 'calendar:name', entry({ key: timed }));
+    const timedForm = formOf(editor, 'calendar:name', entry({ key: timed }))!;
+
+    await fromOutside(editor, [allDay, { entity: ANNA, label: 'Birthdays' }]);
+
+    expect(keysOf(editor, 'entry')[0]).toBe(first);
+    expect(keysOf(editor, 'entry')).not.toContain(timed);
+    expect(openPage(editor)).toBe('overview');
+    await late(editor, timedForm, 'Timed');
+    expect(reports).toEqual([]);
   });
 
   it('follows the entries of one calendar by what they hold, where it moves or removes one', async () => {
@@ -986,7 +1005,16 @@ describe('write-frames.ts › followEntryKeys', () => {
       keys: [100, 1, 0],
     },
     {
-      when: 'an entry of one calendar is edited where it stands',
+      // One entry before and one after: whatever changed, it is that entry, edited.
+      when: 'a calendar’s only entry is edited',
+      before: [{ entity: ANNA, label: '1' }, BEN],
+      after: [BEN, { entity: ANNA, label: '2' }],
+      keys: [1, 0],
+    },
+    {
+      // Several entries: an edited one cannot be told from one replaced, so it takes a new key and
+      // a late edit from its page writes nothing, rather than onto another entry of the calendar.
+      when: 'an entry of a calendar with several is edited where it stands',
       before: [
         { entity: ANNA, label: '1' },
         { entity: ANNA, label: '2' },
@@ -995,7 +1023,19 @@ describe('write-frames.ts › followEntryKeys', () => {
         { entity: ANNA, label: '1' },
         { entity: ANNA, label: '2b' },
       ],
-      keys: [0, 1],
+      keys: [0, 100],
+    },
+    {
+      when: 'an entry of a calendar with several is replaced by another',
+      before: [
+        { entity: ANNA, event_type: 'all_day' },
+        { entity: ANNA, event_type: 'timed' },
+      ],
+      after: [
+        { entity: ANNA, event_type: 'all_day' },
+        { entity: ANNA, label: 'Birthdays' },
+      ],
+      keys: [0, 100],
     },
     {
       when: 'two entries of one calendar swap',
@@ -1028,11 +1068,35 @@ describe('write-frames.ts › followEntryKeys', () => {
       when: 'an entry is edited to equal the next one',
       before: [{ entity: ANNA, label: '1' }, ANNA],
       after: [ANNA, ANNA],
-      keys: [0, 1],
+      keys: [100, 1],
+    },
+    {
+      // Its calendar is not an id, so it is found by what it holds, as a copy holds it.
+      when: 'an entry naming no calendar comes back as a copy, unchanged',
+      before: [{ entity: { bad: ANNA }, label: 'same' }, BEN],
+      after: [BEN, { entity: { bad: ANNA }, label: 'same' }],
+      keys: [1, 0],
     },
   ])('follows each entry when $when', ({ before, after, keys }) => {
     next = 100;
-    expect(WriteFrames.followEntryKeys(before, [0, 1, 2], after, mint)).toEqual(keys);
+    expect(
+      WriteFrames.followEntryKeys(
+        before as Array<string | Types.EntityConfig>,
+        [0, 1, 2],
+        after as Array<string | Types.EntityConfig>,
+        mint,
+      ),
+    ).toEqual(keys);
+  });
+
+  it('carries an entry naming no calendar through an echo, which hands back a copy', () => {
+    const before = [
+      { entity: { bad: ANNA }, label: 'same' },
+      BEN,
+    ] as unknown as Types.EntityConfig[];
+    expect(WriteFrames.carryEntryKeys(before, [0, 1], structuredClone(before), mint)).toEqual([
+      0, 1,
+    ]);
   });
 });
 

@@ -341,10 +341,23 @@ export function carryEntryKeys(
 ): number[] {
   const queues = new Map<string, number[]>();
   before.forEach((entry, at) => {
-    const id = entityIdOf(entry);
+    const id = calendarOf(entry);
     if (at < keys.length) queues.set(id, [...(queues.get(id) ?? []), keys[at]]);
   });
-  return after.map((entry) => queues.get(entityIdOf(entry))?.shift() ?? mint());
+  return after.map((entry) => queues.get(calendarOf(entry))?.shift() ?? mint());
+}
+
+/**
+ * The calendar an entry names, to group entries by: its id, or `''` for an entry naming none, as
+ * one whose `entity` is not a string does. Such entries share one group, and are told apart by
+ * what they hold, never by the identity of an object a copy of the configuration replaces.
+ *
+ * @param entry - The entry as stored
+ * @returns The id, or `''`
+ */
+function calendarOf(entry: string | Types.EntityConfig): string {
+  const id: unknown = entityIdOf(entry);
+  return typeof id === 'string' ? id : '';
 }
 
 /**
@@ -354,12 +367,13 @@ export function carryEntryKeys(
  * of a calendar the list no longer holds takes its key with it. A calendar the list did not hold
  * takes new keys.
  *
- * Inside one calendar the change says nothing of which entry went where, so each entry is matched
- * by what it holds: one unchanged in its place among the calendar's entries keeps that place's key,
- * then one unchanged elsewhere keeps the key of the entry it equals, and any other takes the
- * calendar's next key left over, in order. A move or a removal inside a calendar therefore keeps
- * every entry it left unchanged on its own key; only an entry both edited and moved can be taken
- * for another of its calendar.
+ * A calendar with one entry before and one after keeps its key whatever the change did to the
+ * entry: that is an edit of it. Inside a calendar with more, the change says nothing of which entry
+ * went where, so an entry is known only by what it holds: one unchanged in its place among the
+ * calendar's entries keeps that place's key, then one unchanged elsewhere keeps the key of the
+ * entry it equals. An entry the change edited cannot be told from one it replaced, so it takes a
+ * new key and the one it may have had retires, closing its page: a late edit from that page then
+ * writes nothing, rather than onto another entry of the calendar.
  *
  * @param before - The list as it was
  * @param keys - A key per entry of `before`
@@ -376,7 +390,7 @@ export function followEntryKeys(
   const byCalendar = (list: ReadonlyArray<string | Types.EntityConfig>, length: number) => {
     const groups = new Map<string, number[]>();
     list.slice(0, length).forEach((entry, at) => {
-      const id = entityIdOf(entry);
+      const id = calendarOf(entry);
       groups.set(id, [...(groups.get(id) ?? []), at]);
     });
     return groups;
@@ -401,10 +415,7 @@ export function followEntryKeys(
       const rank = found[at] === undefined ? [...free].find((each) => same(at, each)) : undefined;
       if (rank !== undefined) take(at, rank);
     }
-    for (const at of places) {
-      const [rank] = free;
-      if (found[at] === undefined && rank !== undefined) take(at, rank);
-    }
+    if (old.length === 1 && places.length === 1 && free.has(0)) take(places[0], 0);
   }
   return after.map((_, at) => found[at] ?? mint());
 }

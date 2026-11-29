@@ -2303,8 +2303,10 @@ the keys through `write-frames.ts` › `carryEntryKeys`, which relies on the sam
 calendar's entries keep their order, so the n-th entry of a calendar keeps the n-th key it had.
 A configuration from outside the editor, such as YAML edited elsewhere or in another tab, keeps
 to no such rule, so its keys follow each entry by calendar and then by what it holds
-(`followEntryKeys`): an entry left unchanged keeps its key wherever it moved, and an entry gone
-takes its key with it, so its page closes and a late edit from it writes nothing.
+(`followEntryKeys`): an entry left unchanged keeps its key wherever it moved, and a calendar's only
+entry keeps its key through an edit. An edited entry of a calendar with several cannot be told
+from one replaced, so it takes a new key, as an entry gone does: its page closes and a late edit
+from it writes nothing.
 
 **A calendar's page belongs to no layout.** Its options are stored once and apply wherever a
 layout reads them, so its fields are built for every layout the card can show, plus the one a

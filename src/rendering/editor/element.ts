@@ -1629,6 +1629,9 @@ export class CalendarCardProEditor extends LitElement {
       this._drag?.cancel();
       this._history.clear();
       this._status = undefined;
+      // Stored Settings knows the line it edits by its path, which the YAML may now give another
+      // entry's line, as Anna's `entities[0]` becomes Ben's once Anna's entry is removed.
+      this._auditEdit = undefined;
       // The YAML changed under the split, which then has nothing to put back.
       this._split = this._splitDone = undefined;
       this._newEntries = new Set();
