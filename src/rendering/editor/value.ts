@@ -7,10 +7,12 @@
 import { FULL_SIZE_KEY, FULL_SIZE_TOOLBAR_KEYS, fullSizeToolbarConfig } from './full-size';
 import { LEGEND_OFF, normalizeRootValue } from './normalize';
 import { applySyntheticChange, isSet, isSyntheticKey } from './synthetic';
+import { todosApply } from './todos';
 import * as Config from '../../config/config';
 import { OVERLAY_DEFAULTS, overlayView } from '../../config/overlay';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
+import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
 
 /**
@@ -688,6 +690,11 @@ export function toStoredConfig(
   const overlay = stripOverlayDefaults(config, authored?.overlay);
   delete draft.overlay;
 
+  // A card with lists minimizes its `todos:` against the to-do defaults, which live outside
+  // `DEFAULT_CONFIG`; on any other card the block stays as written (spec §18.5, §21).
+  const lists = todosApply(config);
+  const todos = lists ? stripTodosDefaults(draft.todos, authored?.todos) : undefined;
+
   const minimized = Helpers.filterDefaultValues(
     draft,
     Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
@@ -695,7 +702,9 @@ export function toStoredConfig(
   // Rebuilt in the draft's order, so a kept line lands where it always would have.
   const stored: Record<string, unknown> = {};
   for (const key of Object.keys(draft)) {
-    if (Helpers.hasOwn(minimized, key)) stored[key] = minimized[key];
+    if (lists && key === 'todos') {
+      if (todos !== undefined) stored.todos = todos;
+    } else if (Helpers.hasOwn(minimized, key)) stored[key] = minimized[key];
     else if (unchangedFromAuthored(authored, key, draft[key])) stored[key] = draft[key];
   }
   retainAuthoredSharedValues(stored, draft, authoredRootKeys);
@@ -1035,8 +1044,8 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
   const resolvedName = (key: string): string =>
     key.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
 
-  return Object.fromEntries(
-    Object.keys(Config.DEFAULT_CONFIG.toolbar ?? {}).map((key) => {
+  return Object.fromEntries([
+    ...Object.keys(Config.DEFAULT_CONFIG.toolbar ?? {}).map((key) => {
       // The list as written, not as resolved: an entry the card cannot draw yet, such as one
       // with no icon, must survive the next edit rather than vanish from the form.
       if (key === 'buttons') {
@@ -1054,7 +1063,10 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
       const value = toolbar[resolvedName(key)];
       return [key, key === 'legend' && value === false ? LEGEND_OFF : value];
     }),
-  );
+    // The sidebar button, on a card with lists alone: its default lives outside
+    // `DEFAULT_CONFIG` (`todos/config.ts` › `TODO_DEFAULTS`), so the walk above never meets it.
+    ...(todosApply(config) ? [['todos', toolbar.todos] as const] : []),
+  ]);
 }
 
 /**
@@ -1062,6 +1074,11 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
  *
  * The counterpart to {@link toolbarFormBlock}. A control switched off is kept while the
  * toolbar itself is off: `show: false` hides the bar and keeps the choices made for it.
+ *
+ * On a card with lists the sidebar button's `todos` is minimized against its default in
+ * `TODO_DEFAULTS`, and a written `view_switcher_layouts` without `todos` is never minimized away,
+ * even where it equals the four layouts or is empty: there it says the switcher offers no To-dos,
+ * where leaving it out would offer it (spec §8.1, §18.5).
  *
  * @param config - Merged configuration, defaults already applied
  * @param authored - The `toolbar:` block as the YAML holds it; an entry it holds unchanged
@@ -1078,15 +1095,73 @@ export function stripToolbarDefaults(
     return undefined;
   }
 
-  const defaults = (Config.DEFAULT_CONFIG.toolbar ?? {}) as Record<string, unknown>;
+  const lists = todosApply(config);
+  const defaults: Record<string, unknown> = {
+    ...(Config.DEFAULT_CONFIG.toolbar as Record<string, unknown>),
+    ...(lists ? TODO_DEFAULTS.toolbar : {}),
+  };
+  const written =
+    lists && Helpers.isConfigBlock(authored) && Array.isArray(authored.view_switcher_layouts);
   const result: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
     if (value === undefined) continue;
-    if (deepEqual(defaults[key], value) && !unchangedFromAuthored(authored, key, value)) continue;
+    const saysNoTodos =
+      written &&
+      key === 'view_switcher_layouts' &&
+      Array.isArray(value) &&
+      !value.includes('todos');
+    if (
+      !saysNoTodos &&
+      deepEqual(defaults[key], value) &&
+      !unchangedFromAuthored(authored, key, value)
+    ) {
+      continue;
+    }
     result[key] = value;
   }
 
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
+ * The `todos:` block as the To-dos page's form shows it, on a card with lists: every member at the
+ * value the card reads (`todos/config.ts` › `resolveTodos`), so a member the YAML leaves out shows
+ * its default, and one of the wrong kind the default the card reads it as.
+ *
+ * @param config - Merged configuration
+ * @returns The block, every member filled in
+ */
+export function todosFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
+  return { ...resolveTodos(config.todos) };
+}
+
+/**
+ * Strips the `todos:` block of a card with lists member by member, against `TODO_DEFAULTS.todos`
+ * and the block as the YAML holds it, as {@link stripToolbarDefaults} strips `toolbar:`: a member
+ * the YAML holds unchanged is kept even where it equals its default, so `todos: { allow_edit:
+ * true }` survives a change of the sidebar. A member the card does not know, and a value that is
+ * no block, stay as written.
+ *
+ * @param block - `todos` as it is about to be stored
+ * @param authored - `todos` as the YAML holds it
+ * @returns The minimal block, or `undefined` when nothing in it is doing anything
+ */
+export function stripTodosDefaults(block: unknown, authored?: unknown): unknown {
+  if (!Helpers.isConfigBlock(block)) return block;
+  const defaults: Readonly<Record<string, unknown>> = TODO_DEFAULTS.todos;
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(block)) {
+    if (value === undefined) continue;
+    if (
+      Helpers.hasOwn(defaults, key) &&
+      deepEqual(defaults[key], value) &&
+      !unchangedFromAuthored(authored, key, value)
+    ) {
+      continue;
+    }
+    result[key] = value;
+  }
   return Object.keys(result).length > 0 ? result : undefined;
 }
 

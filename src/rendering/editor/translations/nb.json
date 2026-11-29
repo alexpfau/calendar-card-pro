@@ -1242,5 +1242,17 @@
   "overlay.days_to_show": "Dager å vise",
   "overlay.days_to_show.helper": "I Liste, Kolonner og Tidsrutenett. Der færre får plass, viser Kolonner og Tidsrutenett så mange som får plass.",
   "overlay.toolbar.show": "Vis verktøylinje",
-  "overlay.toolbar.show.helper": "Av lar bare Lukk stå igjen: ingen piler og ingen andre layouter."
+  "overlay.toolbar.show.helper": "Av lar bare Lukk stå igjen: ingen piler og ingen andre layouter.",
+  "todo_lists.chose": "Valgte {name}. «Legg til» setter den på kortet og åpner siden dens.",
+  "todo_lists.already": "{name} er allerede på kortet.",
+  "todo_lists.open": "Åpne {name}",
+  "todo_list.name": "Navn",
+  "todo_list.fact.add": "Legg til",
+  "todo_list.color": "Farge",
+  "heading.name_and_color": "Navn og farge",
+  "todo_list.fact.delete": "Slett",
+  "todo_list.fact.move": "Flytt",
+  "todo_list.fact.rename": "Gi nytt navn",
+  "todo_list.fact.notes": "Notater",
+  "todo_list.fact.read_only": "Skrivebeskyttet"
 }

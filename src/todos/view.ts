@@ -41,6 +41,7 @@ import {
 } from './model';
 import type { AddOperation } from './ops';
 import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
+import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import {
   countText,
@@ -94,6 +95,11 @@ export interface ViewSurface extends TodoSurfaceHandle {
   toggleRail(): void;
   /** The toolbar's + while the view shows: the add form seeded by the destination. */
   add(anchor?: Element): void;
+  /**
+   * A handoff from the sidebar (spec §8.7): this destination, focus to the pane's title; the card
+   * remembers it with the body, in one write.
+   */
+  handoff(destination: string): void;
   /** Whether a list can take a new to-do. */
   canAdd(): boolean;
 }
@@ -104,7 +110,7 @@ export interface ViewSurface extends TodoSurfaceHandle {
  * @param session - The host's session
  * @returns The view
  */
-export function createView(session: Session): ViewSurface {
+export function createView(session: Session, handedTo?: string): ViewSurface {
   const { host, kit } = session;
   const { html, nothing, repeat } = kit.lit;
   const stored = session.stored();
@@ -174,8 +180,9 @@ export function createView(session: Session): ViewSurface {
    *
    * @param next - The destination
    * @param announce - Whether to say it in the status region
+   * @param remember - Whether to remember it here; a handoff's is remembered with the body
    */
-  const choose = (next: Destination, announce = true) => {
+  const choose = (next: Destination, announce = true, remember = true) => {
     if (host.inert()) return;
     const model = session.model();
     railStop = undefined;
@@ -187,7 +194,7 @@ export function createView(session: Session): ViewSurface {
       positions.clear();
       movedAt.clear();
     }
-    host.store({ destination: next });
+    if (remember) host.store({ destination: next });
     if (announce) {
       const count = paneCount(model, next);
       host.announce(
@@ -204,11 +211,17 @@ export function createView(session: Session): ViewSurface {
    * One naming a Today or Scheduled the card does not offer draws All (`render`).
    *
    * @param next - The destination
+   * @param remember - Whether to remember it here
    */
-  const handoff = (next: Destination) => {
+  const handoff = (next: Destination, remember = true) => {
     focusTitle = true;
-    choose(next, false);
+    choose(next, false, remember);
   };
+  // Made by a handoff from the sidebar: its destination, focus to the pane's title.
+  if (handedTo !== undefined && known(handedTo) && !host.inert()) {
+    destination = handedTo;
+    focusTitle = true;
+  }
 
   const toggleRail = () => {
     if (host.inert()) return;
@@ -305,24 +318,11 @@ export function createView(session: Session): ViewSurface {
    * @param inner - The session
    * @returns The same session
    */
-  const ended = (inner: TodoPopoverSession): TodoPopoverSession => ({
-    attach: inner.attach,
-    render: inner.render,
-    get label() {
-      return inner.label;
-    },
-    get color() {
-      return inner.color;
-    },
-    get busy() {
-      return inner.busy;
-    },
-    dispose: () => {
-      inner.dispose();
+  const ended = (inner: TodoPopoverSession): TodoPopoverSession =>
+    whenEnded(inner, () => {
       popoverOpen = false;
       touch();
-    },
-  });
+    });
 
   /**
    * Opens the add form, seeded.
@@ -507,8 +507,8 @@ export function createView(session: Session): ViewSurface {
     </div>`;
 
   /**
-   * One row (spec §6.7, §16): a checkbox drawn as the ring in a 44 px cell, then the details button
-   * over the rest; a read-only item is one button over the row, its ring thin.
+   * One row (`row.ts`), pressed here: a check-off keeps it in its place, and its details open
+   * beside it.
    *
    * @param model - The model
    * @param row - The row
@@ -521,80 +521,18 @@ export function createView(session: Session): ViewSurface {
     row: RowModel,
     meta: TemplateResult | string,
     side: 'open' | 'done',
-  ): TemplateResult => {
-    const s = strings();
-    const list = model.lists.find((each) => each.id === row.listId)!;
-    const item = row.item;
-    const overdue = row.due.overdue && !row.done;
-    const intent = row.intent;
-    const busy = !!item.uid && !intent && !!session.consumer.ops?.busy(row.listId, item.uid);
-    const status = checkoffText(intent, s);
-    const id = encodeId(row.key);
-    const statusId = status ? `todo-status-${id}` : undefined;
-    // Its due and list (spec §16), so two of one title from two lists are told apart; hidden, as
-    // the row shows them, and read only as the description the controls point at.
-    const due =
-      item.due.kind === 'none' ? '' : dueText(item.due, row.due, session.clock(), s.overdue);
-    const about = html`<span hidden id=${`todo-about-${id}`}
-      >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
-    >`;
-    const described = statusId ? `todo-about-${id} ${statusId}` : `todo-about-${id}`;
-    const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;
-    const classes = [
-      'todo-row',
-      row.done ? 'todo-completed' : '',
-      overdue ? 'todo-overdue' : '',
-      busy ? 'todo-busy' : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
-    const body = html`<span class="todo-title" dir="auto">${item.summary}</span>
-      ${meta ? html`<span class="todo-meta">${meta}</span>` : nothing}
-      ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
-    if (!row.checkable) {
-      const state = item.noStatus ? s.noStatus : row.done ? s.completed : s.open;
-      return html`<div class=${`${classes} todo-read-only`} data-key=${row.key}>
-        <button
-          type="button"
-          class="todo-body todo-body-whole"
-          aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
-          aria-describedby=${described}
-          @click=${(ev: Event) => openItem(row, ev.currentTarget as Element)}
-        >
-          <span class="todo-check"
-            ><span
-              class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}
-              style="--calendar-card-todo-ring:${list.color}"
-            ></span></span
-          ><span class="todo-text">${body}</span>
-        </button>
-        ${about}
-      </div>`;
-    }
-    return html`<div class=${classes} data-key=${row.key} aria-busy=${busy ? 'true' : nothing}>
-      <span class="todo-check"
-        ><input
-          type="checkbox"
-          class="todo-ring"
-          style="--calendar-card-todo-ring:${list.color}"
-          .checked=${row.done}
-          aria-label=${name}
-          aria-describedby=${described}
-          aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
-          @click=${(ev: MouseEvent) => press(ev, row, side)}
-      /></span>
-      <button
-        type="button"
-        class="todo-body"
-        aria-label=${name}
-        aria-describedby=${`todo-edit ${described}`}
-        @click=${(ev: Event) => openItem(row, ev.currentTarget as Element)}
-      >
-        <span class="todo-text">${body}</span>
-      </button>
-      ${about}
-    </div>`;
-  };
+  ): TemplateResult =>
+    rowTemplate(
+      session,
+      model.lists.find((each) => each.id === row.listId)!,
+      row,
+      meta,
+      {
+        press: (ev) => press(ev, row, side),
+        open: (anchor) => openItem(row, anchor),
+        prefix: 'todo',
+      },
+    );
 
   /**
    * Rows of one group, paged by {@link PAGE_ROWS}, keyed by item, each remembered where it was drawn
@@ -1288,6 +1226,9 @@ export function createView(session: Session): ViewSurface {
     railOpen: () => railOpen,
     toggleRail,
     add: addHere,
+    handoff: (next) => {
+      if (known(next)) handoff(next, false);
+    },
     canAdd: () => session.model().lists.some((list) => list.can.add),
 
     render(): TemplateResult {
@@ -1527,26 +1468,4 @@ function findRow(model: Model, key: string): RowModel | undefined {
     if (row) return row;
   }
   return undefined;
-}
-
-/**
- * Whether a row's check-off is still on its way: held, sending or acknowledged.
- *
- * @param row - The row
- * @returns Whether it is
- */
-function inFlight(row: RowModel): boolean {
-  const state = row.intent?.state;
-  return state === 'held' || state === 'sending' || state === 'acknowledged';
-}
-
-/**
- * A key made safe for an id, one id per key: every character but a letter, a digit or `-` is
- * written as `_`, its code point in hex and `_`, `_` included, so no two keys share an id.
- *
- * @param key - The key
- * @returns The id's part
- */
-function encodeId(key: string): string {
-  return key.replace(/[^a-zA-Z0-9-]/gu, (ch) => `_${ch.codePointAt(0)!.toString(16)}_`);
 }

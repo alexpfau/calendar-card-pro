@@ -364,7 +364,7 @@ describe('Pick From Preview part map', () => {
 
   it('opens a page and heading the registry has, in the scope it names', () => {
     for (const [selector, target] of PICK_PARTS) {
-      if ('calendar' in target) continue;
+      if (!('page' in target)) continue;
       const page = PAGES.find((each) => each.id === target.page);
       expect(page, selector).toBeDefined();
       if (target.heading !== undefined) {

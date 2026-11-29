@@ -15,6 +15,7 @@ import {
 } from './kit';
 import { railCounts } from './model';
 import { Session } from './session';
+import { type SidebarSurface, createSidebar } from './sidebar';
 import { createTodoStore } from './store';
 import { todoStrings } from './strings';
 import { todoStyles } from './styles';
@@ -49,6 +50,23 @@ export function install(kit: TodoKit): TodoRuntime {
   /** The dashboard cards on the page that own their check-offs, by card id: each overlay's opener. */
   const owners = new Map<string, TodoHost>();
   const views = new WeakMap<TodoHost, ViewSurface>();
+  const sidebars = new WeakMap<TodoHost, SidebarSurface>();
+  /** A handoff made before the host's To-dos view exists: its destination, for when it is made. */
+  const handedTo = new WeakMap<TodoHost, string>();
+
+  /**
+   * A handoff from the sidebar into the To-dos view (spec §8.7): the view is told the destination,
+   * now or once it is made, and the card shows it and remembers both in one write.
+   *
+   * @param host - The host
+   * @param destination - Where the view opens
+   */
+  const handoff = (host: TodoHost, destination: string) => {
+    const view = views.get(host);
+    if (view) view.handoff(destination);
+    else handedTo.set(host, destination);
+    host.openTodos(destination);
+  };
 
   const attachStyles = (root: ShadowRoot | Document) => {
     if (attached.has(root)) return;
@@ -95,9 +113,20 @@ export function install(kit: TodoKit): TodoRuntime {
     strings: todoStrings,
     store,
     createSurface(host, form) {
-      // The sidebar lands with its own surface; until then its region is drawn empty.
-      if (form !== 'view') return { render: () => kit.lit.html``, dispose() {} };
-      const view = createView(sessionOf(host));
+      if (form === 'sidebar') {
+        const sidebar = createSidebar(sessionOf(host), (destination) => handoff(host, destination));
+        sidebars.set(host, sidebar);
+        return {
+          render: () => sidebar.render(),
+          updated: () => sidebar.updated?.(),
+          dispose: () => {
+            sidebar.dispose();
+            if (sidebars.get(host) === sidebar) sidebars.delete(host);
+          },
+        };
+      }
+      const view = createView(sessionOf(host), handedTo.get(host));
+      handedTo.delete(host);
       views.set(host, view);
       return {
         render: () => view.render(),
@@ -109,10 +138,12 @@ export function install(kit: TodoKit): TodoRuntime {
       };
     },
     chrome(host): TodoChrome {
-      if (!onPage(host)) return { count: 0, overdue: false, capsuleName: '', canAdd: false };
+      if (!onPage(host)) {
+        return { count: 0, overdue: false, capsuleName: '', canAdd: false, overdueText: '' };
+      }
       const session = sessionOf(host);
       const model = session.model();
-      const hidden = new Set(host.frame()?.hiddenLists ?? session.stored().hiddenLists ?? []);
+      const hidden = new Set(host.hiddenLists());
       // The capsule's number belongs to the calendar view, so it follows the filter (spec §3.6).
       const counts = railCounts({
         ...model,
@@ -126,6 +157,7 @@ export function install(kit: TodoKit): TodoRuntime {
       ].filter(Boolean);
       const word = session.t().viewTodos;
       const view = views.get(host);
+      const sidebar = sidebars.get(host);
       return {
         count: counts.today,
         overdue: counts.overdue,
@@ -133,6 +165,11 @@ export function install(kit: TodoKit): TodoRuntime {
           [counts.today ? `${word} ${counts.today}` : word, ...parts].join(', '),
         ),
         canAdd: model.lists.some((list) => list.can.add),
+        overdueText: counts.overdueCount
+          ? countText(strings.overdueCount, language, counts.overdueCount)
+          : '',
+        ...(sidebar && { sidebarDiffers: sidebar.differs() }),
+        lists: model.lists.map(({ id, name, color }) => ({ id, name, color })),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
         }),
@@ -160,6 +197,7 @@ export function install(kit: TodoKit): TodoRuntime {
       const stored = session.stored();
       return {
         destination: view?.destination() ?? stored.destination,
+        sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
         railOpen: view?.railOpen() ?? stored.railOpen,
         lists: session.lists(),
         todos: session.todos(),

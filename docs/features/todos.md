@@ -22,6 +22,61 @@ todo_lists:
 - An entry that names no `todo.*` entity is left out, with a warning in the browser's console.
 - `show_in_calendar: false` keeps a list's dated to-dos off calendar days, for a list such as
   groceries that has no dates worth showing there.
+- In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
+  writes these entries, and each list's page sets its name, color and calendar days.
+
+## 🗂️ The Sidebar
+
+The sidebar sits beside the calendar and shows each list's next to-dos at a glance, so a family
+sees what needs doing without leaving the month. It docks at the start of the card wherever the
+calendar keeps its layout beside it, from 720 px wide.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+  - todo.groceries
+view: month
+todos:
+  sidebar: open
+```
+
+| Option                     | Type    | Default | Description                                                                                |
+| -------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------ |
+| `todos → sidebar`          | string  | `auto`  | How it starts where it fits: `auto`, `open` or `closed`                                    |
+| `todos → sidebar_mode`     | string  | `lists` | The mode it starts in: `lists` or `today`                                                  |
+| `todos → sidebar_min_rows` | number  | `2`     | The fewest rows each list keeps before the sidebar scrolls, from 1 to 10                   |
+| `toolbar → todos`          | boolean | `true`  | The sidebar button, first in the toolbar, which shows or hides the sidebar for each viewer |
+
+Where the sidebar fits, it starts the same way with or without a toolbar: Automatic (the default)
+opens it, except on a Month card under about 1,000 px; authors can choose Open or Closed instead. A
+toolbar adds the sidebar button, so each viewer can change it, and their device remembers.
+
+- **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
+  ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
+- **Today** shows what is **Overdue**, what is due **Today**, and what is **Coming Up** in the week
+  ahead, or **Tomorrow** when that is all it holds. It is offered once a list keeps due dates or
+  holds a dated to-do.
+- Rows fill the room the sidebar has, with no fixed number: each list keeps at least
+  `sidebar_min_rows` of them, a short list takes only what it holds, and the longer lists share the
+  rest. A list's header says how many to-dos it holds, so nothing is lost when it shows fewer.
+- A list's header, a Today heading and **Open To-dos** open the [To-dos view](#the-to-dos-view) on
+  that list, on Today or on Scheduled; the **+** beside a list's header adds to it.
+- While you check something off, keep a finger on the sidebar, use the keyboard in it or have a
+  to-do's details open, nothing in it moves. Once it has been left alone for 5 seconds, it fills
+  its room again.
+- The viewer's mode is remembered on their device, as the sidebar's open or closed state is when
+  the toolbar draws its button.
+
+::: details Where the Sidebar Does Not Show
+It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too
+narrow for its wide form, or Columns that would lose a day, leaves it out, and its button with it.
+A card whose `view_switcher_layouts` leaves out `todos` has no To-dos view, so the sidebar's headers
+open nothing and it has no **Open To-dos**. In the editor's preview it starts as configured and does
+nothing when pressed.
+:::
 
 ## 📋 The To-dos View
 
@@ -75,6 +130,26 @@ change but the list has not shown it since. Neither is retried. While the keyboa
 checked circle, it can be taken back for up to 30 seconds. Writing to a list needs Home Assistant
 2024.1 or later; before that, every list is read only.
 :::
+
+## 🙈 Hiding Lists With the Filter
+
+The toolbar's [calendar filter](/features/header-toolbar#showing-hiding-calendars) lists the to-do
+lists after the calendars, so each viewer can hide a list from the calendar view on their device,
+such as groceries on a wall tablet.
+
+```yaml
+toolbar:
+  show: true
+  legend: chips
+```
+
+- In the menu the lists have a heading of their own, **To-do lists**; as chips, a list's chip
+  carries a small ring that tells it from a calendar of the same name.
+- Hiding a list takes it out of the sidebar and its counts, the sidebar button's overdue dot among
+  them. The To-dos view always shows every list.
+- With every list hidden, the sidebar says so, and **Show Lists** brings them all back while hidden
+  calendars stay hidden.
+- **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
 
 ## 🛒 A Card of To-do Lists Alone
 

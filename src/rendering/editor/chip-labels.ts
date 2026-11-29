@@ -19,6 +19,8 @@ export const CHIP_LABELS: Readonly<Record<string, string>> = {
   'events:show_progress_bar': 'chip.progress_bar',
   'events:show_duration': 'chip.duration',
   'events:show_now_indicator': 'chip.now',
+  // The sidebar button, on a card with to-do lists: its field's own label, a name already.
+  'card:toolbar.todos': 'toolbar.todos',
   'card:toolbar.add_event': 'toolbar.controls.add_event',
   'card:toolbar.view_switcher': 'toolbar.view_switcher',
   'card:toolbar.legend': 'toolbar.legend',

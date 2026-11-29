@@ -26,10 +26,17 @@
 import * as Buttons from './buttons';
 import * as Colors from './colors';
 import * as Entities from './entities';
-import { type FieldId, type IndexedField, buttonFieldIndex, entityFieldIndex } from './field-index';
+import {
+  type FieldId,
+  type IndexedField,
+  buildFieldIndex,
+  buttonFieldIndex,
+  entityFieldIndex,
+  schemaCtx,
+} from './field-index';
 import { type GateData, needsText } from './gates';
 import * as EditorLocalize from './localize';
-import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK } from './pages';
+import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
   ENTRY_GROUPS,
@@ -37,6 +44,7 @@ import {
   PAGES,
   type PageDef,
   type PageId,
+  TODO_PAGES,
   isBorrowed,
   keepsNoLayoutCopy,
 } from './pages';
@@ -46,6 +54,8 @@ import * as Routing from './routing';
 import * as Shown from './shown';
 import { interpolate } from './strings';
 import { type Describe, wordValue } from './summary';
+import * as TodoList from './todo-list';
+import { todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, storedPath } from './workspace';
@@ -74,7 +84,9 @@ export type SearchTarget =
   /** Split This Calendar, at the top of an entry's Which Events. */
   | { readonly kind: 'split'; readonly key: number }
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
-  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' };
+  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
+  /** A to-do list's page, by its key (spec §18.8). */
+  | { readonly kind: 'todo-list'; readonly key: number };
 
 /** A result that opens a field. */
 export type FieldTarget = Extract<
@@ -170,6 +182,8 @@ export interface SearchCtx extends SchemaCtx {
    */
   readonly entryWorkspace?: EditorWorkspace;
   readonly buttons: ReadonlyArray<SearchOwner>;
+  /** Each to-do list the card draws, with its key: on a card with lists alone. */
+  readonly lists?: ReadonlyArray<{ readonly entry: unknown; readonly key: number }>;
   /** The editor's strings, by literal key. */
   readonly t: (key: string) => string;
   readonly describe?: Describe;
@@ -543,6 +557,33 @@ function sharedData(ctx: SearchCtx): Readonly<Record<string, unknown>> {
     sharedForms.set(ctx, data);
   }
   return data;
+}
+
+/**
+ * A search context in Layout Defaults' scope, for the settings a page no layout owns draws from
+ * there: Card Height on Card & Header, on a card of lists alone.
+ *
+ * @param ctx - The search's own context
+ * @param page - The page the settings are drawn on
+ * @returns The context, its fields, form data and plan Layout Defaults'
+ */
+function sharedScope(ctx: SearchCtx, page: PageId): SearchCtx {
+  const scope = schemaCtx(ctx.plan.config as Types.Config, 'shared', ctx.language);
+  const present = buildFieldIndex(scope);
+  return {
+    ...ctx,
+    ...scope,
+    present: present.fields,
+    // Read off the card's own configuration, not the one projected for the search's layout.
+    data: Routing.workspaceFormData(ctx.plan.config as Types.Config, 'shared', ctx.plan.pending),
+    plan: {
+      ...ctx.plan,
+      workspace: 'shared',
+      present,
+      universe: universeIndex('en', 'shared'),
+      page,
+    },
+  };
 }
 
 /** A card field placed by the registry, where it is placed. */
@@ -996,8 +1037,16 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
 function startingLayoutRow(ctx: SearchCtx): SearchEntry {
   const key = STARTING_LAYOUT_BLOCK.titleKey;
   const label = ctx.t(key);
-  const views = ViewConfig.VIEWS;
-  const shown = views.find((view) => view === ctx.config.view) ?? 'list';
+  // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
+  // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
+  const todos = todosMixed(ctx.config);
+  const views: ReadonlyArray<Types.SwitcherEntry> = todos
+    ? [...ViewConfig.VIEWS, 'todos']
+    : ViewConfig.VIEWS;
+  const shown =
+    todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
+      ? 'todos'
+      : (ViewConfig.VIEWS.find((view) => view === ctx.config.view) ?? 'list');
   return {
     target: { kind: 'overview', block: 'starting_layout' },
     label,
@@ -1057,20 +1106,31 @@ function buttonRows(
 export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
   const rows: SearchEntry[] = [];
   const seen = new Set<FieldId>();
-  const take = (place: Placed): void => {
+  const take = (place: Placed, within: SearchCtx = ctx): void => {
     if (seen.has(place.id)) return;
     seen.add(place.id);
-    if (absorbingSpec(place.id, ctx)?.value === place.id) return;
-    const row = cardRow(place, ctx);
+    if (absorbingSpec(place.id, within)?.value === place.id) return;
+    const row = cardRow(place, within);
     if (row) rows.push(row);
   };
+  let shared: SearchCtx | undefined;
   rows.push(calendarsRow(ctx), startingLayoutRow(ctx));
+  const lists = todosApply(ctx.config);
   for (const page of PAGES) {
+    // The To-dos page and its settings are a card with lists' alone (spec §21).
+    if (TODO_PAGES.has(page.id) && !lists) continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
-      // A copy or a reference is found once, where its home is.
+      // A copy or a reference is found once, where its home is. But on a card of lists alone,
+      // Card Height is found where that card draws it, on Card & Header in Layout Defaults'
+      // scope, which comes before its home on Size & Spacing: a layout's page, which that card
+      // does not reach and whose value it does not read.
       for (const [id, appearance] of heading.fields) {
         if (!isBorrowed(appearance)) take({ id, appearance, page, heading });
+        else if (appearance === 'copy' && Plan.atTodoOnlyCopy(id, ctx.plan.config)) {
+          const home = Plan.appearanceOf(id) ?? 'add';
+          take({ id, appearance: home, page, heading }, (shared ??= sharedScope(ctx, page.id)));
+        }
       }
       if (!heading.extras?.includes('own-buttons')) continue;
       for (const button of ctx.buttons) {
@@ -1085,8 +1145,46 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     }
   }
   for (const owner of ctx.entries) rows.push(...entryRows(owner, ctx), splitRow(owner, ctx));
+  // A list's page, found by its name, on a card with lists alone (spec §18.8, §21).
+  if (lists) for (const owner of ctx.lists ?? []) rows.push(listPageRow(owner, ctx));
   rows.push(...haTabRows(ctx));
   return rows;
+}
+
+/**
+ * A to-do list's page: found by the list's name and id, and by the words a list's page is called
+ * by ("shopping list, groceries"), under To-do Lists.
+ *
+ * @param owner - The list's entry and its key
+ * @param owner.entry - The entry as written
+ * @param owner.key - Its key
+ * @param ctx - The index's context
+ * @returns Its row
+ */
+function listPageRow(
+  owner: { readonly entry: unknown; readonly key: number },
+  ctx: SearchCtx,
+): SearchEntry {
+  const name = TodoList.listName(owner.entry, ctx.hass);
+  const { lookup } = EditorLocalize;
+  const key = TODO_LIST_PAGE.titleKey;
+  return {
+    target: { kind: 'todo-list', key: owner.key },
+    label: name,
+    yamlPath: 'todo_lists',
+    crumbs: [ctx.t('todo_lists.title')],
+    status: { kind: 'info' },
+    tier: 1,
+    essential: true,
+    text: folded([
+      [name, 'label'],
+      [String(TodoList.entityOf(owner.entry) ?? ''), 'key'],
+      [ctx.t(key), 'heading'],
+      [lookup('en', key), 'heading'],
+      [lookup(ctx.language, `${key}.aliases`), 'alias'],
+      [lookup('en', `${key}.aliases`), 'alias'],
+    ]),
+  };
 }
 
 /**

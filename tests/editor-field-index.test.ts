@@ -243,8 +243,9 @@ describe('field ids', () => {
     // Then the full-size card's toolbar: its seven controls, its Layouts in Switcher and its Arrow &
     // Chip Size. Then Grid's Calendar Lanes and Minimum Lane Width, and a calendar's Lane. Then
     // List's When Lanes Don't Fit. Then a calendar's Hidden by Default. Then Show Time Left, and a
-    // calendar's five countdown settings: Countdowns, what they do, and Time Left.
-    expect(EVERY_FIELD.size).toBe(269);
+    // calendar's five countdown settings: Countdowns, what they do, and Time Left. Then the seven
+    // only a card with to-do lists builds: the Sidebar Button and the To-dos page's six.
+    expect(EVERY_FIELD.size).toBe(276);
   });
 
   it('do not depend on the editor language', () => {

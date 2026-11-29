@@ -1239,5 +1239,17 @@
   "overlay.days_to_show": "Giorni da mostrare",
   "overlay.days_to_show.helper": "In Lista, Colonne e Griglia oraria. Dove ne entrano meno, Colonne e Griglia oraria ne mostrano quanti ne entrano.",
   "overlay.toolbar.show": "Mostra barra strumenti",
-  "overlay.toolbar.show.helper": "Disattivata lascia solo Chiudi: niente frecce né altri layout."
+  "overlay.toolbar.show.helper": "Disattivata lascia solo Chiudi: niente frecce né altri layout.",
+  "todo_lists.chose": "Hai scelto {name}. «Aggiungi» lo inserisce nella scheda e ne apre la pagina.",
+  "todo_lists.already": "{name} è già nella scheda.",
+  "todo_lists.open": "Apri {name}",
+  "todo_list.name": "Nome",
+  "todo_list.fact.add": "Aggiungi",
+  "todo_list.color": "Colore",
+  "heading.name_and_color": "Nome e colore",
+  "todo_list.fact.delete": "Elimina",
+  "todo_list.fact.move": "Sposta",
+  "todo_list.fact.rename": "Rinomina",
+  "todo_list.fact.notes": "Note",
+  "todo_list.fact.read_only": "Sola lettura"
 }

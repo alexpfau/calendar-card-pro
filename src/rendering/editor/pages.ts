@@ -13,6 +13,7 @@ import {
   mdiCalendarToday,
   mdiCalendarWeekBegin,
   mdiCardTextOutline,
+  mdiCheckboxMultipleMarkedOutline,
   mdiFullscreen,
   mdiGestureTapButton,
   mdiResize,
@@ -37,7 +38,8 @@ export type PageId =
   | 'size_spacing'
   | 'weather'
   | 'taps_refresh'
-  | 'full_size';
+  | 'full_size'
+  | 'todos';
 
 export type FamilyId = 'compact_mode' | 'past_days' | 'weekend_colors' | 'replace';
 
@@ -59,7 +61,8 @@ export type FamilyId = 'compact_mode' | 'past_days' | 'weekend_colors' | 'replac
  * - `button-rows`: one of the toolbar's own buttons' fields, drawn in each button's row.
  * - `copy`: a whole-card setting drawn here, editable, though its home is a Whole Card page, where
  *   it is placed with its own appearance: Start Date beside Days To Show. It writes what its home
- *   writes and says Whole Card.
+ *   writes and says Whole Card. Card Height's copies on Card & Header go the other way, a layout's
+ *   setting on a Whole Card page, drawn only on a card of lists alone (`TODO_ONLY_COPIES`).
  * - `reference`: a whole-card setting named here by a row that opens it on its Whole Card page,
  *   with its value: First Day Of Week under Weeks.
  *
@@ -80,6 +83,20 @@ export type Appearance =
   | 'reference';
 
 /**
+ * The copies drawn only on a card with to-do lists and no calendar: Card Height under Card &
+ * Header's General, whose home is Size & Spacing. Such a card draws no layout, so its overview
+ * withholds the Layouts block and every layout's page with it (spec §18.1), while the card still
+ * takes its height and its cap from `card_height` and `card_max_height` as the YAML writes them at
+ * the root, which is what Card & Header, a page no layout owns, edits. Any other card reaches Card
+ * Height on its layouts' pages, where a copy would only repeat it.
+ */
+export const TODO_ONLY_COPIES: ReadonlySet<FieldId> = new Set([
+  'layout:height_mode',
+  'layout:fixed_height',
+  'layout:maximum_height',
+]);
+
+/**
  * Whether a registry entry draws a setting whose home is elsewhere.
  *
  * @param appearance - The entry's appearance
@@ -92,10 +109,16 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
 /**
  * What a page draws besides its fields, at one heading. `full-size-lines` lists what `overlay:`
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
- * page, drawn while a tap or a hold opens it.
+ * page, drawn while a tap or a hold opens it; `todo-facts` is what a to-do list can do, read from
+ * Home Assistant.
  */
 export type HeadingExtra =
-  'own-buttons' | 'weather-calendar-links' | 'split' | 'full-size-lines' | 'full-size-link';
+  | 'own-buttons'
+  | 'weather-calendar-links'
+  | 'split'
+  | 'full-size-lines'
+  | 'full-size-link'
+  | 'todo-facts';
 
 /** One heading of a page, and the fields under it in order. */
 export interface HeadingDef {
@@ -283,12 +306,21 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:title_font_size', A],
           ['card:title_color', A],
           ['card:background_color', A],
+          // A card of lists alone keeps its size here, beside its background, since it draws no
+          // layout and its overview no Layouts block to reach Size & Spacing through: Card Height
+          // as Layout Defaults sets it, which is the size such a card reads (`TODO_ONLY_COPIES`).
+          ['layout:height_mode', 'copy'],
+          ['layout:fixed_height', 'copy'],
+          ['layout:maximum_height', 'copy'],
         ],
       },
       {
         key: 'heading_toolbar',
         fields: [
           ['card:toolbar.show', E],
+          // The sidebar button, on a card with to-do lists: it leads the toolbar, so its chip leads
+          // the chips (spec §18.4).
+          ['card:toolbar.todos', CONTROL],
           ['card:toolbar.add_event', CONTROL],
           ['card:toolbar.view_switcher', CONTROL],
           // A chip like the others; which form it takes is its qualifier line under the chips.
@@ -772,6 +804,10 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['actions:open_links', A],
           ['actions:allow_event_edit', E],
           ['actions:allow_event_delete', E],
+          // On a card with to-do lists, their counterparts for to-dos, at home on the To-dos page:
+          // they mirror the two above (spec §18.4).
+          ['card:todos.allow_edit', 'reference'],
+          ['card:todos.allow_delete', 'reference'],
         ],
       },
       {
@@ -825,6 +861,42 @@ export const PAGES: ReadonlyArray<PageDef> = [
         helperKey: 'heading.full_size_more.helper',
         extras: ['full-size-lines'],
         fields: [],
+      },
+    ],
+  },
+  {
+    // The card's to-do settings, on a card with lists alone (spec §18.3): how the sidebar starts
+    // beside the calendar, how to-dos show on its days, then who may change them. The first two
+    // wait on a calendar; changing to-dos is every list card's.
+    id: 'todos',
+    titleKey: 'page.todos',
+    iconPath: mdiCheckboxMultipleMarkedOutline,
+    descriptionKey: 'page.todos.description',
+    headings: [
+      {
+        // How the sidebar starts, the one decision every wide card with a calendar needs, then two
+        // refinements most cards leave, then the toolbar's button that lets each viewer change it,
+        // which is the toolbar's.
+        key: 'heading.todos_sidebar',
+        fields: [
+          ['card:todos.sidebar', E],
+          ['card:todos.sidebar_mode', A],
+          ['card:todos.sidebar_min_rows', A],
+          ['card:toolbar.todos', 'reference'],
+        ],
+      },
+      {
+        // It acts on the calendar's days alone.
+        key: 'heading.todos_in_calendar',
+        fields: [['card:todos.show_completed', E]],
+      },
+      {
+        // The wall tablet's lock, where people setting up to-dos look for it.
+        key: 'heading.todos_changing',
+        fields: [
+          ['card:todos.allow_edit', E],
+          ['card:todos.allow_delete', E],
+        ],
       },
     ],
   },
@@ -926,6 +998,31 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
 ];
 
 /**
+ * A to-do list's page (spec §18.2), on a card with lists alone. Who the list is comes first, its
+ * name and then its color as the heading names them, both drawn on every list's page since every
+ * list has both; then the one decision a dated list needs, whether its to-dos appear on calendar
+ * days, which a card with lists alone withholds; then what the list can do, which no setting here
+ * changes, so it holds facts rather than fields.
+ */
+export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
+  {
+    key: 'heading.name_and_color',
+    fields: [
+      ['todo_list:name', E],
+      ['todo_list:color', E],
+    ],
+  },
+  { key: 'heading.where_it_appears', fields: [['todo_list:show_in_calendar', E]] },
+  { key: 'heading.what_list_can_do', fields: [], extras: ['todo-facts'] },
+];
+
+/**
+ * A to-do list's page as search finds it: by the list's name, and by the words on this key, which
+ * names the page in the result's trail.
+ */
+export const TODO_LIST_PAGE = { titleKey: 'todo_list.page' } as const;
+
+/**
  * Families: fields that mean little alone, offered, added and removed as one. A family's
  * heading is the heading keyed by its title.
  */
@@ -936,13 +1033,16 @@ export const FAMILIES: Readonly<Record<FamilyId, { titleKey: string; helperKey?:
   replace: { titleKey: 'heading_replace' },
 };
 
-type Placement = { readonly page: PageId | 'overview' | 'entry'; readonly heading: number };
+type Placement = {
+  readonly page: PageId | 'overview' | 'entry' | 'todo_list';
+  readonly heading: number;
+};
 
 let placements: ReadonlyMap<FieldId, Placement> | undefined;
 
 /**
- * Where a field is drawn: its page, or the overview, or a calendar entry's page, and the index
- * of its heading there. The overview has one run, heading 0.
+ * Where a field is drawn: its page, or the overview, a calendar entry's page or a to-do list's,
+ * and the index of its heading there. The overview has one run, heading 0.
  *
  * @param id - Field id
  * @returns The placement, or `undefined` for an id the registry does not place
@@ -963,6 +1063,9 @@ export function placementOf(id: FieldId): Placement | undefined {
     }
     ENTRY_GROUPS.forEach((heading, index) =>
       place(heading.fields, { page: 'entry', heading: index }),
+    );
+    TODO_LIST_GROUPS.forEach((heading, index) =>
+      place(heading.fields, { page: 'todo_list', heading: index }),
     );
     placements = map;
   }
@@ -1024,14 +1127,35 @@ export const WHOLE_CARD_PAGES: ReadonlySet<PageId> = new Set([
 export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
 
 /**
- * Whether a page edits outside any layout: a Whole Card page, or Full Size. Such a page edits in
- * the shared scope, and Back takes it to the overview.
+ * The To-dos page: the card's to-do settings, one value for the whole card, on a card with lists
+ * alone (`todos.ts` › `todosApply`). The Layouts block's To-dos row opens it on a card with a
+ * calendar; on one with lists alone it is a row under Whole Card (`wholeCardPages`).
+ */
+export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
+
+/**
+ * Whether a page edits outside any layout: a Whole Card page, Full Size or To-dos. Such a page
+ * edits in the shared scope, and Back takes it to the overview.
  *
  * @param page - A page
  * @returns `true` for a page no layout owns
  */
 export function isUnscopedPage(page: PageId): boolean {
-  return WHOLE_CARD_PAGES.has(page) || FULL_SIZE_PAGES.has(page);
+  return WHOLE_CARD_PAGES.has(page) || FULL_SIZE_PAGES.has(page) || TODO_PAGES.has(page);
+}
+
+/**
+ * The pages the overview lists under Whole Card: Card & Header, Events, Weather & Language and
+ * Taps & Refresh, and To-dos on a card with lists and no calendar, whose Layouts block offers
+ * no row for it (spec §18.1).
+ *
+ * @param todoOnly - Whether the card has lists and no calendar
+ * @returns The pages, in the registry's order
+ */
+export function wholeCardPages(todoOnly: boolean): ReadonlyArray<PageDef> {
+  return PAGES.filter(
+    (page) => WHOLE_CARD_PAGES.has(page.id) || (todoOnly && TODO_PAGES.has(page.id)),
+  );
 }
 
 /** The topics every layout's page lists, in order: every page no layout leaves out. */

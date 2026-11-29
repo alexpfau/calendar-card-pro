@@ -578,7 +578,8 @@ in YAML.
   button.
 - The first control in the row, the calendar filter's button wherever it is drawn, stays at any
   width, so the narrowest top row is that button and the menu button, the folded switcher, and
-  the controls at the row's end.
+  the controls at the row's end. Where the [to-do sidebar's](/features/todos#the-sidebar) button
+  leads the row, the first two stay.
 - Reset, refresh, search and the full-size button never move into the menu. A card too narrow
   even for the narrowest top row, under 314px with reset, refresh and search, puts them on a line
   of their own.

@@ -111,8 +111,8 @@ export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray
  * @param view - The view to draw
  * @returns `<rect/>` elements, in drawing order
  */
-export function pictogramMarkup(view: Types.EffectiveView): string {
-  return VIEW_PICTOGRAMS[view]
+export function pictogramMarkup(view: Types.EffectiveView | 'todos'): string {
+  return (view === 'todos' ? TODOS_PICTOGRAM : VIEW_PICTOGRAMS[view])
     .map(
       ([x, y, width, height, rx, opacity]) =>
         `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}"` +

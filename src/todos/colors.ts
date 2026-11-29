@@ -123,6 +123,27 @@ function paletteColor(index: number, mixes: boolean): string {
 }
 
 /**
+ * The colors the card's calendars draw in, which the lists' palette keeps clear of (spec §17.2):
+ * each calendar's accent, else its color, else the card's, else the theme's primary. The card and
+ * the editor both read it here, so the color the editor names is the one the card draws.
+ *
+ * @param config - The card's configuration
+ * @returns The colors, as written
+ */
+export function calendarColors(config: {
+  readonly accent_color?: unknown;
+  readonly entities?: ReadonlyArray<unknown>;
+}): string[] {
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+  const card = text(config.accent_color);
+  return (config.entities ?? []).map((entry) => {
+    const own: Record<string, unknown> =
+      typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {};
+    return text(own.accent_color) || text(own.color) || card || 'var(--primary-color)';
+  });
+}
+
+/**
  * Every list's color, in order: its own where written, else the next palette entry far enough
  * from every calendar color, wrapping around.
  *
@@ -136,6 +157,40 @@ export function listColors(
   calendarColors: ReadonlyArray<string>,
   mixes = true,
 ): string[] {
+  return paletteIndices(written, calendarColors).map((index, at) =>
+    index < 0 ? written[at]! : paletteColor(index, mixes),
+  );
+}
+
+/**
+ * The theme color each list without a color of its own takes, as {@link listColors} assigns it:
+ * the editor names the color a list gets ("Automatic · Purple") without computing it twice.
+ *
+ * @param written - Each list's own color, or undefined
+ * @param calendarColors - The colors the card's calendars draw in, as written
+ * @returns Each list's theme color by name, `deep-orange`; undefined for a list with its own
+ */
+export function listColorTokens(
+  written: ReadonlyArray<string | undefined>,
+  calendarColors: ReadonlyArray<string>,
+): Array<string | undefined> {
+  return paletteIndices(written, calendarColors).map((index) =>
+    index < 0 ? undefined : PALETTE[index][0],
+  );
+}
+
+/**
+ * The palette entry each list takes, in order: -1 for one with its own color, else the next entry
+ * far enough from every calendar color, wrapping around.
+ *
+ * @param written - Each list's own color, or undefined
+ * @param calendarColors - The colors the card's calendars draw in, as written
+ * @returns Each list's palette index, or -1
+ */
+function paletteIndices(
+  written: ReadonlyArray<string | undefined>,
+  calendarColors: ReadonlyArray<string>,
+): number[] {
   const taken = calendarColors
     .map(parseColor)
     .filter((rgb): rgb is readonly [number, number, number] => rgb !== null);
@@ -146,7 +201,7 @@ export function listColors(
     );
   let next = 0;
   return written.map((own) => {
-    if (own) return own;
+    if (own) return -1;
     let chosen = -1;
     let best = -1;
     for (let step = 0; step < PALETTE.length; step += 1) {
@@ -162,6 +217,6 @@ export function listColors(
       }
     }
     next = (chosen + 1) % PALETTE.length;
-    return paletteColor(chosen, mixes);
+    return chosen;
   });
 }

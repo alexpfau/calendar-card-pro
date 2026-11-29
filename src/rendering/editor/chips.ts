@@ -18,14 +18,17 @@
 
 import { CHIP_LABELS } from './chip-labels';
 import { type FieldId, parseFieldId } from './field-index';
+import { fullSizeToolbarConfig } from './full-size';
 import { GATES, type GateData, firstUnmet, needsText } from './gates';
 import { LEGEND_OFF } from './normalize';
 import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
 import { type EditorWorkspace, viewForWorkspace } from './workspace';
 import { resolveToolbar, switcherOffers } from '../../config/config';
+import { NO_TODOS, type TodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS, appliesToView } from '../../config/view';
+import { isConfigBlock } from '../../utils/helpers';
 
 export { CHIP_LABELS };
 
@@ -84,6 +87,20 @@ export function isPressed(value: unknown): boolean {
     value !== 'false' &&
     value !== LEGEND_OFF
   );
+}
+
+/**
+ * The string key a chip is labeled through: its own in `CHIP_LABELS`, but Add Event's on a card
+ * with to-do lists, where the button adds a to-do as well and is named Add Button (spec §18.4).
+ *
+ * @param id - The chip's field
+ * @param lists - Whether the card has to-do lists
+ * @returns The key
+ */
+export function chipLabelKey(id: FieldId, lists: boolean): string {
+  return lists && (id === 'card:toolbar.add_event' || id === 'actions:overlay.toolbar.add_event')
+    ? 'toolbar.add_event.todos'
+    : CHIP_LABELS[id];
 }
 
 /** The chip whose form, Menu or Chips, is its own qualifier line: Calendar Filter. */
@@ -285,4 +302,265 @@ export function layoutsKeptOnStart(
   if (switcherOffers({ ...config, view: to }).length > 0) return undefined;
   const named = resolveToolbar(config).switcherViews;
   return VIEWS.filter((view) => view === from || named.includes(view));
+}
+
+/** Every entry Layouts in Switcher offers on a card with lists: the layouts, then To-dos. */
+export const SWITCHER_ENTRIES: ReadonlyArray<Types.SwitcherEntry> = [...VIEWS, 'todos'];
+
+/**
+ * Layouts in Switcher on a card with lists (spec §18.5), as one switcher's state: the card's own,
+ * or the full-size card's. Read from the setup, so from the YAML as written.
+ */
+export interface SwitcherState {
+  /** The list as the YAML writes it: its order, members the card cannot draw and an empty one kept. */
+  readonly written?: ReadonlyArray<unknown>;
+  /** The layouts offered, in `VIEWS` order, the layout the card opens in among them. */
+  readonly layouts: ReadonlyArray<Types.EffectiveView>;
+  /** Whether To-dos is offered. */
+  readonly todos: boolean;
+  /** Whether a mixed card's switcher has a To-dos option at all; never on a to-do-only card. */
+  readonly todosOption: boolean;
+  /** The entry the card starts on: its layout, or To-dos under `view: todos`. */
+  readonly starting: Types.SwitcherEntry;
+  /**
+   * Whether the written list's first layout is the one a calendar choice returns to, as under
+   * `view: todos` (spec §2.2), so a press may not drop the line where that would change it.
+   */
+  readonly returnsToFirst: boolean;
+  /**
+   * Whether the switcher offers To-dos where its list is not written: always on the card's own
+   * (spec §8.1, rule 3); on the full-size card's, exactly where the card's does (§8.6).
+   */
+  readonly unwrittenOffersTodos: boolean;
+}
+
+/** One checkbox of Layouts in Switcher on a card with lists: a layout's, or To-dos'. */
+export interface EntryChip {
+  readonly entry: Types.SwitcherEntry;
+  readonly pressed: boolean;
+  /** Why it cannot be unchecked; absent for one that can. */
+  readonly kept?: LayoutKept;
+}
+
+/** What a press writes to a switcher's list: a list, or no line, so the switcher offers everything. */
+export type SwitcherWrite = { readonly list: ReadonlyArray<unknown> } | { readonly remove: true };
+
+/**
+ * The layouts a list names, in `VIEWS` order: every layout where none is written.
+ *
+ * @param written - The list as written
+ * @returns The layouts
+ */
+function namedLayouts(written: ReadonlyArray<unknown> | undefined): Types.EffectiveView[] {
+  return VIEWS.filter((view) => written === undefined || written.includes(view));
+}
+
+/**
+ * The card's own switcher on a card with lists: the layout it opens in, or the layout under
+ * `view: todos`, which is the first layout the list writes (`TodoSetup.returnLayout`), and To-dos
+ * while the To-dos view is reachable (spec §8.1).
+ *
+ * @param config - Merged configuration
+ * @param setup - The card's to-do setup, read with its YAML
+ * @returns The state
+ */
+export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): SwitcherState {
+  const written = setup.rawSwitcher;
+  const layout = setup.startsOnTodos
+    ? setup.returnLayout
+    : VIEWS.includes(config.view)
+      ? config.view
+      : 'list';
+  return {
+    ...(written === undefined ? {} : { written }),
+    layouts: VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
+    todos: setup.kind === 'mixed' && setup.reachable,
+    todosOption: setup.kind === 'mixed',
+    starting: setup.startsOnTodos ? 'todos' : layout,
+    returnsToFirst: setup.startsOnTodos,
+    unwrittenOffersTodos: true,
+  };
+}
+
+/**
+ * The full-size card's switcher on a card with lists: its own layout, Grid by default, and To-dos
+ * where its list names it, or where it writes none and the card offers To-dos (spec §8.6).
+ *
+ * @param config - Merged configuration
+ * @param setup - The card's to-do setup, read with its YAML
+ * @returns The state
+ */
+export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): SwitcherState {
+  const overlay: unknown = config.overlay;
+  const toolbar = isConfigBlock(overlay) ? overlay.toolbar : undefined;
+  const list = isConfigBlock(toolbar) ? toolbar.view_switcher_layouts : undefined;
+  const written = Array.isArray(list) ? (list as ReadonlyArray<unknown>) : undefined;
+  const target = fullSizeToolbarConfig(config.toolbar, config.overlay);
+  const opens = target.view as Types.EffectiveView;
+  const named = resolveToolbar(target).switcherViews;
+  const mixed = setup.kind === 'mixed';
+  return {
+    ...(written === undefined ? {} : { written }),
+    layouts: VIEWS.filter((view) => view === opens || named.includes(view)),
+    todos: mixed && (written === undefined ? setup.reachable : written.includes('todos')),
+    todosOption: mixed,
+    starting: opens,
+    returnsToFirst: false,
+    unwrittenOffersTodos: mixed && setup.reachable,
+  };
+}
+
+/**
+ * Layouts in Switcher's checkboxes on a card with lists, the layouts in `VIEWS` order and To-dos
+ * last where the card has a calendar. The starting entry is kept checked, To-dos among them
+ * under `view: todos`, and so is the one other layout beside it alone, as on a card without
+ * lists. To-dos is kept only as the starting entry: unchecking it may leave one layout and no
+ * switcher, since a card may keep its to-dos off the switcher (spec §18.4).
+ *
+ * @param state - The switcher
+ * @returns The checkboxes
+ */
+export function entryChips(state: SwitcherState): EntryChip[] {
+  const entries = state.todosOption ? SWITCHER_ENTRIES : VIEWS;
+  const on = (entry: Types.SwitcherEntry): boolean =>
+    entry === state.starting ||
+    (entry === 'todos' ? state.todos : state.layouts.includes(entry as Types.EffectiveView));
+  const others = entries.filter((entry) => entry !== state.starting && on(entry));
+  return entries.map((entry) => {
+    const kept: LayoutKept | undefined =
+      entry === state.starting
+        ? 'starting'
+        : entry !== 'todos' && others.length === 1 && others[0] === entry
+          ? 'second'
+          : undefined;
+    return kept === undefined ? { entry, pressed: on(entry) } : { entry, pressed: on(entry), kept };
+  });
+}
+
+/**
+ * Whether a list holds nothing but entries the switcher offers, so leaving it out loses nothing
+ * written: a member the card cannot draw survives every write (spec §18.5).
+ *
+ * @param list - A list as written
+ * @returns `true` for a list of layouts and To-dos alone
+ */
+function entriesOnly(list: ReadonlyArray<unknown>): boolean {
+  return list.every((member) => SWITCHER_ENTRIES.includes(member as Types.SwitcherEntry));
+}
+
+/**
+ * What a press on one of Layouts in Switcher's checkboxes writes on a card with lists (spec
+ * §18.5). A written list is edited in place: a checked entry is appended, an unchecked one removed
+ * where it stands, and nothing is sorted, so members the card cannot draw stay too. A list the
+ * editor writes where none was is the entries checked, in `VIEWS` order with To-dos last. A press
+ * that leaves every checkbox checked drops the line, the starting entry counted though the list
+ * leaves it out, where leaving the line out offers the same: a list holding nothing the card cannot
+ * draw, a switcher that offers To-dos unwritten, and no `view: todos` returning to a layout other
+ * than the one a card with no written list returns to (`NO_TODOS.returnLayout`).
+ *
+ * @param state - The switcher
+ * @param entry - The checkbox pressed
+ * @returns What to write, or `undefined` for a checkbox that is kept
+ */
+export function pressEntry(
+  state: SwitcherState,
+  entry: Types.SwitcherEntry,
+): SwitcherWrite | undefined {
+  const chips = entryChips(state);
+  const chip = chips.find((each) => each.entry === entry);
+  if (chip === undefined || chip.kept !== undefined) return undefined;
+  if (state.written === undefined) {
+    return {
+      list: chips
+        .filter((each) => (each.entry === entry ? !each.pressed : each.pressed))
+        .map((each) => each.entry),
+    };
+  }
+  const list = chip.pressed
+    ? state.written.filter((member) => member !== entry)
+    : [...state.written, entry];
+  const first = list.find((member) => VIEWS.includes(member as Types.EffectiveView));
+  // Every entry checked after the press, the starting one among them though the list leaves it
+  // out (the layout the card opens in, or To-dos under `view: todos`), so it is the checkboxes
+  // that say whether the press checked the last one, not the members written.
+  const all = chips.every((each) => each.entry === entry || each.pressed);
+  if (
+    !chip.pressed &&
+    state.todosOption &&
+    state.unwrittenOffersTodos &&
+    all &&
+    entriesOnly(list) &&
+    (!state.returnsToFirst || first === NO_TODOS.returnLayout)
+  ) {
+    return { remove: true };
+  }
+  return { list };
+}
+
+/**
+ * What the starting choice writes beside `view` on a card with lists: To-dos writes `view: todos`
+ * and nothing more, and a layout under `view: todos` writes that layout and nothing more, the
+ * switcher's list untouched (spec §18.5). Between two layouts the switcher keeps what it offered,
+ * as `layoutsKeptOnStart` keeps it on a card without lists, but in place: where the list would
+ * otherwise leave one entry, the layout left is appended to it.
+ *
+ * @param config - Merged configuration
+ * @param state - The card's own switcher
+ * @param to - The entry picked
+ * @returns The list to write beside `view`, or `undefined` where none is needed
+ */
+export function entriesKeptOnStart(
+  config: Readonly<Types.Config>,
+  state: SwitcherState,
+  to: Types.SwitcherEntry,
+): SwitcherWrite | undefined {
+  const from = state.starting;
+  if (from === 'todos' || to === 'todos' || state.todos || state.written === undefined) {
+    return undefined;
+  }
+  if (switcherOffers({ ...config, view: from }).length === 0) return undefined;
+  if (switcherOffers({ ...config, view: to }).length > 0) return undefined;
+  return { list: [...state.written, from] };
+}
+
+/**
+ * The full-size card's list beside a change of the layout it opens in, on a card with lists: what
+ * `entriesKeptOnStart` keeps for the card's own, read from the full-size card. A written list is
+ * kept in place, its order, its members the card cannot draw and To-dos among them, and the layout
+ * left is appended only where the list would otherwise leave one entry; one To-dos keeps is
+ * already two. A list `overlay:` does not write is written as `layoutsKeptOnStart` writes it on a
+ * card without lists, which is all it can hold.
+ *
+ * @param config - Merged configuration
+ * @param setup - The card's to-do setup, read with its YAML
+ * @param to - The layout full size opens in after the change
+ * @returns What to write to the full-size card's list, or `undefined` where none is needed
+ */
+export function fullSizeEntriesKept(
+  config: Readonly<Types.Config>,
+  setup: TodoSetup,
+  to: Types.EffectiveView,
+): SwitcherWrite | undefined {
+  const state = fullSizeSwitcher(config, setup);
+  if (state.todos) return undefined;
+  const target = fullSizeToolbarConfig(config.toolbar, config.overlay);
+  if (state.written !== undefined) return entriesKeptOnStart(target, state, to);
+  const layouts = layoutsKeptOnStart(target, state.starting as Types.EffectiveView, to);
+  return layouts === undefined ? undefined : { list: layouts };
+}
+
+/**
+ * Whether the switcher is on and offers fewer than two entries on a card with lists, so the card
+ * draws none (`switcherAlone`): a layout beside To-dos is two.
+ *
+ * @param state - The switcher
+ * @param toolbar - Its toolbar, read as the card reads it
+ * @returns `true` while it is on and offers one entry
+ */
+export function entriesAlone(
+  state: SwitcherState,
+  toolbar: Pick<ReturnType<typeof resolveToolbar>, 'show' | 'viewSwitcher'>,
+): boolean {
+  const offered = state.layouts.length + (state.todos ? 1 : 0);
+  return toolbar.show && toolbar.viewSwitcher && offered < 2;
 }

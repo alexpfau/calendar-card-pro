@@ -12,6 +12,9 @@ import {
   QUICK_SETUP_TAPS_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
+import { TODO_LIST_PATH, buildTodoListSchema } from './schemas/todo-list';
+import { todosApply, todosMixed } from './todos';
+import type * as Types from '../../config/types';
 
 /** The forms the chassis renders itself, above the panels and belonging to none. */
 export interface ChassisSchemas {
@@ -23,6 +26,8 @@ export interface ChassisSchemas {
   addCalendar: ReadonlyArray<HaFormSchema>;
   /** An entry page's Calendar, which points the entry at another calendar */
   entryCalendar: ReadonlyArray<HaFormSchema>;
+  /** Add To-do List's picker; what it chooses joins the card only once Add is pressed */
+  addTodoList: ReadonlyArray<HaFormSchema>;
 }
 
 /** The label path of Add Calendar's picker: `calendars.pick`. */
@@ -31,12 +36,23 @@ export const ADD_CALENDAR_PATH: ReadonlyArray<string> = ['calendars'];
 /** The label path of an entry page's Calendar: `entry.calendar`. */
 export const ENTRY_CALENDAR_PATH: ReadonlyArray<string> = ['entry'];
 
+/** The label path of Add To-do List's picker: `todo_lists.pick`. */
+export const ADD_TODO_LIST_PATH: ReadonlyArray<string> = ['todo_lists'];
+
 /**
  * Add Calendar's picker. The element adds the calendars already on the card as
  * `exclude_entities` as it draws it, so a calendar is added a second time only by Duplicate.
  */
 const ADD_CALENDAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'pick', selector: { entity: { filter: { domain: 'calendar' } } } },
+];
+
+/**
+ * Add To-do List's picker (spec §18.1). The element adds the lists already on the card as
+ * `exclude_entities` as it draws it, as Add Calendar's.
+ */
+const ADD_TODO_LIST_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'pick', selector: { entity: { filter: { domain: 'todo' } } } },
 ];
 
 /** An entry page's Calendar: required, since an entry reads some calendar. */
@@ -51,14 +67,17 @@ const ENTRY_CALENDAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
  * {@link chassisSubforms}, so a chassis form is declared to the gate by being rendered.
  *
  * @param language - Language used by the selectors' option labels
+ * @param config - The configuration they are drawn for, where it decides what they offer
  * @returns Each chassis form's schema, by the place it renders
  */
-export function chassisSchemas(language = 'en'): ChassisSchemas {
+export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>): ChassisSchemas {
   return {
-    displayView: buildDisplayViewSchema(language),
+    // To-dos among the starting choices on a card with to-do lists and a calendar (spec §18.1).
+    displayView: buildDisplayViewSchema(language, config !== undefined && todosMixed(config)),
     filter: FILTER_SCHEMA,
     addCalendar: ADD_CALENDAR_SCHEMA,
     entryCalendar: ENTRY_CALENDAR_SCHEMA,
+    addTodoList: ADD_TODO_LIST_SCHEMA,
   };
 }
 
@@ -66,14 +85,24 @@ export function chassisSchemas(language = 'en'): ChassisSchemas {
  * Schemas the chassis renders itself, as sub-forms.
  *
  * @param language - Language used by the selectors' option labels
+ * @param config - The configuration they are drawn for, where it decides what they offer
  * @returns Sub-forms the chassis renders above the panels, in render order
  */
-export function chassisSubforms(language = 'en'): SubformDef[] {
-  const { displayView, filter, addCalendar, entryCalendar } = chassisSchemas(language);
+export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>): SubformDef[] {
+  const { displayView, filter, addCalendar, entryCalendar, addTodoList } = chassisSchemas(
+    language,
+    config,
+  );
   return [
     ...[displayView, filter].map((schema) => ({ path: [], schema })),
     { path: [...ADD_CALENDAR_PATH], schema: addCalendar },
     { path: [...ENTRY_CALENDAR_PATH], schema: entryCalendar },
+    // Drawn on every card, beside Add Calendar until the card has a list (spec §18.1).
+    { path: [...ADD_TODO_LIST_PATH], schema: addTodoList },
+    // A to-do list's page, which only a card with a list has (spec §18.2).
+    ...(config !== undefined && todosApply(config)
+      ? [{ path: [...TODO_LIST_PATH], schema: buildTodoListSchema() }]
+      : []),
     // Quick Setup, which takes the place of the panels while it is open.
     ...[QUICK_SETUP_CALENDARS_SCHEMA, QUICK_SETUP_WEATHER_SCHEMA, QUICK_SETUP_TAPS_SCHEMA].map(
       (schema) => ({ path: [...QUICK_SETUP_PATH], schema }),
@@ -119,6 +148,9 @@ export const REFERENCED_STRINGS: ReadonlyArray<string> = [
   'tap',
   'reorder',
   'button',
+  // The to-do lists on the overview, and the hints a card with lists shows.
+  'todo_lists',
+  'hint',
 ];
 
 export const CHASSIS_STRINGS: ReadonlyArray<string> = [
@@ -134,6 +166,8 @@ export const CHASSIS_STRINGS: ReadonlyArray<string> = [
   'row',
   // Chip labels are looked up through `chips.ts` › `CHIP_LABELS`, a table, not by literal.
   'chip',
+  // A to-do list's page: its fields, and the facts `todo-list.ts` › `factKeys` names by key.
+  'todo_list',
   ...REFERENCED_STRINGS,
 ];
 

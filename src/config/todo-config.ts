@@ -19,9 +19,14 @@ import { isConfigBlock } from '../utils/helpers';
  * The to-do surfaces built so far. Each landing of the feature adds the one it draws, and tests
  * widen the set to reach seams whose surface is not drawn yet; it goes once every surface is.
  * While it is empty a card with lists behaves as one without: nothing is loaded or drawn for it.
- * The To-dos view is on (landing 2); the sidebar, the calendar's days, the filter and Move are not.
+ * The To-dos view (landing 2), the sidebar and the filter's lists (landing 3) are on; the
+ * calendar's days and Move are not.
  */
-export const TODO_SURFACES = new Set<'view' | 'sidebar' | 'calendar' | 'filter' | 'move'>(['view']);
+export const TODO_SURFACES = new Set<'view' | 'sidebar' | 'calendar' | 'filter' | 'move'>([
+  'view',
+  'sidebar',
+  'filter',
+]);
 
 /** A card's kind, from its configuration alone. */
 export type TodoKind = 'none' | 'mixed' | 'todo-only';
@@ -159,14 +164,17 @@ export function resolveTodoSetup(
 }
 
 /**
- * Every id the filter can hide: the legend's calendars, then every configured list.
+ * Every id the filter can hide: the legend's calendars, then every configured list. A list also
+ * named under `entities:` is offered once, as a list, which is how the card reads it.
  *
  * @param calendars - The legend's calendar ids (`Legend.legendCalendarIds`)
  * @param setup - The card's setup
- * @returns The ids, calendars first
+ * @returns The ids, calendars first, each once
  */
 export function filterableIds(calendars: ReadonlyArray<string>, setup: TodoSetup): string[] {
-  return [...calendars, ...setup.lists];
+  if (setup.lists.length === 0) return [...calendars];
+  const lists = new Set(setup.lists);
+  return [...calendars.filter((id) => !lists.has(id)), ...setup.lists];
 }
 
 /** The narrowest card the sidebar docks on, in CSS pixels. */

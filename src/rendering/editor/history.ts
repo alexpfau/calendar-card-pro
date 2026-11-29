@@ -36,6 +36,8 @@ export interface Snapshot {
   readonly migration: MigrationState;
   readonly entryKeys: ReadonlyArray<number>;
   readonly buttonKeys: ReadonlyArray<number>;
+  /** A key per entry of `todo_lists`, on a card that has written one. */
+  readonly todoListKeys?: ReadonlyArray<number>;
 }
 
 /** Where a change was made, which Undo and Redo return to. */

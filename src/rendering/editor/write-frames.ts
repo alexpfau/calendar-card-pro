@@ -1,9 +1,9 @@
 /**
  * What every editor write belongs to, and the part of a change it writes (backlog item 307).
  *
- * A write has an owner: the card, one calendar entry, or one toolbar button. An entry and a button
- * are named by a key the editor gives each of them, never by their place in the list, which a
- * removal above them moves. A form names its owner and the workspace it was drawn for in a frame,
+ * A write has an owner: the card, one calendar entry, one toolbar button or one to-do list. An
+ * entry, a button and a list are named by a key the editor gives each of them, never by their place
+ * in the list, which a removal above them moves. A form names its owner and the workspace it was drawn for in a frame,
  * built while rendering and closed over by its listener, so a change arriving late reaches what the
  * form was drawn for, never whatever stands in its place now, and one whose owner has left the card
  * writes nothing.
@@ -29,19 +29,23 @@ import type { IndexedField } from './field-index';
 import type { HaFormSchema } from './ha-form';
 import * as Routing from './routing';
 import { entityIdOf } from './synthetic';
+import * as TodoList from './todo-list';
 import { deepEqual } from './value';
 import type { EditorWorkspace } from './workspace';
 import type * as Types from '../../config/types';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
-/** Who a write belongs to: the card, or one entry or one toolbar button, by its key. */
+/**
+ * Who a write belongs to: the card, or one entry, one toolbar button or one to-do list, by its key.
+ */
 export type WriteOwner =
   | { readonly kind: 'card' }
   | { readonly kind: 'entry'; readonly key: number }
-  | { readonly kind: 'button'; readonly key: number };
+  | { readonly kind: 'button'; readonly key: number }
+  | { readonly kind: 'todo_list'; readonly key: number };
 
 /**
- * An owner as a string: `card`, `entry:<key>` or `button:<key>`.
+ * An owner as a string: `card`, `entry:<key>`, `button:<key>` or `todo_list:<key>`.
  *
  * @param owner - The owner
  * @returns Its key
@@ -80,6 +84,8 @@ export interface WriteState {
   readonly entryKeys: ReadonlyArray<number>;
   /** A key per toolbar button, in the order of `toolbar.buttons`. */
   readonly buttonKeys: ReadonlyArray<number>;
+  /** A key per entry of `todo_lists`, as written (`todo-list.ts` › `entriesOf`). */
+  readonly todoListKeys?: ReadonlyArray<number>;
 }
 
 /** The card's form data for a workspace, made again only when one of its inputs moves. */
@@ -98,8 +104,18 @@ function placeOf(
 ): { readonly list: ReadonlyArray<unknown>; readonly index: number } | undefined {
   if (owner.kind === 'card') return undefined;
   const list =
-    owner.kind === 'entry' ? (state.config.entities ?? []) : Buttons.writtenButtons(state.config);
-  const index = (owner.kind === 'entry' ? state.entryKeys : state.buttonKeys).indexOf(owner.key);
+    owner.kind === 'entry'
+      ? (state.config.entities ?? [])
+      : owner.kind === 'todo_list'
+        ? TodoList.entriesOf(state.config.todo_lists)
+        : Buttons.writtenButtons(state.config);
+  const keys =
+    owner.kind === 'entry'
+      ? state.entryKeys
+      : owner.kind === 'todo_list'
+        ? (state.todoListKeys ?? [])
+        : state.buttonKeys;
+  const index = keys.indexOf(owner.key);
   return index >= 0 && index < list.length ? { list, index } : undefined;
 }
 
@@ -121,6 +137,7 @@ export function projectionFor(
   const place = placeOf(owner, state);
   if (place === undefined) return undefined;
   const entry = place.list[place.index];
+  if (owner.kind === 'todo_list') return TodoList.listFormData(entry);
   return owner.kind === 'entry'
     ? Entities.toEntityFormData(
         entry as string | Types.EntityConfig,
@@ -203,6 +220,16 @@ export function applyOwnedChange(
     const enclosing = path.slice(0, -1);
     const name = path[path.length - 1];
     data = Routing.writePath(data, enclosing, name, Routing.atPath(incoming, enclosing, name));
+  }
+
+  if (owner.kind === 'todo_list') {
+    const lists = TodoList.writeList(place.list, place.index, data);
+    return deepEqual(lists, place.list)
+      ? undefined
+      : {
+          config: { ...state.config, todo_lists: lists as Types.Config['todo_lists'] },
+          pending: { ...state.pending },
+        };
   }
 
   if (owner.kind === 'entry') {

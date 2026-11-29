@@ -190,7 +190,12 @@ function dueRank(row: RowModel): readonly [number, number, number] {
  */
 export function byDue(a: RowModel, b: RowModel): number {
   const [x, y] = [dueRank(a), dueRank(b)];
-  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex;
+  // Overdue before anything that is not, so a time already passed today comes before the day's
+  // date-only to-dos (spec §6.4).
+  const late = Number(b.due.overdue) - Number(a.due.overdue);
+  return (
+    late || x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex
+  );
 }
 
 //-----------------------------------------------------------------------------
@@ -220,14 +225,15 @@ const showsOpen = (row: RowModel, kept: Kept) =>
   kept.get(row.key) === 'open' || (!row.done && kept.get(row.key) !== 'done');
 
 /**
- * Whether Today and Scheduled are offered: some list can hold a due or holds one. Kept while lists
- * load, so they never come and go as snapshots arrive (spec §7.4).
+ * Whether Today and Scheduled are offered: some list Home Assistant reports can hold a due or holds
+ * one. Kept while a list loads, so they never come and go as snapshots arrive (spec §7.4), but not
+ * for a list that will not load, which is never fresh; an unavailable list counts nowhere (§15.2).
  *
  * @param model - The model
  * @returns Whether they are
  */
 export function offersDates(model: Model): boolean {
-  return model.lists.some((list) => list.dated || !list.fresh);
+  return model.lists.some((list) => list.status === 'loading' || (list.available && list.dated));
 }
 
 /**

@@ -21,8 +21,8 @@ export async function loadEditorModule(root) {
       contents: `
         export { PANELS, walkSchema } from './src/rendering/editor/panels.js';
         export { panelSubforms, chassisSubforms, CHASSIS_STRINGS, REFERENCED_STRINGS } from './src/rendering/editor/subforms.js';
-        export { PAGES, OVERVIEW_FIELDS, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK } from './src/rendering/editor/pages.js';
-        export { GATES, ENTRY_GATES, corpus, whenKeyOf } from './src/rendering/editor/gates.js';
+        export { PAGES, OVERVIEW_FIELDS, ENTRY_GROUPS, TODO_LIST_GROUPS, TODO_LIST_PAGE, FAMILIES, CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK } from './src/rendering/editor/pages.js';
+        export { GATES, ENTRY_GATES, KIND_GATES, corpus, freshTodoConfig, whenKeyOf } from './src/rendering/editor/gates.js';
         export { schemaCtx } from './src/rendering/editor/field-index.js';
         export { HA_TAB_KEYS } from './src/rendering/editor/search.js';
         export { EDITOR_STRINGS } from './src/rendering/editor/strings.js';

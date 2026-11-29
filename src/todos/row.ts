@@ -1,0 +1,168 @@
+/**
+ * One to-do row as every to-do surface draws it (spec §6.7, §16): the ring in a 44 px check cell,
+ * then the details button over the rest; a read-only item is one button over the row, its ring
+ * thin. The To-dos view and the sidebar draw the same row, so a row reads and is pressed alike
+ * wherever it is; each passes its own presses and an id prefix of its own.
+ */
+
+import type { TemplateResult } from 'lit';
+
+import type { ListModel, RowModel } from './model';
+import { checkoffText } from './popover';
+import type { Session } from './session';
+import { dueText } from './text';
+import type { TodoPopoverSession } from '../interaction/popover-model';
+
+/** What a row does when pressed, and where its ids start. */
+export interface RowOptions {
+  /** A press on its checkbox. */
+  readonly press: (ev: MouseEvent) => void;
+  /** A press on its details, beside the control pressed. */
+  readonly open: (anchor: Element) => void;
+  /**
+   * Its ids' prefix, so two surfaces of one card never share an id; the details button is also
+   * described by the element `<prefix>-edit` holds ("Edit item").
+   */
+  readonly prefix: string;
+}
+
+/**
+ * A row.
+ *
+ * @param session - The host's session
+ * @param list - Its list
+ * @param row - The row
+ * @param meta - The line under its title, or beside it in a one-line row
+ * @param options - Its presses and ids
+ * @returns The row
+ */
+export function rowTemplate(
+  session: Session,
+  list: ListModel,
+  row: RowModel,
+  meta: TemplateResult | string,
+  options: RowOptions,
+): TemplateResult {
+  const { html, nothing } = session.kit.lit;
+  const s = session.strings();
+  const item = row.item;
+  const overdue = row.due.overdue && !row.done;
+  const intent = row.intent;
+  const busy = !!item.uid && !intent && !!session.consumer.ops?.busy(row.listId, item.uid);
+  const status = checkoffText(intent, s);
+  const id = `${options.prefix}-${encodeId(row.key)}`;
+  const statusId = status ? `${id}-status` : undefined;
+  // Its due and list (spec §16), so two of one title from two lists are told apart; hidden, as the
+  // row shows them, and read only as the description the controls point at.
+  const due =
+    item.due.kind === 'none' ? '' : dueText(item.due, row.due, session.clock(), s.overdue);
+  const about = html`<span hidden id=${`${id}-about`}
+    >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
+  >`;
+  const described = statusId ? `${id}-about ${statusId}` : `${id}-about`;
+  const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;
+  const classes = [
+    'todo-row',
+    row.done ? 'todo-completed' : '',
+    overdue ? 'todo-overdue' : '',
+    busy ? 'todo-busy' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const body = html`<span class="todo-title" dir="auto">${item.summary}</span>
+    ${meta ? html`<span class="todo-meta">${meta}</span>` : nothing}
+    ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
+  if (!row.checkable) {
+    const state = item.noStatus ? s.noStatus : row.done ? s.completed : s.open;
+    return html`<div class=${`${classes} todo-read-only`} data-key=${row.key}>
+      <button
+        type="button"
+        class="todo-body todo-body-whole"
+        aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
+        aria-describedby=${described}
+        @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
+      >
+        <span class="todo-check"
+          ><span
+            class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}
+            style="--calendar-card-todo-ring:${list.color}"
+          ></span></span
+        ><span class="todo-text">${body}</span>
+      </button>
+      ${about}
+    </div>`;
+  }
+  return html`<div class=${classes} data-key=${row.key} aria-busy=${busy ? 'true' : nothing}>
+    <label class="todo-check"
+      ><input
+        type="checkbox"
+        class="todo-ring"
+        style="--calendar-card-todo-ring:${list.color}"
+        .checked=${row.done}
+        aria-label=${name}
+        aria-describedby=${described}
+        aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
+        @click=${options.press}
+    /></label>
+    <button
+      type="button"
+      class="todo-body"
+      aria-label=${name}
+      aria-describedby=${`${options.prefix}-edit ${described}`}
+      @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
+    >
+      <span class="todo-text">${body}</span>
+    </button>
+    ${about}
+  </div>`;
+}
+
+/**
+ * A key made safe for an id, one id per key: every character but a letter, a digit or `-` is
+ * written as `_`, its code point in hex and `_`, `_` included, so no two keys share an id.
+ *
+ * @param key - The key
+ * @returns The id's part
+ */
+export function encodeId(key: string): string {
+  return key.replace(/[^a-zA-Z0-9-]/gu, (ch) => `_${ch.codePointAt(0)!.toString(16)}_`);
+}
+
+/**
+ * Whether a row's check-off is still on its way: held, sending or acknowledged.
+ *
+ * @param row - The row
+ * @returns Whether it is
+ */
+export function inFlight(row: RowModel): boolean {
+  const state = row.intent?.state;
+  return state === 'held' || state === 'sending' || state === 'acknowledged';
+}
+
+/**
+ * A popover session that tells the surface that opened it when it ends, so whatever waits for
+ * the popover to close waits no longer.
+ *
+ * @param inner - The session
+ * @param onEnd - Told once it is disposed
+ * @returns The same session
+ */
+export function whenEnded(inner: TodoPopoverSession, onEnd: () => void): TodoPopoverSession {
+  return {
+    attach: inner.attach,
+    render: inner.render,
+    get label() {
+      return inner.label;
+    },
+    get color() {
+      return inner.color;
+    },
+    get busy() {
+      return inner.busy;
+    },
+    dispose: () => {
+      inner.dispose();
+      onEnd();
+    },
+  };
+}

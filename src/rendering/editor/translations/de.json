@@ -1241,5 +1241,17 @@
   "overlay.days_to_show": "Angezeigte Tage",
   "overlay.days_to_show.helper": "In Liste, Spalten und Zeitraster. Wo weniger Platz ist, zeigen Spalten und Zeitraster so viele, wie passen.",
   "overlay.toolbar.show": "Symbolleiste anzeigen",
-  "overlay.toolbar.show.helper": "Aus lässt nur „Schließen“ stehen: keine Pfeile, kein anderes Layout."
+  "overlay.toolbar.show.helper": "Aus lässt nur „Schließen“ stehen: keine Pfeile, kein anderes Layout.",
+  "todo_lists.chose": "{name} gewählt. „Hinzufügen“ setzt den Kalender auf die Karte und öffnet seine Seite.",
+  "todo_lists.already": "{name} ist bereits auf der Karte.",
+  "todo_lists.open": "{name} öffnen",
+  "todo_list.name": "Name",
+  "todo_list.fact.add": "Hinzufügen",
+  "todo_list.color": "Farbe",
+  "heading.name_and_color": "Name & Farbe",
+  "todo_list.fact.delete": "Löschen",
+  "todo_list.fact.move": "Verschieben",
+  "todo_list.fact.rename": "Umbenennen",
+  "todo_list.fact.notes": "Notizen",
+  "todo_list.fact.read_only": "Schreibgeschützt"
 }

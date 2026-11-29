@@ -1245,5 +1245,15 @@
   "overlay.days_to_show": "表示日数",
   "overlay.days_to_show.helper": "リスト、列、グリッドで使います。収まらないときは、列とグリッドは収まる日数だけ表示します。",
   "overlay.toolbar.show": "ツールバーを表示",
-  "overlay.toolbar.show.helper": "オフにすると「閉じる」だけが残り、矢印もほかのレイアウトも表示されません。"
+  "overlay.toolbar.show.helper": "オフにすると「閉じる」だけが残り、矢印もほかのレイアウトも表示されません。",
+  "todo_lists.chose": "{name}を選びました。「追加」を押すとカードに追加され、そのページが開きます。",
+  "todo_lists.already": "{name}はすでにカードにあります。",
+  "todo_lists.open": "{name}を開く",
+  "todo_list.name": "名前",
+  "todo_list.fact.add": "追加",
+  "heading.name_and_color": "名前と色",
+  "todo_list.fact.move": "移動",
+  "todo_list.fact.rename": "名前を変更",
+  "todo_list.fact.notes": "メモ",
+  "todo_list.fact.read_only": "読み取り専用"
 }

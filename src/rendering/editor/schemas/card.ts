@@ -6,11 +6,11 @@ import { mdiButtonCursor } from '@mdi/js';
 
 import { ACTION_OPTIONS } from './actions';
 import * as Config from '../../../config/config';
-import { VIEWS } from '../../../config/view';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx, SubformDef } from '../panels';
 import { blockScope, bool, color, multiSelect, select, text } from './common';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
+import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 
 /** The leading icon of each toolbar button's panel: one icon for every button, not its own. */
 export const TOOLBAR_BUTTON_ICON = mdiButtonCursor;
@@ -55,17 +55,31 @@ export function cardSubforms(_ctx: SchemaCtx): SubformDef[] {
   return [{ path: TOOLBAR_BUTTON_PATH, schema: buildToolbarButtonSchema() }];
 }
 
+/** How the to-do sidebar starts where it fits (`todos.sidebar`). */
+export const TODO_SIDEBAR_VALUES = ['auto', 'open', 'closed'] as const;
+
+/** The mode the to-do sidebar starts in (`todos.sidebar_mode`). */
+export const TODO_SIDEBAR_MODE_VALUES = ['lists', 'today'] as const;
+
 /**
  * Builds the Card & Header panel schema: the title and the card's own background, then the
  * toolbar's switches, the first of which turns the whole toolbar on or off; only while it is on
  * are the rest offered, in the order the toolbar is read, and the layouts the View Switcher
  * offers only while it is on too.
  *
+ * On a card with to-do lists it builds the To-dos page's settings too, under `todos:`, and the
+ * toolbar's sidebar button (spec §18.3, §18.4): what acts beside a calendar only on a card that
+ * has one, and on a card with lists and no calendar none of the toolbar's controls that act on
+ * calendars. A card without lists builds exactly what it always did.
+ *
  * @param ctx - Schema context
  * @returns The panel's schema
  */
 export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
   const toolbar = Config.resolveToolbar(ctx.config);
+  const lists = todosApply(ctx.config);
+  const mixed = todosMixed(ctx.config);
+  const calendars = !todoOnly(ctx.config);
 
   return [
     text('title'),
@@ -76,21 +90,49 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
       bool('show'),
       ...(toolbar.show
         ? [
-            select(ctx.language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend'),
+            ...(lists ? [bool('todos')] : []),
+            ...(calendars
+              ? [select(ctx.language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend')]
+              : []),
             bool('add_event'),
-            bool('view_switcher'),
+            ...(calendars ? [bool('view_switcher')] : []),
             bool('reset'),
             bool('refresh'),
-            bool('search'),
+            ...(calendars ? [bool('search')] : []),
             bool('overlay'),
-            bool('navigation'),
-            // Which layouts the switcher offers matters only while it is on.
-            ...(toolbar.viewSwitcher
-              ? [multiSelect(ctx.language, 'view_switcher_layouts', VIEWS, 'view')]
+            ...(calendars ? [bool('navigation')] : []),
+            // Which layouts the switcher offers matters only while it is on; on a card with
+            // to-do lists and a calendar, To-dos too, after the layouts.
+            ...(calendars && toolbar.viewSwitcher
+              ? [multiSelect(ctx.language, 'view_switcher_layouts', switcherValues(mixed), 'view')]
               : []),
             select(ctx.language, 'size', Config.TOOLBAR_SIZE_VALUES, 'toolbar.size'),
           ]
         : []),
     ]),
+    ...(lists
+      ? [
+          blockScope('todos', [
+            ...(mixed
+              ? [
+                  select(ctx.language, 'sidebar', TODO_SIDEBAR_VALUES, 'todos.sidebar'),
+                  select(
+                    ctx.language,
+                    'sidebar_mode',
+                    TODO_SIDEBAR_MODE_VALUES,
+                    'todos.sidebar_mode',
+                  ),
+                  {
+                    name: 'sidebar_min_rows',
+                    selector: { number: { min: 1, max: 10, step: 1, mode: 'box' as const } },
+                  },
+                  bool('show_completed'),
+                ]
+              : []),
+            bool('allow_edit'),
+            bool('allow_delete'),
+          ]),
+        ]
+      : []),
   ];
 }

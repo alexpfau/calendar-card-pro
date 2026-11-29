@@ -251,8 +251,13 @@ export async function readEditorSchemaKeys() {
     for (const prefix of panel.strings ?? []) roots.add(prefix);
   }
 
-  // The chassis declares schema and text outside the panels.
-  for (const subform of chassisSubforms()) collect(subform.schema, subform.path, true, false);
+  // The chassis declares schema and text outside the panels: as a card without lists draws it,
+  // and as a card with lists does, whose lists' pages it declares too (`subforms.ts`).
+  for (const config of [undefined, editor.freshTodoConfig('mixed')]) {
+    for (const subform of chassisSubforms('en', config)) {
+      collect(subform.schema, subform.path, true, false);
+    }
+  }
   for (const prefix of CHASSIS_STRINGS) roots.add(prefix);
 
   // The page registry names strings of its own, and a string is used by being named there.
@@ -269,8 +274,10 @@ export async function readEditorSchemaKeys() {
   for (const page of editor.PAGES) aliasKeys.add(page.titleKey);
   for (const key of editor.HA_TAB_KEYS) aliasKeys.add(key);
   // And the Starting Layout block's on its field's own key (`search.ts` › `startingLayoutRow`),
-  // although that field is the chassis's.
+  // although that field is the chassis's, and a to-do list's page's on its own (`search.ts` ›
+  // `listPageRow`).
   aliasKeys.add(editor.STARTING_LAYOUT_BLOCK.titleKey);
+  aliasKeys.add(editor.TODO_LIST_PAGE.titleKey);
 
   for (const ctx of probeContexts(editor, 'en')) {
     for (const panel of PANELS) {
@@ -421,8 +428,12 @@ async function readEditorOptionKeys() {
   );
 
   try {
-    for (const subform of chassisSubforms(OPTION_KEY_ECHO_LANGUAGE)) {
-      collect(subform.schema, subform.path);
+    // The chassis as a card without lists draws it, and as a card with to-do lists and a calendar
+    // does, whose Layouts block offers To-dos as well (`subforms.ts` › `chassisSchemas`).
+    for (const config of [undefined, editor.freshTodoConfig('mixed')]) {
+      for (const subform of chassisSubforms(OPTION_KEY_ECHO_LANGUAGE, config)) {
+        collect(subform.schema, subform.path);
+      }
     }
 
     for (const ctx of probeContexts(editor, OPTION_KEY_ECHO_LANGUAGE)) {
@@ -592,9 +603,11 @@ const REGISTRY_PREFIXES = ['page.', 'heading.', 'family.', 'gate.needs.', 'gate.
  * @returns Titles and other named keys, each with where it is named, and helper bases
  */
 function readRegistryKeys(editor) {
-  const { PAGES, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, GATES, ENTRY_GATES } = editor;
+  const { PAGES, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, GATES, ENTRY_GATES, KIND_GATES } = editor;
+  const { TODO_LIST_GROUPS } = editor;
   assertFound(PAGES, 'any pages in the page registry', PAGES_TS);
   assertFound(ENTRY_GROUPS, 'any calendar entry groups in the page registry', PAGES_TS);
+  assertFound(TODO_LIST_GROUPS, 'any to-do list groups in the page registry', PAGES_TS);
   assertFound(CALENDARS_BLOCK, 'the Calendars block in the page registry', PAGES_TS);
 
   const titles = new Map();
@@ -636,11 +649,17 @@ function readRegistryKeys(editor) {
     page.headings.forEach((def, index) => heading(def, `page ${page.id}, heading ${index}`));
   }
   ENTRY_GROUPS.forEach((def, index) => heading(def, `calendar entry group ${index}`));
+  TODO_LIST_GROUPS.forEach((def, index) => heading(def, `to-do list group ${index}`));
   for (const [id, family] of Object.entries(FAMILIES)) {
     name(titles, family.titleKey, `family ${id}`);
     helper(family.helperKey, `family ${id}, its helper`);
   }
-  for (const [id, gate] of [...Object.entries(GATES), ...Object.entries(ENTRY_GATES)]) {
+  // The kind of card opens a gate of its own too, a card with to-do lists and no calendar.
+  for (const [id, gate] of [
+    ...Object.entries(GATES),
+    ...Object.entries(ENTRY_GATES),
+    ...Object.entries(KIND_GATES),
+  ]) {
     name(named, gate.needsKey, `gate ${id}`);
     name(named, gate.whenKey, `gate ${id}`);
     for (const prereq of [...gate.requires, ...(gate.anyOf ?? []).flat()]) {
@@ -1579,6 +1598,7 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // `Name` is the ordinary German word for it, spelled as in English.
   'de:entity.name',
   'de:toolbar.buttons.name',
+  'de:todo_list.name',
 
   // Quick Setup's review row naming the layout: `Layout` is the word German, Italian, Swedish and
   // Norwegian use for it elsewhere in the editor ("Alle Layouts", "Tutti i layout", "Alla

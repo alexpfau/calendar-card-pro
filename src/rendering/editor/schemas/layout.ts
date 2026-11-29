@@ -24,7 +24,7 @@ import { viewForWorkspace } from '../workspace';
  * @param view - The view to draw
  * @returns Standalone SVG markup
  */
-function viewArtwork(view: Types.EffectiveView): string {
+function viewArtwork(view: Types.SwitcherEntry): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_PICTOGRAM_VIEWBOX}">` +
     `<g fill="#8b8b8b">${pictogramMarkup(view)}</g></svg>`
@@ -39,10 +39,14 @@ function svgDataUri(svg: string): string {
  * Builds the options for the view selector.
  *
  * @param language - Effective language code
- * @returns One boxed option per implemented view
+ * @param todos - Whether the card has to-do lists and a calendar, so it can start on To-dos
+ * @returns One boxed option per implemented view, and To-dos last where the card offers it
  */
-function viewOptions(language: string): SelectOption[] {
-  return ViewConfig.VIEWS.map((view) => ({
+function viewOptions(language: string, todos: boolean): SelectOption[] {
+  const entries: ReadonlyArray<Types.SwitcherEntry> = todos
+    ? [...ViewConfig.VIEWS, 'todos']
+    : ViewConfig.VIEWS;
+  return entries.map((view) => ({
     value: view,
     label: lookup(language, `view.option.${view}.label`) ?? humanize(view),
     description: lookup(language, `view.option.${view}.description`),
@@ -51,13 +55,18 @@ function viewOptions(language: string): SelectOption[] {
 }
 
 /**
- * Builds the card's displayed-view selector, rendered above the editor panels.
+ * Builds the card's displayed-view selector, rendered above the editor panels. On a card with
+ * to-do lists and a calendar it offers To-dos after the layouts, a sibling of them rather than a
+ * layout: its row opens the To-dos page (spec §18.1).
  *
  * @param language - Editor language
+ * @param todos - Whether the card has to-do lists and a calendar
  * @returns The existing illustrated view selector
  */
-export function buildDisplayViewSchema(language: string): HaFormSchema[] {
-  return [{ name: 'view', selector: { select: { mode: 'box', options: viewOptions(language) } } }];
+export function buildDisplayViewSchema(language: string, todos = false): HaFormSchema[] {
+  return [
+    { name: 'view', selector: { select: { mode: 'box', options: viewOptions(language, todos) } } },
+  ];
 }
 
 /** When Too Narrow's choices, in the order they read: the default first, Custom last. */

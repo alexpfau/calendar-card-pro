@@ -668,6 +668,27 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
 };
 
 /**
+ * The condition a card with to-do lists and no calendar leaves unmet: what the sidebar, a to-do's
+ * place on calendar days and the toolbar's calendar controls wait on there (spec §18.3, §18.4).
+ * Read from the card's own calendars, which no control of a page writes, so it is no gate of
+ * `GATES`: adding a calendar opens it, and the plan names it on a to-do-only card alone
+ * (`plan.ts` › `todoGate`). The corpus holds such cards beside the fresh one (`TODO_CARDS`).
+ */
+export const HAS_CALENDAR: Prereq = {
+  field: 'card:entities',
+  opens: ['calendar.anna'],
+  holds: (value) => Array.isArray(value) && value.length > 0,
+  needsKey: 'gate.needs.calendar',
+  whenKey: 'gate.when.calendar',
+};
+
+/** The gate {@link HAS_CALENDAR} is the one condition of; its fields are the plan's to name. */
+export const CALENDAR_GATE: Gate = { fields: [], requires: [HAS_CALENDAR], kind: 'gate' };
+
+/** The gates outside `GATES` and `ENTRY_GATES`, which the kind of card opens, by name. */
+export const KIND_GATES: Readonly<Record<string, Gate>> = { calendar: CALENDAR_GATE };
+
+/**
  * The edits that open a gate, in order: its requirements, then one of its `anyOf` branches.
  *
  * @param gate - Gate to open
@@ -800,6 +821,9 @@ export function whenText(
   });
 }
 
+/** The corpus's calendar, an invented one. */
+const SAMPLE_CALENDAR = 'calendar.anna';
+
 /** One configuration of the corpus. */
 export interface CorpusState {
   /** The scope the opening edits were made in. */
@@ -810,12 +834,25 @@ export interface CorpusState {
   readonly gate?: string;
   /** Which `anyOf` conjunction opened it. */
   readonly branch?: number;
+  /** For a card with to-do lists, which of `TODO_CARDS` it is; absent for one without. */
+  readonly todos?: TodoCard;
   /** The configuration as the editor holds it, merged with root defaults. */
   readonly config: Types.Config;
 }
 
-/** The corpus's calendar, an invented one. */
-const SAMPLE_CALENDAR = 'calendar.anna';
+/** The cards with to-do lists the corpus holds (`TODO_CARDS`). */
+export type TodoCard = 'mixed' | 'todo-only' | 'todo-only-two';
+
+/**
+ * The cards with to-do lists the corpus holds beside each scope's fresh cards, so the fields only
+ * such a card builds are in the universe (`todos.ts` › `TODO_FIELDS`): one with a calendar and a
+ * list, and two with lists alone, one list and two. Their lists are invented.
+ */
+export const TODO_CARDS: Readonly<Record<TodoCard, Readonly<Record<string, unknown>>>> = {
+  mixed: { entities: [SAMPLE_CALENDAR], todo_lists: ['todo.chores'] },
+  'todo-only': { entities: [], todo_lists: ['todo.chores'] },
+  'todo-only-two': { entities: [], todo_lists: ['todo.chores', 'todo.groceries'] },
+};
 
 /**
  * A fresh card displaying one layout, with one calendar, as the editor holds it.
@@ -825,6 +862,25 @@ const SAMPLE_CALENDAR = 'calendar.anna';
  */
 export function freshConfig(display: Types.EffectiveView): Types.Config {
   return { ...structuredClone(Config.DEFAULT_CONFIG), entities: [SAMPLE_CALENDAR], view: display };
+}
+
+/**
+ * A fresh card with to-do lists (`TODO_CARDS`) displaying one layout, as the editor holds it. Its
+ * toolbar writes no switcher list, as the editor's spread over the defaults would leave it: a
+ * copy of the shipped list would read as one the YAML writes (`todos.ts` › `writtenOf`).
+ *
+ * @param card - Which card
+ * @param display - The layout the card displays, List where not given
+ * @returns The configuration
+ */
+export function freshTodoConfig(
+  card: TodoCard,
+  display: Types.EffectiveView = 'list',
+): Types.Config {
+  const fresh = freshConfig(display);
+  const toolbar: Record<string, unknown> = { ...fresh.toolbar };
+  delete toolbar.view_switcher_layouts;
+  return { ...fresh, ...structuredClone(TODO_CARDS[card]), toolbar } as Types.Config;
 }
 
 /**
@@ -958,6 +1014,19 @@ export function corpus(): ReadonlyArray<CorpusState> {
             config,
           });
         }
+      }
+    }
+  }
+  // Last, so a lookup by gate finds a card without lists first: each card with lists, fresh and
+  // with its toolbar shown, in every scope, displaying the layout the scope is built as.
+  for (const workspace of Workspace.WORKSPACES) {
+    const display = Workspace.baseViewForWorkspace(workspace);
+    for (const todos of Object.keys(TODO_CARDS) as TodoCard[]) {
+      const fresh = freshTodoConfig(todos, display);
+      states.push({ workspace, display, todos, config: fresh });
+      const shown = applyFieldEdit(fresh, workspace, 'card:toolbar.show', true);
+      if (shown !== undefined) {
+        states.push({ workspace, display, todos, gate: 'toolbar', config: shown });
       }
     }
   }

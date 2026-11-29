@@ -419,6 +419,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 44px;
     }
 
+    /* The whole 44 px cell checks its box, not the ring alone (spec 4.1). */
+    label.todo-check {
+      cursor: pointer;
+    }
+
     .todo-ring {
       box-sizing: border-box;
       display: grid;
@@ -802,11 +807,240 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline: 14px;
     }
 
+    /* ===== The sidebar (spec 6): out of flow in its region, so its rows never size the dock ===== */
+
+    .todo-sb {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: inherit;
+      animation: todo-sb-in 120ms ease-out;
+    }
+
+    @keyframes todo-sb-in {
+      from {
+        opacity: 0;
+      }
+    }
+
+    /* The mode control: two segments sized by their words, truncating only as a last resort. */
+    .todo-sb-mode {
+      display: flex;
+      gap: 2px;
+      margin: 8px 8px 4px;
+      padding: 2px;
+      border-radius: 18px;
+      background: var(--todo-tint);
+    }
+
+    .todo-sb-segment {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      min-block-size: 32px;
+      padding-inline: 12px;
+      overflow: hidden;
+      border: 0;
+      border-radius: 16px;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .todo-sb-segment[aria-pressed='true'] {
+      background: var(--card-background-color, var(--ha-card-background, #fff));
+      color: var(--primary-text-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    }
+
+    .todo-sb-segment:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+    }
+
+    @media (pointer: coarse) {
+      .todo-sb-segment {
+        min-block-size: 40px;
+      }
+    }
+
+    .todo-sb-title {
+      display: flex;
+      align-items: center;
+      min-block-size: 36px;
+      margin: 8px 12px 4px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* The scroller fills what the mode control and the foot leave; its gutter is kept, so a
+       scrollbar coming never narrows the rows. */
+    .todo-sb-scroll {
+      position: relative;
+      flex: 1 1 0;
+      min-block-size: 0;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+
+    .todo-sb.unmeasured .todo-sb-block,
+    .todo-sb.unmeasured .todo-sb-hidden {
+      visibility: hidden;
+    }
+
+    /* The probes are laid out at the rows' width, measured, and never seen. */
+    .todo-sb-probes {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      block-size: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .todo-sb-due {
+      position: absolute;
+      white-space: nowrap;
+    }
+
+    /* Every block has the same chrome, its header, padding and border, which the fill counts. */
+    .todo-sb-block {
+      padding-inline: 8px;
+      padding-block-end: 4px;
+      border-block-end: 1px solid var(--divider-color, rgba(127, 127, 127, 0.2));
+    }
+
+    .todo-sb-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 44px;
+    }
+
+    .todo-sb-heading {
+      display: flex;
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .todo-sb-plain {
+      cursor: default;
+    }
+
+    .todo-sb .todo-chevron {
+      color: var(--secondary-text-color);
+    }
+
+    .todo-sb .todo-chevron.todo-sb-hiding {
+      color: var(--primary-color);
+    }
+
+    .todo-sb-section-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-sb-section-today {
+      color: var(--primary-color);
+    }
+
+    .todo-sb-status {
+      display: flex;
+      align-items: center;
+      min-block-size: 44px;
+      padding-inline: 12px;
+      color: var(--secondary-text-color);
+    }
+
+    /*
+      A one-line row: its due word at the inline end of its title (spec 6.4). Only the rows drawn,
+      never the two-line probe, which has to measure two lines in either mode.
+    */
+    .todo-sb.one-line .todo-rows .todo-text,
+    .todo-sb-one .todo-text {
+      flex: 1 1 auto;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 8px;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-title,
+    .todo-sb-one .todo-title {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-meta {
+      flex: none;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-line-status {
+      flex-basis: 100%;
+    }
+
+    /*
+      Every row in a mode is as tall as its probe measured, the fill counting on it (spec 6.4): an
+      undated row in two-line rows has no line under its title, and would otherwise be shorter.
+    */
+    .todo-sb .todo-rows > .todo-row {
+      min-block-size: var(--todo-sb-row, 44px);
+    }
+
+    .todo-sb .todo-rows > .todo-row > .todo-body {
+      align-self: stretch;
+    }
+
+    .todo-sb-placeholder {
+      opacity: 0.35;
+    }
+
+    .todo-sb-hidden {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 24px 12px;
+      color: var(--secondary-text-color);
+      text-align: center;
+    }
+
+    .todo-sb-hidden p {
+      margin: 0;
+    }
+
+    .todo-sb .todo-notice {
+      margin: 4px 12px;
+    }
+
+    .todo-sb-foot {
+      flex: none;
+      padding-inline: 8px;
+    }
+
+    .todo-sb-open {
+      flex: none;
+      color: var(--primary-color);
+    }
+
+    .todo-sb-open .todo-list-name {
+      color: inherit;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .todo-ring::before {
         transition: none;
       }
-      .todo-spinner {
+      .todo-spinner,
+      .todo-sb {
         animation: none;
       }
     }

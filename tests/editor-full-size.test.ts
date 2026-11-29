@@ -383,6 +383,38 @@ describe('the full-size toolbar', () => {
     expect(lastOverlay(editor)).toEqual({ toolbar: { view_switcher_layouts: ['month'] } });
   });
 
+  it('keeps the full-size list as written on a card with lists when its layout changes', async () => {
+    const lists = { ...CARD, todo_lists: ['todo.chores'], toolbar: { show: true } };
+    // To-dos keeps a second entry, so the list is left exactly as written.
+    const editor = await mountEditor({
+      ...lists,
+      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month', 'agenda', 'todos'] } },
+    });
+    await openPageOf(editor, VIEW);
+    await changeField(editor, VIEW, 'month');
+    expect(lastOverlay(editor)).toEqual({
+      view: 'month',
+      toolbar: { view_switcher_layouts: ['month', 'agenda', 'todos'] },
+    });
+    // Without To-dos the layout left is appended, after what the card cannot draw, in one step.
+    const without = await mountEditor({
+      ...lists,
+      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month', 'agenda'] } },
+    });
+    await openPageOf(without, VIEW);
+    await changeField(without, VIEW, 'month');
+    expect(lastOverlay(without)).toEqual({
+      view: 'month',
+      toolbar: { view_switcher_layouts: ['month', 'agenda', 'grid'] },
+    });
+    $(without, '[data-focus="undo"]')!.click();
+    await without.updateComplete;
+    expect(lastOverlay(without)).toEqual({
+      view: 'grid',
+      toolbar: { view_switcher_layouts: ['month', 'agenda'] },
+    });
+  });
+
   it('withholds the controls while full size shows no toolbar, as the card’s own', async () => {
     const editor = await mountEditor({ ...CARD, overlay: { toolbar: { show: false } } });
     await goPage(editor, 'full_size');

@@ -20,6 +20,8 @@ import {
   buildSearchIndex,
   search,
 } from '../../src/rendering/editor/search';
+import * as TodoList from '../../src/rendering/editor/todo-list';
+import { todosApply } from '../../src/rendering/editor/todos';
 import { universeIndex } from '../../src/rendering/editor/universe';
 import { deepEqual } from '../../src/rendering/editor/value';
 import type { EditorWorkspace } from '../../src/rendering/editor/workspace';
@@ -82,6 +84,13 @@ export function searchIndex(
     data: workspaceFormData(config, workspace),
     entries,
     buttons: [],
+    // Each list's page on a card with lists, keyed by its entry's place, as the editor keys it.
+    lists: todosApply(config)
+      ? TodoList.listRows({
+          todo_lists: TodoList.entriesOf(config.todo_lists),
+          keys: TodoList.entriesOf(config.todo_lists).map((_, at) => at),
+        }).map((row) => ({ entry: TodoList.entriesOf(config.todo_lists)[row.index], key: row.key }))
+      : undefined,
     t: (key) => lookup(language, key) ?? key,
   });
 }
