@@ -3001,7 +3001,7 @@ export class CalendarCardProEditor extends LitElement {
                 kept.layouts,
               );
             } else if (kept !== undefined) {
-              this._writeRaw((raw) => TodoYaml.withSwitcher(raw, kept.write, true));
+              this._writeYaml((raw) => TodoYaml.withSwitcher(raw, kept.write, true));
             }
           },
       focusKey,
@@ -6404,7 +6404,7 @@ export class CalendarCardProEditor extends LitElement {
           this._writeFieldValue(WriteFrames.CARD_OWNER, Chips.SWITCHER_LAYOUTS_FIELD, kept);
         }
         if (keptEntries !== undefined) {
-          this._writeRaw((raw) => TodoYaml.withSwitcher(raw, keptEntries));
+          this._writeYaml((raw) => TodoYaml.withSwitcher(raw, keptEntries));
         }
       },
     );
@@ -7864,7 +7864,7 @@ export class CalendarCardProEditor extends LitElement {
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
-          () => this._writeRaw((raw) => TodoYaml.withSwitcher(raw, write, fullSize)),
+          () => this._writeYaml((raw) => TodoYaml.withSwitcher(raw, write, fullSize)),
           `field:${id}`,
         );
       },
@@ -9514,7 +9514,7 @@ export class CalendarCardProEditor extends LitElement {
       this._string(this._ctx, 'history.add', { name }),
       undefined,
       () =>
-        this._writeRaw((raw) => {
+        this._writeYaml((raw) => {
           const state = this._todoListState();
           const result = TodoYaml.addTodoList(raw, entity);
           if (result.before !== undefined) this._listsBefore = result.before;
@@ -9548,7 +9548,7 @@ export class CalendarCardProEditor extends LitElement {
       this._string(this._ctx, 'history.move', { name }),
       undefined,
       () =>
-        this._writeRaw((raw) => {
+        this._writeYaml((raw) => {
           const next = TodoList.moveList(this._todoListState(), entity, to);
           this._todoListKeys = [...next.keys];
           return { ...raw, todo_lists: [...next.todo_lists] };
@@ -9596,7 +9596,7 @@ export class CalendarCardProEditor extends LitElement {
       this._string(ctx, 'history.remove', { name }),
       undefined,
       () =>
-        this._writeRaw((raw) => {
+        this._writeYaml((raw) => {
           const before = this._todoListState();
           const next = TodoYaml.removeTodoList(raw, entity, this._listsBefore);
           this._todoListKeys = TodoList.carryListKeys(
@@ -9720,7 +9720,7 @@ export class CalendarCardProEditor extends LitElement {
             const list = Todos.todoSetupOf(this._config!, this._rawConfig).rawSwitcher;
             if (list === undefined) return;
             this._commit(this._string(ctx, 'hint.add_todos_to_switcher'), undefined, () =>
-              this._writeRaw((raw) => TodoYaml.withSwitcher(raw, { list: [...list, 'todos'] })),
+              this._writeYaml((raw) => TodoYaml.withSwitcher(raw, { list: [...list, 'todos'] })),
             );
             this._say(this._string(ctx, 'hint.todos_added_to_switcher'));
           },
@@ -9742,7 +9742,7 @@ export class CalendarCardProEditor extends LitElement {
     const ctx = this._ctx;
     const name = TodoList.listName(entity, this.hass ?? undefined);
     this._commit(this._string(ctx, 'history.move', { name }), undefined, () =>
-      this._writeRaw((raw) => {
+      this._writeYaml((raw) => {
         const before = this._todoListState();
         const first = TodoList.listRows(before).length === 0;
         const moved = TodoList.moveToLists(raw, entity);
@@ -13368,6 +13368,38 @@ export class CalendarCardProEditor extends LitElement {
         old.entry === undefined ? old.to : undefined,
       ),
     );
+  }
+
+  /**
+   * Writes a change to the card's to-do lists, or to a switcher's list they bring, as `_report`
+   * writes every other edit: through `toStoredConfig`. The baseline is the YAML as the change
+   * leaves it, which is `_rawConfig` but for the lines the change writes, so every line the YAML
+   * holds stays as written, a malformed `todo_lists` entry and an authored switcher array
+   * included, and so does a line the change writes on purpose that equals a default: a
+   * four-layout switcher list that removing the last list takes `todos` from, a `todo_lists: []`
+   * it puts back. A root key the change takes away leaves the authored ones, and one it writes
+   * joins them, as `_writeRaw`'s do.
+   *
+   * @param make - The YAML after the change, from the YAML as it stands
+   */
+  private _writeYaml(
+    make: (raw: Readonly<Record<string, unknown>>) => Record<string, unknown> | undefined,
+  ): void {
+    if (!this._prepareForWrite()) return;
+    const before = this._rawConfig;
+    const next = make(before);
+    if (next === undefined) return;
+    for (const key of Object.keys(before)) {
+      if (!Helpers.hasOwn(next, key)) this._authoredRootKeys.delete(key);
+    }
+    for (const key of Object.keys(next)) {
+      if (!Helpers.hasOwn(before, key)) this._authoredRootKeys.add(key);
+    }
+    const merged = { ...Config.DEFAULT_CONFIG, ...next } as Types.Config;
+    const stored = Value.toStoredConfig(merged, this._authoredRootKeys, next);
+    this._adopt(stored);
+    if (Value.equalConfigs(stored, this._lastDispatched ?? {})) return;
+    this._send(stored);
   }
 
   /**
