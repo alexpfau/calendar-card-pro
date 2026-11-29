@@ -1541,11 +1541,12 @@ function inFlight(row: RowModel): boolean {
 }
 
 /**
- * A key made safe for an id.
+ * A key made safe for an id, one id per key: every character but a letter, a digit or `-` is
+ * written as `_`, its code point in hex and `_`, `_` included, so no two keys share an id.
  *
  * @param key - The key
  * @returns The id's part
  */
 function encodeId(key: string): string {
-  return key.replace(/[^a-zA-Z0-9_-]/g, '_');
+  return key.replace(/[^a-zA-Z0-9-]/gu, (ch) => `_${ch.codePointAt(0)!.toString(16)}_`);
 }

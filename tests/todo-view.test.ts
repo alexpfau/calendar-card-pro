@@ -280,6 +280,22 @@ describe('the To-dos view', () => {
     ]);
   });
 
+  it('gives each row its own description, whatever characters its uid holds', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(SHOPPING, [pushed('u:1', 'Milk'), pushed('u/1', 'Eggs'), pushed('u_3a_1', 'Tea')]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    const ids = ['u:1', 'u/1', 'u_3a_1'].map((uid) => {
+      const row = $(card, `[data-key="${CSS.escape(key(SHOPPING, uid))}"]`)!;
+      const id = row.querySelector('input.todo-ring')!.getAttribute('aria-describedby')!;
+      expect(card.shadowRoot!.getElementById(id)?.closest('[data-key]')).toBe(row);
+      return id;
+    });
+    expect(new Set(ids).size).toBe(3);
+  });
+
   it('draws All for a Today the card no longer offers, and keeps what was chosen', async () => {
     const at = home();
     const card = await mount({ ...LIST_CARD, todo_lists: [SHOPPING] }, at);
@@ -979,6 +995,25 @@ describe('the to-do popover', () => {
         service_data: { item: 'Bins in', due_date: '2026-11-20' },
       }),
     ]);
+  });
+
+  it('keeps the list picker, and focus on it, when the one list left is chosen', async () => {
+    const at = home();
+    const { card, root } = await addForm(at, 'Bins in');
+    card.hass = {
+      ...at.hass,
+      states: { ...at.hass.states, [CHORES]: { ...at.hass.states[CHORES], state: 'unavailable' } },
+    } as Types.Hass;
+    await settle([card]);
+    const select = root.querySelector<HTMLSelectElement>('select')!;
+    select.focus();
+    select.value = SHOPPING;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([card]);
+    expect(root.querySelector('select')).toBe(select);
+    expect(root.activeElement).toBe(select);
+    expect(text(select.selectedOptions[0])).toBe('Shopping');
+    expect(button(root, 'Add')!.disabled).toBe(false);
   });
 
   it('adds with details from the add row, its title carried and today seeded', async () => {

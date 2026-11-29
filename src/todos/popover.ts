@@ -678,6 +678,9 @@ export function addSession(
   let phase: 'edit' | 'sending' | 'unknown' = 'edit';
   let error = '';
   let touched = false;
+  // Once the list picker is drawn it stays, even with one list left to pick: replacing it with a
+  // label under the viewer's focus would drop that focus out of the open dialog.
+  let picker = false;
   const watch = () => update();
   session.watchers.add(watch);
 
@@ -754,6 +757,7 @@ export function addSession(
       // can again or another is picked, never moving the to-do elsewhere unasked (spec §10.2).
       const list = session.model().lists.find((each) => each.id === listId);
       const addable = choices.some((each) => each.id === listId);
+      picker ||= choices.length > 1 || !addable;
       if (!list && !choices.length) return html`<div class="cell">${strings.readOnly}</div>`;
       const busy = phase === 'sending';
       const editing = phase === 'edit';
@@ -834,7 +838,7 @@ export function addSession(
             : nothing
         }
         ${
-          choices.length > 1 || !addable
+          picker
             ? html`<label class="cell calendar popup">
                 <span class="dot" style="background:${list?.color ?? 'transparent'}"></span>
                 <select
