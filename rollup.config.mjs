@@ -181,15 +181,43 @@ export function stripComments(css) {
  * renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace or a
  * semicolon (see `collapseTemplateWhitespace`).
  *
- * Editor only. The card's templates are left as written, because there whitespace beside a
- * text node is part of the list view's snapshots (AGENTS.md). Safe only while no editor
- * template renders text under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces`.
+ * Editor only. The card's `html` templates are left as written, because there whitespace beside a
+ * text node is part of the list view's snapshots (AGENTS.md); its `css` templates are collapsed by
+ * `collapseCssWhitespace`. Safe only while no editor template renders text under `white-space:
+ * pre`, `pre-wrap`, `pre-line` or `break-spaces`.
  */
 const collapseEditorTemplateWhitespace = {
   name: 'collapse-editor-template-whitespace',
   transform(code, id) {
     if (!/[\\/]src[\\/]rendering[\\/]editor[\\/].*\.ts$/.test(id)) return null;
     const out = collapseTemplateWhitespace(code, id);
+    return out === null ? null : { code: out, map: null };
+  },
+};
+
+/**
+ * Collapses the indentation inside every other `css` template in `src/`, the card's stylesheets
+ * above all, which `collapseEditorTemplateWhitespace` does not reach. Their contents are string
+ * literals too, so once `stripCssComments` has taken the comments out, the indentation of what is
+ * left shipped as written: about 28 KB raw on the card, 2 KB gzip -9.
+ *
+ * A stylesheet's own whitespace is not rendered: a run spanning a line break goes beside a brace
+ * or a semicolon and becomes one space anywhere else, where it may be a combinator or separate two
+ * values, and quoted strings (`content`, `grid-template-areas`) are kept as written. So a rule
+ * that renders text under `white-space: pre` is unaffected; only the text an `html` template draws
+ * is, and the card's `html` templates are left alone, because whitespace beside a text node there
+ * is part of the list view's snapshots (AGENTS.md).
+ *
+ * Invisible to `stylesheet.test.ts`, which reads `cssText` from source; the collapse itself is
+ * tested in `compact-payloads.test.ts`.
+ */
+const collapseCssWhitespace = {
+  name: 'collapse-css-whitespace',
+  transform(code, id) {
+    if (!/[\\/]src[\\/].*\.ts$/.test(id) || /[\\/]src[\\/]rendering[\\/]editor[\\/]/.test(id)) {
+      return null;
+    }
+    const out = collapseTemplateWhitespace(code, id, { html: false });
     return out === null ? null : { code: out, map: null };
   },
 };
@@ -251,26 +279,180 @@ function editorPrivateMembers() {
   return new RegExp(`^(?:${names.join('|')})$`);
 }
 
+/** Where the editor's sources live, which the card's renaming leaves to the editor's own. */
+const EDITOR_SOURCES = `${sep}rendering${sep}editor${sep}`;
+
+/**
+ * Every `.ts` file under a directory.
+ *
+ * @param dir - Directory to walk
+ * @returns File paths
+ */
+function typeScriptFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return typeScriptFiles(path);
+    return entry.name.endsWith('.ts') ? [path] : [];
+  });
+}
+
+/**
+ * @param node - A declaration
+ * @returns Whether it is declared `private` or `protected`
+ */
+function isHidden(node) {
+  return (ts.getModifiers(node) ?? []).some(
+    (m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword,
+  );
+}
+
+/**
+ * The card's own members terser may rename, by rule rather than by list: every `private` or
+ * `protected` member of a class outside `src/rendering/editor/` whose name starts with `_` and
+ * carries no decorator. Terser leaves property names alone by default, so each reached the card
+ * in full wherever it was used, thousands of times in all.
+ *
+ * Renaming is consistent across the bundle, so a member is safe wherever the card only ever
+ * reaches it as `this._x`. A name is therefore kept, in every class, wherever `src/` uses it in a
+ * way a rename cannot follow: declared public or with a decorator (Lit reads a decorated member
+ * by its name), declared in an interface or a type (such a shape crosses into Home Assistant, a
+ * cache or the editor), written as an object literal's key or a destructuring key, or read off
+ * anything but `this` or `super`. The leading underscore is what keeps Lit's own protected
+ * lifecycle (`render`, `updated`, `willUpdate`) out.
+ *
+ * Home Assistant and card-mod reach the card through its public members, its DOM and its custom
+ * properties, never through a private member.
+ *
+ * A renamed name the source could still reach by its string breaks once renamed, so the build
+ * refuses to start rather than ship that: a string literal naming one (`changed.has('_x')`,
+ * `'_x' in el`, `el['_x']`), outside a type, where it is erased (`CalendarCardPro['_move']`); or a
+ * Lit property binding to one in a template (`.${'_x'}=`).
+ *
+ * @param root - The sources to read
+ * @returns The names renamed, sorted, and the names declared that way but kept
+ */
+export function cardPrivateMembers(root = 'src') {
+  const files = typeScriptFiles(root).map((path) => ({
+    path,
+    ast: ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true),
+  }));
+  const declared = new Set();
+  const kept = new Set();
+  const keep = (name) => name.startsWith('_') && kept.add(name);
+
+  for (const { path, ast } of files) {
+    const editor = path.includes(EDITOR_SOURCES);
+    (function visit(node) {
+      const named = node.name && ts.isIdentifier(node.name) ? node.name.text : undefined;
+      if (
+        named &&
+        ts.isClassLike(node.parent) &&
+        (ts.isPropertyDeclaration(node) ||
+          ts.isMethodDeclaration(node) ||
+          ts.isGetAccessorDeclaration(node) ||
+          ts.isSetAccessorDeclaration(node))
+      ) {
+        if (!isHidden(node) || (ts.getDecorators(node)?.length ?? 0) > 0) keep(named);
+        else if (!editor && named.startsWith('_')) declared.add(named);
+      } else if (named && ts.isParameter(node) && ts.isConstructorDeclaration(node.parent)) {
+        if (ts.getModifiers(node)?.length) {
+          if (!isHidden(node)) keep(named);
+          else if (!editor && named.startsWith('_')) declared.add(named);
+        }
+      } else if (
+        named &&
+        (ts.isPropertySignature(node) ||
+          ts.isMethodSignature(node) ||
+          ts.isPropertyAssignment(node) ||
+          ts.isShorthandPropertyAssignment(node) ||
+          ((ts.isMethodDeclaration(node) ||
+            ts.isGetAccessorDeclaration(node) ||
+            ts.isSetAccessorDeclaration(node)) &&
+            ts.isObjectLiteralExpression(node.parent)))
+      ) {
+        keep(named);
+      } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+        const key = node.propertyName ?? node.name;
+        if (ts.isIdentifier(key)) keep(key.text);
+      } else if (
+        ts.isPropertyAccessExpression(node) &&
+        node.expression.kind !== ts.SyntaxKind.ThisKeyword &&
+        node.expression.kind !== ts.SyntaxKind.SuperKeyword
+      ) {
+        keep(node.name.text);
+      }
+      ts.forEachChild(node, visit);
+    })(ast);
+  }
+
+  const names = [...declared].filter((name) => !kept.has(name)).sort();
+  const renamed = new Set(names);
+  for (const { path, ast } of files) {
+    (function visit(node) {
+      if (
+        ts.isStringLiteralLike(node) &&
+        renamed.has(node.text) &&
+        !ts.isLiteralTypeNode(node.parent)
+      ) {
+        throw new Error(`${path} quotes ${node.text}, which the card build renames`);
+      }
+      if (ts.isTemplateLiteralToken(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+        for (const [, name] of node.text.matchAll(/\s\.([\w$]+)\s*=/g)) {
+          if (renamed.has(name)) {
+            throw new Error(`${path} binds .${name} in a template, which the card build renames`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    })(ast);
+  }
+  return { names, kept: [...kept].filter((name) => declared.has(name)).sort() };
+}
+
+/**
+ * The card's renamed members as a pattern terser matches a property name against.
+ *
+ * @returns A pattern matching exactly `cardPrivateMembers().names`
+ */
+function cardMemberPattern() {
+  const { names } = cardPrivateMembers();
+  return new RegExp(`^(?:${names.map((name) => name.replace(/\$/g, '\\$')).join('|')})$`);
+}
+
 /**
  * Rechecks the renamed members on every build, `--watch` rebuilds included. Terser is built once
  * with the list read when the build started, so a member decorated, added or quoted since then
  * would be renamed by a stale list; the build stops and asks for a restart instead.
  *
  * @param renamed - The pattern terser was built with
+ * @param current - Reads the pattern again
+ * @param whose - Whose members, for the message
  * @returns The plugin
  */
-function keepRenamedMembers(renamed) {
+function keepRenamedMembers(renamed, current, whose) {
   return {
     name: 'keep-renamed-members',
     buildStart() {
-      if (editorPrivateMembers().source !== renamed.source) {
+      if (current().source !== renamed.source) {
         this.error(
-          'The private members of element.ts changed since this build started; restart it so terser renames the current set',
+          `The private members of ${whose} changed since this build started; restart it so terser renames the current set`,
         );
       }
     },
   };
 }
+
+/**
+ * Refuses, at the start of every dev build, a source the production build could not rename
+ * safely (`cardPrivateMembers`). A dev build renames nothing, so a member read by its string works
+ * there and breaks only in production; this stops it in both.
+ */
+const refuseCardMemberReads = {
+  name: 'refuse-card-member-reads',
+  buildStart() {
+    cardPrivateMembers();
+  },
+};
 
 /**
  * The plugin chain, built fresh for each output.
@@ -280,15 +462,22 @@ function keepRenamedMembers(renamed) {
  * results that depend on which build ran first.
  *
  * @param options - Disable compaction only for the emitted equivalence test's control; `editor`
- *   adds the editor's own template whitespace collapse, terser options and member renaming
+ *   adds the editor's own template whitespace collapse, terser options and member renaming. The
+ *   card renames its own members in a production build only (`cardPrivateMembers`): a dev build
+ *   keeps them readable, for debugging in Home Assistant and for the tools that read them there
  * @returns The plugins, in order
  */
 export function createBuildPlugins({ compactPayloads = true, editor = false } = {}) {
-  const renamed = editor ? editorPrivateMembers() : undefined;
+  const renamed = editor ? editorPrivateMembers() : isProd ? cardMemberPattern() : undefined;
   return [
-    ...(editor ? [keepRenamedMembers(renamed)] : []),
+    ...(editor
+      ? [keepRenamedMembers(renamed, editorPrivateMembers, 'element.ts')]
+      : renamed
+        ? [keepRenamedMembers(renamed, cardMemberPattern, "the card's classes")]
+        : [refuseCardMemberReads]),
     ...(compactPayloads ? [compactDayjsLocales(), compactEditorStrings()] : []),
     stripCssComments,
+    collapseCssWhitespace,
     ...(editor ? [collapseEditorTemplateWhitespace] : []),
     replace({
       preventAssignment: true,
@@ -366,7 +555,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
         // The card keeps the options above exactly.
         ...(editor ? { reduce_funcs: false, inline: 1, hoist_funs: true } : {}),
       },
-      ...(editor ? { mangle: { properties: { regex: renamed } } } : {}),
+      ...(renamed ? { mangle: { properties: { regex: renamed } } } : {}),
       format: {
         // Remove comments in production
         comments: false,

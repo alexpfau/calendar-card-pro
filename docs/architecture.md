@@ -344,9 +344,14 @@ authored translations, browser requirements and the two-file layout unchanged.
   inside the editor; every other language's vector is its own file (see _Editor Languages_).
 - **Editor templates.** In files under `src/rendering/editor/` only, a run of ASCII whitespace
   spanning a line break in an `html` template becomes one space, outside quoted attributes and
-  comments, and in the stylesheet it goes beside a brace or semicolon. The card's templates keep
-  their whitespace, which its list-view snapshots depend on; the editor's are safe only while
-  none renders text under a preserving `white-space`.
+  comments. The card's `html` templates keep their whitespace, which its list-view snapshots
+  depend on; the editor's are safe only while none renders text under a preserving
+  `white-space`.
+- **Stylesheets.** In every `css` template in `src/`, in both builds, such a run goes beside a
+  brace or semicolon and becomes one space elsewhere; quoted strings and comments are kept. A
+  run beside an interpolation keeps its space unless a brace or semicolon is on its other side,
+  since the interpolation may be a value or a whole stylesheet. A stylesheet's whitespace is
+  never drawn, so this constrains no source.
 - **Guards.** The transforms reject duplicate or unknown keys, non-string values, unsupported
   source shapes and unsafe locale initializers. Tests compare unoptimized and compacted output
   across languages, thresholds and the suite's timezones; the source-only translation checks stay
@@ -356,7 +361,16 @@ The editor build also tunes terser on its own (`rollup.config.mjs`): less inlini
 rewards, and renamed private members of the editor element (`editorPrivateMembers`). The renaming
 covers the undecorated `private` and `protected` members of `element.ts`; the build refuses to
 start if any of them appears as a whole string literal in `src/`, since a member read by its name
-would break. The card keeps its options and stays byte-identical.
+would break. The card keeps its compression options.
+
+A production card renames its own members as well (`cardPrivateMembers`): every undecorated
+`private` or `protected` member whose name starts with `_`, in a class outside the editor, unless
+`src/` uses that name where a rename cannot follow (declared public or decorated, a type member,
+an object or destructuring key, or read off anything but `this`). The rule names no member, so
+one added later is covered. Every build refuses a string naming a renamed member outside a type,
+and a template binding to one; a dev build renames nothing, so its members stay readable in Home
+Assistant. `check:bundle` reads the emitted card for a renamed name left as a property or named
+in a string.
 
 ## 🧩 Module Responsibilities
 

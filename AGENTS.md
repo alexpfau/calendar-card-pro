@@ -702,13 +702,34 @@ guard. The emitted equivalence tests run through the real Rollup plugin chain un
 the DST projects. Incremental builds must regenerate every language vector when English keys
 change. See _Compact Payloads, Readable Sources_ in `docs/architecture.md`.
 
+Both builds also collapse the indentation in every `css` template in `src/`
+(`rollup.config.mjs` › `collapseCssWhitespace`), the card's stylesheets above all. That
+constrains nothing: a stylesheet's own whitespace is never drawn, and quoted strings, such as
+a `content` value or `grid-template-areas`, are kept as written. The card's `html` templates
+are not touched, because whitespace beside a text node there is part of its snapshots. One
+thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
+`cssText` in a built card reads as one line where the source has several.
+
 The editor build goes further, and two of its steps constrain source. It collapses the
-indentation in editor `html` and `css` templates, so an editor template must never render text
+indentation in editor `html` templates too, so an editor template must never render text
 under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces`. And it renames the
 undecorated `private` and `protected` members of `element.ts` (`rollup.config.mjs` ›
 `editorPrivateMembers`), so never read one by its name as a string; the build refuses to start
 if one appears as a whole string literal in `src/`. The editor's component tests import source,
 so neither step is visible to them; compare a built bundle when changing either.
+
+A production build renames the card's own members too (`rollup.config.mjs` ›
+`cardPrivateMembers`), by rule rather than by list, so a member is covered the day it lands:
+every undecorated `private` or `protected` member whose name starts with `_`, in every class
+outside the editor, unless `src/` uses that name anywhere a rename cannot follow. That means
+declared public or with a decorator, declared in an interface or a type, written as an object
+literal's or a destructuring key, or read off anything but `this`. The one thing to avoid is
+reading a member by its name: every build, dev included, refuses to start on a string naming a
+renamed member outside a type (`CalendarCardPro['_move']` is fine, `changed.has('_move')` is
+not) and on a template binding such as `._move=`. Decorate a member Lit has to see by name. A
+dev build renames nothing, so its members stay readable when inspecting a card in Home
+Assistant. `check:bundle` reads the production card for a renamed name left as a property or
+named in a string; the suite imports source and sees none of this.
 
 **`generate-en-gb.mjs` is the one with a trap in it.** `src/rendering/editor/translations/en-GB.json`
 is generated, not maintained — `en-gb.mjs` holds the substitution list, the generator writes
@@ -2569,10 +2590,13 @@ export function getView(config: Config): View {
 are a string literal, so no minifier looks inside one — comments there used to ship to every
 user, and half the stylesheet was comment. That is fixed at build time by the
 `strip-css-comments` plugin in `rollup.config.mjs`, which removes them from both
-`rendering/styles.ts` and `rendering/editor/styles.ts` and takes roughly **62 KB raw** off
+`rendering/styles.ts` and `rendering/editor/styles.ts` and takes roughly **290 KB raw** off
 the eager path — nearly all of it the card, since
 `rendering/styles.ts` is where the reasoning lives and the editor's share has held at 860
-bytes across every rebase.
+bytes across every rebase. The indentation left around the rules does not ship either:
+`collapse-css-whitespace` runs next and takes about 28 KB raw more off the card. It runs in
+both arms of the measurement below, and it leaves comments as written, so the delta is the
+comments alone.
 
 🚨 **That figure is deliberately approximate, and writing an exact one here is a mistake the
 same author has now made three times, in one session.** It moves with every comment anyone
