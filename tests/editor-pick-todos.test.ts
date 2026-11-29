@@ -49,6 +49,32 @@ type Card = HTMLElement & {
   updateComplete: Promise<unknown>;
 };
 
+/** What a part says, read as a viewer and a screen reader read it: its name and its text. */
+const words = (element: Element): string =>
+  `${element.getAttribute('aria-label') ?? ''} ${element.textContent ?? ''}`
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * The list a part belongs to as a viewer reads it, the oracle the picks are held to: the one list
+ * whose name or one of whose to-dos the part shows. Read off the drawn words, never off the
+ * attributes the editor reads, so a pick that opens the other list cannot agree with it.
+ *
+ * @param element - The part
+ * @returns The list, or undefined where the part names neither or both
+ */
+function listShown(element: Element): string | undefined {
+  const said = words(element);
+  const names: Record<string, ReadonlyArray<string>> = {
+    [CHORES]: ['Chores', ...CHORE_ITEMS.map((item) => item.summary)],
+    [SHOPPING]: ['Shopping', ...SHOPPING_ITEMS.map((item) => item.summary)],
+  };
+  const lists = Object.keys(names).filter((list) =>
+    names[list].some((name) => said.includes(name)),
+  );
+  return lists.length === 1 ? lists[0] : undefined;
+}
+
 /** The editor's own handling of a pick, handed a part as the picker finds it. */
 type Picks = { _pickPart(part: PickedPart): void };
 
@@ -357,6 +383,7 @@ describe('Pick From Preview’s to-do parts', () => {
     );
     const keys = [CHORES, SHOPPING];
     const opened = new Map<string, Set<string>>();
+    const mismatched: string[] = [];
     for (const part of parts.values()) {
       // Each from the overview, so a pick that opens nothing reads as the overview, never as the
       // page an earlier pick left open.
@@ -368,7 +395,14 @@ describe('Pick From Preview’s to-do parts', () => {
       const list = keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ?? `(${page})`;
       const selector = entryOf(part.element)!.selector;
       opened.set(selector, new Set([...(opened.get(selector) ?? []), list]));
+      // Each part opens its own list, as a viewer reads it off the part.
+      // A list's folded done to-dos say only how many: they are the list whose pane holds them.
+      const pane = part.element.closest('.todo-view')?.querySelector('.todo-pane-title');
+      const shown = listShown(part.element) ?? (pane ? listShown(pane) : undefined);
+      if (shown !== list)
+        mismatched.push(`${selector} "${words(part.element)}": ${list}, not ${shown}`);
     }
+    expect(mismatched).toEqual([]);
     expect(
       Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
     ).toEqual({
