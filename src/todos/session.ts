@@ -10,7 +10,7 @@
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
 import { calendarColors } from './colors';
-import { type ResolvedTodos, normalizeTodoLists, resolveTodos } from './config';
+import { type ResolvedTodos, listLane, normalizeTodoLists, resolveTodos } from './config';
 import type { TodoHost, TodoKit } from './kit';
 import { type Model, buildModel } from './model';
 import type { Reason } from './ops';
@@ -26,6 +26,7 @@ export class Session {
   private version = 0;
   private built?: { key: readonly unknown[]; model: Model };
   private listsMemo?: { from: unknown; lists: TodoListConfig[]; todos: ResolvedTodos };
+  private lanesMemo?: { from: unknown; lanes: ReadonlyMap<string, string | undefined> };
   private modalityStops = 0;
   private stopModality?: () => void;
   /** Told whenever the model may have moved, beside the host. */
@@ -86,6 +87,32 @@ export class Session {
       : resolveTodos(config.todos, warn);
     this.listsMemo = { from, lists, todos };
     return this.listsMemo;
+  }
+
+  /**
+   * The lane a list's to-dos are drawn in where a layout draws lanes (spec §5): the lane its `lane`
+   * names, once per configuration, with a warning where it names none.
+   *
+   * @param listId - The list
+   * @returns The lane's key, or undefined
+   */
+  laneOf(listId: string): string | undefined {
+    const config = this.host.config();
+    if (this.lanesMemo?.from !== config) {
+      const lanes = new Map<string, string | undefined>();
+      for (const list of this.lists()) {
+        const lane = listLane(list.lane, config.entities);
+        if (list.lane && lane === undefined) {
+          this.kit.Logger.warn(
+            `todo_lists: ${list.entity} names a lane no calendar draws in:`,
+            list.lane,
+          );
+        }
+        lanes.set(list.entity, lane);
+      }
+      this.lanesMemo = { from: config, lanes };
+    }
+    return this.lanesMemo.lanes.get(listId);
   }
 
   /** The `todos:` block, resolved. */

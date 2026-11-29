@@ -23,13 +23,13 @@ todo_lists:
 - `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
   for a list such as groceries that has no dates worth showing there.
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
-  writes these entries, and each list's page sets its name, color and calendar days.
+  writes these entries, and each list's page sets its name, color, calendar days and lane.
 
 ## 📅 On Calendar Days
 
-A to-do with a due date shows on its day among the day's events, in List, Columns and Month and in
-the day's panel, so a day shows what is planned and what needs doing together. Each to-do keeps its
-list's color and its circle, ready to check off.
+A to-do with a due date shows on its day among the day's events, in List, Columns, Grid and Month
+and in the day's panel, so a day shows what is planned and what needs doing together. Each to-do
+keeps its list's color and its circle, ready to check off.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -55,6 +55,10 @@ todos:
 - Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins
   the day's **+N more**, which names events and to-dos apart. Narrower, a small ring under a day's
   date marks its to-dos, and the day's list below the month holds them after its events.
+- Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
+  and one with a time at that time, wherever no event is drawn. To-dos that would touch are drawn
+  as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted after the day's date,
+  as **+2**, which opens the day's panel.
 - While any list holds an overdue to-do, today starts with a count such as **2 overdue**, which
   opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
@@ -64,11 +68,44 @@ todos:
 
 ::: details When a To-do Is Not on Its Day
 A to-do shows on a day only with a due date, from a list without `show_in_calendar: false`, on a
-day the card shows. Grid shows no to-dos on its days, and a compact card that is folded adds no
-day for to-dos alone. With `show_completed: false`, a checked to-do stays on its day for the 3
-seconds it can be taken back, then leaves. The overdue count on today covers every list, including
-those kept off the days.
+day the card shows. A compact card that is folded adds no day for to-dos alone. With
+`show_completed: false`, a checked to-do stays on its day for the 3 seconds it can be taken back,
+then leaves. The overdue count on today covers every list, including those kept off the days.
+
+In Grid, a to-do with a time is counted after its date rather than drawn when its time is outside
+the hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do
+with a date alone. Its time decides where it goes; Grid never moves it, and never moves an event.
 :::
+
+### In a Calendar's Lane
+
+On a card with [calendar lanes](/features/lanes), `lane` puts a list's to-dos in one lane, so
+Anna's chores stand beside Anna's events.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.anna
+  - calendar.ben
+lanes: true
+todo_lists:
+  - entity: todo.anna_chores
+    lane: calendar.anna
+  - todo.household
+```
+
+| Option              | Type   | Default | Description                                                                |
+| ------------------- | ------ | ------- | -------------------------------------------------------------------------- |
+| `todo_lists → lane` | string | -       | The lane the list's to-dos are drawn in: a lane's name, or a calendar's ID |
+
+- `lane` takes a lane's name, as a calendar's own `lane` writes it, or a calendar's entity ID,
+  which means the lane that calendar is drawn in.
+- In List and Columns the list's to-dos sit among that lane's events, by time. In Grid, a to-do
+  with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
+  band, which the lanes share.
+- A list without `lane`, or whose lane is not shown, keeps its to-dos in the day's own row under
+  the lanes; in Grid its to-dos with a time are counted after the date. The overdue count and a
+  day's **+N more** stay in that row too.
 
 ## 🗂️ The Sidebar
 

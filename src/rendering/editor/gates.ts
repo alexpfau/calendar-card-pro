@@ -685,8 +685,26 @@ export const HAS_CALENDAR: Prereq = {
 /** The gate {@link HAS_CALENDAR} is the one condition of; its fields are the plan's to name. */
 export const CALENDAR_GATE: Gate = { fields: [], requires: [HAS_CALENDAR], kind: 'gate' };
 
+/**
+ * What a to-do list's Lane waits on (spec §5): a layout of the card's drawing lanes. Read for the
+ * card as a whole by the list's page, which belongs to no layout (`plan.ts` › `planTodoList`).
+ */
+export const LANES_DRAWN: Prereq = {
+  field: 'layout:lanes',
+  opens: [true],
+  holds: (value) => value === true,
+  needsKey: 'gate.needs.lanes_drawn',
+  whenKey: 'gate.when.lanes_drawn',
+};
+
+/** The gate {@link LANES_DRAWN} is the one condition of. */
+export const LANE_GATE: Gate = { fields: [], requires: [LANES_DRAWN], kind: 'gate' };
+
 /** The gates outside `GATES` and `ENTRY_GATES`, which the kind of card opens, by name. */
-export const KIND_GATES: Readonly<Record<string, Gate>> = { calendar: CALENDAR_GATE };
+export const KIND_GATES: Readonly<Record<string, Gate>> = {
+  calendar: CALENDAR_GATE,
+  lanes: LANE_GATE,
+};
 
 /**
  * The edits that open a gate, in order: its requirements, then one of its `anyOf` branches.

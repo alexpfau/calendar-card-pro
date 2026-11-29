@@ -1441,6 +1441,7 @@ describe('the renderers’ and the popover’s seams', () => {
             <td class="event">${mark(layout, todos)}</td>
           </tr>`,
     ],
+    inLane: (_todos, lane) => lane === null,
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),

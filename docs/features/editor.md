@@ -738,8 +738,9 @@ search finds it too, since such a card keeps its size without a layout.
   it leaves puts the list back.
 - **A list missing from Home Assistant** reads **Not found in Home Assistant** on its row.
 
-A list's page holds its **Name**, its **Color** and **Show on Calendar Days**. Color reads
-**Automatic** with the color the card picks for it until you choose one. Under them, **What This
+A list's page holds its **Name**, its **Color**, **Show on Calendar Days** and, once a layout draws
+[lanes](/features/lanes), its **Lane**. Color reads **Automatic** with the color the card picks for
+it until you choose one. Under them, **What This
 List Can Do** names what its integration lets the card do with it, such as **Add · Check off ·
 Rename · Delete · Due dates**.
 

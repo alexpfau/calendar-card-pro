@@ -444,6 +444,80 @@ describe('List', () => {
     // No to-do sits in a lane.
     expect($$(card, '.lane-cell:not(.lane-across) .todo-cell')).toEqual([]);
   });
+
+  /** A laned list day's lane cell, by its key, and the day's own row under the lanes. */
+  const laneDay = (card: Card, key: string) =>
+    $(card, `#calendar-card-day-${key}`)!.closest('.lane-day')!;
+  const laneCell = (card: Card, key: string, lane: string) =>
+    laneDay(card, key).querySelector(`.lane-cell[data-lane="${lane}"]`);
+  const acrossOf = (card: Card, key: string) => laneDay(card, key).querySelector('.lane-across');
+
+  it('draws a list’s to-dos in the lane it names, among the lane’s events by time', async () => {
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 4,
+        lanes: true,
+        todo_lists: [
+          { entity: CHORES, lane: ANNA },
+          { entity: SHOPPING, show_in_calendar: false },
+        ],
+      },
+      900,
+    );
+    expect(rowsOf(laneCell(card, '2026-06-17', ANNA)!)).toEqual([
+      // Standup is over by 10:00, and List draws no past event.
+      '○ Call the dentist',
+      '○ Empty the dishwasher',
+      'Dentist',
+      '○ Take out the recycling',
+    ]);
+    expect(rowsOf(laneCell(card, '2026-06-17', BEN)!)).toEqual(['Football']);
+    // The overdue entry stays the day's own, in the row under the lanes, with nothing else there.
+    expect(rowsOf(acrossOf(card, '2026-06-17')!)).toEqual(['⊙']);
+    expect(laneCell(card, '2026-06-17', ANNA)!.getAttribute('role')).toBe('group');
+  });
+
+  it('caps a day’s to-dos across its lanes, its one "+N more" in the day’s own row', async () => {
+    lists = { ...lists, [CHORES]: BUSY };
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 4,
+        lanes: true,
+        todo_lists: [
+          { entity: CHORES, lane: BEN },
+          { entity: SHOPPING, show_in_calendar: false },
+        ],
+      },
+      900,
+    );
+    const thursday = rowsOf(laneCell(card, '2026-06-18', BEN)!);
+    expect(thursday.filter((row) => row.startsWith('○'))).toHaveLength(8);
+    expect(rowsOf(acrossOf(card, '2026-06-18')!)).toEqual(['+3 more']);
+  });
+
+  it('takes a lane by its name, and draws a list whose lane names none under the lanes', async () => {
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 4,
+        lanes: true,
+        entities: [
+          { entity: ANNA, lane: 'Family' },
+          { entity: BEN, lane: 'Family' },
+        ],
+        todo_lists: [
+          { entity: CHORES, lane: 'Family' },
+          { entity: SHOPPING, lane: 'calendar.nobody', show_in_calendar: true },
+        ],
+      },
+      900,
+    );
+    expect(rowsOf(laneCell(card, '2026-06-17', 'Family')!)).toContain('○ Call the dentist');
+    // Shopping's Saturday Bread names no lane: the day's own row.
+    expect(rowsOf(acrossOf(card, '2026-06-20')!)).toEqual(['○ Bread']);
+  });
 });
 
 describe('a calendar to-do that leaves', () => {
@@ -749,6 +823,30 @@ describe('Columns', () => {
     const cell = $(card, '.todo-across')!;
     expect(cell.style.gridArea).toMatch(/^4 \/ 1/);
     expect([...cell.querySelectorAll('.todo-title')].map(text)).toContain('Call the dentist');
+  });
+
+  it('draws a list’s to-dos in its lane’s row, and adds a row under the lanes only for the rest', async () => {
+    const card = await mount(
+      {
+        ...COLUMNS,
+        days_to_show: 3,
+        lanes: true,
+        todo_lists: [
+          { entity: CHORES, lane: BEN },
+          { entity: SHOPPING, show_in_calendar: false },
+        ],
+      },
+      1200,
+    );
+    const ben = $$(card, `.lane-cell[data-lane="${BEN}"]`)[0];
+    expect(rowsOf(ben)).toEqual([
+      '○ Call the dentist',
+      '○ Empty the dishwasher',
+      'Football',
+      '○ Take out the recycling',
+    ]);
+    // Only today's overdue entry is left for the row under the lanes.
+    expect($$(card, '.todo-across').map((cell) => rowsOf(cell))).toEqual([['⊙']]);
   });
 });
 

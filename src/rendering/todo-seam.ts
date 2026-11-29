@@ -28,6 +28,14 @@ export interface TodoRows {
   readonly staged?: boolean;
   /** Whether the overdue entry leads the rows, as in the Day Panel; a Day List's is its header's. */
   readonly entry?: boolean;
+  /**
+   * On a day drawn in lanes, which rows these are: a lane's, by its key, its list's to-dos among its
+   * events, or `null` for the day's own row under the lanes, holding the overdue entry, the to-dos
+   * no drawn lane takes and the day's one "+N more" (spec §5). Absent for a day without lanes.
+   */
+  readonly lane?: string | null;
+  /** The lanes drawn, by key, in order, beside `lane`. */
+  readonly lanes?: ReadonlyArray<string>;
 }
 
 /** What a wide month's week tells the leaves about a day holding to-dos. */
@@ -94,6 +102,11 @@ export interface TodoLeaves {
   grid(input: TodoGridInput): TodoGridParts;
   /** A day's rows, its events among them, in the day's order (spec §4.1). */
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
+  /**
+   * Whether a day drawn in lanes draws any of its to-dos in a lane, by its key, or in its own row
+   * under them for `null` (spec §5).
+   */
+  inLane(todos: unknown, lane: string | null, lanes: ReadonlyArray<string>): boolean;
   /** How many rows a day's to-dos take in a Day List. */
   count(todos: unknown): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */

@@ -30,6 +30,7 @@ import {
   overdueCount,
   planMonthDay,
   projectTodos,
+  splitByLane,
 } from './project';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
@@ -425,8 +426,22 @@ export function createCalendar(
       const todos = rows.todos === undefined ? day.todos : day.todos.slice(0, rows.todos);
       return mergeDay(events, todos, day.key, false, !!rows.entry && day.overdue > 0);
     }
+    if (rows.lanes && rows.lane !== undefined) {
+      const split = laneSplit(day, rows.lanes);
+      const todos = split.lanes.get(rows.lane) ?? [];
+      if (rows.lane !== null) return mergeDay(events, todos, day.key, day.latestFirst);
+      const items = mergeDay(events, todos, day.key, day.latestFirst, day.overdue > 0);
+      return split.more > 0 ? [...items, { kind: 'more', count: split.more }] : items;
+    }
     return capTodos(mergeDay(events, day.todos, day.key, day.latestFirst, day.overdue > 0));
   };
+
+  /** A laned day's kept to-dos by the lane drawing each, `null` for its own row (spec §5). */
+  const laneSplit = (day: CalendarDay, lanes: readonly string[]) =>
+    splitByLane(day.todos, day.latestFirst, (todo) => {
+      const lane = day.session.laneOf(todo.list.id);
+      return lane !== undefined && lanes.includes(lane) ? lane : null;
+    });
 
   /** The Day Panel's status row among its rows. */
   const STATUS = Symbol('status');
@@ -758,11 +773,19 @@ export function createCalendar(
     moreParts,
     denseName,
     glyph,
-    laneOf: () => undefined,
+    laneOf: (session, listId) => session.laneOf(listId),
   });
 
   const leaves: TodoLeaves = {
     grid: grid.leaf,
+    inLane: (todos, lane, lanes) => {
+      const day = todos as CalendarDay;
+      const split = laneSplit(day, lanes);
+      return (
+        (split.lanes.get(lane)?.length ?? 0) > 0 ||
+        (lane === null && (day.overdue > 0 || split.more > 0))
+      );
+    },
     rows: rowsLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),

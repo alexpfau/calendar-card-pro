@@ -735,10 +735,10 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:show_weather A LCGM',
     ],
   ],
-  // A list's page (spec §18.2): who the list is first, then where it appears. What This List Can
-  // Do draws facts and no field, so it holds no row here.
+  // A list's page (spec §18.2): who the list is first, then where it appears: on calendar days, and
+  // in which lane (spec §5). What This List Can Do draws facts and no field, so it holds no row here.
   ['To-do List', 'Name & Color', '', ['todo_list:name E', 'todo_list:color E']],
-  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E']],
+  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E', 'todo_list:lane E']],
 ];
 
 /** Every heading in the registry, entry groups and a to-do list's included. */
@@ -758,15 +758,15 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
-    // Then the seven only a card with to-do lists builds: the Sidebar Button and the To-dos page's,
-    // and a list's page's three: its name, its color and Show on Calendar Days.
+    // Then the eight only a card with to-do lists builds: the Sidebar Button and the To-dos page's,
+    // and a list's page's four: its name, its color, Show on Calendar Days and its Lane.
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(279);
-    expect(PLACED).toHaveLength(279);
+    expect(BUILT.size).toBe(280);
+    expect(PLACED).toHaveLength(280);
   });
 
   it('has no field built but unplaced', () => {

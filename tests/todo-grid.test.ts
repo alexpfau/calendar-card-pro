@@ -524,6 +524,40 @@ describe('Grid’s to-dos', () => {
   });
 });
 
+describe('Grid’s lanes', () => {
+  it('draws a list’s markers in the lane it names, and counts a list no lane takes', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: [pushed('s1', 'Buy stamps', { due: '2026-06-17T13:00:00Z' })],
+    };
+    const card = await mount({
+      lanes: true,
+      days_to_show: 3,
+      todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING],
+    });
+    const today = $$(card, '.todo-grid-day[data-column="0"] .todo-grid-marker');
+    // Football is Ben's: in Anna's lane 18:15 is free.
+    expect(today.map((marker) => text(marker))).toEqual([
+      'Feed the cat · +1 more',
+      'Take out the recycling',
+    ]);
+    expect(
+      today.map((marker) => [
+        styleOf(marker, 'inset-inline-start'),
+        styleOf(marker, 'inline-size'),
+      ]),
+    ).toEqual([
+      ['0%', '50%'],
+      ['0%', '50%'],
+    ]);
+    // After the drawn hours, and Shopping, which names no lane: counted, never across the lanes.
+    expect(marks(card)[0]).toBe('0 +2');
+    // Date-only ones stay in the band the lanes share.
+    expect(pills(card)).toContain('2/2 Call the dentist');
+  });
+});
+
 describe('Grid’s events beside its to-dos', () => {
   /** The card's refit calls: true for a full one, false for none. */
   const refits = (card: Card) => {

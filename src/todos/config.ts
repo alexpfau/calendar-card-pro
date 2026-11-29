@@ -73,7 +73,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
   for (const item of items as unknown[]) {
     const entry: Types.TodoListEntry =
       typeof item === 'string' ? { entity: item } : isBlock(item) ? item : {};
-    const { entity, name, color, show_in_calendar: onDays } = entry;
+    const { entity, name, color, show_in_calendar: onDays, lane } = entry;
     if (typeof entity !== 'string' || !TODO_ID.test(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
       continue;
@@ -82,7 +82,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     if (
       (name != null && !text(name)) ||
       (color != null && !text(color)) ||
-      (onDays !== undefined && typeof onDays !== 'boolean')
+      (onDays !== undefined && typeof onDays !== 'boolean') ||
+      (lane != null && !text(lane))
     ) {
       warn?.('todo_lists entry reads a member as its default:', item);
     }
@@ -91,9 +92,38 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       name: text(name),
       color: text(color),
       show_in_calendar: onDays !== false,
+      lane: text(lane)?.trim(),
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;
+}
+
+/**
+ * The lane a list's to-dos are drawn in (spec §5): the one its `lane` names by the lane's own key,
+ * else the lane its first entry draws the calendar it names into; none where it names neither. A
+ * lane's key is an entry's `lane`, trimmed, else its calendar's id, as `utils/lanes.ts` › `laneKey`
+ * reads it, which `todos.js` cannot import.
+ *
+ * @param lane - The list's `lane`
+ * @param entities - The card's calendar entries
+ * @returns The lane's key, or undefined
+ */
+export function listLane(
+  lane: string | undefined,
+  entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
+): string | undefined {
+  if (!lane) return undefined;
+  const key = (entry: string | Types.EntityConfig) => {
+    if (typeof entry === 'string') return entry;
+    const own = typeof entry.lane === 'string' ? entry.lane.trim() : '';
+    return own !== '' ? own : entry.entity;
+  };
+  const entries = entities ?? [];
+  if (entries.some((entry) => key(entry) === lane)) return lane;
+  const calendar = entries.find(
+    (entry) => (typeof entry === 'string' ? entry : entry.entity) === lane,
+  );
+  return calendar === undefined ? undefined : key(calendar);
 }
 
 /** The values each enumerated `todos:` member accepts; every other member is a boolean. */

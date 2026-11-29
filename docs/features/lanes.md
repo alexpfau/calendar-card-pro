@@ -240,6 +240,24 @@ another calendar.
 Dragging an event in grid view moves it to another day or time and keeps its calendar. Dropped in
 someone else's slice, it goes back to its own.
 
+## ☑️ To-do Lists in a Lane
+
+A [to-do list](/features/todos#in-a-calendars-lane) takes a lane with `lane`, a lane's name or a
+calendar's ID, so a person's to-dos stand beside their events.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.anna
+  - calendar.ben
+lanes: true
+todo_lists:
+  - entity: todo.anna_chores
+    lane: calendar.anna
+```
+
+A list without one keeps its to-dos in the day's own row under the lanes.
+
 ## 📋 Shared Events
 
 With [`filter_duplicates`](/features/filtering#filtering-duplicate-events), an event on several
