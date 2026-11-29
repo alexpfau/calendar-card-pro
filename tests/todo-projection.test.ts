@@ -493,6 +493,17 @@ describe('a calendar to-do that leaves', () => {
     expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Take out the recycling');
   });
 
+  it('hands focus to the nearest to-do still drawn when the ones beside it leave too', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    // Today's three: Call the dentist, Empty the dishwasher, Take out the recycling.
+    detailsOf(card, 'Take out the recycling')
+      .closest('.todo-cell')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .focus();
+    await push(card, CHORES, without('c2', 'c3'));
+    expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Call the dentist');
+  });
+
   it('hands focus to the day’s add button where its day keeps no to-do', async () => {
     const card = await mount({
       view: 'list',
@@ -551,6 +562,27 @@ describe('a calendar to-do that leaves', () => {
       BUSY.filter((item) => (item as { uid: string }).uid !== 'c5'),
     );
     expect(text(inPanel()?.querySelector('.todo-title'))).toBe('Errand 1');
+  });
+
+  it('hands focus in the Day Panel to the nearest row still drawn', async () => {
+    lists = {
+      [CHORES]: [CHORE_ITEMS[0], CHORE_ITEMS[2], CHORE_ITEMS[1]],
+      [SHOPPING]: [],
+    };
+    const card = await mount({ view: 'month' }, 1200);
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const details = (title: string) =>
+      [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')].find(
+        (body) => text(body.querySelector('.todo-title')) === title,
+      );
+    details('Take out the recycling')!.focus();
+    await push(card, CHORES, [CHORE_ITEMS[0]]);
+    expect(panel.shadowRoot!.activeElement).toBe(details('Call the dentist'));
   });
 
   it('hands focus in the Day Panel to its Close where its day’s last to-do leaves', async () => {

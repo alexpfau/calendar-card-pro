@@ -61,6 +61,8 @@ interface Focused {
   /** Its place among its day's to-do controls. */
   readonly index: number;
   readonly element: HTMLElement;
+  /** Its day's to-do controls as they were drawn, its own among them. */
+  readonly neighbors: readonly HTMLElement[];
   /** Its day's add button, where the day draws one. */
   readonly add?: HTMLElement;
   /** Its day: a month's cell, else its column or date header. */
@@ -502,11 +504,16 @@ export function createCalendar(
             ${content}
           </td>
         </tr>`;
-        return rows.gap && at > 0
-          ? html`<tr class="event-gap-row" aria-hidden="true">
-                <td class="event-gap-cell"></td>
-              </tr>
-              ${row}`
+        // One template wherever the row is, its gap row left out first, so a row that moves up to
+        // the day's first place keeps its element, and focus with it.
+        return rows.gap
+          ? html`${
+              at > 0
+                ? html`<tr class="event-gap-row" aria-hidden="true">
+                    <td class="event-gap-cell"></td>
+                  </tr>`
+                : nothing
+            }${row}`
           : row;
       },
     );
@@ -805,8 +812,7 @@ export function createCalendar(
     const root = session.host.root();
     const label = root?.getElementById(`calendar-card-day-${was.day}`);
     const next =
-      same[was.index] ??
-      same[was.index - 1] ??
+      nearest(was, same) ??
       live(was.add) ??
       (was.add ? label?.closest<HTMLElement>('.day-add-button') : undefined) ??
       root?.querySelector<HTMLElement>(
@@ -822,9 +828,25 @@ export function createCalendar(
   /** The Day Panel's chain (spec §13.3): the next row's details, the previous row's, its Close. */
   const panelChain = (was: Focused, root: ShadowRoot) => {
     const same = targets(root).filter((element) => dayOf(element) === was.day);
-    const next =
-      same[was.index] ?? same[was.index - 1] ?? root.querySelector<HTMLElement>('.day-panel-close');
+    const next = nearest(was, same) ?? root.querySelector<HTMLElement>('.day-panel-close');
     next?.focus({ preventScroll: true });
+  };
+
+  /**
+   * The to-do control on its day nearest the one that left, among those drawn beside it then and
+   * still drawn now: the first after it, else the last before it. Where none of them is, what holds
+   * its place now.
+   */
+  const nearest = (was: Focused, now: readonly HTMLElement[]) => {
+    const kept = (element: HTMLElement | undefined) => !!element && now.includes(element);
+    for (let at = was.index; at < was.neighbors.length; at += 1) {
+      if (was.neighbors[at] !== was.element && kept(was.neighbors[at])) return was.neighbors[at];
+    }
+    for (let at = was.index - 1; at >= 0; at -= 1) {
+      if (kept(was.neighbors[at])) return was.neighbors[at];
+    }
+    if (was.neighbors.some((element) => element.isConnected)) return undefined;
+    return now[Math.min(was.index, now.length - 1)];
   };
 
   /** An element still drawn, else undefined. */
@@ -888,6 +910,7 @@ export function createCalendar(
       day,
       index: Math.max(0, at ? same.indexOf(at) : 0),
       element: active,
+      neighbors: same,
       add: box?.querySelector<HTMLElement>('.day-add-button') ?? undefined,
       itself: itself ?? undefined,
     };
