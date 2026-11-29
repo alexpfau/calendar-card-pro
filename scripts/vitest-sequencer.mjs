@@ -78,6 +78,7 @@ export const WEIGHTS = {
   'tests/compact-payloads-emitted.test.ts': 16,
   'tests/font-size-nesting.test.ts': 16,
   'tests/layout-switch.dst.test.ts': 15,
+  'tests/todo-projection.test.ts': 15,
   'tests/editor-search-aliases.test.ts': 14,
   'tests/editor-shown-set.test.ts': 14,
   'tests/month-cache-key.test.ts': 14,
