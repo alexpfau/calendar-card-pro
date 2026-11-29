@@ -256,7 +256,9 @@ todo_lists:
     lane: calendar.anna
 ```
 
-A list without one keeps its to-dos in the day's own row under the lanes.
+A list without one keeps its to-dos in the day's own row under the lanes in List and Columns; in
+Grid, its to-dos with a time are counted after the date. A to-do with a date alone stays in Grid's
+all-day band, which the lanes share.
 
 ## 📋 Shared Events
 

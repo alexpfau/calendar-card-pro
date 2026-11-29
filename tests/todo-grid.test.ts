@@ -548,6 +548,43 @@ describe('Grid measuring again', () => {
   });
 });
 
+describe('a new event’s block in Grid', () => {
+  it('takes the place of a marker it moves over, and gives it back as it moves on', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({ day_tap_action: { action: 'add-event' } });
+    const parcel = () => markers(card).filter((each) => each.includes('Pick up the parcel'));
+    expect(parcel()).toHaveLength(1);
+    let params: { changed?: (draft: unknown) => undefined; calendarId: string } | undefined;
+    card.addEventListener('show-dialog', (ev) => {
+      params = (ev as CustomEvent).detail.dialogParams;
+    });
+    const at = (hour: number) => new Date(Date.UTC(2026, 5, 18, hour));
+    const times = (hour: number) => ({ allDay: false, start: at(hour), end: at(hour + 1) });
+    const open = card as unknown as {
+      _openCreateEventDialog(times: unknown, origin: undefined, show: boolean): void;
+    };
+    open._openCreateEventDialog(times(10), undefined, true);
+    await play(card, 100);
+    expect(params?.changed).toBeDefined();
+    const draft = (hour: number) => ({
+      calendarId: params!.calendarId,
+      summary: 'Swimming',
+      location: '',
+      description: '',
+      times: times(hour),
+      repeat: { kind: 'none' },
+    });
+    // The block moves over the parcel's 14:00 marker, painted outside the card's update.
+    params!.changed!(draft(14));
+    await settle([card]);
+    expect(parcel()).toEqual([]);
+    expect(marks(card).find((mark) => mark.startsWith('1 '))).toContain('+1');
+    params!.changed!(draft(11));
+    await settle([card]);
+    expect(parcel()).toHaveLength(1);
+  });
+});
+
 describe('Grid’s lanes', () => {
   it('draws a list’s markers in the lane it names, and counts a list no lane takes', async () => {
     unlayOut = layOutGrid();

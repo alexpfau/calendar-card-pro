@@ -272,6 +272,12 @@ export interface TodoRuntime {
    */
   gridMoved?(host: TodoHost): boolean;
   /**
+   * Grid painted, moved or took away the block of an event being drawn or dragged, outside the
+   * card's update: its to-dos are placed again around it at once, so no marker is left under it
+   * (spec §4.4).
+   */
+  gridPreviewed?(host: TodoHost): void;
+  /**
    * The host's Day Panel closed: a to-do's details stacked above it close with it, an overdue
    * entry pressed in it routes, and where its anchor went (`lost`, the day it opened for) focus
    * goes to that day (spec §4.7).

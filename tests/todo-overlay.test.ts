@@ -280,6 +280,39 @@ describe('the full-size card of a card with lists', () => {
     expect(wide.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
   });
 
+  it('keeps the opener’s open sidebar where its own toolbar draws no sidebar button', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [CHORES],
+        view: 'list',
+        toolbar: { show: true },
+        todos: { sidebar: 'closed' },
+        overlay: { view: 'list', toolbar: { show: false } },
+      },
+      at,
+    );
+    card.shadowRoot!.querySelector<HTMLElement>('.todos-button')!.click();
+    await settle([card]);
+    const inner = await overlay(card, at, 1100);
+    expect(inner.shadowRoot!.querySelector('.todos-button')).toBeNull();
+    expect(inner.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+  });
+
+  it('decides its sidebar as a card does where the opener docks none', async () => {
+    const at = home();
+    // A narrow Month docks no sidebar; the full-size List has room, and opens one as a card would.
+    const card = await mount(
+      { todo_lists: [CHORES], view: 'month', toolbar: { show: true }, overlay: { view: 'list' } },
+      at,
+      400,
+    );
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')).toBeNull();
+    const inner = await overlay(card, at, 1100);
+    expect(last().dialogParams.todos).not.toHaveProperty('sidebarOpen');
+    expect(inner.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+  });
+
   it('opens its add form on the opener’s mode, and remembers none', async () => {
     const at = home();
     const card = await mount({ todo_lists: [CHORES], view: 'list', toolbar: { show: true } }, at);

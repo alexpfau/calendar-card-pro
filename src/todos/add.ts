@@ -12,6 +12,7 @@ import type { Due } from './due';
 import type { AddPress as CalendarPress } from './kit';
 import type { Model } from './model';
 import { addSession } from './popover';
+import { whenEnded } from './row';
 import type { Session } from './session';
 import type { AddMode, SharedAdd } from '../interaction/popover-model';
 
@@ -61,8 +62,10 @@ export function sharedAdd(
     ? (given ?? host.stored({ add: TODO_CHOICE_MEMBERS.add }).add ?? 'event')
     : 'todo';
   const remembers = press.events && given === undefined;
+  // Once its showing ends, an add finishing late remembers nothing (spec §10.1).
+  let ended = false;
   const added = (kind: AddMode) => {
-    if (remembers) host.store({ add: kind });
+    if (remembers && !ended) host.store({ add: kind });
   };
   const due: Due = press.due ?? {
     kind: 'date',
@@ -72,7 +75,12 @@ export function sharedAdd(
   };
   return {
     mode,
-    todo: wrap(addSession(session, { listId, due, seeded: press.seeded }, () => added('todo'))),
+    todo: wrap(
+      whenEnded(
+        addSession(session, { listId, due, seeded: press.seeded }, () => added('todo')),
+        () => (ended = true),
+      ),
+    ),
     ...(press.events && {
       renderSwitch: (shown: AddMode, choose: (mode: AddMode) => void, busy: boolean) =>
         addSwitch(session, shown, choose, busy),

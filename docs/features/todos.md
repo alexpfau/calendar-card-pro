@@ -216,8 +216,9 @@ day_tap_action:
   **Add item** where no calendar takes a new event; then it opens the to-do form alone.
 - With `day_tap_action: add-event`, a pressed day opens the same form, as do the Day List's header
   and the Day Panel's **+**.
-- Switching keeps the title, the notes and the day: the event's start day becomes the to-do's due
-  day, and back. Each keeps the rest of its form, such as the event's times and the to-do's time.
+- Switching keeps the title, the notes and a day you chose: the event's start day becomes the
+  to-do's due day, and back. Each keeps the rest of its form, such as the event's times and the
+  to-do's time.
 - The form opens on **Event** the first time, then on whichever you last added with on this
   device. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
 - A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from

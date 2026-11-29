@@ -223,6 +223,7 @@ export function install(kit: TodoKit): TodoRuntime {
     leaves: calendar.leaves,
     calendarUpdated: calendar.updated,
     gridMoved: calendar.gridMoved,
+    gridPreviewed: calendar.previewed,
     panelClosed: calendar.panelClosed,
     overlayState(host) {
       const session = sessionOf(host);

@@ -749,13 +749,14 @@ export function addSession(
       return phase === 'sending';
     },
     carry: {
-      read: () => ({ title, notes, ...(due.on && { date: due.date }) }),
+      // The due day where it is on and was set here or pressed, never the toolbar's today seed.
+      read: () => ({ title, notes, ...(due.on && dueSet && { date: due.date }) }),
       write(next) {
         title = next.title;
         notes = next.notes;
-        // A day moved in the event's form is a day the viewer set; an unmoved one stays a seed.
-        if (next.date && next.date !== due.date) {
-          due = { ...due, date: next.date };
+        // A day chosen in the event's form dates the to-do, even one that started undated.
+        if (next.date) {
+          due = { ...due, on: true, date: next.date };
           dueSet = true;
         }
         update();

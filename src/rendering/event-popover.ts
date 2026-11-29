@@ -1072,9 +1072,10 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * Shows the other half of a shared add form, carrying the title, the notes and the day: the
-   * event's start day becomes the to-do's due day and back, the times staying the event's own
-   * (spec §10.2). Each half keeps the rest of its draft.
+   * Shows the other half of a shared add form, carrying the title, the notes and a day the viewer
+   * chose: the event's start day becomes the to-do's due day and back, the times staying the
+   * event's own (spec §10.2). A day neither moved stays each half's seed, as + seeds the to-do
+   * today where the event starts on the page shown (§10.3). Each half keeps the rest of its draft.
    *
    * @param mode - The half to show
    */
@@ -1084,10 +1085,13 @@ export class EventPopover extends Shell.PopoverShell {
     if (!shared || !draft || mode === this._addMode || this._busy || shared.todo.busy) return;
     const carry = shared.todo.carry;
     if (mode === 'todo') {
+      // The day only where the viewer moved the event: each half keeps its own seed otherwise.
+      const day = getLocalDateKey(draft.times.start);
+      const moved = !this._original || day !== getLocalDateKey(this._original.times.start);
       carry?.write({
         title: draft.summary,
         notes: draft.description,
-        date: getLocalDateKey(draft.times.start),
+        ...(moved && { date: day }),
       });
     } else if (carry) {
       const carried = carry.read();

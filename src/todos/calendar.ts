@@ -81,6 +81,8 @@ export interface CalendarParts {
   todosOn(start: Date, days: number, host: TodoHost): unknown[];
   readonly leaves: TodoLeaves;
   updated(host: TodoHost): void;
+  /** Grid painted, moved or took away a new or dragged event's block outside an update. */
+  previewed(host: TodoHost): void;
   panelClosed(host: TodoHost, lost?: Date): void;
 }
 
@@ -1066,6 +1068,10 @@ export function createCalendar(
       // A focused to-do left with its row: focus follows the chain, never to the page.
       const lost = was && !was.element.isConnected && (!active || active === host.root()?.host);
       if (lost) chain(session, was);
+    },
+    previewed(host) {
+      const session = sessionOf(host);
+      if (session) grid.measure(session);
     },
     panelClosed(host, lost) {
       const session = sessionOf(host);

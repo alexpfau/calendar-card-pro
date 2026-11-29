@@ -3506,11 +3506,14 @@ class CalendarCardPro extends LitElement {
       this._docked,
     );
     const toolbar = Config.resolveToolbar(this.config);
+    // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
+    const choice =
+      this.overlayFrame?.todos || (toolbar.show && toolbar.todos && !this._isBeingEdited);
     this._sidebarShown = TodoConfig.sidebarOpens(
       setup,
       view,
       widthPx,
-      toolbar.show && toolbar.todos && !this._isBeingEdited ? this._storedSidebar : undefined,
+      choice ? this._storedSidebar : undefined,
       this._sidebarDecided ? this._sidebarShown : true,
     );
     this._sidebarDecided = true;
@@ -8297,6 +8300,13 @@ class CalendarCardPro extends LitElement {
    * (`_openBandForNew`).
    */
   private _paintNew(): void {
+    this._paintNewBlocks();
+    // Grid's to-dos step around the block, which this paints outside the card's update (spec §4.4).
+    if (this._todoDays) this._todos?.gridPreviewed?.(this._todoHost);
+  }
+
+  /** The new event's blocks as `_paintNew` paints them. */
+  private _paintNewBlocks(): void {
     const shown = this._newShown;
     if (!shown) {
       this._clearNewDrawing();
@@ -10351,7 +10361,8 @@ class CalendarCardPro extends LitElement {
       },
       openerCardId: this._todoHost.cardId,
       surface: this._todosShown ? 'todos' : 'calendar',
-      sidebarOpen: this._sidebarShown,
+      // Its state where it docks a sidebar; where none fits, the overlay decides as a card does.
+      ...(this._docked && { sidebarOpen: this._sidebarShown }),
       hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
       ...this._todos?.overlayState?.(this._todoHost),
     };
@@ -11707,7 +11718,8 @@ class CalendarCardPro extends LitElement {
     const add =
       shared && !inGrid && !this._isBeingEdited && this._listsTakeTodos
         ? this._todos?.sharedAdd?.(this._todoHost, {
-            day: times.start,
+            // A pressed day's, else today: + seeds the to-do today wherever the event starts.
+            day: hit !== undefined || dayTimestamp !== undefined ? times.start : new Date(),
             seeded: hit !== undefined || dayTimestamp !== undefined,
             events: this._canAddEvents,
           })
