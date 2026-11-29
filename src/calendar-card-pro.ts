@@ -3026,9 +3026,17 @@ class CalendarCardPro extends LitElement {
    * @returns The days, each with a `todos` member where it holds to-dos
    */
   private _composeTodoDays(days: Types.EventsByDay[]): Types.EventsByDay[] {
-    return TodoConfig.TODO_SURFACES.has('calendar') && this._todos?.composeTodoDays
+    return this._todoDays && this._todos?.composeTodoDays
       ? this._todos.composeTodoDays(days, this._todoHost)
       : days;
+  }
+
+  /**
+   * Whether the calendar's days take to-dos: on a card with lists, where the surface is on. A card
+   * that dropped its lists keeps the runtime, and asks it for nothing more.
+   */
+  private get _todoDays(): boolean {
+    return TodoConfig.TODO_SURFACES.has('calendar') && this._todoSetup.kind === 'mixed';
   }
 
   /**
@@ -3040,9 +3048,7 @@ class CalendarCardPro extends LitElement {
    * @returns Each day's to-dos, or undefined
    */
   private _todosOn(start: Date, days: number): unknown[] | undefined {
-    return TodoConfig.TODO_SURFACES.has('calendar')
-      ? this._todos?.todosOn?.(start, days, this._todoHost)
-      : undefined;
+    return this._todoDays ? this._todos?.todosOn?.(start, days, this._todoHost) : undefined;
   }
 
   /**
@@ -5960,6 +5966,7 @@ class CalendarCardPro extends LitElement {
             if (this._dayPanel !== panel) return;
             this._dayPanel = null;
             this._dayPanelOrigin = null;
+            this._todos?.panelClosed?.(this._todoHost);
           };
         },
         activate: (target, origin, gesture) =>
@@ -6811,7 +6818,7 @@ class CalendarCardPro extends LitElement {
     // configuration and the time.
     this._dayPanel?.changed();
     // Focus a to-do route moved, or a to-do that left had (spec §8.7, §13.3).
-    if (TodoConfig.TODO_SURFACES.has('calendar')) this._todos?.calendarUpdated?.(this._todoHost);
+    if (this._todoDays) this._todos?.calendarUpdated?.(this._todoHost);
 
     const hassJustAvailable = changedProps.has('hass') && this.hass && !changedProps.get('hass');
 

@@ -1133,9 +1133,7 @@ describe('the renderers’ and the popover’s seams', () => {
       </div>`,
     // The day's events in their own order, then one row marking its to-dos.
     rows: (layout, todos, rows) => [
-      ...Array.from({ length: rows.events }, (_, index) =>
-        rows.event(index, index, rows.events + 1),
-      ),
+      ...rows.events.map((_event, index) => rows.event(index, index, rows.events.length + 1)),
       layout === 'column'
         ? mark(layout, todos)
         : html`<tr>

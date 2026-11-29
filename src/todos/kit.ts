@@ -242,6 +242,8 @@ export interface TodoRuntime {
    * and the chain a focused to-do that left hands focus down (spec §8.7, §13.3).
    */
   calendarUpdated?(host: TodoHost): void;
+  /** The host's Day Panel closed: a to-do's details stacked above it close with it (spec §4.7). */
+  panelClosed?(host: TodoHost): void;
   /**
    * What the overlay's card takes of the host's To-dos view beyond the eager state: its
    * destination, sidebar mode, rail and add mode (spec §8.6).

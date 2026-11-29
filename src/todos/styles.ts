@@ -32,7 +32,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        floor, an Oklab mix that keeps the hue, and a relative-color tier that puts the chroma back.
        A theme overrides them through the public tokens, read with these as fallbacks. */
     .todo-surface,
-    .todo-panel {
+    .todo-panel,
+    .todo-cal {
       --todo-overdue-ink: color-mix(
         in srgb,
         var(--warning-color, #ffa600) 30%,
@@ -77,6 +78,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       .todo-surface,
       .todo-panel,
+      .todo-cal,
       .todo-list-heading {
         --todo-overdue-ink: var(--primary-text-color);
         --todo-error-ink: var(--primary-text-color);
@@ -95,7 +97,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
       }
       .todo-surface,
-      .todo-panel {
+      .todo-panel,
+      .todo-cal {
         --todo-overdue-ink: color-mix(
           in oklab,
           var(--warning-color, #ffa600) 45%,
@@ -125,7 +128,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
       }
       .todo-surface,
-      .todo-panel {
+      .todo-panel,
+      .todo-cal {
         --todo-overdue-ink: oklab(
           from color-mix(in oklab, var(--warning-color, #ffa600) 45%, var(--primary-text-color)) l
             calc(a * 2.2) calc(b * 2.2)
@@ -1035,6 +1039,331 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: inherit;
     }
 
+    /* ===== Calendar days (spec 4): rows, the overdue entry, "+N more", dense lines, marks ===== */
+
+    /* A to-do's row in a day: no event padding or tint; its check cell starts up to 12px before
+       an event's accent bar, in the gutter already there, so its title starts about 18px further
+       in than an event's. Its ring sits on its title's first line. */
+    td.todo-cell {
+      padding: 0;
+      background: none;
+      vertical-align: top;
+    }
+
+    .todo-cell > .todo-row {
+      align-items: flex-start;
+      margin-inline-start: -12px;
+    }
+
+    .column-events > .todo-cell > .todo-row {
+      margin-inline-start: -8px;
+    }
+
+    .todo-cell .todo-title {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .todo-cell .todo-body {
+      align-self: stretch;
+    }
+
+    /* The Day List's and the Day Panel's rows put the time at the line's end. */
+    .month-day-table .todo-cell .todo-text {
+      flex: 1 1 auto;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .month-day-table .todo-cell .todo-meta {
+      flex: none;
+      margin-inline-start: auto;
+    }
+
+    /* A Columns row narrower than 140px is one target, which opens the details (spec 4.1). */
+    .column-events > .todo-cell {
+      container: todo-cell / inline-size;
+    }
+
+    @container todo-cell (width < 140px) {
+      .todo-cell .todo-check {
+        display: none;
+      }
+      .todo-cell .todo-body::before {
+        content: '';
+        flex: none;
+        box-sizing: border-box;
+        inline-size: 0.85em;
+        block-size: 0.85em;
+        margin-inline: 8px 6px;
+        border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
+        border-radius: 50%;
+      }
+      .todo-cell .todo-completed .todo-body::before {
+        background: radial-gradient(
+          circle,
+          var(--calendar-card-todo-ring, var(--primary-color)) 0 30%,
+          transparent 32%
+        );
+      }
+    }
+
+    /* The overdue entry: overdue ink on a 12% warning tint, its words given up for its count
+       where they do not fit, kept in its name. Its own box is what is measured, since a table
+       cell takes no containment; the compact form sizes to its words, so it is not one. */
+    .todo-entry:not(.todo-entry-compact) {
+      container: todo-entry / inline-size;
+    }
+
+    .todo-entry {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      inline-size: 100%;
+      min-block-size: 44px;
+      margin: 0;
+      padding-inline: 8px;
+      border: 0;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+      font: inherit;
+      font-weight: 500;
+      text-align: start;
+    }
+
+    button.todo-entry {
+      cursor: pointer;
+    }
+
+    .todo-entry-compact {
+      inline-size: auto;
+      min-block-size: 32px;
+      padding-inline: 8px;
+    }
+
+    .todo-entry-glyph {
+      flex: none;
+      inline-size: 1.2em;
+      block-size: 1.2em;
+      fill: currentColor;
+    }
+
+    .todo-entry .todo-chevron {
+      margin-inline-start: auto;
+    }
+
+    .todo-entry-count {
+      display: none;
+    }
+
+    @container todo-entry (width < 9em) {
+      .todo-entry-words {
+        display: none;
+      }
+      .todo-entry-count {
+        display: inline;
+      }
+    }
+
+    /* "+N more" after a day's eighth to-do, plain secondary text as Month's. */
+    .todo-cal-more {
+      display: flex;
+      align-items: center;
+      inline-size: 100%;
+      min-block-size: 44px;
+      margin: 0;
+      padding-inline: 8px;
+      border: 0;
+      border-radius: 10px;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    /* A wide month's to-do line: the event line's own box, a ring where its bar would be. */
+    .todo-line {
+      gap: 0.3em;
+      padding-inline-start: 2px;
+      cursor: pointer;
+    }
+
+    .todo-line-ring {
+      flex: none;
+      box-sizing: border-box;
+      inline-size: 0.85em;
+      block-size: 0.85em;
+      border: 1.5px solid var(--calendar-card-todo-ring, var(--secondary-text-color));
+      border-radius: 50%;
+    }
+
+    .todo-line-ring.done {
+      background: radial-gradient(
+        circle,
+        var(--calendar-card-todo-ring, var(--secondary-text-color)) 0 30%,
+        transparent 32%
+      );
+    }
+
+    .todo-line-bang,
+    .todo-line.todo-overdue .month-line-title,
+    .todo-entry-line {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-line-bang {
+      flex: none;
+      font-weight: 700;
+      font-size: var(--calendar-card-font-size-event);
+    }
+
+    .todo-line.todo-completed .month-line-title {
+      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+    }
+
+    .todo-entry-line {
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+    }
+
+    .todo-entry-line .todo-entry-glyph {
+      inline-size: 1em;
+      block-size: 1em;
+    }
+
+    .todo-entry-line .month-line-title {
+      color: inherit;
+      font-weight: 500;
+    }
+
+    /* The date-row mark, opposite the numeral: its count part lets presses through to the cell,
+       its overdue part is a 24px target of its own. */
+    .todo-month-mark {
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      align-self: center;
+      justify-self: start;
+      gap: 4px;
+      min-inline-size: 0;
+      margin-inline-start: 5px;
+      font-size: var(--calendar-card-font-size-time, 0.8em);
+      line-height: 1;
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .todo-mark-count {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .todo-mark-n {
+      display: none;
+    }
+
+    .todo-mark-overdue {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-mark-overdue[role='button'] {
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .todo-mark-overdue .todo-entry-glyph {
+      inline-size: 1.1em;
+      block-size: 1.1em;
+    }
+
+    /* A narrow day's ring after its capsule, where 8px are left beside it: a ring with no room
+       wraps out of the row's one line, out of sight. */
+    .todo-narrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px;
+      block-size: 6px;
+      max-inline-size: calc(100% - 4px);
+      overflow: hidden;
+    }
+
+    .todo-narrow-ring {
+      flex: none;
+      box-sizing: border-box;
+      inline-size: 6px;
+      block-size: 6px;
+      border: 1px solid var(--secondary-text-color);
+      border-radius: 50%;
+    }
+
+    .todo-narrow-ring.todo-overdue {
+      border-color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));
+    }
+
+    /* The Day List's header with today's entry beside its title, never inside its add button;
+       a 44px line of its own under it where the line cannot hold both. */
+    .todo-dl-head {
+      display: flex;
+      flex: none;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 8px;
+    }
+
+    .todo-dl-head > .month-day-list-header {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
+    .todo-dl-head .todo-entry {
+      min-block-size: 44px;
+    }
+
+    .todo-dl-today {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--secondary-text-color);
+    }
+
+    .month-day-list[data-add-pressed] > .todo-dl-head > .month-day-list-header {
+      background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+    }
+
+    /* The Day Panel's own status region, read and not shown. */
+    .todo-panel-status-row > .todo-panel-status {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-entry,
+      .todo-entry-line {
+        background: rgba(255, 166, 0, 0.12);
+      }
+      .month-day-list[data-add-pressed] > .todo-dl-head > .month-day-list-header {
+        background-color: rgba(128, 128, 128, 0.16);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .todo-ring::before {
         transition: none;
@@ -1059,6 +1388,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-tile.selected,
       .todo-rail-row.selected {
         outline: 2px solid Highlight;
+      }
+      .todo-entry,
+      .todo-entry-line,
+      .todo-line {
+        outline: 1px solid CanvasText;
+      }
+      .todo-line-ring,
+      .todo-narrow-ring {
+        border-color: CanvasText;
+      }
+      .todo-narrow-ring.todo-overdue {
+        forced-color-adjust: none;
+        border-color: Mark;
       }
     }
   `;

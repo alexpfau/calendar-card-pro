@@ -5,6 +5,7 @@
  * own, and calls {@link install} with its kit. Nothing here imports the card at run time.
  */
 
+import { createCalendar } from './calendar';
 import { useIntlLocales } from './intl-locales';
 import {
   KIT_VERSION as KIT,
@@ -53,6 +54,8 @@ export function install(kit: TodoKit): TodoRuntime {
   const sidebars = new WeakMap<TodoHost, SidebarSurface>();
   /** A handoff made before the host's To-dos view exists: its destination, for when it is made. */
   const handedTo = new WeakMap<TodoHost, string>();
+  /** Hosts whose sidebar opens in Today mode on the Overdue heading once it is made. */
+  const toOverdue = new WeakSet<TodoHost>();
 
   /**
    * A handoff from the sidebar into the To-dos view (spec §8.7): the view is told the destination,
@@ -66,6 +69,24 @@ export function install(kit: TodoKit): TodoRuntime {
     if (view) view.handoff(destination);
     else handedTo.set(host, destination);
     host.openTodos(destination);
+  };
+
+  /**
+   * Where the overdue entry on a calendar day leads (spec §4.1, §8.7): the sidebar, opened if
+   * closed, in Today mode on its Overdue heading; else the To-dos view on Today.
+   *
+   * @param host - The host that drew the entry
+   * @param to - Where it leads
+   */
+  const routeOverdue = (host: TodoHost, to: 'sidebar' | 'view') => {
+    if (to === 'view') {
+      handoff(host, 'today');
+      return;
+    }
+    host.openSidebar();
+    const sidebar = sidebars.get(host);
+    if (sidebar) sidebar.showOverdue();
+    else toOverdue.add(host);
   };
 
   const attachStyles = (root: ShadowRoot | Document) => {
@@ -101,6 +122,13 @@ export function install(kit: TodoKit): TodoRuntime {
     return session;
   };
 
+  // A card's calendar days ask for a session only while it has lists and is on the page.
+  const calendar = createCalendar(
+    kit,
+    (host) => (onPage(host) && host.setup().lists.length > 0 ? sessionOf(host) : undefined),
+    routeOverdue,
+  );
+
   runtime = {
     styles,
     attachStyles,
@@ -114,7 +142,11 @@ export function install(kit: TodoKit): TodoRuntime {
     store,
     createSurface(host, form) {
       if (form === 'sidebar') {
-        const sidebar = createSidebar(sessionOf(host), (destination) => handoff(host, destination));
+        const sidebar = createSidebar(
+          sessionOf(host),
+          (destination) => handoff(host, destination),
+          toOverdue.delete(host),
+        );
         sidebars.set(host, sidebar);
         return {
           render: () => sidebar.render(),
@@ -191,6 +223,11 @@ export function install(kit: TodoKit): TodoRuntime {
     refresh(host) {
       sessions.get(host)?.consumer.refresh();
     },
+    composeTodoDays: calendar.compose,
+    todosOn: calendar.todosOn,
+    leaves: calendar.leaves,
+    calendarUpdated: calendar.updated,
+    panelClosed: calendar.panelClosed,
     overlayState(host) {
       const session = sessionOf(host);
       const view = views.get(host);

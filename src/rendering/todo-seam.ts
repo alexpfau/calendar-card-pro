@@ -9,6 +9,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import type { CalendarEventData } from '../config/types';
 import type { MonthWeekLayout } from '../utils/month-layout';
 
 /** Which layout draws the day. */
@@ -16,8 +17,8 @@ export type TodoLayout = 'list' | 'column' | 'grid' | 'month' | 'month-narrow' |
 
 /** What a layout hands the leaves to draw a day's rows, its events among them. */
 export interface TodoRows {
-  /** How many events the day draws. */
-  readonly events: number;
+  /** The events the day draws, whose times place its to-dos among them. */
+  readonly events: ReadonlyArray<CalendarEventData>;
   /** An event's row, by its index among the day's events, at its place among `rows` rows. */
   event(index: number, at: number, rows: number): TemplateResult;
   /** The date cell a list's first row holds, spanning the rows. */
@@ -67,8 +68,8 @@ export interface TodoLeaves {
   more(todos: unknown, events: number, hidden: number): string;
   /** A wide month day's to-dos, placed on the tracks its events leave free (spec §4.5). */
   month(todos: unknown, day: TodoMonthDay): TodoMonthCell;
-  /** A narrow month day's to-do mark and its name's to-dos (spec §4.6). */
-  narrow(todos: unknown): { readonly name: string; readonly ring: TemplateResult };
+  /** A narrow month day's to-do mark, where it draws one, and its name's to-dos (spec §4.6). */
+  narrow(todos: unknown): { readonly name: string; readonly ring?: TemplateResult };
   /** A Day List's header with the overdue entry beside it (spec §4.6). */
   header(todos: unknown, header: TemplateResult): TemplateResult;
 }

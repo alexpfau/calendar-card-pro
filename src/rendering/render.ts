@@ -853,7 +853,7 @@ export function renderDay(
       ${
         leaves
           ? leaves.rows('list', day.todos, {
-              events: day.events.length,
+              events: day.events,
               event: eventRow,
               date: (rows) =>
                 renderListDateCell(
@@ -1137,7 +1137,7 @@ function renderListLaneAcross(
     <table class="day-table">
       ${
         leaves
-          ? leaves.rows('list', day.todos, { events: events.length, event: row })
+          ? leaves.rows('list', day.todos, { events, event: row })
           : acrossDay.events.map((_event, index) => row(index))
       }
     </table>

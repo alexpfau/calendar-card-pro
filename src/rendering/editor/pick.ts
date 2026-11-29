@@ -276,8 +276,14 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
   // A row of one list, a list's block in the sidebar, its board card, its completed and folded
   // groups, its row under My Lists: that list's page.
   [
-    '.todo-row[data-key], .todo-sb-block[data-block-key^="list:"] .todo-sb-head, .todo-board-card, .todo-group[data-group^="completed:"], .todo-group[data-group^="fold:"], .todo-rail-row[data-at^="list:"]',
+    '.todo-row[data-key], .todo-cell[data-key], .todo-line[data-key], .todo-sb-block[data-block-key^="list:"] .todo-sb-head, .todo-board-card, .todo-group[data-group^="completed:"], .todo-group[data-group^="fold:"], .todo-rail-row[data-at^="list:"]',
     { todoList: true },
+  ],
+  // What the calendar's days draw for their to-dos but a list's own: the overdue entry, a day's
+  // "+N more" of to-dos, a wide month's date-row mark and a narrow day's ring (spec §18.9).
+  [
+    '.todo-entry, .todo-entry-line, .todo-cal-more, .month-more.todo-cal, .todo-month-mark, .todo-narrow-row, .todo-cell-entry, .todo-cell-more',
+    { page: 'todos', heading: 'heading.todos_in_calendar' },
   ],
   // The sidebar's mode, and the headings of Today's sections: how it starts.
   [

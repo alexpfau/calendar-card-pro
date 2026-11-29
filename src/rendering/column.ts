@@ -326,7 +326,7 @@ function renderColumnLaneCells(
         >
           <div class=${eventsClass}>
             ${todoLeaves(day.todos)!.rows('column', day.todos, {
-              events: rest.length,
+              events: rest,
               event: (index, at, rows) =>
                 renderColumnEvent(
                   rest[index],
@@ -448,7 +448,7 @@ function renderDayColumn(
               )
             : leaves
               ? leaves.rows('column', day.todos, {
-                  events: day.events.length,
+                  events: day.events,
                   event: (index, at, rows) =>
                     renderColumnEvent(
                       day.events[index],

@@ -1,0 +1,1344 @@
+# columns
+<div class="content-container">
+  #comment "?lit$#$"
+  #text "\n    "
+  #comment "?lit$#$"
+  #comment ""
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n    "
+  #comment "?lit$#$"
+  #text "\n    "
+  <table class=" day-table today ">
+    #text "\n      "
+    #comment "?lit$#$"
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n            "
+      <td style="position: relative" class="date-column " rowspan="6" id="calendar-card-day-2026-06-17">
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n    "
+        <div class="weekday">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "Wed"
+          #text "\n    "
+        #text "\n    "
+        <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink)">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "17"
+          #text "\n    "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n          "
+        <div class="month">
+          #text "\n            "
+          #comment "?lit$#$"
+          #text "Jun"
+          #text "\n          "
+        #text "\n        "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n  "
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n            "
+      #text "\n          "
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-entry event-first" data-todo-day="2026-06-17">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <button type="button" data-todo-focus="entry" class="todo-entry todo-cal todo-target " data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
+          #text "\n      "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <svg class="todo-entry-glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z">
+          <span class="todo-entry-words">
+            #comment "?lit$#$"
+            #text "2 overdue"
+          <span class="todo-entry-count" aria-hidden="true">
+            #comment "?lit$#$"
+            #text "2"
+          #comment "?lit$#$"
+          <svg class="todo-icon todo-chevron" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+          #text "\n    "
+        #comment "?lit$#$"
+        <span hidden="" id="todo-list-2026-06-17-edit">
+          #comment "?lit$#$"
+          #text "Edit item"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc1">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nc1">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Call the dentist" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Call the dentist" aria-describedby="todo-list-2026-06-17-edit todo-list-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Call the dentist"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+            #comment "?lit$#$"
+            #text "Today, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc3">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Empty the dishwasher" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+              @checked true
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Empty the dishwasher" aria-describedby="todo-list-2026-06-17-edit todo-list-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Empty the dishwasher"
+              #text "\n    "
+              #comment "?lit$#$"
+              <span class="todo-meta">
+                #comment "?lit$#$"
+                #text "08:00"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+            #comment "?lit$#$"
+            #text "08:00, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n      "
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Dentist"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "15:00 - 16:00"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="location">
+                #text "\n                "
+                <ha-icon icon="mdi:map-marker-outline">
+                #text "\n                "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Main Street 1"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n      "
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Football"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "18:00 - 19:30"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-last" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc2">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nc2">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Take out the recycling" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Take out the recycling" aria-describedby="todo-list-2026-06-17-edit todo-list-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Take out the recycling"
+              #text "\n    "
+              #comment "?lit$#$"
+              <span class="todo-meta">
+                #comment "?lit$#$"
+                #text "18:00"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+            #comment "?lit$#$"
+            #text "18:00, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #text "\n    "
+  #text "\n  "
+  #text "\n      "
+  #comment ""
+  #comment ""
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n    "
+  #comment "?lit$#$"
+  #text "\n    "
+  <table class=" day-table tomorrow future-day ">
+    #text "\n      "
+    #comment "?lit$#$"
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n            "
+      <td style="position: relative" class="date-column " rowspan="14" id="calendar-card-day-2026-06-18">
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n    "
+        <div class="weekday">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "Thu"
+          #text "\n    "
+        #text "\n    "
+        <div class="day">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "18"
+          #text "\n    "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n          "
+        <div class="month">
+          #text "\n            "
+          #comment "?lit$#$"
+          #text "Jun"
+          #text "\n          "
+        #text "\n        "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n  "
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n            "
+      #text "\n          "
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nc5">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nc5">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Pack the swim bag" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Pack the swim bag" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Pack the swim bag"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        <span hidden="" id="todo-list-2026-06-18-edit">
+          #comment "?lit$#$"
+          #text "Edit item"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt0">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nt0">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 1" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Errand 1" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Errand 1"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt1">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nt1">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 2" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Errand 2" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Errand 2"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt2">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nt2">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 3" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Errand 3" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Errand 3"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt3">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nt3">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 4" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Errand 4" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Errand 4"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt4">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nt4">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 5" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Errand 5" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Errand 5"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt5">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nt5">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 6" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Errand 6" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Errand 6"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt6">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nt6">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 7" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Errand 7" aria-describedby="todo-list-2026-06-18-edit todo-list-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Errand 7"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
+            #comment "?lit$#$"
+            #text "Tomorrow, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-more" data-todo-day="2026-06-18">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <button type="button" class="todo-cal-more todo-target" data-todo-focus="more" data-todo-day="2026-06-18" aria-label="+3 more, 3 to-dos, Thursday, June 18">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "+3 more"
+          #text "\n    "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n      "
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Review"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "9:00 - 10:00"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n      "
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Lunch with David"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "12:00 - 13:00"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n      "
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Swimming"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "16:00 - 17:00"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n      "
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Piano"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "17:30 - 18:15"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n      "
+      <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Book club"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "19:00 - 21:00"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #text "\n    "
+  #text "\n  "
+  #text "\n      "
+  #comment ""
+  #comment ""
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n    "
+  #comment "?lit$#$"
+  #text "\n    "
+  <table class=" day-table future-day ">
+    #text "\n      "
+    #comment "?lit$#$"
+    #comment ""
+    #text "\n    "
+    <tr>
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n            "
+      <td style="position: relative" class="date-column " rowspan="1" id="calendar-card-day-2026-06-19">
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n    "
+        <div class="weekday">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "Fri"
+          #text "\n    "
+        #text "\n    "
+        <div class="day">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "19"
+          #text "\n    "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n          "
+        <div class="month">
+          #text "\n            "
+          #comment "?lit$#$"
+          #text "Jun"
+          #text "\n          "
+        #text "\n        "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n  "
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n            "
+      #text "\n          "
+      #text "\n      "
+      <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="event-accent-bar">
+        #text "\n        "
+        #comment "?lit$#$"
+        <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class="event-content">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n    "
+            <div class="summary-row">
+              #text "\n      "
+              <div class="summary">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="event-title ">
+                  #text "\n          "
+                  #comment "?lit$#$"
+                  #text "Camp"
+                  #text "\n        "
+                #text "\n      "
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment "?"
+              #text "\n    "
+            #text "\n  "
+            #text "\n      "
+            <div class="time-location">
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n              "
+              <div class="time">
+                #text "\n                "
+                <div class="time-actual">
+                  #text "\n                  "
+                  <ha-icon icon="mdi:clock-outline">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "All day, until Sunday, Jun 21"
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #text "\n              "
+              #text "\n            "
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n        "
+              #comment "?lit$#$"
+              #text "\n      "
+            #text "\n    "
+          #text "\n  "
+          #text "\n  "
+        #text "\n      "
+      #text "\n    "
+    #text "\n  "
+    #comment ""
+    #text "\n    "
+  #text "\n  "
+  #text "\n      "
+  #comment ""
+  #comment ""
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n    "
+  #comment "?lit$#$"
+  #text "\n    "
+  <table class=" day-table future-day weekend ">
+    #text "\n      "
+    #comment "?lit$#$"
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n        "
+      #comment "?lit$#$"
+      #text "\n            "
+      <td style="position: relative" class="date-column weekend" rowspan="1" id="calendar-card-day-2026-06-20">
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n    "
+        <div class="weekday">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "Sat"
+          #text "\n    "
+        #text "\n    "
+        <div class="day">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "20"
+          #text "\n    "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n          "
+        <div class="month">
+          #text "\n            "
+          #comment "?lit$#$"
+          #text "Jun"
+          #text "\n          "
+        #text "\n        "
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "\n  "
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "\n            "
+      #text "\n          "
+      #text "\n        "
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first event-last" data-todo-day="2026-06-20" data-key="uid\ntodo.chores\nsat">
+        #text "\n          "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <div class="todo-row" data-key="uid\ntodo.chores\nsat">
+          #text "\n    "
+          <label class="todo-check">
+            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Change the bed sheets" aria-describedby="todo-list-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
+              @checked false
+              @value "on"
+              @indeterminate false
+          #text "\n    "
+          <button type="button" class="todo-body" aria-label="Change the bed sheets" aria-describedby="todo-list-2026-06-20-edit todo-list-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
+            #text "\n      "
+            <span class="todo-text">
+              #comment "?lit$#$"
+              <span class="todo-title" dir="auto">
+                #comment "?lit$#$"
+                #text "Change the bed sheets"
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?"
+            #text "\n    "
+          #text "\n    "
+          #comment "?lit$#$"
+          <span hidden="" id="todo-list-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
+            #comment "?lit$#$"
+            #text "Sat, Chores"
+          #text "\n  "
+        #comment "?lit$#$"
+        <span hidden="" id="todo-list-2026-06-20-edit">
+          #comment "?lit$#$"
+          #text "Edit item"
+        #comment "?"
+        #text "\n        "
+      #text "\n      "
+    #comment ""
+    #text "\n    "
+  #text "\n  "
+  #text "\n      "
+  #comment ""
+  #text "\n  "

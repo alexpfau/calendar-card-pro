@@ -1302,6 +1302,7 @@ function markColor(event: Types.CalendarEventData, config: Types.Config): string
  *
  * @param events - The day's events, as the day model lists them
  * @param config - Card configuration, resolved for month
+ * @param todo - The day's to-do ring, drawn after the capsule
  * @returns The capsule
  */
 function renderMarks(
@@ -1310,17 +1311,19 @@ function renderMarks(
   todo?: TemplateResult,
 ): TemplateResult {
   const shown = events.slice(0, Constants.UI.MONTH_NARROW_MARKS);
-  const marks = shown.map(
-    (event) =>
-      html`<span
-        class="month-narrow-mark"
-        style=${styleMap({ backgroundColor: markColor(event, config) })}
-      ></span>`,
-  );
-  // A day's to-dos are one ring after its events' capsule (spec §4.6).
-  return html`<span class="month-narrow-marks" aria-hidden="true"
-    >${todo ? [...marks, todo] : marks}</span
+  const capsule = html`<span class="month-narrow-marks" aria-hidden="true"
+    >${shown.map(
+      (event) =>
+        html`<span
+          class="month-narrow-mark"
+          style=${styleMap({ backgroundColor: markColor(event, config) })}
+        ></span>`,
+    )}</span
   >`;
+  // A day's to-dos are one ring after its events' capsule, where there is room (spec §4.6).
+  return todo
+    ? html`<span class="todo-narrow-row" aria-hidden="true">${capsule}${todo}</span>`
+    : capsule;
 }
 
 /**
@@ -1355,7 +1358,7 @@ function renderNarrowDay(
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
-  todo?: { readonly name: string; readonly ring: TemplateResult },
+  todo?: { readonly name: string; readonly ring?: TemplateResult },
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(date.getTime());
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
@@ -1439,6 +1442,7 @@ function renderNarrowMonth(
   );
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
+  const selectedTodos = narrow.dayTodos?.[selectedIndex];
 
   return html`
     <div
@@ -1496,17 +1500,18 @@ function renderNarrowMonth(
       narrow.shown,
       narrow.more,
       narrow.scroll,
-      narrow.dayTodos?.[selectedIndex],
+      selectedTodos,
     )}
     ${
-      (selectedEvents.length > 0 || narrow.dayTodos?.[selectedIndex]) && !narrow.scroll
+      (selectedEvents.length > 0 || todoLeaves(selectedTodos)?.count(selectedTodos)) &&
+      !narrow.scroll
         ? renderListStaging(
             selectedEvents,
             config,
             language,
             hass,
             narrow.weatherForecasts,
-            narrow.dayTodos?.[selectedIndex],
+            selectedTodos,
           )
         : nothing
     }
@@ -1657,7 +1662,7 @@ export function renderMonthDayRows(
     ${
       leaves
         ? leaves.rows('day-rows', todos, {
-            events: events.length,
+            events,
             event: eventRow,
             gap,
             todos: todoRows,
@@ -1960,7 +1965,11 @@ export function renderMonthDayList(
                 language,
                 hass,
                 more,
-                leaves?.more(todos, events.length - listedEvents, total - listed),
+                leaves?.more(
+                  todos,
+                  events.length - listedEvents,
+                  total - listed - (events.length - listedEvents),
+                ),
               )
             : nothing
         }`
