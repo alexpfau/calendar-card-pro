@@ -372,6 +372,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
+    /*
+      A list header's overdue badge and tag ("⊙ 2", "· Read only"), in the sidebar and on the
+      board, keep their words together: beside a long list name they would otherwise shrink and
+      break at their space, while the name, which ellipsizes, gives way.
+    */
+    .todo-route > .todo-badge,
+    .todo-route > .todo-tag {
+      flex: none;
+      white-space: nowrap;
+    }
+
     /* The Today tile's mark takes the dot's ink (spec 17.1), defined on the card above. */
     .todo-overdue-mark {
       color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));

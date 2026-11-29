@@ -483,13 +483,11 @@ describe('the sidebar', () => {
     expect(drawn(card, 'today')).toEqual(['b1', 't1']);
     expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
     const meta = (block: string) => $$(card, `[data-block-key="${block}"] .todo-meta`).map(text);
-    // Its date as Intl writes a short weekday and day in English, read in UTC.
-    const thursday = new Intl.DateTimeFormat('en', {
-      weekday: 'short',
-      day: 'numeric',
-      timeZone: 'UTC',
-    }).format(Date.UTC(2026, 10, 19, 12));
-    expect(meta('overdue')).toEqual([`Chores · ${thursday}`]);
+    // Its date as the spec writes it in English, weekday first: "Thu 19" (§6.5).
+    const thursday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(
+      Date.UTC(2026, 10, 19, 12),
+    );
+    expect(meta('overdue')).toEqual([`Chores · ${thursday} 19`]);
     expect(meta('today')).toEqual(['Chores', 'Chores · 18:00']);
     expect(meta('coming')).toEqual(['Chores · Tomorrow', 'Chores · Tue']);
     const heading = (block: string) =>
@@ -910,6 +908,33 @@ describe('the sidebar’s slots and geometry', () => {
     });
     await measure(card);
     expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('keeps a header’s overdue badge and tag whole beside a long name, here and on the board', async () => {
+    // Chores has an overdue to-do; Shopping only takes new ones, so it reads "Add only".
+    const lists = {
+      ...LISTS,
+      [SHOPPING]: { state: '5', attributes: { supported_features: 1, friendly_name: 'Shopping' } },
+    };
+    const card = await mount(CARD, home({ lists }));
+    await measure(card);
+    const whole = (element: Element) => {
+      const rules = styleRules().filter((rule) => element.matches(rule.selector));
+      return {
+        flex: rules.some((rule) => /(^|[;\s])flex:\s*none\b/.test(rule.body)),
+        nowrap: rules.some((rule) => /white-space:\s*nowrap\b/.test(rule.body)),
+      };
+    };
+    const parts = (head: string) => $$(card, `${head} .todo-badge, ${head} .todo-tag`);
+    for (const head of ['.todo-sb-head', '.todo-card-head']) {
+      if (head === '.todo-card-head')
+        await press(card, '.view-switcher-segment[data-view="todos"]');
+      const found = parts(head);
+      expect(found.map((part) => part.className).sort(), head).toEqual(['todo-badge', 'todo-tag']);
+      for (const part of found) {
+        expect(whole(part), `${head} ${part.className}`).toEqual({ flex: true, nowrap: true });
+      }
+    }
   });
 
   it('measures its row probes inside a block’s padding, as its rows sit', async () => {

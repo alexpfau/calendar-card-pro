@@ -15,7 +15,7 @@ import { useIntlLocales } from '../src/todos/intl-locales';
 import type { ListModel, RowModel } from '../src/todos/model';
 import { offersToday, todayBlocks } from '../src/todos/sidebar-model';
 import type { TodoItem } from '../src/todos/store';
-import { type Clock, shortDue } from '../src/todos/text';
+import { type Clock, shortDue, weekdayDay } from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -174,5 +174,21 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       ),
     ).toBe(false);
     expect(offersToday(model([plain({ rows: [row(parseDue('2026-04-02'), 0, now)] })]))).toBe(true);
+  });
+});
+
+describe('a weekday and its day, as a row names a date', () => {
+  // Monday, November 23, 2026, at noon on the device's own clock.
+  const monday = new Date(2026, 10, 23, 12);
+
+  it('reads weekday first in English, as the card’s short dates do', () => {
+    expect(weekdayDay(monday, 'en')).toBe('Mon 23');
+  });
+
+  it('keeps each other language’s own order and marks', () => {
+    expect(weekdayDay(monday, 'de')).toBe('Mo., 23.');
+    expect(weekdayDay(monday, 'ja')).toBe('23日(月)');
+    expect(weekdayDay(monday, 'fr')).toBe('lun. 23');
+    expect(weekdayDay(monday, 'hu')).toBe('23., H');
   });
 });
