@@ -863,6 +863,43 @@ describe('a list action leaves the rest of the YAML as written', () => {
     );
   });
 
+  it('writes the lines it changes as every edit writes them, through the same serializer', async () => {
+    // Move to To-do Lists rewrites `entities`, which goes through `toStoredConfig` as a calendar's
+    // Add does: an option v3 removed, which the card ignores, is dropped from the entries it
+    // rewrites. The lines it leaves alone, the toolbar written as false among them, stay.
+    const original = card({
+      entities: [{ entity: 'calendar.anna', max_events_to_show: 3 }, 'todo.groceries'],
+      toolbar: false,
+      todo_lists: ['todo.chores'],
+      title: 'Family',
+    });
+    const editor = await mountEditor(structuredClone(original), { hass: hass() });
+    await press(editor, 'move-to-lists:todo.groceries');
+    expect(exactly(lastConfig(editor))).toBe(
+      exactly({
+        ...original,
+        entities: [{ entity: 'calendar.anna' }],
+        todo_lists: ['todo.chores', 'todo.groceries'],
+      }),
+    );
+
+    // As Add Calendar writes the same entry.
+    const calendar = await mountEditor(
+      card({ entities: [{ entity: 'calendar.anna', max_events_to_show: 3 }] }),
+      { hass: hass() },
+    );
+    await press(calendar, 'add-calendar');
+    calendar.shadowRoot!.querySelector('ha-form.add-calendar-form')!.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { pick: 'calendar.ben' } },
+        bubbles: true,
+      }),
+    );
+    await calendar.updateComplete;
+    await press(calendar, 'add-confirm');
+    expect((lastConfig(calendar)!.entities as unknown[])[0]).toEqual({ entity: 'calendar.anna' });
+  });
+
   // Adding the card's first list, editing it and removing it gives the YAML back as it was, but for
   // spec §18.5's four exceptions, of which only the first can arise here: a `todos:` block written
   // beforehand goes with the last list. Each step leaves every line it does not change as written.
