@@ -97,6 +97,7 @@ export function reasonText(reason: Reason | undefined, strings: TodoStrings): st
     case 'version':
       return fill(strings.needsVersion, { version: '2024.1' });
     case 'unsupported':
+    case 'locked':
       return strings.readOnly;
     case 'missing':
       return strings.itemGone;
@@ -254,6 +255,8 @@ export function itemSession(
   };
 
   const save = (closeIt: () => void) => {
+    // Only from the form as edited: never twice, and never from a phase that sent already.
+    if (phase !== 'edit') return;
     const { list, row } = find();
     if (!list || !row || !row.item.uid) return;
     const change: { -readonly [K in keyof Change]: Change[K] } = {};
@@ -286,7 +289,7 @@ export function itemSession(
     error = '';
     update();
     const op = ops.start({
-      ...editWrite(listId, row.item.uid, change, list.mask, session.gate(listId)),
+      ...editWrite(listId, row.item.uid, change, list.mask, session.gate(listId, 'allow_edit')),
       onChange: (write) => settle(write, closeIt),
     });
     settle(op, closeIt);
@@ -313,6 +316,7 @@ export function itemSession(
   };
 
   const remove = (closeIt: () => void) => {
+    if (phase !== 'delete') return;
     const { row } = find();
     const ops = session.consumer.ops;
     if (!row?.item.uid || !ops) return;
@@ -336,7 +340,7 @@ export function itemSession(
     };
     settleDelete(
       ops.start({
-        ...deleteWrite(listId, row.item.uid, session.gate(listId)),
+        ...deleteWrite(listId, row.item.uid, session.gate(listId, 'allow_delete')),
         onChange: settleDelete,
       }),
     );
@@ -399,6 +403,7 @@ export function itemSession(
               uid: item.uid,
               current: row.done ? 'completed' : 'open',
               cardId: session.host.cardId,
+              by: session.consumer,
               checkbox: box,
               gate: session.gate(listId),
             })
@@ -650,6 +655,8 @@ export function addSession(
   const lists = () => session.model().lists.filter((list) => list.can.add);
 
   const submit = (closeIt: () => void) => {
+    // Once sent, never again from this form: an uncertain add may have landed (spec §3.5).
+    if (phase !== 'edit') return;
     const list = lists().find((each) => each.id === listId);
     const ops = session.consumer.ops;
     if (!list || !ops || !title.trim()) return;
@@ -701,7 +708,7 @@ export function addSession(
       return session.ha('ui.components.todo.item.add', 'Add item');
     },
     get color() {
-      return lists().find((each) => each.id === listId)?.color;
+      return session.model().lists.find((each) => each.id === listId)?.color;
     },
     get busy() {
       return phase === 'sending';
@@ -714,19 +721,22 @@ export function addSession(
       const { html, nothing } = session.kit.lit;
       const strings = session.strings();
       const choices = lists();
-      const list = choices.find((each) => each.id === listId) ?? choices[0];
-      if (!list) return html`<div class="cell">${strings.readOnly}</div>`;
-      listId = list.id;
+      // The list chosen stays chosen while it cannot take a to-do, and says so; Add waits until it
+      // can again or another is picked, never moving the to-do elsewhere unasked (spec §10.2).
+      const list = session.model().lists.find((each) => each.id === listId);
+      const addable = choices.some((each) => each.id === listId);
+      if (!list && !choices.length) return html`<div class="cell">${strings.readOnly}</div>`;
       const busy = phase === 'sending';
+      const editing = phase === 'edit';
       const kept: string[] = [];
-      if (notes.trim() && !list.keeps.notes)
+      if (list && notes.trim() && !list.keeps.notes)
         kept.push(fill(strings.descriptionNotKept, { list: list.name }));
-      if (due.on && dueSet && !list.keeps.date)
+      if (list && due.on && dueSet && !list.keeps.date)
         kept.push(fill(strings.dateNotKept, { list: list.name }));
-      else if (due.on && due.timeOn && list.keeps.date && !list.keeps.time) {
+      else if (list && due.on && due.timeOn && list.keeps.date && !list.keeps.time) {
         kept.push(fill(strings.timeNotKept, { list: list.name }));
       }
-      const ready = !!title.trim() && dueFrom(due, list) !== null && !busy;
+      const ready = editing && addable && !!list && !!title.trim() && dueFrom(due, list) !== null;
       return html`
         <h2 id="popover-title" class="visually-hidden" tabindex="-1">
           ${session.ha('ui.components.todo.item.add', 'Add item')}
@@ -736,7 +746,7 @@ export function addSession(
             ><span
               class="todo-ring"
               aria-hidden="true"
-              style="--calendar-card-todo-ring:${list.color}"
+              style="--calendar-card-todo-ring:${list?.color ?? 'var(--primary-color)'}"
             ></span
           ></span>
           <input
@@ -744,7 +754,7 @@ export function addSession(
             dir="auto"
             autofocus
             .value=${title}
-            ?disabled=${busy}
+            ?disabled=${!editing}
             placeholder=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
             aria-label=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
             @input=${(ev: Event) => {
@@ -760,12 +770,12 @@ export function addSession(
           />
         </div>
         ${
-          list.keeps.notes
+          list?.keeps.notes
             ? html`<textarea
                 class="cell notes"
                 dir="auto"
                 .value=${notes}
-                ?disabled=${busy}
+                ?disabled=${!editing}
                 placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
                 aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
                 @input=${(ev: Event) => {
@@ -776,7 +786,7 @@ export function addSession(
             : nothing
         }
         ${
-          list.keeps.date
+          list?.keeps.date
             ? dueEditor(
                 { session, update },
                 list,
@@ -795,29 +805,36 @@ export function addSession(
             : nothing
         }
         ${
-          choices.length > 1
+          choices.length > 1 || !addable
             ? html`<label class="cell calendar popup">
-                <span class="dot" style="background:${list.color}"></span>
+                <span class="dot" style="background:${list?.color ?? 'transparent'}"></span>
                 <select
                   aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
                   aria-describedby=${kept.length ? 'todo-kept' : nothing}
-                  ?disabled=${busy}
+                  ?disabled=${!editing}
                   @change=${(ev: Event) => {
                     listId = (ev.target as HTMLSelectElement).value;
                     update();
                   }}
                 >
+                  ${
+                    addable
+                      ? nothing
+                      : html`<option value=${listId} disabled selected>
+                          ${list?.name ?? listId} · ${strings.unavailable}
+                        </option>`
+                  }
                   ${choices.map(
                     (each) =>
-                      html`<option value=${each.id} ?selected=${each.id === list.id}>
+                      html`<option value=${each.id} ?selected=${each.id === listId}>
                         ${each.name}
                       </option>`,
                   )}
                 </select>
               </label>`
             : html`<div class="cell calendar">
-                <span class="dot" style="background:${list.color}"></span>
-                <span dir="auto">${list.name}</span>
+                <span class="dot" style="background:${list?.color}"></span>
+                <span dir="auto">${list?.name}</span>
               </div>`
         }
         ${kept.length ? html`<div class="sub" id="todo-kept">${kept.join(' ')}</div>` : nothing}

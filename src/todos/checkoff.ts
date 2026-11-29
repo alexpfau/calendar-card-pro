@@ -53,6 +53,8 @@ export interface Press {
   /** What the row shows now, the item's state with any intent laid over it. */
   readonly current: 'completed' | 'open';
   readonly cardId: string;
+  /** The store consumer that pressed, whose held check-offs end if it leaves this connection. */
+  readonly by?: object;
   /** The checkbox pressed, whose keyboard focus holds the window open. */
   readonly checkbox?: Element;
   /** The starting card's own gates (`WriteRequest.gate`). */
@@ -76,6 +78,7 @@ interface Live extends Intent {
   state: IntentState;
   reason?: Reason;
   readonly pressedAt: number;
+  readonly by?: object;
   readonly checkbox?: Element;
   readonly settledBy?: (intent: Intent) => void;
   op?: Operation;
@@ -196,6 +199,7 @@ export class Checkoffs {
       cardId: press.cardId,
       state: 'held',
       pressedAt: Date.now(),
+      by: press.by,
       checkbox: press.checkbox,
       settledBy: press.settled,
       timers: [],
@@ -268,6 +272,21 @@ export class Checkoffs {
       if (live.state === 'held' && (cardId === undefined || live.cardId === cardId)) {
         live.endWindow?.();
       }
+    }
+  }
+
+  /**
+   * Ends, unsent, every check-off a consumer holds here: it left this connection for another, and
+   * nothing it pressed may go out through one it no longer uses. Another card's stay held. The
+   * pressing surface is told it was not saved.
+   *
+   * @param by - The consumer
+   */
+  abandon(by: object): void {
+    for (const live of [...this.intents.values()]) {
+      if (live.by !== by || live.state !== 'held') continue;
+      live.op?.cancel();
+      live.settledBy?.({ ...live, state: 'failed', reason: 'connection' });
     }
   }
 

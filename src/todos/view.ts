@@ -77,7 +77,6 @@ const MENU_PARTS: MenuParts = {
 
 /** A send from a list's add row, drawn under its field until it lands (spec §3.5). */
 interface Pending {
-  readonly op: AddOperation;
   readonly title: string;
   /** Set once it was refused: its row says why and stays until pressed. */
   failed?: string;
@@ -268,6 +267,7 @@ export function createView(session: Session): ViewSurface {
         uid: row.item.uid,
         current: row.done ? 'completed' : 'open',
         cardId: host.cardId,
+        by: session.consumer,
         checkbox: box,
         gate: session.gate(row.listId),
         settled: (settledIntent) => {
@@ -374,36 +374,32 @@ export function createView(session: Session): ViewSurface {
     const title = field.value.trim();
     const ops = session.consumer.ops;
     if (!title || !ops || host.inert()) return;
-    const rows = pending.get(list.id) ?? [];
-    const entry: Pending = {
+    // The row first: the coordinator tells of the add before `add` returns, a refusal included.
+    const entry: Pending = { title };
+    pending.set(list.id, [...(pending.get(list.id) ?? []), entry]);
+    ops.add({
+      listId: list.id,
       title,
-      op: ops.add({
-        listId: list.id,
-        title,
-        bits: 1,
-        gate: session.gate(list.id),
-        onChange: (add) => {
-          const left = (pending.get(list.id) ?? []).filter((each) => each !== entry);
-          if (add.uid !== undefined || add.outcome === 'confirmed') {
-            pending.set(list.id, left);
-          } else if (add.outcome === 'rejected' || add.outcome === 'blocked') {
-            entry.failed = reasonText(add.reason, strings());
-            host.announce(
-              session.inDirection(
-                `${title}: ${fill(strings().saveFailed, { reason: entry.failed })}`,
-              ),
-            );
-          } else if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') {
-            entry.uncertainAt = changes + 1;
-            host.announce(session.inDirection(`${title}: ${strings().notConfirmed}`));
-          }
-          host.requestUpdate();
-        },
-      }),
-    };
-    if (entry.op.outcome === 'blocked') entry.failed = reasonText(entry.op.reason, strings());
-    rows.push(entry);
-    pending.set(list.id, rows);
+      bits: 1,
+      gate: session.gate(list.id),
+      onChange: (add) => {
+        const left = (pending.get(list.id) ?? []).filter((each) => each !== entry);
+        if (add.uid !== undefined || add.outcome === 'confirmed') {
+          pending.set(list.id, left);
+        } else if (add.outcome === 'rejected' || add.outcome === 'blocked') {
+          entry.failed = reasonText(add.reason, strings());
+          host.announce(
+            session.inDirection(
+              `${title}: ${fill(strings().saveFailed, { reason: entry.failed })}`,
+            ),
+          );
+        } else if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') {
+          entry.uncertainAt = changes + 1;
+          host.announce(session.inDirection(`${title}: ${strings().notConfirmed}`));
+        }
+        host.requestUpdate();
+      },
+    });
     drafts.set(list.id, '');
     field.value = '';
     field.focus();
@@ -437,7 +433,7 @@ export function createView(session: Session): ViewSurface {
       () => session.consumer.list(list.id)?.items ?? [],
       list.id,
       frozen.uids,
-      session.gate(list.id),
+      session.gate(list.id, 'allow_delete'),
       (progress) => {
         clears.set(list.id, progress);
         host.announce(

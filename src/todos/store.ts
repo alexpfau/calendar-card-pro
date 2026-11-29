@@ -736,7 +736,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     },
     consume(onChange) {
       const consumer: Consumer = { notify: onChange, registry: null, lists: new Set() };
-      return {
+      const api: TodoConsumer = {
         update(hass, listIds) {
           const connection = hass?.connection;
           const registry =
@@ -747,6 +747,8 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           if (registry !== previous) {
             releaseAll(consumer);
             consumer.registry = registry;
+            // What it holds on the old connection is never sent through it (spec §3.4).
+            previous?.checkoffs.abandon(api);
             // A replaced connection: what its writes would still prove, nothing will see.
             if (previous && ![...consumers].some((other) => other.registry === previous)) {
               previous.ops.invalidate();
@@ -839,6 +841,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           armBoundary();
         },
       };
+      return api;
     },
   };
 }

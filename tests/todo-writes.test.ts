@@ -148,6 +148,24 @@ describe('an add', () => {
     expect([add.uid, add.unresolved]).toEqual([undefined, true]);
   });
 
+  it('gives no add an item that was on the list when it was sent, leaving an ambiguity unresolved', async () => {
+    const { fake, ops } = await setup([]);
+    const first = ops.add({ listId: CHORES, title: 'Milk', bits: 1 });
+    fake.push(CHORES, [pushed('m1', 'Milk'), pushed('m2', 'Milk')]);
+    await settle();
+    expect(first.uid).toBeUndefined();
+    // Both items were on the list when the second add was sent, so neither can be its.
+    const second = ops.add({ listId: CHORES, title: 'Milk', bits: 1 });
+    fake.push(CHORES, [pushed('m1', 'Milk'), pushed('m2', 'Milk')]);
+    await settle();
+    expect([first.uid, second.uid]).toEqual([undefined, undefined]);
+    expect(ops.unresolved(CHORES)).toBe(2);
+    // A third lands: it may be either add's, so neither takes it.
+    fake.push(CHORES, [pushed('m1', 'Milk'), pushed('m2', 'Milk'), pushed('m3', 'Milk')]);
+    await settle();
+    expect([first.uid, second.uid]).toEqual([undefined, undefined]);
+  });
+
   it('takes the one new item as a fallback while it is the list’s one unmatched add', async () => {
     const { fake, ops } = await setup([]);
     const add = ops.add({ listId: CHORES, title: 'Milk', bits: 1 });

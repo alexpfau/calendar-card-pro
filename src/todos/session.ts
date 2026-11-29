@@ -163,19 +163,30 @@ export class Session {
   }
 
   /**
-   * The gates a write from this host adds to the coordinator's (spec §3.4): its list still on
-   * the card, and the card not being edited.
+   * The gates a write from this host adds to the coordinator's (spec §3.4), read again before every
+   * send: the card not moved to another connection than the one it started on, not being edited,
+   * its list still on the card, and the lock still allowing what the write does (spec §3.9).
+   * Checking off and adding are never locked. A card that let go of its connection by going away
+   * has not moved: its flushed check-offs go out through the connection they started on (D4).
    *
    * @param listId - The list
+   * @param lock - The lock the write needs open, for an edit or a delete
    * @returns The gate
    */
-  gate(listId: string): () => Reason | null {
-    return () =>
-      this.host.inert()
-        ? 'edited'
-        : this.host.setup().lists.includes(listId)
-          ? null
-          : 'unconfigured';
+  gate(listId: string, lock?: 'allow_edit' | 'allow_delete'): () => Reason | null {
+    const ops = this.consumer.ops;
+    return () => {
+      const now = this.consumer.ops;
+      return now !== undefined && now !== ops
+        ? 'connection'
+        : this.host.inert()
+          ? 'edited'
+          : !this.host.setup().lists.includes(listId)
+            ? 'unconfigured'
+            : lock && !this.todos()[lock]
+              ? 'locked'
+              : null;
+    };
   }
 
   /** Tracks the input modality while a surface that draws checkboxes exists. */

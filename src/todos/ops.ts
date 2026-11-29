@@ -481,8 +481,9 @@ export class TodoOps {
   /**
    * Gives each new uid in a snapshot to at most one add (spec §3.5): adds of the same title in
    * send order take the new items of that title in provider order, as many as landed, and only
-   * where no more landed than were sent; failing that, the one new item goes to the list's one
-   * unmatched add, as a fallback.
+   * where no more landed than were sent and each item is new to the add it would go to, against
+   * that add's own list at send; otherwise the title stays unresolved. Failing that, the one new
+   * item goes to the list's one unmatched add, as a fallback.
    *
    * @param listId - The list
    * @param items - The snapshot
@@ -507,6 +508,8 @@ export class TodoOps {
       const same = pending.filter((add) => folded(add.title) === title);
       const matches = fresh(same[0]).filter((item) => folded(item.summary) === title);
       if (matches.length === 0 || matches.length > same.length) continue;
+      // An item already on the list when a later add was sent cannot be that add's.
+      if (matches.some((item, index) => same[index].uidsAtSend.has(item.uid as string))) continue;
       matches.forEach((item, index) => {
         given.add(item.uid as string);
         same[index].attribute(item.uid as string, false);

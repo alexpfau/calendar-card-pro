@@ -15,6 +15,7 @@ import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import { SEND_TIMEOUT } from '../src/todos/ops';
 import { FOLD_IDLE_MS, MOVED_GUARD_MS } from '../src/todos/view';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
@@ -346,6 +347,48 @@ describe('the To-dos view', () => {
     expect(uids(card, `list:${SHOPPING}`)).toEqual(['m1', 'e1', 'n1']);
   });
 
+  it('sends a second quick add while the first is pending, each with its own pending row', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    for (const title of ['Bread', 'Butter']) {
+      field.value = title;
+      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await settle([card]);
+    }
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'Bread' },
+      { item: 'Butter' },
+    ]);
+    expect(
+      $$(card, '.todo-pending-row').map((row) => text(row.querySelector('.todo-title'))),
+    ).toEqual(['Bread', 'Butter']);
+    for (const call of at.fake.calls) call.resolve();
+    at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('n1', 'Bread'), pushed('n2', 'Butter')]);
+    await settle([card]);
+    expect($$(card, '.todo-pending-row')).toEqual([]);
+  });
+
+  it('keeps a quick add refused at once as a row that says why', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    at.fake.emit('disconnected');
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    field.value = 'Bread';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+    expect($$(card, '.todo-pending-row.todo-failed').map(text)).toEqual([
+      'Bread Not saved: offline',
+    ]);
+  });
+
   it('draws the toolbar’s filter and search as empty slots, and ◧ folds the rail to a menu', async () => {
     const card = await mount(LIST_CARD, home());
     await press(card, '[data-view="todos"]');
@@ -476,6 +519,141 @@ describe('the To-dos view', () => {
   });
 });
 
+describe('a write keeps to the connection and the lock it started under', () => {
+  const services = (at: Home) =>
+    at.fake.calls.map((call) => [call.message.service, call.message.service_data]);
+  const COMPLETED = [
+    pushed('x1', 'Wash up', { status: 'completed' }),
+    pushed('x2', 'Sweep', { status: 'completed' }),
+  ];
+
+  /** A card on To-dos, on a list. */
+  async function onList(card: Card, listId: string): Promise<void> {
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${listId}"]`);
+  }
+
+  /** The card's own configuration with its to-do options replaced, as an edit of its YAML. */
+  const locked = (card: Card, todos: Record<string, unknown>) =>
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...LIST_CARD, todos });
+
+  /** Starts Remove Completed Items on Chores, two of three completed items left after the first. */
+  async function clearing(card: Card, at: Home): Promise<void> {
+    at.fake.push(CHORES, [...CHORE_ITEMS, ...COMPLETED]);
+    await settle([card]);
+    await onList(card, CHORES);
+    await press(card, '.todo-fold');
+    await press(card, '.todo-clear');
+    await press(card, '.todo-danger');
+    expect(services(at)).toEqual([['remove_item', { item: 'c1' }]]);
+  }
+
+  it('ends a card’s held check-off unsent when the card moves to another connection', async () => {
+    const a = home();
+    const first = await mount(LIST_CARD, a);
+    const second = await mount(LIST_CARD, a);
+    for (const card of [first, second]) await onList(card, SHOPPING);
+    await press(first, `[data-key="${CSS.escape(key(SHOPPING, 'm1'))}"] input`);
+    // Milk left the second card's open rows, so Eggs moved up there: a press waits out the guard.
+    await vi.advanceTimersByTimeAsync(MOVED_GUARD_MS);
+    await press(second, `[data-key="${CSS.escape(key(SHOPPING, 'e1'))}"] input`);
+    // The other card on the connection draws the held check-off as done.
+    expect(uids(second, `list:${SHOPPING}`)).toEqual(['e1']);
+
+    const b = home();
+    first.hass = b.hass;
+    await settle([first, second]);
+    // Gone from the connection it was pressed on at once, and said where it was pressed.
+    expect(uids(second, `list:${SHOPPING}`)).toEqual(['m1', 'e1']);
+    expect(text($(first, '.todo-status'))).toBe('Milk: Not saved: connection');
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(services(a)).toEqual([['update_item', { item: 'e1', status: 'completed' }]]);
+    expect(b.fake.calls).toEqual([]);
+  });
+
+  it('sends no more of a Remove Completed Items run once its card moved to another connection', async () => {
+    const a = home();
+    const first = await mount(LIST_CARD, a);
+    await mount(LIST_CARD, a);
+    await clearing(first, a);
+    const b = home();
+    first.hass = b.hass;
+    await settle([first]);
+    b.fake.push(CHORES, [...CHORE_ITEMS, ...COMPLETED]);
+    a.fake.calls[0].resolve();
+    await settle([first]);
+    await settle([first]);
+    expect(services(a)).toEqual([['remove_item', { item: 'c1' }]]);
+    expect(b.fake.calls).toEqual([]);
+  });
+
+  it('sends no rename once the card is locked, from a title edited before', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await onList(card, CHORES);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    const root = await popover(card, at);
+    const title = root.querySelector<HTMLInputElement>('input.cell.title')!;
+    title.value = 'Dust the bookshelves';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    const save = button(root, 'Save')!;
+    locked(card, { allow_edit: false });
+    await settle([card]);
+    save.click();
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('deletes nothing once the card is locked, from a confirmation shown before', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await onList(card, CHORES);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    const root = await popover(card, at);
+    button(root, 'Delete')!.click();
+    await settle([card]);
+    const confirm = root.querySelector<HTMLButtonElement>('.ask .btn.danger')!;
+    locked(card, { allow_delete: false });
+    await settle([card]);
+    confirm.click();
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('removes no more completed items once the card is locked mid-run', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await clearing(card, at);
+    locked(card, { allow_delete: false });
+    await settle([card]);
+    at.fake.calls[0].resolve();
+    await settle([card]);
+    await settle([card]);
+    expect(services(at)).toEqual([['remove_item', { item: 'c1' }]]);
+  });
+
+  it('still checks off and adds on a locked card', async () => {
+    const at = home();
+    const card = await mount(
+      { ...LIST_CARD, todos: { allow_edit: false, allow_delete: false } },
+      at,
+    );
+    await onList(card, SHOPPING);
+    await press(card, `[data-key="${CSS.escape(key(SHOPPING, 'm1'))}"] input`);
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    field.value = 'Bread';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(services(at)).toEqual([
+      ['add_item', { item: 'Bread' }],
+      ['update_item', { item: 'm1', status: 'completed' }],
+    ]);
+  });
+});
+
 describe('the ways in', () => {
   /** Presses a control the keyboard is on, and says whether it still is once the card drew. */
   async function keepsFocus(card: Card, selector: string): Promise<boolean> {
@@ -545,6 +723,20 @@ describe('the to-do popover', () => {
     ]);
   });
 
+  it('saves once however fast Enter is pressed', async () => {
+    const { at, card, root } = await details();
+    const title = root.querySelector<HTMLInputElement>('input.cell.title')!;
+    title.value = 'Dust the bookshelves';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    for (let press = 0; press < 2; press += 1) {
+      title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    }
+    await settle([card]);
+    expect(at.fake.calls).toHaveLength(1);
+    expect(root.querySelector('.error')).toBeNull();
+  });
+
   it('asks before deleting, then removes the one item', async () => {
     const { at, card, root } = await details();
     button(root, 'Delete')!.click();
@@ -587,6 +779,67 @@ describe('the to-do popover', () => {
     expect(root.querySelector('.error[role="alert"]')).not.toBeNull();
     expect(button(root, 'Save')).toBeUndefined();
     expect(button(root, 'Delete')).toBeUndefined();
+  });
+
+  /** The add form from Chores' add row, a title typed into it. */
+  async function addForm(at: Home, typed: string) {
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, '.todo-add-row .todo-icon-button');
+    const root = await popover(card, at);
+    const title = root.querySelector<HTMLInputElement>('input.cell.title')!;
+    title.value = typed;
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    const enter = () =>
+      title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    return { card, root, title, enter };
+  }
+
+  it('sends an add once however fast Enter is pressed, and not again once it is uncertain', async () => {
+    const at = home();
+    const { card, root, title, enter } = await addForm(at, 'Bins in');
+    enter();
+    enter();
+    await settle([card]);
+    expect(at.fake.calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
+    await settle([card]);
+    expect(text(root.querySelector('.foot'))).toContain('Not confirmed yet');
+    expect(title.disabled).toBe(true);
+    enter();
+    await settle([card]);
+    expect(at.fake.calls).toHaveLength(1);
+  });
+
+  it('keeps its list while that list cannot take a to-do, and adds there once it can', async () => {
+    const at = home();
+    const { card, root, enter } = await addForm(at, 'Bins in');
+    const withChores = (state: string) => ({
+      ...at.hass,
+      states: { ...at.hass.states, [CHORES]: { ...at.hass.states[CHORES], state } },
+    });
+    card.hass = withChores('unavailable') as Types.Hass;
+    await settle([card]);
+    enter();
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+    const select = root.querySelector<HTMLSelectElement>('select')!;
+    expect(text(select.selectedOptions[0])).toBe('Chores · Unavailable');
+    expect(button(root, 'Add')!.disabled).toBe(true);
+
+    card.hass = withChores('4') as Types.Hass;
+    await settle([card]);
+    enter();
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message)).toEqual([
+      expect.objectContaining({
+        service: 'add_item',
+        target: { entity_id: CHORES },
+        service_data: { item: 'Bins in', due_date: '2026-11-20' },
+      }),
+    ]);
   });
 
   it('adds with details from the add row, its title carried and today seeded', async () => {
