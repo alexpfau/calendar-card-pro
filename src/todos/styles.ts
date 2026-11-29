@@ -1059,7 +1059,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-inline-start: -8px;
     }
 
+    /* Cut at title_max_lines as an event's title is, which the narrow month's Day List writes as
+       one line; with room inside the cut for marks above and below the line, as an event title
+       keeps (the card's "Marks above and below the line"). */
     .todo-cell .todo-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--calendar-card-title-max-lines, none);
+      overflow: hidden;
+      padding-block: 0.375em 0.2em;
+      margin-block: -0.375em -0.2em;
       white-space: normal;
       overflow-wrap: anywhere;
     }
