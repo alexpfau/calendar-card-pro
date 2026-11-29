@@ -1138,12 +1138,15 @@ function renderListLaneAcross(
       ${
         leaves
           ? leaves.rows('list', day.todos, { events, event: row })
-          : // Keyed as the leaves key them, so a row is kept as the day's to-dos come and go.
-            repeat(
-              acrossDay.events,
-              (event, index) => `${event._entityId}-${event.summary}-${index}`,
-              (_event, index) => row(index),
-            )
+          : // On a card with lists, keyed as the leaves key them, so a row is kept as the day's
+            // to-dos come and go; a card without lists keeps its rows by their place, as it did.
+            config.todo_lists?.length
+            ? repeat(
+                acrossDay.events,
+                (event, index) => `${event._entityId}-${event.summary}-${index}`,
+                (_event, index) => row(index),
+              )
+            : acrossDay.events.map((_event, index) => row(index))
       }
     </table>
   </div>`;

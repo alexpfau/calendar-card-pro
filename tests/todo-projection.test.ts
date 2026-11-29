@@ -1096,6 +1096,100 @@ describe('what stays drawn as a day’s to-dos come and go', () => {
   });
 });
 
+describe('a card without lists, as it drew before them', () => {
+  /** Renames an event, refreshes the card's events, and puts the name back after. */
+  async function renamed(card: Card, from: string, run: () => Promise<void>): Promise<void> {
+    const event = EVENTS.find((each) => each.summary === from)!;
+    event.summary = `${from} (moved)`;
+    try {
+      await (card as unknown as { updateEvents(force?: boolean): Promise<void> }).updateEvents(
+        true,
+      );
+      await play(card);
+      await run();
+    } finally {
+      event.summary = from;
+    }
+  }
+
+  /** An event's own tap target among rows, by its title. */
+  const target = (root: ParentNode, title: string) => {
+    const row = [...root.querySelectorAll<HTMLElement>('.event')].find((each) =>
+      text(each.querySelector('.event-title')).startsWith(title),
+    )!;
+    return row.matches('[tabindex]') ? row : row.querySelector<HTMLElement>('[tabindex]')!;
+  };
+
+  it('keeps the Day List’s rows by their place, focus with them', async () => {
+    const card = await mount({ view: 'month', todo_lists: undefined }, 375);
+    const list = () => $(card, '.month-day-list-rows')!;
+    const dentist = target(list(), 'Dentist');
+    dentist.focus();
+    await renamed(card, 'Dentist', async () => {
+      expect(target(list(), 'Dentist (moved)')).toBe(dentist);
+      expect(card.shadowRoot!.activeElement).toBe(dentist);
+    });
+  });
+
+  it('keeps the Day Panel’s rows by their place', async () => {
+    const card = await mount({ view: 'month', todo_lists: undefined }, 1200);
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const rows = () =>
+      document.body
+        .querySelector<HTMLElement>(DAY_PANEL_TAG)!
+        .shadowRoot!.querySelector('.day-panel-rows')!;
+    const dentist = target(rows(), 'Dentist');
+    await renamed(card, 'Dentist', async () => {
+      expect(target(rows(), 'Dentist (moved)')).toBe(dentist);
+    });
+  });
+
+  it.each([
+    ['List', { view: 'list', days_to_show: 4, todo_lists: undefined }, 400],
+    ['Columns', { ...COLUMNS, days_to_show: 4, todo_lists: undefined }, 900],
+  ])(
+    'keeps %s’s rows by their calendar, title and place, as before',
+    async (_name, config, width) => {
+      const card = await mount(config, width);
+      const root = card.shadowRoot!;
+      const dentist = target(root, 'Dentist');
+      const football = target(root, 'Football');
+      await renamed(card, 'Dentist', async () => {
+        // Keyed by the title as well, a renamed row is drawn anew; another keeps its element.
+        expect(target(root, 'Dentist (moved)')).not.toBe(dentist);
+        expect(target(root, 'Football')).toBe(football);
+      });
+    },
+  );
+
+  it('keeps an empty day’s notice under List’s lanes by its place as its words change', async () => {
+    const config = {
+      view: 'list',
+      days_to_show: 7,
+      lanes: true,
+      show_empty_days: true,
+      todo_lists: undefined,
+    };
+    const card = await mount(config, 1200);
+    const notice = () => $(card, '.lane-across tr');
+    const before = notice();
+    expect(before).not.toBeNull();
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA, BEN],
+      ...config,
+      empty_day_text: 'Nothing on',
+    });
+    await play(card);
+    expect(text(notice())).toContain('Nothing on');
+    expect(notice()).toBe(before);
+  });
+});
+
 describe('the card’s words among a day’s to-dos', () => {
   const LRM = '\u200e';
   const RLM = '\u200f';
