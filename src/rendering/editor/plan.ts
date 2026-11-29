@@ -1077,6 +1077,20 @@ export function fieldsInDrawOrder(
 }
 
 /**
+ * Whether a setting is found, opened and edited on Card & Header rather than at its home: Card
+ * Height on a card of lists alone (`pages.ts` › `TODO_ONLY_COPIES`), which reaches no layout's
+ * page, its Size & Spacing included, and reads the height Card & Header, Layout Defaults' scope,
+ * writes.
+ *
+ * @param id - Field id
+ * @param config - The card's configuration
+ * @returns `true` for Card Height and its two heights on a card of lists alone
+ */
+export function atTodoOnlyCopy(id: FieldId, config: Readonly<Types.Config>): boolean {
+  return TODO_ONLY_COPIES.has(id) && todoOnly(config);
+}
+
+/**
  * Plans the headings of a list of them.
  *
  * @param headings - The headings, in registry order

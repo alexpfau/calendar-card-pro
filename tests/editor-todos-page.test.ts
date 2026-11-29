@@ -48,6 +48,16 @@ function todoOnly(extra: Record<string, unknown> = {}): Record<string, unknown> 
   return mixed({ entities: [], ...extra });
 }
 
+/** Presses one of the editor's own controls, by its `data-focus`. */
+async function press(editor: Editor, focus: string): Promise<void> {
+  const control = editor.shadowRoot!.querySelector<HTMLElement>(
+    `[data-focus="${CSS.escape(focus)}"]`,
+  );
+  if (!control) throw new Error(`No control ${focus}`);
+  control.click();
+  await editor.updateComplete;
+}
+
 /** The open page's headings, by title, in order. */
 function headings(editor: Editor): string[] {
   return [...editor.shadowRoot!.querySelectorAll('.page-group > .heading, .page-group h3')].map(
@@ -282,6 +292,60 @@ describe('Card Height on a card of lists alone', () => {
       'layout:height_mode',
       'layout:maximum_height',
     ]);
+  });
+
+  it('is found by search on Card & Header, and edited there, never on a layout’s page', async () => {
+    const editor = await mountEditor(todoOnly({ view: 'month', month: { card_height: '500px' } }));
+    const root = editor.shadowRoot!;
+    const result = (id: string) =>
+      root.querySelector<HTMLElement>(`[data-focus="result:${CSS.escape(id)}"]`);
+    const place = () =>
+      root.querySelector('.page')?.getAttribute('data-layout') ??
+      root.querySelector('.page')?.getAttribute('data-page');
+
+    // Card Height opens on Card & Header, whose General draws it, with no layout to name: the
+    // card reads the top level whatever its YAML names, Month here, which holds a height of its
+    // own that the row does not show.
+    await changeField(editor, 'filter:search', 'card height');
+    const row = result('layout:height_mode')?.textContent?.replace(/\s+/g, ' ');
+    expect(row).toContain('Card & Header');
+    expect(row).not.toContain('Size & Spacing');
+    expect(row).not.toContain('Month');
+    // Its value is the one the card reads, not Month's Fixed height.
+    expect(row).toContain('Fit content');
+    expect(row).not.toContain('Fixed height');
+    result('layout:height_mode')!.click();
+    await editor.updateComplete;
+    expect(place()).toBe('card_header');
+    expect(root.activeElement?.closest('[data-field]')?.getAttribute('data-field')).toBe(
+      'layout:height_mode',
+    );
+
+    // Maximum Height, which waits on Card Height, opens Card Height there too.
+    await press(editor, 'back-top');
+    await changeField(editor, 'filter:search', 'maximum height');
+    expect(result('layout:maximum_height')?.textContent).toContain('Card & Header');
+    result('layout:maximum_height')!.click();
+    await editor.updateComplete;
+    expect(place()).toBe('card_header');
+
+    // Edited in the results, it writes the height the card reads, at the top level.
+    await press(editor, 'back-top');
+    await changeField(editor, 'filter:search', 'card height');
+    await press(editor, 'edit-here');
+    const form = root.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+      '[data-result="edit:layout:height_mode"] ha-form',
+    )!;
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { ...form.data, height_mode: 'fixed' } },
+        bubbles: true,
+      }),
+    );
+    await editor.updateComplete;
+    expect(lastConfig(editor)).toEqual(
+      todoOnly({ view: 'month', month: { card_height: '500px' }, card_height: '300px' }),
+    );
   });
 
   it('stays on Size & Spacing on a card with a calendar, with lists or without', async () => {

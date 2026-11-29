@@ -26,7 +26,14 @@
 import * as Buttons from './buttons';
 import * as Colors from './colors';
 import * as Entities from './entities';
-import { type FieldId, type IndexedField, buttonFieldIndex, entityFieldIndex } from './field-index';
+import {
+  type FieldId,
+  type IndexedField,
+  buildFieldIndex,
+  buttonFieldIndex,
+  entityFieldIndex,
+  schemaCtx,
+} from './field-index';
 import { type GateData, needsText } from './gates';
 import * as EditorLocalize from './localize';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_PAGE } from './pages';
@@ -552,6 +559,33 @@ function sharedData(ctx: SearchCtx): Readonly<Record<string, unknown>> {
   return data;
 }
 
+/**
+ * A search context in Layout Defaults' scope, for the settings a page no layout owns draws from
+ * there: Card Height on Card & Header, on a card of lists alone.
+ *
+ * @param ctx - The search's own context
+ * @param page - The page the settings are drawn on
+ * @returns The context, its fields, form data and plan Layout Defaults'
+ */
+function sharedScope(ctx: SearchCtx, page: PageId): SearchCtx {
+  const scope = schemaCtx(ctx.plan.config as Types.Config, 'shared', ctx.language);
+  const present = buildFieldIndex(scope);
+  return {
+    ...ctx,
+    ...scope,
+    present: present.fields,
+    // Read off the card's own configuration, not the one projected for the search's layout.
+    data: Routing.workspaceFormData(ctx.plan.config as Types.Config, 'shared', ctx.plan.pending),
+    plan: {
+      ...ctx.plan,
+      workspace: 'shared',
+      present,
+      universe: universeIndex('en', 'shared'),
+      page,
+    },
+  };
+}
+
 /** A card field placed by the registry, where it is placed. */
 interface Placed {
   readonly id: FieldId;
@@ -1072,13 +1106,14 @@ function buttonRows(
 export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
   const rows: SearchEntry[] = [];
   const seen = new Set<FieldId>();
-  const take = (place: Placed): void => {
+  const take = (place: Placed, within: SearchCtx = ctx): void => {
     if (seen.has(place.id)) return;
     seen.add(place.id);
-    if (absorbingSpec(place.id, ctx)?.value === place.id) return;
-    const row = cardRow(place, ctx);
+    if (absorbingSpec(place.id, within)?.value === place.id) return;
+    const row = cardRow(place, within);
     if (row) rows.push(row);
   };
+  let shared: SearchCtx | undefined;
   rows.push(calendarsRow(ctx), startingLayoutRow(ctx));
   const lists = todosApply(ctx.config);
   for (const page of PAGES) {
@@ -1086,9 +1121,16 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (TODO_PAGES.has(page.id) && !lists) continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
-      // A copy or a reference is found once, where its home is.
+      // A copy or a reference is found once, where its home is. But on a card of lists alone,
+      // Card Height is found where that card draws it, on Card & Header in Layout Defaults'
+      // scope, which comes before its home on Size & Spacing: a layout's page, which that card
+      // does not reach and whose value it does not read.
       for (const [id, appearance] of heading.fields) {
         if (!isBorrowed(appearance)) take({ id, appearance, page, heading });
+        else if (appearance === 'copy' && Plan.atTodoOnlyCopy(id, ctx.plan.config)) {
+          const home = Plan.appearanceOf(id) ?? 'add';
+          take({ id, appearance: home, page, heading }, (shared ??= sharedScope(ctx, page.id)));
+        }
       }
       if (!heading.extras?.includes('own-buttons')) continue;
       for (const button of ctx.buttons) {

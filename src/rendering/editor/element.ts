@@ -6799,7 +6799,15 @@ export class CalendarCardProEditor extends LitElement {
       const { entry } = hit;
       const { target, status } = entry;
       if (this._editHere && target.kind === 'field') {
-        const field = present.get(target.id);
+        // Card Height on a card of lists alone is edited as Card & Header draws it, in Layout
+        // Defaults' scope: the height that card reads, whatever layout its YAML names.
+        const copy = Plan.atTodoOnlyCopy(target.id, this._config!);
+        const fctx = copy ? this._ctxIn('shared') : ctx;
+        const index = copy ? buildFieldIndex(fctx) : undefined;
+        const field = index ? index.fields.get(target.id) : present.get(target.id);
+        const fpctx: Plan.PlanCtx = index
+          ? { ...this._planCtx(fctx), present: index, page: 'card_header' }
+          : pctx;
         const appearance = Plan.appearanceOf(target.id);
         if (field && appearance && (status.kind === 'live' || status.kind === 'add')) {
           const layout = layoutOf(entry);
@@ -6807,9 +6815,9 @@ export class CalendarCardProEditor extends LitElement {
             kind: 'field',
             key: `edit:${target.id}`,
             crumbs: layout === undefined ? entry.crumbs : [...entry.crumbs, layout],
-            field: this._renderField(field, ctx, {
-              ...(this._monthStartDateShow(field, ctx) ??
-                this._fieldShow(field, appearance, pctx, ctx, CARD)),
+            field: this._renderField(field, fctx, {
+              ...(this._monthStartDateShow(field, fctx) ??
+                this._fieldShow(field, appearance, fpctx, fctx, CARD)),
               alone: true,
             }),
           };
@@ -6862,8 +6870,15 @@ export class CalendarCardProEditor extends LitElement {
       }
       const field = present.get(target.id);
       // A whole-card setting holds one value, however a layout reads it: Month reads Tomorrow and
-      // Start of Week as Today.
-      if (field === undefined || keepsNoLayoutCopy(field.id)) return undefined;
+      // Start of Week as Today. So does Card Height on a card of lists alone, which reads no
+      // layout's own.
+      if (
+        field === undefined ||
+        keepsNoLayoutCopy(field.id) ||
+        Plan.atTodoOnlyCopy(field.id, this._config!)
+      ) {
+        return undefined;
+      }
       const here = read(workspace, field);
       const differs = ViewConfig.VIEWS.some((view) => !Value.deepEqual(read(view, field), here));
       return differs ? this._layoutName(ctx)(workspace) : undefined;
@@ -7090,7 +7105,8 @@ export class CalendarCardProEditor extends LitElement {
             universeIndex(ctx.language, this._workspace).fields.get(id);
           return field ? fieldLabel(field, ctx.language) : id;
         };
-        const page = placementOf(by)?.page;
+        // Card Height, which a card of lists alone keeps on Card & Header, opens there too.
+        const page = Plan.atTodoOnlyCopy(by, this._config!) ? 'card_header' : placementOf(by)?.page;
         const gateTarget: Search.FieldTarget =
           target.kind === 'entry-field' && by.startsWith('calendar:')
             ? { kind: 'entry-field', id: by, key: target.key }

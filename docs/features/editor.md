@@ -729,8 +729,8 @@ It works as Add Calendar does: choosing a list does nothing yet, and **Add** put
 opens its page. Once the card has a list, a **To-do Lists** block sits under Calendars, with a row
 per list: its color, its name and whether its dated to-dos show on calendar days. **Add To-do List**
 then moves to the block's foot. On a card of lists alone the block comes first, and the Layouts
-block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, since
-such a card keeps its size without a layout.
+block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, where
+search finds it too, since such a card keeps its size without a layout.
 
 - **Reordering** works as it does for calendars: drag a row by its handle, use **Move Up** and
   **Move Down** in its ⋮, or **Alt+↑** and **Alt+↓** on a focused row.

@@ -480,6 +480,62 @@ describe('Pick From Preview’s to-do parts', () => {
     }
   });
 
+  it('opens no layout’s page on a card of lists alone, its frame on the heading with Card Height', async () => {
+    const at = home();
+    // A card of lists alone draws no layout, whatever its YAML names: Month here, which holds a
+    // height of its own that the card never reads. It draws no events area either, so nothing
+    // reaches the catch-all that opens Size & Spacing's Card Size on a card with calendars.
+    const config = {
+      entities: [],
+      todo_lists: [CHORES, SHOPPING],
+      view: 'month',
+      month: { card_height: '500px' },
+      toolbar: { show: true },
+    };
+    const card = await mount(config, at);
+    // One part of each selector the card draws, as the picker finds it under the pointer.
+    const parts = new Map<string, PickedPart>();
+    for (const element of card.shadowRoot!.querySelectorAll('*')) {
+      const part = partOn(pathOf(element), card);
+      const selector = part && entryOf(part.element)?.selector;
+      if (selector !== undefined && !parts.has(selector)) parts.set(selector, part!);
+    }
+
+    const editor = await mountEditor(config, { hass: at.hass });
+    const root = editor.shadowRoot!;
+    const opened: Record<string, string> = {};
+    for (const [selector, part] of parts) {
+      await goOverview(editor);
+      (editor as unknown as Picks)._pickPart(part);
+      await editor.updateComplete;
+      const route = (editor as unknown as { _nav: { route: Record<string, string> } })._nav.route;
+      const heading = root.activeElement?.closest('[data-heading]')?.getAttribute('data-heading');
+      opened[selector] = [route.kind, route.page, route.scope, heading].filter(Boolean).join(' › ');
+      if (selector === 'ha-card') {
+        // The heading the frame opens holds Card Height on this card.
+        const general = root.querySelector('.page-group[data-heading="heading.general"]');
+        expect(general?.querySelector('[data-field="layout:height_mode"]')).not.toBeNull();
+        expect(root.querySelector('.layout-page')).toBeNull();
+      }
+    }
+    // Pinned by value: no part opens a page under a layout, whose values this card does not read.
+    expect(opened).toEqual({
+      'ha-card': 'page › card_header › heading.general',
+      '.header-container': 'page › card_header › heading.general',
+      '.card-toolbar': 'page › card_header › heading_toolbar',
+      '.todos-button': 'page › card_header › heading_toolbar',
+      '.todo-view': 'overview › todo_lists',
+      '.todo-rail': 'overview › todo_lists',
+      '.todo-tiles': 'overview › todo_lists',
+      '.todo-rail-row[data-at^="list:"]': 'todo_list › heading.name_and_color',
+      '.todo-pane-title': 'overview › todo_lists',
+      '.todo-board': 'overview › todo_lists',
+      '.todo-board-card': 'todo_list › heading.name_and_color',
+      '.todo-row[data-key]': 'todo_list › heading.name_and_color',
+      '.todo-status': 'overview › todo_lists',
+    });
+  });
+
   it('reads a list off a filter part only where the legend marks it as a list', () => {
     const element = (className: string) => {
       const each = document.createElement('label');
