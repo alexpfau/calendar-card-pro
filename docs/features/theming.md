@@ -504,7 +504,7 @@ To-dos view are drawn inside the card, so card-mod reaches them as it reaches th
 | `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`    |
 | `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                    |
 | `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue |
-| `.todo-ring`         | a to-do's circle; `.thin` where its list cannot check it off                                                    |
+| `.todo-ring`         | a to-do's circle                                                                                                |
 | `.todo-title`        | a to-do's title in a row                                                                                        |
 | `.todo-list-heading` | a list's name, in its color                                                                                     |
 | `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                            |
