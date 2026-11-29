@@ -483,13 +483,11 @@ describe('the sidebar', () => {
     expect(drawn(card, 'today')).toEqual(['b1', 't1']);
     expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
     const meta = (block: string) => $$(card, `[data-block-key="${block}"] .todo-meta`).map(text);
-    // Its date as Intl writes a short weekday and day in English, read in UTC.
-    const thursday = new Intl.DateTimeFormat('en', {
-      weekday: 'short',
-      day: 'numeric',
-      timeZone: 'UTC',
-    }).format(Date.UTC(2026, 10, 19, 12));
-    expect(meta('overdue')).toEqual([`Chores · ${thursday}`]);
+    // Its date as the spec writes it in English, weekday first: "Thu 19" (§6.5).
+    const thursday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(
+      Date.UTC(2026, 10, 19, 12),
+    );
+    expect(meta('overdue')).toEqual([`Chores · ${thursday} 19`]);
     expect(meta('today')).toEqual(['Chores', 'Chores · 18:00']);
     expect(meta('coming')).toEqual(['Chores · Tomorrow', 'Chores · Tue']);
     const heading = (block: string) =>
