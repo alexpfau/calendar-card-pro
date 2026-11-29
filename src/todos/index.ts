@@ -46,6 +46,8 @@ export function install(kit: TodoKit): TodoRuntime {
   const attached = new WeakSet<ShadowRoot | Document>();
   const store = createTodoStore(kit.Logger);
   const sessions = new WeakMap<TodoHost, Session>();
+  /** The dashboard cards on the page that own their check-offs, by card id: each overlay's opener. */
+  const owners = new Map<string, TodoHost>();
   const views = new WeakMap<TodoHost, ViewSurface>();
 
   const attachStyles = (root: ShadowRoot | Document) => {
@@ -73,7 +75,8 @@ export function install(kit: TodoKit): TodoRuntime {
   const sessionOf = (host: TodoHost): Session => {
     let session = sessions.get(host);
     if (!session) {
-      session = new Session(host, kit, store, attachStyles);
+      session = new Session(host, kit, store, attachStyles, (cardId) => owners.get(cardId));
+      if (host.ownsCheckoffs) owners.set(host.cardId, host);
       sessions.set(host, session);
       session.sync();
     }
@@ -142,6 +145,7 @@ export function install(kit: TodoKit): TodoRuntime {
       const session = sessions.get(host);
       if (!session) return;
       sessions.delete(host);
+      if (owners.get(host.cardId) === host) owners.delete(host.cardId);
       session.release(store);
     },
     add(host, anchor) {

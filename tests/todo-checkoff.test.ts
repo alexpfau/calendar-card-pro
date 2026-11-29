@@ -16,7 +16,9 @@ import {
   modality,
   trackModality,
 } from '../src/todos/checkoff';
+import type { TodoHost, TodoKit } from '../src/todos/kit';
 import { CONFIRM_TIMEOUT, SEND_TIMEOUT } from '../src/todos/ops';
+import { Session } from '../src/todos/session';
 import { createTodoStore } from '../src/todos/store';
 import { deleteWrite, editWrite } from '../src/todos/writes';
 
@@ -326,5 +328,49 @@ describe('the reservation', () => {
     card.ops!.start(editWrite(CHORES, 'a', { summary: 'Water the ferns' }, 127));
     expect(press()).toBe('busy');
     expect(checkoffs.of(CHORES, 'a')).toBeUndefined();
+  });
+});
+
+describe('the card that owns a check-off', () => {
+  it('refuses a write at send once its owner is on another connection or lost the list', async () => {
+    const a = fakeTodoHass({ lists: { [CHORES]: '2' } });
+    const b = fakeTodoHass({ lists: { [CHORES]: '2' } });
+    let ownerHass = a.hass;
+    let ownerLists = [CHORES];
+    const host = (owns: boolean, hass: () => unknown, lists: () => string[]) =>
+      ({
+        cardId: 'card-1',
+        ownsCheckoffs: owns,
+        hass,
+        setup: () => ({ lists: lists() }),
+        inert: () => false,
+        requestUpdate() {},
+      }) as unknown as TodoHost;
+    const owner = host(
+      true,
+      () => ownerHass,
+      () => ownerLists,
+    );
+    // The owner's overlay, its lists the owner's frame at opening.
+    const overlay = host(
+      false,
+      () => a.hass,
+      () => [CHORES],
+    );
+    const store = createTodoStore(Logger);
+    const owners = (cardId: string) => (cardId === owner.cardId ? owner : undefined);
+    const [, inOverlay] = [owner, overlay].map((each) => {
+      const session = new Session(each, {} as TodoKit, store, () => {}, owners);
+      session.sync();
+      return session;
+    });
+    await settle();
+    const gate = inOverlay.gate(CHORES);
+    expect(gate()).toBeNull();
+    ownerHass = b.hass;
+    expect(gate()).toBe('connection');
+    ownerHass = a.hass;
+    ownerLists = [];
+    expect(gate()).toBe('unconfigured');
   });
 });

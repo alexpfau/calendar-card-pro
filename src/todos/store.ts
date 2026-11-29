@@ -105,8 +105,11 @@ export interface TodoConsumer {
 
 /** The store `install` hands every card. */
 export interface TodoStore {
-  /** A consumer for one card, told of changes to the lists it holds. */
-  consume(onChange: (change: TodoChange) => void): TodoConsumer;
+  /**
+   * A consumer for one card, told of changes to the lists it holds; `owner` names the dashboard
+   * card whose check-offs it owns, for a card that owns them.
+   */
+  consume(onChange: (change: TodoChange) => void, owner?: () => string | undefined): TodoConsumer;
   /**
    * Sends every check-off a card made and still holds, at once, once: the card went away
    * (spec §13.1), whatever other cards still lease its lists.
@@ -734,7 +737,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     flush(cardId) {
       for (const registry of [...inUse]) registry.checkoffs.flush(cardId);
     },
-    consume(onChange) {
+    consume(onChange, owner) {
       const consumer: Consumer = { notify: onChange, registry: null, lists: new Set() };
       const api: TodoConsumer = {
         update(hass, listIds) {
@@ -747,8 +750,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           if (registry !== previous) {
             releaseAll(consumer);
             consumer.registry = registry;
-            // What it holds on the old connection is never sent through it (spec §3.4).
-            previous?.checkoffs.abandon(api);
+            // What it, or its closed overlay, holds on the old connection is never sent through it
+            // (spec §3.4).
+            previous?.checkoffs.abandon(api, owner?.());
             // A replaced connection: what its writes would still prove, nothing will see.
             if (previous && ![...consumers].some((other) => other.registry === previous)) {
               previous.ops.invalidate();

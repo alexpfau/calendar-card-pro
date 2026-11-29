@@ -628,6 +628,65 @@ describe('a write keeps to the connection and the lock it started under', () => 
     expect(b.fake.calls).toEqual([]);
   });
 
+  /** The opener's overlay, drawn as Home Assistant would, on the opener's destination. */
+  async function overlayOf(card: Card, at: Home): Promise<Card> {
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    const params = requests[requests.length - 1].dialogParams as { todos: unknown };
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, hidden: [], todos: params.todos };
+    inner.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], view: 'month' });
+    inner.hass = at.hass;
+    document.body.appendChild(inner);
+    await settle([inner]);
+    deliverWidth(inner, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await loaded(inner);
+    return inner;
+  }
+
+  /** Milk checked off in the opener's overlay, the overlay closed in the window, another card by. */
+  async function closedOverlayCheck() {
+    const a = home();
+    const opener = await mount(LIST_CARD, a);
+    const other = await mount(LIST_CARD, a);
+    for (const card of [opener, other]) await onList(card, SHOPPING);
+    const inner = await overlayOf(opener, a);
+    await press(inner, `[data-key="${CSS.escape(key(SHOPPING, 'm1'))}"] input`);
+    inner.remove();
+    await settle([inner, opener, other]);
+    expect(uids(other, `list:${SHOPPING}`)).toEqual(['e1']);
+    expect(a.fake.calls).toEqual([]);
+    return { a, opener, other };
+  }
+
+  it('ends a closed overlay’s held check-off unsent when its opener moves to another connection', async () => {
+    const { a, opener, other } = await closedOverlayCheck();
+    const b = home();
+    opener.hass = b.hass;
+    await settle([opener, other]);
+    expect(uids(other, `list:${SHOPPING}`)).toEqual(['m1', 'e1']);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(a.fake.calls).toEqual([]);
+    expect(b.fake.calls).toEqual([]);
+  });
+
+  it('sends nothing for a closed overlay’s held check-off once its opener lost its lists', async () => {
+    const { a, opener } = await closedOverlayCheck();
+    opener.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA] });
+    await settle([opener]);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(a.fake.calls).toEqual([]);
+  });
+
+  it('still sends a closed overlay’s held check-off at once when its opener goes', async () => {
+    const { a, opener } = await closedOverlayCheck();
+    opener.remove();
+    await settle([opener]);
+    expect(services(a)).toEqual([['update_item', { item: 'm1', status: 'completed' }]]);
+  });
+
   it('sends no more of a Remove Completed Items run once its card moved to another connection', async () => {
     const a = home();
     const first = await mount(LIST_CARD, a);

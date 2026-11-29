@@ -273,15 +273,18 @@ export class Checkoffs {
   }
 
   /**
-   * Ends, unsent, every check-off a consumer holds here: it left this connection for another, and
-   * nothing it pressed may go out through one it no longer uses. Another card's stay held. The
-   * pressing surface is told it was not saved.
+   * Ends, unsent, every check-off a consumer holds here, and every one its dashboard card owns: it
+   * left this connection for another, and nothing it pressed, or its overlay pressed, may go out
+   * through one it no longer uses. A closed overlay's consumer is gone, so its check-offs are found
+   * by their card. Another card's stay held. The pressing surface is told it was not saved.
    *
    * @param by - The consumer
+   * @param cardId - The dashboard card it is, where it owns its check-offs
    */
-  abandon(by: object): void {
+  abandon(by: object, cardId?: string): void {
     for (const live of [...this.intents.values()]) {
-      if (live.by !== by || live.state !== 'held') continue;
+      if (live.state !== 'held') continue;
+      if (live.by !== by && (cardId === undefined || live.cardId !== cardId)) continue;
       live.op?.cancel();
       live.settledBy?.({ ...live, state: 'failed', reason: 'connection' });
     }
