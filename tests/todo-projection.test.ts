@@ -847,6 +847,88 @@ describe('the Day Panel', () => {
   });
 });
 
+describe('what stays drawn as a day’s to-dos come and go', () => {
+  const without = (...uids: string[]) =>
+    CHORE_ITEMS.filter((item) => !uids.includes((item as { uid: string }).uid));
+  const marketDue = pushed('m1', 'Buy flowers', { due: '2026-06-24T12:00:00Z' });
+
+  it('keeps a wide month’s cell, its focus and the Day Panel opened from it', async () => {
+    const card = await mount({ view: 'month' }, 1200);
+    const cell = () =>
+      $$(card, '.month-day').find((each) =>
+        each.getAttribute('aria-label')?.startsWith('Tuesday, June 23'),
+      )!;
+    const before = cell();
+    expect(before.getAttribute('aria-label')).toContain('1 to-do');
+    before.click();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    await push(card, CHORES, without('c7'));
+    card.requestUpdate();
+    await play(card);
+    expect(cell()).toBe(before);
+    expect(before.getAttribute('aria-label')).not.toContain('to-do');
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+  });
+
+  it('keeps a focused wide month cell focused as its day gains a to-do', async () => {
+    const card = await mount({ view: 'month' }, 1200);
+    const cell = $$(card, '.month-day').find((each) =>
+      each.getAttribute('aria-label')?.startsWith('Wednesday, June 24'),
+    )!;
+    cell.focus();
+    await push(card, CHORES, [...CHORE_ITEMS, marketDue]);
+    expect(cell.isConnected).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe(cell);
+  });
+
+  it('keeps a List day’s event rows as the day gains and loses a to-do', async () => {
+    const card = await mount({ view: 'list', days_to_show: 14 });
+    const market = () =>
+      $$(card, 'td.event').find((row) => text(row.querySelector('.event-title')) === 'Market')!;
+    const before = market();
+    await push(card, CHORES, [...CHORE_ITEMS, marketDue]);
+    expect(rowsOf(dayOf(card, '2026-06-24')!)).toEqual(['Market', '○ Buy flowers']);
+    expect(market()).toBe(before);
+    await push(card, CHORES, CHORE_ITEMS);
+    expect(market()).toBe(before);
+  });
+
+  it('keeps a Columns day’s event rows as the day gains a to-do', async () => {
+    const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    // Friday holds Camp and no to-do.
+    const camp = () =>
+      $$(card, '.event').find((row) => text(row.querySelector('.event-title')) === 'Camp')!;
+    const before = camp();
+    await push(card, CHORES, [
+      ...CHORE_ITEMS,
+      pushed('m2', 'Pack the tent', { due: '2026-06-19' }),
+    ]);
+    expect(rowsOf(dayOf(card, '2026-06-19')!)).toEqual(['Camp', '○ Pack the tent']);
+    expect(camp()).toBe(before);
+  });
+
+  it('keeps the Day List’s event rows as the day gains a to-do', async () => {
+    // Nothing overdue, so a day with no to-do of its own carries none of today's either.
+    lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
+    const card = await mount({ view: 'month' }, 375);
+    $$(card, '.month-day')
+      .find((each) => each.getAttribute('aria-label')?.startsWith('Wednesday, June 24'))!
+      .click();
+    await play(card);
+    const listed = () =>
+      $$(card, '.month-day-list-rows td.event').find(
+        (row) => text(row.querySelector('.event-title')) === 'Market',
+      )!;
+    const before = listed();
+    expect(before).toBeDefined();
+    expect($(card, '.month-day-list-rows .todo-cell')).toBeNull();
+    await push(card, CHORES, [CHORE_ITEMS[6], marketDue]);
+    expect(text($(card, '.month-day-list-rows .todo-cell .todo-title'))).toBe('Buy flowers');
+    expect(listed()).toBe(before);
+  });
+});
+
 describe('the card’s words among a day’s to-dos', () => {
   const LRM = '\u200e';
   const RLM = '\u200f';

@@ -1138,7 +1138,12 @@ function renderListLaneAcross(
       ${
         leaves
           ? leaves.rows('list', day.todos, { events, event: row })
-          : acrossDay.events.map((_event, index) => row(index))
+          : // Keyed as the leaves key them, so a row is kept as the day's to-dos come and go.
+            repeat(
+              acrossDay.events,
+              (event, index) => `${event._entityId}-${event.summary}-${index}`,
+              (_event, index) => row(index),
+            )
       }
     </table>
   </div>`;

@@ -32,6 +32,7 @@
 import { mdiChevronDown } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
@@ -917,7 +918,7 @@ function renderWeek(
           hass,
           dayLabelIds[column],
         );
-        return todos[column] ? html`${day}${todos[column].items}` : day;
+        return day;
       })}
       ${
         weekNumber === null
@@ -950,23 +951,31 @@ function renderWeek(
               dayLabelIds[item.placement.columnIndex],
             );
       })}
-      ${week.layout.days.map((day, column) => {
-        // Where an event is hidden, its "+N more" counts the to-dos the day could not draw too.
-        const onMore = todos[column]?.onMore ?? 0;
-        const todo = week.days[column]?.todos;
-        return day.more
-          ? renderMore(
-              column,
-              week.starts[column],
-              day.hidden.length + onMore,
-              lines,
-              language,
-              hass,
-              more,
-              todoLeaves(todo)?.more(todo, day.hidden.length, onMore),
-            )
-          : nothing;
-      })}
+      ${[
+        ...week.layout.days.map((day, column) => {
+          // Where an event is hidden, its "+N more" counts the to-dos the day could not draw too.
+          const onMore = todos[column]?.onMore ?? 0;
+          const todo = week.days[column]?.todos;
+          return day.more
+            ? renderMore(
+                column,
+                week.starts[column],
+                day.hidden.length + onMore,
+                lines,
+                language,
+                hass,
+                more,
+                todoLeaves(todo)?.more(todo, day.hidden.length, onMore),
+              )
+            : nothing;
+        }),
+        // A week's to-do lines, one place per day after the disclosures, each placed on its own
+        // track: never in a day cell's place, so the cell is never drawn anew as its to-dos come
+        // and go, which would take focus and the Day Panel's anchor with it.
+        ...(todos.some(Boolean)
+          ? week.starts.map((_, column) => todos[column]?.items ?? nothing)
+          : []),
+      ]}
     </div>
   `;
 }
@@ -1669,7 +1678,12 @@ export function renderMonthDayRows(
             staged,
             entry: !oneLine,
           })
-        : events.map((_event, index) => eventRow(index))
+        : // Keyed as the leaves key them, so a row is kept as the day's to-dos come and go.
+          repeat(
+            events,
+            (event, index) => `${event._entityId}-${event.summary}-${index}`,
+            (_event, index) => eventRow(index),
+          )
     }
   </table>`;
 }

@@ -52,8 +52,11 @@ export interface TodoMonthCell {
   readonly name: string;
   /** To-dos the day's own "+N more" counts beside its hidden events. */
   readonly onMore: number;
-  /** The lines, the date-row mark and any "+N more" of the day's own, each on the week's grid. */
-  readonly items: TemplateResult;
+  /**
+   * The lines, the date-row mark and any "+N more" of the day's own, each placed on the week's
+   * grid; drawn after the week's disclosures, never in the day cell's place.
+   */
+  readonly items: unknown;
 }
 
 /** What the layouts draw a day holding to-dos with. */

@@ -390,10 +390,17 @@ export function createCalendar(
     return capTodos(mergeDay(events, day.todos, day.key, day.latestFirst, day.overdue > 0));
   };
 
-  /** An item's key among the day's rows. */
-  const keyOf = (item: DayItem) =>
+  /** The Day Panel's status row among its rows. */
+  const STATUS = Symbol('status');
+
+  /**
+   * An item's key among the day's rows: an event's the key its layout keys it by while its day holds
+   * no to-do (`renderDay`'s and `renderDayColumn`'s `repeat`), so its row is kept as the day's
+   * to-dos come and go.
+   */
+  const keyOf = (events: readonly CalendarEventData[]) => (item: DayItem) =>
     item.kind === 'event'
-      ? `event\n${item.index}`
+      ? `${events[item.index]._entityId}-${events[item.index].summary}-${item.index}`
       : item.kind === 'todo'
         ? item.todo.row.key
         : item.kind;
@@ -414,60 +421,66 @@ export function createCalendar(
     >`;
     const firstTodo = items.findIndex((item) => item.kind !== 'event');
     const status = inPanel ? (panels.get(day.session)?.status ?? '') : '';
-    const drawn = repeat(items, keyOf, (item, at) => {
-      if (item.kind === 'event') return rows.event(item.index, at, count);
-      const content = html`${itemContent(day, item, prefix, inPanel)}${at === firstTodo ? edit : nothing}`;
-      const classes = {
-        event: layout !== 'column',
-        'todo-cal': true,
-        'todo-cell': true,
-        'todo-target': true,
-        [`todo-cell-${item.kind}`]: true,
-        'event-first': at === 0,
-        'event-last': at === count - 1,
-      };
-      const className = Object.entries(classes)
-        .filter(([, on]) => on)
-        .map(([name]) => name)
-        .join(' ');
-      // A to-do's cell carries its row's key, so all of it, the details' description included,
-      // belongs to its list (`views/pick.ts` › `todoListOf`).
-      const key = item.kind === 'todo' ? item.todo.row.key : nothing;
-      if (layout === 'column') {
-        return html`<div
-          class=${className}
-          data-todo-day=${day.key}
-          data-key=${key}
-          .calendarCardDaySlot=${COVERED}
-        >
-          ${content}
-        </div>`;
-      }
-      const row = html`<tr class="todo-tr">
-        ${at === 0 && rows.date ? rows.date(count) : nothing}
-        <td
-          class=${className}
-          data-todo-day=${day.key}
-          data-key=${key}
-          .calendarCardDaySlot=${COVERED}
-        >
-          ${content}
-        </td>
-      </tr>`;
-      return rows.gap && at > 0
-        ? html`<tr class="event-gap-row" aria-hidden="true">
-              <td class="event-gap-cell"></td>
-            </tr>
-            ${row}`
-        : row;
-    });
-    // The Day Panel's own region, which its modal leaves the only one read (spec §16).
-    return inPanel
-      ? html`${drawn}
-          <tr class="todo-panel-status-row">
+    const key = keyOf(rows.events as readonly CalendarEventData[]);
+    // The Day Panel's own region, last among the rows, which its modal leaves the only one read
+    // (spec §16); among them rather than after, so the rows are one keyed list either way.
+    const drawn: Array<DayItem | typeof STATUS> = inPanel ? [...items, STATUS] : items;
+    return repeat(
+      drawn,
+      (item) => (item === STATUS ? 'status' : key(item)),
+      (item, at) => {
+        if (item === STATUS) {
+          return html`<tr class="todo-panel-status-row">
             <td class="todo-panel-status" role="status">${status}</td>
-          </tr>`
-      : drawn;
+          </tr>`;
+        }
+        if (item.kind === 'event') return rows.event(item.index, at, count);
+        const content = html`${itemContent(day, item, prefix, inPanel)}${at === firstTodo ? edit : nothing}`;
+        const classes = {
+          event: layout !== 'column',
+          'todo-cal': true,
+          'todo-cell': true,
+          'todo-target': true,
+          [`todo-cell-${item.kind}`]: true,
+          'event-first': at === 0,
+          'event-last': at === count - 1,
+        };
+        const className = Object.entries(classes)
+          .filter(([, on]) => on)
+          .map(([name]) => name)
+          .join(' ');
+        // A to-do's cell carries its row's key, so all of it, the details' description included,
+        // belongs to its list (`views/pick.ts` › `todoListOf`).
+        const rowKey = item.kind === 'todo' ? item.todo.row.key : nothing;
+        if (layout === 'column') {
+          return html`<div
+            class=${className}
+            data-todo-day=${day.key}
+            data-key=${rowKey}
+            .calendarCardDaySlot=${COVERED}
+          >
+            ${content}
+          </div>`;
+        }
+        const row = html`<tr class="todo-tr">
+          ${at === 0 && rows.date ? rows.date(count) : nothing}
+          <td
+            class=${className}
+            data-todo-day=${day.key}
+            data-key=${rowKey}
+            .calendarCardDaySlot=${COVERED}
+          >
+            ${content}
+          </td>
+        </tr>`;
+        return rows.gap && at > 0
+          ? html`<tr class="event-gap-row" aria-hidden="true">
+                <td class="event-gap-cell"></td>
+              </tr>
+              ${row}`
+          : row;
+      },
+    );
   };
 
   //---------------------------------------------------------------------------
@@ -518,11 +531,14 @@ export function createCalendar(
     const column = String(cell.column + 1);
     const at = (track: number) => `grid-column: ${column}; grid-row: ${track + 2}`;
     const owns: string[] = [];
-    const parts: TemplateResult[] = [];
+    // Keyed, so a line keeps its element while the day's others come and go.
+    const parts: Array<readonly [string, TemplateResult]> = [];
+    const add = (key: string, part: TemplateResult) => parts.push([key, part]);
     if (plan.entryTrack !== undefined) {
       const id = monthId(day, 'entry');
       if (day.route) owns.push(id);
-      parts.push(
+      add(
+        'entry',
         day.route
           ? html`<div
               class="month-line todo-line todo-entry-line todo-cal todo-target"
@@ -561,7 +577,8 @@ export function createCalendar(
         todo.row.item.due.kind === 'datetime'
           ? timeText(todo.row.item.due.at, session.clock())
           : '';
-      parts.push(
+      add(
+        todo.row.key,
         html`<div
           class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}`}
           id=${id}
@@ -589,7 +606,8 @@ export function createCalendar(
       const id = monthId(day, 'more');
       owns.push(id);
       const text = moreText(session, plan.moreTrack.count);
-      parts.push(
+      add(
+        'more',
         html`<button
           class="month-more todo-cal todo-target"
           type="button"
@@ -615,7 +633,8 @@ export function createCalendar(
       const overdueName = session.inDirection(
         `${overdueWords(session, day.overdue)}${separator(session)}${todoPanelName(session)}`,
       );
-      parts.push(
+      add(
+        'mark',
         html`<div
           class="todo-month-mark todo-cal"
           style=${`grid-column: ${column}; grid-row: 1`}
@@ -660,7 +679,11 @@ export function createCalendar(
       owns,
       name: cellName(session, day),
       onMore: plan.onMore,
-      items: html`${parts}`,
+      items: repeat(
+        parts,
+        ([key]) => key,
+        ([, part]) => part,
+      ),
     };
   };
 
