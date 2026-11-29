@@ -22,7 +22,7 @@ toolbar:
   show: true
 ```
 
-The button is `toolbar → add_event`, on by default once the toolbar is shown; set it to `false` for a toolbar without it. It is a plus icon with Home Assistant's own "Add event" as its tooltip and its name for screen readers, and it opens the [event popover](#the-event-popover) on a new, empty event, ready for a title.
+The button is `toolbar → add_event`, on by default once the toolbar is shown; set it to `false` for a toolbar without it. It is a plus icon with Home Assistant's own "Add event" as its tooltip and its name for screen readers, and it opens the [event popover](#the-event-popover) on a new, empty event, ready for a title. On a card with [to-do lists](/features/todos#adding-events-to-dos) it adds a to-do too.
 
 - **Adding.** Type a title and press **Add**, or Return. Before that you can change anything a saved event lets you change, the times, All day and Repeat included; see [Editing & Deleting Events](#editing-deleting-events). **Add** without a title keeps the popover open and asks for one, so a date or calendar you picked is not lost.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
@@ -66,7 +66,9 @@ also [run one of Home Assistant's own actions](#running-another-action-from-a-da
 own script, with the day you tapped filled in. The card's other own actions read as `none`. The
 visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
 and Home Assistant's actions. Like the add button, adding needs a calendar that
-[accepts new events](#what-each-integration-allows).
+[accepts new events](#what-each-integration-allows), and on a card with
+[to-do lists](/features/todos#adding-events-to-dos) a tap on a day outside grid view can add a to-do
+too.
 
 ### Where You Can Tap a Day
 

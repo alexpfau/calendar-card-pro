@@ -556,9 +556,8 @@ describe('a card with lists', () => {
     expect($(card, '.todo-view')).not.toBeNull();
     expect(stored()).toEqual([expect.objectContaining({ surface: 'todos' })]);
     expect(segments().map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    expect($(card, '.todo-title-end > .add-event-button')?.getAttribute('aria-label')).toBe(
-      'Add item',
-    );
+    // "Add": the card writes a calendar too, so + opens the form shared with an event (spec §10.1).
+    expect($(card, '.todo-title-end > .add-event-button')?.getAttribute('aria-label')).toBe('Add');
 
     segments()[0].click();
     await settle([card]);

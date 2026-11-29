@@ -2,6 +2,7 @@
   "needsVersion": "Needs Home Assistant {version} or later",
   "notSetUp": "To-do lists aren't set up in Home Assistant.",
   "unavailable": "Unavailable",
+  "event": "Event",
   "todo": "To-do",
   "overdue": "Overdue",
   "overdueCount": {

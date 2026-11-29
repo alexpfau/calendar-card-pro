@@ -18,7 +18,7 @@ import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
 import type { Config, EffectiveView, EventsByDay, Hass, Translations } from '../config/types';
-import type { TodoPopoverSession } from '../interaction/popover-model';
+import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
@@ -106,6 +106,13 @@ export interface TodoHost {
   store(patch: TodoChoice): void;
   /** Opens the card's popover on a to-do session, beside a control. */
   openPopover(session: TodoPopoverSession, anchor?: Element): void;
+  /** Whether the card can add an event now, which draws the add form's switch (spec §10.1). */
+  addsEvents(): boolean;
+  /**
+   * Opens the add form shared with a new event starting on a day, beside a control: the To-dos
+   * view's + on a card that adds both (spec §10.3).
+   */
+  openShared(add: SharedAdd, day: Date, anchor?: Element): void;
   /**
    * Draws the card again for its to-dos. A status update: Grid refits its events only where what
    * it draws of the to-dos moved, which `TodoRuntime.gridMoved` says (spec §4.4).
@@ -188,6 +195,18 @@ export interface TodoChrome {
   lists?: ReadonlyArray<{ readonly id: string; readonly name: string; readonly color: string }>;
 }
 
+/** A press on the calendar that opens the add form (spec §10.3). */
+export interface AddPress {
+  /** The day a new event starts on, which a new to-do is due on. */
+  readonly day: Date;
+  /** Whether the day came from the press rather than the toolbar's today (spec §10.2). */
+  readonly seeded: boolean;
+  /** Whether the card can add an event now, which draws the switch. */
+  readonly events: boolean;
+  /** The mode it opens in for this press alone, which it then never remembers. */
+  readonly mode?: AddMode;
+}
+
 /** What `install` hands back: everything a card with lists draws and keeps through. */
 export interface TodoRuntime {
   /** The to-do surfaces' one stylesheet. */
@@ -219,6 +238,12 @@ export interface TodoRuntime {
   release?(host: TodoHost): void;
   /** The toolbar's + while the To-dos view shows: the add form in To-do mode, seeded (spec §7.10). */
   add?(host: TodoHost, anchor?: Element): void;
+  /**
+   * The add form's to-do half for a press on the calendar (spec §10.1, §10.3): undefined where no
+   * list can take a to-do now; else a session on the default list, due on the day, and where the
+   * card can add an event too, the Event | To-do switch and the mode it opens in.
+   */
+  sharedAdd?(host: TodoHost, press: AddPress): SharedAdd | undefined;
   /** Refresh: every list the host holds subscribed afresh (spec §3.1, §7.10). */
   refresh?(host: TodoHost): void;
   /**

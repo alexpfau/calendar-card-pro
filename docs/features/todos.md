@@ -186,12 +186,51 @@ view: todos
 - On a narrow card the layouts fold into one button beside **To-dos**. From the To-dos view, a press
   on it returns to the layout; on the calendar, it opens the list of layouts.
 - **+** adds a to-do to the list you are on, or else to the first list that takes one, due today
-  from Today and tomorrow from Scheduled. Without a toolbar it sits beside the small switcher, while
-  the To-dos view shows.
+  from Today and tomorrow from Scheduled. Its form opens on To-do, with
+  [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
+  beside the small switcher, while the To-dos view shows.
 - With a toolbar, the title stays the small label it is over the month, in the same place, so a
   switch moves nothing but the view below it.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
+
+## ➕ Adding Events & To-dos
+
+On a card with to-do lists, **+** adds a to-do as well as an event. Where the card can add both, its
+form opens with **Event | To-do** at the top, so a new to-do goes in from the same place as a new
+appointment.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+toolbar:
+  show: true
+day_tap_action:
+  action: add-event
+```
+
+- **+** is named **Add** where it adds both, **Add event** where no list takes a new to-do, and
+  **Add item** where no calendar takes a new event; then it opens the to-do form alone.
+- With `day_tap_action: add-event`, a pressed day opens the same form, as do the Day List's header
+  and the Day Panel's **+**.
+- Switching keeps the title, the notes and the day: the event's start day becomes the to-do's due
+  day, and back. Each keeps the rest of its form, such as the event's times and the to-do's time.
+- The form opens on **Event** the first time, then on whichever you last added with on this
+  device. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
+- A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from
+  **+**, or the day pressed. Pick another list in the form; one that cannot keep a date, notes or a
+  time says so, and keeps them in the form for a list that can.
+
+::: details Where Only Events Are Added
+In Grid, a press in the time area or the all-day band and drawing an event add events only, as do
+`add-event` in `tap_action`, `hold_action` or a toolbar button of your own. While the card is
+edited, nothing adds. In the
+[full-size card](/features/header-toolbar#opening-the-card-full-size), the form opens on the mode
+the card it came from would open on, and what you add with there is not remembered.
+:::
 
 ## ✅ Checking Off & Editing
 

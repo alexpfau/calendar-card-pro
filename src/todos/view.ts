@@ -12,6 +12,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import { sharedAdd } from './add';
 import { type PressResult, deepActive, modality } from './checkoff';
 import {
   ICON_ALL,
@@ -338,8 +339,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   };
 
   /**
-   * The add form from the pane's Add or the toolbar's +, seeded by the destination (spec §7.10):
-   * a list's own with no due, today on Today, tomorrow on Scheduled, the default list otherwise.
+   * The add form from the toolbar's +, seeded by the destination (spec §7.10): a list's own with
+   * no due, today on Today, tomorrow on Scheduled, the default list otherwise. In To-do mode, with
+   * the switch where the card can add an event too, which then starts on the due day or today,
+   * and remembers no mode (spec §10.1, §10.3).
    *
    * @param anchor - What opened it
    */
@@ -360,6 +363,27 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         : destination === 'scheduled'
           ? day(1)
           : ({ kind: 'none' } as const);
+    if (host.inert()) return;
+    const start = due.kind === 'date' ? new Date(due.y, due.m - 1, due.d) : now;
+    const shared = host.addsEvents()
+      ? sharedAdd(
+          session,
+          {
+            day: start,
+            seeded: due.kind !== 'none',
+            events: true,
+            list: list.id,
+            due,
+            mode: 'todo',
+          },
+          ended,
+        )
+      : undefined;
+    if (shared) {
+      popoverOpen = true;
+      host.openShared(shared, start, anchor);
+      return;
+    }
     openAdd({ listId: list.id, due, seeded: due.kind !== 'none' }, anchor);
   };
 

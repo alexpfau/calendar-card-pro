@@ -654,10 +654,10 @@ export interface AddSeed {
 }
 
 /**
- * The add form in To-do mode, with no Event | To-do switch, which lands with the shared add
- * (spec §10.1, §10.2): the title, notes, the due with its time, and the list, every field gated
- * by the list chosen. A value the list cannot keep stays in the draft, unsent, and a sentence
- * under the list says so; switching back restores it.
+ * The add form in To-do mode (spec §10.1, §10.2): the title, notes, the due with its time, and the
+ * list, every field gated by the list chosen. A value the list cannot keep stays in the draft,
+ * unsent, and a sentence under the list says so; switching back restores it. Beside an event's
+ * form it shares the title, the notes and the date with it (`carry`); its time stays its own.
  *
  * @param session - The host's session
  * @param seed - Where it starts
@@ -678,6 +678,8 @@ export function addSession(
   let phase: 'edit' | 'sending' | 'unknown' = 'edit';
   let error = '';
   let touched = false;
+  // Once its showing ends, a write still finishing closes nothing and remembers nothing.
+  let disposed = false;
   // Once the list picker is drawn it stays, even with one list left to pick: replacing it with a
   // label under the viewer's focus would drop that focus out of the open dialog.
   let picker = false;
@@ -703,7 +705,8 @@ export function addSession(
     error = '';
     update();
     const follow = (add: AddOperation) => {
-      if (phase !== 'sending' || add.outcome === 'waiting' || add.outcome === 'sending') return;
+      if (disposed || phase !== 'sending') return;
+      if (add.outcome === 'waiting' || add.outcome === 'sending') return;
       if (add.outcome === 'acknowledged' || add.outcome === 'confirmed') {
         phase = 'edit';
         added?.(add);
@@ -745,7 +748,21 @@ export function addSession(
     get busy() {
       return phase === 'sending';
     },
+    carry: {
+      read: () => ({ title, notes, ...(due.on && { date: due.date }) }),
+      write(next) {
+        title = next.title;
+        notes = next.notes;
+        // A day moved in the event's form is a day the viewer set; an unmoved one stays a seed.
+        if (next.date && next.date !== due.date) {
+          due = { ...due, date: next.date };
+          dueSet = true;
+        }
+        update();
+      },
+    },
     dispose() {
+      disposed = true;
       session.watchers.delete(watch);
       update = () => {};
     },

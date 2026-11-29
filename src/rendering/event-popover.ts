@@ -169,6 +169,9 @@ export class EventPopover extends Shell.PopoverShell {
   /** The session handed this popover's root, so it is handed it once. */
   private _todoAttached: Model.PopoverParams['todo'];
 
+  /** The half a shared add form shows (`PopoverParams.shared`). */
+  @state() private _addMode: Model.AddMode = 'event';
+
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
   }
@@ -222,10 +225,14 @@ export class EventPopover extends Shell.PopoverShell {
     const draft = Model.draftFromParams(params);
     if (!draft) {
       Logger.warn('Event popover: the event has no readable start');
+      params.shared?.todo.dispose();
       this._fireClosed();
       return;
     }
     this._params = params;
+    // A shared add keeps its to-do half for the whole showing, ended as a to-do's session is.
+    this._todo = params.shared?.todo;
+    this._addMode = params.shared?.mode ?? 'event';
     this._original = { ...draft, times: { ...draft.times } };
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
@@ -886,6 +893,7 @@ export class EventPopover extends Shell.PopoverShell {
     }
     const draft = this._draft;
     if (!params || !draft) return html`<dialog></dialog>`;
+    if (params.shared) return this._renderShared(params, params.shared, draft);
 
     const color = this._calendar(draft.calendarId)?.color ?? params.color ?? 'var(--primary-color)';
     const place = this._place;
@@ -967,11 +975,128 @@ export class EventPopover extends Shell.PopoverShell {
           class=${this._scrolls ? 'panel scrolls todo-panel' : 'panel todo-panel'}
           style="--event-color:${session.color ?? 'var(--primary-color)'};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
         >
-          ${Shell.renderGrabber(this._sheet)}${session.render(() => this._requestClose('discard'))}
+          ${Shell.renderGrabber(this._sheet)}${session.render(this._closer())}
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
     `;
+  }
+
+  /**
+   * Closes this showing as Cancel does, for a to-do's session, whose writes finish on their own
+   * time: once the popover has closed or opened again, a late call closes nothing (spec §10.1).
+   *
+   * @returns The closer
+   */
+  private _closer(): () => void {
+    const openId = this._openId;
+    return () => {
+      if (openId === this._openId) this._requestClose('discard');
+    };
+  }
+
+  /**
+   * A new event's form shared with a to-do's (spec §10.1): one dialog, its switch over the half it
+   * shows, so changing modes keeps the dialog, its place and the focus on the switch. The event
+   * half is today's form; the to-do half is the session's.
+   *
+   * @param params - What the card handed over
+   * @param shared - The to-do half and the switch
+   * @param draft - The event half's draft
+   * @returns The dialog
+   */
+  private _renderShared(
+    params: Model.PopoverParams,
+    shared: Model.SharedAdd,
+    draft: Model.Draft,
+  ): TemplateResult {
+    if (this._todoAttached !== shared.todo) {
+      this._todoAttached = shared.todo;
+      shared.todo.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+    }
+    const todo = this._addMode === 'todo' && this._todo === shared.todo ? shared.todo : undefined;
+    const color = todo
+      ? (todo.color ?? 'var(--primary-color)')
+      : (this._calendar(draft.calendarId)?.color ?? params.color ?? 'var(--primary-color)');
+    const place = this._place;
+    const titleText = this._displayed('title');
+    return html`
+      <dialog
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        ?data-placed=${this._sheet || !!place}
+        style=${Shell.placedStyle(this._sheet, place, this._lift)}
+        aria-labelledby="popover-title"
+        @cancel=${this._onCancel}
+        @pointerdown=${this._onPointerDown}
+        @click=${this._onClick}
+        @mousedown=${this._ghostGuard}
+        @mouseup=${this._ghostGuard}
+        @focusin=${this._ghostFocus}
+        @keydown=${this._onKeyDown}
+      >
+        <div
+          class=${`${this._scrolls ? 'panel scrolls' : 'panel'}${todo ? ' todo-panel' : ''}`}
+          style="--event-color:${color};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
+          ?inert=${this._busy || this._closing}
+        >
+          ${Shell.renderGrabber(this._sheet)}${shared.renderSwitch?.(
+            this._addMode,
+            (mode) => this._switchMode(mode),
+            this._busy || !!shared.todo.busy,
+          )}${
+            todo
+              ? todo.render(this._closer())
+              : html`<h2
+                    id="popover-title"
+                    class="visually-hidden"
+                    tabindex="-1"
+                    ?autofocus=${!this._titleFirst}
+                  >
+                    ${titleText || this._t('summary')}
+                  </h2>
+                  <button class="btn reveal" @click=${() => this._requestClose('discard')}>
+                    ${this._t('close')}
+                  </button>
+                  <div class="group">
+                    <span class="bar"></span>
+                    <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
+                  </div>
+                  ${this._renderLocation()} ${this._renderCalendar()} ${this._renderDescription()}
+                  ${this._renderMap()} ${this._renderError()} ${this._renderQuestion()}
+                  ${this._renderFoot()}`
+          }
+        </div>
+        ${Shell.renderBeak(place?.arrow)}
+      </dialog>
+    `;
+  }
+
+  /**
+   * Shows the other half of a shared add form, carrying the title, the notes and the day: the
+   * event's start day becomes the to-do's due day and back, the times staying the event's own
+   * (spec §10.2). Each half keeps the rest of its draft.
+   *
+   * @param mode - The half to show
+   */
+  private _switchMode(mode: Model.AddMode): void {
+    const shared = this._params?.shared;
+    const draft = this._draft;
+    if (!shared || !draft || mode === this._addMode || this._busy || shared.todo.busy) return;
+    const carry = shared.todo.carry;
+    if (mode === 'todo') {
+      carry?.write({
+        title: draft.summary,
+        notes: draft.description,
+        date: getLocalDateKey(draft.times.start),
+      });
+    } else if (carry) {
+      const carried = carry.read();
+      this._update({ summary: carried.title, description: carried.notes });
+      if (carried.date) this._setStartDate(carried.date);
+    }
+    this._editing = undefined;
+    this._error = undefined;
+    this._addMode = mode;
   }
 
   /**

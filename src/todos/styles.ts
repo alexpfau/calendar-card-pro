@@ -804,6 +804,48 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: 0;
     }
 
+    /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
+       mode raised on it, as a segmented control is. 44px tall where a finger presses it. */
+    .todo-add-switch {
+      display: flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 9px;
+      background: var(--cell);
+    }
+
+    .todo-add-mode {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      min-block-size: 28px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .todo-add-mode:disabled {
+      cursor: default;
+    }
+
+    .light .todo-add-mode[aria-pressed='true'] {
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+    }
+
+    .dark .todo-add-mode[aria-pressed='true'] {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    @media (pointer: coarse) {
+      .todo-add-mode {
+        min-block-size: 44px;
+      }
+    }
+
     .todo-due-summary {
       display: flex;
       align-items: center;

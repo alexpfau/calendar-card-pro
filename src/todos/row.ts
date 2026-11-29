@@ -160,6 +160,7 @@ export function whenEnded(inner: TodoPopoverSession, onEnd: () => void): TodoPop
     get busy() {
       return inner.busy;
     },
+    carry: inner.carry,
     dispose: () => {
       inner.dispose();
       onEnd();
