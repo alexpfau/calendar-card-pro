@@ -569,7 +569,15 @@ describe('Grid measuring again', () => {
     expect(stale().length).toBeGreaterThan(0);
     expect(stale().every((each) => !each)).toBe(true);
     const body = $(card, '.grid-container > .grid-day-body')!;
-    expect(deliverWidth(body, 150, 600)).toBeGreaterThan(0);
+    // The report every element sends as it is first watched is its size, not a change: a
+    // fractional width there, against a rounded one read before, hid every marker for a frame.
+    expect(deliverWidth(body, 150.4, 900)).toBeGreaterThan(0);
+    expect(stale().every((each) => !each)).toBe(true);
+    await play(card, 100);
+    deliverWidth(body, 150.4, 600);
+    expect(stale().every((each) => each)).toBe(true);
+    // Reported again before the frame comes, still hidden, and measured once.
+    deliverWidth(body, 150.4, 650);
     expect(stale().every((each) => each)).toBe(true);
     await play(card, 100);
     expect(stale().every((each) => !each)).toBe(true);

@@ -135,6 +135,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     state.observer?.disconnect();
     state.observer = undefined;
     state.observed.clear();
+    state.sizes = new WeakMap();
   };
 
   /** A day's timed to-dos, each in its lane where the grid draws lanes. */
@@ -442,6 +443,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       if (!wanted.has(element)) {
         state.observer?.unobserve(element);
         state.observed.delete(element);
+        state.sizes.delete(element);
       }
     }
     if (wanted.size === 0) {
@@ -449,18 +451,26 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       return;
     }
     state.observer ??= new ResizeObserver((entries) => {
+      // An element's first report, which comes as it is first watched, is its size to compare
+      // with: the measurement that began watching it has just read it. Measured again all the
+      // same, in case it moved in between, but nothing is hidden for it.
       let moved = false;
+      let resized = false;
       for (const entry of entries) {
         const size = `${entry.contentRect.width}x${entry.contentRect.height}`;
-        if (state.sizes.get(entry.target) !== size) moved = true;
+        const was = state.sizes.get(entry.target);
+        if (was !== size) moved = true;
+        if (was !== undefined && was !== size) resized = true;
         state.sizes.set(entry.target, size);
+      }
+      // Until the measurement the markers are not shown, since their places were read at the old
+      // pitch; a hidden layer keeps every size, so the observer reports nothing more (spec §4.4).
+      if (resized) {
+        for (const layer of layersIn(session)) layer.toggleAttribute('data-stale', true);
       }
       // In the next frame, never inside this delivery: the redraw a measurement asks for changes
       // sizes this observer watches, which the browser reports as a loop it could not finish.
-      // Until then the markers are not shown, since their places were read at the old pitch; a
-      // hidden layer keeps every size, so the observer reports nothing more (spec §4.4).
       if (moved && state.frame === undefined) {
-        for (const layer of layersIn(session)) layer.toggleAttribute('data-stale', true);
         state.frame = requestAnimationFrame(() => {
           state.frame = undefined;
           measure(session);
@@ -470,7 +480,6 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     for (const element of wanted) {
       if (state.observed.has(element)) continue;
       state.observed.add(element);
-      state.sizes.set(element, `${element.clientWidth}x${element.clientHeight}`);
       state.observer.observe(element);
     }
   };
