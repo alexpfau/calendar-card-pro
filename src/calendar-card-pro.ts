@@ -10045,6 +10045,16 @@ class CalendarCardPro extends LitElement {
     this._todoSetup = todos;
     // A card that loses its lists draws, stores and adopts nothing of them from here on.
     if (dropsTodos) this._deactivateTodos();
+    // The full-size card of a card with lists reads its own `view` as one of the layouts, else
+    // Grid, before the rule below: the opener's body decides whether it starts on To-dos
+    // (spec §8.6). One without lists reads it as it always has.
+    if (this.overlayFrame?.todos && !ViewConfig.VIEWS.includes(mergedConfig.view)) {
+      Logger.warn(
+        `Ignoring "overlay.view: ${JSON.stringify(mergedConfig.view)}": the full-size card opens ` +
+          'on a layout, and on To-dos where the card it opens from shows them. Opening "grid".',
+      );
+      mergedConfig.view = 'grid';
+    }
     // `view: todos` on a card with lists starts on the To-dos view; the layout underneath is the
     // one a calendar choice returns to. On a card without lists it is a typo like any other.
     if (todos.kind !== 'none') {

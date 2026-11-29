@@ -280,6 +280,34 @@ toolbar:
   calendars stay hidden.
 - **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
 
+## 🖥️ Opening the Card Full Size
+
+A card with lists opens [full size](/features/actions#opening-the-card-full-size) with its lists as
+it shows them: on the To-dos view where it shows that, with its sidebar open where it is, and the
+same lists hidden.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+tap_action:
+  action: overlay
+```
+
+- Its lists and `todos:`, locks included, are the card's own. `todo_lists` and `todos` under
+  `overlay` change nothing there, so the full-size card adds no list and allows nothing the card
+  does not.
+- `overlay → view` names a layout. `todos`, or anything else, opens Grid with a warning in the
+  browser's console; it starts on To-dos only where the card shows them.
+- It offers To-dos where the card does, unless `overlay → toolbar → view_switcher_layouts` says
+  otherwise.
+- Its sidebar docks where the full-size card has room for one, which on a phone, where it fills the
+  screen, it has not.
+- A check-off made there is the card's, and nothing chosen there is kept. Its add form opens on the
+  mode the card's would open on.
+
 ## 🛒 A Card of To-do Lists Alone
 
 A card with lists and no `entities` shows its lists alone, such as a shopping card.
