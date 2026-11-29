@@ -863,36 +863,73 @@ describe('a list action leaves the rest of the YAML as written', () => {
     );
   });
 
-  // Adding the card's first list and removing it gives the YAML back as it was, but for spec
-  // §18.5's four exceptions, of which only the first can arise here: a `todos:` block written
-  // beforehand goes with the last list.
+  // Adding the card's first list, editing it and removing it gives the YAML back as it was, but for
+  // spec §18.5's four exceptions, of which only the first can arise here: a `todos:` block written
+  // beforehand goes with the last list. Each step leaves every line it does not change as written.
   it.each([
     ['an empty toolbar and an empty full-size block', { toolbar: {}, overlay: {} }, undefined],
     ['a toolbar written as false', { toolbar: false }, undefined],
     ['a toolbar that is no block', { toolbar: 7 }, undefined],
     ['a toolbar at its default', { toolbar: { show: false } }, undefined],
+    [
+      'a switcher list written before the title',
+      { toolbar: { show: true, view_switcher_layouts: ['list', 'month'] } },
+      undefined,
+    ],
     ['an opacity the card cannot read', { past_event_opacity: 'faint' }, undefined],
     ['a key the card does not know', { mystery: { a: [1, { b: null }] } }, undefined],
     ['a todos: block that is no block', { todos: 'yes' }, 'todos'],
-  ] as const)('adds a first list and removes it, giving back %s', async (_name, extra, goes) => {
-    const original = {
-      config_version: V,
-      entities: ['calendar.anna'],
-      ...extra,
-      title: 'Family',
-    } as Record<string, unknown>;
-    const editor = await mountEditor(structuredClone(original), { hass: hass() });
+  ] as const)(
+    'adds a first list, edits it and removes it, giving back %s',
+    async (_name, extra, goes) => {
+      const original = {
+        config_version: V,
+        entities: ['calendar.anna'],
+        ...extra,
+        title: 'Family',
+      } as Record<string, unknown>;
+      // The YAML with the list as written, the first list's To-dos on a written switcher list.
+      const withList = (list: unknown) => {
+        const yaml = structuredClone(original);
+        const toolbar = yaml.toolbar as Record<string, unknown> | undefined;
+        if (Array.isArray(toolbar?.view_switcher_layouts)) {
+          toolbar.view_switcher_layouts = [...toolbar.view_switcher_layouts, 'todos'];
+        }
+        return { ...yaml, todo_lists: [list] };
+      };
+      const editor = await mountEditor(structuredClone(original), { hass: hass() });
 
-    await addList(editor, 'todo.chores');
-    expect(exactly(lastConfig(editor))).toBe(exactly({ ...original, todo_lists: ['todo.chores'] }));
+      await addList(editor, 'todo.chores');
+      expect(exactly(lastConfig(editor))).toBe(exactly(withList('todo.chores')));
 
-    await press(editor, 'back-top');
-    await press(editor, 'more:todo:0');
-    await press(editor, 'strip:todo:0:remove');
-    const back = { ...original };
-    if (goes !== undefined) delete back[goes];
-    expect(exactly(lastConfig(editor))).toBe(exactly(back));
-  });
+      // On the list's page: a new name, a color, then Reset on the name.
+      await changeList(editor, 'name', 'House');
+      expect(exactly(lastConfig(editor))).toBe(
+        exactly(withList({ entity: 'todo.chores', name: 'House' })),
+      );
+      await press(editor, 'color:todo_list:0|todo_list:color');
+      const pink = editor.shadowRoot!.querySelector<HTMLInputElement>(
+        '[data-field="todo_list:color"] [data-swatch="pink"] input',
+      )!;
+      pink.checked = true;
+      pink.dispatchEvent(new Event('change', { bubbles: true }));
+      await editor.updateComplete;
+      expect(exactly(lastConfig(editor))).toBe(
+        exactly(withList({ entity: 'todo.chores', name: 'House', color: 'var(--pink-color)' })),
+      );
+      await press(editor, 'reset:todo_list:name');
+      expect(exactly(lastConfig(editor))).toBe(
+        exactly(withList({ entity: 'todo.chores', color: 'var(--pink-color)' })),
+      );
+
+      await press(editor, 'back-top');
+      await press(editor, 'more:todo:0');
+      await press(editor, 'strip:todo:0:remove');
+      const back = { ...original };
+      if (goes !== undefined) delete back[goes];
+      expect(exactly(lastConfig(editor))).toBe(exactly(back));
+    },
+  );
 });
 
 describe('a change the YAML makes to the lists from outside', () => {

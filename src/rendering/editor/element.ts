@@ -3112,11 +3112,15 @@ export class CalendarCardProEditor extends LitElement {
       this._writeButtons(Buttons.writtenButtons(result.config));
       return;
     }
+    // A list's setting is a to-do write: its `todo_lists` serialized, the rest of the YAML as
+    // written (`_writeYaml`).
+    if (frame.owner.kind === 'todo_list') {
+      const lists = result.config.todo_lists;
+      this._writeYaml((raw) => ({ ...raw, todo_lists: lists }));
+      return;
+    }
     if (!this._prepareForWrite()) return;
-    this._config =
-      frame.owner.kind === 'todo_list'
-        ? { ...this._config, todo_lists: result.config.todo_lists }
-        : { ...this._config, entities: result.config.entities };
+    this._config = { ...this._config, entities: result.config.entities };
     this._report(this._config);
   }
 
@@ -5420,7 +5424,6 @@ export class CalendarCardProEditor extends LitElement {
       state = result.state;
       clearAdded.push(...result.clearAdded);
     }
-    this._config = state.config;
     this._pending = { ...state.pending };
     this._authoredRootKeys = new Set(state.authoredRootKeys);
     this._gridResetKeys = new Set(state.gridResetKeys);
@@ -5429,6 +5432,15 @@ export class CalendarCardProEditor extends LitElement {
     const gone = new Set([...clearAdded, ...retire]);
     const kept = [...this._added].filter((key) => !gone.has(key));
     if (kept.length !== this._added.size) this._added = new Set(kept);
+    // A list's settings reset is a to-do write: its `todo_lists` serialized, the rest of the YAML
+    // as written (`_writeYaml`).
+    const targets = Array.isArray(target) ? target : [target];
+    if (targets.length > 0 && targets.every((each) => each.kind === 'todo_list')) {
+      const lists = state.config.todo_lists;
+      this._writeYamlPrepared((raw) => ({ ...raw, todo_lists: lists }));
+      return;
+    }
+    this._config = state.config;
     this._report(this._config);
   }
 
@@ -13388,6 +13400,18 @@ export class CalendarCardProEditor extends LitElement {
     make: (raw: Readonly<Record<string, unknown>>) => Record<string, unknown> | undefined,
   ): void {
     if (!this._prepareForWrite()) return;
+    this._writeYamlPrepared(make);
+  }
+
+  /**
+   * `_writeYaml` once the YAML is ready for a write (`_prepareForWrite`), for a caller that has
+   * prepared it already: a reset of a list's settings.
+   *
+   * @param make - The YAML after the change, from the YAML as it stands
+   */
+  private _writeYamlPrepared(
+    make: (raw: Readonly<Record<string, unknown>>) => Record<string, unknown> | undefined,
+  ): void {
     const before = this._rawConfig;
     const next = make(before);
     if (next === undefined) return;
