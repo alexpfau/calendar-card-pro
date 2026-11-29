@@ -25,7 +25,7 @@ import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
 import { type EditorWorkspace, viewForWorkspace } from './workspace';
 import { resolveToolbar, switcherOffers } from '../../config/config';
-import type { TodoSetup } from '../../config/todo-config';
+import { NO_TODOS, type TodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS, appliesToView } from '../../config/view';
 import { isConfigBlock } from '../../utils/helpers';
@@ -87,6 +87,20 @@ export function isPressed(value: unknown): boolean {
     value !== 'false' &&
     value !== LEGEND_OFF
   );
+}
+
+/**
+ * The string key a chip is labeled through: its own in `CHIP_LABELS`, but Add Event's on a card
+ * with to-do lists, where the button adds a to-do as well and is named Add Button (spec §18.4).
+ *
+ * @param id - The chip's field
+ * @param lists - Whether the card has to-do lists
+ * @returns The key
+ */
+export function chipLabelKey(id: FieldId, lists: boolean): string {
+  return lists && (id === 'card:toolbar.add_event' || id === 'actions:overlay.toolbar.add_event')
+    ? 'toolbar.add_event.todos'
+    : CHIP_LABELS[id];
 }
 
 /** The chip whose form, Menu or Chips, is its own qualifier line: Calendar Filter. */
@@ -443,7 +457,7 @@ function namesEverything(list: ReadonlyArray<unknown>): boolean {
  * editor writes where none was is the entries checked, in `VIEWS` order with To-dos last. A press
  * that checks the last entry drops the line, where leaving it out offers the same: a list of
  * nothing else, a switcher that offers To-dos unwritten, and no `view: todos` returning to a
- * layout other than the first one would.
+ * layout other than the one a card with no written list returns to (`NO_TODOS.returnLayout`).
  *
  * @param state - The switcher
  * @param entry - The checkbox pressed
@@ -471,7 +485,7 @@ export function pressEntry(
     !chip.pressed &&
     state.unwrittenOffersTodos &&
     namesEverything(list) &&
-    (!state.returnsToFirst || first === 'list')
+    (!state.returnsToFirst || first === NO_TODOS.returnLayout)
   ) {
     return { remove: true };
   }

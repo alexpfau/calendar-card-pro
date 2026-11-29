@@ -55,6 +55,12 @@ import { computeLabel } from '../src/rendering/editor/localize';
 import { ENTRY_GROUPS, PAGES } from '../src/rendering/editor/pages';
 import * as Routing from '../src/rendering/editor/routing';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+import {
+  CALENDAR_TOOLBAR_FIELDS,
+  SIDEBAR_BUTTON,
+  TODO_FIELDS,
+  isTodoField,
+} from '../src/rendering/editor/todos';
 import { universeIndex } from '../src/rendering/editor/universe';
 import { deepEqual } from '../src/rendering/editor/value';
 import { type EditorWorkspace, WORKSPACES, storedPath } from '../src/rendering/editor/workspace';
@@ -991,13 +997,15 @@ describe('the universe', () => {
     // Layouts the three that more than one layout reads. Then a calendar gained Hidden by
     // Default, in every workspace. Then every workspace but Month gained Show Time Left, and a
     // calendar its five countdown settings, but for Grid, which draws no countdown on an all-day
-    // event, and Month, which draws none at all.
+    // event, and Month, which draws none at all. Then every workspace gained the seven settings
+    // only a card with to-do lists builds (`todos.ts` › `TODO_FIELDS`): the toolbar's Sidebar
+    // Button and the To-dos page's six, from the corpus's cards with lists.
     expect(sizes).toEqual({
-      shared: { card: 153, calendar: 38 },
-      list: { card: 184, calendar: 39 },
-      column: { card: 176, calendar: 38 },
-      grid: { card: 176, calendar: 37 },
-      month: { card: 120, calendar: 31 },
+      shared: { card: 160, calendar: 38 },
+      list: { card: 191, calendar: 39 },
+      column: { card: 183, calendar: 38 },
+      grid: { card: 183, calendar: 37 },
+      month: { card: 127, calendar: 31 },
     });
   });
 
@@ -1670,10 +1678,47 @@ describe('the universe against the gate table', () => {
     const gated = new Set(ALL_GATES.flatMap(([, gate]) => gate.fields));
     const beyond = beyondFresh();
     console.info(`Beyond a fresh card: ${beyond.length} ids absent from one.`);
-    expect(beyond.filter(({ id }) => !gated.has(id)).map(({ at, id }) => `${at}: ${id}`)).toEqual(
-      [],
-    );
+    // A to-do field is absent from every card without lists, which no control of a fresh card
+    // opens: the kind of card does, which the next test holds to the builders.
+    expect(
+      beyond
+        .filter(({ id }) => !gated.has(id) && !isTodoField(id))
+        .map(({ at, id }) => `${at}: ${id}`),
+    ).toEqual([]);
     expect(beyond.length).toBeGreaterThan(0);
+  });
+
+  it('builds each to-do field exactly on the cards with lists its kind names', () => {
+    // The corpus's cards with lists, fresh and with the toolbar shown, in every scope: a mixed card
+    // builds every to-do field; one with lists alone the lock and the Sidebar Button, and none of
+    // the toolbar's controls that act on calendars; the Sidebar Button only with the toolbar shown.
+    const states = STATES.filter((state) => state.todos !== undefined);
+    expect(states).toHaveLength(WORKSPACES.length * 6);
+    const failures: string[] = [];
+    for (const state of states) {
+      const present = presentFields(state.config, state.workspace);
+      const shown = state.gate === 'toolbar';
+      const mixed = state.todos === 'mixed';
+      for (const [id, kind] of Object.entries(TODO_FIELDS)) {
+        const expected = (kind === 'apply' || mixed) && (id !== SIDEBAR_BUTTON || shown);
+        if (present.has(id) !== expected) {
+          failures.push(`${state.workspace} ${state.todos} ${state.gate ?? 'fresh'}: ${id}`);
+        }
+      }
+      for (const id of CALENDAR_TOOLBAR_FIELDS) {
+        if (shown && present.has(id) !== mixed) {
+          failures.push(`${state.workspace} ${state.todos} toolbar: ${id}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    // And no fresh card without lists builds any of them.
+    for (const workspace of WORKSPACES) {
+      for (const display of VIEWS) {
+        const fresh = presentFields(freshConfig(display), workspace);
+        expect(Object.keys(TODO_FIELDS).filter((id) => fresh.has(id))).toEqual([]);
+      }
+    }
   });
 
   it('explains every field a single change on a fresh card withholds', () => {

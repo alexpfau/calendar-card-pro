@@ -41,6 +41,8 @@ const PARTS = [
 ];
 
 const CONTROLS = [
+  // The sidebar button, on a card with to-do lists alone, first: it leads the toolbar.
+  'card:toolbar.todos',
   'card:toolbar.add_event',
   'card:toolbar.view_switcher',
   'card:toolbar.legend',
@@ -146,6 +148,7 @@ describe('which fields are chips', () => {
       'events:show_progress_bar': 'chip.progress_bar',
       'events:show_duration': 'chip.duration',
       'events:show_now_indicator': 'chip.now',
+      'card:toolbar.todos': 'toolbar.todos',
       'card:toolbar.add_event': 'toolbar.controls.add_event',
       'card:toolbar.view_switcher': 'toolbar.view_switcher',
       'card:toolbar.legend': 'toolbar.legend',
@@ -175,6 +178,7 @@ describe('which fields are chips', () => {
       'Progress Bar',
       'Duration',
       'Now',
+      'Sidebar Button',
       'Add Event',
       'View Switcher',
       'Calendar Filter',
@@ -203,9 +207,11 @@ describe('which fields are chips', () => {
       Object.keys(CHIP_LABELS).filter((id) => universeIndex('en', workspace).fields.has(id)),
     ]);
     expect(offered).toEqual(universe);
-    // The denominator, and the one difference: Now is not offered in Grid.
+    // The denominator, and the one difference: Now is not offered in Grid. The Sidebar Button is
+    // offered in every scope, as every toolbar control is; that only a card with to-do lists
+    // builds it is the builder's to decide, not the scope's.
     const grid = Object.fromEntries(offered)['grid'] as string[];
-    expect(grid).toHaveLength(23);
+    expect(grid).toHaveLength(24);
     expect(Object.keys(CHIP_LABELS).filter((id) => !grid.includes(id))).toEqual([
       'events:show_now_indicator',
     ]);

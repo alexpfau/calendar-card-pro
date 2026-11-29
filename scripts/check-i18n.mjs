@@ -421,8 +421,12 @@ async function readEditorOptionKeys() {
   );
 
   try {
-    for (const subform of chassisSubforms(OPTION_KEY_ECHO_LANGUAGE)) {
-      collect(subform.schema, subform.path);
+    // The chassis as a card without lists draws it, and as a card with to-do lists and a calendar
+    // does, whose Layouts block offers To-dos as well (`subforms.ts` › `chassisSchemas`).
+    for (const config of [undefined, editor.freshTodoConfig('mixed')]) {
+      for (const subform of chassisSubforms(OPTION_KEY_ECHO_LANGUAGE, config)) {
+        collect(subform.schema, subform.path);
+      }
     }
 
     for (const ctx of probeContexts(editor, OPTION_KEY_ECHO_LANGUAGE)) {
@@ -592,7 +596,7 @@ const REGISTRY_PREFIXES = ['page.', 'heading.', 'family.', 'gate.needs.', 'gate.
  * @returns Titles and other named keys, each with where it is named, and helper bases
  */
 function readRegistryKeys(editor) {
-  const { PAGES, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, GATES, ENTRY_GATES } = editor;
+  const { PAGES, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, GATES, ENTRY_GATES, KIND_GATES } = editor;
   assertFound(PAGES, 'any pages in the page registry', PAGES_TS);
   assertFound(ENTRY_GROUPS, 'any calendar entry groups in the page registry', PAGES_TS);
   assertFound(CALENDARS_BLOCK, 'the Calendars block in the page registry', PAGES_TS);
@@ -640,7 +644,12 @@ function readRegistryKeys(editor) {
     name(titles, family.titleKey, `family ${id}`);
     helper(family.helperKey, `family ${id}, its helper`);
   }
-  for (const [id, gate] of [...Object.entries(GATES), ...Object.entries(ENTRY_GATES)]) {
+  // The kind of card opens a gate of its own too, a card with to-do lists and no calendar.
+  for (const [id, gate] of [
+    ...Object.entries(GATES),
+    ...Object.entries(ENTRY_GATES),
+    ...Object.entries(KIND_GATES),
+  ]) {
     name(named, gate.needsKey, `gate ${id}`);
     name(named, gate.whenKey, `gate ${id}`);
     for (const prereq of [...gate.requires, ...(gate.anyOf ?? []).flat()]) {

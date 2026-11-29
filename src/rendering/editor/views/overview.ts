@@ -151,6 +151,11 @@ export function displayControl(
 export interface LayoutChoice extends DisplayChoice {
   /** The settings button's accessible name: "Grid Settings". */
   readonly settingsName: string;
+  /**
+   * The settings button's `data-focus` key where it opens a page rather than a layout's:
+   * `nav:todos` for To-dos. `layout:<value>` otherwise.
+   */
+  readonly focus?: string;
 }
 
 /**
@@ -205,7 +210,7 @@ export function layoutsControl(
               <button
                 type="button"
                 class="layout-open"
-                data-focus=${`layout:${choice.value}`}
+                data-focus=${choice.focus ?? `layout:${choice.value}`}
                 aria-label=${choice.settingsName}
                 aria-describedby=${`layout-${choice.value}-description`}
                 @click=${() => onOpen(choice.value)}

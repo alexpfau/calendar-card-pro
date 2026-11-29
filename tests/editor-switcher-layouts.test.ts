@@ -498,3 +498,146 @@ describe('Layouts in Switcher in words', () => {
     });
   });
 });
+
+/**
+ * On a card with to-do lists and a calendar the line offers To-dos too, last, after a rule, and
+ * reads and writes the list as the YAML writes it (spec §18.4, §18.5). A card without lists is
+ * every test above, unchanged.
+ */
+describe('Layouts in Switcher on a card with to-do lists', () => {
+  /** A mixed card's Card & Header, the toolbar shown, beside the toolbar and options given. */
+  const mixed = (
+    toolbar: Record<string, unknown> = {},
+    extra: Record<string, unknown> = {},
+  ): Promise<Editor> => mount(toolbar, { todo_lists: ['todo.chores'], ...extra });
+
+  /** Checks or unchecks one entry, as a click does. */
+  async function pressEntry(editor: Editor, entry: Types.SwitcherEntry): Promise<void> {
+    chips(editor)
+      .find((box) => box.dataset.value === entry)!
+      .click();
+    await editor.updateComplete;
+  }
+
+  it('adds To-dos last, after a rule, checked while the YAML writes no list', async () => {
+    const editor = await mixed();
+    expect(read(editor)).toEqual([
+      'list on kept: List, Starting Layout',
+      'column on: Columns',
+      'grid on: Grid',
+      'month on: Month',
+      'todos on: To-dos',
+    ]);
+    const labels = chips(editor).map((box) => box.closest('label')!);
+    expect(labels.map((label) => label.getAttribute('style'))).toEqual([
+      null,
+      null,
+      null,
+      null,
+      expect.stringContaining('border-inline-start'),
+    ]);
+  });
+
+  it('writes the layouts the line checks where unchecking To-dos leaves no list written', async () => {
+    const editor = await mixed();
+    await pressEntry(editor, 'todos');
+    expect(writtenToolbar(editor)).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+    });
+    expect(read(editor)[4]).toBe('todos off: To-dos');
+    // Checking it again checks the last entry: the line goes, and To-dos is offered as before.
+    await pressEntry(editor, 'todos');
+    expect(writtenToolbar(editor)).toEqual({ show: true });
+    expect(read(editor)[4]).toBe('todos on: To-dos');
+  });
+
+  it('edits a written list in place, keeping its order and what the card cannot draw', async () => {
+    const editor = await mixed({ view_switcher_layouts: ['month', 'agenda', 'list', 'todos'] });
+    await pressEntry(editor, 'month');
+    expect(writtenToolbar(editor)).toEqual({
+      show: true,
+      view_switcher_layouts: ['agenda', 'list', 'todos'],
+    });
+    await pressEntry(editor, 'grid');
+    expect(writtenToolbar(editor)).toEqual({
+      show: true,
+      view_switcher_layouts: ['agenda', 'list', 'todos', 'grid'],
+    });
+  });
+
+  it('keeps To-dos checked as the starting entry under view: todos, and only then', async () => {
+    const editor = await mixed({ view_switcher_layouts: ['month', 'list'] }, { view: 'todos' });
+    expect(read(editor)).toEqual([
+      'list on: List',
+      'column off: Columns',
+      'grid off: Grid',
+      'month on: Month',
+      'todos on kept: To-dos, Starting Layout',
+    ]);
+    const writes = reportsOf(editor).length;
+    await pressEntry(editor, 'todos');
+    expect(reportsOf(editor)).toHaveLength(writes);
+  });
+
+  it('is one undo step per press', async () => {
+    const editor = await mixed({ view_switcher_layouts: ['list', 'month', 'todos'] });
+    await pressEntry(editor, 'todos');
+    expect(writtenToolbar(editor)).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month'],
+    });
+    editor.shadowRoot!.querySelector<HTMLElement>('.history-controls [data-focus="undo"]')!.click();
+    await editor.updateComplete;
+    expect(writtenToolbar(editor)).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month', 'todos'],
+    });
+  });
+
+  it('offers To-dos on Full-Size Settings too, written under overlay.toolbar', async () => {
+    const editor = await mixed();
+    await goPage(editor, 'full_size');
+    const boxes = (): HTMLInputElement[] => [
+      ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(
+        '[data-composed="layouts"][data-field="actions:overlay.toolbar.view_switcher_layouts"] input',
+      ),
+    ];
+    expect(boxes().map((box) => `${box.dataset.value} ${box.checked}`)).toEqual([
+      'list true',
+      'column true',
+      'grid true',
+      'month true',
+      'todos true',
+    ]);
+    boxes()
+      .find((box) => box.dataset.value === 'todos')!
+      .click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)?.overlay).toEqual({
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
+    });
+  });
+
+  it('is not drawn on a card with lists and no calendar, nor is View Switcher', async () => {
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: [],
+      todo_lists: ['todo.chores'],
+      toolbar: { show: true },
+    });
+    await goPage(editor, 'card_header');
+    expect(setting(editor)).toBeNull();
+    expect(
+      editor.shadowRoot!.querySelector('.chip[data-field="card:toolbar.view_switcher"]'),
+    ).toBeNull();
+    // Named instead in the line saying what they wait on.
+    expect(
+      editor
+        .shadowRoot!.querySelector('.setting-gated[data-field="card:toolbar.view_switcher"]')
+        ?.textContent?.trim(),
+    ).toBe(
+      'Appears once the card has a calendar: View Switcher, Calendar Filter, Search Button, Date Navigation.',
+    );
+  });
+});

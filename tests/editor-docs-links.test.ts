@@ -100,9 +100,11 @@ describe('the Documentation link', () => {
   });
 
   it('sits at the foot of a section page and an entry page, opening in a new tab', async () => {
+    // A to-do list, so the To-dos page is drawn too: its row is the Layouts block's To-dos.
     editor = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
       entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
     });
     const link = () =>
       editor!.shadowRoot!.querySelector<HTMLAnchorElement>('.page-foot .docs-link');

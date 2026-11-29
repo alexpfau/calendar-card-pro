@@ -446,6 +446,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.label_image': 'the label is an image or has several parts',
   'gate.when.location_shown': 'this calendar shows locations',
   'gate.when.countdown_shown': 'this calendar shows countdowns',
+  // What a card with to-do lists and no calendar withholds waits on (`gates.ts` › `HAS_CALENDAR`).
+  'gate.when.calendar': 'the card has a calendar',
   // The same, as noun phrases for search's Needs tag, where the control's own label does not say
   // it. Read from the gate table by a condition, or by a gate for any of its conditions without a
   // phrase of its own: "Needs the forecast beside each event".
@@ -459,6 +461,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.no_event_actions': 'both event actions set to Nothing',
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
+  'gate.needs.calendar': 'a calendar on the card',
 
   // --- View -----------------------------------------------------------------
   // The overview's frame heading as well, over a group with no visible label of its own.
@@ -473,6 +476,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'view.option.grid.description': 'Days side by side on an hour axis',
   'view.option.month.label': 'Month',
   'view.option.month.description': 'A whole month, a row per week',
+  // On a card with to-do lists and a calendar: the To-dos view, a sibling of the layouts in the
+  // Layouts block and the switcher, never a layout of its own.
+  'view.option.todos.label': 'To-dos',
+  'view.option.todos.description': 'Every to-do list, to work through',
   'view.helper':
     'When space is tight, Columns and Grid give up columns or fall back to List, with List’s own settings, and Month draws the Narrow Month.',
   'value_source.card': 'Applies to the whole card.',
@@ -1517,9 +1524,19 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.overlay.helper': 'Opens the card as set in Full-Size Settings.',
   'toolbar.add_event': 'Add Event Button',
   'toolbar.add_event.helper': 'Shown only when a calendar on the card accepts new events.',
+  // The same chip on a card with to-do lists, which adds a to-do as well.
+  'toolbar.add_event.todos': 'Add Button',
   'toolbar.legend': 'Calendar Filter',
   'toolbar.legend.helper':
     'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
+  // A second line under Calendar Filter's forms on a card with to-do lists.
+  'toolbar.legend.helper_todos':
+    'Also hides to-do lists from the calendar view; the To-dos view always shows them.',
+  // The to-do sidebar's button, first in the toolbar on a card with to-do lists.
+  'toolbar.todos': 'Sidebar Button',
+  'toolbar.todos.helper':
+    'Shows or hides the to-do sidebar, or the list rail in the To-dos view, where the card is wide enough.',
+  'toolbar.todos.aliases': 'sidebar, side panel, dock, rail',
   'toolbar.legend.option.off.label': 'Off',
   'toolbar.legend.option.menu.label': 'Menu',
   'toolbar.legend.option.chips.label': 'Chips',
@@ -1544,6 +1561,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // which the search still finds them by. View Switcher and Date Navigation keep theirs.
   'toolbar.controls': 'Controls',
   'toolbar.controls.hint': 'Pressed controls show in the toolbar. Search needs Date Navigation.',
+  // After it on a card with to-do lists, or in its place on one with lists alone.
+  'toolbar.controls.hint_todos':
+    'Sidebar Button shows or hides the to-do sidebar, or the list rail in the To-dos view, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
   'toolbar.controls.add_event': 'Add Event',
   'toolbar.controls.reset': 'Reset',
   'toolbar.controls.refresh': 'Refresh',
@@ -1572,6 +1592,45 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.buttons.move_down': 'Move Down',
   'toolbar.buttons.remove': 'Remove',
   'button.summary': '{action} · {target}',
+
+  // --- To-dos ---------------------------------------------------------------
+  //
+  // The To-dos page, which only a card with to-do lists has: how the sidebar starts, how to-dos show on
+  // calendar days, and who can change them (spec §18.3).
+  'page.todos': 'To-dos',
+  'page.todos.description': 'Sidebar, calendar days and changing to-dos',
+  'page.todos.aliases': 'task, tasks, reminder, reminders, checklist, chores, errands, to-do view',
+  'heading.todos_sidebar': 'Sidebar',
+  'heading.todos_in_calendar': 'In the Calendar',
+  'heading.todos_changing': 'Changing To-dos',
+  'todos.sidebar': 'Sidebar',
+  'todos.sidebar.helper':
+    'Beside the calendar where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
+  'todos.sidebar.option.auto.label': 'Automatic',
+  'todos.sidebar.option.open.label': 'Open',
+  'todos.sidebar.option.closed.label': 'Closed',
+  'todos.sidebar.aliases': 'side panel, panel, glance, family',
+  'todos.sidebar_mode': 'Show',
+  'todos.sidebar_mode.helper':
+    'What the sidebar starts with: each list’s next to-dos, or what’s overdue, due today and coming up. Viewers can switch inside the sidebar, and their device remembers.',
+  'todos.sidebar_mode.option.lists.label': 'Lists',
+  'todos.sidebar_mode.option.today.label': 'Today',
+  'todos.sidebar_mode.aliases': 'mode, starting mode',
+  'todos.sidebar_min_rows': 'Minimum Rows',
+  'todos.sidebar_min_rows.helper':
+    'In Lists mode each list keeps at least this many rows; in Today mode, Coming Up does when there’s room.',
+  'todos.sidebar_min_rows.aliases': 'rows, items per list, how many',
+  'todos.show_completed': 'Show Completed To-dos',
+  'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
+  'todos.show_completed.aliases': 'done, checked, finished',
+  'todos.allow_edit': 'Allow Editing To-dos',
+  'todos.allow_edit.helper':
+    'Lets you rename, date, note or move a to-do in its details, on lists that support it.',
+  'todos.allow_edit.aliases': 'lock, kiosk, wall tablet, read only',
+  'todos.allow_delete': 'Allow Deleting To-dos',
+  'todos.allow_delete.helper':
+    'Offers Delete and Remove Completed Items, and moving a to-do, on lists that support it.',
+  'todos.allow_delete.aliases': 'lock, kiosk, wall tablet, read only',
 
   // --- Days -----------------------------------------------------------------
   // The page holds each day's date and, since Grid's shading came here, its background too.

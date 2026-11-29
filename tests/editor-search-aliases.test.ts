@@ -39,6 +39,8 @@ interface Family {
   scope: 'card' | 'calendar' | 'page' | 'ha-tab' | 'overview';
   /** Users' words for it, none of which its label, helper or key contains. */
   queries: ReadonlyArray<string>;
+  /** Searched on a card with to-do lists, its toolbar shown, which alone builds the setting. */
+  todos?: true;
 }
 
 /** Every alias string, by key, with the setting it must find. */
@@ -153,14 +155,73 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['view switcher'],
   },
+  // On a card with to-do lists alone, whose fields only such a card builds (spec §18.8).
+  'page.todos.aliases': {
+    field: 'todos',
+    scope: 'page',
+    queries: ['reminders', 'checklist', 'errands'],
+    todos: true,
+  },
+  'todos.sidebar.aliases': {
+    field: 'sidebar',
+    scope: 'card',
+    queries: ['side panel', 'glance'],
+    todos: true,
+  },
+  'todos.sidebar_mode.aliases': {
+    field: 'sidebar_mode',
+    scope: 'card',
+    queries: ['starting mode'],
+    todos: true,
+  },
+  'todos.sidebar_min_rows.aliases': {
+    field: 'sidebar_min_rows',
+    scope: 'card',
+    queries: ['items per list', 'how many'],
+    todos: true,
+  },
+  'todos.show_completed.aliases': {
+    field: 'show_completed',
+    scope: 'card',
+    queries: ['finished', 'checked'],
+    todos: true,
+  },
+  'todos.allow_edit.aliases': {
+    field: 'allow_edit',
+    scope: 'card',
+    queries: ['kiosk', 'read only'],
+    todos: true,
+  },
+  'todos.allow_delete.aliases': {
+    field: 'allow_delete',
+    scope: 'card',
+    queries: ['wall tablet', 'lock'],
+    todos: true,
+  },
+  'toolbar.todos.aliases': {
+    field: 'todos',
+    scope: 'card',
+    queries: ['dock'],
+    todos: true,
+  },
+};
+
+/** A card with a calendar and a to-do list, its toolbar shown: what a to-do family is searched on. */
+const TODO_CARD = {
+  entities: ['calendar.anna'],
+  todo_lists: ['todo.chores'],
+  toolbar: { show: true },
 };
 
 /**
  * The settings a search lists on the card, in the List workspace, and on its one calendar, and
  * the pages and Home Assistant's tabs it lists.
  */
-function rows(language: string, query: string): Record<Family['scope'], string[]> {
-  const config = { ...Config.DEFAULT_CONFIG, entities: ['calendar.anna'] } as Types.Config;
+function rows(language: string, query: string, todos = false): Record<Family['scope'], string[]> {
+  const config = {
+    ...Config.DEFAULT_CONFIG,
+    ...(todos ? TODO_CARD : { entities: ['calendar.anna'] }),
+  } as Types.Config;
   const found = { card: [], calendar: [], page: [], 'ha-tab': [], overview: [] } as Record<
     Family['scope'],
     string[]
@@ -183,8 +244,8 @@ function calendarHits(language: string, query: string): string[] {
   return rows(language, query).calendar;
 }
 
-function hits(language: string, query: string, scope: Family['scope']): string[] {
-  return rows(language, query)[scope];
+function hits(language: string, query: string, scope: Family['scope'], todos = false): string[] {
+  return rows(language, query, todos)[scope];
 }
 
 describe('the alias families', () => {
@@ -197,7 +258,9 @@ describe('the alias families', () => {
 
   describe.each(Object.entries(FAMILIES))('%s', (_key, family) => {
     it.each(family.queries)('finds the setting by "%s"', (query) => {
-      expect(hits('en', query, family.scope)).toContain(family.field);
+      expect(hits('en', query, family.scope, family.todos)).toContain(family.field);
+      // A card without lists finds none of the to-do settings by them (spec §21).
+      if (family.todos) expect(hits('en', query, family.scope)).not.toContain(family.field);
     });
   });
 
@@ -290,9 +353,10 @@ describe('aliases in each editor language', () => {
       for (const [key, family] of Object.entries(FAMILIES)) {
         const own = EDITOR_LANGUAGE_STRINGS[code][key];
         const words = own ?? EDITOR_STRINGS[key];
-        expect(hits(code, firstWord(words), family.scope), `${code} ${key}`).toContain(
-          family.field,
-        );
+        expect(
+          hits(code, firstWord(words), family.scope, family.todos),
+          `${code} ${key}`,
+        ).toContain(family.field);
       }
     },
   );

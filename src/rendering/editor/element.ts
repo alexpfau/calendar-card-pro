@@ -60,7 +60,7 @@ import {
 } from './field-index';
 import * as Filter from './filter';
 import * as FullSize from './full-size';
-import { whenText } from './gates';
+import { CALENDAR_GATE, whenText } from './gates';
 import { type HaFormSchema, warmSchema } from './ha-form';
 import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
@@ -82,11 +82,11 @@ import {
   type PageDef,
   type PageId,
   STARTING_LAYOUT_BLOCK,
-  WHOLE_CARD_PAGES,
   isUnscopedPage,
   keepsNoLayoutCopy,
   placementOf,
   topicsFor,
+  wholeCardPages,
 } from './pages';
 import { PANELS, type PanelExtra, type SchemaCtx, type SubformDef } from './panels';
 import * as Pick from './pick';
@@ -116,6 +116,8 @@ import styles from './styles';
 import * as Subforms from './subforms';
 import * as Summary from './summary';
 import * as Synthetic from './synthetic';
+import * as TodoYaml from './todo-yaml';
+import * as Todos from './todos';
 import * as EditorLanguages from './translations/loader';
 import { universeIndex } from './universe';
 import * as Unset from './unset';
@@ -147,6 +149,7 @@ import * as Workspace from './workspace';
 import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
+import type { TodoSetup } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
@@ -1298,6 +1301,16 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _viewForConfig(config: Readonly<Types.Config>): Types.EffectiveView {
     return Routing.startingView(config);
+  }
+
+  /**
+   * Whether the card starts on the To-dos view: `view: todos` on a card with to-do lists and a
+   * calendar, read with its YAML (`TodoSetup.startsOnTodos`).
+   *
+   * @returns `true` where it does
+   */
+  private _startsOnTodos(): boolean {
+    return Todos.todoSetupOf(this._config!, this._rawConfig).startsOnTodos;
   }
 
   /**
@@ -4215,18 +4228,42 @@ export class CalendarCardProEditor extends LitElement {
       const field = known(id);
       return field ? fieldLabel(field, ctx.language) : id;
     };
-    return plans.flatMap((plan) => {
+    const ownerPrefix = owner.kind === 'entry' ? owner.key : '';
+    return plans.flatMap((plan, index) => {
       const { heading } = plan;
-      const title = this._headingTitle(heading, ctx);
-      const more = extra(heading);
       const when = (gate: Plan.HeadingPlan['gated'][number]['gate']): string =>
         whenText(gate, data, ctx.language, labelOf) ?? '';
+      // Headings the kind of card withholds whole, the To-dos page's Sidebar and In the Calendar
+      // on a card with lists alone, are one line for a run of them: "Appears once the card has a
+      // calendar." (spec §18.3).
+      if (plan.withheld) {
+        if (plans[index - 1]?.withheld) return [];
+        const first = plan.gated[0];
+        return [
+          keyed(
+            `${ownerPrefix}:${heading.key}:withheld`,
+            html`<section class="page-group withheld-group" data-heading=${heading.key ?? ''}>
+              ${ShownView.gatedRow(first.id, t('gate.line_bare', { when: when(first.gate) }))}
+            </section>`,
+          ),
+        ];
+      }
+      const title = this._headingTitle(heading, ctx);
+      const more = extra(heading);
       // A chip a gate withholds says why on itself ("Needs Time"), so no gate line names it; nor
       // does one name a chip's qualifier line, which goes and comes with its chip.
       const isChip = (id: FieldId): boolean => {
         const appearance = Plan.appearanceOf(id);
         return (
           typeof appearance === 'object' && ('chips' in appearance || 'qualifies' in appearance)
+        );
+      };
+      // But the toolbar's controls a card with lists alone withholds are not drawn at all, so a
+      // gate line names them, as it names any setting: they wait on a calendar (spec §18.4).
+      const namedChip = (each: Plan.HeadingPlan['gated'][number]): boolean => {
+        const appearance = Plan.appearanceOf(each.id);
+        return (
+          each.gate === CALENDAR_GATE && typeof appearance === 'object' && 'chips' in appearance
         );
       };
       // Every setting in drawing order, the registry's but on Month's pages (Plan.fieldsInDrawOrder):
@@ -4236,7 +4273,6 @@ export class CalendarCardProEditor extends LitElement {
       const order = new Map(
         Plan.fieldsInDrawOrder(heading, pctx.workspace, present).map(([id], at) => [id, at]),
       );
-      const prefix = owner.kind === 'entry' ? owner.key : '';
       const grouped = new Set<string>();
       type Item =
         | { readonly at: number; readonly drawn: unknown }
@@ -4285,7 +4321,7 @@ export class CalendarCardProEditor extends LitElement {
         items.push({
           at,
           drawn: keyed(
-            `${prefix}:${id}`,
+            `${ownerPrefix}:${id}`,
             html`<div
               class="setting${show.open ? ' open' : ''}"
               data-setting=${id}
@@ -4306,13 +4342,14 @@ export class CalendarCardProEditor extends LitElement {
           ),
         });
       }
-      // A whole-card setting this topic names, by a row that opens it at home.
+      // A whole-card setting this topic names, by a row that opens it at home. One a withheld
+      // heading handed on to this one comes after its own settings.
       for (const { id } of plan.references) {
         const field = present.get(id);
         if (field === undefined) continue;
         items.push({
-          at: order.get(id) ?? 0,
-          drawn: keyed(`${prefix}:${id}:reference`, this._renderReference(field, ctx)),
+          at: order.get(id) ?? order.size,
+          drawn: keyed(`${ownerPrefix}:${id}:reference`, this._renderReference(field, ctx)),
         });
       }
       // The layouts holding the setting a whole-card one goes with, after it.
@@ -4324,7 +4361,7 @@ export class CalendarCardProEditor extends LitElement {
       // The conditions a setting drawn in place already says it waits on.
       const said = new Set<string>();
       for (const each of plan.gated) {
-        if (isChip(each.id)) continue;
+        if (isChip(each.id) && !namedChip(each)) continue;
         const clause = when(each.gate);
         said.add(clause);
         items.push({ at: order.get(each.id) ?? 0, gated: each.id, clause });
@@ -4356,7 +4393,7 @@ export class CalendarCardProEditor extends LitElement {
         }
         live.push(
           keyed(
-            `${prefix}:${run[0]}:gated`,
+            `${ownerPrefix}:${run[0]}:gated`,
             run.length === 1
               ? ShownView.gatedRow(
                   run[0],
@@ -5835,6 +5872,8 @@ export class CalendarCardProEditor extends LitElement {
     const node = chassis.displayView[0] as { selector: { select: { options: unknown } } };
     const options = node.selector.select.options as ReadonlyArray<Overview.DisplayChoice>;
     const value = this._viewForConfig(this._config!);
+    // On a card with to-do lists and a calendar, To-dos is one of the starts (spec §18.1).
+    const starting = this._startsOnTodos() ? 'todos' : value;
     const t = this._t(ctx);
     const [before, after = ''] = t('layouts.help_switch').split('{link}');
     const help = html`<p class="hint">
@@ -5865,16 +5904,20 @@ export class CalendarCardProEditor extends LitElement {
         options.map((choice) => ({
           ...choice,
           settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
+          // To-dos' row opens the To-dos page, a page as Whole Card's rows open theirs.
+          ...(choice.value === 'todos' ? { focus: `nav:${Todos.TODOS_PAGE}` } : {}),
         })),
-        value,
+        starting,
         EditorLocalize.lookup(ctx.language, 'view.helper'),
         html`<div class="rows layout-defaults">${defaults}</div>`,
         (view) => this._pickStartingLayout(ctx, chassis, value, view),
         (view) =>
-          this._open(
-            { kind: 'layout', layout: view as Workspace.EditorWorkspace },
-            `layout:${view}`,
-          ),
+          view === 'todos'
+            ? this._open({ kind: 'page', page: Todos.TODOS_PAGE }, `nav:${Todos.TODOS_PAGE}`)
+            : this._open(
+                { kind: 'layout', layout: view as Workspace.EditorWorkspace },
+                `layout:${view}`,
+              ),
       )}
       ${
         this._layoutsNotice === undefined
@@ -6039,8 +6082,21 @@ export class CalendarCardProEditor extends LitElement {
     value: Types.EffectiveView,
     view: string,
   ): void {
-    const data = { view: value };
-    const kept = Chips.layoutsKeptOnStart(this._config!, value, view as Types.EffectiveView);
+    const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
+    // On a card with to-do lists the switcher's list is kept as written (spec §18.5): To-dos writes
+    // `view: todos` and nothing more, a layout under it writes that layout and nothing more.
+    const lists = setup.kind !== 'none';
+    const data = { view: lists && setup.startsOnTodos ? 'todos' : value };
+    const kept = lists
+      ? undefined
+      : Chips.layoutsKeptOnStart(this._config!, value, view as Types.EffectiveView);
+    const keptEntries = lists
+      ? Chips.entriesKeptOnStart(
+          this._config!,
+          Chips.cardSwitcher(this._config!, setup),
+          view as Types.SwitcherEntry,
+        )
+      : undefined;
     const offered = Config.switcherOffers(this._config!);
     // The view, the Grid notice it brings and the switcher's list it keeps are one step.
     const done = this._commit(
@@ -6060,6 +6116,9 @@ export class CalendarCardProEditor extends LitElement {
         // the old one the list would read as unchanged and write nothing.
         if (kept !== undefined) {
           this._writeFieldValue(WriteFrames.CARD_OWNER, Chips.SWITCHER_LAYOUTS_FIELD, kept);
+        }
+        if (keptEntries !== undefined) {
+          this._writeRaw((raw) => TodoYaml.withSwitcher(raw, keptEntries));
         }
       },
     );
@@ -6256,7 +6315,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     // Calendars, then what the whole card shares, then the layouts, each a page of its own. Each
     // row says what its page holds, not the values it holds.
-    const wholeRows = PAGES.filter((page) => WHOLE_CARD_PAGES.has(page.id)).map((page) =>
+    const wholeRows = wholeCardPages(Todos.todoOnly(this._config!)).map((page) =>
       Overview.navRow(
         {
           key: `nav:${page.id}`,
@@ -6854,7 +6913,8 @@ export class CalendarCardProEditor extends LitElement {
     const workspace = pctx.workspace;
     const data = this._formData();
     const layout = this._layoutName(ctx);
-    const label = (id: FieldId): string => this._string(ctx, Chips.CHIP_LABELS[id]);
+    const lists = Todos.todosApply(this._config!);
+    const label = (id: FieldId): string => this._string(ctx, Chips.chipLabelKey(id, lists));
     const placed = Plan.fieldsInDrawOrder(heading, workspace, present).filter(
       ([, appearance]) =>
         typeof appearance === 'object' && 'chips' in appearance && appearance.chips === kind,
@@ -7032,7 +7092,7 @@ export class CalendarCardProEditor extends LitElement {
             </p>`
           : nothing
       }
-      <p class="hint">${t(kind === 'parts' ? 'chip.hint' : 'toolbar.controls.hint')}</p>
+      <p class="hint">${this._chipsHint(kind, placed, ctx)}</p>
       ${kind === 'toolbar' ? this._renderQualifiers(heading, ctx) : nothing}
       ${
         // While Open Full Size is pressed, the line leading to what it opens the card with.
@@ -7040,6 +7100,28 @@ export class CalendarCardProEditor extends LitElement {
           ? PageView.crossLinkLine(this._fullSizeLinkTo('xlink:full_size:toolbar', ctx))
           : nothing
       }`;
+  }
+
+  /**
+   * The hint under a group of chips. Card & Header's toolbar on a card with to-do lists names the
+   * Sidebar Button and the Add Button too, after the controls' own hint, or in its place on a card
+   * with lists alone, which draws neither Search nor Date Navigation (spec §18.4).
+   *
+   * @param kind - Event parts or toolbar controls
+   * @param placed - The group's chips, as the registry places them
+   * @param ctx - Schema context
+   * @returns The hint
+   */
+  private _chipsHint(kind: Chips.ChipKind, placed: HeadingDef['fields'], ctx: SchemaCtx): string {
+    const t = this._t(ctx);
+    if (kind === 'parts') return t('chip.hint');
+    const config = this._config!;
+    if (!Todos.todosApply(config) || !placed.some(([id]) => id === Todos.SIDEBAR_BUTTON)) {
+      return t('toolbar.controls.hint');
+    }
+    return Todos.todoOnly(config)
+      ? t('toolbar.controls.hint_todos')
+      : `${t('toolbar.controls.hint')} ${t('toolbar.controls.hint_todos')}`;
   }
 
   /**
@@ -7201,7 +7283,13 @@ export class CalendarCardProEditor extends LitElement {
         label: this._string(ctx, `toolbar.legend.option.${form}.label`),
         checked: value === form,
       })),
-      notes: [{ text: this._string(ctx, 'toolbar.legend.helper') }],
+      notes: [
+        { text: this._string(ctx, 'toolbar.legend.helper') },
+        // On a card with to-do lists and a calendar it hides lists from the calendar too.
+        ...(id === Chips.LEGEND_FIELD && Todos.todosMixed(this._config!)
+          ? [{ text: this._string(ctx, 'toolbar.legend.helper_todos') }]
+          : []),
+      ],
       line: show?.line,
       onPick: (next) => {
         this._legendForms.set(id, next as Types.ToolbarLegendMode);
@@ -7251,7 +7339,7 @@ export class CalendarCardProEditor extends LitElement {
     const all = this._formDataFor(this._config!, workspace, this._pending);
     const pressed = Chips.isPressed(Routing.atPath(all, field.dataPath, field.node.name));
     const name = fieldLabel(field, ctx.language);
-    const label = this._string(ctx, Chips.CHIP_LABELS[id]);
+    const label = this._string(ctx, Chips.chipLabelKey(id, Todos.todosApply(this._config!)));
     return ChipsView.chipGroup(
       name,
       [
@@ -7298,6 +7386,8 @@ export class CalendarCardProEditor extends LitElement {
     show?: FieldShow,
   ): TemplateResult {
     const id = field.id;
+    const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
+    if (setup.kind !== 'none') return this._renderSwitcherEntries(field, ctx, setup, show);
     const workspace = ctx.workspace ?? ctx.view;
     const all = this._formDataFor(this._config!, workspace, this._pending);
     const value = Routing.atPath(all, field.dataPath, field.node.name);
@@ -7341,6 +7431,71 @@ export class CalendarCardProEditor extends LitElement {
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
           () => this._writeFieldValue(WriteFrames.CARD_OWNER, id, next, workspace),
+          `field:${id}`,
+        );
+      },
+    });
+  }
+
+  /**
+   * View Switcher's qualifier line on a card with to-do lists (spec §18.4, §18.5): a checkbox per
+   * layout and, on a card with a calendar, To-dos last after a rule, each read from the YAML as
+   * written (`chips.ts` › `cardSwitcher`, `fullSizeSwitcher`). A press writes the YAML itself
+   * (`todo-yaml.ts` › `withSwitcher`), so the list keeps the order it is written in and the
+   * members the card cannot draw, one undo step.
+   *
+   * @param field - `card:toolbar.view_switcher_layouts`, or the full-size card's
+   * @param ctx - Schema context
+   * @param setup - The card's to-do setup, read with its YAML
+   * @param show - Its state words and the line under it, where drawn alone
+   * @returns The line
+   */
+  private _renderSwitcherEntries(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    setup: TodoSetup,
+    show?: FieldShow,
+  ): TemplateResult {
+    const id = field.id;
+    const config = this._config!;
+    const fullSize = Chips.isFullSizeToolbarField(id);
+    const state = fullSize
+      ? Chips.fullSizeSwitcher(config, setup)
+      : Chips.cardSwitcher(config, setup);
+    const toolbar = Config.resolveToolbar(
+      fullSize ? FullSize.fullSizeToolbarConfig(config.toolbar, config.overlay) : config,
+    );
+    const name = fieldLabel(field, ctx.language);
+    const choices = Chips.entryChips(state).map((chip): ChipsView.QualifierChoice => ({
+      value: chip.entry,
+      label: this._string(ctx, `view.option.${chip.entry}.label`),
+      checked: chip.pressed,
+      kept:
+        chip.kept === undefined
+          ? undefined
+          : this._string(ctx, chip.kept === 'starting' ? 'chip.kept_starting' : 'chip.kept_second'),
+      divided: chip.entry === 'todos',
+    }));
+    const alone = Chips.entriesAlone(state, toolbar)
+      ? `alone-${id.replace(/\W/g, '-')}`
+      : undefined;
+    return ChipsView.qualifier({
+      qualifies: fullSize ? 'actions:overlay.toolbar.view_switcher' : 'card:toolbar.view_switcher',
+      field: id,
+      legend: this._string(ctx, 'chip.qualifier.layouts'),
+      kind: 'checkbox',
+      words: show?.words,
+      choices,
+      notes:
+        alone === undefined ? [] : [{ id: alone, text: this._string(ctx, 'chip.switcher_alone') }],
+      line: show?.line,
+      onPick: (entry) => {
+        const write = Chips.pressEntry(state, entry as Types.SwitcherEntry);
+        if (write === undefined) return;
+        this._commit(
+          this._string(ctx, 'history.change', { setting: name }),
+          undefined,
+          () => this._writeRaw((raw) => TodoYaml.withSwitcher(raw, write, fullSize)),
           `field:${id}`,
         );
       },
@@ -8518,7 +8673,7 @@ export class CalendarCardProEditor extends LitElement {
         ' add-action',
       );
     }
-    const chassis = Subforms.chassisSchemas(ctx.language);
+    const chassis = Subforms.chassisSchemas(ctx.language, this._config);
     const shown = [...new Set((this._config?.entities ?? []).map(Synthetic.entityIdOf))];
     const schema = this._keep('add.schema', shown, () =>
       chassis.addCalendar.map((node) =>
@@ -10026,7 +10181,7 @@ export class CalendarCardProEditor extends LitElement {
     const declared = this._entrySchemas(ctx).find((each) => each.key === key)!;
     const present = entityFieldIndex(declared.schema).fields;
     const data = this._intern(`entry.${key}`, Entities.toEntityFormData(entry, state.entities));
-    const chassis = Subforms.chassisSchemas(ctx.language);
+    const chassis = Subforms.chassisSchemas(ctx.language, this._config);
     const [pickHass, pickFeed] = this._feed(chassis.entryCalendar, ctx.language);
     const pctx: Plan.PlanCtx = {
       ...this._planCtx(ctx),
@@ -10623,8 +10778,9 @@ export class CalendarCardProEditor extends LitElement {
         if (Filter.hasFields(schema)) this._drawn.push([schema, values]);
       }
     }
-    const chassis = this._keep('chassis', ctx.language, () =>
-      Subforms.chassisSchemas(ctx.language),
+    // Kept by what decides them: the language, and whether To-dos is among the starts.
+    const chassis = this._keep('chassis', [ctx.language, Todos.todosMixed(this._config!)], () =>
+      Subforms.chassisSchemas(ctx.language, this._config),
     );
     // Drawn as the editor opens, so it loads its own values' elements: its types suffice.
     this._drawn.push(

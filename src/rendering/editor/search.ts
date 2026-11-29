@@ -37,6 +37,7 @@ import {
   PAGES,
   type PageDef,
   type PageId,
+  TODO_PAGES,
   isBorrowed,
   keepsNoLayoutCopy,
 } from './pages';
@@ -46,6 +47,7 @@ import * as Routing from './routing';
 import * as Shown from './shown';
 import { interpolate } from './strings';
 import { type Describe, wordValue } from './summary';
+import { todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, storedPath } from './workspace';
@@ -996,8 +998,16 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
 function startingLayoutRow(ctx: SearchCtx): SearchEntry {
   const key = STARTING_LAYOUT_BLOCK.titleKey;
   const label = ctx.t(key);
-  const views = ViewConfig.VIEWS;
-  const shown = views.find((view) => view === ctx.config.view) ?? 'list';
+  // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
+  // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
+  const todos = todosMixed(ctx.config);
+  const views: ReadonlyArray<Types.SwitcherEntry> = todos
+    ? [...ViewConfig.VIEWS, 'todos']
+    : ViewConfig.VIEWS;
+  const shown =
+    todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
+      ? 'todos'
+      : (ViewConfig.VIEWS.find((view) => view === ctx.config.view) ?? 'list');
   return {
     target: { kind: 'overview', block: 'starting_layout' },
     label,
@@ -1065,7 +1075,10 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (row) rows.push(row);
   };
   rows.push(calendarsRow(ctx), startingLayoutRow(ctx));
+  const lists = todosApply(ctx.config);
   for (const page of PAGES) {
+    // The To-dos page and its settings are a card with lists' alone (spec §21).
+    if (TODO_PAGES.has(page.id) && !lists) continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
       // A copy or a reference is found once, where its home is.

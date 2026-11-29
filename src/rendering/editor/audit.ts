@@ -27,6 +27,7 @@ import type { PageId } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy } from './plan';
 import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
+import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
 import * as Config from '../../config/config';
@@ -72,6 +73,13 @@ export interface AuditCtx {
   readonly config: Readonly<Types.Config>;
   readonly entryKeys: ReadonlyArray<number>;
   readonly pending?: Readonly<Record<string, string>>;
+  /**
+   * Whether the to-do settings own their lines (`todos.ts` › `TODO_FIELDS`): on a card with lists
+   * where omitted. Never under `overlay:`, whose to-do settings the card opened full size never
+   * reads, since it takes them from the card (spec §8.6). Elsewhere a to-do line is kept as
+   * written, as on a card without lists it always was (spec §21).
+   */
+  readonly todos?: boolean;
 }
 
 /** Root lines the page does not list: the card's type and version, and its calendar list. */
@@ -265,6 +273,7 @@ function listed(value: unknown): boolean {
  */
 export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   const raw = ctx.raw;
+  const todos = ctx.todos ?? todosApply(ctx.config);
   const blocks = new Map<string, Types.EffectiveView>(
     VIEWS.flatMap((view) => {
       const block = viewBlockFor(view)?.blockKey;
@@ -290,14 +299,18 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       ) {
         continue;
       }
-      const ids = map.get(text);
-      if (ids) {
+      const owned = map.get(text);
+      const ids = todos ? owned : owned?.filter((id) => !isTodoField(id));
+      if (ids?.length) {
         lines.push(ownedLine(path, text, value, ids, (pctx ??= planCtx(ctx, workspace))));
       } else if (OWNED[text]) {
         lines.push({ path, text, value, page: OWNED[text] });
       } else if (
         isConfigBlock(value) &&
-        [...map.keys()].some((each) => each.startsWith(`${text}.`))
+        [...map].some(
+          ([each, owners]) =>
+            each.startsWith(`${text}.`) && (todos || owners.some((id) => !isTodoField(id))),
+        )
       ) {
         lines.push(...walk(value, path, workspace));
       } else {
@@ -377,7 +390,7 @@ const FULL_SIZE_OWN: ReadonlySet<string> = new Set(FULL_SIZE_PATHS.map((path) =>
 export const fullSizeLines = memoizeLast(
   (block: unknown, config: Readonly<Types.Config>): ReadonlyArray<FullSizeLine> => {
     if (!isConfigBlock(block)) return [];
-    const groups = auditGroups({ raw: block, config, entryKeys: [] });
+    const groups = auditGroups({ raw: block, config, entryKeys: [], todos: false });
     const lines: FullSizeLine[] = groups.flatMap((group) =>
       group.kind === 'entry'
         ? []

@@ -15,6 +15,7 @@ import type { HaFormSchema } from '../ha-form';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
+import { switcherValues, todosMixed } from '../todos';
 import { blockScope, bool, multiSelect, number, select } from './common';
 
 /**
@@ -117,9 +118,14 @@ export function cardActionLabelKey(action: string): string {
  *
  * @param language - Effective language code
  * @param switcher - Whether the full-size toolbar draws its view switcher
+ * @param todos - Whether the card has to-do lists and a calendar, so its switcher can offer To-dos
  * @returns The controls
  */
-function fullSizeToolbarControls(language: string, switcher: boolean): HaFormSchema[] {
+function fullSizeToolbarControls(
+  language: string,
+  switcher: boolean,
+  todos: boolean,
+): HaFormSchema[] {
   return [
     select(language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend'),
     bool('add_event'),
@@ -128,8 +134,11 @@ function fullSizeToolbarControls(language: string, switcher: boolean): HaFormSch
     bool('refresh'),
     bool('search'),
     bool('navigation'),
-    // Which layouts the switcher offers matters only while it is on.
-    ...(switcher ? [multiSelect(language, 'view_switcher_layouts', VIEWS, 'view')] : []),
+    // Which layouts the switcher offers matters only while it is on; To-dos too on a card with
+    // to-do lists and a calendar, after them.
+    ...(switcher
+      ? [multiSelect(language, 'view_switcher_layouts', switcherValues(todos), 'view')]
+      : []),
     select(language, 'size', Config.TOOLBAR_SIZE_VALUES, 'toolbar.size'),
   ];
 }
@@ -151,6 +160,7 @@ function fullSizeToolbarControls(language: string, switcher: boolean): HaFormSch
  *   controls depend on
  * @param fullSizeSwitcher - Whether that toolbar draws its view switcher, which the layouts it
  *   offers depend on
+ * @param todos - Whether the card has to-do lists and a calendar, so that switcher can offer To-dos
  * @returns The panel's schema
  */
 const actionsSchema = Helpers.memoizeLast(
@@ -160,6 +170,7 @@ const actionsSchema = Helpers.memoizeLast(
     eventActs: boolean,
     fullSizeToolbar: boolean,
     fullSizeSwitcher: boolean,
+    todos: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -196,7 +207,7 @@ const actionsSchema = Helpers.memoizeLast(
       // the card's are (`toolbar.*`), since they are the same controls.
       blockScope('toolbar', [
         { ...bool('show'), titleKey: 'overlay.toolbar.show' },
-        ...(fullSizeToolbar ? fullSizeToolbarControls(language, fullSizeSwitcher) : []),
+        ...(fullSizeToolbar ? fullSizeToolbarControls(language, fullSizeSwitcher, todos) : []),
       ]),
     ]),
     number('refresh_interval', 1, undefined, 'min'),
@@ -220,5 +231,6 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     Synthetic.eventHasOwnAction(ctx.config),
     fullSize.show,
     fullSize.show && fullSize.viewSwitcher,
+    todosMixed(ctx.config),
   );
 }

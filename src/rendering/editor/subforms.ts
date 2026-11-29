@@ -12,6 +12,8 @@ import {
   QUICK_SETUP_TAPS_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
+import { todosMixed } from './todos';
+import type * as Types from '../../config/types';
 
 /** The forms the chassis renders itself, above the panels and belonging to none. */
 export interface ChassisSchemas {
@@ -51,11 +53,13 @@ const ENTRY_CALENDAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
  * {@link chassisSubforms}, so a chassis form is declared to the gate by being rendered.
  *
  * @param language - Language used by the selectors' option labels
+ * @param config - The configuration they are drawn for, where it decides what they offer
  * @returns Each chassis form's schema, by the place it renders
  */
-export function chassisSchemas(language = 'en'): ChassisSchemas {
+export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>): ChassisSchemas {
   return {
-    displayView: buildDisplayViewSchema(language),
+    // To-dos among the starting choices on a card with to-do lists and a calendar (spec §18.1).
+    displayView: buildDisplayViewSchema(language, config !== undefined && todosMixed(config)),
     filter: FILTER_SCHEMA,
     addCalendar: ADD_CALENDAR_SCHEMA,
     entryCalendar: ENTRY_CALENDAR_SCHEMA,
@@ -66,10 +70,11 @@ export function chassisSchemas(language = 'en'): ChassisSchemas {
  * Schemas the chassis renders itself, as sub-forms.
  *
  * @param language - Language used by the selectors' option labels
+ * @param config - The configuration they are drawn for, where it decides what they offer
  * @returns Sub-forms the chassis renders above the panels, in render order
  */
-export function chassisSubforms(language = 'en'): SubformDef[] {
-  const { displayView, filter, addCalendar, entryCalendar } = chassisSchemas(language);
+export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>): SubformDef[] {
+  const { displayView, filter, addCalendar, entryCalendar } = chassisSchemas(language, config);
   return [
     ...[displayView, filter].map((schema) => ({ path: [], schema })),
     { path: [...ADD_CALENDAR_PATH], schema: addCalendar },

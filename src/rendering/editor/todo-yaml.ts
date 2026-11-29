@@ -9,7 +9,7 @@
  */
 
 import type { SwitcherWrite } from './chips';
-import { todoListIds } from '../../config/todo-config';
+import { NO_TODOS, todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
@@ -139,7 +139,7 @@ export function removeTodoList(
     const layout = (Array.isArray(list) ? list : []).find((member: unknown) =>
       VIEWS.includes(member as Types.EffectiveView),
     );
-    if (layout === undefined || layout === 'list') delete next.view;
+    if (layout === undefined || layout === NO_TODOS.returnLayout) delete next.view;
     else next.view = layout;
   }
   return next;

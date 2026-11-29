@@ -12,10 +12,12 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { goPage, lastConfig, mountEditor, reportsOf } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { VIEWS } from '../src/config/views';
 import {
+  SWITCHER_LAYOUTS_FIELD,
   type SwitcherState,
   cardSwitcher,
   entriesKeptOnStart,
@@ -528,7 +530,7 @@ describe('the switcher line on a card with a to-do list', () => {
     }
   });
 
-  it('every change is one write of the YAML, malformed data kept on unrelated writes', () => {
+  it('every change is one undo step, malformed data kept on unrelated writes', async () => {
     // A press, an add and a removal each hand back one whole YAML, the editor's one undo step.
     const raw = mixed({
       todo_lists: ['todo.chores', { name: 'no entity' }, 'calendar.family'],
@@ -555,5 +557,28 @@ describe('the switcher line on a card with a to-do list', () => {
       view: 'month',
       toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
     });
+
+    // In the editor, a press is one step of its history: Undo puts back the YAML as it was, its
+    // malformed entries included.
+    const editor = await mountEditor({ config_version: Config.CURRENT_CONFIG_VERSION, ...raw });
+    await goPage(editor, 'card_header');
+    const before = reportsOf(editor).length;
+    editor
+      .shadowRoot!.querySelector<HTMLInputElement>(
+        `[data-field="${SWITCHER_LAYOUTS_FIELD}"] input[data-value="month"]`,
+      )!
+      .click();
+    await editor.updateComplete;
+    expect(reportsOf(editor)).toHaveLength(before + 1);
+    expect((lastConfig(editor)?.toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual([
+      'list',
+      'agenda',
+      'month',
+    ]);
+    expect(lastConfig(editor)?.todo_lists).toEqual(raw.todo_lists);
+    editor.shadowRoot!.querySelector<HTMLElement>('.history-controls [data-focus="undo"]')!.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)).toEqual({ config_version: Config.CURRENT_CONFIG_VERSION, ...raw });
+    editor.remove();
   });
 });

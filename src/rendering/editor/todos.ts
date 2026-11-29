@@ -11,6 +11,7 @@ import type { FieldId } from './field-index';
 import * as Config from '../../config/config';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
+import { VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
 
 /**
@@ -137,6 +138,18 @@ export const CALENDAR_TOOLBAR_FIELDS: ReadonlyArray<FieldId> = [
  */
 export function needsCalendar(id: FieldId): boolean {
   return TODO_FIELDS[id] === 'mixed' || CALENDAR_TOOLBAR_FIELDS.includes(id);
+}
+
+/**
+ * What a switcher's list offers to choose: the layouts, and To-dos after them on a card with to-do
+ * lists and a calendar. The editor draws the list as checkboxes of its own (`chips.ts`); its
+ * options name each one's label.
+ *
+ * @param todos - Whether the card has to-do lists and a calendar
+ * @returns The values
+ */
+export function switcherValues(todos: boolean): ReadonlyArray<string> {
+  return todos ? [...VIEWS, 'todos'] : VIEWS;
 }
 
 /** The setup of a card without lists, for a caller that has none to hand. */
