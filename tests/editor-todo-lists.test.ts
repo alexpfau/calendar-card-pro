@@ -800,11 +800,11 @@ describe('search on a card with lists', () => {
   });
 });
 
-describe('a list action writes as every other edit does', () => {
+describe('a list action leaves the rest of the YAML as written', () => {
   /**
    * A card whose YAML holds what a write must keep: a malformed list entry and a value that is no
    * list, a switcher array with a member no card draws, an authored default, and an opacity the
-   * card cannot read, which every edit drops (`value.ts` › `toStoredConfig`).
+   * card cannot read, which an edit of another setting drops (`value.ts` › `toStoredConfig`).
    */
   const yaml = (extra: Record<string, unknown> = {}) =>
     card({
@@ -821,65 +821,77 @@ describe('a list action writes as every other edit does', () => {
       ...extra,
     });
 
-  /** The YAML as every edit stores it: as written, but the opacity no card reads. */
-  const kept = (todoLists: unknown, extra: Record<string, unknown> = {}) => {
-    const rest: Record<string, unknown> = { ...yaml(extra), todo_lists: todoLists };
-    delete rest.past_event_opacity;
-    return rest;
-  };
+  /** The YAML with its lists replaced where they stand, every other line as written. */
+  const kept = (todoLists: unknown, extra: Record<string, unknown> = {}) => ({
+    ...yaml(extra),
+    todo_lists: todoLists,
+  });
 
-  it('adds, moves and removes a list leaving the rest of the YAML as written', async () => {
+  /** Byte for byte: the same values, every key in the same place. */
+  const exactly = (config: unknown) => JSON.stringify(config);
+
+  it('adds, moves and removes a list, and adds To-dos to the switcher, changing nothing else', async () => {
     const lists = yaml().todo_lists as unknown[];
     const [chores, loose, odd, groceries] = lists;
-    // Each from the YAML as written, so each action meets the opacity every edit drops.
     const add = await mountEditor(yaml(), { hass: hass() });
     await addList(add, 'todo.inbox');
-    expect(lastConfig(add)).toEqual(kept([...lists, 'todo.inbox']));
+    expect(exactly(lastConfig(add))).toBe(exactly(kept([...lists, 'todo.inbox'])));
 
     const move = await mountEditor(yaml(), { hass: hass() });
     await press(move, 'more:todo:0');
     await press(move, 'strip:todo:0:down');
-    expect(lastConfig(move)).toEqual(kept([groceries, loose, odd, chores]));
+    expect(exactly(lastConfig(move))).toBe(exactly(kept([groceries, loose, odd, chores])));
 
     const remove = await mountEditor(yaml(), { hass: hass() });
     await press(remove, 'more:todo:3');
     await press(remove, 'strip:todo:3:remove');
-    expect(lastConfig(remove)).toEqual(kept([chores, loose, odd]));
+    expect(exactly(lastConfig(remove))).toBe(exactly(kept([chores, loose, odd])));
 
     // The switcher's line, which the hint writes To-dos onto, is kept with its other members.
-    const hint = await mountEditor(
-      yaml({ toolbar: { show: true, view_switcher_layouts: ['month', 'agenda', 'list'] } }),
-      { hass: hass() },
-    );
+    const switcher = { show: true, view_switcher_layouts: ['month', 'agenda', 'list'] };
+    const hint = await mountEditor(yaml({ toolbar: switcher }), { hass: hass() });
     await press(hint, 'add-todos-to-switcher:overview');
-    expect(lastConfig(hint)).toEqual(
-      kept(lists, {
-        toolbar: { show: true, view_switcher_layouts: ['month', 'agenda', 'list', 'todos'] },
-      }),
+    expect(exactly(lastConfig(hint))).toBe(
+      exactly(
+        kept(lists, {
+          toolbar: {
+            ...switcher,
+            view_switcher_layouts: [...switcher.view_switcher_layouts, 'todos'],
+          },
+        }),
+      ),
     );
   });
 
-  it('drops what Add Calendar drops, as every edit does', async () => {
-    const calendar = await mountEditor(yaml(), { hass: hass() });
-    await press(calendar, 'add-calendar');
-    calendar.shadowRoot!.querySelector('ha-form.add-calendar-form')!.dispatchEvent(
-      new CustomEvent('value-changed', {
-        detail: { value: { pick: 'calendar.ben' } },
-        bubbles: true,
-      }),
-    );
-    await calendar.updateComplete;
-    await press(calendar, 'add-confirm');
-    expect(lastConfig(calendar)).toEqual({
-      ...kept(yaml().todo_lists),
-      entities: ['calendar.anna', 'calendar.ben'],
-    });
+  // Adding the card's first list and removing it gives the YAML back as it was, but for spec
+  // §18.5's four exceptions, of which only the first can arise here: a `todos:` block written
+  // beforehand goes with the last list.
+  it.each([
+    ['an empty toolbar and an empty full-size block', { toolbar: {}, overlay: {} }, undefined],
+    ['a toolbar written as false', { toolbar: false }, undefined],
+    ['a toolbar that is no block', { toolbar: 7 }, undefined],
+    ['a toolbar at its default', { toolbar: { show: false } }, undefined],
+    ['an opacity the card cannot read', { past_event_opacity: 'faint' }, undefined],
+    ['a key the card does not know', { mystery: { a: [1, { b: null }] } }, undefined],
+    ['a todos: block that is no block', { todos: 'yes' }, 'todos'],
+  ] as const)('adds a first list and removes it, giving back %s', async (_name, extra, goes) => {
+    const original = {
+      config_version: V,
+      entities: ['calendar.anna'],
+      ...extra,
+      title: 'Family',
+    } as Record<string, unknown>;
+    const editor = await mountEditor(structuredClone(original), { hass: hass() });
 
-    const list = await mountEditor(yaml(), { hass: hass() });
-    await addList(list, 'todo.inbox');
-    expect(Object.keys(lastConfig(list)!).sort()).toEqual(
-      Object.keys(lastConfig(calendar)!).sort(),
-    );
+    await addList(editor, 'todo.chores');
+    expect(exactly(lastConfig(editor))).toBe(exactly({ ...original, todo_lists: ['todo.chores'] }));
+
+    await press(editor, 'back-top');
+    await press(editor, 'more:todo:0');
+    await press(editor, 'strip:todo:0:remove');
+    const back = { ...original };
+    if (goes !== undefined) delete back[goes];
+    expect(exactly(lastConfig(editor))).toBe(exactly(back));
   });
 });
 

@@ -13371,14 +13371,16 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Writes a change to the card's to-do lists, or to a switcher's list they bring, as `_report`
-   * writes every other edit: through `toStoredConfig`. The baseline is the YAML as the change
-   * leaves it, which is `_rawConfig` but for the lines the change writes, so every line the YAML
-   * holds stays as written, a malformed `todo_lists` entry and an authored switcher array
-   * included, and so does a line the change writes on purpose that equals a default: a
-   * four-layout switcher list that removing the last list takes `todos` from, a `todo_lists: []`
-   * it puts back. A root key the change takes away leaves the authored ones, and one it writes
-   * joins them, as `_writeRaw`'s do.
+   * Writes a change to the card's to-do lists, or to a switcher's list they bring: what the change
+   * wrote through `toStoredConfig`, as `_report` writes every other edit, and every root line it
+   * left as it was exactly as the YAML holds it, in the YAML's own order. An empty or malformed
+   * block (`toolbar: {}`, `toolbar: false`), a key the card does not know and a value it cannot
+   * read are kept so, which `toStoredConfig` alone would minimize away, and adding the card's
+   * first list then removing it gives the YAML back as it was (spec §18.5). The baseline for what
+   * the change wrote is the YAML as the change leaves it, so a line it writes on purpose that
+   * equals a default stays: a four-layout switcher list that removing the last list takes `todos`
+   * from, a `todo_lists: []` it puts back. A root key the change takes away leaves the authored
+   * ones, and one it writes joins them, as `_writeRaw`'s do.
    *
    * @param make - The YAML after the change, from the YAML as it stands
    */
@@ -13396,7 +13398,15 @@ export class CalendarCardProEditor extends LitElement {
       if (!Helpers.hasOwn(before, key)) this._authoredRootKeys.add(key);
     }
     const merged = { ...Config.DEFAULT_CONFIG, ...next } as Types.Config;
-    const stored = Value.toStoredConfig(merged, this._authoredRootKeys, next);
+    const serialized = Value.toStoredConfig(merged, this._authoredRootKeys, next);
+    const stored: Record<string, unknown> = {};
+    for (const key of Object.keys(next)) {
+      if (Helpers.hasOwn(before, key) && Value.deepEqual(before[key], next[key])) {
+        stored[key] = structuredClone(before[key]);
+      } else if (Helpers.hasOwn(serialized, key)) {
+        stored[key] = serialized[key];
+      }
+    }
     this._adopt(stored);
     if (Value.equalConfigs(stored, this._lastDispatched ?? {})) return;
     this._send(stored);
