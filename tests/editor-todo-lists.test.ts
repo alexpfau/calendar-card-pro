@@ -751,3 +751,67 @@ describe('search on a card with lists', () => {
     expect(editor.shadowRoot!.querySelector('[data-focus^="result:todo-list:"]')).toBeNull();
   });
 });
+
+describe('a change the YAML makes to the lists from outside', () => {
+  /** The open page's list, by its title, and its key. */
+  const openList = (editor: Editor) => [
+    editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview',
+    editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim(),
+  ];
+
+  /** A list page's Name form, as Home Assistant's form holds it. */
+  const nameForm = (editor: Editor) =>
+    editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+      '[data-field="todo_list:name"] ha-form',
+    )!;
+
+  /** Sends a form held from before a change its late value, as a slow form does. */
+  const late = async (editor: Editor, form: ReturnType<typeof nameForm>, name: string) => {
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { ...form.data, name } },
+        bubbles: true,
+      }),
+    );
+    await editor.updateComplete;
+  };
+
+  it('keeps each list’s page and forms on that list when the YAML reorders them', async () => {
+    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
+      hass: hass(),
+    });
+    await press(editor, 'todo-row:1');
+    expect(openList(editor)).toEqual(['todo_list:1', 'Groceries']);
+    const form = nameForm(editor);
+
+    editor.setConfig(
+      card({ todo_lists: ['todo.groceries', 'todo.chores'] }) as unknown as Types.Config,
+    );
+    await editor.updateComplete;
+    expect(openList(editor)).toEqual(['todo_list:1', 'Groceries']);
+
+    await late(editor, form, 'Food');
+    expect(written(editor)).toEqual([{ entity: 'todo.groceries', name: 'Food' }, 'todo.chores']);
+    expect(openList(editor)).toEqual(['todo_list:1', 'Food']);
+  });
+
+  it('closes a list’s page the YAML removed, and its late change writes nothing', async () => {
+    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
+      hass: hass(),
+    });
+    await press(editor, 'todo-row:1');
+    const form = nameForm(editor);
+
+    // A new list where Groceries was takes a key of its own, not Groceries'.
+    editor.setConfig(
+      card({ todo_lists: ['todo.chores', 'todo.inbox'] }) as unknown as Types.Config,
+    );
+    await editor.updateComplete;
+    expect(openList(editor)[0]).toBe('overview');
+
+    await late(editor, form, 'Food');
+    expect(reportsOf(editor)).toHaveLength(0);
+    await press(editor, 'todo-row:2');
+    expect(openList(editor)).toEqual(['todo_list:2', 'Inbox']);
+  });
+});

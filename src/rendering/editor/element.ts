@@ -1594,15 +1594,14 @@ export class CalendarCardProEditor extends LitElement {
       }
     }
 
-    // The same for the to-do lists: an echo carries each list's key with it, anything else hands
-    // the keys out by place again.
-    this._todoListKeys = isEcho
-      ? TodoList.carryListKeys(this._todoListState(), rawConfig.todo_lists, this._mintTodoListKey)
-      : WriteFrames.keysByPosition(
-          this._todoListKeys,
-          TodoList.entriesOf(rawConfig.todo_lists).length,
-          this._mintTodoListKey,
-        );
+    // A to-do list names itself, as a calendar entry need not: each list keeps its key wherever
+    // the YAML moved it, an echo or not, and a list the YAML no longer holds takes its key with
+    // it, so a page or a form left open for it writes to no other list.
+    this._todoListKeys = TodoList.carryListKeys(
+      this._todoListState(),
+      rawConfig.todo_lists,
+      this._mintTodoListKey,
+    );
 
     if (!isEcho) this._authoredRootKeys = new Set(Object.keys(rawConfig));
     this._adopt(rawConfig, config);
