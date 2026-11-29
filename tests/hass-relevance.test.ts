@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOutMonthList } from './helpers/month-geometry';
+import { pushed } from './helpers/todo-fakes';
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
 import type * as Types from '../src/config/types';
@@ -22,6 +23,16 @@ import {
   hassChangeIsVisible,
   watchedEntityIds,
 } from '../src/utils/hass-relevance';
+import * as Loader from '../src/utils/todos-loader';
+
+// A card with lists loads the real `todos.js`; a card without them never asks for it.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
 
 const NOW = new Date('2026-06-17T10:00:00Z');
 
@@ -55,6 +66,13 @@ const EVENTS: Types.CalendarEventData[] = [
   },
 ];
 
+/** Chores' to-dos: one overdue, one on today's date, one at a time today. */
+const TODO_ITEMS = [
+  pushed('t1', 'Water the plants', { due: '2026-06-15' }),
+  pushed('t2', 'Call the dentist', { due: '2026-06-17' }),
+  pushed('t3', 'Take out the recycling', { due: '2026-06-17T18:00:00Z' }),
+];
+
 const state = (entityId: string, attributes: Record<string, unknown> = {}): Types.HassEntity =>
   ({ entity_id: entityId, state: 'on', attributes }) as unknown as Types.HassEntity;
 
@@ -69,6 +87,7 @@ function houseStates(): Record<string, Types.HassEntity> {
       in_zones: ['zone.home'],
     }),
     'weather.home': state('weather.home', { friendly_name: 'Home' }),
+    'todo.chores': state('todo.chores', { friendly_name: 'Chores', supported_features: 127 }),
     'sensor.noise': state('sensor.noise'),
     'zone.home': state('zone.home', { friendly_name: 'Home', latitude: 1, longitude: 2 }),
     'person.someone_else': state('person.someone_else'),
@@ -101,12 +120,17 @@ function baseHass(states = houseStates()): Types.Hass {
     devices: {},
     areas: {},
     connection: {
-      // Answers calendar subscriptions as Home Assistant before 2026.5 does, so the card polls.
-      subscribeMessage: vi.fn((_callback: unknown, message: { type: string }) =>
-        message.type === 'calendar/event/subscribe'
-          ? Promise.reject({ code: 'unknown_command' })
-          : Promise.resolve(() => {}),
-      ),
+      // Answers calendar subscriptions as Home Assistant before 2026.5 does, so the card polls,
+      // and a list's with its dated to-dos.
+      subscribeMessage: vi.fn((callback: (message: unknown) => void, message: { type: string }) => {
+        if (message.type === 'calendar/event/subscribe') {
+          return Promise.reject({ code: 'unknown_command' });
+        }
+        if (message.type === 'todo/item/subscribe') {
+          setTimeout(() => callback({ items: structuredClone(TODO_ITEMS) }), 0);
+        }
+        return Promise.resolve(() => {});
+      }),
       subscribeEvents: vi.fn().mockResolvedValue(() => {}),
     },
     callWS: vi.fn().mockResolvedValue({}),
@@ -427,6 +451,12 @@ async function recordReads(config: Record<string, unknown>, forecast = false, wi
     } as unknown as Types.WeatherForecasts;
     await card.updateComplete;
   }
+  if (config.todo_lists) {
+    // Its lists' to-dos, through `todos.js` and their first push.
+    await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map(({ value }) => value));
+    await vi.advanceTimersByTimeAsync(0);
+    await card.updateComplete;
+  }
   await vi.advanceTimersByTimeAsync(0);
   await card.updateComplete;
   card.remove();
@@ -581,6 +611,33 @@ describe('reconciliation: the rule watches everything the card reads', () => {
 
       expect(keys.has('locale')).toBe(true);
       expect(['calendar.anna', 'person.anna'].filter((id) => !ids.has(id))).toEqual([]);
+      expect(ids.has('*')).toBe(false);
+      expect([...ids].filter((id) => !watched.has(id))).toEqual([]);
+      expect([...keys].filter((key) => !Object.keys(hass).includes(key))).toEqual([]);
+    } finally {
+      unlayOut();
+    }
+  });
+
+  it.each([
+    ['list', undefined, '.todo-cell'],
+    ['column', undefined, '.todo-cell'],
+    ['month', undefined, '.todo-line'],
+    ['month', 375, '.todo-narrow-ring'],
+  ] as const)('%s with lists, its to-dos on its days (%s px)', async (view, width, drawn) => {
+    const unlayOut = layOutMonthList({ room: 1000 });
+    try {
+      const { card, keys, ids, hass } = await recordReads(
+        { ...FEATURES, view, todo_lists: ['todo.chores'] },
+        true,
+        width,
+      );
+      // Denominators: the days drew its to-dos, and the card read the list's state.
+      expect(card.shadowRoot!.querySelectorAll(drawn).length).toBeGreaterThan(0);
+      expect(card.shadowRoot!.querySelector('.todo-entry, .todo-entry-line')).not.toBeNull();
+      const watched = watchedEntityIds((card as unknown as { config: Types.Config }).config, hass);
+      expect(keys.has('locale')).toBe(true);
+      expect(['calendar.anna', 'todo.chores'].filter((id) => !ids.has(id))).toEqual([]);
       expect(ids.has('*')).toBe(false);
       expect([...ids].filter((id) => !watched.has(id))).toEqual([]);
       expect([...keys].filter((key) => !Object.keys(hass).includes(key))).toEqual([]);

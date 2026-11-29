@@ -740,12 +740,17 @@ export function createCalendar(
   const chain = (session: Session, was: Focused) => {
     const all = targets(session.host.root());
     const same = all.filter((element) => dayOf(element) === was.day);
+    // The days as drawn: `latest_first` draws the most recent first.
+    const latestFirst = session.host.calendar().latestFirst;
+    const after = (element: HTMLElement) =>
+      latestFirst ? dayOf(element) < was.day : dayOf(element) > was.day;
+    const before = (element: HTMLElement) => dayOf(element) !== was.day && !after(element);
     // What slid into its place is the next one; else the one before it.
     const next =
       same[was.index] ??
       same[was.index - 1] ??
-      all.find((element) => dayOf(element) > was.day) ??
-      all.filter((element) => dayOf(element) < was.day).pop() ??
+      all.find(after) ??
+      all.filter(before).pop() ??
       session.focusTarget();
     next.focus({ preventScroll: true });
   };
@@ -759,10 +764,31 @@ export function createCalendar(
   const dayOf = (element: HTMLElement) =>
     element.closest<HTMLElement>('[data-todo-day]')?.dataset.todoDay ?? '';
 
+  /**
+   * Notes the calendar to-do control focus is on, as the card draws its days and before they are
+   * replaced, since focusing one draws nothing.
+   */
+  const remember = (session: Session) => {
+    const root = session.host.root();
+    const active = activeIn(root);
+    const all = targets(root);
+    if (!active || !all.includes(active)) {
+      focused.delete(session);
+      return;
+    }
+    const day = dayOf(active);
+    focused.set(session, {
+      day,
+      index: all.filter((element) => dayOf(element) === day).indexOf(active),
+      element: active,
+    });
+  };
+
   return {
     compose(days, host) {
       const session = sessionOf(host);
       if (!session) return days;
+      remember(session);
       const calendar = host.calendar();
       // Grid's to-dos are the next landing's.
       if (calendar.view === 'grid') return days;
@@ -794,6 +820,7 @@ export function createCalendar(
     todosOn(start, count, host) {
       const session = sessionOf(host);
       if (!session) return [];
+      remember(session);
       const calendar = host.calendar();
       const projection = project(session);
       const keys = Array.from({ length: count }, (_, at) =>
@@ -814,18 +841,8 @@ export function createCalendar(
       const session = sessionOf(host);
       if (!session) return;
       const was = focused.get(session);
-      const active = activeIn(host.root());
-      const all = targets(host.root());
-      if (active && all.includes(active)) {
-        const day = dayOf(active);
-        focused.set(session, {
-          day,
-          index: all.filter((element) => dayOf(element) === day).indexOf(active),
-          element: active,
-        });
-        return;
-      }
       focused.delete(session);
+      const active = activeIn(host.root());
       // A focused to-do left with its row: focus follows the chain, never to the page.
       const lost = was && !was.element.isConnected && (!active || active === host.root()?.host);
       if (lost) chain(session, was);

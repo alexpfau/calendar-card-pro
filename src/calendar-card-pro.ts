@@ -1739,6 +1739,8 @@ class CalendarCardPro extends LitElement {
       emptyDay: (date) =>
         EventUtils.emptyDay(date, this.effectiveConfig, this.effectiveLanguage, this.hass),
       openSidebar: () => {
+        // The overdue entry's route, which from the Day Panel closes it first (spec §4.7).
+        this._dayPanel?.close();
         if (this._sidebarShown) return;
         this._sidebarShown = this._storedSidebar = true;
         this._storeTodoChoice({ sidebarOpen: true });
