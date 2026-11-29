@@ -471,13 +471,124 @@ describe('a calendar to-do that leaves', () => {
     expect(focused(latest)?.dataset.todoFocus).toBe('entry');
   });
 
-  it('hands focus to the card where no calendar to-do is left', async () => {
-    lists = { [CHORES]: [pushed('c5', 'Pack the swim bag', { due: '2026-06-18' })] };
+  it('hands focus to the card where no calendar to-do, nor its day, is left', async () => {
+    // Tuesday the 23rd holds this to-do alone, so it goes with it.
+    lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
     const card = await mount({ view: 'list', days_to_show: 7 });
-    detailsOf(card, 'Pack the swim bag').focus();
+    detailsOf(card, 'Renew the car insurance').focus();
     await push(card, CHORES, []);
+    expect(dayOf(card, '2026-06-23')).toBeNull();
     // The card's terminal target: with no toolbar, the capsule (`Session.focusTarget`).
     expect(focused(card)?.classList.contains('todo-capsule')).toBe(true);
+  });
+
+  it('hands a focused checkbox’s focus to the next to-do’s details, never to the page', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 });
+    detailsOf(card, 'Empty the dishwasher')
+      .closest('.todo-cell')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .focus();
+    await push(card, CHORES, without('c3'));
+    expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Take out the recycling');
+  });
+
+  it('hands focus to the day’s add button where its day keeps no to-do', async () => {
+    const card = await mount({
+      view: 'list',
+      days_to_show: 7,
+      day_tap_action: { action: 'add-event' },
+    });
+    detailsOf(card, 'Pack the swim bag').focus();
+    // Thursday's date cell, its add button in it, is drawn anew in its first event's row.
+    await push(card, CHORES, without('c5'));
+    const add = focused(card)!;
+    expect(add.classList.contains('day-add-button')).toBe(true);
+    expect(
+      add.closest('.day-table')!.querySelector('#calendar-card-day-2026-06-18'),
+    ).not.toBeNull();
+  });
+
+  it('hands focus to the day itself where no to-do is left: its date, column header or cell', async () => {
+    lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
+    const list = await mount({ view: 'list', days_to_show: 7 });
+    detailsOf(list, 'Pack the swim bag').focus();
+    await push(list, CHORES, []);
+    expect(focused(list)?.classList.contains('date-column')).toBe(true);
+    expect(focused(list)?.textContent).toContain('18');
+    list.remove();
+
+    lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
+    const columns = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    detailsOf(columns, 'Pack the swim bag').focus();
+    await push(columns, CHORES, []);
+    expect(focused(columns)?.classList.contains('column-day-header')).toBe(true);
+    expect(focused(columns)?.textContent).toContain('18');
+    columns.remove();
+
+    lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
+    const month = await mount({ view: 'month' }, 1200);
+    $(month, '.todo-line[data-key]')!.focus();
+    await push(month, CHORES, []);
+    expect(focused(month)?.getAttribute('aria-label')).toMatch(/^Tuesday, June 23/);
+  });
+
+  it('hands focus in the Day Panel to the next row’s details, then to its Close', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const inPanel = () => panel.shadowRoot!.activeElement as HTMLElement | null;
+    const details = (title: string) =>
+      [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')].find(
+        (body) => text(body.querySelector('.todo-title')) === title,
+      )!;
+    details('Pack the swim bag').focus();
+    await push(
+      card,
+      CHORES,
+      BUSY.filter((item) => (item as { uid: string }).uid !== 'c5'),
+    );
+    expect(text(inPanel()?.querySelector('.todo-title'))).toBe('Errand 1');
+  });
+
+  it('hands focus in the Day Panel to its Close where its day’s last to-do leaves', async () => {
+    // Today's one to-do, nothing overdue; the panel opened from today's cell, which stays.
+    lists = { [CHORES]: [CHORE_ITEMS[0]], [SHOPPING]: [] };
+    const card = await mount({ view: 'month' }, 1200);
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    panel.shadowRoot!.querySelector<HTMLInputElement>('.day-panel-rows input.todo-ring')!.focus();
+    await push(card, CHORES, []);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    expect(
+      (panel.shadowRoot!.activeElement as HTMLElement | null)?.classList.contains(
+        'day-panel-close',
+      ),
+    ).toBe(true);
+  });
+
+  it('closes as its anchor goes, in the same update, and gives focus to its day', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    $(card, '.todo-cal-more')!.click();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    // Thursday down to eight to-dos: its "+N more", the panel's anchor, goes.
+    await push(
+      card,
+      CHORES,
+      BUSY.filter((item) => !/^t[0-2]$/.test((item as { uid: string }).uid)),
+    );
+    expect($(card, '.todo-cal-more')).toBeNull();
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    const now = card.shadowRoot!.activeElement as HTMLElement | null;
+    expect(now?.classList.contains('date-column')).toBe(true);
+    expect(now?.textContent).toContain('18');
   });
 
   it('is not sent while the keyboard stays on its checkbox, with no sidebar or To-dos view', async () => {
@@ -856,6 +967,26 @@ describe('the Day Panel', () => {
     const panel = await openToday(card);
     const first = panel.shadowRoot!.querySelector('.day-panel-rows tr');
     expect(first?.querySelector('.todo-entry')).not.toBeNull();
+  });
+
+  it('routes its entry once it has played its way out, as its modal leaves the card inert', async () => {
+    const card = await mount(
+      { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    const panel = (await openToday(card)) as HTMLElement & { _leave(): unknown[] };
+    let played: () => void = () => {};
+    // A way out that takes until it is played, as the browser's animation does.
+    panel._leave = () => [
+      { finished: new Promise<void>((resolve) => (played = resolve)), cancel: () => {} },
+    ];
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows .todo-entry')!.click();
+    await play(card, 100);
+    expect($(card, '.todo-sb')).toBeNull();
+    played();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    expect($(card, '.todo-sb')).not.toBeNull();
   });
 
   it('closes before its entry opens the sidebar', async () => {

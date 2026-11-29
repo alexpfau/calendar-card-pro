@@ -132,8 +132,8 @@ export interface TodoHost {
   /** A day holding no event, as grouping makes one, for a day only to-dos are on. */
   emptyDay(date: Date): EventsByDay;
   /**
-   * Opens the sidebar, as `◧` does, where the overdue entry routes to it (spec §4.1, §8.7),
-   * closing the Day Panel first (§4.7); the sidebar stays as it is where it is open already.
+   * Opens the sidebar, as `◧` does, where the overdue entry routes to it (spec §4.1, §8.7);
+   * nothing where it is open already.
    */
   openSidebar(): void;
   /** Opens a day's Day Panel beside the control pressed, from any layout (spec §4.7). */
@@ -242,8 +242,12 @@ export interface TodoRuntime {
    * and the chain a focused to-do that left hands focus down (spec §8.7, §13.3).
    */
   calendarUpdated?(host: TodoHost): void;
-  /** The host's Day Panel closed: a to-do's details stacked above it close with it (spec §4.7). */
-  panelClosed?(host: TodoHost): void;
+  /**
+   * The host's Day Panel closed: a to-do's details stacked above it close with it, an overdue
+   * entry pressed in it routes, and where its anchor went (`lost`, the day it opened for) focus
+   * goes to that day (spec §4.7).
+   */
+  panelClosed?(host: TodoHost, lost?: Date): void;
   /**
    * What the overlay's card takes of the host's To-dos view beyond the eager state: its
    * destination, sidebar mode, rail and add mode (spec §8.6).

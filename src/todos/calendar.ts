@@ -13,6 +13,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import { deepActive } from './checkoff';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import type { Model, RowModel } from './model';
@@ -60,6 +61,10 @@ interface Focused {
   /** Its place among its day's to-do controls. */
   readonly index: number;
   readonly element: HTMLElement;
+  /** Its day's add button, where the day draws one. */
+  readonly add?: HTMLElement;
+  /** Its day: a month's cell, else its column or date header. */
+  readonly itself?: HTMLElement;
 }
 
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
@@ -71,7 +76,7 @@ export interface CalendarParts {
   todosOn(start: Date, days: number, host: TodoHost): unknown[];
   readonly leaves: TodoLeaves;
   updated(host: TodoHost): void;
-  panelClosed(host: TodoHost): void;
+  panelClosed(host: TodoHost, lost?: Date): void;
 }
 
 /**
@@ -98,6 +103,8 @@ export function createCalendar(
   const panels = new WeakMap<Session, { status: string; close?: () => void }>();
   /** The sessions whose calendar days hold to-dos, tracking the input modality until released. */
   const tracking = new WeakSet<Session>();
+  /** Where an overdue entry pressed in the Day Panel routes, once the panel has closed. */
+  const routes = new WeakMap<Session, 'sidebar' | 'view'>();
 
   interface Projection {
     readonly days: Map<string, DayTodo[]>;
@@ -291,11 +298,24 @@ export function createCalendar(
     );
   };
 
-  /** The overdue entry's press: the panel closes first, then its route (spec §4.7, §8.7). */
+  /**
+   * The overdue entry's press: its route, which from the Day Panel waits until the panel has
+   * closed, since its modal leaves the card inert until then (spec §4.7, §8.7; `panelClosed`).
+   */
   const pressEntry = (day: CalendarDay, ev: Event) => {
     ev.stopPropagation();
     const { host } = day.session;
     if (host.inert() || !day.route) return;
+    const root = (ev.currentTarget as Element).getRootNode();
+    const panel =
+      root instanceof ShadowRoot && root.querySelector('.day-panel')
+        ? (root.host as Element & { closeDialog?(): boolean })
+        : undefined;
+    if (panel?.closeDialog) {
+      routes.set(day.session, day.route);
+      panel.closeDialog();
+      return;
+    }
     route(host, day.route);
   };
 
@@ -621,6 +641,7 @@ export function createCalendar(
           class="month-more todo-cal todo-target"
           type="button"
           id=${id}
+          data-todo-day=${day.key}
           tabindex="-1"
           style=${at(plan.moreTrack.track)}
           aria-label=${`${text}${moreParts(session, 0, plan.moreTrack.count)}${separator(session)}${dayName(day.date, language)}`}
@@ -765,9 +786,9 @@ export function createCalendar(
   };
 
   /**
-   * The chain a focused to-do that left hands focus down (spec §13.3): the next to-do's details
-   * on its day, the previous one's, the day's entry or "+N more", the next day's first to-do,
-   * the previous day's, then the card's terminal target. Never a checkbox.
+   * The chain a focused calendar to-do control that left hands focus down (spec §13.3): the next
+   * to-do control on its day, the previous one, the day's add button, the next day's first, the
+   * previous day's first, the day itself, then the card's terminal target. Never a checkbox.
    */
   const chain = (session: Session, was: Focused) => {
     const all = targets(session.host.root());
@@ -776,20 +797,61 @@ export function createCalendar(
     const latestFirst = session.host.calendar().latestFirst;
     const after = (element: HTMLElement) =>
       latestFirst ? dayOf(element) < was.day : dayOf(element) > was.day;
-    const before = (element: HTMLElement) => dayOf(element) !== was.day && !after(element);
+    const before = all.filter((element) => dayOf(element) !== was.day && !after(element));
+    const previousDay = before.length ? dayOf(before[before.length - 1]) : undefined;
     // What slid into its place is the next one; else the one before it.
+    // A List day draws its date cell in its first row, so a day's add button and date cell are
+    // drawn anew as that row changes: found again by the day's label, which they carry.
+    const root = session.host.root();
+    const label = root?.getElementById(`calendar-card-day-${was.day}`);
     const next =
       same[was.index] ??
       same[was.index - 1] ??
+      live(was.add) ??
+      (was.add ? label?.closest<HTMLElement>('.day-add-button') : undefined) ??
+      root?.querySelector<HTMLElement>(
+        `.day-add-button[aria-describedby="calendar-card-day-${was.day}"]`,
+      ) ??
       all.find(after) ??
-      all.filter(before).pop() ??
+      before.find((element) => dayOf(element) === previousDay) ??
+      focusable(live(was.itself) ?? label?.closest<HTMLElement>('.date-column') ?? undefined) ??
       session.focusTarget();
     next.focus({ preventScroll: true });
   };
 
-  /** The calendar to-do controls focus may move to: details buttons, entries and "+N more". */
-  const targets = (root: ShadowRoot | null): HTMLElement[] => [
-    ...(root?.querySelectorAll<HTMLElement>('[data-todo-day] .todo-body, [data-todo-focus]') ?? []),
+  /** The Day Panel's chain (spec §13.3): the next row's details, the previous row's, its Close. */
+  const panelChain = (was: Focused, root: ShadowRoot) => {
+    const same = targets(root).filter((element) => dayOf(element) === was.day);
+    const next =
+      same[was.index] ?? same[was.index - 1] ?? root.querySelector<HTMLElement>('.day-panel-close');
+    next?.focus({ preventScroll: true });
+  };
+
+  /** An element still drawn, else undefined. */
+  const live = (element: HTMLElement | null | undefined) =>
+    element?.isConnected ? element : undefined;
+
+  /** An element focus can be moved to, given `tabindex="-1"` where it takes none of its own. */
+  const focusable = (element: HTMLElement | undefined) => {
+    if (element && element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '-1');
+    }
+    return element;
+  };
+
+  /**
+   * The calendar to-do controls focus may move to: details buttons, entries, "+N more" and a wide
+   * month's lines, never a checkbox.
+   */
+  const TARGETS =
+    '[data-todo-day] .todo-body, [data-todo-focus], .todo-line[data-todo-day][role="button"], ' +
+    '.month-more.todo-cal[data-todo-day], [data-todo-day] .todo-mark-overdue[role="button"]';
+
+  /** The calendar to-do controls whose leaving moves focus: the targets and the checkboxes. */
+  const TRACKED = `${TARGETS}, [data-todo-day] input.todo-ring`;
+
+  const targets = (root: ParentNode | null): HTMLElement[] => [
+    ...(root?.querySelectorAll<HTMLElement>(TARGETS) ?? []),
   ];
 
   /** The day a calendar to-do control is on. */
@@ -797,22 +859,65 @@ export function createCalendar(
     element.closest<HTMLElement>('[data-todo-day]')?.dataset.todoDay ?? '';
 
   /**
+   * The calendar to-do control focus is on in a root, with what its chain needs: its place among
+   * its day's controls (a checkbox's being its row's details button's), and the day's add button
+   * and the day itself, read now since its day may hold nothing of the to-dos once it has left.
+   */
+  const focusIn = (root: ShadowRoot | null): Focused | undefined => {
+    const active = activeIn(root);
+    if (!root || !active?.matches(TRACKED)) return undefined;
+    const day = dayOf(active);
+    const at = active.matches('input.todo-ring')
+      ? active.closest('.todo-cell, .todo-row')?.querySelector<HTMLElement>('.todo-body')
+      : active;
+    const same = targets(root).filter((element) => dayOf(element) === day);
+    // A wide month's line belongs to the cell that owns it; anything else to its day's box.
+    const owner = active.id
+      ? root.querySelector<HTMLElement>(`.month-day[aria-owns~="${CSS.escape(active.id)}"]`)
+      : null;
+    const box =
+      owner ??
+      active.closest<HTMLElement>('.lane-day') ??
+      active.closest<HTMLElement>('.day-table, .day-column, .month-day-list');
+    const itself =
+      owner ??
+      (box?.matches('.month-day-list')
+        ? root.querySelector<HTMLElement>('.month-day[aria-selected="true"]')
+        : box?.querySelector<HTMLElement>('.column-day-header, .date-column'));
+    return {
+      day,
+      index: Math.max(0, at ? same.indexOf(at) : 0),
+      element: active,
+      add: box?.querySelector<HTMLElement>('.day-add-button') ?? undefined,
+      itself: itself ?? undefined,
+    };
+  };
+
+  /**
    * Notes the calendar to-do control focus is on, as the card draws its days and before they are
    * replaced, since focusing one draws nothing.
    */
   const remember = (session: Session) => {
-    const root = session.host.root();
-    const active = activeIn(root);
-    const all = targets(root);
-    if (!active || !all.includes(active)) {
-      focused.delete(session);
-      return;
-    }
-    const day = dayOf(active);
-    focused.set(session, {
-      day,
-      index: all.filter((element) => dayOf(element) === day).indexOf(active),
-      element: active,
+    const was = focusIn(session.host.root());
+    if (was) focused.set(session, was);
+    else focused.delete(session);
+  };
+
+  /**
+   * Notes the to-do control focus is on in the Day Panel as it draws its rows, and moves focus down
+   * the panel's chain once they are drawn, should it have left with its row.
+   */
+  const rememberInPanel = () => {
+    const active = deepActive();
+    const root = active?.getRootNode();
+    if (!(root instanceof ShadowRoot) || !root.querySelector('.day-panel')) return;
+    const was = focusIn(root);
+    if (!was) return;
+    const panel = root.host as HTMLElement & { updateComplete?: Promise<unknown> };
+    void Promise.resolve(panel.updateComplete).then(() => {
+      const now = deepActive();
+      const lost = !was.element.isConnected && (!now || now === panel || !root.contains(now));
+      if (lost && panel.isConnected) panelChain(was, root);
     });
   };
 
@@ -853,6 +958,8 @@ export function createCalendar(
       const session = sessionOf(host);
       if (!session) return [];
       remember(session);
+      // The Day Panel asks for its day's to-dos each time it draws its rows.
+      rememberInPanel();
       const calendar = host.calendar();
       const projection = project(session);
       const keys = Array.from({ length: count }, (_, at) =>
@@ -879,12 +986,38 @@ export function createCalendar(
       const lost = was && !was.element.isConnected && (!active || active === host.root()?.host);
       if (lost) chain(session, was);
     },
-    panelClosed(host) {
+    panelClosed(host, lost) {
       const session = sessionOf(host);
       if (!session) return;
       const panel = panels.get(session);
       panels.delete(session);
       panel?.close?.();
+      const to = routes.get(session);
+      routes.delete(session);
+      if (to) {
+        route(host, to);
+        return;
+      }
+      // Its anchor gone, focus goes to the day it opened for, else the card's terminal target
+      // (spec §4.7), where closing has left it nowhere.
+      const now = deepActive();
+      const root = host.root();
+      const left = now?.getRootNode();
+      const nowhere =
+        !now ||
+        now === document.body ||
+        now === root?.host ||
+        (left instanceof ShadowRoot && !!left.querySelector('.day-panel'));
+      if (!lost || !nowhere) return;
+      const key = dayKey(lost);
+      const label = root?.getElementById(`calendar-card-day-${key}`);
+      const day =
+        label?.closest<HTMLElement>('.month-day, .column-day-header, .date-column') ??
+        root?.querySelector<HTMLElement>(
+          `.day-add-button[aria-describedby="calendar-card-day-${key}"]`,
+        ) ??
+        undefined;
+      (focusable(day) ?? session.focusTarget()).focus({ preventScroll: true });
     },
   };
 }

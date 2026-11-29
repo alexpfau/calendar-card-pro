@@ -711,7 +711,7 @@
       #comment ""
       #comment ""
       #comment ""
-      <button class="month-more todo-cal todo-target" type="button" tabindex="-1" id="month-todo-2026-06-17-more" style="grid-column: 3; grid-row: 5" aria-label="+3 more, 3 to-dos, Wednesday, June 17">
+      <button class="month-more todo-cal todo-target" type="button" tabindex="-1" id="month-todo-2026-06-17-more" data-todo-day="2026-06-17" style="grid-column: 3; grid-row: 5" aria-label="+3 more, 3 to-dos, Wednesday, June 17">
         #text "\n          "
         #comment "?lit$#$"
         #text "+3 more"

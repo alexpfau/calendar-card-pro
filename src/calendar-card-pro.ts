@@ -1739,8 +1739,6 @@ class CalendarCardPro extends LitElement {
       emptyDay: (date) =>
         EventUtils.emptyDay(date, this.effectiveConfig, this.effectiveLanguage, this.hass),
       openSidebar: () => {
-        // The overdue entry's route, which from the Day Panel closes it first (spec §4.7).
-        this._dayPanel?.close();
         if (this._sidebarShown) return;
         this._sidebarShown = this._storedSidebar = true;
         this._storeTodoChoice({ sidebarOpen: true });
@@ -1833,7 +1831,11 @@ class CalendarCardPro extends LitElement {
    * Where the open Day Panel came from on a card with lists: the layout that drew its "+N more",
    * and that control. Null on a card without lists, whose panel keeps Month's own rule.
    */
-  private _dayPanelOrigin: { view: Types.EffectiveView; anchor: HTMLElement } | null = null;
+  private _dayPanelOrigin: {
+    view: Types.EffectiveView;
+    anchor: HTMLElement;
+    day: Date;
+  } | null = null;
 
   /** Whether the sidebar docks at the width measured last, and whether it shows (spec §6.2). */
   private _docked = false;
@@ -5899,7 +5901,7 @@ class CalendarCardPro extends LitElement {
     // On a card with lists the panel opens from any layout's "+N more" and belongs to it: it
     // closes when that layout, or the anchor, goes (spec §4.7). Month's own rule holds elsewhere.
     this._dayPanelOrigin =
-      this._todoSetup.kind === 'none' ? null : { view: this.effectiveView, anchor };
+      this._todoSetup.kind === 'none' ? null : { view: this.effectiveView, anchor, day };
     if (returnToAnchor) {
       anchor.focus({ preventScroll: true });
     } else {
@@ -5966,9 +5968,11 @@ class CalendarCardPro extends LitElement {
           this._dayPanel = panel;
           return () => {
             if (this._dayPanel !== panel) return;
+            const origin = this._dayPanelOrigin;
             this._dayPanel = null;
             this._dayPanelOrigin = null;
-            this._todos?.panelClosed?.(this._todoHost);
+            const lost = origin && !origin.anchor.isConnected ? origin.day : undefined;
+            this._todos?.panelClosed?.(this._todoHost, lost);
           };
         },
         activate: (target, origin, gesture) =>
@@ -6817,7 +6821,9 @@ class CalendarCardPro extends LitElement {
     this._keepMonthFormFocus();
     if (calendarShown) this._syncMonthListFit();
     // An open day panel draws its rows from what this update drew from: the events, the
-    // configuration and the time.
+    // configuration and the time; on a card with lists it goes with the anchor this update took
+    // away, such as a "+N more" its day no longer needs (spec §4.7).
+    if (this._dayPanelOrigin?.anchor.isConnected === false) this._dayPanel?.close();
     this._dayPanel?.changed();
     // Focus a to-do route moved, or a to-do that left had (spec §8.7, §13.3).
     if (this._todoDays) this._todos?.calendarUpdated?.(this._todoHost);
