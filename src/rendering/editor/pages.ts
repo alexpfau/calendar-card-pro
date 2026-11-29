@@ -61,7 +61,8 @@ export type FamilyId = 'compact_mode' | 'past_days' | 'weekend_colors' | 'replac
  * - `button-rows`: one of the toolbar's own buttons' fields, drawn in each button's row.
  * - `copy`: a whole-card setting drawn here, editable, though its home is a Whole Card page, where
  *   it is placed with its own appearance: Start Date beside Days To Show. It writes what its home
- *   writes and says Whole Card.
+ *   writes and says Whole Card. Card Height's copies on Card & Header go the other way, a layout's
+ *   setting on a Whole Card page, drawn only on a card of lists alone (`TODO_ONLY_COPIES`).
  * - `reference`: a whole-card setting named here by a row that opens it on its Whole Card page,
  *   with its value: First Day Of Week under Weeks.
  *
@@ -80,6 +81,20 @@ export type Appearance =
   | 'button-rows'
   | 'copy'
   | 'reference';
+
+/**
+ * The copies drawn only on a card with to-do lists and no calendar: Card Height under Card &
+ * Header's General, whose home is Size & Spacing. Such a card draws no layout, so its overview
+ * withholds the Layouts block and every layout's page with it (spec §18.1), while the card still
+ * takes its height and its cap from `card_height` and `card_max_height` as the YAML writes them at
+ * the root, which is what Card & Header, a page no layout owns, edits. Any other card reaches Card
+ * Height on its layouts' pages, where a copy would only repeat it.
+ */
+export const TODO_ONLY_COPIES: ReadonlySet<FieldId> = new Set([
+  'layout:height_mode',
+  'layout:fixed_height',
+  'layout:maximum_height',
+]);
 
 /**
  * Whether a registry entry draws a setting whose home is elsewhere.
@@ -291,6 +306,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:title_font_size', A],
           ['card:title_color', A],
           ['card:background_color', A],
+          // A card of lists alone keeps its size here, beside its background, since it draws no
+          // layout and its overview no Layouts block to reach Size & Spacing through: Card Height
+          // as Layout Defaults sets it, which is the size such a card reads (`TODO_ONLY_COPIES`).
+          ['layout:height_mode', 'copy'],
+          ['layout:fixed_height', 'copy'],
+          ['layout:maximum_height', 'copy'],
         ],
       },
       {

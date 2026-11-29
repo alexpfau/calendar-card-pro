@@ -304,7 +304,8 @@ empty_day_color: '#607d8b'
 content**, **Fixed height** with its **Height**, or **Maximum height** with its **Maximum Height**.
 On a layout's page it writes `card_height` or `card_max_height` in that layout's block, and on
 Layout Defaults at the top level, for every layout without a height of its own. Month's first
-choice reads **Default height**, its own `632px`.
+choice reads **Default height**, its own `632px`. A card of to-do lists alone, which shows no
+layout, has it under **Card & Header**'s **General** instead, writing the top level.
 
 Choosing **Fixed height** or **Maximum height** clears that layout's `height` and `max_height`,
 which size the events area alone. The editor shows those two, as **Events Area Height** and
@@ -728,7 +729,8 @@ It works as Add Calendar does: choosing a list does nothing yet, and **Add** put
 opens its page. Once the card has a list, a **To-do Lists** block sits under Calendars, with a row
 per list: its color, its name and whether its dated to-dos show on calendar days. **Add To-do List**
 then moves to the block's foot. On a card of lists alone the block comes first, and the Layouts
-block waits for a calendar.
+block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, since
+such a card keeps its size without a layout.
 
 - **Reordering** works as it does for calendars: drag a row by its handle, use **Move Up** and
   **Move Down** in its ⋮, or **Alt+↑** and **Alt+↓** on a focused row.

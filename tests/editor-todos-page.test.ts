@@ -250,6 +250,52 @@ describe('the To-dos page on a card with lists alone', () => {
   });
 });
 
+describe('Card Height on a card of lists alone', () => {
+  /** What General draws on Card & Header, opened from the overview's own row. */
+  async function general(config: Record<string, unknown>): Promise<[Editor, string[]]> {
+    const editor = await mountEditor(config);
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:card_header"]')!.click();
+    await editor.updateComplete;
+    return [editor, drawn(group(editor, 'heading.general'))];
+  }
+
+  const card = ['card:title', 'card:title_font_size', 'card:title_color', 'card:background_color'];
+
+  it('is reached from the overview on Card & Header, and sets the height the card reads', async () => {
+    // Month's own heights are not this card's: it reads `card_height` at the root.
+    const [editor, fields] = await general(todoOnly({ view: 'month' }));
+    expect(editor.shadowRoot!.querySelector('[data-focus^="layout:"]')).toBeNull();
+    expect(fields).toEqual([...card, 'layout:height_mode']);
+    const form = editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+      '[data-field="layout:height_mode"] ha-form',
+    )!;
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { ...form.data, height_mode: 'maximum' } },
+        bubbles: true,
+      }),
+    );
+    await editor.updateComplete;
+    expect(lastConfig(editor)).toEqual(todoOnly({ view: 'month', card_max_height: '300px' }));
+    expect(drawn(group(editor, 'heading.general'))).toEqual([
+      ...card,
+      'layout:height_mode',
+      'layout:maximum_height',
+    ]);
+  });
+
+  it('stays on Size & Spacing on a card with a calendar, with lists or without', async () => {
+    for (const config of [
+      mixed(),
+      { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] },
+    ]) {
+      const [, fields] = await general(config);
+      expect(fields, JSON.stringify(config)).toEqual(card);
+      document.body.replaceChildren();
+    }
+  });
+});
+
 describe('Card & Header on a card with lists', () => {
   it('leads the controls with the Sidebar Button and names Add Event as Add Button', async () => {
     const editor = await mountEditor(mixed({ toolbar: { show: true } }));

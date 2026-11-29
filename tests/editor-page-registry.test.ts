@@ -26,6 +26,7 @@ import {
   type HeadingDef,
   PAGES,
   TODO_LIST_GROUPS,
+  TODO_ONLY_COPIES,
   TODO_PAGES,
   WHOLE_CARD_PAGES,
   isBorrowed,
@@ -874,6 +875,11 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Which Events › Date Range: content:start_date_offset copy',
   'Which Events › Selection & Order: content:event_type reference',
   'Which Events › Empty Days: content:hide_when_empty reference',
+  // On a card with to-do lists alone, which reaches no layout's page: Card Height, as Layout
+  // Defaults sets it, beside the card's background (spec §18.1).
+  'Card & Header › General: layout:height_mode copy',
+  'Card & Header › General: layout:fixed_height copy',
+  'Card & Header › General: layout:maximum_height copy',
   'Days › Weeks: content:first_day_of_week reference',
   'Event Appearance › Visible Event Parts: content:time_format reference',
   'Weather › Forecast: weather:weather_entity copy',
@@ -898,6 +904,12 @@ describe('a whole-card setting drawn on a topic', () => {
 
   it('is at home on a Whole Card page and drawn on a topic', () => {
     for (const { id, page } of BORROWED) {
+      // Card Height the other way round, for a card of lists alone: at home on Size & Spacing,
+      // drawn on Card & Header, which such a card reaches.
+      if (TODO_ONLY_COPIES.has(id)) {
+        expect([placementOf(id)?.page, page], id).toEqual(['size_spacing', 'card_header']);
+        continue;
+      }
       // A to-do setting names its counterpart across the pages no layout owns, To-dos among them:
       // each is the whole card's, wherever it is drawn.
       if (isTodoField(id)) {
@@ -915,8 +927,11 @@ describe('a whole-card setting drawn on a topic', () => {
   });
 
   it('has one value for every layout', () => {
-    // A setting a layout can store a value of its own for belongs on that layout's topic.
-    expect(BORROWED.map(({ id }) => id).filter((id) => !keepsNoLayoutCopy(id))).toEqual([]);
+    // A setting a layout can store a value of its own for belongs on that layout's topic. Card
+    // Height's copies edit Layout Defaults' value, the root one a card of lists alone reads.
+    expect(BORROWED.map(({ id }) => id).filter((id) => !keepsNoLayoutCopy(id))).toEqual([
+      ...TODO_ONLY_COPIES,
+    ]);
   });
 
   it('is drawn once on a page, as a copy or a reference', () => {

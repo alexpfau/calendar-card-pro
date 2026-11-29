@@ -53,6 +53,7 @@ import {
   type PageDef,
   type PageId,
   TODO_LIST_GROUPS,
+  TODO_ONLY_COPIES,
   TODO_PAGES,
   WHOLE_CARD_PAGES,
   isBorrowed,
@@ -1092,6 +1093,8 @@ function planHeadings(headings: ReadonlyArray<HeadingDef>, ctx: PlanCtx): Headin
     const families = new Map<FamilyId, FieldId[]>();
 
     for (const [id, placed] of fieldsInDrawOrder(heading, ctx.workspace, ctx.present.fields)) {
+      // Card Height's copies on Card & Header are a card of lists alone's, which reaches no layout.
+      if (placed === 'copy' && TODO_ONLY_COPIES.has(id) && !todoOnly(ctx.config)) continue;
       if (placed === 'reference') {
         if (ctx.present.fields.has(id)) references.push({ id });
         // The Sidebar Button's row is a card with lists' while its toolbar is hidden too, saying so.
