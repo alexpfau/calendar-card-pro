@@ -39,7 +39,7 @@ export interface ListRow {
 }
 
 /** The fields a list's page edits, each a member of its entry. */
-export const LIST_FIELDS = ['name', 'color', 'show_in_calendar'] as const;
+export const LIST_FIELDS = ['name', 'color', 'show_in_calendar', 'lane'] as const;
 
 /** A list's capabilities, as Home Assistant's `supported_features` bits name them. */
 export const LIST_FEATURE = {
@@ -203,8 +203,8 @@ export function listsBefore(raw: Readonly<Record<string, unknown>>): ListsBefore
 }
 
 /**
- * A list's form data: its name and color where written, and whether it shows on calendar days,
- * on unless written off.
+ * A list's form data: its name, color and lane where written, and whether it shows on calendar
+ * days, on unless written off.
  *
  * @param entry - The entry as written
  * @returns The data, by field name
@@ -217,12 +217,14 @@ export function listFormData(entry: unknown): Record<string, unknown> {
     name: text(own.name),
     color: text(own.color),
     show_in_calendar: own.show_in_calendar !== false,
+    lane: text(own.lane),
   };
 }
 
 /**
  * Writes a list's form data into its entry, the members that moved and no other, so a member the
- * YAML holds unchanged stays as written even where it says the default. A name or a color cleared
+ * YAML holds unchanged stays as written even where it says the default. A name, a color or a lane
+ * cleared
  * leaves the entry; Show on Calendar Days turned on leaves it too, since on is the default. An entry
  * left naming its list alone is written as the bare id.
  *

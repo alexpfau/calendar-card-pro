@@ -347,7 +347,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-add-to:focus-visible,
     .todo-fold:focus-visible,
     .todo-more:focus-visible,
-    .todo-title-menu:focus-visible {
+    .todo-title-menu:focus-visible,
+    .todo-grid-pill:focus-visible,
+    .todo-grid-marker:focus-visible,
+    .todo-grid-overdue:focus-visible,
+    .todo-grid-more:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: -2px;
     }
@@ -798,6 +802,48 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-pop-head .cell.title {
       flex: 1 1 auto;
       min-inline-size: 0;
+    }
+
+    /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
+       mode raised on it, as a segmented control is. 44px tall where a finger presses it. */
+    .todo-add-switch {
+      display: flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 9px;
+      background: var(--cell);
+    }
+
+    .todo-add-mode {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      min-block-size: 28px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .todo-add-mode:disabled {
+      cursor: default;
+    }
+
+    .light .todo-add-mode[aria-pressed='true'] {
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+    }
+
+    .dark .todo-add-mode[aria-pressed='true'] {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    @media (pointer: coarse) {
+      .todo-add-mode {
+        min-block-size: 44px;
+      }
     }
 
     .todo-due-summary {
@@ -1417,10 +1463,190 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border: 0;
     }
 
+    /* ----- Grid (spec 4.4) ----- */
+
+    /* A date-only to-do's pill in the all-day band, and a timed one's marker at its minute: a
+       banner's shape with a neutral wash where a banner takes its calendar's color, and a ring
+       before the title. One line; the title gives way first. */
+    .todo-grid-pill,
+    .todo-grid-marker,
+    .todo-grid-strut {
+      display: flex;
+      align-items: center;
+      gap: 0.3em;
+      box-sizing: border-box;
+      min-inline-size: 0;
+      margin: 0;
+      padding: 1px 6px;
+      border: 0;
+      border-radius: 999px;
+      background: var(
+        --calendar-card-todo-marker,
+        color-mix(in srgb, var(--secondary-text-color) 14%, transparent)
+      );
+      color: var(--primary-text-color);
+      font: inherit;
+      line-height: 1.4;
+      white-space: nowrap;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-grid-pill,
+    .todo-grid-strut {
+      font-size: var(--calendar-card-font-size-event);
+    }
+
+    /* The row an entry left with its last overdue to-do, held at the entry's height, unseen: the
+       entry's box, glyph and line, drawn nowhere and taking no press. */
+    .todo-grid-strut {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .todo-grid-title {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-grid-extra {
+      flex: none;
+      color: var(--secondary-text-color);
+    }
+
+    /* Each day's markers, over its time plane: the day body's own cell, its size to the pixel,
+       taking no press but its markers'. Its font is the one a marker's height is measured from. */
+    .todo-grid-day {
+      position: relative;
+      z-index: 1;
+      min-inline-size: 0;
+      font-size: var(--calendar-card-font-size-event);
+      pointer-events: none;
+    }
+
+    /* Between a size the observer reports and the measurement it waits a frame for. */
+    .todo-grid-day[data-stale] {
+      visibility: hidden;
+    }
+
+    .todo-grid-marker {
+      position: absolute;
+      inset-inline-start: var(--calendar-card-grid-event-gap, 1px);
+      inline-size: calc(100% - 2 * var(--calendar-card-grid-event-gap, 1px));
+      block-size: max(22px, 1.6em);
+      padding-inline: 4px;
+      border-radius: 6px;
+      pointer-events: auto;
+    }
+
+    /* Its target, a pixel above and below its box: at least 24px tall (spec 4.4). */
+    .todo-grid-marker::before {
+      content: '';
+      position: absolute;
+      inset: -1px 0;
+    }
+
+    .todo-grid-pill.todo-overdue .todo-grid-title,
+    .todo-grid-marker.todo-overdue .todo-grid-title {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /* Completed: the wash goes, and the title takes the completed ink (spec 4.1). */
+    .todo-grid-pill.todo-completed,
+    .todo-grid-marker.todo-completed {
+      background: none;
+      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+    }
+
+    .todo-grid-entry {
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+      font-weight: 500;
+    }
+
+    .todo-grid-entry .todo-entry-glyph {
+      flex: none;
+      inline-size: 1em;
+      block-size: 1em;
+    }
+
+    /* A day's mark right after its date: today's overdue number and "+N" for what the day does
+       not draw, each a 24px target. On the date's line where every column leaves it room, else on a
+       second line under the dates; where, the card's measurement says for the whole row. */
+    .todo-grid-mark {
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      align-self: end;
+      justify-self: start;
+      gap: 4px;
+      min-inline-size: 0;
+      font-size: var(--calendar-card-font-size-time, 0.8em);
+      line-height: 1;
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .todo-grid-mark.below {
+      align-self: start;
+    }
+
+    .todo-grid-overdue,
+    .todo-grid-more {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      margin: 0;
+      padding: 0 3px;
+      border: 0;
+      border-radius: 12px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .todo-grid-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+    }
+
+    span.todo-grid-overdue {
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .todo-grid-overdue .todo-entry-glyph {
+      inline-size: 1.1em;
+      block-size: 1.1em;
+    }
+
+    .todo-grid-words {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
     @supports not (color: color-mix(in srgb, red, blue)) {
       .todo-entry,
-      .todo-entry-line {
+      .todo-entry-line,
+      .todo-grid-entry,
+      .todo-grid-overdue {
         background: rgba(255, 166, 0, 0.12);
+      }
+      .todo-grid-pill:not(.todo-grid-entry):not(.todo-completed),
+      .todo-grid-marker:not(.todo-completed) {
+        background: var(--calendar-card-todo-marker, rgba(128, 128, 128, 0.14));
       }
       .month-day-list[data-add-pressed] > .todo-dl-head > .month-day-list-header {
         background-color: rgba(128, 128, 128, 0.16);
@@ -1455,7 +1681,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       /* The overdue entry, wherever it is drawn; a to-do's own line is drawn as an event's, its ring
          telling it apart (spec 16). */
       .todo-entry,
-      .todo-entry-line {
+      .todo-entry-line,
+      .todo-grid-pill,
+      .todo-grid-marker {
         outline: 1px solid CanvasText;
       }
       .todo-line-ring,

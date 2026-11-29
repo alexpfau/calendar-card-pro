@@ -1,0 +1,625 @@
+/**
+ * The add form shared between an event and a to-do (spec §10), with the real `todos.js` behind the
+ * card's own loader: the Event | To-do switch where the card can add both, one dialog across a
+ * switch, the title, notes and day carried, the mode this device remembers and when it may, the
+ * entry points that open it and those that add events only, and a write that finishes after its
+ * showing closed. Only Home Assistant is a fake.
+ *
+ * Friday, November 20, 2026, 10:00 UTC. Every name is invented.
+ */
+
+import { html } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import * as TodoConfig from '../src/config/todo-config';
+import type * as Types from '../src/config/types';
+import type * as PopoverModel from '../src/interaction/popover-model';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const ANNA = 'calendar.anna';
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  editMode?: boolean;
+  updateComplete: Promise<unknown>;
+};
+
+type Popover = Card & { showDialog(params: unknown): void };
+
+/** Chores keeps dates, times and notes; Shopping keeps none. */
+const LISTS = {
+  [CHORES]: { state: '1', attributes: { supported_features: 127, friendly_name: 'Chores' } },
+  [SHOPPING]: { state: '0', attributes: { supported_features: 15, friendly_name: 'Shopping' } },
+};
+
+/**
+ * Home Assistant with both lists and Anna's calendar, which takes new events where `writable`
+ * (supported_features 7), and records each event it is asked to create.
+ */
+function home(writable = true, hold = false) {
+  const fake = fakeTodoHass({ lists: LISTS });
+  const created: Record<string, unknown>[] = [];
+  const holding: Array<() => void> = [];
+  const send = fake.hass.connection!.sendMessagePromise as (m: unknown) => Promise<unknown>;
+  const hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [ANNA]: {
+        entity_id: ANNA,
+        state: 'off',
+        attributes: { friendly_name: 'Anna', ...(writable && { supported_features: 7 }) },
+        last_changed: '2026-11-20T08:00:00Z',
+      },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+    callWS: (message: Record<string, unknown>) => {
+      if (message.type !== 'calendar/event/create') return send(message);
+      created.push(message);
+      return hold
+        ? new Promise((resolve) => holding.push(() => resolve(null)))
+        : Promise.resolve(null);
+    },
+  } as unknown as Types.Hass;
+  return { fake, hass, created, holding };
+}
+
+type Home = ReturnType<typeof home>;
+
+const LIST_CARD = { todo_lists: [CHORES, SHOPPING], view: 'list', toolbar: { show: true } };
+
+let recorder: Recorder;
+/** Each popover a card asked Home Assistant to show. */
+let requests: Array<{ dialogTag: string; dialogParams: PopoverModel.PopoverParams }>;
+
+beforeEach(() => {
+  requests = [];
+  localStorage.clear();
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  recorder.install();
+  for (const surface of ['view', 'sidebar', 'filter', 'calendar'] as const) {
+    TodoConfig.TODO_SURFACES.add(surface);
+  }
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  TodoConfig.TODO_SURFACES.clear();
+  vi.useRealTimers();
+  recorder.uninstall();
+});
+
+/** Mounts a card, measured, `todos.js` in, both lists delivered. */
+async function mount(
+  config: Record<string, unknown>,
+  at: Home,
+  width = 1200,
+  chores = [pushed('w1', 'Water the plants', { due: '2026-11-21' })],
+): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
+  card.hass = at.hass;
+  card.addEventListener('show-dialog', (ev) =>
+    requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+  );
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, width);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await settle([card]);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle([card]);
+  at.fake.push(CHORES, chores);
+  at.fake.push(SHOPPING, [pushed('m1', 'Milk')]);
+  await settle([card]);
+  return card;
+}
+
+/** The last popover a card asked for. */
+const last = () => requests[requests.length - 1];
+
+const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector);
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/g, ' ').trim();
+
+async function press(card: Card, selector: string): Promise<void> {
+  const target = $(card, selector);
+  expect(target, selector).not.toBeNull();
+  target!.click();
+  await settle([card]);
+}
+
+/** Shows the last popover asked for, as Home Assistant does: in `into` where given, reused. */
+async function shown(card: Card, at: Home, into?: Popover): Promise<Popover> {
+  const request = requests[requests.length - 1];
+  const element = into ?? (document.createElement(request.dialogTag) as Popover);
+  element.hass = at.hass;
+  element.showDialog(request.dialogParams);
+  if (!into) document.body.appendChild(element);
+  await settle([element, card]);
+  return element;
+}
+
+const modes = (root: ShadowRoot) =>
+  [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')].map((each) => [
+    text(each),
+    each.getAttribute('aria-pressed'),
+  ]);
+
+const modeButton = (root: ShadowRoot, words: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')].find(
+    (each) => text(each) === words,
+  )!;
+
+const footButton = (root: ShadowRoot, words: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('.foot button')].find(
+    (each) => text(each) === words,
+  )!;
+
+function type(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  field.value = value;
+  field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+}
+
+/** This card's entry in what the device stores for to-dos. */
+/** Opens the event's times and sets its start date, as a viewer picks one. */
+async function setEventStart(popover: Popover, card: Card, day: string): Promise<void> {
+  const root = popover.shadowRoot!;
+  root.querySelector<HTMLButtonElement>('button.time')?.click();
+  await settle([popover, card]);
+  const [start] = [...root.querySelectorAll<HTMLInputElement>('input[type="date"]')];
+  start.value = day;
+  start.dispatchEvent(new Event('change'));
+  await settle([popover, card]);
+}
+
+/** The event's start date as its times say, folded or open. */
+function eventStart(popover: Popover): string | undefined {
+  const root = popover.shadowRoot!;
+  return (
+    root.querySelector<HTMLInputElement>('input[type="date"]')?.value ??
+    root.querySelector('button.time')?.textContent?.replace(/\s+/g, ' ').trim()
+  );
+}
+
+function stored(): Record<string, unknown> | undefined {
+  const all = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{}') as object;
+  const cards = Object.values(all).find((member) => typeof member === 'object') ?? {};
+  return Object.values(cards as Record<string, Record<string, unknown>>)[0];
+}
+
+/** Lets the card's and the dialogs' timers run, a step at a time. */
+async function play(card: Card, ms = 1000): Promise<void> {
+  const elements = () => [card, ...document.body.querySelectorAll<Card>('*')];
+  for (let step = 0; step < ms; step += 50) {
+    vi.advanceTimersByTime(50);
+    await settle(elements(), 1);
+  }
+  await settle(elements());
+}
+
+describe('the add form shared with a to-do', () => {
+  it('opens + on Event, and keeps one dialog and the focus across a switch, carrying the title, notes and day', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    expect($(card, '.add-event-button')?.getAttribute('aria-label')).toBe('Add');
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    expect(root.querySelector('.todo-add-switch')?.getAttribute('role')).toBe('group');
+    expect(root.querySelector('.todo-add-switch')?.getAttribute('aria-label')).toBe('Add');
+    expect(modes(root)).toEqual([
+      ['Event', 'true'],
+      ['To-do', 'false'],
+    ]);
+    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Pack the swim bag');
+    await settle([popover, card]);
+
+    const dialog = root.querySelector('dialog');
+    const todo = modeButton(root, 'To-do');
+    todo.focus();
+    todo.click();
+    await settle([popover, card]);
+    expect(root.querySelector('dialog')).toBe(dialog);
+    expect(modeButton(root, 'To-do')).toBe(todo);
+    expect(root.activeElement).toBe(todo);
+    expect(modes(root)).toEqual([
+      ['Event', 'false'],
+      ['To-do', 'true'],
+    ]);
+    // The to-do half, on the first list that keeps dates, due on the event's day.
+    expect(root.querySelector('.todo-ring')).not.toBeNull();
+    expect(root.querySelector<HTMLInputElement>('input.cell.title')!.value).toBe(
+      'Pack the swim bag',
+    );
+    expect(text(root.querySelector('.cell.calendar'))).toContain('Chores');
+    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
+    expect(date.value).toBe('2026-11-20');
+    type(root.querySelector<HTMLTextAreaElement>('textarea.cell.notes')!, 'Goggles are in the car');
+    date.value = '2026-11-23';
+    date.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    date.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([popover, card]);
+
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    expect(root.querySelector('dialog')).toBe(dialog);
+    expect(root.querySelector<HTMLInputElement>('input.cell.title')!.value).toBe(
+      'Pack the swim bag',
+    );
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    expect(at.created).toEqual([
+      expect.objectContaining({
+        entity_id: ANNA,
+        event: expect.objectContaining({
+          summary: 'Pack the swim bag',
+          description: 'Goggles are in the car',
+          dtstart: expect.stringMatching(/^2026-11-23T/),
+        }),
+      }),
+    ]);
+    // Opened in the remembered mode, Event the first time, with the switch drawn: remembered.
+    expect(stored()).toEqual(expect.objectContaining({ add: 'event' }));
+  });
+
+  it('opens in the mode of the last Add it remembered, and remembers a switch to To-do', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    let popover = await shown(card, at);
+    let root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Bins out');
+    await settle([popover, card]);
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    expect(at.fake.calls.map((call) => call.message)).toEqual([
+      expect.objectContaining({
+        service: 'add_item',
+        target: { entity_id: CHORES },
+        service_data: { item: 'Bins out', due_date: '2026-11-20' },
+      }),
+    ]);
+    expect(stored()?.add).toBeUndefined();
+    at.fake.calls[0].resolve();
+    await settle([popover, card]);
+    expect(stored()).toEqual(expect.objectContaining({ add: 'todo' }));
+
+    await press(card, '.add-event-button');
+    popover = await shown(card, at);
+    root = popover.shadowRoot!;
+    expect(modes(root)).toEqual([
+      ['Event', 'false'],
+      ['To-do', 'true'],
+    ]);
+    expect(root.querySelector('.todo-panel')).not.toBeNull();
+  });
+
+  it('opens the To-dos view’s + on To-do, with the switch, and remembers no mode', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    expect($(card, '.toolbar-start .add-event-button')?.getAttribute('aria-label')).toBe('Add');
+    await press(card, '.toolbar-start .add-event-button');
+    expect(last().dialogParams.shared?.mode).toBe('todo');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    expect(modes(root)).toEqual([
+      ['Event', 'false'],
+      ['To-do', 'true'],
+    ]);
+    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Dust the shelves');
+    await settle([popover, card]);
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    at.fake.calls[0].resolve();
+    await settle([popover, card]);
+    expect(at.fake.calls).toHaveLength(1);
+    expect(stored()?.add).toBeUndefined();
+  });
+
+  it('seeds a pressed day, which a list without dates then says it does not keep', async () => {
+    const at = home();
+    const card = await mount(
+      { ...LIST_CARD, day_tap_action: { action: 'add-event' }, show_empty_days: true },
+      at,
+    );
+    const days = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')];
+    expect(days[0].getAttribute('aria-label')).toBe('Add');
+    days[1].click();
+    await settle([card]);
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+      '2026-11-21',
+    );
+    const select = root.querySelector<HTMLSelectElement>('select')!;
+    select.value = SHOPPING;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([popover, card]);
+    expect(text(root.querySelector('#todo-kept'))).toBe("Shopping doesn't keep dates.");
+  });
+
+  it('seeds + with today for a to-do where the event starts on the page shown', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, start_date: '2026-11-25' }, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    expect(eventStart(popover)).toContain('Nov 25, 2026');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    const due = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
+    expect(due().value).toBe('2026-11-20');
+    // Unmoved, each half keeps its own day; a day chosen in one carries to the other.
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    expect(eventStart(popover)).toContain('Nov 25, 2026');
+    await setEventStart(popover, card, '2026-11-27');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(due().value).toBe('2026-11-27');
+  });
+
+  it('dates an undated to-do with a day chosen in the event’s form', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    // The To-dos view opens on All, whose + adds an undated to-do.
+    await press(card, '[data-view="todos"]');
+    await press(card, '.toolbar-start .add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const date = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]');
+    expect(date()).toBeNull();
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    await setEventStart(popover, card, '2026-11-25');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(date()?.value).toBe('2026-11-25');
+  });
+
+  it('keeps a due date turned off after the event’s day was carried once', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    await setEventStart(popover, card, '2026-11-21');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    const date = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]');
+    expect(date()?.value).toBe('2026-11-21');
+    date()!.value = '2026-11-22';
+    date()!.dispatchEvent(new Event('change'));
+    await settle([popover, card]);
+    const toggle = root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle([popover, card]);
+    expect(date()).toBeNull();
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(date()).toBeNull();
+    // Moved again, the event's new day dates it again.
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    await setEventStart(popover, card, '2026-11-24');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(date()?.value).toBe('2026-11-24');
+  });
+
+  it('says nothing of the toolbar’s today on a list without dates', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    const select = root.querySelector<HTMLSelectElement>('select')!;
+    select.value = SHOPPING;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([popover, card]);
+    expect(root.querySelector('#todo-kept')).toBeNull();
+  });
+
+  it('adds events only from Grid’s days and the card’s add-event actions', async () => {
+    const at = home();
+    const grid = await mount(
+      { ...LIST_CARD, view: 'grid', day_tap_action: { action: 'add-event' } },
+      at,
+    );
+    const header = grid.shadowRoot!.querySelector<HTMLElement>('.day-add-button')!;
+    expect(header.getAttribute('aria-label')).toBe('Add event');
+    header.click();
+    await settle([grid]);
+    expect(last().dialogParams.shared).toBeUndefined();
+    grid.remove();
+
+    const tapped = await mount(
+      { ...LIST_CARD, tap_action: { action: 'add-event' }, toolbar: { show: false } },
+      at,
+    );
+    $(tapped, '.card-tap-control')?.click();
+    $(tapped, 'ha-card')?.click();
+    await settle([tapped]);
+    expect(requests.length).toBeGreaterThan(1);
+    expect(last().dialogParams.mode).toBe('new');
+    expect(last().dialogParams.shared).toBeUndefined();
+  });
+
+  it('opens the Day Panel’s + on the shared form, in Grid too, due on its day', async () => {
+    const at = home();
+    // A timed to-do Grid has not placed yet is counted after its date, which opens the panel.
+    const card = await mount(
+      { ...LIST_CARD, view: 'grid', day_tap_action: { action: 'add-event' } },
+      at,
+      1200,
+      [pushed('f1', 'Feed the cat', { due: '2026-11-21T09:00:00Z' })],
+    );
+    await press(card, '.todo-grid-more');
+    const panel = await shown(card, at);
+    const add = panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-add')!;
+    expect(add.getAttribute('aria-label')).toBe('Add');
+    add.click();
+    await play(card);
+    const params = last().dialogParams;
+    expect(params.shared?.mode).toBe('event');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+      '2026-11-21',
+    );
+  });
+});
+
+describe('a card whose calendars take no new events', () => {
+  it('names + and each day "Add item", opening the to-do form with no switch', async () => {
+    const at = home(false);
+    const card = await mount({ ...LIST_CARD, day_tap_action: { action: 'add-event' } }, at);
+    expect($(card, '.add-event-button')?.getAttribute('aria-label')).toBe('Add item');
+    const days = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')];
+    expect(days[0].getAttribute('aria-label')).toBe('Add item');
+    days[0].click();
+    await settle([card]);
+    const params = last().dialogParams;
+    expect(params.todo).toBeDefined();
+    expect(params.shared).toBeUndefined();
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    expect(root.querySelector('.todo-add-switch')).toBeNull();
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+      '2026-11-20',
+    );
+  });
+
+  it('draws neither while the card is edited', async () => {
+    const at = home(false);
+    const card = await mount({ ...LIST_CARD, day_tap_action: { action: 'add-event' } }, at);
+    card.editMode = true;
+    await settle([card]);
+    expect(card.shadowRoot!.querySelectorAll('.day-add-button')).toHaveLength(0);
+    $(card, '.add-event-button')?.click();
+    await settle([card]);
+    expect(requests).toEqual([]);
+  });
+});
+
+describe('a write that finishes after its showing', () => {
+  it('lets a to-do session close only the showing it was drawn in', async () => {
+    const popover = document.createElement(EVENT_POPOVER_TAG) as Popover;
+    let late: (() => void) | undefined;
+    const params = (keep: boolean): PopoverModel.PopoverParams => ({
+      mode: 'event',
+      todo: {
+        render: (close) => {
+          if (keep) late ??= close;
+          return html`<p>To-do</p>`;
+        },
+        dispose: () => {},
+      },
+      calendarId: '',
+      calendars: [],
+      canEdit: false,
+      canDelete: false,
+      updated: () => undefined,
+      language: 'en',
+      hour24: true,
+      dark: false,
+    });
+    popover.showDialog(params(true));
+    document.body.appendChild(popover);
+    await settle([popover]);
+    expect(late).toBeDefined();
+    popover.showDialog(params(false));
+    await settle([popover]);
+    late!();
+    for (let step = 0; step < 20; step += 1) {
+      vi.advanceTimersByTime(50);
+      await settle([popover], 1);
+    }
+    expect(popover.shadowRoot!.querySelector('dialog')?.open).toBe(true);
+  });
+
+  it('remembers no mode for an event saved after its showing went away', async () => {
+    const at = home(true, true);
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Swimming');
+    await settle([popover, card]);
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    expect(at.holding).toHaveLength(1);
+    popover.remove();
+    await settle([card]);
+    at.holding[0]();
+    await settle([card]);
+    expect(at.created).toHaveLength(1);
+    expect(stored()?.add).toBeUndefined();
+  });
+
+  it('closes nothing once the popover has closed and opened again', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    type(root.querySelector<HTMLInputElement>('input.cell.title')!, 'Bins out');
+    await settle([popover, card]);
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    expect(at.fake.calls).toHaveLength(1);
+    footButton(root, 'Cancel').click();
+    await vi.advanceTimersByTimeAsync(1000);
+    await settle([popover, card]);
+
+    // The same element shows the next one, as Home Assistant's dialog manager reuses it.
+    await press(card, '.add-event-button');
+    await shown(card, at, popover);
+    expect(root.querySelector('dialog')?.open).toBe(true);
+    at.fake.calls[0].resolve();
+    await vi.advanceTimersByTimeAsync(1000);
+    await settle([popover, card]);
+    expect(root.querySelector('dialog')?.open).toBe(true);
+    expect(root.querySelector('.todo-add-switch')).not.toBeNull();
+  });
+});

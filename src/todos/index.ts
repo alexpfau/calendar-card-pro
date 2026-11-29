@@ -5,6 +5,7 @@
  * own, and calls {@link install} with its kit. Nothing here imports the card at run time.
  */
 
+import { sharedAdd } from './add';
 import { createCalendar } from './calendar';
 import { useIntlLocales } from './intl-locales';
 import {
@@ -211,6 +212,9 @@ export function install(kit: TodoKit): TodoRuntime {
     add(host, anchor) {
       views.get(host)?.add(anchor);
     },
+    sharedAdd(host, press) {
+      return onPage(host) ? sharedAdd(sessionOf(host), press) : undefined;
+    },
     refresh(host) {
       sessions.get(host)?.consumer.refresh();
     },
@@ -218,6 +222,8 @@ export function install(kit: TodoKit): TodoRuntime {
     todosOn: calendar.todosOn,
     leaves: calendar.leaves,
     calendarUpdated: calendar.updated,
+    gridMoved: calendar.gridMoved,
+    gridPreviewed: calendar.previewed,
     panelClosed: calendar.panelClosed,
     overlayState(host) {
       const session = sessionOf(host);
@@ -227,6 +233,7 @@ export function install(kit: TodoKit): TodoRuntime {
         destination: view?.destination() ?? stored.destination,
         sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
         railOpen: view?.railOpen() ?? stored.railOpen,
+        addMode: stored.add,
         lists: session.lists(),
         todos: session.todos(),
       };

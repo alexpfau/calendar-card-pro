@@ -1313,6 +1313,7 @@ export interface TodoListEntry {
   name?: unknown;
   color?: unknown;
   show_in_calendar?: unknown;
+  lane?: unknown;
 }
 
 /** One to-do list, normalized (`todos/config.ts` › `normalizeTodoLists`). */
@@ -1325,6 +1326,12 @@ export interface TodoListConfig {
   color?: string;
   /** Whether the list's dated to-dos appear on calendar days. */
   show_in_calendar: boolean;
+  /**
+   * The lane its to-dos are drawn in where a layout draws lanes: a lane's own name, as a calendar's
+   * `lane` writes it, or a calendar's entity id, meaning the lane that calendar draws in. Absent,
+   * or naming no lane, its to-dos take the day's row under the lanes.
+   */
+  lane?: string;
 }
 
 /** How the sidebar starts where it fits. */

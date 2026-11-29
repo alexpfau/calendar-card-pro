@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { goOverview, mountEditor } from './helpers/editor-host';
+import { layOutGrid } from './helpers/grid-geometry';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -96,6 +97,12 @@ const SHOPPING_ITEMS = [pushed('m1', 'Milk'), pushed('e1', 'Eggs')];
 const SATURDAY_ERRANDS = Array.from({ length: 9 }, (_, at) =>
   pushed(`r${at}`, `Errand ${at + 1}`, { due: '2026-11-21' }),
 );
+/** Grid's timed ones: two close enough on Friday to share one marker, and one on Saturday. */
+const GRID_ERRANDS = [
+  pushed('k1', 'Feed the cat', { due: '2026-11-20T10:30:00Z' }),
+  pushed('k2', 'Water the ferns', { due: '2026-11-20T10:40:00Z' }),
+  pushed('k3', 'Pick up the parcel', { due: '2026-11-21T14:00:00Z' }),
+];
 
 /** Home Assistant with two lists and one calendar. */
 function home() {
@@ -130,6 +137,9 @@ const frames = {
   cancel: window.cancelAnimationFrame,
 };
 
+/** Takes away Grid's laid-out sizes, where a render put them in place. */
+let unlayOut: () => void = () => {};
+
 /** The to-do surfaces this build turns on, which every test here starts from and goes back to. */
 const SHIPPED_SURFACES = [...TodoConfig.TODO_SURFACES];
 
@@ -146,6 +156,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  unlayOut();
+  unlayOut = () => {};
   document.body.replaceChildren();
   TodoConfig.TODO_SURFACES.clear();
   for (const surface of SHIPPED_SURFACES) TodoConfig.TODO_SURFACES.add(surface);
@@ -225,7 +237,7 @@ const TODO_SURFACES =
   '.todo-sidebar, .todo-view, .view-switcher[data-minimal], .todo-status, .todos-button, .todos-entry, ' +
   '.legend-chip.todo-list, .legend-menu-row.todo-list, ' +
   '.todo-cell, .todo-line, .todo-month-mark, .todo-narrow-row, .todo-dl-head .todo-entry, ' +
-  '.month-more.todo-cal';
+  '.month-more.todo-cal, .todo-grid-pill, .todo-grid-mark, .todo-grid-day';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
 function entryOf(element: Element): { group: string; selector: string } | undefined {
@@ -281,6 +293,14 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   drawn.push({ name: 'a wide month’s days', card: month });
   const narrow = await mount(closed, busy, 375, SATURDAY_ERRANDS);
   drawn.push({ name: 'a narrow month’s days', card: narrow });
+  // Grid's band pills and overdue entry, its markers, one standing for two, and a day's mark, laid
+  // out as a browser would; last, and on lists of its own, so nothing above is laid out so.
+  unlayOut = layOutGrid();
+  const grid = await mount({ ...closed, view: 'grid', days_to_show: 3 }, home(), 1200, [
+    ...SATURDAY_ERRANDS,
+    ...GRID_ERRANDS,
+  ]);
+  drawn.push({ name: 'Grid’s days', card: grid });
   return drawn;
 }
 
@@ -351,6 +371,19 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-entry ⊃ svg.todo-entry-glyph',
         '.todo-entry ⊃ svg.todo-icon.todo-chevron',
         '.todo-entry-line ⊃ svg.todo-entry-glyph',
+        // Grid's overdue entry in the band, a marker standing for several, and a day's mark: the
+        // To-dos page; a pill or a marker of one to-do: its list.
+        '.todo-grid-entry ⊃ span.todo-grid-title',
+        '.todo-grid-entry ⊃ svg.todo-entry-glyph',
+        '.todo-grid-group ⊃ span.todo-grid-extra',
+        '.todo-grid-group ⊃ span.todo-grid-title',
+        '.todo-grid-group ⊃ span.todo-line-ring',
+        '.todo-grid-mark ⊃ span',
+        '.todo-grid-mark ⊃ span.todo-line-ring',
+        '.todo-grid-marker[data-key] ⊃ span.todo-grid-title',
+        '.todo-grid-marker[data-key] ⊃ span.todo-line-ring',
+        '.todo-grid-pill[data-key] ⊃ span.todo-grid-title',
+        '.todo-grid-pill[data-key] ⊃ span.todo-line-ring',
         '.todo-group[data-group^="completed:"] ⊃ button.todo-button.todo-clear',
         '.todo-group[data-group^="completed:"] ⊃ h3.todo-group-heading.todo-list-heading',
         '.todo-group[data-group^="fold:"] ⊃ span',
@@ -476,9 +509,11 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-group[data-group^="completed:"]': [CHORES],
         '.todo-group[data-group^="fold:"]': [CHORES],
         '.todo-rail-row[data-at^="list:"]': [CHORES, SHOPPING],
-        // A day's to-dos, in List and a month's Day List, and on a wide month's lines.
+        // A day's to-dos, in List and a month's Day List, on a wide month's lines and in Grid.
         '.todo-cell[data-key]': [CHORES],
         '.todo-line[data-key]': [CHORES],
+        '.todo-grid-pill[data-key]': [CHORES],
+        '.todo-grid-marker[data-key]': [CHORES],
       });
     },
   );

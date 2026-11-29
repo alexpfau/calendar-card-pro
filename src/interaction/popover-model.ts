@@ -85,6 +85,48 @@ export interface TodoPopoverSession {
   readonly color?: string;
   /** Whether a write is under way, which leaves Escape and Back to close it all the same. */
   readonly busy?: boolean;
+  /**
+   * What an add form shares with the event form across the Event | To-do switch: the title, the
+   * notes and the date (spec §10.2). Only the add form has it.
+   */
+  readonly carry?: {
+    read(): AddCarry;
+    write(carry: AddCarry): void;
+  };
+}
+
+/** The fields the Event | To-do switch carries from one mode to the other (spec §10.2). */
+export interface AddCarry {
+  readonly title: string;
+  readonly notes: string;
+  /** The day, `YYYY-MM-DD`: the event's start day, or the to-do's due day while it has one. */
+  readonly date?: string;
+}
+
+/** The add form's two modes (spec §10.1). */
+export type AddMode = 'event' | 'todo';
+
+/**
+ * The add form shared between an event and a to-do (spec §10.1), from `todos.js`: the to-do half,
+ * kept for the whole showing, the mode it opens in and the Event | To-do switch over both halves.
+ */
+export interface SharedAdd {
+  readonly mode: AddMode;
+  readonly todo: TodoPopoverSession;
+  /**
+   * The switch, where the card can add both kinds; absent, the to-do form stands alone.
+   *
+   * @param mode - The mode shown
+   * @param choose - Shows a mode
+   * @param busy - Whether an add is under way, which holds the mode
+   */
+  renderSwitch?(
+    mode: AddMode,
+    choose: (mode: AddMode) => void,
+    busy: boolean,
+  ): import('lit').TemplateResult;
+  /** An Add in a mode succeeded, which remembers the mode where the form opened in the stored one. */
+  added(mode: AddMode): void;
 }
 
 /** What the card hands the popover, through Home Assistant's `show-dialog`. */
@@ -96,6 +138,12 @@ export interface PopoverParams {
    * disposes when it closes (spec §11).
    */
   todo?: TodoPopoverSession;
+  /**
+   * A new event's form shared with a to-do's, for a card that can add both (spec §10.1): the
+   * popover draws the switch and the half it shows in one dialog, and disposes the to-do half
+   * when it closes.
+   */
+  shared?: SharedAdd;
   /** The event's calendar, or for a new event the one preselected. */
   calendarId: string;
   /** The event as stored, for an existing one. */

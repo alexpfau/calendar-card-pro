@@ -998,11 +998,12 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
 ];
 
 /**
- * A to-do list's page (spec §18.2), on a card with lists alone. Who the list is comes first, its
- * name and then its color as the heading names them, both drawn on every list's page since every
- * list has both; then the one decision a dated list needs, whether its to-dos appear on calendar
- * days, which a card with lists alone withholds; then what the list can do, which no setting here
- * changes, so it holds facts rather than fields.
+ * A to-do list's page (spec §18.2). Who the list is comes first, its name and then its color as
+ * the heading names them, both drawn on every list's page since every list has both; then where
+ * its dated to-dos go: whether they appear on calendar days, which a card with lists alone
+ * withholds, and the lane they are drawn in, which a card whose layouts draw no lanes withholds
+ * (spec §5); then what the list can do, which no setting here changes, so it holds facts rather
+ * than fields.
  */
 export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
   {
@@ -1012,7 +1013,13 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
       ['todo_list:color', E],
     ],
   },
-  { key: 'heading.where_it_appears', fields: [['todo_list:show_in_calendar', E]] },
+  {
+    key: 'heading.where_it_appears',
+    fields: [
+      ['todo_list:show_in_calendar', E],
+      ['todo_list:lane', E],
+    ],
+  },
   { key: 'heading.what_list_can_do', fields: [], extras: ['todo-facts'] },
 ];
 

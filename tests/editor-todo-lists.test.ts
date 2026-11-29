@@ -519,6 +519,31 @@ describe('a list’s page', () => {
     ).toContain('Appears once the card has a calendar.');
   });
 
+  it('offers Lane once a layout draws lanes, and writes it to the list’s own entry', async () => {
+    const plain = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
+    await press(plain, 'todo-row:0');
+    expect(plain.shadowRoot!.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Appears once a layout draws Calendar Lanes.',
+    );
+    const laned = await mountEditor(card({ lanes: true, todo_lists: ['todo.chores'] }), {
+      hass: hass(),
+    });
+    await press(laned, 'todo-row:0');
+    const settings = [...laned.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
+      (each) => each.dataset.setting,
+    );
+    expect(settings).toEqual([
+      'todo_list:name',
+      'todo_list:color',
+      'todo_list:show_in_calendar',
+      'todo_list:lane',
+    ]);
+    await changeList(laned, 'lane', 'calendar.anna');
+    expect(written(laned)).toEqual([{ entity: 'todo.chores', lane: 'calendar.anna' }]);
+    await press(laned, 'reset:todo_list:lane');
+    expect(written(laned)).toEqual(['todo.chores']);
+  });
+
   it('says a list that cannot take due dates still shows the dates its integration sends', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.groceries'] }), { hass: hass() });
     await press(editor, 'todo-row:0');

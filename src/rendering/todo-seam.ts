@@ -12,9 +12,6 @@ import type { TemplateResult } from 'lit';
 import type { CalendarEventData } from '../config/types';
 import type { MonthWeekLayout } from '../utils/month-layout';
 
-/** Which layout draws the day. */
-export type TodoLayout = 'list' | 'column' | 'grid' | 'month' | 'month-narrow' | 'day-rows';
-
 /** What a layout hands the leaves to draw a day's rows, its events among them. */
 export interface TodoRows {
   /** The events the day draws, whose times place its to-dos among them. */
@@ -31,6 +28,14 @@ export interface TodoRows {
   readonly staged?: boolean;
   /** Whether the overdue entry leads the rows, as in the Day Panel; a Day List's is its header's. */
   readonly entry?: boolean;
+  /**
+   * On a day drawn in lanes, which rows these are: a lane's, by its key, its list's to-dos among its
+   * events, or `null` for the day's own row under the lanes, holding the overdue entry, the to-dos
+   * no drawn lane takes and the day's one "+N more" (spec §5). Absent for a day without lanes.
+   */
+  readonly lane?: string | null;
+  /** The lanes drawn, by key, in order, beside `lane`. */
+  readonly lanes?: ReadonlyArray<string>;
 }
 
 /** What a wide month's week tells the leaves about a day holding to-dos. */
@@ -59,12 +64,49 @@ export interface TodoMonthCell {
   readonly items: unknown;
 }
 
+/** What Grid tells the leaves about its days (spec §4.4). */
+export interface TodoGridInput {
+  /** Each drawn day's `todos`, by column; undefined where a day holds none. */
+  readonly days: ReadonlyArray<unknown>;
+  /** The banners as the band placed them: first column, columns spanned, row from 1. */
+  readonly banners: ReadonlyArray<{
+    readonly column: number;
+    readonly span: number;
+    readonly row: number;
+  }>;
+  /** `allday_band_max_rows`. */
+  readonly maxRows: number;
+  /** The drawn hours, as minutes of the day. */
+  readonly startMin: number;
+  readonly endMin: number;
+  /** The lanes each day is divided among, by key, in order; empty for none. */
+  readonly lanes: ReadonlyArray<string>;
+}
+
+/**
+ * What Grid draws of its to-dos, each after an existing part of its own, never in one's place:
+ * band pills after the banners, the day marks after the day headers, the markers after the day
+ * rules.
+ */
+export interface TodoGridParts {
+  /** The band rows the to-dos need, the highest used; 0 for none. */
+  readonly bandRows: number;
+  readonly band: unknown;
+  readonly head: unknown;
+  readonly plane: unknown;
+}
+
 /** What the layouts draw a day holding to-dos with. */
 export interface TodoLeaves {
-  /** A day around the layout's own markup for it, where it draws no rows of its own: Grid's. */
-  day(layout: TodoLayout, todos: unknown, events: () => TemplateResult): TemplateResult;
+  /** Grid's to-dos, placed where its events leave room (spec §4.4). */
+  grid(input: TodoGridInput): TodoGridParts;
   /** A day's rows, its events among them, in the day's order (spec §4.1). */
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
+  /**
+   * Whether a day drawn in lanes draws any of its to-dos in a lane, by its key, or in its own row
+   * under them for `null` (spec §5).
+   */
+  inLane(todos: unknown, lane: string | null, lanes: ReadonlyArray<string>): boolean;
   /** How many rows a day's to-dos take in a Day List. */
   count(todos: unknown): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */
@@ -99,17 +141,13 @@ export function todoLeaves(todos: unknown): TodoLeaves | undefined {
 }
 
 /**
- * A day as its layout draws it, through the leaves where it holds to-dos.
+ * The leaves where any of a layout's days holds to-dos and they are here.
  *
- * @param layout - The layout
- * @param todos - The day's `todos`, as `composeTodoDays` attached them
- * @param events - The layout's own markup for the day
- * @returns The day
+ * @param days - The days drawn
+ * @returns The leaves, or undefined for the layout's own path
  */
-export function aroundDay<T extends TemplateResult | typeof import('lit').nothing>(
-  layout: TodoLayout,
-  todos: unknown,
-  events: () => T,
-): T | TemplateResult {
-  return todos && leaves ? leaves.day(layout, todos, events as () => TemplateResult) : events();
+export function todoLeavesOf(
+  days: ReadonlyArray<{ readonly todos?: unknown }>,
+): TodoLeaves | undefined {
+  return leaves && days.some((day) => day.todos) ? leaves : undefined;
 }

@@ -832,13 +832,22 @@ describe('the ways in', () => {
 
 describe('+ in the To-dos view', () => {
   it('takes the place the toolbar keeps for it where no calendar can be written', async () => {
-    // Anna's calendar takes no new events here, so the calendar draws no +.
+    // Anna's calendar takes no new events here, so + adds to-dos alone, in the calendar too: it
+    // fills the room kept for it there, and opens the to-do form with no switch (spec §10.1).
     const at = home();
     const card = await mount({ ...LIST_CARD, toolbar: { show: true, legend: false } }, at);
-    expect($(card, '.toolbar-start .add-event-button')).toBeNull();
     const start = () => $$(card, '.toolbar-start > *').map((each) => each.className);
-    // ◧'s room, then +'s.
-    expect(start()).toEqual(['todos-slot', 'todos-slot']);
+    // ◧'s room, then +.
+    expect(start()).toEqual(['todos-slot', 'toolbar-button add-event-button']);
+    const calendarAdd = $(card, '.toolbar-start .add-event-button');
+    expect(calendarAdd?.getAttribute('aria-label')).toBe('Add item');
+    calendarAdd!.click();
+    await settle([card]);
+    const form = await popover(card, at);
+    expect(form.querySelector('.todo-add-switch')).toBeNull();
+    expect(form.querySelector('input.cell.title')).not.toBeNull();
+    form.querySelector<HTMLButtonElement>('.foot .btn.end')!.click();
+    await settle([card]);
     await press(card, '[data-view="todos"]');
     expect(start()).toEqual([
       'toolbar-button todos-button pressed',

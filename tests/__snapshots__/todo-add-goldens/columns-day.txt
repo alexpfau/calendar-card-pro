@@ -1,0 +1,152 @@
+# columns-day
+# no lists
+## params
+{
+  "mode": "new",
+  "calendarId": "calendar.anna",
+  "calendars": [
+    {
+      "id": "calendar.anna",
+      "name": "Anna",
+      "color": "var(--primary-color, #03a9f4)"
+    },
+    {
+      "id": "calendar.ben",
+      "name": "Ben",
+      "color": "var(--primary-color, #03a9f4)"
+    }
+  ],
+  "times": {
+    "allDay": false,
+    "start": "[date 2026-06-17T10:00:00.000Z]",
+    "end": "[date 2026-06-17T11:00:00.000Z]"
+  },
+  "canEdit": true,
+  "canDelete": false,
+  "anchor": {
+    "x": 0,
+    "y": 0,
+    "rect": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    }
+  },
+  "updated": "[function]",
+  "language": "en",
+  "hour24": true,
+  "dark": false
+}
+## popover
+<dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">
+  #text "\n        "
+  <div class="panel" style="--event-color:var(--primary-color, #03a9f4);max-height:744px;">
+    #text "\n          "
+    #comment "?lit$#$"
+    #text "\n          "
+    <h2 id="popover-title" class="visually-hidden" tabindex="-1">
+      #text "\n            "
+      #comment "?lit$#$"
+      #text "Summary"
+      #text "\n          "
+    #text "\n          "
+    <button class="btn reveal">
+      #text "\n            "
+      #comment "?lit$#$"
+      #text "Close"
+      #text "\n          "
+    #text "\n          "
+    <div class="group">
+      #text "\n            "
+      <span class="bar">
+      #text "\n            "
+      <div class="stack">
+        #comment "?lit$#$"
+        <input class="cell title" autofocus="" placeholder="Summary" aria-label="Summary">
+          @checked false
+          @value ""
+          @indeterminate false
+        #text " "
+        #comment "?lit$#$"
+        <button class="cell time" aria-expanded="false">
+          #text "\n            "
+          #comment "?lit$#$"
+          <div class="when">
+            #comment "?lit$#$"
+            #text "Jun 17, 2026  10:00 – 11:00"
+          #text "\n        "
+          #comment "?lit$#$"
+          #text "\n        "
+          #comment "?lit$#$"
+          <div class="sub dim">
+            #comment "?lit$#$"
+            #text "Repeat"
+          #comment "?"
+          #text "\n          "
+      #text "\n          "
+    #text "\n          "
+    #comment "?lit$#$"
+    <div class="cell with-pin">
+      #text "\n      "
+      <input class="plain" placeholder="Location" aria-label="Location">
+        @checked false
+        @value ""
+        @indeterminate false
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n    "
+    #text " "
+    #comment "?lit$#$"
+    <label class="cell calendar popup">
+      #text "\n      "
+      #comment "?lit$#$"
+      <span class="dot" style="background:var(--primary-color, #03a9f4)">
+      #text "\n      "
+      <select aria-label="Calendar">
+        @value "calendar.anna"
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment ""
+        <option value="calendar.anna" selected="">
+          #text "\n              "
+          #comment "?lit$#$"
+          #text "Anna"
+          #text "\n            "
+        #comment ""
+        #comment ""
+        <option value="calendar.ben">
+          #text "\n              "
+          #comment "?lit$#$"
+          #text "Ben"
+          #text "\n            "
+        #comment ""
+        #text "\n      "
+      #text "\n    "
+    #text " "
+    #comment "?lit$#$"
+    <div class="cell notes dim">
+      #text "\n            "
+      <button class="btn reveal" aria-label="Edit: Description">
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "Edit"
+        #text "\n            "
+      #text "\n            "
+      <span class="lines">
+        #comment "?lit$#$"
+        #text "Description"
+      #text "\n          "
+    #text "\n          "
+    #comment "?lit$#$"
+    #text " "
+    #comment "?lit$#$"
+    #text " "
+    #comment "?lit$#$"
+    #text "\n          "
+    #comment "?lit$#$"
+    #text "\n        "
+  #text "\n        "
+  #comment "?lit$#$"
+  #text "\n      "
+# a list that cannot take a to-do: the same

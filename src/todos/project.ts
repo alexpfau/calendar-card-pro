@@ -196,10 +196,7 @@ export function mergeDay(
   entry = false,
 ): DayItem[] {
   const time = (todo: DayTodo) => todo.minute ?? ALL_DAY;
-  // Later instants first under `latest_first`, ties still in list and provider order.
-  const queue = latestFirst
-    ? [...todos].sort((a, b) => compareAt(at(b), at(a)) || byList(a, b))
-    : [...todos];
+  const queue = drawnOrder(todos, latestFirst);
   const comesBefore = (todo: DayTodo, event: CalendarEventData) =>
     latestFirst ? time(todo) > eventTime(event, key) : time(todo) < eventTime(event, key);
   const items: DayItem[] = entry ? [{ kind: 'entry' }] : [];
@@ -212,6 +209,46 @@ export function mergeDay(
   });
   while (next < queue.length) items.push({ kind: 'todo', todo: queue[next++] });
   return items;
+}
+
+/**
+ * A day's to-dos in the order it draws them: as they are, or under `latest_first` later instants
+ * first, ties still in list and provider order.
+ *
+ * @param todos - The day's to-dos, in their own order
+ * @param latestFirst - Whether the day reads latest first
+ * @returns The to-dos
+ */
+export function drawnOrder(todos: readonly DayTodo[], latestFirst: boolean): DayTodo[] {
+  return latestFirst
+    ? [...todos].sort((a, b) => compareAt(at(b), at(a)) || byList(a, b))
+    : [...todos];
+}
+
+/**
+ * A day drawn in lanes, its to-dos capped as a List or Columns day's are, the first
+ * {@link TODO_ROWS_PER_DAY} in the order it draws them kept: each kept one in its list's lane where
+ * that lane is drawn, the others in the day's own row with its overdue entry and its one
+ * "+N more" (spec §5).
+ *
+ * @param todos - The day's to-dos, in their own order
+ * @param latestFirst - Whether the day reads latest first
+ * @param laneOf - The lane a to-do's list is drawn in, or null for none drawn
+ * @returns The to-dos each lane draws, by key, those the day's row draws under `null`, and how
+ *   many "+N more" counts
+ */
+export function splitByLane(
+  todos: readonly DayTodo[],
+  latestFirst: boolean,
+  laneOf: (todo: DayTodo) => string | null,
+): { readonly lanes: ReadonlyMap<string | null, readonly DayTodo[]>; readonly more: number } {
+  const kept = drawnOrder(todos, latestFirst).slice(0, TODO_ROWS_PER_DAY);
+  const lanes = new Map<string | null, DayTodo[]>();
+  for (const todo of kept) {
+    const lane = laneOf(todo);
+    lanes.set(lane, [...(lanes.get(lane) ?? []), todo]);
+  }
+  return { lanes, more: todos.length - kept.length };
 }
 
 /**

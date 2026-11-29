@@ -274,6 +274,8 @@ function renderColumnLaneCells(
   const eventsClass = ViewConfig.hasEventGap(config)
     ? 'column-events with-event-gap'
     : 'column-events';
+  const keys = heads.map((head) => head.key);
+  const leaves = todoLeaves(day.todos);
 
   // Each lane's cell is placed outright, in its lane's row, so the notice laid down the lanes
   // over the empty cells cannot move one out of its place.
@@ -285,8 +287,25 @@ function renderColumnLaneCells(
     const repeated = Presentation.repeatedCountdowns(laneDay.events, config, language);
     const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, lane.index) : undefined;
     const describedBy = [dayLabelId, ofEvent?.id].filter(Boolean).join(' ') || undefined;
-    // A lane's cell holding events is a group named by its header, as a list's is.
-    const grouped = ofEvent !== undefined && events.length > 0;
+    // The to-dos of the lists drawn in this lane, among its events (spec §5).
+    const todos = lane && leaves?.inLane(day.todos, lane.head.key, keys) ? leaves : undefined;
+    // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
+    const grouped = ofEvent !== undefined && (events.length > 0 || todos !== undefined);
+    const event = (index: number, at = index, rows?: number) =>
+      renderColumnEvent(
+        laneDay.events[index],
+        laneDay,
+        at,
+        config,
+        language,
+        weatherForecasts,
+        hass,
+        eventsTappable,
+        describedBy,
+        repeated.has(index),
+        ofEvent?.label,
+        rows,
+      );
     return html`<div
       class=${lane ? 'lane-cell' : 'lane-cell lane-across'}
       data-lane=${lane?.head.key ?? nothing}
@@ -296,36 +315,29 @@ function renderColumnLaneCells(
       .calendarCardDaySlot=${lane ? Activation.daySlot(day.timestamp, lane.head.key) : undefined}
     >
       <div class=${eventsClass}>
-        ${repeat(
-          laneDay.events,
-          (event, index) => `${event._entityId}-${event.summary}-${index}`,
-          (event, index) =>
-            renderColumnEvent(
-              event,
-              laneDay,
-              index,
-              config,
-              language,
-              weatherForecasts,
-              hass,
-              eventsTappable,
-              describedBy,
-              repeated.has(index),
-              ofEvent?.label,
-            ),
-        )}
+        ${
+          todos && lane
+            ? todos.rows('column', day.todos, { events, event, lane: lane.head.key, lanes: keys })
+            : repeat(
+                laneDay.events,
+                (each, index) => `${each._entityId}-${each.summary}-${index}`,
+                (_each, index) => event(index),
+              )
+        }
       </div>
     </div>`;
   };
 
   return html`${heads.map((head, index) => cell(lanes[index], { head, index }))}${
-    todoLeaves(day.todos)
+    leaves?.inLane(day.todos, null, keys)
       ? html`<div
           class="lane-cell todo-across"
           style=${styleMap({ gridArea: `${heads.length + 2} / 1` })}
         >
           <div class=${eventsClass}>
-            ${todoLeaves(day.todos)!.rows('column', day.todos, {
+            ${leaves.rows('column', day.todos, {
+              lane: null,
+              lanes: keys,
               events: rest,
               event: (index, at, rows) =>
                 renderColumnEvent(
@@ -575,9 +587,12 @@ export function renderColumnGroupedEvents(
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
-  // A day's to-dos belong to no lane yet: where one holds any, every column spans one row more,
-  // under the lanes, which holds them.
-  const laneRows = heads.length + (lanes && days.some((day) => todoLeaves(day.todos)) ? 1 : 0);
+  // A day's to-dos no drawn lane takes, its overdue entry and its "+N more": where one holds any,
+  // every column spans one row more, under the lanes, which holds them (spec §5).
+  const keys = heads.map((head) => head.key);
+  const laneRows =
+    heads.length +
+    (lanes && days.some((day) => todoLeaves(day.todos)?.inLane(day.todos, null, keys)) ? 1 : 0);
   // The lane track comes first, so every day moves one track along.
   const offset = lanes ? 1 : 0;
   const weekRows = buildWeekRows(days, boundaries, config, offset);

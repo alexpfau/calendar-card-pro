@@ -14,6 +14,7 @@
 import type { TemplateResult } from 'lit';
 
 import { deepActive } from './checkoff';
+import { createGrid } from './grid';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import type { Model, RowModel } from './model';
@@ -29,6 +30,7 @@ import {
   overdueCount,
   planMonthDay,
   projectTodos,
+  splitByLane,
 } from './project';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
@@ -75,9 +77,12 @@ const COVERED = Object.freeze({ kind: 'covered' });
 /** What the to-dos on calendar days hand the runtime. */
 export interface CalendarParts {
   compose(days: EventsByDay[], host: TodoHost): EventsByDay[];
+  gridMoved(host: TodoHost): boolean;
   todosOn(start: Date, days: number, host: TodoHost): unknown[];
   readonly leaves: TodoLeaves;
   updated(host: TodoHost): void;
+  /** Grid painted, moved or took away a new or dragged event's block outside an update. */
+  previewed(host: TodoHost): void;
   panelClosed(host: TodoHost, lost?: Date): void;
 }
 
@@ -423,8 +428,22 @@ export function createCalendar(
       const todos = rows.todos === undefined ? day.todos : day.todos.slice(0, rows.todos);
       return mergeDay(events, todos, day.key, false, !!rows.entry && day.overdue > 0);
     }
+    if (rows.lanes && rows.lane !== undefined) {
+      const split = laneSplit(day, rows.lanes);
+      const todos = split.lanes.get(rows.lane) ?? [];
+      if (rows.lane !== null) return mergeDay(events, todos, day.key, day.latestFirst);
+      const items = mergeDay(events, todos, day.key, day.latestFirst, day.overdue > 0);
+      return split.more > 0 ? [...items, { kind: 'more', count: split.more }] : items;
+    }
     return capTodos(mergeDay(events, day.todos, day.key, day.latestFirst, day.overdue > 0));
   };
+
+  /** A laned day's kept to-dos by the lane drawing each, `null` for its own row (spec §5). */
+  const laneSplit = (day: CalendarDay, lanes: readonly string[]) =>
+    splitByLane(day.todos, day.latestFirst, (todo) => {
+      const lane = day.session.laneOf(todo.list.id);
+      return lane !== undefined && lanes.includes(lane) ? lane : null;
+    });
 
   /** The Day Panel's status row among its rows. */
   const STATUS = Symbol('status');
@@ -746,8 +765,29 @@ export function createCalendar(
   // THE LEAVES
   //---------------------------------------------------------------------------
 
+  const grid = createGrid(kit, {
+    open,
+    pressEntry,
+    overdueWords,
+    todoPanelName,
+    separator,
+    moreText,
+    moreParts,
+    denseName,
+    glyph,
+    laneOf: (session, listId) => session.laneOf(listId),
+  });
+
   const leaves: TodoLeaves = {
-    day: (_layout, _todos, events) => events(),
+    grid: grid.leaf,
+    inLane: (todos, lane, lanes) => {
+      const day = todos as CalendarDay;
+      const split = laneSplit(day, lanes);
+      return (
+        (split.lanes.get(lane)?.length ?? 0) > 0 ||
+        (lane === null && (day.overdue > 0 || split.more > 0))
+      );
+    },
     rows: rowsLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),
@@ -966,8 +1006,6 @@ export function createCalendar(
       if (!session) return days;
       remember(session);
       const calendar = host.calendar();
-      // Grid's to-dos are the next landing's.
-      if (calendar.view === 'grid') return days;
       const projection = project(session);
       const attached = new Map<string, CalendarDay>();
       for (const [key, todos] of projection.days) {
@@ -985,6 +1023,15 @@ export function createCalendar(
         first.getMonth(),
         first.getDate() + calendar.days - 1,
       );
+      if (calendar.view === 'grid') {
+        // Only the days Grid draws: a to-do leaving one it does not draw moves nothing it draws.
+        const from = dayKey(first);
+        const to = dayKey(last);
+        grid.composed(
+          session,
+          [...attached.values()].filter((day) => day.key >= from && day.key <= to),
+        );
+      }
       return composeDays(
         days,
         attached,
@@ -1015,15 +1062,24 @@ export function createCalendar(
       });
     },
     leaves,
+    gridMoved(host) {
+      const session = sessionOf(host);
+      return session ? grid.moved(session) : false;
+    },
     updated(host) {
       const session = sessionOf(host);
       if (!session) return;
+      grid.measure(session);
       const was = focused.get(session);
       focused.delete(session);
       const active = activeIn(host.root());
       // A focused to-do left with its row: focus follows the chain, never to the page.
       const lost = was && !was.element.isConnected && (!active || active === host.root()?.host);
       if (lost) chain(session, was);
+    },
+    previewed(host) {
+      const session = sessionOf(host);
+      if (session) grid.measure(session);
     },
     panelClosed(host, lost) {
       const session = sessionOf(host);

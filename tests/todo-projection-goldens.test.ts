@@ -80,6 +80,28 @@ const EVENTS = [
   timed(ANNA, 'Market', '2026-06-24', '11:00', '11:30'),
 ];
 
+/**
+ * What Grid's cases add: an all-day day today, a second bar over Camp, which a band of one row
+ * drops, and two events over Thursday's Swimming, which a cap of two collapses.
+ */
+const GRID_EVENTS = [
+  ...EVENTS,
+  {
+    calendar: ANNA,
+    summary: 'Bake sale',
+    start: { date: '2026-06-17' },
+    end: { date: '2026-06-18' },
+  },
+  {
+    calendar: BEN,
+    summary: 'Grandma visits',
+    start: { date: '2026-06-19' },
+    end: { date: '2026-06-21' },
+  },
+  timed(ANNA, 'Call with the bank', '2026-06-18', '16:15', '17:15'),
+  timed(BEN, 'Pick up the parcel', '2026-06-18', '16:30', '17:00'),
+];
+
 /** Chores keeps no dates; Shopping's are all ahead and stay off calendar days. */
 const CHORE_ITEMS = [
   pushed('c1', 'Dust the shelves'),
@@ -103,7 +125,10 @@ const STRINGS: Record<string, string> = {
 };
 
 /** A Home Assistant with both calendars and both lists, whose lists push their items. */
-function fakeHass(lists: boolean): Types.Hass {
+function fakeHass(
+  lists: boolean,
+  events: ReadonlyArray<(typeof EVENTS)[number]> = EVENTS,
+): Types.Hass {
   const state = (id: string, name: string, value = 'off', features = 7) => ({
     entity_id: id,
     state: value,
@@ -160,9 +185,9 @@ function fakeHass(lists: boolean): Types.Hass {
       const at = (when: { dateTime?: string; date?: string }) =>
         Date.parse(when.dateTime ?? `${when.date}T00:00:00Z`);
       return Promise.resolve(
-        EVENTS.filter(
-          (event) => event.calendar === id && at(event.start) < to && at(event.end) > from,
-        ).map(({ calendar: _calendar, ...event }) => structuredClone(event)),
+        events
+          .filter((event) => event.calendar === id && at(event.start) < to && at(event.end) > from)
+          .map(({ calendar: _calendar, ...event }) => structuredClone(event)),
       );
     },
     localize: (key: string) => STRINGS[key] ?? '',
@@ -179,6 +204,8 @@ interface Case {
   readonly capacity?: number;
   /** Opens the Day Panel through the element matching this selector. */
   readonly opens?: string;
+  /** The events, where the case needs more than the shared ones. */
+  readonly events?: ReadonlyArray<(typeof EVENTS)[number]>;
 }
 
 const CASES: ReadonlyArray<Case> = [
@@ -215,6 +242,47 @@ const CASES: ReadonlyArray<Case> = [
     config: { view: 'month' },
     width: 1200,
     opens: '.month-more',
+  },
+  { name: 'grid', config: { view: 'grid', days_to_show: 7 }, width: 1200, events: GRID_EVENTS },
+  {
+    name: 'grid-columns',
+    config: { view: 'grid', days_to_show: 7, time_grid: { overlap_layout: 'columns' } },
+    width: 1200,
+    events: GRID_EVENTS,
+  },
+  {
+    name: 'grid-lanes',
+    config: { view: 'grid', days_to_show: 3, lanes: true },
+    width: 1200,
+    events: GRID_EVENTS,
+  },
+  {
+    name: 'grid-card-height',
+    config: { view: 'grid', days_to_show: 7, card_height: '560px' },
+    width: 1200,
+    events: GRID_EVENTS,
+  },
+  {
+    name: 'grid-narrow',
+    config: { view: 'grid', days_to_show: 7 },
+    width: 400,
+    events: GRID_EVENTS,
+  },
+  {
+    name: 'grid-band-one-row',
+    config: { view: 'grid', days_to_show: 7, time_grid: { allday_band_max_rows: 1 } },
+    width: 1200,
+    events: GRID_EVENTS,
+  },
+  {
+    name: 'grid-two-at-once',
+    config: {
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: { max_simultaneous_events: 2, overlap_layout: 'columns' },
+    },
+    width: 1200,
+    events: GRID_EVENTS,
   },
 ];
 
@@ -271,7 +339,7 @@ async function record(entry: Case, lists: boolean): Promise<string> {
       ...entry.config,
       ...(lists ? LISTS : {}),
     });
-    card.hass = fakeHass(lists);
+    card.hass = fakeHass(lists, entry.events);
     document.body.appendChild(card);
     await play(card, 0);
     deliverWidth(card, entry.width);

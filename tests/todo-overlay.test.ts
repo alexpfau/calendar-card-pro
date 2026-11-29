@@ -1,0 +1,361 @@
+/**
+ * The full-size card of a card with to-do lists (spec §8.6), through the real overlay element and
+ * the real `todos.js`: the opener is authoritative. Lists written only in `overlay:` activate
+ * nothing, the overlay's own lists and lock never replace or widen the opener's, its `view` never
+ * starts it on To-dos, its sidebar docks by its own width, and its add form opens on the opener's
+ * mode and remembers nothing. Only Home Assistant is a fake.
+ *
+ * Friday, November 20, 2026, 10:00 UTC. Every name is invented.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import '../src/rendering/overlay';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import * as TodoConfig from '../src/config/todo-config';
+import type * as Types from '../src/config/types';
+import type * as PopoverModel from '../src/interaction/popover-model';
+import { OVERLAY_TAG } from '../src/rendering/overlay';
+import * as Logger from '../src/utils/logger';
+import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const ANNA = 'calendar.anna';
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  fitToWidth(width: number): void;
+  readonly effectiveView: string;
+  updateComplete: Promise<unknown>;
+};
+
+type Dialog = Card & { showDialog(params: unknown): void };
+
+const LISTS = {
+  [CHORES]: { state: '1', attributes: { supported_features: 127, friendly_name: 'Chores' } },
+  [SHOPPING]: { state: '1', attributes: { supported_features: 127, friendly_name: 'Shopping' } },
+};
+
+/** Home Assistant with both lists and Anna's calendar, which takes new events. */
+function home() {
+  const fake = fakeTodoHass({ lists: LISTS });
+  const created: Record<string, unknown>[] = [];
+  const send = fake.hass.connection!.sendMessagePromise as (m: unknown) => Promise<unknown>;
+  const hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [ANNA]: {
+        entity_id: ANNA,
+        state: 'off',
+        attributes: { friendly_name: 'Anna', supported_features: 7 },
+        last_changed: '2026-11-20T08:00:00Z',
+      },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+    callWS: (message: Record<string, unknown>) => {
+      if (message.type !== 'calendar/event/create') return send(message);
+      created.push(message);
+      return Promise.resolve(null);
+    },
+  } as unknown as Types.Hass;
+  return { fake, hass, created };
+}
+
+type Home = ReturnType<typeof home>;
+
+let recorder: Recorder;
+let requests: Array<{ dialogTag: string; dialogParams: Record<string, unknown> }>;
+
+beforeEach(() => {
+  requests = [];
+  localStorage.clear();
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  recorder.install();
+  for (const surface of ['view', 'sidebar', 'filter', 'calendar'] as const) {
+    TodoConfig.TODO_SURFACES.add(surface);
+  }
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  TodoConfig.TODO_SURFACES.clear();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  recorder.uninstall();
+});
+
+const last = () => requests[requests.length - 1];
+const all = (root: ParentNode | null | undefined, selector: string) => [
+  ...(root?.querySelectorAll<HTMLElement>(selector) ?? []),
+];
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/g, ' ').trim();
+
+/** Every element's update, and `todos.js` landing for any card that asked for it. */
+async function quiet(...elements: Card[]): Promise<void> {
+  await settle(elements);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle(elements);
+}
+
+/** Mounts the opener at a width, both lists delivered. */
+async function mount(config: Record<string, unknown>, at: Home, width = 1200): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
+  card.hass = at.hass;
+  card.addEventListener('show-dialog', (ev) =>
+    requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+  );
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, width);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await quiet(card);
+  at.fake.push(CHORES, [pushed('w1', 'Water the plants', { due: '2026-11-21' })]);
+  at.fake.push(SHOPPING, [pushed('m1', 'Milk', { due: '2026-11-21' })]);
+  await settle([card]);
+  return card;
+}
+
+/** Shows the last dialog asked for, as Home Assistant does. */
+async function shown(card: Card, at: Home): Promise<Dialog> {
+  const request = last();
+  const element = document.createElement(request.dialogTag) as Dialog;
+  element.hass = at.hass;
+  element.showDialog(request.dialogParams);
+  document.body.appendChild(element);
+  await quiet(element, card);
+  return element;
+}
+
+/** Opens the opener full size, and its card at a width. */
+async function overlay(card: Card, at: Home, width = 1200): Promise<Card> {
+  (card as unknown as { _openOverlay(): void })._openOverlay();
+  expect(last().dialogTag).toBe(OVERLAY_TAG);
+  const element = await shown(card, at);
+  const inner = element.shadowRoot!.querySelector<Card>('calendar-card-pro-dev')!;
+  inner.addEventListener('show-dialog', (ev) =>
+    requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+  );
+  inner.fitToWidth(width);
+  await quiet(inner, card);
+  at.fake.push(CHORES, [pushed('w1', 'Water the plants', { due: '2026-11-21' })]);
+  at.fake.push(SHOPPING, [pushed('m1', 'Milk', { due: '2026-11-21' })]);
+  await quiet(inner, card);
+  return inner;
+}
+
+/** The lists Home Assistant was asked to send, once each. */
+const subscribed = (at: Home) => [...new Set(at.fake.subscriptions.map((each) => each.listId))];
+
+/** This device's stored to-do choices, every card's. */
+function stored(): Record<string, unknown>[] {
+  const raw = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{}') as object;
+  const cards = Object.values(raw).find((member) => typeof member === 'object') ?? {};
+  return Object.values(cards) as Record<string, unknown>[];
+}
+
+describe('the full-size card of a card with lists', () => {
+  it('activates nothing for lists written only in its own block', async () => {
+    const at = home();
+    const card = await mount(
+      { toolbar: { show: true }, overlay: { todo_lists: [CHORES], todos: { sidebar: 'open' } } },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(last().dialogParams).not.toHaveProperty('todos');
+    expect(vi.mocked(Loader.loadTodos)).not.toHaveBeenCalled();
+    expect(subscribed(at)).toEqual([]);
+    expect(all(inner.shadowRoot, '[class*="todo"]')).toEqual([]);
+  });
+
+  it('keeps the opener’s lists over the ones its block writes', async () => {
+    const at = home();
+    const card = await mount(
+      { todo_lists: [CHORES], toolbar: { show: true }, overlay: { todo_lists: [SHOPPING] } },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(subscribed(at)).toEqual([CHORES]);
+    expect(all(inner.shadowRoot, '.todo-title').map(text)).not.toContain('Milk');
+  });
+
+  it('keeps the opener’s lock under a block that would lift it', async () => {
+    const at = home();
+    const open = async (lock: Record<string, unknown>) => {
+      document.body.replaceChildren();
+      const card = await mount(
+        {
+          todo_lists: [CHORES],
+          toolbar: { show: true },
+          todos: lock,
+          overlay: { view: 'list', todos: { allow_delete: true } },
+        },
+        at,
+      );
+      const inner = await overlay(card, at);
+      const row = all(inner.shadowRoot, '.todo-row').find(
+        (each) => text(each.querySelector('.todo-title')) === 'Water the plants',
+      );
+      row!.querySelector<HTMLElement>('.todo-body')!.click();
+      await settle([inner]);
+      return all((await shown(inner, at)).shadowRoot, 'button').map(text);
+    };
+    // Unlocked, the details offer Delete; locked on the opener, they do not.
+    expect(await open({})).toContain('Delete');
+    expect(await open({ allow_delete: false })).not.toContain('Delete');
+  });
+
+  it('opens Grid, saying so, where its block names no layout', async () => {
+    const at = home();
+    const warn = vi.spyOn(Logger, 'warn');
+    for (const view of ['todos', 'agenda']) {
+      document.body.replaceChildren();
+      const card = await mount(
+        { todo_lists: [CHORES], view: 'list', toolbar: { show: true }, overlay: { view } },
+        at,
+      );
+      const inner = await overlay(card, at);
+      expect(inner.effectiveView, view).toBe('grid');
+      expect(inner.shadowRoot!.querySelector('.todo-view')).toBeNull();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(`overlay.view: "${view}"`));
+    }
+  });
+
+  it('opens a card without lists on what an unknown block view always opened on', async () => {
+    const at = home();
+    const card = await mount(
+      { view: 'list', toolbar: { show: true }, overlay: { view: 'todos' } },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(inner.effectiveView).toBe('list');
+  });
+
+  it('docks the opener’s open sidebar only where its own frame fits one', async () => {
+    const at = home();
+    // Closed as configured, opened here with ◧: the overlay takes the opener's state, not its
+    // configuration's. In List, which keeps its form beside a sidebar at either width.
+    const card = await mount(
+      {
+        todo_lists: [CHORES],
+        view: 'list',
+        toolbar: { show: true },
+        todos: { sidebar: 'closed' },
+        overlay: { view: 'list' },
+      },
+      at,
+    );
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')).toBeNull();
+    card.shadowRoot!.querySelector<HTMLElement>('.todos-button')!.click();
+    await settle([card]);
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+    const phone = await overlay(card, at, 390);
+    expect((last().dialogParams.todos as TodoConfig.OverlayTodos).sidebarOpen).toBe(true);
+    expect(phone.shadowRoot!.querySelector('.todo-sidebar')).toBeNull();
+    document.body.querySelector(OVERLAY_TAG)?.remove();
+    const wide = await overlay(card, at, 1100);
+    expect(wide.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+  });
+
+  it('keeps the opener’s open sidebar where its own toolbar draws no sidebar button', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [CHORES],
+        view: 'list',
+        toolbar: { show: true },
+        todos: { sidebar: 'closed' },
+        overlay: { view: 'list', toolbar: { show: false } },
+      },
+      at,
+    );
+    card.shadowRoot!.querySelector<HTMLElement>('.todos-button')!.click();
+    await settle([card]);
+    const inner = await overlay(card, at, 1100);
+    expect(inner.shadowRoot!.querySelector('.todos-button')).toBeNull();
+    expect(inner.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+  });
+
+  it('decides its sidebar as a card does where the opener docks none', async () => {
+    const at = home();
+    // A narrow Month docks no sidebar; the full-size List has room, and opens one as a card would.
+    const card = await mount(
+      { todo_lists: [CHORES], view: 'month', toolbar: { show: true }, overlay: { view: 'list' } },
+      at,
+      400,
+    );
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')).toBeNull();
+    const inner = await overlay(card, at, 1100);
+    expect(last().dialogParams.todos).not.toHaveProperty('sidebarOpen');
+    expect(inner.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+  });
+
+  it('opens its add form on the opener’s mode, and remembers none', async () => {
+    const at = home();
+    const card = await mount({ todo_lists: [CHORES], view: 'list', toolbar: { show: true } }, at);
+    // An Add in To-do mode on the opener: the mode it remembers.
+    card.shadowRoot!.querySelector<HTMLElement>('.add-event-button')!.click();
+    await settle([card]);
+    const form = await shown(card, at);
+    const mode = (root: ShadowRoot, words: string) =>
+      all(root, '.todo-add-switch button').find((each) => text(each) === words)!;
+    mode(form.shadowRoot!, 'To-do').click();
+    await settle([form, card]);
+    const title = form.shadowRoot!.querySelector<HTMLInputElement>('input.cell.title')!;
+    title.value = 'Bins out';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([form, card]);
+    all(form.shadowRoot, '.foot button')
+      .find((each) => text(each) === 'Add')!
+      .click();
+    await settle([form, card]);
+    at.fake.calls[0].resolve();
+    await settle([form, card]);
+    expect(stored()).toEqual([expect.objectContaining({ add: 'todo' })]);
+    const before = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
+
+    const inner = await overlay(card, at);
+    expect((last().dialogParams.todos as TodoConfig.OverlayTodos).addMode).toBe('todo');
+    inner.shadowRoot!.querySelector<HTMLElement>('.add-event-button')!.click();
+    await settle([inner]);
+    const params = last().dialogParams as unknown as PopoverModel.PopoverParams;
+    expect(params.shared?.mode).toBe('todo');
+    // An event added from the overlay changes nothing this device remembers.
+    const sheet = await shown(inner, at);
+    mode(sheet.shadowRoot!, 'Event').click();
+    await settle([sheet, inner]);
+    const eventTitle = sheet.shadowRoot!.querySelector<HTMLInputElement>('input.cell.title')!;
+    eventTitle.value = 'Swimming';
+    eventTitle.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([sheet, inner]);
+    all(sheet.shadowRoot, '.foot button')
+      .find((each) => text(each) === 'Add')!
+      .click();
+    await settle([sheet, inner]);
+    expect(at.created).toHaveLength(1);
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBe(before);
+  });
+});

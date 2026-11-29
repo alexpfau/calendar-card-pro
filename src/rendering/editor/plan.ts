@@ -38,6 +38,8 @@ import {
   type Gate,
   type GateData,
   HAS_CALENDAR,
+  LANES_DRAWN,
+  LANE_GATE,
   type Prereq,
   firstUnmet,
   needsText,
@@ -61,7 +63,7 @@ import {
 } from './pages';
 import * as Reset from './reset';
 import * as Routing from './routing';
-import { SHOW_IN_CALENDAR } from './schemas/todo-list';
+import { LANE, SHOW_IN_CALENDAR } from './schemas/todo-list';
 import { interpolate } from './strings';
 import {
   SYNTHETIC_FIELDS,
@@ -1192,21 +1194,42 @@ export function planPage(page: PageDef, ctx: PlanCtx): { headings: HeadingPlan[]
 }
 
 /**
- * What a to-do list's page draws (spec §18.2): every field, each on every list's page, and Show on
+ * Whether any layout the card draws lanes in: `lanes` on, at the top or in a layout's block, for
+ * List, Columns or Grid (spec §5).
+ *
+ * @param config - The card's configuration
+ * @returns Whether a list's Lane can place its to-dos
+ */
+function drawsLanes(config: Readonly<Types.Config>): boolean {
+  return (['list', 'column', 'grid'] as const).some(
+    (view) => ViewConfig.resolveViewOption(config as Types.Config, 'lanes', view) === true,
+  );
+}
+
+/**
+ * What a to-do list's page draws (spec §18.2): every field, each on every list's page; Show on
  * Calendar Days withheld on a card with lists alone, its heading with it, as the To-dos page's
- * headings are ("Appears once the card has a calendar."). What This List Can Do holds no field.
+ * headings are ("Appears once the card has a calendar."); and Lane withheld where no layout draws
+ * lanes. What This List Can Do holds no field.
  *
  * @param config - The card's configuration
  * @returns A plan per heading
  */
 export function planTodoList(config: Readonly<Types.Config>): HeadingPlan[] {
   const mixed = todosMixed(config);
+  const laned = mixed && drawsLanes(config);
   return TODO_LIST_GROUPS.map((heading): HeadingPlan => {
     const live: Array<HeadingPlan['live'][number]> = [];
     const gated: Array<HeadingPlan['gated'][number]> = [];
     for (const [id, appearance] of heading.fields) {
       if (id === SHOW_IN_CALENDAR && !mixed) {
         gated.push({ id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR });
+      } else if (id === LANE && !laned) {
+        gated.push(
+          mixed
+            ? { id, gate: LANE_GATE, unmet: LANES_DRAWN }
+            : { id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR },
+        );
       } else live.push({ id, appearance, why: 'essential' });
     }
     const plan = { heading, live, add: [], gated, inactive: [], references: [] };

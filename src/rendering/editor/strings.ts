@@ -455,6 +455,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.countdown_shown': 'this calendar shows countdowns',
   // What a card with to-do lists and no calendar withholds waits on (`gates.ts` › `HAS_CALENDAR`).
   'gate.when.calendar': 'the card has a calendar',
+  // What a to-do list's Lane waits on (`gates.ts` › `LANES_DRAWN`).
+  'gate.when.lanes_drawn': 'a layout draws Calendar Lanes',
   // The same, as noun phrases for search's Needs tag, where the control's own label does not say
   // it. Read from the gate table by a condition, or by a gate for any of its conditions without a
   // phrase of its own: "Needs the forecast beside each event".
@@ -469,6 +471,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.calendar': 'a calendar on the card',
+  'gate.needs.lanes_drawn': 'Calendar Lanes in a layout',
 
   // --- View -----------------------------------------------------------------
   // The overview's frame heading as well, over a group with no visible label of its own.
@@ -798,6 +801,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Dated to-dos appear on calendar days. This doesn’t change the sidebar or the To-dos view.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
+  'todo_list.lane': 'Lane',
+  'todo_list.lane.helper':
+    'A lane’s name, or a calendar whose lane takes this list’s dated to-dos. Left empty, they go under the lanes.',
   // What a list can do, read from Home Assistant: only what the card uses.
   'todo_list.fact.add': 'Add',
   'todo_list.fact.check_off': 'Check off',

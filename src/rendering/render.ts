@@ -1031,11 +1031,35 @@ function renderListLaneCell(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  keys: ReadonlyArray<string> = [],
 ): TemplateResult {
   const laneDay: Types.EventsByDay = { ...day, events: [...events] };
   const eventGap = ViewConfig.hasEventGap(config);
   const repeatedCountdowns = Presentation.repeatedCountdowns(laneDay.events, config, language);
   const lane = LaneRender.laneOfEvent(head, laneIndex);
+  // The to-dos of the lists drawn in this lane, among its events (spec §5).
+  const leaves = todoLeaves(day.todos);
+  const todos = leaves?.inLane(day.todos, head.key, keys) ? leaves : undefined;
+  const held = events.length > 0 || todos !== undefined;
+  const row = (index: number, at = index, rows?: number) => {
+    const drawn = renderEvent(
+      laneDay.events[index],
+      laneDay,
+      at,
+      config,
+      language,
+      isToday,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelId,
+      undefined,
+      repeatedCountdowns.has(index),
+      lane,
+      rows,
+    );
+    return eventGap && at > 0 ? html`${Leaves.renderEventGapRow()}${drawn}` : drawn;
+  };
 
   // Placed outright, in the day's row and the lane's column, so a notice laid across the lanes
   // over it cannot move it out of its place. Holding events, it is a group named by its lane's
@@ -1044,37 +1068,30 @@ function renderListLaneCell(
   return html`<div
     class="lane-cell"
     data-lane=${head.key}
-    role=${events.length > 0 ? 'group' : nothing}
-    aria-labelledby=${events.length > 0 ? lane.id : nothing}
+    role=${held ? 'group' : nothing}
+    aria-labelledby=${held ? lane.id : nothing}
     style=${styleMap({ gridArea: `1 / ${laneIndex + 2}` })}
     .calendarCardDaySlot=${Activation.daySlot(day.timestamp, head.key)}
   >
     ${
-      events.length === 0
+      !held
         ? nothing
         : html`<table class=${eventGap ? 'day-table with-event-gap' : 'day-table'}>
-            ${repeat(
-              laneDay.events,
-              (event, index) => `${event._entityId}-${event.summary}-${index}`,
-              (event, index) => {
-                const row = renderEvent(
-                  event,
-                  laneDay,
-                  index,
-                  config,
-                  language,
-                  isToday,
-                  weatherForecasts,
-                  hass,
-                  eventsTappable,
-                  dayLabelId,
-                  undefined,
-                  repeatedCountdowns.has(index),
-                  lane,
-                );
-                return eventGap && index > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
-              },
-            )}
+            ${
+              todos
+                ? todos.rows('list', day.todos, {
+                    events,
+                    event: row,
+                    gap: eventGap,
+                    lane: head.key,
+                    lanes: keys,
+                  })
+                : repeat(
+                    laneDay.events,
+                    (event, index) => `${event._entityId}-${event.summary}-${index}`,
+                    (_event, index) => row(index),
+                  )
+            }
           </table>`
     }
   </div>`;
@@ -1108,9 +1125,12 @@ function renderListLaneAcross(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  keys: ReadonlyArray<string> = [],
 ): TemplateResult | typeof nothing {
-  // A day's to-dos belong to no lane yet: they take this row of their own under the lanes.
-  const leaves = todoLeaves(day.todos);
+  // A day's to-dos that no drawn lane takes, its overdue entry and its "+N more" take this row of
+  // their own under the lanes (spec §5).
+  const all = todoLeaves(day.todos);
+  const leaves = all?.inLane(day.todos, null, keys) ? all : undefined;
   if (events.length === 0 && !leaves) return nothing;
   const acrossDay: Types.EventsByDay = { ...day, events: [...events] };
   const row = (index: number, at = index, rows?: number) =>
@@ -1137,7 +1157,7 @@ function renderListLaneAcross(
     <table class="day-table">
       ${
         leaves
-          ? leaves.rows('list', day.todos, { events, event: row })
+          ? leaves.rows('list', day.todos, { events, event: row, lane: null, lanes: keys })
           : // On a card with lists, keyed as the leaves key them, so a row is kept as the day's
             // to-dos come and go; a card without lists keeps its rows by their place, as it did.
             config.todo_lists?.length
@@ -1189,6 +1209,7 @@ function renderLaneDay(
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const over = lanes.every((events) => events.length === 0);
+  const keys = heads.map((head) => head.key);
 
   return html`
     ${renderDaySeparator(config, prevDay, boundaryInfo)}
@@ -1228,6 +1249,7 @@ function renderLaneDay(
           hass,
           eventsTappable,
           dayLabelId,
+          keys,
         ),
       )}
       ${renderListLaneAcross(
@@ -1241,6 +1263,7 @@ function renderLaneDay(
         hass,
         eventsTappable,
         dayLabelId,
+        keys,
       )}
     </div>
   `;

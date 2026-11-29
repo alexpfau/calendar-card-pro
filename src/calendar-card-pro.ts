@@ -1069,14 +1069,59 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether a list on the card can take a new to-do, as `todos.js` counts once it is here. Never
+   * asked of a card without lists, which would open a session for it.
+   */
+  private get _listsTakeTodos(): boolean {
+    if (this._todoSetup.kind === 'none') return false;
+    return this._todos?.chrome?.(this._todoHost).canAdd === true;
+  }
+
+  /**
+   * Whether the add form can add something on a pressed day: an event, or a to-do from a press
+   * outside Grid or the Day Panel's + (spec §10.3). Grid's own days add events only.
+   *
+   * @param panel - Whether the press is the Day Panel's +
+   * @returns Whether it can
+   */
+  private _addsOnDay(panel = false): boolean {
+    if (this._canAddEvents) return true;
+    return (panel || this.effectiveView !== 'grid') && !this._isBeingEdited && this._listsTakeTodos;
+  }
+
+  /**
+   * +'s name (spec §10.1): "Add event", "Add" where it adds a to-do too, "Add item" where it adds
+   * to-dos alone.
+   *
+   * @param todos - Whether it adds to-dos
+   * @returns The name
+   */
+  private _addName(todos: boolean): string | undefined {
+    if (!todos) return AddEvent.addEventLabel(this.safeHass);
+    return this._writableCalendars.length > 0
+      ? (this._haString('ui.common.add') ?? 'Add')
+      : (this._haString('ui.components.todo.item.add') ?? 'Add item');
+  }
+
+  /**
    * Whether a tap on a day, where it shows no event, runs something there: `day_tap_action` adds
    * an event and the card can add one now, or it is one of Home Assistant's actions and the card
    * is not being edited. Every other value reads as `none`, which leaves such a tap to
    * `tap_action`, as `event_tap_action` does for events (`dayActionKind`).
    */
   private get _dayTapsActive(): boolean {
+    return this._dayTapsActiveOn();
+  }
+
+  /**
+   * Whether a tap on a day runs something (`_dayTapsActive`), or the Day Panel's + does.
+   *
+   * @param panel - Whether it is the Day Panel's +
+   * @returns Whether it does
+   */
+  private _dayTapsActiveOn(panel = false): boolean {
     const kind = DayActions.dayActionKind(this.config.day_tap_action);
-    if (kind === 'add') return this._canAddEvents;
+    if (kind === 'add') return this._addsOnDay(panel);
     return kind === 'forward' && !this._isBeingEdited;
   }
 
@@ -1085,18 +1130,39 @@ class CalendarCardPro extends LitElement {
    * add one now. What draws a new event in a grid, and names each day's button "Add event".
    */
   private get _dayTapsAdd(): boolean {
-    return DayActions.dayActionKind(this.config.day_tap_action) === 'add' && this._canAddEvents;
+    return this._dayTapsAddOn();
+  }
+
+  /**
+   * Whether a tap on a day adds there (`_dayTapsAdd`), or the Day Panel's + does.
+   *
+   * @param panel - Whether it is the Day Panel's +
+   * @returns Whether it does
+   */
+  private _dayTapsAddOn(panel = false): boolean {
+    return DayActions.dayActionKind(this.config.day_tap_action) === 'add' && this._addsOnDay(panel);
   }
 
   /**
    * How this render draws each day as a button that runs `day_tap_action` on it, or undefined
-   * while a tap on a day runs nothing. Named by Home Assistant's own "Add event" where it adds, as
-   * the add button is, and by the day itself where it runs another action.
+   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), and by the day
+   * itself where it runs another action.
    */
   private get _dayAddButtons(): Activation.DayAddButtons | undefined {
-    if (!this._dayTapsActive) return undefined;
-    if (!this._dayTapsAdd) return {};
-    return { label: AddEvent.addEventLabel(this.safeHass) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME };
+    return this._dayAddButtonsFor();
+  }
+
+  /**
+   * Each day's button (`_dayAddButtons`), or the Day Panel's +, which adds a to-do in Grid too.
+   *
+   * @param panel - Whether it is the Day Panel's
+   * @returns How to draw it, or undefined for none
+   */
+  private _dayAddButtonsFor(panel = false): Activation.DayAddButtons | undefined {
+    if (!this._dayTapsActiveOn(panel)) return undefined;
+    if (!this._dayTapsAddOn(panel)) return {};
+    const todos = (panel || this.effectiveView !== 'grid') && this._listsTakeTodos;
+    return { label: this._addName(todos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME };
   }
 
   /**
@@ -1721,10 +1787,19 @@ class CalendarCardPro extends LitElement {
         this._storeTodoChoice(patch);
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
-      requestUpdate: () => this.requestUpdate(),
+      addsEvents: () => this._canAddEvents,
+      openShared: (add, day, anchor) =>
+        this._openCreateEventDialog(
+          AddEvent.newEventTimesOn(day.getTime()),
+          anchor instanceof HTMLElement ? originOf(anchor) : undefined,
+          false,
+          undefined,
+          add,
+        ),
+      requestUpdate: () => this._repaintInPlace(),
       announce: (text) => {
         this._todoStatus = text;
-        this.requestUpdate();
+        this._repaintInPlace();
       },
       focusTarget: () => this,
       hiddenLists: () => {
@@ -1785,8 +1860,17 @@ class CalendarCardPro extends LitElement {
    * @param session - The session
    * @param anchor - The control
    */
-  private _openTodoPopover(session: PopoverModel.TodoPopoverSession, anchor?: Element): void {
-    if (this._isBeingEdited) return;
+  private _openTodoPopover(
+    session: PopoverModel.TodoPopoverSession,
+    anchor?: Element,
+    origin: Feedback.PressOrigin | undefined = anchor instanceof HTMLElement
+      ? originOf(anchor)
+      : undefined,
+  ): void {
+    if (this._isBeingEdited) {
+      session.dispose();
+      return;
+    }
     this._openPopover({
       mode: 'event',
       todo: session,
@@ -1794,7 +1878,7 @@ class CalendarCardPro extends LitElement {
       calendars: [],
       canEdit: false,
       canDelete: false,
-      anchor: anchor instanceof HTMLElement ? originOf(anchor) : undefined,
+      anchor: origin,
       updated: () => undefined,
     });
   }
@@ -2443,11 +2527,12 @@ class CalendarCardPro extends LitElement {
   private _bareUpdateRequestsSeen = 0;
 
   /**
-   * True only while a clock repaint is requesting itself: the now line's tick, or the minute
-   * tick of countdowns and progress bars (`_tickClock`). Neither moves a block, so neither
-   * counts as a bare request.
+   * True only while a repaint that moves no block is requesting itself (`_repaintInPlace`): the
+   * now line's tick, the minute tick of countdowns and progress bars (`_tickClock`), or a to-do's
+   * status (`_makeTodoHost`). None counts as a bare request; what Grid draws of the to-dos says
+   * for itself when it moved (`TodoRuntime.gridMoved`).
    */
-  private _clockRepainting = false;
+  private _repaintingInPlace = false;
 
   /**
    * Whether a bare `requestUpdate()`, a clock repaint's included, is waiting in the current
@@ -3309,10 +3394,13 @@ class CalendarCardPro extends LitElement {
     return this._todoAddButton();
   }
 
-  /** + as it adds a to-do: "Add item", opening the add form (spec §7.10, §8.5). */
+  /**
+   * + as the To-dos view draws it: the add form in To-do mode, shared with a new event where the
+   * card can add one (spec §7.10, §8.5, §10.3), named as + is (`_addName`).
+   */
   private _todoAddButton(): Toolbar.AddEventButton {
     return {
-      label: this._haString('ui.components.todo.item.add') ?? 'Add item',
+      label: this._addName(true),
       onActivate: (button, pressed) => {
         if (pressed) this._releasePressFocus();
         this._todos?.add?.(this._todoHost, button);
@@ -3418,11 +3506,14 @@ class CalendarCardPro extends LitElement {
       this._docked,
     );
     const toolbar = Config.resolveToolbar(this.config);
+    // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
+    const choice =
+      this.overlayFrame?.todos || (toolbar.show && toolbar.todos && !this._isBeingEdited);
     this._sidebarShown = TodoConfig.sidebarOpens(
       setup,
       view,
       widthPx,
-      toolbar.show && toolbar.todos && !this._isBeingEdited ? this._storedSidebar : undefined,
+      choice ? this._storedSidebar : undefined,
       this._sidebarDecided ? this._sidebarShown : true,
     );
     this._sidebarDecided = true;
@@ -4680,11 +4771,19 @@ class CalendarCardPro extends LitElement {
     }
 
     this._nowLineDayKey = dayKey;
-    this._clockRepainting = true;
+    this._repaintInPlace();
+  }
+
+  /**
+   * Draws the card again for something that moves no block: the clock, or a to-do's status. Not a
+   * bare request, so Grid refits nothing for it (`_gridDisclosureChanged`).
+   */
+  private _repaintInPlace(): void {
+    this._repaintingInPlace = true;
     try {
       this.requestUpdate();
     } finally {
-      this._clockRepainting = false;
+      this._repaintingInPlace = false;
     }
   }
 
@@ -4919,16 +5018,11 @@ class CalendarCardPro extends LitElement {
     Logger.debug(`Clock repaint due ${new Date(this._clockTimerAt ?? Date.now()).toISOString()}`);
     this._clockTimerId = null;
     this._clockTimerAt = null;
-    this._clockRepainting = true;
-    try {
-      this.requestUpdate();
-    } finally {
-      this._clockRepainting = false;
-    }
+    this._repaintInPlace();
   }
 
   /**
-   * Counts every bare update request except a clock repaint (see `_bareUpdateRequests`), and
+   * Counts every bare update request except a repaint in place (see `_bareUpdateRequests`), and
    * marks any bare request as pending for `shouldUpdate`.
    *
    * Lit calls this from its own constructor, before the counter's initializer has run, hence
@@ -4937,7 +5031,7 @@ class CalendarCardPro extends LitElement {
   override requestUpdate(...args: Parameters<LitElement['requestUpdate']>): void {
     if (args[0] === undefined) {
       this._bareUpdatePending = true;
-      if (!this._clockRepainting) {
+      if (!this._repaintingInPlace) {
         this._bareUpdateRequests = (this._bareUpdateRequests ?? 0) + 1;
       }
     }
@@ -6061,8 +6155,8 @@ class CalendarCardPro extends LitElement {
             ? this._runEventHold(target, origin)
             : this._activate({ event: target }, origin),
         holds: () => this._eventHoldRuns || this._hasHoldAction,
-        dayButton: () => this._dayAddButtons,
-        tapDay: (origin) => this._activate({ day: day.getTime() }, origin),
+        dayButton: () => this._dayAddButtonsFor(true),
+        tapDay: (origin) => this._activate({ day: day.getTime() }, origin, true),
       },
       title: MonthRender.monthDayTitle(day, language),
       anchor: at && { ...at, rect: at.rect ?? anchor.getBoundingClientRect() },
@@ -6871,7 +6965,9 @@ class CalendarCardPro extends LitElement {
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
     // draws re-measures neither, and neither does a clock repaint. A resize reaches
     // the cascade through the width observer.
-    const gridChanged = this._gridDisclosureChanged(changedProps);
+    // What Grid draws of the to-dos moved: asked every update, so a move is told once.
+    const todosMoved = this._todoDays && this._todos?.gridMoved?.(this._todoHost) === true;
+    const gridChanged = this._gridDisclosureChanged(changedProps) || todosMoved;
     // Read before the passes below run: each can request another update from in here, and
     // that request belongs to the next update, not to this one.
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
@@ -8204,6 +8300,20 @@ class CalendarCardPro extends LitElement {
    * (`_openBandForNew`).
    */
   private _paintNew(): void {
+    this._paintNewBlocks();
+    this._newBlocksMoved();
+  }
+
+  /**
+   * Grid's to-dos step around the new event's block, and back once it goes, which happens outside
+   * the card's update (spec §4.4).
+   */
+  private _newBlocksMoved(): void {
+    if (this._todoDays) this._todos?.gridPreviewed?.(this._todoHost);
+  }
+
+  /** The new event's blocks as `_paintNew` paints them. */
+  private _paintNewBlocks(): void {
     const shown = this._newShown;
     if (!shown) {
       this._clearNewDrawing();
@@ -8430,6 +8540,7 @@ class CalendarCardPro extends LitElement {
       clearTimeout(this._newTimer);
       this._newTimer = undefined;
     }
+    this._newBlocksMoved();
   }
 
   /**
@@ -9742,12 +9853,13 @@ class CalendarCardPro extends LitElement {
   private _activate(
     target: { event: Activation.EventTapTarget } | { day: number },
     origin: Feedback.PressOrigin | undefined,
+    panel = false,
   ): void {
     if ('event' in target) {
       this._runEventAction(target.event, this._eventTapRuns ? 'tap' : 'hold', origin);
     } else {
       Logger.debug('Executing day tap action');
-      this._runDayTap(undefined, origin, target.day);
+      this._runDayTap(undefined, origin, target.day, panel);
     }
   }
 
@@ -9763,16 +9875,19 @@ class CalendarCardPro extends LitElement {
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for a new event's popover to open beside
    * @param dayTimestamp - A day to run on with no hit, from a day's button
+   * @param panel - Whether it is the Day Panel's +, which opens the add form shared with a to-do
+   *   in Grid too (spec §10.3)
    */
   private _runDayTap(
     hit: Activation.DayHit | undefined,
     origin?: Feedback.PressOrigin,
     dayTimestamp?: number,
+    panel = false,
   ): void {
     const action = this.config.day_tap_action;
     const kind = DayActions.dayActionKind(action);
     if (kind === 'add') {
-      this._addEventAt(hit, origin, dayTimestamp);
+      this._addEventAt(hit, origin, dayTimestamp, panel || this.effectiveView !== 'grid');
       return;
     }
     if (kind !== 'forward' || !action || this._isBeingEdited) return;
@@ -9948,6 +10063,16 @@ class CalendarCardPro extends LitElement {
     this._todoSetup = todos;
     // A card that loses its lists draws, stores and adopts nothing of them from here on.
     if (dropsTodos) this._deactivateTodos();
+    // The full-size card of a card with lists reads its own `view` as one of the layouts, else
+    // Grid, before the rule below: the opener's body decides whether it starts on To-dos
+    // (spec §8.6). One without lists reads it as it always has.
+    if (this.overlayFrame?.todos && !ViewConfig.VIEWS.includes(mergedConfig.view)) {
+      Logger.warn(
+        `Ignoring "overlay.view: ${JSON.stringify(mergedConfig.view)}": the full-size card opens ` +
+          'on a layout, and on To-dos where the card it opens from shows them. Opening "grid".',
+      );
+      mergedConfig.view = 'grid';
+    }
     // `view: todos` on a card with lists starts on the To-dos view; the layout underneath is the
     // one a calendar choice returns to. On a card without lists it is a typo like any other.
     if (todos.kind !== 'none') {
@@ -10244,7 +10369,8 @@ class CalendarCardPro extends LitElement {
       },
       openerCardId: this._todoHost.cardId,
       surface: this._todosShown ? 'todos' : 'calendar',
-      sidebarOpen: this._sidebarShown,
+      // Its state where it docks a sidebar; where none fits, the overlay decides as a card does.
+      ...(this._docked && { sidebarOpen: this._sidebarShown }),
       hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
       ...this._todos?.overlayState?.(this._todoHost),
     };
@@ -11537,10 +11663,13 @@ class CalendarCardPro extends LitElement {
   private _addEventButton(): Toolbar.AddEventButton | undefined {
     const toolbar = Config.resolveToolbar(this.config);
     if (!toolbar.show || !toolbar.addEvent) return undefined;
-    if (this._writableCalendars.length === 0) return undefined;
+    // On a card with lists it adds a to-do too, which fills the room a calendar that takes no
+    // new events keeps for it (spec §10.1, §10.3).
+    const todos = this._listsTakeTodos;
+    if (this._writableCalendars.length === 0 && !todos) return undefined;
 
     return {
-      label: AddEvent.addEventLabel(this.safeHass),
+      label: this._addName(todos),
       onActivate: (button, pressed) => {
         // A press leaves no focus behind for Home Assistant to ring when the dialog closes;
         // see `_releasePressFocus`. A key keeps it.
@@ -11550,6 +11679,8 @@ class CalendarCardPro extends LitElement {
         this._addEventAt(
           undefined,
           at && { ...at, ...(pressed && { pointerType: pressed.pointerType }), below: true },
+          undefined,
+          true,
         );
       },
     };
@@ -11565,14 +11696,21 @@ class CalendarCardPro extends LitElement {
    * (`_newEventDate`). A timed one lasts an hour. The calendar is the first writable one the
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.
    *
+   * On a card with lists, + and a pressed day outside Grid open the form shared with a to-do
+   * (spec §10.3): the to-do half due on the event's day, on the list the press adds to, and the
+   * Event | To-do switch where the card can add both; where it can add to-dos alone, the to-do
+   * form. Grid's own presses and the card's `add-event` actions add events only.
+   *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for the popover to open beside
    * @param dayTimestamp - A day to add on with no hit, from a day's add button
+   * @param shared - Whether it may open the form shared with a to-do
    */
   private _addEventAt(
     hit: Activation.DayHit | undefined,
     origin?: Feedback.PressOrigin,
     dayTimestamp?: number,
+    shared = false,
   ): void {
     // A narrow month adds on the day it lists, wherever nothing names another.
     const timestamp =
@@ -11585,7 +11723,20 @@ class CalendarCardPro extends LitElement {
         : AddEvent.newEventTimesOn(timestamp, hit?.allDay ? 'all-day' : hit?.minute);
     // A press in a grid's time area or all-day band shows the event being added there.
     const inGrid = hit !== undefined && (hit.minute !== undefined || hit.allDay === true);
-    this._openCreateEventDialog(times, origin, inGrid, hit?.lane);
+    const add =
+      shared && !inGrid && !this._isBeingEdited && this._listsTakeTodos
+        ? this._todos?.sharedAdd?.(this._todoHost, {
+            // A pressed day's, else today: + seeds the to-do today wherever the event starts.
+            day: hit !== undefined || dayTimestamp !== undefined ? times.start : new Date(),
+            seeded: hit !== undefined || dayTimestamp !== undefined,
+            events: this._canAddEvents,
+          })
+        : undefined;
+    if (add && !add.renderSwitch) {
+      this._openTodoPopover(add.todo, undefined, origin);
+      return;
+    }
+    this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add);
   }
 
   /**
@@ -11600,15 +11751,18 @@ class CalendarCardPro extends LitElement {
    *   (`_newShown`): one a press drew, or a tap in the grid adds
    * @param lane - The lane the press was in, where the grid draws lanes, whose calendars the
    *   popover starts in
+   * @param shared - The to-do half and the switch, for the form shared with a to-do (spec §10.1)
    */
   private _openCreateEventDialog(
     times: Times.EventTimes,
     origin?: Feedback.PressOrigin,
     showNew = false,
     lane?: string,
+    shared?: PopoverModel.SharedAdd,
   ): void {
     if (this._isBeingEdited) {
       Logger.debug('Not opening a new event while the card is being edited');
+      shared?.todo.dispose();
       this._dropNew();
       return;
     }
@@ -11620,6 +11774,7 @@ class CalendarCardPro extends LitElement {
       this._laneCalendars(lane),
     );
     if (!calendarId) {
+      shared?.todo.dispose();
       this._dropNew();
       return;
     }
@@ -11648,6 +11803,7 @@ class CalendarCardPro extends LitElement {
 
     this._openPopover({
       mode: 'new',
+      ...(shared && { shared }),
       calendarId,
       calendars: writable.map((id) => this._popoverCalendar(id)),
       times,
@@ -11657,6 +11813,7 @@ class CalendarCardPro extends LitElement {
       // The popover names the calendar it wrote to; one that does not is any that accepts
       // new events.
       updated: (...ids) => {
+        shared?.added('event');
         const saved = follows && shown && this._newShown === shown ? shown : null;
         if (saved) saved.saved = true;
         return this._refreshAfterWrite(

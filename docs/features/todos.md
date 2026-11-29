@@ -23,13 +23,13 @@ todo_lists:
 - `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
   for a list such as groceries that has no dates worth showing there.
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
-  writes these entries, and each list's page sets its name, color and calendar days.
+  writes these entries, and each list's page sets its name, color, calendar days and lane.
 
 ## 📅 On Calendar Days
 
-A to-do with a due date shows on its day among the day's events, in List, Columns and Month and in
-the day's panel, so a day shows what is planned and what needs doing together. Each to-do keeps its
-list's color and its circle, ready to check off.
+A to-do with a due date shows on its day among the day's events, in List, Columns, Grid and Month
+and in the day's panel, so a day shows what is planned and what needs doing together. Each to-do
+keeps its list's color and its circle, ready to check off.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -55,6 +55,12 @@ todos:
 - Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins
   the day's **+N more**, which names events and to-dos apart. Narrower, a small ring under a day's
   date marks its to-dos, and the day's list below the month holds them after its events.
+- Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
+  and one with a time at that time, wherever no event is drawn. To-dos that would touch are drawn
+  as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted after the day's date,
+  as **+2**, which opens the day's panel. Checking off the last overdue to-do empties today's band
+  row for it, and the row keeps its height until a to-do on a day Grid shows is added, removed or
+  moved, so Grid's events never shift for a check-off.
 - While any list holds an overdue to-do, today starts with a count such as **2 overdue**, which
   opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
@@ -64,11 +70,44 @@ todos:
 
 ::: details When a To-do Is Not on Its Day
 A to-do shows on a day only with a due date, from a list without `show_in_calendar: false`, on a
-day the card shows. Grid shows no to-dos on its days, and a compact card that is folded adds no
-day for to-dos alone. With `show_completed: false`, a checked to-do stays on its day for the 3
-seconds it can be taken back, then leaves. The overdue count on today covers every list, including
-those kept off the days.
+day the card shows. A compact card that is folded adds no day for to-dos alone. With
+`show_completed: false`, a checked to-do stays on its day for the 3 seconds it can be taken back,
+then leaves. The overdue count on today covers every list, including those kept off the days.
+
+In Grid, a to-do with a time is counted after its date rather than drawn when its time is outside
+the hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do
+with a date alone. Its time decides where it goes; Grid never moves it, and never moves an event.
 :::
+
+### In a Calendar's Lane
+
+On a card with [calendar lanes](/features/lanes), `lane` puts a list's to-dos in one lane, so
+Anna's chores stand beside Anna's events.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.anna
+  - calendar.ben
+lanes: true
+todo_lists:
+  - entity: todo.anna_chores
+    lane: calendar.anna
+  - todo.household
+```
+
+| Option              | Type   | Default | Description                                                                |
+| ------------------- | ------ | ------- | -------------------------------------------------------------------------- |
+| `todo_lists → lane` | string | -       | The lane the list's to-dos are drawn in: a lane's name, or a calendar's ID |
+
+- `lane` takes a lane's name, as a calendar's own `lane` writes it, or a calendar's entity ID,
+  which means the lane that calendar is drawn in.
+- In List and Columns the list's to-dos sit among that lane's events, by time. In Grid, a to-do
+  with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
+  band, which the lanes share.
+- A list without `lane`, or whose lane is not shown, keeps its to-dos in the day's own row under
+  the lanes; in Grid its to-dos with a time are counted after the date. The overdue count and a
+  day's **+N more** stay in that row too.
 
 ## 🗂️ The Sidebar
 
@@ -149,12 +188,52 @@ view: todos
 - On a narrow card the layouts fold into one button beside **To-dos**. From the To-dos view, a press
   on it returns to the layout; on the calendar, it opens the list of layouts.
 - **+** adds a to-do to the list you are on, or else to the first list that takes one, due today
-  from Today and tomorrow from Scheduled. Without a toolbar it sits beside the small switcher, while
-  the To-dos view shows.
+  from Today and tomorrow from Scheduled. Its form opens on To-do, with
+  [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
+  beside the small switcher, while the To-dos view shows.
 - With a toolbar, the title stays the small label it is over the month, in the same place, so a
   switch moves nothing but the view below it.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
+
+## ➕ Adding Events & To-dos
+
+On a card with to-do lists, **+** adds a to-do as well as an event. Where the card can add both, its
+form opens with **Event | To-do** at the top, so a new to-do goes in from the same place as a new
+appointment.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+toolbar:
+  show: true
+day_tap_action:
+  action: add-event
+```
+
+- **+** is named **Add** where it adds both, **Add event** where no list takes a new to-do, and
+  **Add item** where no calendar takes a new event; then it opens the to-do form alone.
+- With `day_tap_action: add-event`, a pressed day opens the same form, as do the Day List's header
+  and the Day Panel's **+**.
+- Switching keeps the title, the notes and a day you chose: the event's start day becomes the
+  to-do's due day, and back. Each keeps the rest of its form, such as the event's times and the
+  to-do's time.
+- The form opens on **Event** the first time, then on whichever you last added with on this
+  device. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
+- A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from
+  **+**, or the day pressed. Pick another list in the form; one that cannot keep a date, notes or a
+  time says so, and keeps them in the form for a list that can.
+
+::: details Where Only Events Are Added
+In Grid, a press in the time area or the all-day band and drawing an event add events only, as do
+`add-event` in `tap_action`, `hold_action` or a toolbar button of your own. While the card is
+edited, nothing adds. In the
+[full-size card](/features/header-toolbar#opening-the-card-full-size), the form opens on the mode
+the card it came from would open on, and what you add with there is not remembered.
+:::
 
 ## ✅ Checking Off & Editing
 
@@ -203,6 +282,34 @@ toolbar:
 - With every list hidden, the sidebar says so, and **Show Lists** brings them all back while hidden
   calendars stay hidden.
 - **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
+
+## 🖥️ Opening the Card Full Size
+
+A card with lists opens [full size](/features/actions#opening-the-card-full-size) with its lists as
+it shows them: on the To-dos view where it shows that, with its sidebar open where it is, and the
+same lists hidden.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+tap_action:
+  action: overlay
+```
+
+- Its lists and `todos:`, locks included, are the card's own. `todo_lists` and `todos` under
+  `overlay` change nothing there, so the full-size card adds no list and allows nothing the card
+  does not.
+- `overlay → view` names a layout. `todos`, or anything else, opens Grid with a warning in the
+  browser's console; it starts on To-dos only where the card shows them.
+- It offers To-dos where the card does, unless `overlay → toolbar → view_switcher_layouts` says
+  otherwise.
+- Its sidebar docks where the full-size card has room for one, which on a phone, where it fills the
+  screen, it has not.
+- A check-off made there is the card's, and nothing chosen there is kept. Its add form opens on the
+  mode the card's would open on.
 
 ## 🛒 A Card of To-do Lists Alone
 
