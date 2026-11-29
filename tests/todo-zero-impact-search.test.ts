@@ -1,0 +1,183 @@
+/**
+ * The no-change proof's search half: what the editor's search finds for a card without a to-do
+ * list, recorded on the tree before the editor gained any to-do field, page or row.
+ *
+ * `tests/todo-zero-impact.test.ts` records every place the editor draws for these configurations;
+ * this records the one place it does not walk, the index a query is answered from, for every
+ * workspace a card can be searched in. A card without lists must find no To-dos page, list page,
+ * Sidebar Button, lock or alias (spec §21), and every row it found before, worded as before. A row
+ * that differs is a stop, not something to update; never run `vitest -u` on this file.
+ *
+ * Every name is invented.
+ */
+
+import { createHash } from 'node:crypto';
+
+import { describe, expect, it } from 'vitest';
+
+import { searchIndex } from './helpers/search-index';
+import * as Config from '../src/config/config';
+import type * as Types from '../src/config/types';
+import type { SearchEntry } from '../src/rendering/editor/search';
+import type { EditorWorkspace } from '../src/rendering/editor/workspace';
+
+/** The card the editor is opened on, as `todo-zero-impact.test.ts` opens it. */
+const EDITOR_CONFIG = {
+  type: 'custom:calendar-card-pro',
+  entities: ['calendar.anna', { entity: 'calendar.ben', accent_color: '#64b5f6' }],
+  view: 'list',
+  title: 'Family',
+  toolbar: { show: true },
+};
+
+/** Every configuration without a valid to-do list (spec §21), as the zero-impact proof lists them. */
+const VARIANTS: ReadonlyArray<
+  readonly [string, (config: Record<string, unknown>) => Record<string, unknown>]
+> = [
+  ['no key', (config) => config],
+  ['todo_lists: []', (config) => ({ ...config, todo_lists: [] })],
+  ['todo_lists: null', (config) => ({ ...config, todo_lists: null })],
+  ['todo_lists: [calendar.family]', (config) => ({ ...config, todo_lists: ['calendar.family'] })],
+  ['todo_lists: [{ name }]', (config) => ({ ...config, todo_lists: [{ name: 'x' }] })],
+  ['todos: block', (config) => ({ ...config, todos: { show_completed: false } })],
+  [
+    'toolbar.todos',
+    (config) => ({ ...config, toolbar: { ...(config.toolbar as object), todos: true } }),
+  ],
+  ['overlay.todo_lists', (config) => ({ ...config, overlay: { todo_lists: ['todo.chores'] } })],
+  ['overlay.todos', (config) => ({ ...config, overlay: { todos: { allow_delete: false } } })],
+  ['overlay.toolbar.todos', (config) => ({ ...config, overlay: { toolbar: { todos: true } } })],
+  ['view: todos', (config) => ({ ...config, view: 'todos' })],
+  [
+    'switcher names todos',
+    (config) => ({
+      ...config,
+      toolbar: {
+        ...(config.toolbar as object),
+        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'todos'],
+      },
+    }),
+  ],
+  [
+    'todos: policy and lock',
+    (config) => ({
+      ...config,
+      todos: { sidebar: 'open', sidebar_mode: 'today', allow_edit: false },
+    }),
+  ],
+];
+
+const WORKSPACES: ReadonlyArray<EditorWorkspace> = ['shared', 'list', 'column', 'grid', 'month'];
+
+/** Home Assistant as far as the index reads it: the calendars' names, and no strings of its own. */
+const HASS = {
+  states: {
+    'calendar.anna': {
+      entity_id: 'calendar.anna',
+      state: 'off',
+      attributes: { friendly_name: 'Anna' },
+    },
+    'calendar.ben': {
+      entity_id: 'calendar.ben',
+      state: 'off',
+      attributes: { friendly_name: 'Ben' },
+    },
+  },
+  localize: () => '',
+  language: 'en',
+} as unknown as Types.Hass;
+
+/** A configuration the way the editor merges it, defaults applied. */
+function merged(raw: Record<string, unknown>): Types.Config {
+  const config = Config.mergeConfig(
+    Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
+    raw,
+  ) as unknown as Types.Config;
+  config.entities = Config.normalizeEntities(config.entities);
+  return config;
+}
+
+/**
+ * One row, every member it is shown by, and a hash of the text it is found by: the folded text
+ * repeats every label, helper and alias, so it is held by hash rather than written out, and a
+ * reworded or new alias still changes the row.
+ */
+function row(entry: SearchEntry): string {
+  const text = entry.text.map(([, source, written]) => `${source}:${written}`).join('\u0000');
+  return JSON.stringify({
+    target: entry.target,
+    tier: entry.tier,
+    essential: entry.essential,
+    status: entry.status,
+    label: entry.label,
+    yamlPath: entry.yamlPath,
+    crumbs: entry.crumbs,
+    value: entry.value,
+    words: entry.words,
+    tag: entry.tag,
+    needs: entry.needs,
+    stored: entry.stored,
+    text: createHash('sha256').update(text).digest('hex').slice(0, 12),
+  });
+}
+
+/**
+ * The rows one index holds and another does not, each side in its own order: `-` for a row only
+ * the base holds, `+` for one only this index does.
+ */
+function difference(base: ReadonlyArray<string>, rows: ReadonlyArray<string>): string[] {
+  const left = new Map<string, number>();
+  for (const line of base) left.set(line, (left.get(line) ?? 0) + 1);
+  const added: string[] = [];
+  for (const line of rows) {
+    const count = left.get(line) ?? 0;
+    if (count > 0) left.set(line, count - 1);
+    else added.push(`+ ${line}`);
+  }
+  const removed: string[] = [];
+  for (const line of base) {
+    const count = left.get(line) ?? 0;
+    if (count > 0) {
+      removed.push(`- ${line}`);
+      left.set(line, count - 1);
+    }
+  }
+  return [...removed, ...added];
+}
+
+describe('the editor’s search, for a card without a to-do list', () => {
+  it('finds the same rows in every workspace', async () => {
+    const rowsOf = (workspace: EditorWorkspace, variant: (typeof VARIANTS)[number][1]) => {
+      const raw = variant(structuredClone(EDITOR_CONFIG));
+      return searchIndex(merged(raw), { workspace, raw, hass: HASS }).map(row);
+    };
+    // Each workspace's rows are written in full once, as a card without the key finds them, and
+    // every other configuration as what it finds beyond them, with the hash of its rows in
+    // order, so a row moved, added, removed or reworded anywhere fails here.
+    const bases: string[] = [];
+    const differences: string[] = [];
+    const index: string[] = [];
+    for (const workspace of WORKSPACES) {
+      const base = rowsOf(workspace, VARIANTS[0][1]);
+      expect(base.length).toBeGreaterThan(200);
+      bases.push(`## rows: ${workspace} · no key\n${base.join('\n')}`);
+      for (const [name, variant] of VARIANTS) {
+        const rows = rowsOf(workspace, variant);
+        const hash = createHash('sha256').update(rows.join('\n')).digest('hex').slice(0, 16);
+        const text = difference(base, rows).join('\n');
+        let at = differences.indexOf(text);
+        if (at === -1) at = differences.push(text) - 1;
+        index.push(`${workspace} · ${name}: ${rows.length} rows, ${hash}, difference ${at + 1}`);
+      }
+    }
+    await expect(
+      [
+        '# editor: search index',
+        ...index,
+        ...bases,
+        ...differences.map((text, at) => `## difference ${at + 1}\n${text}`),
+        '',
+      ].join('\n'),
+    ).toMatchFileSnapshot('./__snapshots__/todo-zero-impact/editor-search.txt');
+  });
+});
