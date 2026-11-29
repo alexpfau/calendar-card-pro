@@ -1720,8 +1720,6 @@ class CalendarCardPro extends LitElement {
       store: (patch) => {
         this._storeTodoChoice(patch);
       },
-      toolbarAdds: () => this._toolbarAddsTodos,
-      addsAllowed: () => Config.resolveToolbar(this.config).addEvent,
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
       requestUpdate: () => this.requestUpdate(),
       announce: (text) => {
@@ -1779,20 +1777,6 @@ class CalendarCardPro extends LitElement {
               ? 'closed'
               : undefined,
     };
-  }
-
-  /**
-   * Whether the toolbar draws + while the To-dos view shows: on a to-do-only card wherever it asks
-   * for one, on a mixed card where the calendar body draws it and a list can take a to-do; the
-   * pane draws an Add of its own otherwise (spec §7.10).
-   */
-  private get _toolbarAddsTodos(): boolean {
-    const toolbar = Config.resolveToolbar(this.config);
-    if (!toolbar.show || !toolbar.addEvent) return false;
-    if (this._todoSetup.kind === 'todo-only') return true;
-    return (
-      this._writableCalendars.length > 0 && this._todos?.chrome?.(this._todoHost).canAdd === true
-    );
   }
 
   /**
@@ -3138,50 +3122,48 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The capsule (spec §8.3): the To-dos view's way in on a mixed card that draws no switcher.
+   * The minimal switcher: the layout underneath and To-dos, the To-dos view's way in on a mixed
+   * card whose toolbar draws no switcher of its own, in its title row without a toolbar and in
+   * the switcher's slot with one. Its layout segment returns to the calendar and changes no
+   * layout, so it has no menu and never collapses.
    *
-   * @returns The capsule, or undefined for none
+   * @returns The switcher, or undefined for none
    */
-  private _capsule(): TemplateResult | undefined {
+  private _minimalSwitcher(): Toolbar.ViewSwitcher | undefined {
     const setup = this._todoSetup;
-    // Drawn only where no switcher is: in the switcher's slot, or the title row without a toolbar.
     if (setup.kind !== 'mixed' || !setup.reachable || !TodoConfig.TODO_SURFACES.has('view')) {
       return undefined;
     }
-    const showing = this._showsTodos;
-    const chrome = showing ? undefined : this._todos?.chrome?.(this._todoHost);
-    // "Calendar" is a card string, in the card's language, from todos.js (spec §8.3); English
-    // until it arrives.
-    const calendar =
-      (this._todos?.strings(this.effectiveLanguage) as { calendar?: string } | undefined)
-        ?.calendar ?? 'Calendar';
-    const todos = Localize.getTranslations(this.effectiveLanguage).viewTodos;
-    const label = showing ? calendar : todos;
-    return Toolbar.renderCapsule({
-      label,
-      name: chrome?.capsuleName ?? label,
-      count: chrome?.count,
-      overdue: chrome?.overdue,
-      showing,
+    const translations = Localize.getTranslations(this.effectiveLanguage);
+    const layout = this._isBeingEdited ? this.config.view : this.requestedView;
+    const label = translations[Toolbar.VIEW_LABEL_KEYS[layout]];
+    return {
+      views: [
+        { view: layout, label },
+        { view: 'todos', label: translations.viewTodos },
+      ],
+      selected: this._showsTodos ? 'todos' : layout,
+      layout,
+      name: translations.layout,
+      currentName: translations.layoutCurrent.replace('{view}', () => label),
       inert: this._isBeingEdited,
-      onActivate: () => {
-        this._showTodos(!showing);
-        // Its words change and focus stays on it, so the switch is said (spec §8.3).
-        this._todoStatus = showing ? calendar : todos;
+      fixed: true,
+      onSelect: (view) => {
+        const todos = view === 'todos';
+        if (!this._isBeingEdited && todos !== this._showsTodos) this._showTodos(todos);
       },
-    });
+    };
   }
 
   /**
    * What a card with lists draws beside or in place of the calendar: the docked sidebar's region,
-   * the To-dos view while it shows, and the title row holding the capsule where no toolbar draws
-   * one. Undefined on a card without lists, and while no to-do surface is on, which keeps the
-   * card's own template.
+   * the To-dos view while it shows, and the title row holding + and the minimal switcher where no
+   * toolbar draws one. Undefined on a card without lists, and while no to-do surface is on, which
+   * keeps the card's own template.
    *
-   * @param capsule - The capsule, where the card draws one
    * @returns The structure, or undefined
    */
-  private _todoStructure(capsule: TemplateResult | undefined): Render.TodoStructure | undefined {
+  private _todoStructure(): Render.TodoStructure | undefined {
     if (this._todoSetup.kind === 'none' || TodoConfig.TODO_SURFACES.size === 0) return undefined;
     const name = this._haString('panel.todo') ?? 'To-do lists';
     const showing = this._showsTodos;
@@ -3192,6 +3174,11 @@ class CalendarCardPro extends LitElement {
       if (this._todoHold !== null) style.height = `${this._todoHold}px`;
       else if (this._todoCold && !fills) classes.push('todo-cold');
       fills ||= this._todoHold !== null || this._todoCold;
+    }
+    // The sidebar's width, by which the To-dos body's heading row stands in where the calendar's
+    // sits beside it.
+    if (showing && this._headingBesideDock) {
+      style['--todo-dock-inline'] = `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`;
     }
     // A height the card has, the view fills and scrolls inside, rather than growing it: a Month
     // in a Sections slot fills through its own rule, which the view does not read (spec §7.9).
@@ -3223,12 +3210,49 @@ class CalendarCardPro extends LitElement {
           </aside>`
         : undefined,
       view: this._showsTodos ? this._todoSurface('view') : undefined,
-      titleRow:
-        capsule && !Config.resolveToolbar(this.config).show
-          ? (title) => html`<div class="todo-title-row">${title}${capsule}</div>`
-          : undefined,
+      titleRow: Config.resolveToolbar(this.config).show ? undefined : this._titleRow(),
       status: this._todoStatus,
     };
+  }
+
+  /**
+   * What the title row of a card with lists drawn without a toolbar holds at its end: + and the
+   * minimal switcher on a mixed card, or + alone on a to-do-only card, and the overlay's Close
+   * last, which then makes no toolbar of its own. + adds a to-do while the To-dos view shows, where
+   * a list can take one; the calendar keeps its room, so a switch moves nothing and never rewraps
+   * the title.
+   *
+   * @returns Its controls, or undefined where no title row is drawn
+   */
+  private _titleRowParts():
+    | {
+        add: Toolbar.AddEventButton | null | undefined;
+        switcher?: Toolbar.ViewSwitcher;
+        close?: Toolbar.CloseButton;
+      }
+    | undefined {
+    if (this._todoSetup.kind === 'none' || TodoConfig.TODO_SURFACES.size === 0) return undefined;
+    if (Config.resolveToolbar(this.config).show) return undefined;
+    const switcher = this._minimalSwitcher();
+    if (!switcher && this._todoSetup.kind !== 'todo-only') return undefined;
+    const adds =
+      Config.resolveToolbar(this.config).addEvent &&
+      this._todos?.chrome?.(this._todoHost).canAdd !== false;
+    const add = !adds ? undefined : this._showsTodos ? this._todoAddButton() : null;
+    const close = this._closeButton();
+    if (!switcher && !add && !close) return undefined;
+    return { add, switcher, close };
+  }
+
+  /**
+   * The title row of a card with lists drawn without a toolbar (`_titleRowParts`).
+   *
+   * @returns The row's builder, or undefined where the title stands alone
+   */
+  private _titleRow(): ((title: TemplateResult) => TemplateResult) | undefined {
+    const parts = this._titleRowParts();
+    if (!parts) return undefined;
+    return (title) => Toolbar.renderTitleRow(title, parts.add, parts.switcher, parts.close);
   }
 
   /**
@@ -3317,6 +3341,7 @@ class CalendarCardPro extends LitElement {
       heading: undefined,
       navigation: undefined,
       titled: !!this.effectiveTitle?.trim(),
+      besideDock: this._headingBesideDock,
       railButton:
         rail?.fits && Config.resolveToolbar(this.config).todos
           ? {
@@ -3327,8 +3352,34 @@ class CalendarCardPro extends LitElement {
               onActivate: () => rail.toggle(),
             }
           : undefined,
-      todoAdd: toolbar.addEvent && chrome?.canAdd ? this._todoAddButton() : undefined,
+      todoAdd:
+        (toolbar.addEvent || toolbar.addSlot) && chrome?.canAdd ? this._todoAddButton() : undefined,
     };
+  }
+
+  /**
+   * Whether the action row keeps +'s room on a mixed card that has no calendar to write to, for
+   * the To-dos view's + (spec §7.10): its toolbar asks for +, and a list can take a to-do, or may
+   * before `todos.js` has counted.
+   */
+  private get _keepsTodoAddRoom(): boolean {
+    const setup = this._todoSetup;
+    if (setup.kind !== 'mixed' || !setup.reachable || !TodoConfig.TODO_SURFACES.has('view')) {
+      return false;
+    }
+    const toolbar = Config.resolveToolbar(this.config);
+    return (
+      toolbar.show && toolbar.addEvent && this._todos?.chrome?.(this._todoHost).canAdd !== false
+    );
+  }
+
+  /**
+   * Whether the calendar body's heading row sits beside the docked sidebar, in the calendar
+   * column: the To-dos body's then keeps that place, whatever its rail does, so the title does not
+   * move on a switch.
+   */
+  private get _headingBesideDock(): boolean {
+    return this._todoSetup.kind === 'mixed' && this._docked && this._sidebarShown;
   }
 
   /** Whether the sidebar is drawn: docked and open, beside the calendar body. */
@@ -11059,7 +11110,7 @@ class CalendarCardPro extends LitElement {
       this._tapControl(),
       this._weatherStale(Date.now()),
       this._listLanesScroll,
-      this._todoStructure(toolbar.capsule ?? this._capsule()),
+      this._todoStructure(),
     );
   }
 
@@ -11155,18 +11206,21 @@ class CalendarCardPro extends LitElement {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
       legend,
-      viewSwitcher: this._viewSwitcher(),
+      viewSwitcher:
+        this._viewSwitcher() ??
+        (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
-      capsule: Config.resolveToolbar(this.config).show ? this._capsule() : undefined,
       reset: this._resetButton(),
       refresh: this._refreshButton(),
       search: todoOnly ? undefined : this._searchButton(),
       overlay: this._overlayButton(),
-      close: this._closeButton(),
+      // In the title row where a card with lists draws one without a toolbar (`_titleRowParts`).
+      close: this._titleRowParts()?.close ? undefined : this._closeButton(),
       addEvent: todoOnly ? this._todoOnlyAddButton() : this._addEventButton(),
       customButtons: this._customButtons(),
     };
+    if (!controls.addEvent && this._keepsTodoAddRoom) controls.addSlot = true;
     // Last, because which of the start group's controls fold, and whether the switcher
     // collapses, depends on all the row holds.
     this._toolbarRow = this._actionRow(controls);
@@ -12981,11 +13035,10 @@ class CalendarCardPro extends LitElement {
     return {
       start: Toolbar.startControls(controls),
       end,
-      // The capsule, in the switcher's slot, counts as a switcher of one entry (spec §8.3); the
-      // measured guard folds further where it is wider.
-      views: views.length || (controls.capsule ? 1 : 0),
+      views: views.length,
       insetPx: Constants.UI.TOOLBAR_ROW_INSET[this.effectiveView],
       ...(views.some((option) => option.view === 'todos') && { todos: true }),
+      ...(controls.viewSwitcher?.fixed && { fixed: true }),
       ...(controls.todosSlot && { spacerPx: TODOS_SLOT_PX }),
     };
   }
@@ -13170,9 +13223,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Hands focus on where the render just made took away the dock's part that held it (spec §6.2,
-   * §9.1): the first start control left, else the switcher's pressed segment, else the capsule,
-   * else the card itself, so a keyboard is not dropped at the start of the page. A handoff into
-   * the To-dos view has put focus on its pane's title already.
+   * §9.1): the first start control left, else the switcher's pressed segment, else the collapsed
+   * switcher's pill, else the card itself, so a keyboard is not dropped at the start of the page.
+   * A handoff into the To-dos view has put focus on its pane's title already.
    */
   private _handFocusFromDock(): void {
     const before = this._dockFocusBefore;
@@ -13184,7 +13237,7 @@ class CalendarCardPro extends LitElement {
     const target =
       root.querySelector<HTMLElement>('.toolbar-start > button') ??
       root.querySelector<HTMLElement>('.view-switcher-segment[aria-pressed="true"]') ??
-      root.querySelector<HTMLElement>('.view-switcher-pill, .todo-capsule') ??
+      root.querySelector<HTMLElement>('.view-switcher-pill') ??
       root.querySelector<HTMLElement>('ha-card');
     target?.focus({ preventScroll: true });
   }
@@ -13247,11 +13300,13 @@ class CalendarCardPro extends LitElement {
    * Whether an open menu of the collapsed switcher still has its button after the coming render.
    *
    * @returns False where the switcher draws its segments again or goes, the card is being edited,
-   *   or hidden
+   *   or hidden, and where the pill beside To-dos turns to returning to the layout, which opens no
+   *   menu
    */
   private _layoutMenuMayStayOpen(): boolean {
     if (this._isBeingEdited || this.hidden) return false;
-    return this._headerToolbar().viewSwitcher?.collapsed === true;
+    const switcher = this._headerToolbar().viewSwitcher;
+    return switcher?.collapsed === true && switcher.selected !== 'todos';
   }
 
   //-----------------------------------------------------------------------------

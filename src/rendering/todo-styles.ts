@@ -1,7 +1,7 @@
 /**
  * The eager to-do seams' stylesheet: the sidebar button, the switcher's To-dos entry and its
- * split form, the capsule, the title row, the dock and the list chips (spec §6.1, §8.2, §8.3,
- * §9.1, §9.5). Apart from the card's own stylesheet, and adopted only by a card with to-do lists
+ * split form, the title row, the To-dos view's heading row, the dock and the list chips (spec
+ * §6.1, §8.2, §9.1, §9.5). Apart from the card's own stylesheet, and adopted only by a card with to-do lists
  * (`adoptTodoSeams`), so a card without them adopts exactly the sheets it always did. The
  * surfaces themselves are styled by `todos.js`.
  */
@@ -28,8 +28,7 @@ export const todoSeamStyles: CSSResult = css`
     transform: scaleX(-1);
   }
 
-  .todos-button.overdue::after,
-  .todo-capsule.overdue::after {
+  .todos-button.overdue::after {
     content: '';
     position: absolute;
     top: 5px;
@@ -73,40 +72,52 @@ export const todoSeamStyles: CSSResult = css`
     padding: 0;
   }
 
-  /* The capsule: the To-dos view's way in where no switcher is drawn, 36px tall, a 44px target. */
-  .todo-capsule {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding-inline: 12px;
-    border: 0;
-    border-radius: 18px;
-    background: var(--calendar-card-toolbar-fill);
-    color: inherit;
-    font: inherit;
-    font-weight: 500;
-    cursor: pointer;
+  /* While To-dos shows, the pill returns to the layout and opens no menu: its caret goes, its room
+     kept, so the pictogram stays where it was. */
+  .view-switcher.split.returns .view-switcher-caret {
+    visibility: hidden;
   }
 
-  .todo-capsule::before {
-    content: '';
-    position: absolute;
-    inset: -4px 0;
-  }
-
-  .todo-capsule .view-switcher-icon {
-    width: 24px;
-    height: 16px;
-  }
-
+  /* The title row without a toolbar: the title, wrapping within its own block, and at the row's
+     end +, the minimal switcher and, in an overlay, Close, centered on the title's first line,
+     one line of it tall. The row keeps the title's margin below it, with a title or without. The
+     end is a .card-toolbar for the toolbar's fills, without the toolbar's inset. */
   .todo-title-row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    align-items: flex-start;
     gap: 8px;
+    margin-block-end: 16px;
+  }
+
+  .todo-title-row > .card-header {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-block-end: 0;
+  }
+
+  .todo-title-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    /* The title's own size, however title_font_size writes it, so 1.33em is one line of the
+       title; the buttons inside set sizes of their own. */
+    font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
+    block-size: 1.33em;
+    margin-inline-start: auto;
+    padding-inline-start: 0;
+  }
+
+  /* The To-dos view's heading row: the title as the small label it is over the month, over the
+     view's own heading. Where the calendar's heading row sits beside the docked sidebar, this one
+     stands in by the sidebar's width and the dock's gap, so the title keeps its place on a switch
+     whether or not the view draws its rail; the layout's own inset stays. */
+  .toolbar-heading.todos-body {
+    margin-bottom: 0;
+  }
+
+  .toolbar-heading.beside-dock {
+    margin-inline-start: calc(var(--todo-dock-inline, 0px) + 16px);
   }
 
   /* The dock: the sidebar at the inline start, 16px, then the calendar column, which keeps the

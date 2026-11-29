@@ -478,8 +478,9 @@ describe('a calendar to-do that leaves', () => {
     detailsOf(card, 'Renew the car insurance').focus();
     await push(card, CHORES, []);
     expect(dayOf(card, '2026-06-23')).toBeNull();
-    // The card's terminal target: with no toolbar, the capsule (`Session.focusTarget`).
-    expect(focused(card)?.classList.contains('todo-capsule')).toBe(true);
+    // The card's terminal target: with no toolbar, the title row's To-dos button
+    // (`Session.focusTarget`).
+    expect(focused(card)?.closest('.todo-title-end')).not.toBeNull();
   });
 
   it('hands a focused checkbox’s focus to the next to-do’s details, never to the page', async () => {

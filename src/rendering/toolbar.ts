@@ -45,6 +45,7 @@ import {
   mdiUndoVariant,
 } from '@mdi/js';
 import { TemplateResult, html, nothing, svg } from 'lit';
+import { Directive, type ElementPart, directive } from 'lit/directive.js';
 
 import { CalendarLegend, renderLegendButton, renderLegendChips } from './legend';
 import * as Menu from './menu';
@@ -246,6 +247,12 @@ export interface ViewSwitcher {
   inert: boolean;
   /** The collapsed pill's pressed state, where To-dos sits beside it; absent otherwise. */
   pillPressed?: 'true' | 'false';
+  /**
+   * The minimal switcher: the layout underneath and To-dos, on a card with lists whose toolbar
+   * draws no switcher of its own. Its layout segment returns to the calendar and changes no
+   * layout, so it has no menu and never collapses.
+   */
+  fixed?: boolean;
   onSelect: (view: Types.SwitcherEntry) => void;
 }
 
@@ -340,11 +347,6 @@ export interface HeaderToolbar {
   /** `◧`, the to-do sidebar's button, first in the action row. */
   todos?: TodosButton;
   /**
-   * The capsule, in the switcher's slot, on a card with lists whose toolbar draws no switcher
-   * (`renderCapsule`).
-   */
-  capsule?: TemplateResult;
-  /**
    * Room kept where `◧` is not drawn but will be, so a switch between the calendar and the To-dos
    * view moves nothing (`utils/toolbar-fold.ts` › `ActionRow.spacerPx`).
    */
@@ -359,8 +361,19 @@ export interface HeaderToolbar {
   railButton?: TodosButton;
   /** + in the To-dos view, where a list can take a to-do; its slot stays empty otherwise. */
   todoAdd?: AddEventButton;
+  /**
+   * +'s room, where the calendar body has no calendar to write to but the To-dos view's lists can
+   * take a to-do: kept empty in the calendar, filled by `todoAdd` in the To-dos view, so one fold
+   * plan serves both.
+   */
+  addSlot?: boolean;
   /** Whether the card has a title, without which the To-dos body draws no heading row. */
   titled?: boolean;
+  /**
+   * Whether the calendar body's heading row sits beside the docked sidebar: the To-dos body's then
+   * stands in by the sidebar's width and gap, so the title keeps its place on a switch.
+   */
+  besideDock?: boolean;
   /** The reset button, at the end of the action row, before refresh. */
   reset?: ResetButton;
   /** The refresh button, at the end of the action row, before search. */
@@ -647,7 +660,7 @@ export function startControls(toolbar: Omit<HeaderToolbar, 'labeled'>): StartCon
   return [
     ...(toolbar.todos ? [{ kind: 'todos' as const }] : []),
     ...(foldedLegend(toolbar) ? [{ kind: 'filter' as const }] : []),
-    ...(toolbar.addEvent ? [{ kind: 'add' as const }] : []),
+    ...(toolbar.addEvent || toolbar.addSlot ? [{ kind: 'add' as const }] : []),
     ...(toolbar.customButtons ?? []).map((_button, index) => ({ kind: 'button' as const, index })),
   ];
 }
@@ -676,7 +689,7 @@ function renderStartControl(
     case 'add': {
       const add = addButtonOf(toolbar);
       if (add) return renderAddEventButton(add);
-      return todosBody && toolbar.addEvent ? SLOT : nothing;
+      return (todosBody && toolbar.addEvent) || toolbar.addSlot ? SLOT : nothing;
     }
     case 'button': {
       const button = toolbar.customButtons?.[control.index];
@@ -1104,6 +1117,7 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
     class="view-switcher"
     role="group"
     aria-label=${switcher.name}
+    data-minimal=${switcher.fixed ? '' : nothing}
     @pointerdown=${stopCardGesture}
     @click=${stopCardGesture}
   >
@@ -1201,13 +1215,20 @@ function moveInLayoutMenu(ev: KeyboardEvent): void {
  * re-render while the menu is open does not reset it.
  *
  * @param switcher - Switcher description from the card
+ * @param returns - True where a press returns to the selected layout instead of opening the
+ *   menu: the split pill while To-dos shows, which then names no popup (`popupWhile`), and whose
+ *   caret the split hides
  * @returns The button and its menu
  */
-function renderCollapsedSwitcher(switcher: ViewSwitcher): TemplateResult {
+function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): TemplateResult {
   const todos = switcher.views.find((option) => option.view === 'todos');
   if (todos) return renderSplitSwitcher(switcher, todos);
   const onClick = (ev: MouseEvent) => {
     ev.stopPropagation();
+    if (returns) {
+      if (!switcher.inert) switcher.onSelect(switcher.selected);
+      return;
+    }
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
     if (dialog instanceof HTMLDialogElement) {
       Menu.pressMenuButton(ev, dialog, switcher.inert, LAYOUT_MENU);
@@ -1235,6 +1256,7 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher): TemplateResult {
       title=${switcher.currentName}
       @pointerdown=${stopCardGesture}
       @click=${onClick}
+      ${popupWhile(!returns)}
     >
       ${renderViewPictogram(switcher.selected)}
       <svg class="view-switcher-caret" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1284,11 +1306,38 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher): TemplateResult {
 }
 
 /**
+ * Names the collapsed pill's menu while a press opens it, and drops the name while a press returns
+ * to the layout instead (`renderCollapsedSwitcher`'s `returns`). The template writes both
+ * attributes, so the pill of a card without lists keeps them where they always were; this only
+ * takes them away and puts them back, `aria-expanded` as the closed menu has it.
+ */
+const popupWhile = directive(
+  class extends Directive {
+    render(_opens: boolean): typeof nothing {
+      return nothing;
+    }
+
+    update(part: ElementPart, [opens]: [boolean]): typeof nothing {
+      const pill = part.element;
+      if (!opens) {
+        pill.removeAttribute('aria-haspopup');
+        pill.removeAttribute('aria-expanded');
+      } else if (!pill.hasAttribute('aria-haspopup')) {
+        pill.setAttribute('aria-haspopup', 'dialog');
+        pill.setAttribute('aria-expanded', 'false');
+      }
+      return nothing;
+    }
+  },
+);
+
+/**
  * Render the collapsed switcher of a card that offers To-dos: the layout pill, which always shows
  * and names the layout underneath, and the To-dos segment beside it on one track, so a phone card
  * keeps To-dos one tap away (`UI.TOOLBAR_SWITCHER_SPLIT_WIDTH`). The pair is one group named
- * "Layout"; the pill is pressed while a layout shows, the segment while To-dos does. The pill's
- * menu lists the layouts alone, and a layout picked there returns to the calendar.
+ * "Layout"; the pill is pressed while a layout shows, the segment while To-dos does. While To-dos
+ * shows, a press on the pill returns to the layout, so the calendar and To-dos are one tap apart
+ * both ways; on the calendar it opens the menu, which lists the layouts alone.
  *
  * @param switcher - Switcher description from the card
  * @param todos - The To-dos entry
@@ -1302,18 +1351,21 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
     switcher.onSelect('todos');
   };
   return html`<div
-    class="view-switcher split"
+    class=${showing ? 'view-switcher split returns' : 'view-switcher split'}
     role="group"
     aria-label=${switcher.name}
     @pointerdown=${stopCardGesture}
     @click=${stopCardGesture}
   >
-    ${renderCollapsedSwitcher({
-      ...switcher,
-      views: switcher.views.filter((option) => option !== todos),
-      selected: layout,
-      pillPressed: showing ? 'false' : 'true',
-    })}<button
+    ${renderCollapsedSwitcher(
+      {
+        ...switcher,
+        views: switcher.views.filter((option) => option !== todos),
+        selected: layout,
+        pillPressed: showing ? 'false' : 'true',
+      },
+      showing,
+    )}<button
       type="button"
       class=${`view-switcher-segment icon-only todos-entry${showing ? ' selected' : ''}`}
       data-view="todos"
@@ -1633,7 +1685,6 @@ export function drawsActionRow(toolbar: HeaderToolbar): boolean {
   return Boolean(
     startControls(toolbar).length > 0 ||
     toolbar.viewSwitcher ||
-    toolbar.capsule ||
     toolbar.reset ||
     toolbar.refresh ||
     toolbar.search ||
@@ -1678,7 +1729,6 @@ function renderActionRow(
   const resetAlone =
     startControls(toolbar).length === 0 &&
     !toolbar.viewSwitcher &&
-    !toolbar.capsule &&
     !toolbar.refresh &&
     !toolbar.search &&
     !toolbar.overlay &&
@@ -1686,7 +1736,7 @@ function renderActionRow(
 
   return html`<div class="card-toolbar toolbar-actions">
     <div class="toolbar-start">${renderStartGroup(toolbar)}</div>
-    ${toolbar.viewSwitcher ? renderViewSwitcher(toolbar.viewSwitcher, labeled) : (toolbar.capsule ?? nothing)}
+    ${toolbar.viewSwitcher ? renderViewSwitcher(toolbar.viewSwitcher, labeled) : nothing}
     <div class="toolbar-end">
       ${toolbar.reset ? renderResetButton(toolbar.reset, resetAlone) : nothing}
       ${toolbar.refresh ? renderRefreshButton(toolbar.refresh) : nothing}
@@ -1722,15 +1772,19 @@ function renderActionRow(
  */
 function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): TemplateResult {
   // The To-dos body's heading row holds the title alone: the filter, the month and the dates act
-  // on the calendar (spec §7.10).
-  const chips = drawsLegendChips(toolbar) && toolbar.body !== 'todos' ? toolbar.legend : undefined;
+  // on the calendar (spec §7.10). The title stays the small label it is over the month, over the
+  // To-dos view's own heading, so a switch restyles nothing.
+  const todos = toolbar.body === 'todos';
+  const chips = drawsLegendChips(toolbar) && !todos ? toolbar.legend : undefined;
   const heading = toolbar.heading;
   const className = [
     'card-toolbar',
     'toolbar-heading',
     chips ? 'chips-shown' : '',
     // Only the overlay's Close, alone, draws the row without a month (`closeInActionRow`).
-    heading ? '' : 'no-month',
+    heading || todos ? '' : 'no-month',
+    todos ? 'todos-body' : '',
+    todos && toolbar.besideDock ? 'beside-dock' : '',
     heading?.short ? 'short-month' : '',
     toolbar.large ? 'large-controls' : '',
   ]
@@ -1762,7 +1816,6 @@ export function drawsToolbar(toolbar: HeaderToolbar): boolean {
     toolbar.customButtons?.length ||
     toolbar.viewSwitcher ||
     toolbar.todos ||
-    toolbar.capsule ||
     toolbar.navigation ||
     toolbar.reset ||
     toolbar.refresh ||
@@ -1792,45 +1845,29 @@ export function toolbarRows(
   ];
 }
 
-/** What the card hands the wrapper for the capsule, the To-dos view's way in without a switcher. */
-export interface Capsule {
-  /** "To-dos", or "Calendar" while the To-dos view shows. */
-  label: string;
-  /** "To-dos 4, 2 due today, 2 overdue", or "Calendar". */
-  name: string;
-  /** Open to-dos overdue or due today, once `todos.js` counts them; none at 0. */
-  count?: number;
-  overdue?: boolean;
-  /** Whether the To-dos view shows, which draws the calendar's pictogram instead. */
-  showing: boolean;
-  inert: boolean;
-  onActivate: () => void;
-}
-
 /**
- * Render the capsule (spec §8.3): one control that switches the body between the calendar and the
- * To-dos view, at every width, and does nothing else. Its words change, so it carries no pressed
- * state; focus stays on it.
+ * Render the title row of a card with lists drawn without a toolbar: the title at its start, and
+ * at its end + while the To-dos view shows (its room kept otherwise), the minimal switcher and, in
+ * an overlay, Close.
  *
- * @param capsule - Capsule description from the card
- * @returns The capsule
+ * @param title - The title block
+ * @param add - +, null to keep its room, undefined for none
+ * @param switcher - The minimal switcher, or none
+ * @param close - The overlay's Close, or none
+ * @returns The row
  */
-export function renderCapsule(capsule: Capsule): TemplateResult {
-  const onClick = (ev: Event) => {
-    ev.stopPropagation();
-    if (!capsule.inert) capsule.onActivate();
-  };
-  return html`<button
-    type="button"
-    class=${`todo-capsule${capsule.overdue ? ' overdue' : ''}`}
-    aria-label=${capsule.name}
-    @pointerdown=${stopCardGesture}
-    @click=${onClick}
-  >
-    ${renderViewPictogram(capsule.showing ? 'month' : 'todos')}<span class="todo-capsule-label"
-      >${capsule.label}${capsule.count ? ` · ${capsule.count}` : ''}</span
-    >
-  </button>`;
+export function renderTitleRow(
+  title: TemplateResult,
+  add: AddEventButton | null | undefined,
+  switcher: ViewSwitcher | undefined,
+  close?: CloseButton,
+): TemplateResult {
+  return html`<div class="todo-title-row">
+    ${title}
+    <div class="todo-title-end card-toolbar">
+      ${add ? renderAddEventButton(add) : add === null ? SLOT : nothing}${switcher ? renderViewSwitcher(switcher, false) : nothing}${close ? renderCloseButton(close) : nothing}
+    </div>
+  </div>`;
 }
 
 /**

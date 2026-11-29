@@ -253,7 +253,9 @@ function finishClose(dialog: HTMLDialogElement): void {
   if (!open) return;
   openMenus.delete(dialog);
   open.stop();
-  open.opener.setAttribute('aria-expanded', 'false');
+  // A button that stopped saying whether a menu is open, as the collapsed switcher's pill does
+  // while it returns to the layout, is not made to say it again.
+  if (open.opener.hasAttribute('aria-expanded')) open.opener.setAttribute('aria-expanded', 'false');
 
   // Escape is the dialog's own cancel and close, so it arrives with no reason recorded.
   const reason = open.reason ?? 'escape';

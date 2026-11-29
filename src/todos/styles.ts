@@ -60,7 +60,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       );
     }
 
-    /* The overdue dot's ink, on the card, whose capsule draws the dot (the seams' stylesheet) and
+    /* The overdue dot's ink, on the card, whose ◧ draws the dot (the seams' stylesheet) and
        whose Today tile's mark takes it too; brighter than the overdue text's, as a mark is small.
        A theme's --calendar-card-todo-overdue paints the dot instead. */
     :host {
@@ -186,9 +186,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: 0;
     }
 
+    /* The heading at the row's top, so its words sit where the month's do under the card's title,
+       with the rail and without it: the title menu fills the row, a heading beside the rail does
+       not. */
     .todo-pane-title {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
       min-block-size: 44px;
     }
@@ -242,10 +245,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       gap: 4px;
       min-inline-size: 260px;
       padding: 8px;
-    }
-
-    .todo-pane-add {
-      margin-inline-start: auto;
     }
 
     .todo-pane-body {
@@ -375,6 +374,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-badge,
     .todo-overdue-word {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /*
+      A list header's overdue badge and tag ("⊙ 2", "· Read only"), in the sidebar and on the
+      board, keep their words together: beside a long list name they would otherwise shrink and
+      break at their space, while the name, which ellipsizes, gives way.
+    */
+    .todo-route > .todo-badge,
+    .todo-route > .todo-tag {
+      flex: none;
+      white-space: nowrap;
     }
 
     /* The Today tile's mark takes the dot's ink (spec 17.1), defined on the card above. */

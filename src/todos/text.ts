@@ -187,14 +187,23 @@ export function daysFrom(day: Date, now: number): number {
 }
 
 /**
- * A weekday and day of the month, short: "Mon 23".
+ * A weekday and day of the month, short, in the language's order and marks: "Mon 23", "Mo., 23.",
+ * "23日(月)". `Intl`'s weekday-and-day form is the language's, except where it puts the day first
+ * while the language's short date, as the card's toolbar writes it, leads with the weekday:
+ * English's "23 Mon" beside "Mon, Nov 23". There the weekday leads, as the spec writes it (§6.5).
  *
  * @param day - The date
  * @param language - The card's language
  * @returns The text
  */
 export function weekdayDay(day: Date, language: string): string {
-  return format(language, { weekday: 'short', day: 'numeric' }).format(day);
+  const parts = format(language, { weekday: 'short', day: 'numeric' }).formatToParts(day);
+  const leads =
+    format(language, { weekday: 'short', month: 'short', day: 'numeric' }).formatToParts(day)[0]
+      .type === 'weekday';
+  return leads && parts[0].type === 'day'
+    ? `${parts.find((part) => part.type === 'weekday')!.value} ${parts[0].value}`
+    : parts.map((part) => part.value).join('');
 }
 
 /**

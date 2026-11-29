@@ -1256,17 +1256,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         host.setup().kind === 'todo-only' &&
         !!list &&
         titled === list.name.trim().toLocaleLowerCase();
-      const canAdd = model.lists.some((each) => each.can.add);
-      const paneAdd =
-        canAdd && host.addsAllowed() && !host.toolbarAdds()
-          ? html`<button
-              type="button"
-              class="todo-button todo-pane-add"
-              @click=${(ev: Event) => addHere(ev.currentTarget as Element)}
-            >
-              ${svg(ICON_PLUS)}<span>${session.ha('ui.components.todo.item.add', 'Add item')}</span>
-            </button>`
-          : nothing;
       const content =
         destination === 'today'
           ? renderToday(model)
@@ -1343,7 +1332,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
                     </button>`
               }
             </h2>
-            ${paneAdd}
             ${
               two
                 ? nothing
