@@ -1,0 +1,700 @@
+/**
+ * The sidebar in a card, with the real `todos.js` behind the card's own loader (spec §6, §8.7,
+ * §9.1, §9.6): what it draws in each mode, how many rows each block takes of the room it measured,
+ * how it keeps every row in place while a viewer works in it and shares the room out once after,
+ * its routes into the To-dos view, a filter hiding lists, and what it lets go of when it closes.
+ * Only Home Assistant and the layout's sizes are fakes. Friday, November 20, 2026, 10:00 UTC.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import * as TodoConfig from '../src/config/todo-config';
+import type * as Types from '../src/config/types';
+import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import { HOLD_IDLE_MS } from '../src/todos/sidebar';
+import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const ANNA = 'calendar.anna';
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  updateComplete: Promise<unknown>;
+  requestUpdate(): void;
+};
+
+/** Chores keeps dates, times and notes; Shopping keeps none. */
+const LISTS = {
+  [CHORES]: { state: '6', attributes: { supported_features: 127, friendly_name: 'Chores' } },
+  [SHOPPING]: { state: '5', attributes: { supported_features: 15, friendly_name: 'Shopping' } },
+};
+
+const CHORE_ITEMS = [
+  pushed('d1', 'Dust the shelves'),
+  pushed('p1', 'Paint the fence', { due: '2026-11-24' }),
+  pushed('v1', 'Vacuum', { due: '2026-11-21' }),
+  pushed('t1', 'Take out the recycling', { due: '2026-11-20T18:00:00Z' }),
+  pushed('b1', 'Bins out', { due: '2026-11-20' }),
+  pushed('w1', 'Water the plants', { due: '2026-11-19' }),
+  pushed('c1', 'Clean the windows', { status: 'completed' }),
+];
+const SHOPPING_ITEMS = ['Milk', 'Eggs', 'Bread', 'Apples', 'Oranges'].map((name) =>
+  pushed(name.toLowerCase(), name),
+);
+
+/** Home Assistant with two lists and one calendar. */
+function home(options: Parameters<typeof fakeTodoHass>[0] = {}) {
+  const fake = fakeTodoHass({ lists: LISTS, ...options });
+  const hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [ANNA]: {
+        entity_id: ANNA,
+        state: 'off',
+        attributes: { friendly_name: 'Anna' },
+        last_changed: '2026-11-20T08:00:00Z',
+      },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: options.version ?? '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+  } as unknown as Types.Hass;
+  return { fake, hass };
+}
+
+type Home = ReturnType<typeof home>;
+
+const CARD = { todo_lists: [CHORES, SHOPPING], view: 'month', toolbar: { show: true } };
+
+let recorder: Recorder;
+let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
+const frames = {
+  request: window.requestAnimationFrame,
+  cancel: window.cancelAnimationFrame,
+};
+
+beforeEach(() => {
+  requests = [];
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  // A frame on the fake clock: happy-dom's runs on the real one, whenever Node gets to it.
+  window.requestAnimationFrame = (callback) =>
+    setTimeout(() => callback(Date.now()), 16) as unknown as number;
+  window.cancelAnimationFrame = (id) => clearTimeout(id);
+  recorder.install();
+  for (const surface of ['view', 'sidebar', 'filter'] as const) {
+    TodoConfig.TODO_SURFACES.add(surface);
+  }
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  TodoConfig.TODO_SURFACES.clear();
+  for (const surface of ['view', 'sidebar', 'filter'] as const) {
+    TodoConfig.TODO_SURFACES.add(surface);
+  }
+  modality.keyboard = false;
+  vi.useRealTimers();
+  recorder.uninstall();
+  window.requestAnimationFrame = frames.request;
+  window.cancelAnimationFrame = frames.cancel;
+});
+
+/** Waits for every load of `todos.js` so far, and what the card does once it lands. */
+async function loaded(card: Card): Promise<void> {
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle([card]);
+}
+
+/** Mounts a card at a width, measured, `todos.js` in, both lists delivered. */
+async function mount(
+  config: Record<string, unknown>,
+  at: Home,
+  width = 1200,
+  items: { chores?: unknown[]; shopping?: unknown[] } = {},
+): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
+  card.hass = at.hass;
+  card.addEventListener('show-dialog', (ev) =>
+    requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+  );
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, width);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await settle([card]);
+  await loaded(card);
+  at.fake.push(CHORES, items.chores ?? CHORE_ITEMS);
+  at.fake.push(SHOPPING, items.shopping ?? SHOPPING_ITEMS);
+  await settle([card]);
+  return card;
+}
+
+/** What the sidebar's probes and scroller measure, as a browser would lay them out. */
+interface Sizes {
+  height?: number;
+  header?: number;
+  row?: number;
+  row2?: number;
+  status?: number;
+  room?: number;
+  due?: number;
+  width?: number;
+}
+
+/** Hands the sidebar's observer its sizes, and lets it commit them in its frame. */
+async function measure(card: Card, sizes: Sizes = {}): Promise<void> {
+  const {
+    height = 400,
+    header = 45,
+    row = 44,
+    row2 = 60,
+    status = 44,
+    room = 200,
+    due = 50,
+    width = 320,
+  } = sizes;
+  const tell = (selector: string, inline: number, block: number) => {
+    for (const element of $$(card, selector)) deliverWidth(element, inline, block);
+  };
+  tell('.todo-sb', width, height + 100);
+  tell('.todo-sb-scroll', width - 16, height);
+  tell('[data-measure="head"]', width - 16, header);
+  tell('[data-measure="row"]', width - 16, row);
+  tell('[data-measure="row2"]', width - 16, row2);
+  tell('[data-measure="status"]', width - 16, status);
+  tell('[data-measure="room"]', room, 20);
+  tell('.todo-sb-due', due, 18);
+  await vi.advanceTimersByTimeAsync(20);
+  await settle([card]);
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector);
+const $$ = (card: Card, selector: string) => [
+  ...card.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+];
+
+/** Presses something and lets the card draw. */
+async function press(card: Card, selector: string): Promise<void> {
+  const target = $(card, selector);
+  expect(target, selector).not.toBeNull();
+  target!.click();
+  await settle([card]);
+}
+
+/** A row's key, as the rows write it. */
+const key = (listId: string, uid: string) => `uid\n${listId}\n${uid}`;
+
+/** What a block draws, by uid, a placeholder as `(gone uid)`. */
+function drawn(card: Card, block: string): string[] {
+  return $$(card, `[data-block-key="${block}"] .todo-rows > *`).map((row) =>
+    row.dataset.key ? row.dataset.key.split('\n')[2] : `(gone ${row.dataset.slot!.split('\n')[2]})`,
+  );
+}
+
+/** The blocks the sidebar draws, by key. */
+const blocks = (card: Card) =>
+  $$(card, '.todo-sb-block[data-block-key]').map((b) => b.dataset.blockKey);
+
+/** The text of the element, its whitespace collapsed. */
+const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
+
+/** Every card's entry in what the device stores for to-dos. */
+function choices(): Record<string, unknown>[] {
+  const stored = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{}') as object;
+  return Object.values(
+    Object.values(stored).find((member) => typeof member === 'object') ?? {},
+  ) as Record<string, unknown>[];
+}
+
+describe('the sidebar', () => {
+  it('draws a block per list in Lists mode, each list’s open to-dos in due order', async () => {
+    const card = await mount(CARD, home());
+    await measure(card, { height: 600 });
+    expect($(card, '.todo-sidebar .todo-sb')).not.toBeNull();
+    expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
+    // Overdue first, then today date-only before timed, then by due, then undated.
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1', 'p1', 'd1']);
+    const words = $$(card, `[data-block-key="list:${CHORES}"] .todo-meta`).map(text);
+    expect(words).toEqual(['Overdue', 'Today', '18:00', 'Tomorrow', 'Tue']);
+    const route = $(card, `[data-block-key="list:${CHORES}"] h3 .todo-route`)!;
+    expect(route.getAttribute('aria-label')).toBe('Chores, 6 to-dos, 1 overdue');
+    expect(text(route.querySelector('.todo-list-name'))).toBe('Chores');
+    expect(text(route.querySelector('.todo-badge'))).toBe('⊙ 1');
+    expect(text(route.querySelector('.todo-count'))).toBe('6');
+    expect(
+      $(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)?.getAttribute('aria-label'),
+    ).toBe('Add to Chores');
+    expect(text($(card, '.todo-sb-mode'))).toBe('Lists Today 3');
+    expect($(card, '.todo-sb-mode')?.getAttribute('aria-label')).toBe('Show');
+    expect(text($(card, '.todo-sb-open'))).toBe('Open To-dos');
+  });
+
+  it('draws nothing visible until it is measured, then each list at its share', async () => {
+    const card = await mount(CARD, home());
+    expect($(card, '.todo-sb.unmeasured')).not.toBeNull();
+    // At its minimum until measured.
+    expect(drawn(card, `list:${CHORES}`)).toHaveLength(2);
+    // 400 px less two 45 px headers leaves 7 rows of 44 px: Chores holds 6, Shopping 5.
+    await measure(card, { height: 400 });
+    expect($(card, '.todo-sb.unmeasured')).toBeNull();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1']);
+    expect(drawn(card, `list:${SHOPPING}`)).toEqual(['milk', 'eggs', 'bread']);
+    const route = $(card, `[data-block-key="list:${CHORES}"] h3 .todo-route`)!;
+    expect(route.getAttribute('aria-label')).toBe('Chores, 6 to-dos, 1 overdue, 4 shown');
+    expect(route.querySelector('.todo-chevron')?.classList.contains('todo-sb-hiding')).toBe(true);
+    // Room for everything: every row, and the chevron in the secondary ink.
+    await measure(card, { height: 600 });
+    expect(drawn(card, `list:${SHOPPING}`)).toHaveLength(5);
+    expect(
+      $(card, `[data-block-key="list:${SHOPPING}"] .todo-chevron`)?.classList.contains(
+        'todo-sb-hiding',
+      ),
+    ).toBe(false);
+  });
+
+  it('takes two lines a row once a title’s room falls below 110 px, and one again past 118', async () => {
+    const card = await mount(CARD, home());
+    await measure(card, { height: 400, room: 170, due: 50 });
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+    // 160 − 50 − 8 = 102: two lines, 60 px each, so 5 rows: 3 and 2.
+    await measure(card, { height: 400, room: 160, due: 50 });
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+    expect(drawn(card, `list:${CHORES}`)).toHaveLength(3);
+    expect(drawn(card, `list:${SHOPPING}`)).toHaveLength(2);
+    // 172 − 50 − 8 = 114: still two lines, inside the band.
+    await measure(card, { height: 400, room: 172, due: 50 });
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+    await measure(card, { height: 400, room: 180, due: 50 });
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+  });
+
+  it('keeps every row in place while held, and shares the room out once after', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1']);
+
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
+    // Water the plants is deleted elsewhere and a new to-do arrives: a placeholder, nothing new.
+    const without = CHORE_ITEMS.filter((item) => item.uid !== 'w1');
+    at.fake.push(CHORES, [...without, pushed('n1', 'New item')]);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['(gone w1)', 'b1', 't1', 'v1']);
+    expect(
+      $<HTMLInputElement>(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`)?.checked,
+    ).toBe(true);
+    // The header counts at once.
+    expect(
+      $(card, `[data-block-key="list:${CHORES}"] h3 .todo-route`)?.getAttribute('aria-label'),
+    ).toBe('Chores, 5 to-dos, 4 shown');
+    // Measured afresh while held: nothing moves either.
+    await measure(card, { height: 600 });
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['(gone w1)', 'b1', 't1', 'v1']);
+
+    // The window ends; the write is sent, acknowledged and confirmed.
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'b1', status: 'completed' },
+    ]);
+    at.fake.calls[0].resolve();
+    at.fake.push(CHORES, [
+      ...without.map((item) => (item.uid === 'b1' ? { ...item, status: 'completed' } : item)),
+      pushed('n1', 'New item'),
+    ]);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['(gone w1)', 'b1', 't1', 'v1']);
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS - 100);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['(gone w1)', 'b1', 't1', 'v1']);
+
+    // Quiet for 5 s: one recount, the placeholder and the checked row gone, the new one drawn.
+    await vi.advanceTimersByTimeAsync(200);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['t1', 'v1', 'p1', 'd1', 'n1']);
+  });
+
+  it('is held by a pointer down in it, and by keyboard focus, never by a tap’s focus', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const sidebar = $(card, '.todo-sb')!;
+    const changed = () =>
+      at.fake.push(
+        CHORES,
+        CHORE_ITEMS.filter((item) => item.uid !== 'w1'),
+      );
+    const restore = () => at.fake.push(CHORES, CHORE_ITEMS);
+
+    // A pointer down holds it until it is up and 5 s have passed.
+    sidebar.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    changed();
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('(gone w1)');
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS * 3);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('(gone w1)');
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('b1');
+
+    // Keyboard focus inside holds it for as long as it stays.
+    restore();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
+    modality.keyboard = true;
+    $(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-body`)!.focus();
+    changed();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS * 3);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('(gone w1)');
+
+    // The same focus, left by a tap: it holds only the 5 s after the tap.
+    modality.keyboard = false;
+    restore();
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('w1');
+    changed();
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('b1');
+  });
+
+  it('is held while a popover it opened is open', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-body`);
+    expect(requests).toHaveLength(1);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'w1'),
+    );
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS * 3);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('(gone w1)');
+  });
+
+  it('draws Today mode’s three sections, its rows naming the list, Coming Up as Tomorrow', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await press(card, '.todo-sb-segment:last-child');
+    await measure(card, { height: 600 });
+    expect(choices()[0]).toMatchObject({ sidebarMode: 'today' });
+    expect(blocks(card)).toEqual(['overdue', 'today', 'coming']);
+    expect(drawn(card, 'overdue')).toEqual(['w1']);
+    expect(drawn(card, 'today')).toEqual(['b1', 't1']);
+    expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
+    const meta = (block: string) => $$(card, `[data-block-key="${block}"] .todo-meta`).map(text);
+    // Its date as Intl writes a short weekday and day in English, read in UTC.
+    const thursday = new Intl.DateTimeFormat('en', {
+      weekday: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(Date.UTC(2026, 10, 19, 12));
+    expect(meta('overdue')).toEqual([`Chores · ${thursday}`]);
+    expect(meta('today')).toEqual(['Chores', 'Chores · 18:00']);
+    expect(meta('coming')).toEqual(['Chores · Tomorrow', 'Chores · Tue']);
+    const heading = (block: string) =>
+      $(card, `[data-block-key="${block}"] h3 .todo-route`)?.getAttribute('aria-label');
+    expect(heading('coming')).toBe('Coming Up, 2 to-dos');
+
+    // Paint the fence done elsewhere: every to-do left in Coming Up is due tomorrow.
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) => (item.uid === 'p1' ? { ...item, status: 'completed' } : item)),
+    );
+    await settle([card]);
+    expect(heading('coming')).toBe('Tomorrow, 1 to-do');
+    expect(meta('coming')).toEqual(['Chores']);
+  });
+
+  it('keeps Today with "Nothing due today", and leaves out an empty Overdue and Coming Up', async () => {
+    const at = home();
+    const card = await mount(CARD, at, 1200, { chores: [pushed('d1', 'Dust the shelves')] });
+    await press(card, '.todo-sb-segment:last-child');
+    await measure(card);
+    expect(blocks(card)).toEqual(['today']);
+    expect(text($(card, '[data-block-key="today"] .todo-sb-status'))).toBe('Nothing due today');
+  });
+
+  it('offers Lists alone where no list keeps dates or holds a dated to-do', async () => {
+    const card = await mount({ ...CARD, todo_lists: [SHOPPING] }, home());
+    await measure(card);
+    expect($(card, '.todo-sb-mode')).toBeNull();
+    expect(text($(card, '.todo-sb-title'))).toBe('Lists');
+  });
+
+  it('opens the To-dos view from a header, a heading and the foot, remembered in one write', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    const writes = vi.spyOn(localStorage, 'setItem');
+    await press(card, `[data-block-key="list:${SHOPPING}"] h3 .todo-route`);
+    expect($(card, '.todo-sb')).toBeNull();
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+    expect(text($(card, '#todo-pane-title .todo-pane-name'))).toBe('Shopping');
+    expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
+    expect(writes.mock.calls.filter(([name]) => name === TODO_CHOICE_STORAGE_KEY)).toHaveLength(1);
+    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: `list:${SHOPPING}` });
+    writes.mockRestore();
+
+    // Back to the calendar; Today mode's Coming Up opens Scheduled, its foot Today.
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card);
+    await press(card, '.todo-sb-segment:last-child');
+    await press(card, '[data-block-key="coming"] h3 .todo-route');
+    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'scheduled' });
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await press(card, '.todo-sb-open');
+    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'today' });
+  });
+
+  it('draws no route where the To-dos view is not reachable', async () => {
+    const card = await mount(
+      { ...CARD, toolbar: { show: true, view_switcher_layouts: ['month', 'list'] } },
+      home(),
+    );
+    await measure(card);
+    expect($(card, '.todo-sb-foot')).toBeNull();
+    expect($(card, '.todo-sb h3 button')).toBeNull();
+    expect($(card, `[data-block-key="list:${CHORES}"] .todo-sb-plain`)).not.toBeNull();
+    // The + still adds.
+    expect($(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)).not.toBeNull();
+  });
+
+  it('says every list is hidden, and Show Lists brings them back, calendars staying hidden', async () => {
+    const card = await mount({ ...CARD, entities: [ANNA, 'calendar.ben'] }, home());
+    await measure(card);
+    await press(card, '.legend-button');
+    for (const id of ['calendar.ben', CHORES, SHOPPING]) {
+      await press(card, `.legend-menu-row[data-calendar="${id}"] input`);
+    }
+    expect(blocks(card)).toEqual([]);
+    expect(text($(card, '.todo-sb-hidden p'))).toBe('Every to-do list is hidden by the filter.');
+    expect($(card, '.todo-sb-mode')).not.toBeNull();
+    expect($(card, '.todo-sb-open')).not.toBeNull();
+    await press(card, '.todo-sb-hidden button');
+    await measure(card);
+    expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
+    expect(choices().flatMap((choice) => (choice.hiddenLists as string[]) ?? [])).toEqual([]);
+    expect($(card, '.legend-menu-row[data-calendar="calendar.ben"] input')).toHaveProperty(
+      'checked',
+      false,
+    );
+  });
+
+  it('draws its owner’s mode in the editor’s preview, inert, and stores nothing', async () => {
+    localStorage.clear();
+    const card = await mount({ ...CARD, todos: { sidebar_mode: 'today' } }, home());
+    (card as unknown as { editMode: boolean }).editMode = true;
+    await settle([card]);
+    await measure(card);
+    expect(blocks(card)).toEqual(['overdue', 'today', 'coming']);
+    expect($(card, '.todo-sb')?.hasAttribute('inert')).toBe(true);
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('starts in the author’s mode, then the device’s, and starts over on Reset', async () => {
+    const card = await mount({ ...CARD, toolbar: { show: true, reset: true } }, home());
+    await measure(card);
+    expect($(card, '.todo-sb-segment[aria-pressed="true"]')?.textContent?.trim()).toBe('Lists');
+    const lit = () => !$(card, '.reset-button')!.classList.contains('unavailable');
+    expect(lit()).toBe(false);
+    await press(card, '.todo-sb-segment:last-child');
+    expect(lit()).toBe(true);
+    await press(card, '.reset-button');
+    await measure(card);
+    expect(text($(card, '.todo-sb-segment[aria-pressed="true"]'))).toBe('Lists');
+    expect(choices()).toEqual([]);
+  });
+});
+
+describe('◧ and the sidebar’s life', () => {
+  it('carries a dot and says how many are overdue while the sidebar is closed', async () => {
+    const card = await mount(CARD, home());
+    const button = () => $(card, '.todos-button')!;
+    expect(button().classList.contains('overdue')).toBe(false);
+    expect(button().getAttribute('aria-label')).toBe('To-do lists');
+    await press(card, '.todos-button');
+    expect($(card, '.todo-sidebar')).toBeNull();
+    expect(button().classList.contains('overdue')).toBe(true);
+    expect(button().getAttribute('aria-label')).toBe('To-do lists, 1 overdue');
+  });
+
+  it('lets go of its observer and its input listeners when it closes, and holds nothing', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    const listening = () =>
+      recorder.activity().listeners.filter((line) => line.includes('src/todos/checkoff.ts'));
+    const observers = () =>
+      recorder.activity().observers.filter((line) => line.includes('src/todos/sidebar.ts'));
+    expect(observers().some((line) => line.includes('created'))).toBe(true);
+    await press(card, '.todos-button');
+    expect(observers().some((line) => line.includes('disconnect'))).toBe(true);
+    expect(listening()).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/remove keydown/),
+        expect.stringMatching(/remove pointerdown/),
+      ]),
+    );
+  });
+
+  it('hands focus on when ◧ goes while focused, and when the sidebar does', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    $(card, '.todos-button')!.focus();
+    // Narrower than the sidebar fits: ◧ goes, focus to the start group's next control.
+    deliverWidth(card, 700);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todos-button')).toBeNull();
+    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    await measure(card);
+    $(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`)!.focus();
+    deliverWidth(card, 700);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todo-sidebar')).toBeNull();
+    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+  });
+});
+
+/**
+ * A list the filter hides leaves the sidebar, its Today count and `◧`'s dot, whichever way the
+ * hidden set arrives (spec §9.6, §9.7): a reload, another card, another tab, the overlay, Show all
+ * and Hide all, and Reset.
+ */
+describe('the sidebar under the filter', () => {
+  const MENU = { ...CARD, toolbar: { show: true, legend: 'menu', reset: true } };
+  const toggle = async (card: Card, id: string) => {
+    if (!$(card, '.legend-menu-row')) await press(card, '.legend-button');
+    $(card, `.legend-menu-row[data-calendar="${id}"] input`)!.click();
+    await settle([card]);
+  };
+
+  it('leaves out a hidden list after a reload', async () => {
+    const at = home();
+    const card = await mount(MENU, at);
+    await toggle(card, SHOPPING);
+    await measure(card);
+    expect(blocks(card)).toEqual([`list:${CHORES}`]);
+    card.remove();
+    const again = await mount(MENU, at);
+    await measure(again);
+    expect(blocks(again)).toEqual([`list:${CHORES}`]);
+  });
+
+  it('leaves out a list another card on the page hides', async () => {
+    const at = home();
+    const [first, second] = [await mount(MENU, at), await mount(MENU, at)];
+    await measure(second);
+    expect(blocks(second)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
+    await toggle(first, SHOPPING);
+    await settle([second]);
+    expect(blocks(second)).toEqual([`list:${CHORES}`]);
+  });
+
+  it('leaves out a list another tab hides', async () => {
+    const at = home();
+    const card = await mount(MENU, at);
+    const writer = await mount(MENU, at);
+    await toggle(writer, CHORES);
+    writer.remove();
+    // Undo the page's own announcement, so only the other tab's write can hide anything.
+    (card as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars = new Set();
+    card.requestUpdate();
+    await settle([card]);
+    await measure(card);
+    expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: TODO_CHOICE_STORAGE_KEY,
+        newValue: localStorage.getItem(TODO_CHOICE_STORAGE_KEY),
+        storageArea: localStorage,
+      }),
+    );
+    await settle([card]);
+    expect(blocks(card)).toEqual([`list:${SHOPPING}`]);
+  });
+
+  it('leaves out of the overlay’s sidebar a list its opener hides', async () => {
+    const at = home();
+    const card = await mount(MENU, at);
+    await toggle(card, SHOPPING);
+    let detail: { dialogParams?: Record<string, unknown> } = {};
+    card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, ...detail.dialogParams };
+    inner.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...MENU });
+    inner.hass = at.hass;
+    document.body.appendChild(inner);
+    await settle([inner]);
+    deliverWidth(inner, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([inner]);
+    await loaded(inner);
+    await measure(inner);
+    expect(blocks(inner)).toEqual([`list:${CHORES}`]);
+  });
+
+  it('follows Hide all and Show all, and comes back whole on Reset', async () => {
+    const at = home();
+    const card = await mount(MENU, at);
+    await measure(card);
+    await press(card, '.legend-button');
+    await press(card, '[data-action="hide-all"]');
+    expect(blocks(card)).toEqual([]);
+    await press(card, '[data-action="show-all"]');
+    await measure(card);
+    expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
+    await toggle(card, CHORES);
+    expect(blocks(card)).toEqual([`list:${SHOPPING}`]);
+    await press(card, '.reset-button');
+    await measure(card);
+    expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
+  });
+
+  it('counts the shown lists alone, in the Today segment and ◧’s dot', async () => {
+    const card = await mount(MENU, home());
+    await measure(card);
+    expect(text($(card, '.todo-sb-segment:last-child'))).toBe('Today 3');
+    await toggle(card, CHORES);
+    // Shopping holds nothing dated: Today keeps its segment, as Chores keeps dates, at no count.
+    expect(text($(card, '.todo-sb-segment:last-child'))).toBe('Today');
+    await press(card, '.todos-button');
+    expect($(card, '.todos-button')!.classList.contains('overdue')).toBe(false);
+    await toggle(card, CHORES);
+    expect($(card, '.todos-button')!.classList.contains('overdue')).toBe(true);
+  });
+});

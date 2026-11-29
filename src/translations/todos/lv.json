@@ -44,5 +44,16 @@
   "myLists": "My Lists",
   "nothingScheduled": "Nothing scheduled",
   "noCompleted": "No completed to-dos",
-  "noDueDates": "None of these lists keeps due dates."
+  "noDueDates": "None of these lists keeps due dates.",
+  "lists": "Lists",
+  "sidebarShows": "Show",
+  "comingUp": "Coming Up",
+  "openTodos": "Open To-dos",
+  "listsHidden": "Every to-do list is hidden by the filter.",
+  "showLists": "Show Lists",
+  "shownCount": {
+    "zero": "{count} shown",
+    "one": "{count} shown",
+    "other": "{count} shown"
+  }
 }

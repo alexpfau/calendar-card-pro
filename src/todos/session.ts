@@ -177,6 +177,7 @@ export class Session {
     return frame
       ? {
           destination: frame.destination,
+          sidebarMode: frame.sidebarMode,
           railOpen: frame.railOpen,
           hiddenLists: [...frame.hiddenLists],
         }

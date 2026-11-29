@@ -24,7 +24,7 @@ import type { TodoLeaves } from '../rendering/todo-seam';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 2;
+export const KIT_VERSION = 3;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -115,6 +115,18 @@ export interface TodoHost {
   announce(text: string): void;
   /** The card itself, where focus goes when nothing of it nearer is left (`Session.focusTarget`). */
   focusTarget(): HTMLElement;
+  /**
+   * The lists the card's filter hides now (spec §9.6): its live set, which storage may not hold
+   * where it refused a write; the opener's in the overlay; none while the card is edited.
+   */
+  hiddenLists(): ReadonlyArray<string>;
+  /**
+   * Shows the To-dos view and remembers it with its destination in one write, as a handoff does
+   * (spec §8.7, §8.8); the view itself is told the destination by `todos.js`.
+   */
+  openTodos(destination: string): void;
+  /** Shows every list the filter hides, leaving hidden calendars hidden (spec §6.8). */
+  showLists(): void;
 }
 
 /** A to-do surface one host draws: the sidebar or the To-dos view. */
@@ -137,6 +149,10 @@ export interface TodoChrome {
   rail?: { readonly fits: boolean; readonly open: boolean; toggle(): void };
   /** Whether a list can take a new to-do, which the + in the To-dos view needs. */
   canAdd: boolean;
+  /** "2 overdue" over the shown lists, which `◧`'s name adds while its dot shows (spec §9.1). */
+  overdueText: string;
+  /** The mode the sidebar draws, where it is drawn, for Reset's lit state (spec §6.3). */
+  sidebarMode?: 'lists' | 'today';
 }
 
 /** What `install` hands back: everything a card with lists draws and keeps through. */

@@ -1729,6 +1729,12 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       },
       focusTarget: () => this,
+      hiddenLists: () => {
+        const lists = new Set(this._todoSetup.lists);
+        return [...this._activeHiddenCalendars].filter((id) => lists.has(id));
+      },
+      openTodos: (destination) => this._showTodos(true, { destination }),
+      showLists: () => this._showLists(),
     };
   }
 
@@ -1787,6 +1793,9 @@ class CalendarCardPro extends LitElement {
 
   /** The to-do surfaces this card draws, made once `todos.js` is here, disposed on disconnect. */
   private readonly _todoSurfaces = new Map<'sidebar' | 'view', TodoSurfaceHandle>();
+
+  /** The part of the dock that held focus before the coming render (`_focusedDockPart`). */
+  private _dockFocusBefore: 'button' | 'sidebar' | null = null;
 
   /** What the to-do surfaces last said in the card's status region. */
   private _todoStatus = '';
@@ -2992,8 +3001,9 @@ class CalendarCardPro extends LitElement {
    * device; the layout underneath, and its date in view, stay as they were.
    *
    * @param shown - Whether the To-dos view shows
+   * @param also - What a handoff remembers with it, in the same write (spec §8.8)
    */
-  private _showTodos(shown: boolean): void {
+  private _showTodos(shown: boolean, also?: TodoChoice.TodoChoice): void {
     const was = this._todosShown;
     // The outer height is held across the swap (spec §7.9): measured before it, in a host whose
     // height is intrinsic; released on the way back, the cold start's height with it.
@@ -3003,7 +3013,7 @@ class CalendarCardPro extends LitElement {
       this._todoCold = false;
     }
     this._todosShown = shown;
-    this._storeTodoChoice({ surface: shown ? 'todos' : 'calendar' });
+    this._storeTodoChoice({ surface: shown ? 'todos' : 'calendar', ...also });
     this._reconcileDock();
     // Back on the calendar, the card fits its current width once (spec §8.5): the layout's
     // measurements and fits waited while To-dos showed.
@@ -3141,19 +3151,18 @@ class CalendarCardPro extends LitElement {
     return {
       style,
       className: classes.join(' '),
-      sidebar:
-        this._docked && this._sidebarShown && !this._showsTodos
-          ? html`<aside
-              class="todo-sidebar"
-              id="todo-sidebar"
-              role="region"
-              aria-label=${name}
-              aria-busy=${this._todos ? 'false' : 'true'}
-              style=${`inline-size:${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`}
-            >
-              ${this._todoSurface('sidebar')}
-            </aside>`
-          : undefined,
+      sidebar: this._drawsSidebar
+        ? html`<aside
+            class="todo-sidebar"
+            id="todo-sidebar"
+            role="region"
+            aria-label=${name}
+            aria-busy=${this._todos ? 'false' : 'true'}
+            style=${`inline-size:${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`}
+          >
+            ${this._todoSurface('sidebar')}
+          </aside>`
+        : undefined,
       view: this._showsTodos ? this._todoSurface('view') : undefined,
       titleRow:
         capsule && !Config.resolveToolbar(this.config).show
@@ -3173,9 +3182,13 @@ class CalendarCardPro extends LitElement {
     // The calendar body's, whichever body shows: one fold plan serves both (spec §7.10), and the
     // To-dos body draws its rail's `◧` in its place (`_todosBodyToolbar`).
     if (!this._drawsTodosButton) return undefined;
+    const name = this._haString('panel.todo') ?? 'To-do lists';
+    // Its dot while the sidebar is closed and a shown list holds an overdue to-do (spec §9.1).
+    const chrome = this._sidebarShown ? undefined : this._todos?.chrome?.(this._todoHost);
     return {
       pressed: this._sidebarShown,
-      name: this._haString('panel.todo') ?? 'To-do lists',
+      name: chrome?.overdue ? `${name}, ${chrome.overdueText}` : name,
+      overdue: chrome?.overdue,
       controls: 'todo-sidebar',
       inert: this._isBeingEdited,
       onActivate: () => {
@@ -3257,6 +3270,11 @@ class CalendarCardPro extends LitElement {
           : undefined,
       todoAdd: toolbar.addEvent && chrome?.canAdd ? this._todoAddButton() : undefined,
     };
+  }
+
+  /** Whether the sidebar is drawn: docked and open, beside the calendar body. */
+  private get _drawsSidebar(): boolean {
+    return this._docked && this._sidebarShown && !this._showsTodos;
   }
 
   /** Whether the calendar body draws `◧`: where the sidebar docks, on a toolbar that keeps it. */
@@ -6591,6 +6609,7 @@ class CalendarCardPro extends LitElement {
       this._dayPanel.close();
     }
     this._focusBeforeFold = this._focusedStartControl();
+    this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcherFocusBefore = this._focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
     this._monthListFocus = this._focusedMonthListPart();
@@ -6640,7 +6659,14 @@ class CalendarCardPro extends LitElement {
         this._todos.sync?.(this._todoHost);
       }
       for (const surface of this._todoSurfaces.values()) surface.updated?.();
+      // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
+      const sidebar = this._todoSurfaces.get('sidebar');
+      if (sidebar && !this._drawsSidebar) {
+        sidebar.dispose();
+        this._todoSurfaces.delete('sidebar');
+      }
     }
+    this._handFocusFromDock();
     // Before todos.js is here too, so a to-do-only card's floor holds from its first paint.
     this._measureTodoChrome();
     // While the To-dos view shows, nothing of the calendar body is laid out to measure: its fits
@@ -12476,6 +12502,18 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Shows every list the filter hides, and leaves hidden calendars hidden: the sidebar's Show
+   * Lists, where the filter hides every list (spec §6.8).
+   */
+  private _showLists(): void {
+    const lists = new Set(this._todoSetup.lists);
+    this._hideCalendars(
+      new Set([...this._hiddenCalendars].filter((id) => !lists.has(id))),
+      'Showed every list',
+    );
+  }
+
+  /**
    * Hides exactly these calendars on this device, remembers them there, and tells every other
    * card with this configuration (`_announceHiddenCalendars`).
    *
@@ -13010,6 +13048,39 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The part of the dock that holds focus, where one does: `◧`, or the sidebar.
+   *
+   * @returns The part, or null
+   */
+  private _focusedDockPart(): 'button' | 'sidebar' | null {
+    const active = this._focusedInCard();
+    if (!(active instanceof HTMLElement)) return null;
+    if (active.classList.contains('todos-button')) return 'button';
+    return active.closest('.todo-sidebar') ? 'sidebar' : null;
+  }
+
+  /**
+   * Hands focus on where the render just made took away the dock's part that held it (spec §6.2,
+   * §9.1): the first start control left, else the switcher's pressed segment, else the capsule,
+   * else the card itself, so a keyboard is not dropped at the start of the page. A handoff into
+   * the To-dos view has put focus on its pane's title already.
+   */
+  private _handFocusFromDock(): void {
+    const before = this._dockFocusBefore;
+    this._dockFocusBefore = null;
+    if (before === null) return;
+    const active = this._focusedInCard();
+    if (active !== null && active !== this.renderRoot.querySelector('ha-card')) return;
+    const root = this.renderRoot;
+    const target =
+      root.querySelector<HTMLElement>('.toolbar-start > button') ??
+      root.querySelector<HTMLElement>('.view-switcher-segment[aria-pressed="true"]') ??
+      root.querySelector<HTMLElement>('.view-switcher-pill, .todo-capsule') ??
+      root.querySelector<HTMLElement>('ha-card');
+    target?.focus({ preventScroll: true });
+  }
+
+  /**
    * Hands focus to the menu button where the render just made folded the control that held it,
    * so a keyboard is not dropped at the start of the page.
    */
@@ -13334,7 +13405,11 @@ class CalendarCardPro extends LitElement {
       (this._docked &&
         this._storedSidebar !== undefined &&
         this._sidebarShown !==
-          TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true))
+          TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true)) ||
+      // A mode the viewer picked other than the author's, where the sidebar shows it.
+      (this._drawsSidebar &&
+        (this._todos?.chrome?.(this._todoHost).sidebarMode ?? setup.sidebarMode) !==
+          setup.sidebarMode)
     );
   }
 
@@ -13437,6 +13512,9 @@ class CalendarCardPro extends LitElement {
       this._todosShown = shows;
       this._storedSidebar = undefined;
       this._sidebarDecided = false;
+      // The sidebar's mode starts over with it, the author's again (spec §6.3).
+      this._todoSurfaces.get('sidebar')?.dispose();
+      this._todoSurfaces.delete('sidebar');
       this._reconcileDock();
     }
 

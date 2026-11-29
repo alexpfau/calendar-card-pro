@@ -221,6 +221,45 @@ export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: st
 }
 
 /**
+ * A due as a sidebar row says it in Lists mode (spec §6.4): "Overdue", "Today" or the time today,
+ * "Tomorrow", a short weekday within the week, a month and day this year, and the year as well
+ * beyond it, numeric in a narrow sidebar. Empty when undated.
+ *
+ * @param due - The due
+ * @param state - What it means now
+ * @param clock - The card's language, hour cycle and moment
+ * @param overdueWord - "Overdue", in the card's language
+ * @param compact - Whether another year's date is written numerically, under 280 px
+ * @returns The word
+ */
+export function shortDue(
+  due: Due,
+  state: DueState,
+  clock: Clock,
+  overdueWord: string,
+  compact: boolean,
+): string {
+  const day = dueDay(due);
+  if (!day) return '';
+  if (state.overdue) return overdueWord;
+  const { language, now } = clock;
+  const days = daysFrom(day, now);
+  if (days <= 0)
+    return due.kind === 'datetime' ? timeText(due.at, clock) : relativeDay(language, 0);
+  if (days === 1) return relativeDay(language, 1);
+  if (days < 7) return upperFirst(format(language, { weekday: 'short' }).format(day), language);
+  if (day.getFullYear() === new Date(now).getFullYear()) {
+    return format(language, { month: 'short', day: 'numeric' }).format(day);
+  }
+  return format(
+    language,
+    compact
+      ? { year: '2-digit', month: 'numeric', day: 'numeric' }
+      : { year: 'numeric', month: 'short', day: 'numeric' },
+  ).format(day);
+}
+
+/**
  * A due as the popover says it: "Today, 18:00", "Wed, Nov 25", or none.
  *
  * @param due - The due
