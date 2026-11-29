@@ -1416,9 +1416,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row.selected {
         outline: 2px solid Highlight;
       }
+      /* The overdue entry, wherever it is drawn; a to-do's own line is drawn as an event's, its ring
+         telling it apart (spec 16). */
       .todo-entry,
-      .todo-entry-line,
-      .todo-line {
+      .todo-entry-line {
         outline: 1px solid CanvasText;
       }
       .todo-line-ring,
