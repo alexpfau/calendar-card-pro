@@ -90,14 +90,19 @@ function onDays(row: RowModel, showCompleted: boolean): boolean {
  * @returns Their order
  */
 function byTime(a: DayTodo, b: DayTodo): number {
-  const at = (todo: DayTodo) =>
-    todo.row.item.due.kind === 'datetime' ? todo.row.item.due.at : -Infinity;
-  return (
-    at(a) - at(b) ||
-    a.list.order - b.list.order ||
-    a.row.item.providerIndex - b.row.item.providerIndex
-  );
+  return compareAt(at(a), at(b)) || byList(a, b);
 }
+
+/** A to-do's place in time on its day: its due instant, or before every instant if date-only. */
+const at = (todo: DayTodo) =>
+  todo.row.item.due.kind === 'datetime' ? todo.row.item.due.at : -Infinity;
+
+/** Two instants' order, `-Infinity` (date-only) equal to itself. */
+const compareAt = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
+
+/** Two to-dos of one instant: by list, then provider order. */
+const byList = (a: DayTodo, b: DayTodo) =>
+  a.list.order - b.list.order || a.row.item.providerIndex - b.row.item.providerIndex;
 
 /**
  * Every on-the-days to-do, by its day, each day's in order (spec §3.3, §4.1).
@@ -191,9 +196,9 @@ export function mergeDay(
   entry = false,
 ): DayItem[] {
   const time = (todo: DayTodo) => todo.minute ?? ALL_DAY;
-  // Later times first under `latest_first`, ties still in list and provider order.
+  // Later instants first under `latest_first`, ties still in list and provider order.
   const queue = latestFirst
-    ? [...todos].sort((a, b) => time(b) - time(a) || byTime(a, b))
+    ? [...todos].sort((a, b) => compareAt(at(b), at(a)) || byList(a, b))
     : [...todos];
   const comesBefore = (todo: DayTodo, event: CalendarEventData) =>
     latestFirst ? time(todo) > eventTime(event, key) : time(todo) < eventTime(event, key);

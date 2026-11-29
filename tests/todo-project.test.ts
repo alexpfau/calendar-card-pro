@@ -171,14 +171,16 @@ const allDay = (summary: string): CalendarEventData => ({
 });
 
 /** A to-do on June 17: date-only, or at a time. */
-const todo = (name: string, at?: string, order = 0, index = 0): DayTodo => ({
-  row: {
-    ...row('todo.x', index, { due: at ? date(`2026-06-17T${at}:00Z`) : date('2026-06-17') }),
-    item: { ...row('todo.x', index).item, summary: name },
-  },
-  list: { ...CHORES, order },
-  minute: at ? Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) : null,
-});
+const todo = (name: string, at?: string, order = 0, index = 0): DayTodo => {
+  const each = row('todo.x', index, {
+    due: at ? date(`2026-06-17T${at}:00Z`) : date('2026-06-17'),
+  });
+  return {
+    row: { ...each, item: { ...each.item, summary: name } },
+    list: { ...CHORES, order },
+    minute: at ? Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) : null,
+  };
+};
 
 const names = (items: DayItem[], events: CalendarEventData[]) =>
   items.map((item) =>
@@ -220,6 +222,23 @@ describe('a day’s order beside its events', () => {
       'Camp',
       '○ Call',
     ]);
+  });
+
+  it('orders to-dos of one minute by their instant in either direction', () => {
+    const second = (name: string, seconds: number, index: number): DayTodo => {
+      const each = todo(name, '09:00', 0, index);
+      const due = each.row.item.due as { kind: 'datetime'; at: number };
+      return {
+        ...each,
+        row: {
+          ...each.row,
+          item: { ...each.row.item, due: { ...due, at: due.at + seconds * 1000 } },
+        },
+      };
+    };
+    const both = [second('At :10', 10, 0), second('At :50', 50, 1)];
+    expect(names(mergeDay([], both, '2026-06-17', false), [])).toEqual(['○ At :10', '○ At :50']);
+    expect(names(mergeDay([], both, '2026-06-17', true), [])).toEqual(['○ At :50', '○ At :10']);
   });
 
   it('starts today with the overdue entry, and draws it on a day without events', () => {
