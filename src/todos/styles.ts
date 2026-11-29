@@ -1171,9 +1171,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: none;
     }
 
+    /* The words go out of sight, never out of the entry: where it is no button, they are all
+       assistive technology reads of it, its count and glyph being hidden from it. */
     @container todo-entry (width < 9em) {
       .todo-entry-words {
-        display: none;
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       .todo-entry-count {
         display: inline;
@@ -1343,7 +1350,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        longer words moves under the title a little sooner. */
     @container todo-dl-head (width < 15em) {
       .todo-dl-head .todo-entry-words {
-        display: none;
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       .todo-dl-head .todo-entry-count {
         display: inline;
@@ -1352,7 +1364,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @container todo-dl-head (width < 19em) {
       .todo-dl-today .todo-entry-words {
-        display: none;
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       .todo-dl-today .todo-entry-count {
         display: inline;
