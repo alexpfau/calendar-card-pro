@@ -173,16 +173,26 @@ export async function details(
     entities?: Record<string, unknown>;
     destination?: string;
     chores?: unknown[];
+    /** Where its details button is, `.todo-sidebar` or a calendar day, rather than the To-dos view. */
+    within?: string;
   } = {},
 ) {
   const source = options.source ?? CHORES;
   const at = home(options.entities);
   const card = await mount({ ...LIST_CARD, ...options.config }, at, options.chores);
-  $(card, '[data-view="todos"]')!.click();
-  await settle([card]);
-  $(card, `.todo-rail [data-at="${options.destination ?? `list:${source}`}"]`)!.click();
-  await settle([card]);
-  $(card, `[data-key="${CSS.escape(key(source, uid))}"] .todo-body`)!.click();
+  if (!options.within) {
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    $(card, `.todo-rail [data-at="${options.destination ?? `list:${source}`}"]`)!.click();
+    await settle([card]);
+  }
+  // Pressed as a finger or the mouse does, taking focus first.
+  const opener = $(
+    card,
+    `${options.within ?? ''} [data-key="${CSS.escape(key(source, uid))}"] .todo-body`.trim(),
+  )!;
+  opener.focus();
+  opener.click();
   await settle([card]);
   const request = requests[requests.length - 1];
   const element = document.createElement(request.dialogTag) as Card & {

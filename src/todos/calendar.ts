@@ -13,7 +13,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { deepActive } from './checkoff';
+import { deepActive, inClosedDialog } from './checkoff';
 import { createGrid } from './grid';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
@@ -339,7 +339,24 @@ export function createCalendar(
     if (host.inert()) return;
     const inner = itemSession(session, todo.row.listId, todo.row.key, () => host.requestUpdate());
     if (!inPanel) {
-      host.openPopover(inner, anchor);
+      // A to-do that left under its details, moved or deleted, hands focus down its chain once
+      // they close, where closing found nothing to give it back to (spec §13.3). Queued: details
+      // closed at once end before Home Assistant's dialog manager hears, and it takes focus off
+      // whatever holds it as it does.
+      const was = focusIn(host.root());
+      host.openPopover(
+        was
+          ? whenEnded(inner, () =>
+              queueMicrotask(() => {
+                const now = deepActive();
+                const nowhere =
+                  !now || now === document.body || now === host.root()?.host || inClosedDialog(now);
+                if (!was.element.isConnected && nowhere) chain(session, was);
+              }),
+            )
+          : inner,
+        anchor,
+      );
       return;
     }
     // Stacked above the Day Panel: its close is kept, so the panel takes it along (spec §4.7).
@@ -975,17 +992,6 @@ export function createCalendar(
   /** An element still drawn, else undefined. */
   const live = (element: HTMLElement | null | undefined) =>
     element?.isConnected ? element : undefined;
-
-  /** Whether an element is inside a dialog that has closed, across shadow roots: nowhere to be. */
-  const inClosedDialog = (element: Element) => {
-    for (let at: Element | null = element; at;) {
-      const dialog = at.closest('dialog');
-      if (dialog) return !dialog.open;
-      const root = at.getRootNode();
-      at = root instanceof ShadowRoot ? root.host : null;
-    }
-    return false;
-  };
 
   /** An element focus can be moved to, given `tabindex="-1"` where it takes none of its own. */
   const focusable = (element: HTMLElement | undefined) => {

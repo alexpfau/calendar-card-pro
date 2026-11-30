@@ -13,7 +13,7 @@
 import type { TemplateResult } from 'lit';
 
 import { sharedAdd } from './add';
-import { type PressResult, deepActive, modality } from './checkoff';
+import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import {
   ICON_ALL,
   ICON_CHEVRON,
@@ -328,6 +328,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     whenEnded(inner, () => {
       popoverOpen = false;
       touch();
+      host.requestUpdate();
     });
 
   /**
@@ -1423,11 +1424,17 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         const pane = surface.querySelector<HTMLElement>('.todo-pane-body');
         if (pane) pane.scrollTop = scroll.get(destination) ?? 0;
       }
-      // Focus after a row leaves (spec §13.3): never to the page, a checkbox or a field.
+      // Focus after a row leaves (spec §13.3): never to the page, a checkbox or a field. A row
+      // that left under its details, moved or deleted, is handed on once they close.
       const memo = focusMemo;
-      if (memo && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
+      if (memo && !popoverOpen && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
         const active = deepActive();
-        if (!active || active === document.body || active === session.focusTarget()) {
+        if (
+          !active ||
+          active === document.body ||
+          active === session.focusTarget() ||
+          inClosedDialog(active)
+        ) {
           const at = memo.order.indexOf(memo.key);
           const group = surface.querySelector<HTMLElement>(
             `[data-group="${CSS.escape(memo.group)}"]`,

@@ -22,6 +22,7 @@ import {
   SHOPPING,
   adds,
   details,
+  key,
   lines,
   removes,
   text,
@@ -354,5 +355,73 @@ describe('what a move draft carries', () => {
       'A copy was added to Shopping. Nothing was deleted from Chores.',
     );
     expect(removes(at)).toEqual([]);
+  });
+});
+
+/**
+ * A to-do that leaves under its details, moved here, hands focus on once they close, where
+ * closing found nothing to give it back to (spec §13.3): never to the page.
+ */
+describe('focus once the details of a moved to-do close', () => {
+  /** Moves the to-do to Shopping and lets the details play their way out. */
+  const moveAway = async (opened: Awaited<ReturnType<typeof details>>, uid: string) => {
+    const { at, draw, pick, press } = opened;
+    const item = CHORE_ITEMS.find((each) => each.uid === uid)!;
+    await pick(SHOPPING);
+    await press('Save');
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', item.summary)]);
+    await draw();
+    at.fake.reads[0].resolve({ items: CHORE_ITEMS });
+    await draw();
+    removes(at)[0].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((each) => each !== item),
+    );
+    await draw();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await draw();
+    expect(opened.root.querySelector('dialog')!.open).toBe(false);
+    expect(text($(opened.card, '.todo-status'))).toBe('Moved to Shopping');
+  };
+
+  /** What holds focus in the card, through its shadow root. */
+  const focused = (card: Parameters<typeof $>[0]) => card.shadowRoot!.activeElement as HTMLElement;
+
+  it('goes to the next row’s details in the To-dos view', async () => {
+    const opened = await details('d1');
+    const order = [...opened.card.shadowRoot!.querySelectorAll<HTMLElement>('[data-key]')].map(
+      (row) => row.dataset.key,
+    );
+    await moveAway(opened, 'd1');
+    const active = focused(opened.card);
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    const now = active.closest<HTMLElement>('[data-key]')!.dataset.key;
+    expect(order.indexOf(now)).toBe(order.indexOf(key(CHORES, 'd1')) + 1);
+  });
+
+  it('goes to the next row’s details in the sidebar', async () => {
+    const opened = await details('w1', { within: '.todo-sidebar' });
+    await moveAway(opened, 'w1');
+    const active = focused(opened.card);
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    expect(active.closest('.todo-sidebar')).not.toBeNull();
+    expect(active.closest('[data-key]')?.getAttribute('data-key')).toBe(key(CHORES, 'b1'));
+  });
+
+  it('goes down its day’s chain on the calendar', async () => {
+    const opened = await details('w1', {
+      within: '.content-container',
+      config: { view: 'list' },
+    });
+    await moveAway(opened, 'w1');
+    const active = focused(opened.card);
+    // Its day held nothing else: the next day's first.
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    expect(active.closest('.content-container')).not.toBeNull();
+    expect(active.closest('[data-key]')?.getAttribute('data-key')).toBe(key(CHORES, 'b1'));
   });
 });

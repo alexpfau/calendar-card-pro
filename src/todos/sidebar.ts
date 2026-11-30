@@ -15,7 +15,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { type PressResult, deepActive, modality } from './checkoff';
+import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { NO_DUE } from './due';
 import { fillLists, fillToday, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
@@ -1066,11 +1066,17 @@ export function createSidebar(
         observer?.observe(element);
       }
       // Focus after a row leaves (spec §13.3): the next row's details in its block, the
-      // previous one's, the block's route, the pressed mode, then the card's.
+      // previous one's, the block's route, the pressed mode, then the card's. A row that left
+      // under its details, moved or deleted, is handed on once they close.
       const memo = focusMemo;
-      if (memo && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
+      if (memo && !popoverOpen && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
         const active = deepActive();
-        if (!active || active === document.body || active === session.focusTarget()) {
+        if (
+          !active ||
+          active === document.body ||
+          active === session.focusTarget() ||
+          inClosedDialog(active)
+        ) {
           const at = memo.order.indexOf(memo.key);
           const block = surface.querySelector<HTMLElement>(
             `[data-block-key="${CSS.escape(memo.block)}"]`,
