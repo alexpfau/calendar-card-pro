@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { fillLists, fillToday, room } from '../src/todos/fill';
+import { fillLists, fillToday, fillWithMore, room } from '../src/todos/fill';
 
 /** A seeded generator, so a failing case can be run again (mulberry32). */
 function random(seed: number): () => number {
@@ -170,5 +170,40 @@ describe('Today mode', () => {
       expect(fill.scrolls, where).toBe(overdue + today > fits);
       if (!fill.scrolls) expect(overdue + today + fill.comingUp, where).toBeLessThanOrEqual(fits);
     }
+  });
+});
+
+describe('the fill with "+N more" lines', () => {
+  /** Lists mode's fill in a 400 px scroller of two 45 px headers and 44 px rows. */
+  const lists =
+    (held: number[], height = 400) =>
+    (taken: number) =>
+      fillLists(
+        held,
+        2,
+        room(
+          height - taken,
+          held.map(() => 45),
+          0,
+          44,
+          44,
+        ).rows,
+        false,
+      ).rows;
+
+  it('takes a line out of the room for every block it cuts, until no further one is cut', () => {
+    // 7 rows for 11: both cut, and their two 28 px lines leave 5.
+    expect(fillWithMore([6, 5], lists([6, 5]), 28)).toEqual([3, 2]);
+    // Everything fits: no line, the plain fill.
+    expect(fillWithMore([3, 2], lists([3, 2]), 28)).toEqual([3, 2]);
+  });
+
+  it('cuts a block the first line’s room took rows from, and charges its line too', () => {
+    // 7 rows for 8 at 400 px: only the second block is cut, at 3 of 4. Its line leaves 6 rows,
+    // which cuts the first as well; one pass would stop at 3 and 3, but the second line leaves 5.
+    const fill = lists([4, 4], 400);
+    expect(fill(0)).toEqual([4, 3]);
+    expect(fill(28)).toEqual([3, 3]);
+    expect(fillWithMore([4, 4], fill, 28)).toEqual([3, 2]);
   });
 });

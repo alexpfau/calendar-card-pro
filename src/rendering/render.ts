@@ -138,6 +138,11 @@ export interface TodoStructure {
    */
   view?: (heading?: TemplateResult) => TemplateResult;
   titleRow?: (title: TemplateResult) => TemplateResult;
+  /**
+   * The To-dos view's type, the card's own sizes rather than the layout's, as the sidebar's
+   * region carries them too.
+   */
+  surfaceType?: Readonly<Record<string, string>>;
   /** What the to-do surfaces last said, read out by the card's status region. */
   status?: string;
   /**
@@ -330,6 +335,7 @@ export function renderMainCardStructure(
     const header = rows?.[0] ?? todo.titleRow?.(titleBlock) ?? titleBlock;
     const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
     const calendar = html`<div class=${contentClass}>${content}</div>`;
+    const viewType = styleMap(todo.surfaceType ?? {});
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3).
     return html`<ha-card
       class=${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}
@@ -355,7 +361,7 @@ export function renderMainCardStructure(
       <div class=${headerClass}>${header}${heading}</div>
       ${
         todo.view
-          ? html`<div class="todo-view">${todo.view(rows?.[1])}</div>`
+          ? html`<div class="todo-view" style=${viewType}>${todo.view(rows?.[1])}</div>`
           : todo.sidebar
             ? html`<div class="todo-dock">
                 ${todo.sidebar}
