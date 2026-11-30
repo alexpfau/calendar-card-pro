@@ -445,6 +445,27 @@ describe('theming.md card-mod selectors', () => {
         collect(container);
       }
     }
+    // Grid once more with one band row, which a day of two all-day events gives to "+N more":
+    // the conference's first day, given a fair beside it.
+    {
+      const config = buildConfig({ ...base, view: 'grid', time_grid: { allday_band_max_rows: 1 } });
+      const conference = EVENTS.find((event) => event.summary === 'Conference')!;
+      const fair = { ...conference, summary: 'Fair', end: { date: '2026-06-19' } };
+      const container = document.createElement('div');
+      litRender(
+        Grid.renderGridGroupedEvents(
+          EventUtils.groupEventsByDay([...EVENTS, fair], config, false, 'en', 'grid'),
+          ViewConfig.resolveEffectiveConfig(config, 'grid'),
+          'en',
+          undefined,
+          null,
+          FROZEN_NOW,
+        ),
+        container,
+      );
+      expect(container.querySelector('.grid-more')).not.toBeNull();
+      collect(container);
+    }
     // `time_position: title` marks each event body whose time it puts on the title's line, and
     // draws the box that holds it, the same way in both agenda views, so one list render per
     // layout is enough to draw the classes: a wrapping title, and one capped at two lines.

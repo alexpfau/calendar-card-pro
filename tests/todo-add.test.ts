@@ -497,7 +497,7 @@ describe('the add form shared with a to-do', () => {
       1200,
       [pushed('f1', 'Feed the cat', { due: '2026-11-21T09:00:00Z' })],
     );
-    await press(card, '.todo-grid-more');
+    await press(card, '.grid-more');
     const panel = await shown(card, at);
     const add = panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-add')!;
     expect(add.getAttribute('aria-label')).toBe('Add');

@@ -157,6 +157,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.grid-day-body[data-add-pressed]::before { background-color }',
       '.grid-day-header[data-add-pressed] > .column-day-header { --calendar-card-day-add-wash }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
+      '.grid-more:hover { background-color }',
       '.lane-cell[data-add-pressed] { --calendar-card-lane-wash }',
       '.lane-day[data-add-pressed] > .date-column { --calendar-card-lane-wash }',
       '.legend-chip { background }',

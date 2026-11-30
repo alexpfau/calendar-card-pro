@@ -355,7 +355,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2" tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events, 1 to-do" aria-owns="month-item-2026-06-16-0 month-item-2026-06-16-1 month-item-2026-06-16-2 month-item-2026-06-16-3">
+      <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2" tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events, 1 to-do" aria-owns="month-item-2026-06-16-0 month-item-2026-06-16-1 month-item-2026-06-16-2 month-item-2026-06-16-more">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-16" style="grid-column: 2">
         #text "\n      "
@@ -531,26 +531,6 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div class=" event month-line past-event event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); grid-column: 2; grid-row: 5" id="month-item-2026-06-16-3" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-16">
-        #text "\n      "
-        #comment "?lit$#$"
-        <span class="event-accent-bar">
-        #text "\n      "
-        #comment "?lit$#$"
-        #text "\n      "
-        <span class="month-line-title">
-          #comment "?lit$#$"
-          #text "Choir"
-        #text "\n      "
-        #comment "?lit$#$"
-        <span class="month-line-time">
-          #comment "?lit$#$"
-          #text "17:00"
-        #text "\n    "
-      #text "\n  "
-      #comment ""
-      #comment ""
-      #text "\n    "
       <div class=" event month-line past-event event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); grid-column: 3; grid-row: 2" id="month-item-2026-06-17-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
         #text "\n      "
         #comment "?lit$#$"
@@ -674,6 +654,11 @@
       #comment ""
       #comment ""
       #comment ""
+      <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-16-more" style="grid-column: 2; grid-row: 5" aria-label="+2 more, 1 event, 1 to-do, Tuesday, June 16">
+        #text "\n    "
+        #comment "?lit$#$"
+        #text "+2 more"
+        #text "\n  "
       #comment ""
       #comment ""
       #comment ""
@@ -694,24 +679,6 @@
       #comment ""
       #comment ""
       #comment ""
-      <div class="todo-month-mark todo-cal" style="grid-column: 2; grid-row: 1" data-todo-day="2026-06-16">
-        #text "\n          "
-        #comment "?lit$#$"
-        <span class="todo-mark-count" aria-hidden="true">
-          <span class="todo-line-ring">
-          <span class="todo-mark-plus">
-            #comment "?lit$#$"
-            #text "+1"
-          <span class="todo-mark-n">
-            #comment "?lit$#$"
-            #text "1"
-        #comment "?lit$#$"
-        <span class="todo-mark-room" aria-hidden="true">
-          #comment "?lit$#$"
-          <span class="todo-mark-room-day">
-        #text "\n        "
-      #comment ""
-      #comment ""
       #comment ""
       #comment ""
       <button class="month-more todo-cal todo-target" type="button" tabindex="-1" id="month-todo-2026-06-17-more" data-todo-day="2026-06-17" style="grid-column: 3; grid-row: 5" aria-label="+3 more, 3 to-dos, Wednesday, June 17">
@@ -723,7 +690,6 @@
       #comment ""
       <div class="todo-month-mark todo-cal" style="grid-column: 3; grid-row: 1" data-todo-day="2026-06-17">
         #text "\n          "
-        #comment "?lit$#$"
         #comment "?lit$#$"
         <span class="todo-mark-overdue todo-target" role="button" tabindex="-1" id="month-todo-2026-06-17-mark" aria-label="2 overdue, To-do lists">
           #comment "?lit$#$"

@@ -6212,10 +6212,13 @@ class CalendarCardPro extends LitElement {
     }
     this._dayPanel?.close();
     this._dayPanelNarrow = this._drawsNarrowMonth;
-    // On a card with lists the panel opens from any layout's "+N more" and belongs to it: it
-    // closes when that layout, or the anchor, goes (spec §4.7). Month's own rule holds elsewhere.
+    // The panel opens from any layout's "+N more" on a card with lists, and from Grid's on any
+    // card, and belongs to it: it closes when that layout, or the anchor, goes (spec §4.7).
+    // Month's own rule holds elsewhere.
     this._dayPanelOrigin =
-      this._todoSetup.kind === 'none' ? null : { view: this.effectiveView, anchor, day };
+      this._todoSetup.kind === 'none' && this.effectiveView === 'month'
+        ? null
+        : { view: this.effectiveView, anchor, day };
     if (returnToAnchor) {
       anchor.focus({ preventScroll: true });
     } else {
@@ -11313,6 +11316,7 @@ class CalendarCardPro extends LitElement {
           this._bandOpenForNew,
           CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
           this._laneHeads(this._shownLanes),
+          (day, button) => this._openDayPanel(day, button, false, true),
         );
       }
 
@@ -11418,6 +11422,7 @@ class CalendarCardPro extends LitElement {
         (dayAdd !== undefined && days.length > 0) ||
         (this._eventsActivatable &&
           Render.drawsEvent(this.effectiveView, days, this.effectiveConfig)) ||
+        Render.drawsMore(this.effectiveView, days, this.effectiveConfig) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
     }
 
@@ -11712,7 +11717,7 @@ class CalendarCardPro extends LitElement {
    *
    * @param toolbar - The header toolbar this render draws
    * @param drawsEventTarget - Whether this render draws at least one event as a target, a
-   *   day's add button, or a link in an event's row
+   *   day's add button, a day's "+N more", or a link in an event's row
    * @returns True while the card hosts at least one control
    */
   private _hostsControls(toolbar: Toolbar.HeaderToolbar, drawsEventTarget: boolean): boolean {
