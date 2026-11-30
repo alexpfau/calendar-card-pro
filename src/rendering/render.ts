@@ -8,7 +8,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
-import { gridDrawsEvent } from './grid';
+import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -54,6 +54,23 @@ export function drawsEvent(
 ): boolean {
   if (view === 'grid') return gridDrawsEvent(days, config);
   return days.some((day) => day.events.some((event) => !event._isEmptyDay));
+}
+
+/**
+ * Whether a view draws a "+N more" of its own outside Month, whose day cells are controls anyway:
+ * Grid's, in its all-day band, where a day has more banners than rows.
+ *
+ * @param view - The view that renders the days
+ * @param days - The days it renders, after any width-driven reduction
+ * @param config - Card configuration, resolved for that view
+ * @returns True when at least one is drawn
+ */
+export function drawsMore(
+  view: Types.EffectiveView,
+  days: Types.EventsByDay[],
+  config: Types.Config,
+): boolean {
+  return view === 'grid' && gridDrawsMore(days, config);
 }
 
 /**

@@ -10,9 +10,10 @@
  * heights are all in them. So is the marker's own place: the card positions it as an event block
  * starting at its minute (`grid.ts` › `placeAtMinute`), and the browser's box for it, read off an
  * unseen probe drawn there, is the one checked. Markers whose hit areas meet collapse into one, which opens the day's
- * Day Panel. Whatever is not drawn is counted in the day's mark after its date: a to-do outside the
- * drawn hours or crossing their end, one over an event, one past the band's last row, and every
- * timed one until the plane has been measured.
+ * Day Panel. Whatever is not drawn is counted in the day's "+N more" in the band, with the all-day
+ * events the band has no row for: a to-do outside the drawn hours or crossing their end, one over an
+ * event, one in a list no lane takes, and one past the band's last row. A timed one is counted only
+ * once the plane has been measured; until then it is not known to be hidden.
  */
 
 import type { DayTodo } from './project';
@@ -45,6 +46,8 @@ export interface GridBandDay {
   readonly todos: readonly DayTodo[];
   /** Whether today's overdue entry asks for a row. */
   readonly entry: boolean;
+  /** Its timed to-dos the plane does not draw, which its "+N more" counts. */
+  readonly extra: number;
 }
 
 /** Where one day's band items go. */
@@ -54,6 +57,16 @@ export interface GridBandColumn {
   readonly pills: ReadonlyArray<{ readonly todo: DayTodo; readonly row: number }>;
   /** Date-only to-dos no row was left for. */
   readonly left: number;
+  /**
+   * The day's "+N more", where it counts any to-do: what of its to-dos it counts, the date-only
+   * ones no row was left for and its `extra`, and its row.
+   */
+  readonly more?: { readonly todos: number; readonly row: number };
+  /**
+   * Whether the day asks the card to keep its band's last row for its "+N more": a banner holds
+   * that row, and no pill of its own can give it up.
+   */
+  readonly reserve: boolean;
 }
 
 /** The band's to-dos. */
@@ -66,28 +79,39 @@ export interface GridBandPlan {
 
 /**
  * The band rows a day's to-dos take (spec §4.4): each day's entry first, then its pills in order,
- * on the rows no banner holds in its column, from the top, up to `maxRows`.
+ * on the rows no banner holds in its column, from the top, up to `maxRows`; and the day's "+N more",
+ * where anything of the day is not drawn, on the lowest row left, as Month's takes its last line.
+ *
+ * A day whose band keeps its last row for "+N more" (`reserved`), as the card keeps it for the
+ * all-day events it has no row for, draws its to-dos above that row. A day with no row left for
+ * "+N more" gives it the row of its last pill; with none, it asks the card for its last row.
  *
  * @param days - Each column's request, undefined for none
- * @param banners - The banners as the band placed them
+ * @param banners - The banners as the band placed them, every one drawn
  * @param maxRows - `allday_band_max_rows`
+ * @param reserved - By column, whether the band keeps its last row for the day's "+N more"
  * @returns The plan
  */
 export function planGridBand(
   days: ReadonlyArray<GridBandDay | undefined>,
   banners: readonly BannerRow[],
   maxRows: number,
+  reserved: readonly boolean[] = [],
 ): GridBandPlan {
+  const last = Math.max(1, Math.floor(maxRows));
   let rows = 0;
   const columns = days.map((day, column): GridBandColumn | undefined => {
     if (!day) return undefined;
+    const kept = reserved[column] === true;
     const taken = new Set(
       banners
         .filter((banner) => column >= banner.column && column < banner.column + banner.span)
         .map((banner) => banner.row),
     );
     const free: number[] = [];
-    for (let row = 1; row <= Math.floor(maxRows); row += 1) if (!taken.has(row)) free.push(row);
+    for (let row = 1; row <= (kept ? last - 1 : last); row += 1) {
+      if (!taken.has(row)) free.push(row);
+    }
     let next = 0;
     const entryRow = day.entry && next < free.length ? free[next++] : undefined;
     const pills: Array<{ todo: DayTodo; row: number }> = [];
@@ -95,11 +119,25 @@ export function planGridBand(
       if (next >= free.length) break;
       pills.push({ todo, row: free[next++] });
     }
-    if (next > 0) rows = Math.max(rows, free[next - 1]);
+    let left = day.todos.length - pills.length;
+    let more: { todos: number; row: number } | undefined;
+    let reserve = false;
+    if (kept || left > 0 || day.extra > 0) {
+      let row: number | undefined = kept ? last : free[next];
+      if (row === undefined && pills.length > 0) {
+        row = pills.pop()!.row;
+        left += 1;
+      }
+      if (row === undefined) reserve = true;
+      else more = { todos: left + day.extra, row };
+    }
+    rows = Math.max(rows, entryRow ?? 0, ...pills.map((pill) => pill.row), more?.row ?? 0);
     return {
       ...(entryRow !== undefined && { entryRow }),
       pills,
-      left: day.todos.length - pills.length,
+      left,
+      ...(more && { more }),
+      reserve,
     };
   });
   return { rows, columns };

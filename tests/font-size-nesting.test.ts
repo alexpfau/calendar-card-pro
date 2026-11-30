@@ -636,6 +636,8 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
     },
   ],
   ['no time', { show_time: false }],
+  // One all-day band row, which the 18th's two all-day events give to Grid's "+N more".
+  ['one band row', { time_grid: { allday_band_max_rows: 1 } }],
   // One calendar drawn larger: its events write their scaled sizes on themselves, and a wide
   // month draws a pair of probes in those sizes to count the lines such an event takes.
   [
@@ -1279,6 +1281,8 @@ describe('every piece of text is sized by its own option', () => {
       'grid-banner-title in event': ['event_font_size', 'month.cell_event_font_size'],
       'grid-banner-title in grid-banner-content': ['event_font_size', 'month.cell_event_font_size'],
       'grid-event-overflow-label in event': ['time_font_size'],
+      // A day's "+N more" in Grid's all-day band, in the size of the titles it stands for.
+      'grid-more in grid-allday-band': ['event_font_size'],
       // The legend's chips and the rows of the menu it folds into: controls, at Home
       // Assistant's control size like the rest of the toolbar. The menu sets its own size, so
       // nothing it sits inside can change it.

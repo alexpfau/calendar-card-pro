@@ -1154,6 +1154,108 @@ describe('Columns', () => {
     expect($$(card, '.todo-across')).toEqual([]);
     expect(datedEntryOf(dayOf(card, '2026-06-17'))).not.toBeNull();
   });
+
+  /** Every style rule a card's shadow root holds, the kit's included, at any depth. */
+  const styleRules = (card: Card) => {
+    const rules: CSSStyleRule[] = [];
+    const walk = (list: CSSRuleList) => {
+      for (const rule of [...list]) {
+        if ('selectorText' in rule) rules.push(rule as CSSStyleRule);
+        if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of card.shadowRoot!.adoptedStyleSheets) walk(sheet.cssRules);
+    return rules;
+  };
+  const matching = (rules: CSSStyleRule[], element: Element) =>
+    rules.filter((rule) => {
+      try {
+        return element.matches(rule.selectorText);
+      } catch {
+        return false;
+      }
+    });
+  /** Containment that makes a box lay out on its own, which ends a subgrid. Chromium applies
+   * layout containment with `container-type: inline-size` and `size`. */
+  const SUBGRID_ENDING =
+    /(?:^|[;{\s])(?:container(?:-type)?\s*:[^;}]*\b(?:inline-size|size)\b|contain\s*:[^;}]*\b(?:layout|paint|strict|content|size)\b)/;
+
+  // Backlog item 508: a day column holding today's overdue count was made a size container, and
+  // in Chromium that laid its lanes out apart from every other day's.
+  it.each([
+    ['an overdue count, no list in a lane', 'none', {}],
+    [
+      'an overdue count and a list in a lane',
+      'lane',
+      { todo_lists: [{ entity: CHORES, lane: BEN }, LISTS[1]] },
+    ],
+    [
+      'a list in a lane of its own',
+      'own',
+      { todo_lists: [{ entity: CHORES, lane: 'Household' }, LISTS[1]] },
+    ],
+    [
+      'a list in a lane, no overdue count',
+      'quiet',
+      { todo_lists: [{ entity: CHORES, lane: ANNA }, LISTS[1]] },
+    ],
+  ] as const)(
+    'lays every day out on the lane heads’ rows with %s',
+    async (_name, shape, config) => {
+      if (shape === 'quiet') {
+        lists[CHORES] = CHORE_ITEMS.filter((item) => (item as { uid: string }).uid !== 'c4');
+        lists[SHOPPING] = [];
+      }
+      const card = await mount({ ...COLUMNS, days_to_show: 3, lanes: true, ...config }, 1200);
+      expect(drewColumns(card)).toBe(true);
+      const entry = datedEntryOf(dayOf(card, '2026-06-17'));
+      expect(entry !== null).toBe(shape !== 'quiet');
+      if (shape === 'lane' || shape === 'own' || shape === 'quiet') {
+        expect($$(card, '.lane-cell .todo-cell').length).toBeGreaterThan(0);
+      }
+      const heads = $$(card, '.column-grid > .lane-header');
+      if (shape === 'own') expect(heads.map((head) => head.dataset.lane)).toContain('Household');
+      const rows = Number(
+        /repeat\((\d+), auto\)/.exec($(card, '.column-grid')!.style.gridTemplateRows)![1],
+      );
+      const rules = styleRules(card);
+      expect(rules.length).toBeGreaterThan(100);
+      const days = $$(card, '.column-grid > .day-column');
+      expect(days).toHaveLength(3);
+      for (const day of days) {
+        // Each day spans the header's row and every lane's, as a subgrid of the card's rows...
+        expect(day.style.gridRow).toBe(`2 / span ${rows + 1}`);
+        // ...a lane's cell in the row its head stands in (the day starts on the card's row 2)...
+        for (const [index, head] of heads.entries()) {
+          const cell = day.querySelector<HTMLElement>(
+            `.lane-cell[data-lane="${head.dataset.lane}"]`,
+          )!;
+          expect(Number(cell.style.gridArea.split('/')[0]) + 1).toBe(Number(head.style.gridRow));
+          expect(index + 3).toBe(Number(head.style.gridRow));
+        }
+        // ...nothing else in its rows: the header, its rule and the entry share the header's...
+        const own = [...day.children].filter((child) => !child.classList.contains('column-lanes'));
+        for (const child of own) {
+          expect(
+            child.matches('.column-day-header, .column-header-separator, .todo-entry-date'),
+          ).toBe(true);
+        }
+        if (day.querySelector(':scope > .todo-entry-date')) {
+          for (const child of own.filter((each) => !each.matches('.column-header-separator'))) {
+            const area = matching(rules, child)
+              .map((rule) => rule.style.getPropertyValue('grid-area'))
+              .filter(Boolean);
+            expect(area[area.length - 1]?.replace(/\s/g, '')).toBe('1/1');
+          }
+        }
+        // ...and no containment, which would lay it out on its own rows instead of the card's.
+        const contained = matching(rules, day)
+          .filter((rule) => SUBGRID_ENDING.test(rule.style.cssText))
+          .map((rule) => rule.cssText);
+        expect(contained).toEqual([]);
+      }
+    },
+  );
 });
 
 describe('a wide month', () => {
@@ -1179,7 +1281,7 @@ describe('a wide month', () => {
       );
     })!;
 
-  it('follows board 11: hidden events count the rest, an exact fit marks the date row, a free track says "+N more"', async () => {
+  it('follows board 11: hidden events count the rest, an exact fit takes the last line, a free track says "+N more"', async () => {
     const card = await month();
     // Thursday hides two events: its own "+N more" counts its to-dos too.
     const thursday = $(card, '#month-item-2026-06-18-more')!;
@@ -1187,9 +1289,12 @@ describe('a wide month', () => {
     expect(thursday.getAttribute('aria-label')).toBe(
       '+13 more, 2 events, 11 to-dos, Thursday, June 18',
     );
-    // Tuesday's four events fill its four tracks exactly: "○ +1" in the date row.
-    const tuesday = $$(card, '.todo-month-mark[data-todo-day="2026-06-16"] .todo-mark-plus');
-    expect(tuesday.map(text)).toEqual(['+1']);
+    // Tuesday's four events fill its four tracks exactly: its last line is "+N more", counting
+    // the event it took and its to-do. No count of to-dos in its date row.
+    const tuesday = $(card, '#month-item-2026-06-16-more')!;
+    expect(text(tuesday)).toBe('+2 more');
+    expect(tuesday.getAttribute('aria-label')).toBe('+2 more, 1 event, 1 to-do, Tuesday, June 16');
+    expect($$(card, '.todo-month-mark[data-todo-day="2026-06-16"]')).toEqual([]);
     // Today's one free track reads "+N more" for its three; the entry is the mark's part.
     const today = $(card, '#month-todo-2026-06-17-more')!;
     expect(today.style.gridRow).toBe('5');
@@ -1208,11 +1313,9 @@ describe('a wide month', () => {
   it('shows no count at zero capacity where events are hidden, and keeps both in the name', async () => {
     const card = await month(0);
     expect($$(card, '.month-more')).toEqual([]);
-    // Thursday hides its events: no count for its to-dos either. A day of to-dos alone marks them.
+    // Thursday hides its events: no count for its to-dos either, nor for a day of to-dos alone.
     expect($$(card, '.todo-month-mark[data-todo-day="2026-06-18"]')).toEqual([]);
-    expect(
-      $$(card, '.todo-month-mark[data-todo-day="2026-06-23"] .todo-mark-plus').map(text),
-    ).toEqual(['+1']);
+    expect($$(card, '.todo-month-mark[data-todo-day="2026-06-23"]')).toEqual([]);
     expect(cell(card, '2026-06-18').getAttribute('aria-label')).toBe(
       'Thursday, June 18, 2026, 5 events, 11 to-dos',
     );
@@ -1220,17 +1323,45 @@ describe('a wide month', () => {
     expect($(card, '#month-todo-2026-06-17-mark')).not.toBeNull();
   });
 
-  it('never moves a bar, a line or a "+N more" of its events', async () => {
+  /** By capacity, the event a day takes from its lines to count its to-dos in "+N more". */
+  const TAKEN: Record<number, string[]> = {
+    4: ['Choir  grid-column: 2; grid-row: 5" month-item-2026-06-16-3'],
+    1: ['Camp  grid-column: 5 / span 3; grid-row: 2" month-item-2026-06-19-0'],
+  };
+
+  it('moves no event but one a day takes for its "+N more", counting it with its to-dos', async () => {
     for (const capacity of [4, 2, 1, 0]) {
       const busy = await month(capacity);
       const withTodos = eventPlaces(busy);
+      const kept = $$(busy, '.month-more:not(.todo-cal)').map(
+        (more) => `${more.id} ${more.getAttribute('aria-label')}`,
+      );
       busy.remove();
       nothingOnDays();
       const plain = await mount({ view: 'month' }, 1200);
       (plain as unknown as { _monthCapacity: number })._monthCapacity = capacity;
       plain.requestUpdate();
       await play(plain);
-      expect(withTodos, `capacity ${capacity}`).toEqual(eventPlaces(plain));
+      const without = eventPlaces(plain);
+      // Every event the to-dos leave drawn is drawn where it was; one is taken only where a day
+      // with no line left for its to-dos keeps its last for "+N more", counting the two together.
+      expect(withTodos.every((each) => without.includes(each))).toBe(true);
+      expect(
+        without.filter((each) => !withTodos.includes(each)),
+        `capacity ${capacity}`,
+      ).toEqual(TAKEN[capacity] ?? []);
+      if (capacity === 4) {
+        expect(kept).toContain(
+          'month-item-2026-06-16-more +2 more, 1 event, 1 to-do, Tuesday, June 16',
+        );
+      }
+      if (capacity === 1) {
+        // Saturday's to-do has no line under Camp's bar, so Saturday keeps its one line: the bar,
+        // which spans it, is counted on each of its days, as any bar a day cannot show is.
+        expect(kept).toContain(
+          'month-item-2026-06-20-more +2 more, 1 event, 1 to-do, Saturday, June 20',
+        );
+      }
       plain.remove();
       lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
     }
@@ -1264,17 +1395,14 @@ describe('a wide month’s date-row mark beside a week number', () => {
 
   it('holds the week number it starts after in a week’s first cell, and nowhere else', async () => {
     const card = await monday({ show_week_numbers: 'iso' });
-    // Today's overdue part and a later Monday's count, each in its week's first cell.
+    // Today's overdue entry in its week's first cell; no other day draws a mark.
     const today = markOf(card, '2026-06-15');
     expect(today.querySelector('#month-todo-2026-06-15-mark')).not.toBeNull();
     expect(today.dataset.week).toBe('25');
     expect(weekNumberOf(today)).toBe('25');
-    const nextMonday = markOf(card, '2026-06-22');
-    expect(text(nextMonday.querySelector('.todo-mark-plus'))).toBe('+1');
-    expect(nextMonday.dataset.week).toBe('26');
-    expect(weekNumberOf(nextMonday)).toBe('26');
-    // A Thursday's mark shares its cell with no number.
-    expect(markOf(card, '2026-06-25').hasAttribute('data-week')).toBe(false);
+    expect($$(card, '.todo-month-mark').map((mark) => mark.dataset.todoDay)).toEqual([
+      '2026-06-15',
+    ]);
     // Only a 1st leaves room for the month's name beside its date.
     expect(today.querySelector('.todo-mark-room-month')).toBeNull();
     expect(today.querySelector('.todo-mark-room-day')).not.toBeNull();
@@ -2199,9 +2327,6 @@ describe('the card’s words among a day’s to-dos', () => {
     list.remove();
     const wide = await mount({ ...english, view: 'month' }, 1200, he);
     expect(raw(wide, '.month-more.todo-cal')).toMatch(new RegExp(`^${LRM}\\+\\d+ more${LRM}$`));
-    expect(raw(wide, '.todo-month-mark .todo-mark-plus')).toMatch(
-      new RegExp(`^${LRM}\\+\\d+${LRM}$`),
-    );
     wide.remove();
     const narrow = await mount({ ...english, view: 'month' }, 375, he);
     $$(narrow, '.month-day')
@@ -2698,23 +2823,7 @@ describe('what the to-do stylesheet keeps', () => {
     expect(of('.todo-mark-room-day')).toEqual([
       ['inline-size: 1.45em', 'font-size: var(--calendar-card-font-size-day)'],
     ]);
-    // Short of room, the count part shrinks first and its ring wraps under a full-height first
-    // line it clips; the overdue part keeps its glyph and target and wraps its number away.
-    expect(of('.todo-mark-count')[0]).toEqual(
-      expect.arrayContaining([
-        'flex: 0 1 auto',
-        'flex-wrap: wrap',
-        'align-content: flex-start',
-        'order: 1',
-        'min-inline-size: 0',
-        'block-size: 1em',
-        'overflow: hidden',
-        'font-size: var(--calendar-card-font-size-time, 0.8em)',
-      ]),
-    );
-    expect(of('.todo-mark-count::before')).toEqual([
-      ["content: ''", 'block-size: 100%', 'margin-inline-end: -2px'],
-    ]);
+    // Short of room, the overdue entry keeps its glyph and target and wraps its number away.
     expect(of('.todo-mark-overdue')[0]).toEqual(
       expect.arrayContaining([
         'flex-wrap: wrap',

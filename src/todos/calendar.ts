@@ -770,7 +770,7 @@ export function createCalendar(
   };
 
   /** The tracks a day's events hold, a line set larger holding each of its own. */
-  const room = (cell: TodoMonthDay): MonthDayRoom => {
+  const room = (cell: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout'>): MonthDayRoom => {
     const taken = new Set<number>();
     for (const placement of cell.layout.placements) {
       if (!placement.visible) continue;
@@ -925,12 +925,12 @@ export function createCalendar(
         </button>`,
       );
     }
-    // The date-row mark opposite the numeral: its count part where no event is hidden, its
-    // overdue part on today while the entry is not drawn in the cell (spec §4.5). In the week's
+    // The date-row mark opposite the numeral: the overdue entry on today while it is not drawn in
+    // the cell (spec §4.5). What the day does not draw is counted in a "+N more". In the week's
     // first cell it starts after the row's week number, whose text it holds, unseen, for its width,
     // and it ends before an unseen copy of the date's room: the month's name a 1st draws, and the
     // number's tile.
-    if (plan.markCount > 0 || plan.markOverdue) {
+    if (plan.markOverdue) {
       const overdueId = monthId(day, 'mark');
       if (plan.markOverdue && day.route) owns.push(overdueId);
       const overdueName = session.inDirection(
@@ -946,36 +946,24 @@ export function createCalendar(
           data-week=${week || nothing}
         >
           ${
-            plan.markCount > 0
-              ? html`<span class="todo-mark-count" aria-hidden="true"
-                  ><span class="todo-line-ring"></span
-                  ><span class="todo-mark-plus">${session.inDirection(`+${plan.markCount}`)}</span
-                  ><span class="todo-mark-n"
-                    >${session.inDirection(String(plan.markCount))}</span
+            day.route
+              ? html`<span
+                  class="todo-mark-overdue todo-target"
+                  id=${overdueId}
+                  role="button"
+                  tabindex="-1"
+                  aria-label=${overdueName}
+                  @click=${(ev: Event) => pressEntry(day, ev)}
+                  .calendarCardDaySlot=${COVERED}
+                  >${glyph()}<span class="todo-mark-overdue-n"
+                    >${session.inDirection(String(day.overdue))}</span
                   ></span
                 >`
-              : nothing
-          }${
-            plan.markOverdue
-              ? day.route
-                ? html`<span
-                    class="todo-mark-overdue todo-target"
-                    id=${overdueId}
-                    role="button"
-                    tabindex="-1"
-                    aria-label=${overdueName}
-                    @click=${(ev: Event) => pressEntry(day, ev)}
-                    .calendarCardDaySlot=${COVERED}
-                    >${glyph()}<span class="todo-mark-overdue-n"
-                      >${session.inDirection(String(day.overdue))}</span
-                    ></span
-                  >`
-                : html`<span class="todo-mark-overdue" aria-hidden="true"
-                    >${glyph()}<span class="todo-mark-overdue-n"
-                      >${session.inDirection(String(day.overdue))}</span
-                    ></span
-                  >`
-              : nothing
+              : html`<span class="todo-mark-overdue" aria-hidden="true"
+                  >${glyph()}<span class="todo-mark-overdue-n"
+                    >${session.inDirection(String(day.overdue))}</span
+                  ></span
+                >`
           }<span class="todo-mark-room" aria-hidden="true"
             >${
               cell.monthText
@@ -1039,6 +1027,10 @@ export function createCalendar(
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),
     month: monthLeaf,
+    monthKeeps: (todos, cell) => {
+      const day = todos as CalendarDay;
+      return planMonthDay(room(cell), day.todos, day.overdue, day.sidebarOpen, day.entryPlace).keep;
+    },
     narrow: (todos, events) => {
       const day = todos as CalendarDay;
       return {
