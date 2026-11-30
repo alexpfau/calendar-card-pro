@@ -523,6 +523,37 @@ describe('the To-dos view', () => {
     expect($$(card, '.todo-pending-row')).toEqual([]);
   });
 
+  it('draws an add row as its field and, once typed, Add: Enter adds, Escape clears', async () => {
+    // Backlog item 501: Chores keeps dates and notes, where the row also drew Add with details;
+    // the list's + and the toolbar's + open that form.
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const row = $(card, '.todo-add-row')!;
+    /** The row's controls in focus order. */
+    const controls = () =>
+      [...row.querySelectorAll<HTMLElement>('button, input, [tabindex]')].map(
+        (each) => each.className,
+      );
+    expect(controls()).toEqual(['todo-add-field']);
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    const type = async (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await settle([card]);
+    };
+    await type('Bins in');
+    expect(controls()).toEqual(['todo-add-field', 'todo-button']);
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle([card]);
+    expect([field.value, controls()]).toEqual(['', ['todo-add-field']]);
+    await type('Bins in');
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([{ item: 'Bins in' }]);
+  });
+
   it('keeps a quick add refused at once as a row that says why', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
@@ -1349,12 +1380,12 @@ describe('the to-do popover', () => {
     expect(button(root, 'Delete')).toBeUndefined();
   });
 
-  /** The add form from Chores' add row, a title typed into it. */
+  /** The add form from Chores' + on the board, a title typed into it. */
   async function addForm(at: Home, typed: string) {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
-    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, '.todo-add-row .todo-icon-button');
+    await press(card, '.todo-tile[data-at="all"]');
+    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
     const root = await popover(card, at);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = typed;
@@ -1405,7 +1436,7 @@ describe('the to-do popover', () => {
       expect.objectContaining({
         service: 'add_item',
         target: { entity_id: CHORES },
-        service_data: { item: 'Bins in', due_date: '2026-11-20' },
+        service_data: { item: 'Bins in' },
       }),
     ]);
   });
@@ -1427,28 +1458,6 @@ describe('the to-do popover', () => {
     expect(root.activeElement).toBe(select);
     expect(text(select.selectedOptions[0])).toBe('Shopping');
     expect(button(root, 'Add')!.disabled).toBe(false);
-  });
-
-  it('adds with details from the add row, its title carried and today seeded', async () => {
-    const at = home();
-    const card = await mount(LIST_CARD, at);
-    await press(card, '[data-view="todos"]');
-    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
-    field.value = 'Bins in';
-    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    await settle([card]);
-    await press(card, '.todo-add-row .todo-icon-button');
-    const root = await popover(card, at);
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.cell.title')?.value).toBe('Bins in');
-    button(root, 'Add')!.click();
-    await settle([card]);
-    expect(at.fake.calls.map((call) => call.message)).toEqual([
-      expect.objectContaining({
-        service: 'add_item',
-        service_data: { item: 'Bins in', due_date: '2026-11-20' },
-      }),
-    ]);
   });
 });
 

@@ -7,6 +7,7 @@ import { render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import type * as Types from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
 import { renderGridGroupedEvents } from '../src/rendering/grid';
@@ -168,5 +169,26 @@ describe('a banner’s label (backlog item 486)', () => {
     // No display of its own: an inline-flex box is atomic, and a long label then clipped whole.
     expect(rule('.grid-banner-label')).toBe('--calendar-card-label-image-size: 1em;');
     expect(rule('.grid-banner-label > *')).toBe('margin-inline-end: 0;');
+  });
+
+  it('centers a picture and an icon on the title’s capitals, inside its line', () => {
+    // Backlog item 496: vertical-align: middle centers on half the x-height, a tenth of the text
+    // low. Half the cap height less half the part's 1em centers it on the capitals instead, the
+    // em stand-in first for an engine without the cap unit.
+    const rules = declarations(cardStyles.cssText);
+    const of = (selector: string) =>
+      rules
+        .filter(({ at, selectors }) => at.length === 0 && selectors.includes(selector))
+        .map(({ property, value }) => `${property}: ${value}`);
+    const centered = ['vertical-align: -0.15em', 'vertical-align: calc(0.5cap - 0.5em)'];
+    expect(of('.grid-banner-label > .label-image')).toEqual(centered);
+    // The icon a box of the same 1em, its inner icon a block, so the one rule fits it.
+    expect(of('.grid-banner-label > .label-icon')).toEqual([
+      ...centered,
+      'display: inline-block',
+      '--ha-icon-display: block',
+    ]);
+    // Emoji and words are text of the line, centered as its letters are.
+    expect(of('.grid-banner-label > .calendar-label')).toEqual([]);
   });
 });

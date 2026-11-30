@@ -18,7 +18,6 @@ import {
   ICON_ALL,
   ICON_CHEVRON,
   ICON_COMPLETED,
-  ICON_DETAILS,
   ICON_MENU,
   ICON_PLUS,
   ICON_SCHEDULED,
@@ -41,7 +40,6 @@ import {
   settled,
   todayRows,
 } from './model';
-import type { AddOperation } from './ops';
 import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
@@ -334,14 +332,13 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   /**
    * Opens the add form, seeded.
    *
-   * @param seed - Its list, due and title
+   * @param seed - Its list and due
    * @param anchor - What opened it
-   * @param added - Told once Home Assistant took the add
    */
-  const openAdd = (seed: AddSeed, anchor?: Element, added?: (add: AddOperation) => void) => {
+  const openAdd = (seed: AddSeed, anchor?: Element) => {
     if (host.inert()) return;
     popoverOpen = true;
-    host.openPopover(ended(addSession(session, seed, added)), anchor);
+    host.openPopover(ended(addSession(session, seed)), anchor);
   };
 
   /**
@@ -935,7 +932,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     const draft = drafts.get(list.id) ?? '';
     const describe = `todo-add-${encodeId(list.id)}`;
     const placeholder = session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item');
-    const details = list.keeps.date || list.keeps.notes;
     return html`<div class="todo-add-row">
         <span class="todo-check"
           ><span
@@ -973,41 +969,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         <span class="todo-visually-hidden" id=${describe}
           >${session.inDirection(`${placeholder}, ${list.name}`)}</span
         >
-        ${
-          details
-            ? html`<button
-                type="button"
-                class="todo-icon-button"
-                aria-label=${s.addWithDetails}
-                title=${s.addWithDetails}
-                @click=${(ev: Event) => {
-                  const now = new Date();
-                  openAdd(
-                    {
-                      listId: list.id,
-                      due: list.keeps.date
-                        ? {
-                            kind: 'date',
-                            y: now.getFullYear(),
-                            m: now.getMonth() + 1,
-                            d: now.getDate(),
-                          }
-                        : { kind: 'none' },
-                      title: drafts.get(list.id) ?? '',
-                      seeded: true,
-                    },
-                    ev.currentTarget as Element,
-                    () => {
-                      drafts.set(list.id, '');
-                      host.requestUpdate();
-                    },
-                  );
-                }}
-              >
-                ${svg(ICON_DETAILS)}
-              </button>`
-            : nothing
-        }
         ${
           draft.trim()
             ? html`<button

@@ -469,7 +469,6 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-view ⊃ span',
         '.todo-view ⊃ span.todo-ring.dotted',
         '.todo-view ⊃ span.todo-visually-hidden',
-        '.todo-view ⊃ svg.todo-icon',
         '.todos-button ⊃ svg.toolbar-button-icon',
         '.todos-entry ⊃ span.toolbar-button-label',
         '.todos-entry ⊃ span.view-switcher-probe',

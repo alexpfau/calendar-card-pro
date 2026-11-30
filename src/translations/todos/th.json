@@ -18,7 +18,6 @@
   "completed": "เสร็จแล้ว",
   "open": "ยังไม่เสร็จ",
   "noStatus": "ไม่มีสถานะ",
-  "addWithDetails": "เพิ่มพร้อมรายละเอียด",
   "addToList": "เพิ่มลงใน {list}",
   "adding": "กำลังเพิ่ม…",
   "notConfirmed": "ยังไม่ได้รับการยืนยัน",
