@@ -26,7 +26,7 @@ todo_lists:
 - `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
   for a list such as groceries that has no dates worth showing there.
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
-  calendars' colors.
+  calendars' colors and from the other lists' colors.
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
   writes these entries, and each list's page sets its name, color, calendar days and lane.
 
@@ -68,8 +68,10 @@ todos:
   the day's **+N more**, which names events and to-dos apart. While a check-off or a reopen can
   still be taken back, no line moves: the overdue count keeps its line, empty, when its last to-do
   is checked off, and one a reopen brings back is counted after the date, until Home Assistant has
-  the change. Narrower, a small ring under a day's date marks its to-dos, and the day's list below
-  the month holds them after its events.
+  the change. Narrower, each to-do adds a segment in its list's color to the bar under its day's
+  date, in the order the day's list below the month shows it, as an event adds one in its
+  calendar's color; a completed to-do counts while `show_completed` keeps it, and an overdue one
+  on the day it was due.
 - Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
   as tall as the band's banners so the band keeps its height, and one with a time at that time,
   wherever no event is drawn, lined up with an event starting then and with its lane's events.
@@ -170,11 +172,11 @@ opens it, except on a Month card under about 1,000 px; authors can choose Open o
 toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
 
-- **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
-  ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
 - **Today** shows what is **Overdue**, what is due **Today**, and what is **Coming Up** in the week
   ahead, or **Tomorrow** when that is all it holds. It is offered once a list keeps due dates or
   holds a dated to-do.
+- **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
+  ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
 - Rows fill the room the sidebar has, with no fixed number: each list keeps at least
   `sidebar_min_rows` of them, a short list takes only what it holds, and the longer lists share the
   rest. A list's header says how many to-dos it holds, so nothing is lost when it shows fewer.

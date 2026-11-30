@@ -1,9 +1,9 @@
 /**
  * To-dos on calendar days, with the real `todos.js` behind the card's own loader (spec §4): their
  * rows in List and Columns, a wide month's lines, marks and combined "+N more", a narrow month's
- * ring and its Day List's one fit, the Day Panel from any layout, the overdue entry's three
- * routes, and what each layout's events keep: their days, their order and their tracks, which no
- * to-do ever moves. Only Home Assistant and the layout's sizes are fakes.
+ * capsule segments and its Day List's one fit, the Day Panel from any layout, the overdue entry's
+ * three routes, and what each layout's events keep: their days, their order and their tracks,
+ * which no to-do ever moves. Only Home Assistant and the layout's sizes are fakes.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
@@ -1433,10 +1433,61 @@ describe('a narrow month’s Day List', () => {
     expect(head.querySelector('.month-day-list-header')).not.toBeNull();
     expect(head.querySelector('.month-day-list-header .todo-entry')).toBeNull();
     expect(text(head.querySelector('.todo-entry .todo-entry-words'))).toBe('2 overdue');
-    // The ring after the capsule, in overdue ink on today, and the to-dos in each day's name.
-    expect($$(card, '.month-day.today .todo-narrow-ring.todo-overdue')).toHaveLength(1);
+    // The to-dos in each day's name, its overdue among them.
     expect($(card, '.month-day.today')!.getAttribute('aria-label')).toBe(
       'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue',
+    );
+  });
+
+  it('draws each to-do a segment of its day’s capsule in its list’s color, as a calendar’s event', async () => {
+    const card = await mount(
+      {
+        view: 'month',
+        entities: [
+          { entity: ANNA, accent_color: 'rgb(10, 20, 30)' },
+          { entity: BEN, accent_color: 'rgb(40, 50, 60)' },
+        ],
+        todo_lists: [{ entity: CHORES, color: 'rgb(200, 0, 0)' }, LISTS[1]],
+      },
+      375,
+    );
+    const [anna, ben, chores] = ['rgb(10, 20, 30)', 'rgb(40, 50, 60)', 'rgb(200, 0, 0)'];
+    const segments = (day: string) =>
+      $$(card, '.month-day')
+        .find((each) => each.getAttribute('aria-label')?.startsWith(day))!
+        .querySelectorAll<HTMLElement>('.month-narrow-marks > .month-narrow-mark');
+    const colors = (day: string) => [...segments(day)].map((each) => each.style.backgroundColor);
+    // Today: the Day List's order, the completed to-do too, while completed ones show.
+    expect(colors('Wednesday, June 17')).toEqual([chores, anna, chores, anna, ben, chores]);
+    // A day of events alone, of a to-do alone, and the overdue to-do on its own day, not today's.
+    expect(colors('Monday, June 15')).toEqual([ben]);
+    expect(colors('Tuesday, June 16')).toEqual([chores, anna, ben, anna, ben]);
+    expect(colors('Tuesday, June 23')).toEqual([chores]);
+    // Shopping does not show on calendar days: Saturday's Bread draws nothing but Camp.
+    expect(colors('Saturday, June 20')).toEqual([ben]);
+    expect($$(card, '.todo-narrow-row, .todo-narrow-ring')).toEqual([]);
+    // Where completed ones are hidden, the completed to-do draws none, as the Day List lists none.
+    const hidden = await mount({ view: 'month', todos: { show_completed: false } }, 375);
+    const today = $$(hidden, '.month-day.today .month-narrow-mark');
+    expect(today).toHaveLength(5);
+  });
+
+  it('caps the capsule at its segments, events and to-dos together', async () => {
+    lists = {
+      [CHORES]: Array.from({ length: Constants.UI.MONTH_NARROW_MARKS + 4 }, (_, each) =>
+        pushed(`x${each}`, `Chore ${each}`, { due: '2026-06-24' }),
+      ),
+      [SHOPPING]: [],
+    };
+    const card = await mount({ view: 'month' }, 375);
+    const day = $$(card, '.month-day').find((each) =>
+      each.getAttribute('aria-label')?.startsWith('Wednesday, June 24'),
+    )!;
+    expect(day.querySelectorAll('.month-narrow-mark')).toHaveLength(
+      Constants.UI.MONTH_NARROW_MARKS,
+    );
+    expect(day.getAttribute('aria-label')).toBe(
+      `Wednesday, June 24, 2026, 1 event, ${Constants.UI.MONTH_NARROW_MARKS + 4} to-dos`,
     );
   });
 

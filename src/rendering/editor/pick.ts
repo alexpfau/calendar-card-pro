@@ -284,10 +284,10 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
     { todoList: true },
   ],
   // What the calendar's days draw for their to-dos but a list's own: the overdue entry, a day's
-  // "+N more" of to-dos, a wide month's date-row mark, a narrow day's ring, and Grid's day mark
-  // and a marker standing for several to-dos (spec §18.9).
+  // "+N more" of to-dos, a wide month's date-row mark, and Grid's day mark and a marker standing
+  // for several to-dos (spec §18.9). A narrow day's to-dos are segments of its capsule.
   [
-    '.todo-entry, .todo-entry-line, .todo-cal-more, .month-more.todo-cal, .todo-month-mark, .todo-narrow-row, .todo-cell-entry, .todo-cell-more, .todo-grid-entry, .todo-grid-mark, .todo-grid-group',
+    '.todo-entry, .todo-entry-line, .todo-cal-more, .month-more.todo-cal, .todo-month-mark, .todo-cell-entry, .todo-cell-more, .todo-grid-entry, .todo-grid-mark, .todo-grid-group',
     { page: 'todos', heading: 'heading.todos_in_calendar' },
   ],
   // The sidebar's mode, and the headings of Today's sections: how it starts.

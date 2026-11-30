@@ -124,6 +124,45 @@ describe('before Save', () => {
   });
 });
 
+describe('a title cleared in its details', () => {
+  const footWords = (root: ShadowRoot) =>
+    [...root.querySelectorAll('.foot button')].map((each) => text(each));
+  const enter = (root: ShadowRoot) =>
+    root
+      .querySelector('textarea.title')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+
+  it('offers Cancel and no Save, and sends nothing on Return, alone, with notes changed, or with a move', async () => {
+    const { at, root, draw, pick, type } = await details('w1');
+    for (const blank of ['', '   ']) {
+      await type('textarea.title', blank);
+      expect(footWords(root), JSON.stringify(blank)).toEqual(['Delete', 'Cancel']);
+      enter(root);
+      await draw();
+      expect(root.querySelector('textarea.title'), 'still open').not.toBeNull();
+    }
+    await type('textarea.notes', 'Once a week');
+    expect(footWords(root)).toEqual(['Delete', 'Cancel']);
+    enter(root);
+    await draw();
+    await pick(ERRANDS);
+    expect(footWords(root)).toEqual(['Delete', 'Cancel']);
+    enter(root);
+    await draw();
+    expect(at.fake.calls).toEqual([]);
+    expect(root.querySelector('textarea.title')).not.toBeNull();
+    // A title again, and Save is back with every edit.
+    await pick(CHORES);
+    await type('textarea.title', 'Water the ferns');
+    expect(footWords(root)).toEqual(['Delete', 'Cancel', 'Save']);
+    enter(root);
+    await draw();
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      expect.objectContaining({ rename: 'Water the ferns', description: 'Once a week' }),
+    ]);
+  });
+});
+
 describe('Save', () => {
   it('moves it with the draft’s edits, says Moving… with Close alone, then closes and says so', async () => {
     const { at, card, root, draw, pick, press } = await details('d1');

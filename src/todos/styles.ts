@@ -1094,6 +1094,30 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /*
+      A one-line row is 36px tall, not 44px: a ring of 1.25em with as much again between rings,
+      as a reminders list spaces its rows, and still a tap target well past 24px. The probe's row
+      takes it, so --todo-sb-row and the fill count it; its check cell and details button shrink
+      with it. Its button drops its 4px block padding: a read-only row holds its check cell inside
+      the button, and a failed save's status line under the title still fits in 36px, so a row
+      never grows while the sidebar is held. Two-line rows, Today mode's always, keep the 44px
+      their two lines need.
+    */
+    .todo-row.todo-sb-one {
+      min-block-size: 36px;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-check,
+    .todo-sb-one .todo-check {
+      block-size: 36px;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-body,
+    .todo-sb-one .todo-body {
+      min-block-size: 36px;
+      padding-block: 0;
+    }
+
+    /*
       Every row in a mode is as tall as its probe measured, the fill counting on it (spec 6.4): an
       undated row in two-line rows has no line under its title, and would otherwise be shorter.
     */
@@ -1505,31 +1529,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       line-height: max(24px, 1.1em);
     }
 
-    /* A narrow day's ring after its capsule, where 8px are left beside it: a ring with no room
-       wraps out of the row's one line, out of sight. */
-    .todo-narrow-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 2px;
-      block-size: 6px;
-      max-inline-size: calc(100% - 4px);
-      overflow: hidden;
-    }
-
-    .todo-narrow-ring {
-      flex: none;
-      box-sizing: border-box;
-      inline-size: 6px;
-      block-size: 6px;
-      border: 1px solid var(--secondary-text-color);
-      border-radius: 50%;
-    }
-
-    .todo-narrow-ring.todo-overdue {
-      border-color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));
-    }
-
     /* The Day List's header with today's entry beside its title, never inside its add button;
        a 44px line of its own under it where the line cannot hold both. */
     /* At the top: the entry, 24px tall, centers on the title's line, which its 2px above and 1.2em
@@ -1866,13 +1865,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-marker {
         outline: 1px solid CanvasText;
       }
-      .todo-line-ring,
-      .todo-narrow-ring {
+      .todo-line-ring {
         border-color: CanvasText;
-      }
-      .todo-narrow-ring.todo-overdue {
-        forced-color-adjust: none;
-        border-color: Mark;
       }
     }
   `;

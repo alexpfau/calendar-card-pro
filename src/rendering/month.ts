@@ -42,7 +42,7 @@ import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
 import { generateCustomPropertiesObject } from './styles';
 import * as TextScale from './text-scale';
-import { todoLeaves } from './todo-seam';
+import { type TodoNarrowMark, todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import { DEFAULT_CONFIG, asksForToolbar } from '../config/config';
 import * as Constants from '../config/constants';
@@ -1310,37 +1310,35 @@ function markColor(event: Types.CalendarEventData, config: Types.Config): string
 
 /**
  * A narrow day's capsule: one equal segment per event, in its calendar's color, in the day's
- * order. A single event is a dot. The capsule grows a segment's width per event up to six; from
- * the seventh it keeps that width and its segments narrow, which the stylesheet does, so nothing
- * here depends on layout. Past `MONTH_NARROW_MARKS` a segment would be narrower than a pixel, so
- * the later events draw none. A day without events keeps an empty capsule, so every day is as tall
- * as one with events. Hidden from assistive technology, as the capsule is: the day's cell is named
- * with its full count (`monthCellName`).
+ * order, and on a card with lists, one per to-do too, in its list's color, in its Day List's
+ * order (`TodoLeaves.narrow`). A single event is a dot. The capsule grows a segment's width per
+ * event up to six; from the seventh it keeps that width and its segments narrow, which the
+ * stylesheet does, so nothing here depends on layout. Past `MONTH_NARROW_MARKS` a segment would be
+ * narrower than a pixel, so the later events and to-dos draw none. A day without either keeps an
+ * empty capsule, so every day is as tall as one with events. Hidden from assistive technology, as the
+ * capsule is: the day's cell is named with its full count (`monthCellName`).
  *
  * @param events - The day's events, as the day model lists them
  * @param config - Card configuration, resolved for month
- * @param todo - The day's to-do ring, drawn after the capsule
+ * @param marks - The day's events and to-dos in order, where it holds to-dos
  * @returns The capsule
  */
 function renderMarks(
   events: ReadonlyArray<Types.CalendarEventData>,
   config: Types.Config,
-  todo?: TemplateResult,
+  marks?: ReadonlyArray<TodoNarrowMark>,
 ): TemplateResult {
-  const shown = events.slice(0, Constants.UI.MONTH_NARROW_MARKS);
-  const capsule = html`<span class="month-narrow-marks" aria-hidden="true"
-    >${shown.map(
-      (event) =>
-        html`<span
-          class="month-narrow-mark"
-          style=${styleMap({ backgroundColor: markColor(event, config) })}
-        ></span>`,
+  const colors = marks
+    ? marks
+        .slice(0, Constants.UI.MONTH_NARROW_MARKS)
+        .map((mark) => ('color' in mark ? mark.color : markColor(events[mark.event], config)))
+    : events.slice(0, Constants.UI.MONTH_NARROW_MARKS).map((event) => markColor(event, config));
+  return html`<span class="month-narrow-marks" aria-hidden="true"
+    >${colors.map(
+      (color) =>
+        html`<span class="month-narrow-mark" style=${styleMap({ backgroundColor: color })}></span>`,
     )}</span
   >`;
-  // A day's to-dos are one ring after its events' capsule, where there is room (spec §4.6).
-  return todo
-    ? html`<span class="todo-narrow-row" aria-hidden="true">${capsule}${todo}</span>`
-    : capsule;
 }
 
 /**
@@ -1363,7 +1361,7 @@ function renderMarks(
  * @param config - Card configuration, resolved for month
  * @param language - Card language
  * @param hass - Home Assistant, whose country or language decides the weekend
- * @param todo - The day's to-dos: its ring after the capsule, and its name's to-dos
+ * @param todo - The day's to-dos: its capsule's segments, and its name's to-dos
  * @returns The day
  */
 function renderNarrowDay(
@@ -1375,7 +1373,7 @@ function renderNarrowDay(
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
-  todo?: { readonly name: string; readonly ring?: TemplateResult },
+  todo?: { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> },
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(date.getTime());
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
@@ -1423,7 +1421,7 @@ function renderNarrowDay(
         >${date.getDate()}</span
       ></span
     >
-    ${renderMarks(events, config, todo?.ring)}
+    ${renderMarks(events, config, todo?.marks)}
   </div>`;
 }
 
@@ -1490,16 +1488,17 @@ function renderNarrowMonth(
           }
           ${starts.map((start, column) => {
             const todos = narrow.dayTodos?.[row * 7 + column];
+            const events = narrow.dayLists[row * 7 + column] ?? [];
             return renderNarrowDay(
               start,
               page.dimAgainst,
               FormatUtils.getLocalDateKey(start) === selectedKey,
               FormatUtils.getLocalDateKey(start) === focusKey,
-              narrow.dayLists[row * 7 + column] ?? [],
+              events,
               config,
               language,
               hass,
-              todoLeaves(todos)?.narrow(todos),
+              todoLeaves(todos)?.narrow(todos, events),
             );
           })}
         </div>`;

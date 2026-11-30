@@ -3,7 +3,7 @@
  * drawn days, and the leaves every layout draws them with. A row of List, Columns, the Day List
  * and the Day Panel is the to-do surfaces' row (`row.ts`) with its two targets; a wide month day's
  * to-dos are dense lines on the tracks its events leave free, with its date-row mark; a narrow
- * month day's are one ring after its events' capsule. Events are the layout's own throughout: the
+ * month day's are segments of its capsule, in their lists' colors. Events are the layout's own throughout: the
  * leaves place the rows it hands them, and never draw one.
  *
  * Today leads with one overdue entry while a shown list holds an overdue to-do (spec §4.1). It
@@ -38,7 +38,13 @@ import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import { countText, dayName, relativeDay, timeText } from './text';
 import type { CalendarEventData, EventsByDay } from '../config/types';
-import type { TodoLeaves, TodoMonthCell, TodoMonthDay, TodoRows } from '../rendering/todo-seam';
+import type {
+  TodoLeaves,
+  TodoMonthCell,
+  TodoMonthDay,
+  TodoNarrowMark,
+  TodoRows,
+} from '../rendering/todo-seam';
 
 /** Where the overdue entry goes (spec §4.1): the sidebar, the To-dos view, or nowhere. */
 type Route = 'sidebar' | 'view' | null;
@@ -907,17 +913,18 @@ export function createCalendar(
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),
     month: monthLeaf,
-    narrow: (todos) => {
+    narrow: (todos, events) => {
       const day = todos as CalendarDay;
-      const open = day.todos.some((todo) => !todo.row.done);
       return {
         name: cellName(day.session, day),
-        // One ring where the day has an open to-do, in overdue ink on today while any is overdue.
-        ring: open
-          ? html`<span
-              class=${day.overdue ? 'todo-narrow-ring todo-cal todo-overdue' : 'todo-narrow-ring todo-cal'}
-            ></span>`
-          : undefined,
+        // Each to-do the Day List lists is a segment in its list's color, in the list's order.
+        marks: mergeDay(events, day.todos, day.key, false).flatMap((item): TodoNarrowMark[] =>
+          item.kind === 'todo'
+            ? [{ color: item.todo.list.color }]
+            : item.kind === 'event'
+              ? [{ event: item.index }]
+              : [],
+        ),
       };
     },
     header: (todos, header) => {

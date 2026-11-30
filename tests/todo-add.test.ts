@@ -509,6 +509,85 @@ describe('the add form shared with a to-do', () => {
   });
 });
 
+describe('an add that waits for its title', () => {
+  const footWords = (root: ShadowRoot) =>
+    [...root.querySelectorAll('.foot button')].map((each) => text(each));
+  const title = (root: ShadowRoot) =>
+    root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!;
+  const enter = (field: HTMLElement) =>
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+
+  /** Types into an opened form's title, Return or not, and says what its foot draws. */
+  async function steps(popover: Popover, card: Card, at: Home): Promise<void> {
+    const root = popover.shadowRoot!;
+    const draw = () => settle([popover, card]);
+    expect(footWords(root)).toEqual([]);
+    // Close stays one Tab away, as on the event's form, for a screen reader with no Escape.
+    expect(text(root.querySelector('.btn.reveal'))).toBe('Close');
+    enter(title(root));
+    await draw();
+    type(title(root), '   ');
+    await draw();
+    expect(footWords(root)).toEqual([]);
+    enter(title(root));
+    await draw();
+    expect(at.fake.calls).toEqual([]);
+    expect(root.querySelector('.todo-pop-head')).not.toBeNull();
+    type(title(root), 'Bins out');
+    await draw();
+    expect(footWords(root)).toEqual(['Cancel', 'Add']);
+    type(title(root), '');
+    await draw();
+    expect(footWords(root)).toEqual([]);
+    type(title(root), 'Bins out');
+    await draw();
+    enter(title(root));
+    await draw();
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      expect.objectContaining({ item: 'Bins out' }),
+    ]);
+  }
+
+  it('draws no Cancel or Add in To-do mode until the title has text, as Event mode does', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    expect(footWords(root)).toEqual([]);
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    await steps(popover, card, at);
+  });
+
+  it('waits the same in the to-do form alone, from a day and from the To-dos view’s +', async () => {
+    for (const opener of ['.day-add-button', 'view']) {
+      document.body.replaceChildren();
+      requests = [];
+      const at = home(false);
+      const card = await mount({ ...LIST_CARD, day_tap_action: { action: 'add-event' } }, at);
+      if (opener === 'view') {
+        await press(card, '[data-view="todos"]');
+        await press(card, '.toolbar-start .add-event-button');
+      } else await press(card, opener);
+      expect(last().dialogParams.shared, opener).toBeUndefined();
+      await steps(await shown(card, at), card, at);
+    }
+  });
+
+  it('waits the same from a list’s + in the sidebar', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const plus = $(card, `[data-block-key="list:${CHORES}"] .todo-add-to`);
+    expect(plus).not.toBeNull();
+    plus!.click();
+    await settle([card]);
+    await steps(await shown(card, at), card, at);
+  });
+});
+
 describe('a card whose calendars take no new events', () => {
   it('names + and each day "Add item", opening the to-do form with no switch', async () => {
     const at = home(false);
