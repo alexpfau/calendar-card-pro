@@ -379,11 +379,14 @@ export function writeList(
       inherited === undefined
         ? own
         : { ...own, label: inherited.label, label_type: inherited.label_type };
-    const stored = { ...storedLabel(entity, data, previous, hass) };
+    // A source moved starts from the icon on screen: the calendar's, where the list follows it.
+    const stored = { ...storedLabel(inherited?.entity ?? entity, data, previous, hass) };
+    const shapeOf = (members: { label?: unknown; label_type?: unknown }) =>
+      labelTypeOf({ entity, ...members } as Types.EntityConfig);
     if (
       inherited !== undefined &&
       deepEqual(stored.label, inherited.label) &&
-      stored.label_type === inherited.label_type
+      shapeOf(stored) === shapeOf(inherited)
     ) {
       // The calendar's label as it was: the list keeps following it.
       delete stored.label;

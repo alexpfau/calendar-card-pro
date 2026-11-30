@@ -1277,4 +1277,33 @@ describe('a list linked to a calendar (backlog item 481)', () => {
     await changeList(editor, 'label_type', 'none');
     expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
   });
+
+  it('keeps following a calendar that writes its label’s shape, and starts Custom from its icon', async () => {
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const states = hass().states;
+    const anna = states['calendar.anna'];
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: 'home-assistant', label_type: 'icon' }],
+        todo_lists: [linked],
+      }),
+      {
+        hass: hass({
+          states: {
+            ...states,
+            'calendar.anna': { ...anna, attributes: { ...anna.attributes, icon: 'mdi:briefcase' } },
+          },
+        }),
+      },
+    );
+    await press(editor, 'todo-row:0');
+    // A shape written out, where it says what the label already is, is the calendar's label still.
+    await changeList(editor, 'label_icon_color', '#ff0000');
+    expect(written(editor)).toEqual([{ ...linked, label_icon_color: '#ff0000' }]);
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
+    // Custom starts from the icon on screen, the calendar's rather than the list's.
+    await changeList(editor, 'label_icon_source', 'custom');
+    expect(written(editor)).toEqual([{ ...linked, label: 'mdi:briefcase' }]);
+  });
 });
