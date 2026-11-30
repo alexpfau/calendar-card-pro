@@ -921,6 +921,12 @@ describe('+ in the To-dos view', () => {
     expect([...head.children].map((each) => each.className)).toEqual(['bar', 'stack']);
     expect(head.querySelector('.todo-check, .todo-ring')).toBeNull();
     expect(following(head).slice(0, 2)).toEqual(['cell calendar popup', 'cell notes todo-grow']);
+    // Cancel waits for a title, as Add does.
+    expect(form.querySelector('.foot')).toBeNull();
+    const title = form.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Bins out';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card, ...document.body.querySelectorAll<Card>('*')]);
     form.querySelector<HTMLButtonElement>('.foot .btn.end')!.click();
     await settle([card]);
     await press(card, '[data-view="todos"]');

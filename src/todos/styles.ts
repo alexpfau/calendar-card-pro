@@ -1529,31 +1529,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       line-height: max(24px, 1.1em);
     }
 
-    /* A narrow day's ring after its capsule, where 8px are left beside it: a ring with no room
-       wraps out of the row's one line, out of sight. */
-    .todo-narrow-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 2px;
-      block-size: 6px;
-      max-inline-size: calc(100% - 4px);
-      overflow: hidden;
-    }
-
-    .todo-narrow-ring {
-      flex: none;
-      box-sizing: border-box;
-      inline-size: 6px;
-      block-size: 6px;
-      border: 1px solid var(--secondary-text-color);
-      border-radius: 50%;
-    }
-
-    .todo-narrow-ring.todo-overdue {
-      border-color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));
-    }
-
     /* The Day List's header with today's entry beside its title, never inside its add button;
        a 44px line of its own under it where the line cannot hold both. */
     /* At the top: the entry, 24px tall, centers on the title's line, which its 2px above and 1.2em
@@ -1868,13 +1843,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-marker {
         outline: 1px solid CanvasText;
       }
-      .todo-line-ring,
-      .todo-narrow-ring {
+      .todo-line-ring {
         border-color: CanvasText;
-      }
-      .todo-narrow-ring.todo-overdue {
-        forced-color-adjust: none;
-        border-color: Mark;
       }
     }
   `;

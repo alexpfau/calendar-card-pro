@@ -3,8 +3,9 @@
  * palette of Home Assistant theme colors, each mixed toward the text color by a fixed share so its
  * ring holds 3:1 on the card, the sidebar's tint and the marker wash in both modes. A palette
  * color close to one the card's calendars draw in is skipped, so a ring never reads as an event's
- * bar; where every one is close, the least close is used. The answer depends on the configuration
- * alone, so the editor can compute the same one.
+ * bar; where every one is close, the least close is used. No list takes a palette color another
+ * list already has while one is left unused. The answer depends on the configuration alone, so
+ * the editor can compute the same one.
  */
 
 /** The palette, in order: a theme color, the share of it kept, and its default value. */
@@ -144,8 +145,8 @@ export function calendarColors(config: {
 }
 
 /**
- * Every list's color, in order: its own where written, else the next palette entry far enough
- * from every calendar color, wrapping around.
+ * Every list's color, in order: its own where written, else the next palette entry no other list
+ * has, far enough from every calendar color, wrapping around.
  *
  * @param written - Each list's own color, or undefined
  * @param calendarColors - The colors the card's calendars draw in, as written
@@ -181,7 +182,9 @@ export function listColorTokens(
 
 /**
  * The palette entry each list takes, in order: -1 for one with its own color, else the next entry
- * far enough from every calendar color, wrapping around.
+ * far enough from every calendar color, wrapping around, or the farthest where none is. While the
+ * palette holds an entry no list has, as its own color or one given before, a list takes the
+ * first of those that way instead, so two lists share a color only past the palette's eight.
  *
  * @param written - Each list's own color, or undefined
  * @param calendarColors - The colors the card's calendars draw in, as written
@@ -194,18 +197,46 @@ function paletteIndices(
   const taken = calendarColors
     .map(parseColor)
     .filter((rgb): rgb is readonly [number, number, number] => rgb !== null);
+  const shade = (index: number) => parseColor(PALETTE[index][2]) as never;
   const nearest = (index: number) =>
-    Math.min(
-      Infinity,
-      ...taken.map((rgb) => distance(rgb, parseColor(PALETTE[index][2]) as never)),
-    );
+    Math.min(Infinity, ...taken.map((rgb) => distance(rgb, shade(index))));
+  // An entry a list's own color is had from the start: the theme color at its default, however it
+  // is written, or the mix this palette writes. A color merely near one leaves it free.
+  const bare = (color: string) => color.toLowerCase().replace(/\s+/g, '');
+  // A translucent color is not the opaque entry, whatever its channels.
+  const opaque = (color: string) => {
+    const text = color.trim().toLowerCase();
+    const hex = /^#(?:[0-9a-f]{4}|[0-9a-f]{8})$/.exec(text)?.[0];
+    if (hex) return hex.length === 5 ? hex.endsWith('f') : hex.endsWith('ff');
+    const alpha = /^rgba?\(([^)]*)\)$/
+      .exec(text)?.[1]
+      .trim()
+      .split(/[\s,/]+/)[3];
+    if (alpha === undefined) return true;
+    return parseFloat(alpha) / (alpha.endsWith('%') ? 100 : 1) >= 1;
+  };
+  const same = (color: string, index: number) => {
+    if (!opaque(color)) return false;
+    const rgb = parseColor(color);
+    const entry = parseColor(PALETTE[index][2])!;
+    return rgb
+      ? rgb.every((channel, at) => channel === entry[at])
+      : bare(color) === bare(paletteColor(index, true));
+  };
+  const had = new Set(
+    PALETTE.flatMap((_, index) =>
+      written.some((color) => color !== undefined && same(color, index)) ? [index] : [],
+    ),
+  );
   let next = 0;
-  return written.map((own) => {
-    if (own) return -1;
+  return written.map((color) => {
+    if (color) return -1;
+    const free = had.size < PALETTE.length;
     let chosen = -1;
     let best = -1;
     for (let step = 0; step < PALETTE.length; step += 1) {
       const index = (next + step) % PALETTE.length;
+      if (free && had.has(index)) continue;
       const near = nearest(index);
       if (near >= CLOSE) {
         chosen = index;
@@ -216,6 +247,7 @@ function paletteIndices(
         chosen = index;
       }
     }
+    had.add(chosen);
     next = (chosen + 1) % PALETTE.length;
     return chosen;
   });

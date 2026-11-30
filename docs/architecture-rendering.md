@@ -187,9 +187,9 @@ arrives, takes the renderer's own path, untouched.
 - **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
   leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
-  date row. A narrow day draws one ring after its events' capsule, and the Day List fits events
-  first, then to-dos, under one "+N more", with today's overdue entry beside its header
-  (`TodoLeaves.header`). The Day Panel lists every to-do of its day (`todosOn`).
+  date row. A narrow day's to-dos are segments of its capsule in their lists' colors, in the Day
+  List's order (`TodoLeaves.narrow`), and the Day List fits events first, then to-dos, under one
+  "+N more", with today's overdue entry beside its header (`TodoLeaves.header`). The Day Panel lists every to-do of its day (`todosOn`).
 - **Grid.** `grid-plan.ts` places, pure, and `grid.ts` measures. Date-only to-dos are pills in the
   all-day band, in rows no banner holds in their column, opening rows up to `allday_band_max_rows`
   as one more all-day event would (`planGridBand`). A pill keeps a banner's height, shorter than a
