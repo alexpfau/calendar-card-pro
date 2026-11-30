@@ -11,7 +11,6 @@ import '../../src/calendar-card-pro';
 import { fakeTodoHass, pushed } from './todo-fakes';
 import { Recorder, deliverWidth, settle } from './zero-impact';
 import * as Constants from '../../src/config/constants';
-import * as TodoConfig from '../../src/config/todo-config';
 import type * as Types from '../../src/config/types';
 import * as Loader from '../../src/utils/todos-loader';
 
@@ -91,7 +90,6 @@ export const LIST_CARD = {
 
 let recorder: Recorder;
 let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
-const SHIPPED = [...TodoConfig.TODO_SURFACES];
 
 /** Fake timers, the To-dos view and Move on, and every popover a card asks for recorded. */
 export function useMoveCard(): void {
@@ -101,15 +99,10 @@ export function useMoveCard(): void {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
     recorder.install();
-    TodoConfig.TODO_SURFACES.clear();
-    TodoConfig.TODO_SURFACES.add('view');
-    TodoConfig.TODO_SURFACES.add('move');
   });
 
   afterEach(() => {
     document.body.replaceChildren();
-    TodoConfig.TODO_SURFACES.clear();
-    for (const surface of SHIPPED) TodoConfig.TODO_SURFACES.add(surface);
     vi.useRealTimers();
     recorder.uninstall();
   });
@@ -121,12 +114,14 @@ export function useMoveCard(): void {
  * @param config - Its configuration beside its type and calendar
  * @param at - Its Home Assistant
  * @param chores - What Chores holds
+ * @param inbox - What Inbox holds
  * @returns The card
  */
 export async function mount(
   config: Record<string, unknown>,
   at: Home,
   chores: unknown[] = CHORE_ITEMS,
+  inbox: unknown[] = [LETTER],
 ): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
@@ -145,7 +140,7 @@ export async function mount(
   at.fake.push(SHOPPING, [MILK]);
   at.fake.push(ERRANDS, []);
   at.fake.push(REPAIRS, []);
-  at.fake.push(INBOX, [LETTER]);
+  at.fake.push(INBOX, inbox);
   await settle([card]);
   return card;
 }
@@ -169,7 +164,7 @@ export const removes = service('remove_item');
  *
  * @param uid - The item
  * @param options - Its list, the card's configuration beside its lists, Home Assistant's registry,
- *   the destination the pane opens on, and what Chores holds
+ *   the destination the pane opens on, and what Chores and Inbox hold
  * @returns The card, its Home Assistant, the popover and its root, and ways to drive them
  */
 export async function details(
@@ -180,16 +175,27 @@ export async function details(
     entities?: Record<string, unknown>;
     destination?: string;
     chores?: unknown[];
+    inbox?: unknown[];
+    /** Where its details button is, `.todo-sidebar` or a calendar day, rather than the To-dos view. */
+    within?: string;
   } = {},
 ) {
   const source = options.source ?? CHORES;
   const at = home(options.entities);
-  const card = await mount({ ...LIST_CARD, ...options.config }, at, options.chores);
-  $(card, '[data-view="todos"]')!.click();
-  await settle([card]);
-  $(card, `.todo-rail [data-at="${options.destination ?? `list:${source}`}"]`)!.click();
-  await settle([card]);
-  $(card, `[data-key="${CSS.escape(key(source, uid))}"] .todo-body`)!.click();
+  const card = await mount({ ...LIST_CARD, ...options.config }, at, options.chores, options.inbox);
+  if (!options.within) {
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    $(card, `.todo-rail [data-at="${options.destination ?? `list:${source}`}"]`)!.click();
+    await settle([card]);
+  }
+  // Pressed as a finger or the mouse does, taking focus first.
+  const opener = $(
+    card,
+    `${options.within ?? ''} [data-key="${CSS.escape(key(source, uid))}"] .todo-body`.trim(),
+  )!;
+  opener.focus();
+  opener.click();
   await settle([card]);
   const request = requests[requests.length - 1];
   const element = document.createElement(request.dialogTag) as Card & {

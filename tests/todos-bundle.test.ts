@@ -9,11 +9,10 @@ import { css, html, nothing, svg } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { distFiles } from '../rollup.config.mjs';
 import { VERSION } from '../src/config/constants';
-import { TODO_SURFACES } from '../src/config/todo-config';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
@@ -63,8 +62,6 @@ function fakeModule(overrides: Partial<Module> = {}): Module {
 let url = 0;
 /** A URL no other test has loaded, since loads are kept for the page. */
 const fresh = () => `https://example.test/hacsfiles/ccp/todos-dev.js?v=${(url += 1)}`;
-
-afterEach(() => TODO_SURFACES.clear());
 
 describe('the URL of todos.js', () => {
   it('sits beside the card and carries its query, so it is fetched afresh with the card', () => {
@@ -203,10 +200,7 @@ describe('the card asking for todos.js', () => {
     return calls;
   }
 
-  it('never asks without a valid list, whatever surfaces are on', async () => {
-    for (const surface of ['view', 'sidebar', 'calendar', 'filter', 'move'] as const) {
-      TODO_SURFACES.add(surface);
-    }
+  it('never asks without a valid list', async () => {
     for (const config of [
       {},
       { todo_lists: [] },
@@ -220,14 +214,12 @@ describe('the card asking for todos.js', () => {
   });
 
   it('asks once per configuration with a list, from beside its own module', async () => {
-    TODO_SURFACES.add('view');
     const calls = await configure({ todo_lists: ['todo.chores'] });
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toMatch(/\/src\/todos-dev\.js$/);
   });
 
   it('hands the layouts the leaves of the runtime it loads', async () => {
-    TODO_SURFACES.add('calendar');
     const leaves = { grid: () => html`<i>to-dos</i>` };
     await import('../src/calendar-card-pro');
     const load = vi.mocked(Loader.loadTodos);
@@ -251,7 +243,6 @@ describe('the card asking for todos.js', () => {
   });
 
   it('adopts nothing from a load that lands once the lists are gone', async () => {
-    TODO_SURFACES.add('calendar');
     await import('../src/calendar-card-pro');
     const load = vi.mocked(Loader.loadTodos);
     let land: (runtime: never) => void = () => {};
@@ -275,7 +266,6 @@ describe('the card asking for todos.js', () => {
   });
 
   it('draws nothing for a load that lands while the card is detached, and draws once back', async () => {
-    TODO_SURFACES.add('calendar');
     await import('../src/calendar-card-pro');
     const load = vi.mocked(Loader.loadTodos);
     let land: (runtime: never) => void = () => {};
@@ -306,9 +296,5 @@ describe('the card asking for todos.js', () => {
     load.mockImplementation(
       (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
     );
-  });
-
-  it('asks nothing while no to-do surface is on, as in a release before they all are', async () => {
-    expect(await configure({ todo_lists: ['todo.chores'] })).toEqual([]);
   });
 });

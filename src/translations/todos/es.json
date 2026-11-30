@@ -48,16 +48,16 @@
     "one": "{count} mostrada",
     "other": "{count} mostradas"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Moviendo…",
+  "movedToList": "Movida a {list}",
+  "moveDisclosure": "Se mueve como una tarea nueva. Los detalles que Home Assistant no muestra, como las subtareas o la prioridad, podrían no conservarse.",
+  "moveNotStarted": "No se pudo mover. No cambió nada.",
+  "moveNotConfirmed": "{target} no confirmó la copia. No se eliminó nada de {source}.",
+  "moveTargetConflict": "{target} cambió durante el traslado. No se eliminó nada de {source}.",
+  "moveSourceChanged": "La tarea cambió en {source} durante el traslado, así que no se eliminó de allí. Se añadió una copia a {target}.",
+  "moveSourceMissing": "La tarea ya no está en {source}. Se añadió una copia a {target}.",
+  "moveNotDeleted": "Se añadió una copia a {target}. No se eliminó nada de {source}.",
+  "removeNotConfirmed": "Se añadió una copia a {target}. No se confirmó su eliminación de {source}.",
+  "reopenToMove": "Vuelve a abrirla para moverla a otra lista.",
+  "mayStopRepeating": "Es posible que {list} deje de repetirla."
 }

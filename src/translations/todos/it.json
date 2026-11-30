@@ -48,16 +48,16 @@
     "one": "{count} mostrata",
     "other": "{count} mostrate"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Spostamento in corso…",
+  "movedToList": "Spostata in {list}",
+  "moveDisclosure": "Viene spostata come nuova attività. I dettagli che Home Assistant non mostra, come le sottoattività o la priorità, potrebbero non essere conservati.",
+  "moveNotStarted": "Impossibile spostarla. Non è cambiato nulla.",
+  "moveNotConfirmed": "{target} non ha confermato la copia. Non è stato eliminato nulla da {source}.",
+  "moveTargetConflict": "{target} ha subito modifiche durante lo spostamento. Non è stato eliminato nulla da {source}.",
+  "moveSourceChanged": "L'attività è stata modificata in {source} durante lo spostamento, quindi non è stata eliminata da lì. È stata aggiunta una copia a {target}.",
+  "moveSourceMissing": "L'attività non è più in {source}. È stata aggiunta una copia a {target}.",
+  "moveNotDeleted": "È stata aggiunta una copia a {target}. Non è stato eliminato nulla da {source}.",
+  "removeNotConfirmed": "È stata aggiunta una copia a {target}. La rimozione da {source} non è stata confermata.",
+  "reopenToMove": "Riaprila per spostarla in un'altra lista.",
+  "mayStopRepeating": "{list} potrebbe smettere di ripeterla."
 }

@@ -13,7 +13,6 @@ import '../src/calendar-card-pro';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
@@ -104,17 +103,10 @@ beforeEach(() => {
     setTimeout(() => callback(Date.now()), 16) as unknown as number;
   window.cancelAnimationFrame = (id) => clearTimeout(id);
   recorder.install();
-  for (const surface of ['view', 'sidebar', 'filter'] as const) {
-    TodoConfig.TODO_SURFACES.add(surface);
-  }
 });
 
 afterEach(() => {
   document.body.replaceChildren();
-  TodoConfig.TODO_SURFACES.clear();
-  for (const surface of ['view', 'sidebar', 'filter'] as const) {
-    TodoConfig.TODO_SURFACES.add(surface);
-  }
   modality.keyboard = false;
   vi.useRealTimers();
   recorder.uninstall();
@@ -648,7 +640,9 @@ describe('◧ and the sidebar’s life', () => {
   });
 
   it('lets go of its observer and its input listeners when it closes, and holds nothing', async () => {
-    const card = await mount(CARD, home());
+    // Lists kept off the calendar's days, whose to-dos would hold the input listeners on their own.
+    const offDays = [CHORES, SHOPPING].map((entity) => ({ entity, show_in_calendar: false }));
+    const card = await mount({ ...CARD, todo_lists: offDays }, home());
     await measure(card);
     const listening = () =>
       recorder.activity().listeners.filter((line) => line.includes('src/todos/checkoff.ts'));
@@ -861,7 +855,7 @@ describe('the sidebar’s slots and geometry', () => {
     );
     await settle([card]);
     expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', '(gone t1)', 'v1']);
-    expect($(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"]`)).toBeNull();
+    expect($(card, `.todo-sidebar [data-key="${CSS.escape(key(CHORES, 't1'))}"]`)).toBeNull();
   });
 
   it('cancels a pending reading by the frame API alone, never a timer of that number', async () => {

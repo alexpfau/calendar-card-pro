@@ -91,10 +91,9 @@ Lit runtime and defines no element. The build fails if anything outside `src/tod
 the card's own code comes through the kit too, as the very function: its `Intl` calls take their
 locales from `src/todos/intl-locales.ts`, which the kit fills with the card's `intlLocales`, and
 `tests/intl-fallback.test.ts` fails on a call that does not, or on a binding that is not the
-card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style. Until every
-to-do surface is on, the card asks for it only for a surface in `TODO_SURFACES`
-(`src/config/todo-config.ts`), which a landing widens; a card without lists never asks for it,
-and `tests/todo-zero-impact.test.ts` holds every such card's DOM and activity byte for byte.
+card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style.
+A card without lists never asks for it, and `tests/todo-zero-impact.test.ts` holds every such
+card's DOM and activity byte for byte.
 
 **Why a language is a file of its own.** The translations were half the editor: 539 KB of
 1,040 KB raw, measured on a production build of cd58d4ac, and every editor open downloaded
@@ -282,9 +281,9 @@ and the editor's DOM, line per node, and everything they did: `hass` reads, mess
 timers, observers, listeners, stylesheets and storage, bytes included. The records were taken
 on the tree before any to-do code existed. A diff there means a card without lists changed,
 whatever the change was for; read it, and fix the code rather than the record. One case,
-`reconfigured-from-a-list`, is a card that had lists, so with every surface on it is compared
-through a rule (`beyondRebuild`) that allows its one rebuild and its release of the lists' leases
-and nothing else; a test beside it proves the release finishes.
+`reconfigured-from-a-list`, is a card that had lists, so it is compared through a rule
+(`beyondRebuild`) that allows its one rebuild and its release of the lists' leases and nothing
+else; a test beside it proves the release finishes.
 
 🚨 **A fake `hass.connection.subscribeMessage` must refuse `calendar/event/subscribe`.** Since
 v5.1 the card subscribes to every calendar it shows (`src/utils/live-calendars.ts`). A fake that

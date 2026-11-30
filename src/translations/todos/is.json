@@ -48,16 +48,16 @@
     "one": "{count} sýnt",
     "other": "{count} sýnd"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Færir…",
+  "movedToList": "Fært á {list}",
+  "moveDisclosure": "Verður fært sem nýtt verkefni. Upplýsingar sem Home Assistant sýnir ekki, svo sem undirverkefni eða forgangur, fylgja hugsanlega ekki með.",
+  "moveNotStarted": "Tókst ekki að færa verkefnið. Engu var breytt.",
+  "moveNotConfirmed": "{target} staðfesti ekki afrit. Engu var eytt úr {source}.",
+  "moveTargetConflict": "{target} breyttist meðan á flutningnum stóð. Engu var eytt úr {source}.",
+  "moveSourceChanged": "Verkefninu var breytt á {source} meðan á flutningnum stóð, svo því var ekki eytt þar. Afriti var bætt á {target}.",
+  "moveSourceMissing": "Verkefnið er ekki lengur á {source}. Afriti var bætt á {target}.",
+  "moveNotDeleted": "Afriti var bætt á {target}. Engu var eytt úr {source}.",
+  "removeNotConfirmed": "Afriti var bætt á {target}. Fjarlæging úr {source} var ekki staðfest.",
+  "reopenToMove": "Opnaðu verkefnið aftur til að færa það á annan lista.",
+  "mayStopRepeating": "{list} gæti hætt að endurtaka verkefnið."
 }

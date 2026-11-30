@@ -1892,9 +1892,7 @@ class CalendarCardPro extends LitElement {
   private get _showsTodos(): boolean {
     if (!this._isBeingEdited) return this._todosShown;
     const setup = this._todoSetup;
-    return (
-      TodoConfig.TODO_SURFACES.has('view') && (setup.kind === 'todo-only' || setup.startsOnTodos)
-    );
+    return setup.kind === 'todo-only' || setup.startsOnTodos;
   }
 
   /**
@@ -3054,7 +3052,7 @@ class CalendarCardPro extends LitElement {
   private get _filterIds(): string[] {
     return TodoConfig.filterableIds(
       Legend.legendCalendarIds(this.config.entities),
-      TodoConfig.TODO_SURFACES.has('filter') ? this._todoSetup : TodoConfig.NO_TODOS,
+      this._todoSetup,
     );
   }
 
@@ -3073,9 +3071,7 @@ class CalendarCardPro extends LitElement {
 
   /** The lists this device hides with the filter, which the to-do choice keeps. */
   private _storedHiddenLists(): string[] {
-    return TodoConfig.TODO_SURFACES.has('filter')
-      ? (this._todoChoice(this._configFingerprint).hiddenLists ?? [])
-      : [];
+    return this._todoChoice(this._configFingerprint).hiddenLists ?? [];
   }
 
   /**
@@ -3107,11 +3103,11 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the calendar's days take to-dos: on a card with lists, where the surface is on. A card
+   * Whether the calendar's days take to-dos: on a card with lists and calendars. A card
    * that dropped its lists keeps the runtime, and asks it for nothing more.
    */
   private get _todoDays(): boolean {
-    return TodoConfig.TODO_SURFACES.has('calendar') && this._todoSetup.kind === 'mixed';
+    return this._todoSetup.kind === 'mixed';
   }
 
   /**
@@ -3221,7 +3217,7 @@ class CalendarCardPro extends LitElement {
    */
   private _minimalSwitcher(): Toolbar.ViewSwitcher | undefined {
     const setup = this._todoSetup;
-    if (setup.kind !== 'mixed' || !setup.reachable || !TodoConfig.TODO_SURFACES.has('view')) {
+    if (setup.kind !== 'mixed' || !setup.reachable) {
       return undefined;
     }
     const translations = Localize.getTranslations(this.effectiveLanguage);
@@ -3248,13 +3244,12 @@ class CalendarCardPro extends LitElement {
   /**
    * What a card with lists draws beside or in place of the calendar: the docked sidebar's region,
    * the To-dos view while it shows, and the title row holding + and the minimal switcher where no
-   * toolbar draws one. Undefined on a card without lists, and while no to-do surface is on, which
-   * keeps the card's own template.
+   * toolbar draws one. Undefined on a card without lists, which keeps the card's own template.
    *
    * @returns The structure, or undefined
    */
   private _todoStructure(): Render.TodoStructure | undefined {
-    if (this._todoSetup.kind === 'none' || TodoConfig.TODO_SURFACES.size === 0) return undefined;
+    if (this._todoSetup.kind === 'none') return undefined;
     const name = this._haString('panel.todo') ?? 'To-do lists';
     const showing = this._showsTodos;
     const style: Record<string, string> = {};
@@ -3318,7 +3313,7 @@ class CalendarCardPro extends LitElement {
         close?: Toolbar.CloseButton;
       }
     | undefined {
-    if (this._todoSetup.kind === 'none' || TodoConfig.TODO_SURFACES.size === 0) return undefined;
+    if (this._todoSetup.kind === 'none') return undefined;
     if (Config.resolveToolbar(this.config).show) return undefined;
     const switcher = this._minimalSwitcher();
     if (!switcher && this._todoSetup.kind !== 'todo-only') return undefined;
@@ -3386,7 +3381,6 @@ class CalendarCardPro extends LitElement {
     const setup = this._todoSetup;
     const toolbar = Config.resolveToolbar(this.config);
     if (this._drawsTodosButton || !toolbar.show || !toolbar.todos) return false;
-    if (!TodoConfig.TODO_SURFACES.has('view')) return false;
     const reachable = setup.kind === 'todo-only' || (setup.kind === 'mixed' && setup.reachable);
     return reachable && (this._cardWidthPx ?? 0) >= TodoConfig.DOCK_MIN_WIDTH;
   }
@@ -3460,7 +3454,7 @@ class CalendarCardPro extends LitElement {
    */
   private get _keepsTodoAddRoom(): boolean {
     const setup = this._todoSetup;
-    if (setup.kind !== 'mixed' || !setup.reachable || !TodoConfig.TODO_SURFACES.has('view')) {
+    if (setup.kind !== 'mixed' || !setup.reachable) {
       return false;
     }
     const toolbar = Config.resolveToolbar(this.config);
@@ -3494,8 +3488,8 @@ class CalendarCardPro extends LitElement {
     const before = `${this._docked}${this._sidebarShown}`;
     // The left column is the sidebar beside the calendar and the rail beside the To-dos view, one
     // state for both, so a switch moves neither it nor the title over the pane (spec §6.3, §7.2).
-    const docks = setup.kind === 'mixed' && TodoConfig.TODO_SURFACES.has('sidebar');
-    const rails = setup.kind !== 'none' && TodoConfig.TODO_SURFACES.has('view');
+    const docks = setup.kind === 'mixed';
+    const rails = setup.kind !== 'none';
     if (!docks && !rails) {
       this._docked = this._sidebarShown = false;
       return before !== 'falsefalse';
@@ -4257,7 +4251,7 @@ class CalendarCardPro extends LitElement {
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
-    if (this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size) {
+    if (this._todoSetup.kind !== 'none') {
       this._todos?.attachStyles(this.shadowRoot!);
       adoptTodoSeams(this.shadowRoot!);
       this._todos?.sync?.(this._todoHost);
@@ -4266,9 +4260,7 @@ class CalendarCardPro extends LitElement {
     }
 
     // A to-do-only card loads no events and keeps no refresh timer (spec §8.5).
-    const calendars = !(
-      this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view')
-    );
+    const calendars = this._todoSetup.kind !== 'todo-only';
     // Provisional: the load below re-arms it for the data's own deadline once it lands.
     if (calendars) this.startRefreshTimer();
 
@@ -6776,7 +6768,7 @@ class CalendarCardPro extends LitElement {
     this._cardWidthPx = cardPx;
     // The to-do surfaces read the width themselves (the rail, `◧`'s room, the floor), so a card
     // with lists draws again when it moves, whether or not the layout does.
-    if (before !== cardPx && this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size) {
+    if (before !== cardPx && this._todoSetup.kind !== 'none') {
       this.requestUpdate();
     }
     const docked = this._syncDock(cardPx);
@@ -7585,7 +7577,7 @@ class CalendarCardPro extends LitElement {
   private getCustomStyles(): Record<string, string> {
     // A to-do-only card bypasses every layout's own sizing: a Sections slot fills, a card height
     // of its own holds, and otherwise its floor and caps decide (spec §8.5, `_todoStructure`).
-    if (this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view')) {
+    if (this._todoSetup.kind === 'todo-only') {
       const { card_height: height, card_max_height: max } = this.config;
       return {
         ...this._customProperties(),
@@ -10091,26 +10083,24 @@ class CalendarCardPro extends LitElement {
     if (todos.kind !== 'none') {
       if ((mergedConfig.view as string) === 'todos') mergedConfig.view = todos.returnLayout;
       // In parallel with the calendars' first load; a card without lists never asks.
-      if (TodoConfig.TODO_SURFACES.size) {
-        if (this.shadowRoot) adoptTodoSeams(this.shadowRoot);
-        TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
-          (runtime) => {
-            this._todos = runtime;
-            setTodoLeaves(runtime.leaves);
-            // The configuration may have lost its lists while the file loaded. A card removed
-            // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
-            if (this._todoSetup.kind === 'none' || !this.isConnected) return;
-            if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
-            runtime.sync?.(this._todoHost);
-            this.requestUpdate();
-          },
-          (error) => {
-            this._todos = null;
-            Logger.error('todos.js could not be loaded:', error);
-            if (this.isConnected) this.requestUpdate();
-          },
-        );
-      }
+      if (this.shadowRoot) adoptTodoSeams(this.shadowRoot);
+      TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
+        (runtime) => {
+          this._todos = runtime;
+          setTodoLeaves(runtime.leaves);
+          // The configuration may have lost its lists while the file loaded. A card removed
+          // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
+          if (this._todoSetup.kind === 'none' || !this.isConnected) return;
+          if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
+          runtime.sync?.(this._todoHost);
+          this.requestUpdate();
+        },
+        (error) => {
+          this._todos = null;
+          Logger.error('todos.js could not be loaded:', error);
+          if (this.isConnected) this.requestUpdate();
+        },
+      );
     }
     Config.normalizeNumericOptions(this.config);
     // Reported here, on the value as written, because normalizing is what replaces it.
@@ -10270,9 +10260,8 @@ class CalendarCardPro extends LitElement {
     const todo = this._todoChoice(fingerprint);
     const setup = this._todoSetup;
     this._todosShown =
-      TodoConfig.TODO_SURFACES.has('view') &&
-      (setup.kind === 'todo-only' ||
-        (todo.surface ?? (setup.startsOnTodos ? 'todos' : 'calendar')) === 'todos');
+      setup.kind === 'todo-only' ||
+      (todo.surface ?? (setup.startsOnTodos ? 'todos' : 'calendar')) === 'todos';
     // A mixed card starting on To-dos has nothing measured yet: the cold start's height.
     this._todoHold = null;
     this._todoCold = this._todosShown && setup.kind === 'mixed';
@@ -10313,10 +10302,7 @@ class CalendarCardPro extends LitElement {
     this._viewChoice = null;
     // The opener's body, where the overlay offers it, else the calendar (spec §8.6), and its
     // sidebar; shown, never stored.
-    this._todosShown =
-      TodoConfig.TODO_SURFACES.has('view') &&
-      frame.todos?.surface === 'todos' &&
-      frame.todos.setup.reachable;
+    this._todosShown = frame.todos?.surface === 'todos' && frame.todos.setup.reachable;
     this._storedSidebar = frame.todos?.sidebarOpen;
     const calendars = new Set(this._filterIds);
     const hidden = frame.hidden.filter((id) => calendars.has(id));
@@ -11190,7 +11176,7 @@ class CalendarCardPro extends LitElement {
           );
     };
 
-    if (this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view')) {
+    if (this._todoSetup.kind === 'todo-only') {
       // A to-do-only card's body is the To-dos view alone, its own loading states included, ahead
       // of the calendar's loading line and its error for a card without calendars (spec §8.5).
       content = html``;
@@ -11363,7 +11349,7 @@ class CalendarCardPro extends LitElement {
    */
   private _headerToolbar(): Toolbar.HeaderToolbar {
     // A to-do-only card has no calendar body: no month, dates, filter or search (spec §8.5).
-    const todoOnly = this._todoSetup.kind === 'todo-only' && TodoConfig.TODO_SURFACES.has('view');
+    const todoOnly = this._todoSetup.kind === 'todo-only';
     const legend = todoOnly ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
@@ -11560,7 +11546,7 @@ class CalendarCardPro extends LitElement {
       toolbar.close !== undefined ||
       drawsEventTarget ||
       // Checkboxes and fields, from the first paint, on any card with lists (spec §4.1).
-      (this._todoSetup.kind !== 'none' && TodoConfig.TODO_SURFACES.size > 0)
+      this._todoSetup.kind !== 'none'
     );
   }
 
@@ -13696,7 +13682,7 @@ class CalendarCardPro extends LitElement {
       this._wantsViewSwitcher ||
       this._wantsLegend ||
       this._hasExpandAction ||
-      (this._todoSetup.kind === 'mixed' && TodoConfig.TODO_SURFACES.size > 0)
+      this._todoSetup.kind === 'mixed'
     );
   }
 
@@ -13758,7 +13744,7 @@ class CalendarCardPro extends LitElement {
     if (setup.kind !== 'mixed') return false;
     const width = this._cardWidthPx ?? 0;
     return (
-      this._todosShown !== (TodoConfig.TODO_SURFACES.has('view') && setup.startsOnTodos) ||
+      this._todosShown !== setup.startsOnTodos ||
       // A sidebar the viewer left otherwise than a first visit opens it, past the hysteresis.
       (this._docked &&
         this._storedSidebar !== undefined &&
@@ -13856,9 +13842,7 @@ class CalendarCardPro extends LitElement {
       }
     }
     if (this._todoSetup.kind !== 'none') {
-      const shows =
-        TodoConfig.TODO_SURFACES.has('view') &&
-        (this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos);
+      const shows = this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos;
       // Reset switches the body as a press would, the height held or released with it (spec §7.9).
       if (shows && !this._todosShown) this._holdTodoHeight();
       if (!shows) {

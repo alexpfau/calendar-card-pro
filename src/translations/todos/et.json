@@ -48,16 +48,16 @@
     "one": "{count} kuvatud",
     "other": "{count} kuvatud"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Teisaldamine…",
+  "movedToList": "Teisaldatud loendisse „{list}“",
+  "moveDisclosure": "Ülesanne teisaldatakse uue ülesandena. Üksikasjad, mida Home Assistant ei kuva, näiteks alamülesanded või prioriteet, ei pruugi üle kanduda.",
+  "moveNotStarted": "Teisaldamine ebaõnnestus. Midagi ei muutunud.",
+  "moveNotConfirmed": "Loend „{target}“ ei kinnitanud koopiat. Loendist „{source}“ ei kustutatud midagi.",
+  "moveTargetConflict": "Loend „{target}“ muutus teisaldamise ajal. Loendist „{source}“ ei kustutatud midagi.",
+  "moveSourceChanged": "Ülesanne muutus teisaldamise ajal loendis „{source}“, seega seda sealt ei kustutatud. Loendisse „{target}“ lisati koopia.",
+  "moveSourceMissing": "Ülesannet pole enam loendis „{source}“. Loendisse „{target}“ lisati koopia.",
+  "moveNotDeleted": "Loendisse „{target}“ lisati koopia. Loendist „{source}“ ei kustutatud midagi.",
+  "removeNotConfirmed": "Loendisse „{target}“ lisati koopia. Eemaldamist loendist „{source}“ ei kinnitatud.",
+  "reopenToMove": "Märgi ülesanne lõpetamataks, et see teise loendisse teisaldada.",
+  "mayStopRepeating": "Loend „{list}“ võib selle ülesande kordamise lõpetada."
 }
