@@ -1314,7 +1314,7 @@
   "todo_list.show_in_calendar.helper": "Gjøremål med dato vises på kalenderdagene. Dette endrer ikke sidepanelet eller visningen «Gjøremål».",
   "todo_list.show_in_calendar.no_dates": "{list} kan ikke angi forfallsdatoer her. Datoer som integrasjonen sender, vises likevel på kalenderdagene.",
   "todo_list.lane": "Bane",
-  "todo_list.lane.helper": "Navnet på en bane, eller en kalender hvis bane får gjøremålene med dato fra denne listen. Står feltet tomt, havner de under banene.",
+  "todo_list.lane.helper": "Navnet på en bane, eller en kalender hvis bane får gjøremålene med dato fra denne listen. Et navn ingen kalender bruker, gir listen en egen bane. Står feltet tomt, havner de under banene.",
   "heading.where_it_appears": "Hvor den vises",
   "heading.what_list_can_do": "Hva denne listen kan",
   "todo_list.fact.delete": "Slett",

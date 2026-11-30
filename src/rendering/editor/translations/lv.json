@@ -1313,7 +1313,7 @@
   "todo_list.show_in_calendar.helper": "Uzdevumi ar datumu parādās kalendāra dienās. Tas nemaina sānjoslu un skatu „Uzdevumi“.",
   "todo_list.show_in_calendar.no_dates": "Sarakstam „{list}“ šeit nevar iestatīt izpildes termiņus. Datumi, ko sūta tā integrācija, joprojām parādās kalendāra dienās.",
   "todo_list.lane": "Josla",
-  "todo_list.lane.helper": "Joslas nosaukums vai kalendārs, kura joslā nonāk šī saraksta uzdevumi ar datumu. Ja lauks ir tukšs, tie tiek novietoti zem joslām.",
+  "todo_list.lane.helper": "Joslas nosaukums vai kalendārs, kura joslā nonāk šī saraksta uzdevumi ar datumu. Nosaukums, ko neizmanto neviens kalendārs, piešķir sarakstam savu joslu. Ja lauks ir tukšs, tie tiek novietoti zem joslām.",
   "heading.where_it_appears": "Kur tas parādās",
   "heading.what_list_can_do": "Ko šis saraksts spēj",
   "todo_list.fact.delete": "Dzēst",

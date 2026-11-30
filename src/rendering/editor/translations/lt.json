@@ -1313,7 +1313,7 @@
   "todo_list.show_in_calendar.helper": "Užduotys su data rodomos kalendoriaus dienose. Tai nekeičia šoninės juostos ir rodinio „Užduotys“.",
   "todo_list.show_in_calendar.no_dates": "Sąrašui „{list}“ čia negalima nustatyti terminų. Datos, kurias siunčia jo integracija, vis tiek rodomos kalendoriaus dienose.",
   "todo_list.lane": "Juosta",
-  "todo_list.lane.helper": "Juostos pavadinimas arba kalendorius, kurio juostoje atsiduria šio sąrašo užduotys su data. Palikus tuščią, jos rodomos po juostomis.",
+  "todo_list.lane.helper": "Juostos pavadinimas arba kalendorius, kurio juostoje atsiduria šio sąrašo užduotys su data. Pavadinimas, kurio nenaudoja joks kalendorius, suteikia sąrašui atskirą juostą. Palikus tuščią, jos rodomos po juostomis.",
   "heading.where_it_appears": "Kur rodoma",
   "heading.what_list_can_do": "Ką gali šis sąrašas",
   "todo_list.fact.delete": "Ištrinti",

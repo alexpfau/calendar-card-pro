@@ -1315,7 +1315,7 @@
   "todo_list.show_in_calendar.helper": "日付のあるToDoをカレンダーの日付に表示します。サイドバーやToDoビューは変わりません。",
   "todo_list.show_in_calendar.no_dates": "{list}ではここで期日を設定できません。統合から送られる日付は、引き続きカレンダーの日付に表示されます。",
   "todo_list.lane": "レーン",
-  "todo_list.lane.helper": "このリストの日付のあるToDoを入れるレーンの名前、またはそのレーンを持つカレンダーです。空欄の場合はレーンの下に表示されます。",
+  "todo_list.lane.helper": "このリストの日付のあるToDoを入れるレーンの名前、またはそのレーンを持つカレンダーです。どのカレンダーも使っていない名前にすると、このリスト専用のレーンになります。空欄の場合はレーンの下に表示されます。",
   "todo_list.fact.add": "追加",
   "todo_list.fact.check_off": "完了にする",
   "heading.where_it_appears": "表示する場所",
