@@ -585,7 +585,7 @@ describe('the To-dos view', () => {
     ]);
   });
 
-  it('draws the toolbar’s filter and search as empty slots, and ◧ folds the rail to a menu', async () => {
+  it('draws the toolbar’s filter as an empty slot and search as the magnifier, and ◧ folds the rail to a menu', async () => {
     const card = await mount(LIST_CARD, home());
     await press(card, '[data-view="todos"]');
     const slots = $$(card, '.todos-slot');
@@ -593,6 +593,11 @@ describe('the To-dos view', () => {
     for (const slot of slots) {
       expect([slot.childElementCount, slot.getAttribute('aria-hidden')]).toEqual([0, 'true']);
     }
+    // Search finds the to-dos there (backlog item 530); only the filter keeps its empty room.
+    expect($$(card, '.toolbar-end > *').map((each) => each.className.split(' ')[1])).toEqual([
+      'refresh-button',
+      'search-button',
+    ]);
     expect($(card, '.todo-rail')).not.toBeNull();
     const rail = $(card, '[aria-controls="todo-rail"]');
     expect(rail?.getAttribute('aria-expanded')).toBe('true');

@@ -243,8 +243,9 @@ fits (`railButton`).
   `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
   `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
-  (`_todosBodyToolbar`): the filter and search stay as empty slots of their width, the heading row
-  holds the title alone, and + adds a to-do (`todoAdd`). A card that has no calendar to write to
+  (`_todosBodyToolbar`): the filter stays an empty slot of its width, since it never acts on the
+  To-dos view, the magnifier finds the to-dos, the heading row holds the title alone, and + adds a
+  to-do (`todoAdd`). A card that has no calendar to write to
   keeps +'s room in the calendar body (`addSlot`) for the To-dos view's +.
 
 ### The To-dos Entry
@@ -257,7 +258,7 @@ the card's body (`_showTodos`) and stores `surface` in the to-do choice; the req
 the view choice stay as they were, so a layout chosen from the To-dos view brings the calendar back
 and is then chosen as ever. `view: todos` starts the card on To-dos over the layout
 `returnLayout` names. A card of lists alone offers no entries, since its body is the To-dos view
-alone, with no month, dates, filter or search.
+alone, with no month, dates or filter; its magnifier finds the lists' to-dos.
 
 - **Collapsed.** A collapsed switcher that offers To-dos is split (`renderSplitSwitcher`): the
   layout pill, naming the layout underneath, and the To-dos segment on one track. On the calendar

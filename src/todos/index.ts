@@ -16,6 +16,8 @@ import {
   type TodoRuntime,
 } from './kit';
 import { railCounts } from './model';
+import { itemSession } from './popover';
+import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
 import { createTodoStore } from './store';
@@ -223,6 +225,23 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     refresh(host) {
       sessions.get(host)?.consumer.refresh();
+    },
+    searchTodos(host, everyList) {
+      return onPage(host) ? searchTodos(sessionOf(host), everyList) : { rows: [], loading: false };
+    },
+    openTodo(host, picked, anchor) {
+      if (!onPage(host) || host.inert()) return;
+      const session = sessionOf(host);
+      // Gone while the search panel closed, as when another device deleted or moved it.
+      const found = stillThere(session, picked);
+      if (!found) {
+        session.announce(session.strings().itemGone);
+        return;
+      }
+      host.openPopover(
+        itemSession(session, found.list.id, found.row.key, () => host.requestUpdate()),
+        anchor,
+      );
     },
     composeTodoDays: calendar.compose,
     todosOn: calendar.todosOn,

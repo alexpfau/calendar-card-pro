@@ -51,6 +51,7 @@ const kit = (): TodoKit => ({
   supportsColorMix: () => true,
   entityColors: () => new Map(),
   label: () => nothing,
+  search: { fold: (text) => ({ text }), monthHeading: () => '' },
 });
 
 /** A module as `todos.js` exports one, with its install counted. */
