@@ -6956,12 +6956,12 @@ class CalendarCardPro extends LitElement {
       this._loadPage();
     }
     // Editing draws the configured layout and ending it the dashboard's, each docked by its own
-    // fit (`_syncDock`), so the dock is decided again either way.
-    if (
-      (changedProps.has('editMode') || changedProps.has('preview')) &&
-      this._todoSetup.kind !== 'none'
-    ) {
-      this._reconcileDock();
+    // fit (`_syncDock`), so the dock is decided again either way: on a change of whether it is
+    // edited, which the first update's flags, false from the start, are not.
+    if (this._todoSetup.kind !== 'none') {
+      const was = (key: 'editMode' | 'preview') =>
+        changedProps.has(key) ? !!changedProps.get(key) : this[key];
+      if ((was('editMode') || was('preview')) !== this._isBeingEdited) this._reconcileDock();
     }
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
       this._carriedDay = null;

@@ -413,4 +413,25 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     await settle([card]);
     expect(drawn(card)).toEqual(grid);
   });
+
+  it('keeps the dock a width decided before the first render, as the overlay’s card has it', async () => {
+    const hass = home();
+    const card = document.createElement('calendar-card-pro-dev') as Card & {
+      fitToWidth(width: number): void;
+    };
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: { min_days_to_show: 6 },
+      todo_lists: [CHORES],
+    });
+    card.hass = hass;
+    // Seven days fit across 980 px; beside the sidebar six would, inside the hysteresis band.
+    card.fitToWidth(980);
+    document.body.appendChild(card);
+    await settle([card]);
+    expect(drawn(card)).toEqual({ view: 'grid', days: 7, docked: false });
+  });
 });
