@@ -1804,6 +1804,7 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       "content: ''",
       'position: absolute',
       'inset-block: 0',
+      'inset-inline-start: 0',
       'inline-size: inherit',
     ]);
     expect(of('.todo-row')).toContain('position: relative');

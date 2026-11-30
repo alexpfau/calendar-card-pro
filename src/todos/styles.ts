@@ -719,7 +719,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The check cell is one line in the title's font, as wide as its target, so the row keeps its
        text's height. Its target is as tall as the row (at least 24px, spec 4.1), drawn over it from
-       the row's top to its end, so two rows' targets never overlap. */
+       the row's top to its end and from the row's start, where the cell stands, as wide as the
+       cell, so two rows' targets never overlap and none reaches the title. */
     .todo-check {
       --todo-ring-size: 1.25em;
       display: block;
@@ -732,6 +733,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       content: '';
       position: absolute;
       inset-block: 0;
+      inset-inline-start: 0;
       inline-size: inherit;
     }
 
