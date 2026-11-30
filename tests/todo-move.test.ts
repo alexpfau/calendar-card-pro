@@ -28,7 +28,13 @@ import {
   repeats,
   startMove,
 } from '../src/todos/move';
-import { CLAIM_TIMEOUT, CONFIRM_TIMEOUT, SEND_TIMEOUT } from '../src/todos/ops';
+import {
+  type AddOperation,
+  type AddRequest,
+  CLAIM_TIMEOUT,
+  CONFIRM_TIMEOUT,
+  SEND_TIMEOUT,
+} from '../src/todos/ops';
 import { Session } from '../src/todos/session';
 import { LINGER, createTodoStore } from '../src/todos/store';
 import { todoStrings } from '../src/todos/strings';
@@ -61,18 +67,17 @@ const data = (call: FakeCall) => call.message.service_data as Record<string, unk
  * A fake Home Assistant holding Chores and Groceries.
  *
  * @param masks - Each list's features
- * @param url - The URL its frontend signed in to, if it names one
+ * @param url - The URL its frontend signed in to: its own by default, null for none
  * @returns The fake
  */
-function home(masks: { chores?: number; groceries?: number } = {}, url?: string) {
-  const fake = fakeTodoHass({
+function home(masks: { chores?: number; groceries?: number } = {}, url?: string | null) {
+  return fakeTodoHass({
     lists: {
       [CHORES]: { state: '1', attributes: { supported_features: masks.chores ?? 127 } },
       [GROCERIES]: { state: '1', attributes: { supported_features: masks.groceries ?? 127 } },
     },
+    url,
   });
-  if (url) Object.assign(fake.hass, { auth: { data: { hassUrl: url } } });
-  return fake;
 }
 
 /** A card holding Chores and Groceries, both delivered. */
@@ -81,7 +86,7 @@ async function setup(
     chores?: unknown[];
     groceries?: unknown[];
     masks?: { chores?: number; groceries?: number };
-    url?: string;
+    url?: string | null;
   } = {},
 ) {
   const fake = home(options.masks, options.url);
@@ -390,23 +395,26 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
   describe('when an earlier add to the target may still land, wherever the card now reads it', () => {
     const TASK = pushed('t', 'Task');
     const TOWELS = pushed('x1', 'Paper towels');
+    const TOLD = { onChange: () => {}, gate: () => null };
 
     /**
      * Adds "Task" to Groceries and shows an unrelated item, which the fallback shows as the add's:
      * the add's own "Task" may still land.
      *
      * @param world - The card
+     * @returns The add
      */
-    async function earlierTask(world: World): Promise<void> {
+    async function earlierTask(world: World): Promise<AddOperation> {
       // A few snapshots first: a subscription taken again counts its own from the start.
       world.fake.push(GROCERIES, [MILK]);
       world.fake.push(GROCERIES, [MILK]);
       await settle();
-      world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      const task = world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1, onChange: () => {} });
       adds(world.fake)[0].resolve();
       await settle();
       world.fake.push(GROCERIES, [MILK, TOWELS]);
       await settle();
+      return task;
     }
 
     it('after Groceries is let go and taken again', async () => {
@@ -431,35 +439,122 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
       expect(removes(world.fake)).toEqual([]);
     });
 
-    it('after the connection is replaced by another to the same Home Assistant', async () => {
+    it('after Groceries is let go, from the first snapshot it is taken again with', async () => {
+      const world = await setup({ chores: [TASK] });
+      await earlierTask(world);
+      world.card.update(world.fake.hass, [CHORES]);
+      await vi.advanceTimersByTimeAsync(LINGER);
+      world.card.update(world.fake.hass, [CHORES, GROCERIES]);
+      await settle();
+      // It landed while no card showed Groceries: the new subscription's first snapshot holds it.
+      world.fake.push(GROCERIES, [MILK, TOWELS, pushed('t1', 'Task')]);
+      await settle();
+      expect(world.ops.unresolved(GROCERIES)).toBe(0);
+      move(world, { uid: 't' });
+      await settle();
+      expect(adds(world.fake)).toHaveLength(2);
+    });
+
+    it.each([
+      ['to the same Home Assistant', 'http://ha.local:8123'],
+      ['where neither names its Home Assistant', null],
+    ] as const)(
+      'after the connection is replaced by another %s, until the page reloads',
+      async (_, url) => {
+        const world = await setup({ chores: [TASK], url });
+        const task = await earlierTask(world);
+        // And one that has shown nothing, whose starter would still be told.
+        const bread = world.ops.add({ listId: GROCERIES, title: 'Bread', bits: 1, ...TOLD });
+        const next = home({}, url);
+        world.card.update(next.hass, [CHORES, GROCERIES]);
+        await settle();
+        next.push(CHORES, [TASK]);
+        next.push(GROCERIES, [MILK, TOWELS]);
+        const ops = world.card.ops!;
+        expect(ops).not.toBe(world.ops);
+        const moving = startMove({
+          ops,
+          source: CHORES,
+          uid: 't',
+          target: GROCERIES,
+          draft: { summary: 'Task', due: { kind: 'none' }, description: null },
+          readFresh: (listId) => world.card.readFresh(listId),
+          gate: () => null,
+        });
+        await settle();
+        expect([adds(world.fake), adds(next)].map((sent) => sent.length)).toEqual([2, 0]);
+        const end = await moving.settled;
+        expect([end.outcome, end.reason]).toEqual(['notStarted', 'unresolved']);
+        // Its own "Task" lands, shown on the new connection, whose view of the list is not the one it
+        // was sent against: it stays, and holds nothing of the old connection or its starter.
+        next.push(GROCERIES, [MILK, TOWELS, pushed('t1', 'Task')]);
+        await settle();
+        expect(ops.unresolved(GROCERIES)).toBe(2);
+        for (const add of [task, bread]) {
+          const kept = add as unknown as { owner: unknown; request: AddRequest };
+          expect([kept.owner, kept.request.onChange, kept.request.gate]).toEqual([
+            null,
+            undefined,
+            undefined,
+          ]);
+        }
+        expect([removes(world.fake), removes(next)]).toEqual([[], []]);
+      },
+    );
+
+    it('never takes another connection’s view of the list for the one it was sent against', async () => {
+      const url = 'http://ha.local:8123';
+      const world = await setup({ url });
+      const next = home({}, url);
+      const other = world.store.consume(() => {});
+      other.update(next.hass, [CHORES, GROCERIES]);
+      await settle();
+      // The second connection already shows a "Task" the first hasn't seen.
+      next.push(CHORES, [FERNS]);
+      next.push(GROCERIES, [MILK, pushed('old', 'Task')]);
+      await settle();
+      const task = world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      adds(world.fake)[0].resolve();
+      await settle();
+      next.push(GROCERIES, [MILK, pushed('old', 'Task')]);
+      await settle();
+      expect([task.uid, task.unresolved]).toEqual([undefined, true]);
+    });
+
+    it('never lets an add through another connection past a claim, waiting or held', async () => {
       const url = 'http://ha.local:8123';
       const world = await setup({ chores: [TASK], url });
-      await earlierTask(world);
       const next = home({}, url);
-      world.card.update(next.hass, [CHORES, GROCERIES]);
+      const other = world.store.consume(() => {});
+      other.update(next.hass, [CHORES, GROCERIES]);
       await settle();
       next.push(CHORES, [TASK]);
-      next.push(GROCERIES, [MILK, TOWELS]);
-      const ops = world.card.ops!;
-      expect(ops).not.toBe(world.ops);
-      const moving = startMove({
-        ops,
-        source: CHORES,
-        uid: 't',
-        target: GROCERIES,
-        draft: { summary: 'Task', due: { kind: 'none' }, description: null },
-        readFresh: (listId) => world.card.readFresh(listId),
-        gate: () => null,
-      });
+      next.push(GROCERIES, [MILK]);
       await settle();
-      expect([adds(world.fake), adds(next)].map((sent) => sent.length)).toEqual([1, 0]);
-      const end = await moving.settled;
-      expect([end.outcome, end.reason]).toEqual(['notStarted', 'unresolved']);
-      // Its own "Task" lands, shown on the new connection: resolved there.
-      next.push(GROCERIES, [MILK, TOWELS, pushed('t1', 'Task')]);
+      const elsewhere = () => other.ops!.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      // The claim waits behind an add of its own connection, then is held for the copy.
+      world.ops.add({ listId: GROCERIES, title: 'Bread', bits: 1 });
+      const moving = move(world, { uid: 't' });
       await settle();
-      expect(ops.unresolved(GROCERIES)).toBe(0);
-      expect([removes(world.fake), removes(next)]).toEqual([[], []]);
+      expect(moving.step).toBe('claiming');
+      expect([elsewhere().outcome, elsewhere().reason]).toEqual(['blocked', 'busy']);
+      adds(world.fake)[0].resolve();
+      world.fake.push(GROCERIES, [MILK, pushed('b1', 'Bread')]);
+      await settle();
+      expect(adds(world.fake).map((call) => data(call).item)).toEqual(['Bread', 'Task']);
+      expect([elsewhere().outcome, elsewhere().reason]).toEqual(['blocked', 'busy']);
+      expect(adds(next)).toEqual([]);
+      adds(world.fake)[1].resolve();
+      await settle();
+      world.fake.push(GROCERIES, [MILK, pushed('b1', 'Bread'), pushed('c1', 'Task')]);
+      await settle();
+      await answerRead(world, [TASK]);
+      await confirmRemoval(world);
+      const end = await ended(world, moving);
+      expect([end.outcome, end.copy]).toEqual(['moved', 'c1']);
+      // Once the claim has gone, it adds as before.
+      elsewhere();
+      expect(adds(next)).toHaveLength(1);
     });
 
     it('while another connection to the same Home Assistant still sends it, at once', async () => {

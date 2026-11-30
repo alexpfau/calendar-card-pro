@@ -287,9 +287,9 @@ function serverOf(hass: Hass): string | undefined {
 export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   const registries = new WeakMap<Connection, Registry>();
   /**
-   * The adds that may still land, by Home Assistant, as its URL names it: every connection to it
-   * shares one, so neither a connection replaced nor a list let go forgets an add (spec §3.4). A
-   * connection whose Home Assistant has no URL to tell it by keeps a ledger of its own.
+   * The adds that may still land and the claims that stand, by Home Assistant, as its URL names
+   * it: every connection to it shares one, so neither a connection replaced nor a list let go
+   * forgets an add (spec §3.4). Connections whose `hass` names no URL share one too.
    */
   const ledgers = new Map<string, AddLedger>();
   /** The registries in use, for a flush, which looks through every connection. */
@@ -383,11 +383,12 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         );
       },
     };
-    const url = server();
-    let ledger = url === undefined ? undefined : ledgers.get(url);
+    // One without a URL shares the one ledger of every such connection: never less safe.
+    const url = server() ?? '';
+    let ledger = ledgers.get(url);
     if (!ledger) {
       ledger = new AddLedger();
-      if (url !== undefined) ledgers.set(url, ledger);
+      ledgers.set(url, ledger);
     }
     const ops = new TodoOps(host, ledger);
     const registry: Registry = {
@@ -596,6 +597,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.fresh = true;
     entry.pushedAt = Date.now();
     if (!baseline) registry.ops.snapshot(entry.listId, items, entry.seq, entry.sub?.lease ?? 0);
+    else registry.ops.baseline(entry.listId, items);
     registry.checkoffs.snapshot(
       entry.listId,
       items,
@@ -781,6 +783,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             // A replaced connection: what its writes would still prove, nothing will see.
             if (previous && ![...consumers].some((other) => other.registry === previous)) {
               previous.ops.invalidate();
+              previous.ops.detach();
               retire(previous);
             }
           }

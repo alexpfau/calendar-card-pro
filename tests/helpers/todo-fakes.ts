@@ -22,7 +22,10 @@ export interface FakeSubscription {
 export interface FakeCall {
   readonly message: Record<string, unknown>;
   resolve(value?: unknown): void;
-  reject(error: { code?: string; message?: string }): void;
+  /** Home Assistant's error, or what the websocket library fails a command with on a lost connection. */
+  reject(
+    error: { code?: string; message?: string } | { error: { code: number; message: string } },
+  ): void;
 }
 
 /** Options for {@link fakeTodoHass}. */
@@ -35,7 +38,14 @@ export interface FakeOptions {
   callWS?: boolean;
   /** Codes `todo/item/subscribe` is refused with, by list id. */
   refuse?: Record<string, string>;
+  /**
+   * The URL its frontend signed in to, which tells a store's connections to one Home Assistant
+   * apart from another's; null for none. Each fake is a Home Assistant of its own by default.
+   */
+  url?: string | null;
 }
+
+let fakes = 0;
 
 /** A list item as Home Assistant pushes it, with all six keys. */
 export function pushed(uid: string | null, summary: string, extra: Record<string, unknown> = {}) {
@@ -133,9 +143,11 @@ export function fakeTodoHass(options: FakeOptions = {}) {
     },
   };
 
+  const url = options.url === undefined ? `http://fake-${(fakes += 1)}.local:8123` : options.url;
   const hass = {
     states,
     config: { version: options.version ?? '2026.11.0' },
+    ...(url === null ? {} : { auth: { data: { hassUrl: url } } }),
     connection,
     callApi: () => Promise.reject(new Error('callApi')),
     callService: () => {},

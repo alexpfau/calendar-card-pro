@@ -282,8 +282,11 @@ class Add implements AddOperation {
   uid?: string;
   fallback = false;
   unresolved = false;
-  /** The ledger's clock when it was sent: only a snapshot shown later can attribute it. */
-  sentAt = 0;
+  /**
+   * The ledger's clock when it went to the transport: only a snapshot shown later can attribute
+   * it. Unarmed until then, so a snapshot shown from a callback before the call attributes nothing.
+   */
+  sentAt = Infinity;
   /** The uids the list held when it was sent: a new uid is one not among them. */
   uidsAtSend: ReadonlySet<string> = new Set();
   /** Attributed before its result arrived. */
@@ -295,13 +298,14 @@ class Add implements AddOperation {
   /**
    * @param request - The add; what its starter is told through is let go once nothing more can
    * change what it shows, though the add may stay in the ledger for the page's life
-   * @param owner - The coordinator that sent it, the one whose connection ends its waits
+   * @param owner - The coordinator that sent it, the one whose connection ends its waits and whose
+   * snapshots attribute it; none once that connection was replaced (`TodoOps.detach`)
    * @param moved - Told each time it moves on
    */
   constructor(
     public request: AddRequest,
-    readonly owner: TodoOps,
-    private readonly moved: (add: Add) => void,
+    public owner: TodoOps | null,
+    private moved: (add: Add) => void,
   ) {
     this.settled = new Promise((resolve) => (this.resolve = resolve));
   }
@@ -354,13 +358,30 @@ class Add implements AddOperation {
 
   /**
    * Lets go of its starter once nothing more can change what it shows: its result is in, and it
-   * shows an item or was refused. What attribution still needs stays; the starter's callback and
-   * gates go, so an add kept unresolved holds nothing of the surface that made it.
+   * shows an item or was refused; or at once, where nothing can show it any more. What attribution
+   * still needs stays; the starter's callback and gates go, so an add kept unresolved holds nothing
+   * of the surface that made it.
+   *
+   * @param now - Whether to let go whatever it shows
    */
-  private letGo(): void {
-    if (!FINAL.has(this.outcome) || (this.uid === undefined && this.unresolved)) return;
+  letGo(now = false): void {
+    if (!now && (!FINAL.has(this.outcome) || (this.uid === undefined && this.unresolved))) return;
     const { listId, title, bits, claim, matches } = this.request;
     this.request = { listId, title, bits, claim, matches };
+  }
+
+  /**
+   * Keeps only what blocks a move: its coordinator's connection was replaced, so nothing will
+   * attribute it, and it holds nothing of that connection or of the surface that made it.
+   */
+  detach(): void {
+    clearTimeout(this.timer);
+    this.letGo(true);
+    const { listId, title, bits } = this.request;
+    this.request = { listId, title, bits };
+    this.owner = null;
+    this.moved = () => {};
+    this.uidsAtSend = new Set();
   }
 }
 
@@ -379,6 +400,7 @@ class ClaimEntry implements Claim {
 
   constructor(
     readonly listId: string,
+    readonly owner: TodoOps,
     private readonly drop: (claim: ClaimEntry) => void,
   ) {
     this.granted = new Promise((resolve) => (this.resolve = resolve));
@@ -401,17 +423,32 @@ const folded = (text: string) => text.trim().toLocaleLowerCase();
  */
 const keyOf = (listId: string, uid: string) => `${listId}\n${uid}`;
 
+/** The code a websocket command fails with when its connection was lost before its answer. */
+const CONNECTION_LOST = 3;
+
 /**
- * The adds that may still land, kept for the page rather than for one connection's coordinator
- * (spec §3.4): a connection replaced, or a list let go and taken again, forgets none, so a move
- * to a list cannot start while an add to it may land. Every coordinator of a store shares one,
- * and any of them attributes an add from the snapshots it is shown.
+ * The adds that may still land and the claims that stand, kept for a Home Assistant rather than
+ * for one connection's coordinator (spec §3.4): a connection replaced, or a list let go and taken
+ * again, forgets none, so a move to a list cannot start while an add to it may land. Every
+ * coordinator of a store's connections to one Home Assistant shares one.
  */
 export class AddLedger {
-  /** Each list's adds that may still land, in send order, whichever coordinator sent them. */
+  /**
+   * Each list's adds that may still land, in send order, whichever coordinator sent them. Each is
+   * attributed only by its own coordinator, against the list as that coordinator saw it.
+   */
   readonly adds = new Map<string, Add[]>();
-  /** Each list's uids already given to an add, so no uid is given twice. */
+  /**
+   * Each list's uids already given to an add, so no uid is given twice, whichever connection's
+   * add took it. Kept for the page's life: a few bytes an add.
+   */
   readonly attributed = new Map<string, Set<string>>();
+  /**
+   * Each list's claims, waiting or held, whichever coordinator made them: an add to the list
+   * through another coordinator is refused while one stands, since that coordinator's line can't
+   * hold it back.
+   */
+  readonly claims = new Map<string, Set<ClaimEntry>>();
   /**
    * Ticks with each snapshot a coordinator is shown, so "shown after the send" compares across
    * connections and subscriptions, whose own sequences don't.
@@ -583,7 +620,10 @@ export class TodoOps {
    * @returns The claim
    */
   claim(listId: string): Claim {
-    const claim = new ClaimEntry(listId, (each) => this.dropClaim(each));
+    const claim = new ClaimEntry(listId, this, (each) => this.dropClaim(each));
+    const claims = this.ledger.claims.get(listId) ?? new Set<ClaimEntry>();
+    claims.add(claim);
+    this.ledger.claims.set(listId, claims);
     const line = this.lines.get(listId) ?? [];
     line.push(claim);
     this.lines.set(listId, line);
@@ -647,16 +687,24 @@ export class TodoOps {
       add.move('blocked', blocked);
       return;
     }
-    const list = this.host.list(request.listId);
-    add.sentAt = this.ledger.clock;
-    add.uidsAtSend = new Set(
-      (list?.items ?? []).flatMap((item) => (item.uid === null ? [] : [item.uid])),
-    );
     add.unresolved = true;
     const pending = this.adds.get(request.listId) ?? [];
     pending.push(add);
     this.adds.set(request.listId, pending);
     add.move('sending');
+    if (add.outcome !== 'sending') {
+      // Its starter's callback ended it: never sent, it cannot land.
+      add.unresolved = false;
+      this.forgetAdd(add);
+      return;
+    }
+    // Armed at the call, after its starter was told: new is against the list as it stands now, and
+    // only a snapshot shown from here on attributes it.
+    const list = this.host.list(request.listId);
+    add.uidsAtSend = new Set(
+      (list?.items ?? []).flatMap((item) => (item.uid === null ? [] : [item.uid])),
+    );
+    add.sentAt = this.ledger.clock;
     add.timer = setTimeout(() => add.move('unknown', 'timeout'), SEND_TIMEOUT);
     this.call(request.listId, 'add_item', { ...request.data, item: request.title }).then(
       () => {
@@ -668,11 +716,25 @@ export class TodoOps {
         add.move('acknowledged');
         add.timer = setTimeout(() => add.move('unconfirmed', 'timeout'), CONFIRM_TIMEOUT);
       },
-      (error: { code?: string; message?: string }) => {
-        if (add.outcome !== 'sending') return;
-        add.code = error?.code;
-        add.move('rejected', error?.message ?? error?.code);
-        this.forgetAdd(add);
+      (error: { code?: unknown; message?: string; error?: { code?: unknown } }) => {
+        // A lost connection says nothing of whether Home Assistant added it.
+        const lost = error?.code === CONNECTION_LOST || error?.error?.code === CONNECTION_LOST;
+        if (add.outcome === 'sending') {
+          if (lost) {
+            add.move('unknown', 'connection');
+            return;
+          }
+          add.code = typeof error?.code === 'string' ? error.code : undefined;
+          add.move('rejected', error?.message ?? add.code);
+          this.forgetAdd(add);
+          return;
+        }
+        // Refused after its wait ended: what it showed stays, but it will never land.
+        if (!lost && add.unresolved) {
+          add.unresolved = false;
+          this.forgetAdd(add);
+          this.addMoved(add);
+        }
       },
     );
   }
@@ -759,6 +821,9 @@ export class TodoOps {
     if (claim.done) return;
     claim.done = true;
     clearTimeout(claim.timer);
+    const claims = this.ledger.claims.get(claim.listId);
+    claims?.delete(claim);
+    if (claims && !claims.size) this.ledger.claims.delete(claim.listId);
     const line = this.lines.get(claim.listId);
     if (line) {
       const at = line.indexOf(claim);
@@ -809,6 +874,8 @@ export class TodoOps {
    * @param lease - The lease it arrived under
    */
   snapshot(listId: string, items: readonly TodoItem[], seq: number, lease: number): void {
+    // Stamped before anything it confirms is told, so an add sent from that news is not its.
+    const now = (this.ledger.clock += 1);
     for (const write of [...this.active]) {
       if (write.listId !== listId || seq <= write.seqAtSend || lease !== write.leaseAtSend) {
         continue;
@@ -818,8 +885,21 @@ export class TodoOps {
       if (write.outcome === 'acknowledged') write.move('confirmed');
       else write.seen = true;
     }
-    this.attribute(listId, items, (this.ledger.clock += 1));
+    this.attribute(listId, items, now);
     for (const watcher of [...this.watchers]) watcher.snapshot?.(listId, items, seq, lease);
+  }
+
+  /**
+   * Shows the coordinator a new subscription's first snapshot. It confirms no write sent before it,
+   * but an add can only be sent once its list's subscription has delivered, so one this
+   * coordinator sent before it is attributed from it: one that landed while its list was let go
+   * shows here, and nowhere later on a quiet list.
+   *
+   * @param listId - The list
+   * @param items - The snapshot
+   */
+  baseline(listId: string, items: readonly TodoItem[]): void {
+    this.attribute(listId, items, (this.ledger.clock += 1));
   }
 
   /**
@@ -828,8 +908,9 @@ export class TodoOps {
    * where no more landed than were sent and each item is new to the add it would go to, against
    * that add's own list at send; otherwise the title stays unresolved. Failing that, the one new
    * item goes to the list's one unmatched add, as a fallback: shown as its, and never resolving
-   * it, so an item of its title landing later still does, the one it showed included. Every add
-   * to the list is looked at, whichever coordinator sent it.
+   * it, so an item of its title landing later still does, the one it showed included. Only this
+   * coordinator's adds are looked at, against the list as it saw it: another connection's view of
+   * the list can hold items this one hadn't seen when it sent.
    *
    * @param listId - The list
    * @param items - The snapshot
@@ -837,7 +918,7 @@ export class TodoOps {
    */
   private attribute(listId: string, items: readonly TodoItem[], now: number): void {
     const pending = (this.adds.get(listId) ?? []).filter(
-      (add) => add.unresolved && add.sentAt < now,
+      (add) => add.owner === this && add.unresolved && add.sentAt < now,
     );
     if (!pending.length) return;
     const given = this.attributed.get(listId) ?? new Set<string>();
@@ -927,7 +1008,8 @@ export class TodoOps {
     }
     if (gone) {
       this.clearLine(listId, 'lease');
-      if (!this.adds.has(listId)) this.attributed.delete(listId);
+      // No card on this connection shows the list now: its adds keep blocking, and tell no one.
+      for (const add of this.own(listId)) add.letGo(true);
     }
     for (const watcher of [...this.watchers]) watcher.ended?.(listId, 'lease');
   }
@@ -986,15 +1068,29 @@ export class TodoOps {
   }
 
   /**
+   * Its connection was replaced, and no card uses it: the adds it sent stay in the ledger,
+   * blocking moves to their lists until the page reloads, since nothing will attribute them, and
+   * hold nothing of it.
+   */
+  detach(): void {
+    for (const add of this.own()) add.detach();
+  }
+
+  /**
    * An add's gates: the connection open, the list available and holding a snapshot of its current
-   * lease, writes allowed, every bit it needs, and the starter's own.
+   * lease, writes allowed, every bit it needs, the starter's own, and no claim on the list through
+   * another connection.
    *
    * @param add - The add
    * @returns Why it may not be sent, or null
    */
   private addGate(add: Add): Reason | null {
     const { listId, bits, gate } = add.request;
-    return this.listGate(listId, bits, gate);
+    const blocked = this.listGate(listId, bits, gate);
+    if (blocked) return blocked;
+    // A claim through another connection to this Home Assistant: its line can't hold this back.
+    const claims = this.ledger.claims.get(listId);
+    return claims && [...claims].some((claim) => claim.owner !== this) ? 'busy' : null;
   }
 
   /**
