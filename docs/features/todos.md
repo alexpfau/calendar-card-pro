@@ -148,7 +148,8 @@ todos:
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
   leaves it out as it leaves out an event's, keeping **Overdue**. Its circle stands where an event's
-  colored bar stands.
+  colored bar stands. The day's panel and a narrow month's list under its weeks draw their to-dos
+  the same way, each to-do's time at the end of its title's line, where those events put theirs.
 - List and Columns show up to eight to-dos a day, then **+N more** at the end of the day, after its
   last event, which opens the day's panel with all of it.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
@@ -232,13 +233,14 @@ column:
 | `day_line` | string or boolean | `auto`  | `auto` draws it while a list shows on calendar days, `true` on any card with lists, `false` nowhere |
 
 - The line runs from a day's first row to its last, across the gaps between them, and breaks
-  between days. It never covers an event's bar and stops short of each circle, so a transparent
-  card or a tinted event shows through. **+N more**, the overdue count on the date and a day's
-  **No events** get none.
+  between days. It never covers an event's bar and stops 2px short of each circle, above and
+  below alike, so a transparent card or a tinted event shows through. **+N more**, the overdue
+  count on the date and a day's **No events** get none.
 - It is as wide as the bars, `vertical_line_width`, so `none` hides it with them. Its color is
   `--calendar-card-day-line-color`; see [To-do Colors](/features/theming#to-do-colors).
 - Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
-  Grid and Month draw no line. A card without lists never draws it, whatever `day_line` says.
+  Grid and Month draw no line. The day's panel draws it through the day's rows when it opens from
+  List or Columns while they draw it. A card without lists never draws it, whatever `day_line` says.
 - While it is drawn, List puts each date at the top of its day and the today indicator beside the
   date's number, and a card whose top-level `event_background_opacity` tints its events sets them
   4px apart, to-dos with them. Each applies only where nothing is written: a

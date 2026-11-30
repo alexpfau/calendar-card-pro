@@ -6284,6 +6284,9 @@ class CalendarCardPro extends LitElement {
         styles: () => this._customProperties(),
         title: () => MonthRender.monthDayTitle(day, this.effectiveLanguage),
         language: () => this.effectiveLanguage,
+        // A card without lists draws no line, and reads nothing to say so.
+        dayLine: () =>
+          this._todoSetup.kind !== 'none' && this.effectiveConfig._dayLine !== undefined,
         titleColor: () => {
           const color = this.effectiveConfig.weekday_color;
           return color === Config.DEFAULT_CONFIG.weekday_color ? undefined : color;
