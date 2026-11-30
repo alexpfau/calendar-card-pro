@@ -1613,3 +1613,91 @@ describe('the filter’s list rows', () => {
     expect(row.style.getPropertyValue('--calendar-card-legend-color')).toBe(ring);
   });
 });
+
+describe('a to-do’s row in the sidebar and the To-dos view', () => {
+  /** Every row's check cell and its details button, the add row's cell with them. */
+  async function rowsIn(card: Card): Promise<{ sidebar: HTMLElement[]; view: HTMLElement[] }> {
+    await measure(card, { height: 600 });
+    const sidebar = $$(card, '.todo-sb .todo-rows .todo-row:not(.todo-sb-placeholder)');
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    return { sidebar, view: $$(card, '.todo-pane-body .todo-row, .todo-add-row') };
+  }
+
+  it('starts its text 4px nearer its ring, the ring where it was, still a 40px target', async () => {
+    const card = await mount(CARD, home());
+    const { sidebar, view } = await rowsIn(card);
+    expect(sidebar.length).toBeGreaterThan(0);
+    expect(view.length).toBeGreaterThan(1);
+    // Backlog item 498: the cell gives up 4px at its end and keeps as much at its start, so its
+    // ring stays where the 44px cell centered it and the title starts 4px sooner.
+    for (const row of [...sidebar, ...view]) {
+      const check = row.querySelector('.todo-check')!;
+      expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
+        '36px',
+        '4px',
+      ]);
+    }
+  });
+
+  it('leaves the List and Columns days’ check cell to its own rule', () => {
+    // The sidebar's and the view's 36px and 4px reach neither a day's row nor the base cell.
+    const sizes = rulesIn()
+      .filter((rule) => /\.todo-check$/.test(rule.selector) && /inline-size/.test(rule.body))
+      .map((rule) => rule.selector);
+    expect(sizes.filter((selector) => /todo-cell/.test(selector))).toEqual([
+      '.day-table td.todo-cell .todo-check',
+      '.column-events > .todo-cell .todo-check',
+    ]);
+    expect(sizes.filter((selector) => !/todo-cell/.test(selector)).sort()).toEqual([
+      '.todo-check',
+      '.todo-sb .todo-check',
+      '.todo-view-surface .todo-check',
+    ]);
+  });
+
+  it('washes and rings as a List view event does, the ring’s cell left alone', async () => {
+    const card = await mount(CARD, home());
+    const { sidebar, view } = await rowsIn(card);
+    const rules = rulesIn();
+    const reading = (selector: string) => rules.filter((rule) => rule.selector === selector);
+    const has = '@supports selector(:has(*))';
+    const fill = (rule: { body: string }) => rule.body.replace(/\s+/g, ' ').trim();
+    const at = (selector: string) =>
+      reading(selector).map((rule) => [rule.media, fill(rule)].join(' | '));
+    const hover = 'background-color: var(--todo-row-wash-hover);';
+    const pressed = 'background-color: var(--todo-row-wash-pressed);';
+    const ring = 'outline: var(--todo-row-focus-ring); outline-offset: -2px;';
+    for (const surface of ['.todo-sb', '.todo-view-surface']) {
+      const row = `${surface} .todo-row`;
+      // Backlog item 499: the whole row, while its details button is under a real pointer, and
+      // pressed everywhere, as an event is, touch included; where :has is.
+      expect(at(`${row}:has(> .todo-body:hover)`)).toEqual([
+        `${has} @media (hover: hover) | ${hover}`,
+      ]);
+      expect(at(`${row}:has(> .todo-body:active)`)).toEqual([`${has} | ${pressed}`]);
+      // Without it, the button alone; with it, the button gives way, so no wash doubles.
+      expect(at(`${row} > .todo-body:hover`)).toEqual([
+        `@media (hover: hover) | ${hover}`,
+        `${has} | background-color: transparent;`,
+      ]);
+      expect(at(`${row} > .todo-body:active`)).toEqual([
+        ` | ${pressed}`,
+        `${has} | background-color: transparent;`,
+      ]);
+      // The keyboard's ring on the row in the event's values, the button's own given up for it,
+      // both only where :has is, so a browser without it keeps the button's ring.
+      expect(at(`${row}:has(> .todo-body:focus-visible)`)).toEqual([`${has} | ${ring}`]);
+      expect(at(`${row} > .todo-body:focus-visible`)).toEqual([`${has} | outline: none;`]);
+    }
+    // A failed quick add, a button the width of the row, answers the same.
+    const failed = '.todo-view-surface button.todo-row.todo-failed';
+    expect(at(`${failed}:hover`)).toEqual([`@media (hover: hover) | ${hover}`]);
+    expect(at(`${failed}:active`)).toEqual([` | ${pressed}`]);
+    expect(at(`${failed}:focus-visible`)).toEqual([` | ${ring}`]);
+    // Every drawn row is one these reach: its details button its direct child, read only or not.
+    for (const row of [...sidebar, ...view.filter((each) => each.classList.contains('todo-row'))]) {
+      expect(row.querySelector(':scope > .todo-body'), row.outerHTML).not.toBeNull();
+    }
+  });
+});

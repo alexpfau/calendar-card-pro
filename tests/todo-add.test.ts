@@ -258,6 +258,8 @@ describe('the add form shared with a to-do', () => {
     expect(text(root.querySelector('.cell.calendar'))).toContain('Chores');
     const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
     expect(date.value).toBe('2026-11-20');
+    // A to-do's are Notes, an event's its Description, Home Assistant's word (backlog item 505).
+    expect(root.querySelector('textarea.cell.notes')?.getAttribute('aria-label')).toBe('Notes');
     type(root.querySelector<HTMLTextAreaElement>('textarea.cell.notes')!, 'Goggles are in the car');
     date.value = '2026-11-23';
     date.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
@@ -267,6 +269,10 @@ describe('the add form shared with a to-do', () => {
     modeButton(root, 'Event').click();
     await settle([popover, card]);
     expect(root.querySelector('dialog')).toBe(dialog);
+    expect([
+      root.querySelector('.cell.notes .reveal')?.getAttribute('aria-label'),
+      text(root.querySelector('.cell.notes .lines')),
+    ]).toEqual(['Edit: Description', 'Goggles are in the car']);
     expect(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!.value).toBe(
       'Pack the swim bag',
     );

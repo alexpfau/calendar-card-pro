@@ -8,7 +8,15 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { TOOLBAR_FILLS, TOOLBAR_FILLS_WITHOUT_COLOR_MIX } from './styles';
+import {
+  EVENT_FOCUS_RING,
+  EVENT_WASH_HOVER,
+  EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
+  EVENT_WASH_PRESSED,
+  EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  TOOLBAR_FILLS,
+  TOOLBAR_FILLS_WITHOUT_COLOR_MIX,
+} from './styles';
 
 export const todoSeamStyles: CSSResult = css`
   /* The To-dos view's title menu is the month's button, drawn outside the toolbar: it takes the
@@ -20,6 +28,21 @@ export const todoSeamStyles: CSSResult = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     .todo-title-menu {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
+    }
+  }
+
+  /* A to-do's row in the sidebar and the To-dos view washes and rings as a List view event does,
+     in the event's own values, which todos.js reads from these (backlog item 499). */
+  .todo-surface {
+    --todo-row-wash-hover: ${EVENT_WASH_HOVER};
+    --todo-row-wash-pressed: ${EVENT_WASH_PRESSED};
+    --todo-row-focus-ring: ${EVENT_FOCUS_RING};
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .todo-surface {
+      --todo-row-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      --todo-row-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
   }
 
