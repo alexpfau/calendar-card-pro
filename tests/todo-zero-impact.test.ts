@@ -1114,7 +1114,7 @@ function watchTodos() {
  * The Day Panel's day line (`DayPanelSource.dayLine`) on a card without lists: none, and nothing of
  * Home Assistant read to say so. A card without lists opens the panel from Grid's "+N more", which
  * these cards' events never fill, so it is opened as that "+N more" opens it, through the card's
- * own opener; List and Columns, which open it only from a to-do's "+N more", the same way. Month's
+ * own opener; List and Columns, which draw no "+N more" (backlog item 524), the same way. Month's
  * is the record `day-panel-open`.
  */
 describe('the Day Panel’s day line on a card without lists', () => {

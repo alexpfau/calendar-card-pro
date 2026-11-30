@@ -2395,33 +2395,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-inline-start: 0;
     }
 
-    /* "+N more" at the end of a List or Columns day, plain secondary text as Month's. */
-    .todo-cal-more {
-      display: flex;
-      align-items: center;
-      inline-size: 100%;
-      min-block-size: 44px;
-      margin: 0;
-      padding-inline: 8px;
-      border: 0;
-      border-radius: 10px;
-      background: none;
-      color: var(--secondary-text-color);
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-    }
-
-    /* In the event row's rhythm, its text where an event's title starts. */
-    .day-table td.todo-cell > .todo-cal-more,
-    .month-day-table td.todo-cell > .todo-cal-more,
-    .column-events > .todo-cell > .todo-cal-more {
-      min-block-size: 24px;
-      padding-block: var(--calendar-card-event-spacing, 4px);
-      padding-inline: calc(12px + var(--calendar-card-line-width-vertical, 2px)) 8px;
-      border-radius: 0;
-    }
-
     /* ===== The day line (backlog item 493) =====
 
        A neutral line through a List or Columns day's items on a card drawing it (the card's
@@ -2429,8 +2402,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        drawn as segments so it never paints over a bar and stops short of each to-do's ring by one
        gap, the same above it and below,
        with nothing painted behind a ring, so a transparent card or a tint shows through it. It
-       runs from the day's first item to its last, "+N more" and the overdue count on the date
-       aside, across the gaps between items, and breaks between days. Decorative: generated
+       runs from the day's first item to its last, the overdue count on the date aside, across the
+       gaps between items, and breaks between days. Decorative: generated
        content with no text, which ignores the pointer and which assistive technology never
        reads.
 
@@ -2616,7 +2589,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* A to-do's row or "+N more" between events ends their run, as the day's edge does: a tinted
+    /* A to-do's row between events ends their run, as the day's edge does: a tinted
        event beside it rounds that side's corners, its bar kept clear of the curve. Untinted, the
        bar stays flush with the row, as a joined day's bars are. */
     .event-run-start {
@@ -3171,8 +3144,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
       button.todo-sb-more:hover,
       .todo-more:hover,
-      .todo-sb-foot .todo-route:hover,
-      .todo-cal-more:hover {
+      .todo-sb-foot .todo-route:hover {
         background-color: var(--todo-row-wash-hover);
       }
 
@@ -3196,8 +3168,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     button.todo-sb-more:active,
     .todo-more:active,
-    .todo-sb-foot .todo-route:active,
-    .todo-cal-more:active {
+    .todo-sb-foot .todo-route:active {
       background-color: var(--todo-row-wash-pressed);
     }
 
