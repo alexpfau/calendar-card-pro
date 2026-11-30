@@ -250,7 +250,11 @@ arrives, takes the renderer's own path, untouched.
   it, for the same reason (backlog item 507): `TodoLeaves.beside` hands it back, and the card draws
   it before the rows' box through a directive on the list (`besideHeader` in `rendering/month.ts`),
   which adds no part, and so no node, to a list it has drawn nothing beside. While it shows, the
-  list lays the header and the entry out as a grid. It routes to the
+  list lays the header and the entry out as a grid, and since no box holds the two to wrap them,
+  `todos.js` measures the entry as it draws, in its language and the card's fonts, and marks it
+  `data-under` where it and the name at its least do not share the line (`placeBeside`): as it is
+  drawn, before the browser paints it, and on the next frame after a resize, never from the
+  ResizeObserver's own callback. It routes to the
   sidebar's Overdue heading in Today mode where the sidebar fits and a viewer may open it, else to
   the To-dos view on Today where that is reachable, else it is a status line. Its line keeps its
   place while a check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a

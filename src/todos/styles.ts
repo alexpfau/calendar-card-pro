@@ -2494,6 +2494,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        positioned, and takes no place of the grid. The entry's own line, the second, holds nothing
        and takes no room until the entry moves to it. */
     .month-day-list:has(> .todo-dl-after) {
+      --todo-dl-gap: 8px;
       container: todo-dl-head / inline-size;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -2506,13 +2507,26 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: 0;
     }
 
-    /* Its gap to the title its own: a grid's gap would stay beside the column the entry leaves
-       empty when it moves under the title, and keep the header 8px short of the rows. */
+    /* Its gap to the title its own, so the header keeps the whole line once the entry leaves it.
+       As wide as it draws wherever it stands, so placing it never changes what placed it. */
     .month-day-list > .todo-dl-after {
       grid-area: 1 / 2;
       align-self: start;
       display: flex;
-      margin-inline-start: 8px;
+      inline-size: max-content;
+      margin-inline-start: var(--todo-dl-gap);
+    }
+
+    /* Under the title where the title, at its least, and the entry do not share the line, as the
+       to-dos measure them, its words and count as wide as they draw (calendar.ts, placeBeside). */
+    .month-day-list > .todo-dl-after[data-under] {
+      grid-area: 2 / 1 / auto / -1;
+      justify-self: start;
+      margin-inline-start: 0;
+    }
+
+    .month-day-list:has(> .todo-dl-after[data-under]) > .month-day-list-header {
+      grid-column: 1 / -1;
     }
 
     .month-day-list:has(> .todo-dl-after) > .month-day-list-rows {
@@ -2520,11 +2534,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Where the title and the entry cannot share the line, the entry gives up its words for its
-       count first, and only then moves under the title (spec 4.6), where the title would keep
-       less than its least, 7em. The widths are English's: the entry 7.2em, its count alone 3.7em,
-       and "Today ·" 3.3em more, with the gap; a language with longer words keeps them a little
-       longer, its title taking a shorter form beside them. A grid does not wrap, so the line
-       breaks at the widths it would. */
+       count first (spec 4.6), and moves under the title only where even its count does not fit.
+       The widths are English's: the title's least, 7em, the entry 7.2em and "Today ·" 3.3em more,
+       with the gap. A language with longer words keeps them, and the entry moves under the title
+       sooner, as it is measured. */
     @container todo-dl-head (width < 15em) {
       .todo-dl-after .todo-entry-words {
         position: absolute;
@@ -2550,22 +2563,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       .todo-dl-today .todo-entry-count {
         display: inline;
-      }
-    }
-
-    @container todo-dl-head (width < 11.25em) {
-      .month-day-list > .todo-dl-after:not(:has(.todo-dl-today)) {
-        grid-area: 2 / 1;
-        justify-self: start;
-        margin-inline-start: 0;
-      }
-    }
-
-    @container todo-dl-head (width < 15em) {
-      .month-day-list > .todo-dl-after:has(.todo-dl-today) {
-        grid-area: 2 / 1;
-        justify-self: start;
-        margin-inline-start: 0;
       }
     }
 

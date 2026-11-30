@@ -10,6 +10,7 @@
  */
 
 import type { CSSResult, TemplateResult, css, html, nothing, svg } from 'lit';
+import type { Directive, directive } from 'lit/directive.js';
 import type { classMap } from 'lit/directives/class-map.js';
 import type { repeat } from 'lit/directives/repeat.js';
 import type { styleMap } from 'lit/directives/style-map.js';
@@ -48,6 +49,9 @@ export interface TodoKit {
     readonly repeat: typeof repeat;
     readonly classMap: typeof classMap;
     readonly styleMap: typeof styleMap;
+    /** Lit's directive API, for an element the to-dos measure (the Day List's overdue entry). */
+    readonly directive: typeof directive;
+    readonly Directive: typeof Directive;
   };
   readonly Logger: {
     warn(message: string, ...data: unknown[]): void;
