@@ -10,6 +10,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -377,19 +378,23 @@ describe('the sidebar', () => {
     expect(declared(one, 'min-block-size')).toContain('36px');
     expect(declared(two, 'min-block-size')).not.toContain('36px');
     for (const row of [drawnRow, one]) {
-      expect(declared(row.querySelector('.todo-check')!, 'block-size')).toContain('36px');
+      // The check cell is one line of its title, whatever the row's height (backlog item 512).
+      expect(declared(row.querySelector('.todo-check')!, 'block-size')).toEqual([]);
       expect(declared(row.querySelector('.todo-body')!, 'min-block-size')).toContain('36px');
       // No block padding: a read-only row's check cell sits inside it, and a status line fits.
       expect(declared(row.querySelector('.todo-body')!, 'padding-block')).toContain('0');
     }
-    expect(declared(two.querySelector('.todo-check')!, 'block-size')).not.toContain('36px');
     expect(declared(two.querySelector('.todo-body')!, 'min-block-size')).not.toContain('36px');
     // Two lines a row, as Today mode always draws them: 44 px again.
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card);
     const todayRow = $(card, '[data-block-key="today"] .todo-rows > .todo-row')!;
-    expect(declared(todayRow.querySelector('.todo-check')!, 'block-size')).toEqual(['44px']);
-    expect(declared(todayRow.querySelector('.todo-body')!, 'min-block-size')).toEqual(['44px']);
+    expect(declared(todayRow.querySelector('.todo-check')!, 'block-size')).toEqual([]);
+    // 100% of the row, which is held at 44 px, wins over the button's own 44 px.
+    expect(declared(todayRow.querySelector('.todo-body')!, 'min-block-size')).toEqual([
+      '100%',
+      '44px',
+    ]);
   });
 
   it('draws nothing visible until it is measured, then each list at its share', async () => {
@@ -1699,5 +1704,85 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     for (const row of [...sidebar, ...view.filter((each) => each.classList.contains('todo-row'))]) {
       expect(row.querySelector(':scope > .todo-body'), row.outerHTML).not.toBeNull();
     }
+  });
+});
+
+describe('a to-do ring beside words (backlog items 510 and 512)', () => {
+  /** Every declaration the to-do sheet makes for a selector, outside every at-rule, in order. */
+  const of = (selector: string) =>
+    declarations(todoStyles(css).cssText)
+      .filter((decl) => decl.at.length === 0 && decl.selectors.includes(selector))
+      .map(({ property, value }) => `${property}: ${value}`);
+  const lowered = (size: string) => [`calc(${size} / 2 - 0.35em)`, `calc(${size} / 2 - 0.5cap)`];
+
+  it('centers every ring on its text’s capitals by one rule, pinned by value', () => {
+    // A ring in a check cell: a line of the cell, which shares its title's baseline, lowered by
+    // half its size less half the cap height; 0.35em where the cap unit is unknown.
+    expect(of('.todo-check > .todo-ring')).toEqual([
+      'display: inline-block',
+      `vertical-align: calc(0.35em - var(--todo-ring-size, 1.25em) / 2)`,
+      `vertical-align: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2)`,
+    ]);
+    // A ring standing among its words' boxes: on their baseline, its bottom edge its own, moved
+    // down by the same amount.
+    for (const ring of ['.todo-done-row > .todo-ring', '.todo-line-ring']) {
+      expect(of(ring).slice(0, 4), ring).toEqual([
+        'align-self: baseline',
+        'position: relative',
+        ...lowered('var(--todo-ring-size, 1.25em)').map((v) => `inset-block-start: ${v}`),
+      ]);
+    }
+    // The words they stand beside.
+    for (const words of [
+      '.todo-add-line > .todo-check',
+      '.todo-add-field',
+      '.todo-done-row > span:not(.todo-ring)',
+      '.todo-line > .month-line-title',
+      '.todo-grid-pill > .todo-grid-title',
+      '.todo-grid-marker > .todo-grid-title',
+      '.todo-body-whole > .todo-check',
+      '.todo-body-whole > .todo-text',
+    ]) {
+      expect(of(words), words).toContain('align-self: baseline');
+    }
+    // A row: the cell and the text on one baseline, the text filling the row.
+    expect(of('.todo-row')).toEqual([
+      'display: grid',
+      'grid-template-columns: auto minmax(0, 1fr)',
+      'grid-auto-columns: auto',
+      'grid-auto-flow: column',
+      'align-items: baseline',
+      'min-block-size: 44px',
+      'border-radius: 10px',
+    ]);
+    expect(of('.todo-row > .todo-body')).toEqual(['min-block-size: 100%']);
+    // The dot lies over the ring, so the ring holds nothing to take a baseline from.
+    expect(of('.todo-ring::before').slice(0, 4)).toEqual([
+      "content: ''",
+      'position: absolute',
+      'inset: 0',
+      'margin: auto',
+    ]);
+  });
+
+  it('draws a ring in its title’s font, the same size in every engine, its target 24px+', () => {
+    // An input ring took the browser's control font, 13.33px in Chromium and 11px in WebKit.
+    expect(of('.todo-ring')).toContain('font-size: inherit');
+    expect(of('.todo-ring')).toContain('inline-size: var(--todo-ring-size, 1.25em)');
+    expect(of('.todo-check')).toEqual([
+      '--todo-ring-size: 1.25em',
+      '--todo-check-room: calc((max(24px, var(--todo-ring-size) + 8px) - var(--todo-ring-size)) / 2)',
+      'display: block',
+      'inline-size: 44px',
+      'padding-block: var(--todo-check-room)',
+      'margin-block: calc(-1 * var(--todo-check-room))',
+      'font-size: var(--calendar-card-font-size-event, inherit)',
+      'text-align: center',
+    ]);
+    expect(of('.todo-add-line > .todo-check')).toContain('font-size: inherit');
+    expect(of('.todo-line > .todo-line-ring')).toEqual([
+      '--todo-ring-size: 1.1em',
+      'font-size: var(--calendar-card-font-size-event)',
+    ]);
   });
 });
