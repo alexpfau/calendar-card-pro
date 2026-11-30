@@ -149,12 +149,11 @@ export interface TodoLeaves {
   /** A Day List's header with the overdue entry beside it (spec §4.6). */
   header(todos: unknown, header: TemplateResult): TemplateResult;
   /**
-   * Today's overdue entry on its date (backlog item 493): what a List day's date cell draws after
-   * its date, or a Columns day's header, with the entry after it, as "⊙ N" whose name keeps its
-   * words. `content` itself, the same value, on any other day, so a day without the entry draws
-   * exactly what it drew.
+   * Today's overdue entry on its date (backlog item 493), as "⊙ N" whose name keeps its words, or
+   * `nothing` on any other day: drawn by the card in a part of its own after a List day's date or a
+   * Columns day's header, so its coming and going replaces nothing of the date.
    */
-  dated(todos: unknown, content: unknown): unknown;
+  dated(todos: unknown): unknown;
 }
 
 let leaves: TodoLeaves | undefined;

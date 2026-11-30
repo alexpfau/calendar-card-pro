@@ -1042,9 +1042,9 @@ export function createCalendar(
         ),
       };
     },
-    dated: (todos, content) => {
+    dated: (todos) => {
       const day = todos as CalendarDay;
-      return day.overdue > 0 ? html`${content}${datedEntry(day)}` : content;
+      return day.overdue > 0 ? datedEntry(day) : nothing;
     },
     header: (todos, header) => {
       const day = todos as CalendarDay;

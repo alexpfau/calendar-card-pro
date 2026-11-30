@@ -931,15 +931,15 @@ function listDate(
   dayLabelId?: string,
 ): ListDate {
   const indicator = Leaves.renderTodayIndicator(config, isToday);
-  const leaves = todoLeaves(day.todos);
-  const after = leaves ? leaves.dated(day.todos, indicator) : indicator;
+  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
+  const after = entry === nothing ? indicator : html`${indicator}${entry}`;
   const date = renderDayAddButton(
     renderDateColumn(new Date(day.timestamp), config, language, isToday, weatherForecasts, hass),
     day.timestamp,
     dayAdd,
     dayLabelId,
   );
-  const apart = after !== indicator && !dayAdd && dayLabelId !== undefined;
+  const apart = entry !== nothing && !dayAdd && dayLabelId !== undefined;
   return {
     id: dayAdd || apart ? nothing : (dayLabelId ?? nothing),
     date: apart ? html`<div class="date-label" id=${dayLabelId}>${date}</div>` : date,

@@ -20,7 +20,6 @@
     <div class=" day-column today " style="grid-column: 1; grid-row: 2">
       #text "\n      "
       #comment "?lit$#$"
-      #comment "?lit$#$"
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-17">
         #text "\n      "
@@ -57,7 +56,7 @@
         #text "\n    "
       #text "\n    "
       #comment "?lit$#$"
-      #text "\n  "
+      #comment "?lit$#$"
       #comment "?lit$#$"
       <button type="button" class="todo-entry todo-entry-date todo-cal todo-target" data-todo-focus="entry" data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
         #text "\n      "
@@ -73,6 +72,7 @@
           #text "2"
         #text "\n    "
       #comment "?"
+      #text "\n  "
       #text "\n      "
       <div class="column-events">
         #text "\n        "
