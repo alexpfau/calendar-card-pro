@@ -1551,11 +1551,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* The shown mode raised out of the track as the view switcher's selected view is, in the
        color and shadow the seams' stylesheet hands the surface (backlog item 528): the card's
        background in a light scheme, a lighter mix in a dark one, where the card's own background
-       is darker than the track and read as pressed in. */
+       is darker than the track and read as pressed in. Laid over the theme's page color, as the
+       view switcher lays it where the card's background is see-through (paintSelectedView), so a
+       wallpaper never shows through it; over an opaque color the page color never shows. */
     .todo-sb-segment[aria-pressed='true'] {
-      background: var(
-        --calendar-card-toolbar-selected,
-        var(--card-background-color, var(--ha-card-background, #fff))
+      background-color: var(--primary-background-color, var(--card-background-color, #fff));
+      background-image: linear-gradient(
+        var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)),
+        var(--calendar-card-toolbar-selected, var(--card-background-color, #fff))
       );
       color: var(--primary-text-color);
       box-shadow: var(--todo-selected-shadow);
@@ -1623,10 +1626,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: flex;
       align-items: center;
       min-block-size: 44px;
-      /* Its rows sit 2px closer under it, a block with their title (backlog item 529), which the
-         fill's head probe measures. Its target stays 44px tall; the first row's covers its last
-         2px. The first row still sits farther under the title than the next row under it. */
-      margin-block-end: -2px;
     }
 
     .todo-sb-heading {
@@ -1744,6 +1743,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
       background: transparent;
       transition: background-color 120ms ease;
+    }
+
+    /* A sidebar heading's title, counts and + sit 2px low in their 44px targets, so its rows read
+       as a block under it (backlog item 529); the first row still sits farther under the title
+       than the next row under it. The targets keep their size and place, and so does every row,
+       so a press lands where it did and the fill counts the same height. The pills move with
+       what they hold. */
+    .todo-sb-head .todo-route {
+      box-sizing: border-box;
+      padding-block: 4px 0;
+    }
+
+    .todo-sb-head .todo-add-to,
+    .todo-sb-head .todo-counts {
+      padding-block-start: 4px;
+    }
+
+    .todo-sb-head button.todo-route::before {
+      inset-block: 11px 7px;
+    }
+
+    .todo-sb-head .todo-add-to::before {
+      inset-block: 12px 8px;
     }
 
     @media (hover: hover) {

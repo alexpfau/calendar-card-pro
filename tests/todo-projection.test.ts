@@ -3041,12 +3041,14 @@ describe('what the to-do stylesheet keeps', () => {
       shadow[0].replace('box-shadow:', '--todo-selected-shadow:'),
     ]);
     // The pressed segment reads both, never the card's own background, which a dark scheme draws
-    // darker than the track.
+    // darker than the track; laid over the page color, so a see-through card background never
+    // shows the track through it, as paintSelectedView keeps the toolbar's.
     const pressed = rules()
       .filter((rule) => rule.selector === ".todo-sb-segment[aria-pressed='true']" && !rule.at)
       .flatMap((rule) => rule.declarations);
     expect(pressed).toEqual([
-      'background: var( --calendar-card-toolbar-selected, var(--card-background-color, var(--ha-card-background, #fff)) )',
+      'background-color: var(--primary-background-color, var(--card-background-color, #fff))',
+      'background-image: linear-gradient( var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)), var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)) )',
       'color: var(--primary-text-color)',
       'box-shadow: var(--todo-selected-shadow)',
     ]);
@@ -3056,16 +3058,30 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('sits a sidebar list’s rows 2px closer under their header, its target still 44px (529)', () => {
-    expect(
+  it('sits a sidebar heading 2px low in its unchanged 44px targets, the rows where they were (529)', () => {
+    const of = (selector: string) =>
       rules()
-        .filter((rule) => rule.selector === '.todo-sb-head' && !rule.at)
-        .flatMap((rule) => rule.declarations),
-    ).toEqual([
-      'display: flex',
-      'align-items: center',
-      'min-block-size: 44px',
-      'margin-block-end: -2px',
+        .filter((rule) => rule.selector === selector && !rule.at)
+        .map((rule) => rule.declarations);
+    // The heading row keeps its height and takes no margin, so no row reaches into its targets.
+    expect(of('.todo-sb-head')).toEqual([
+      ['display: flex', 'align-items: center', 'min-block-size: 44px'],
+    ]);
+    // Each target keeps its 44px, its content 4px of padding above it and none below: 2px low.
+    expect(of('.todo-route')[0]).toContain('min-block-size: 44px');
+    expect(of('.todo-add-to')[0]).toContain('block-size: 44px');
+    expect(of('.todo-sb-head .todo-route')).toContainEqual([
+      'box-sizing: border-box',
+      'padding-block: 4px 0',
+    ]);
+    expect(of('.todo-sb-head .todo-add-to')).toContainEqual(['padding-block-start: 4px']);
+    expect(of('.todo-sb-head .todo-counts')).toEqual([['padding-block-start: 4px']]);
+    // The pills move 2px with what they hold, keeping their 26px and 24px.
+    expect(of('.todo-sb-head button.todo-route::before').slice(-1)[0]).toEqual([
+      'inset-block: 11px 7px',
+    ]);
+    expect(of('.todo-sb-head .todo-add-to::before').slice(-1)[0]).toEqual([
+      'inset-block: 12px 8px',
     ]);
   });
 
