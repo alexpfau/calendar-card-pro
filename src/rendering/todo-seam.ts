@@ -87,11 +87,12 @@ export interface TodoGridInput {
   readonly lanes: ReadonlyArray<string>;
   /**
    * Where a timed to-do's marker goes, as an event block starting at its minute would be drawn:
-   * its top and inline edges as a style's declarations by CSS property name, by its minute and its lane's place among `lanes` (-1 for
-   * the whole day), on an element that declares `--calendar-card-grid-block-min-height`.
-   * Undefined outside the drawn hours.
+   * its top and inline edges as a style's declarations by CSS property name, by its day's column,
+   * its minute and its lane's place among `lanes` (-1 for the whole day). The element they are
+   * written on keeps the font of the day's event blocks, so a length in `em` resolves as theirs
+   * does, and declares `--calendar-card-grid-block-min-height`. Undefined outside the drawn hours.
    */
-  place(minute: number, lane: number): Readonly<Record<string, string>> | undefined;
+  place(column: number, minute: number, lane: number): Readonly<Record<string, string>> | undefined;
 }
 
 /**

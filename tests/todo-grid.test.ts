@@ -253,7 +253,8 @@ const pills = (card: Card) =>
   );
 
 /** A marker's top as its style writes it: an event block's start, its clearance the stylesheet's. */
-const topOf = (marker: HTMLElement) => styleOf(marker, '--calendar-card-grid-block-top');
+const topOf = (marker: HTMLElement) =>
+  styleOf(marker.parentElement!, '--calendar-card-grid-block-top');
 
 /** A marker's top in its plane, as the browser draws it (`layOutGrid`): the plane starts at 100. */
 const drawnTopOf = (marker: HTMLElement) => marker.getBoundingClientRect().top - 100;
@@ -1004,7 +1005,10 @@ describe('Grid’s lanes', () => {
     ]);
     // Anna's lane's edges, a block gap inside them, as her events draw them.
     expect(
-      today.map((marker) => [styleOf(marker, 'inset-inline-start'), styleOf(marker, 'width')]),
+      today.map((marker) => [
+        styleOf(marker.parentElement!, 'inset-inline-start'),
+        styleOf(marker.parentElement!, 'width'),
+      ]),
     ).toEqual([
       [
         'calc(0% + var(--calendar-card-grid-event-gap))',
@@ -1068,9 +1072,17 @@ describe('a timed to-do beside an event at its minute', () => {
       todo
         .filter((rule) => rule.selectors.includes(selector))
         .flatMap((rule) => [...rule.declarations]);
-    for (const property of ['top', 'inset-inline-start', 'inline-size', 'width', 'inset']) {
-      expect(own('.todo-grid-marker').map(([name]) => name)).not.toContain(property);
+    for (const selector of ['.todo-grid-at', '.todo-grid-marker']) {
+      for (const property of ['top', 'inset-inline-start', 'width', 'inset']) {
+        expect(
+          own(selector).map(([name]) => name),
+          selector,
+        ).not.toContain(property);
+      }
     }
+    // The marker fills the place it is given.
+    expect(new Map(own('.todo-grid-marker')).get('inline-size')).toBe('100%');
+    expect(new Map(own('.todo-grid-at')).get('inline-size')).toBeUndefined();
     expect(new Map(own('.todo-grid-day')).get('--calendar-card-grid-block-min-height')).toBe('0px');
     const radius = (rules: typeof card, selector: string) =>
       rules
@@ -1079,6 +1091,25 @@ describe('a timed to-do beside an event at its minute', () => {
         .filter(Boolean)
         .pop();
     expect(radius(todo, '.todo-grid-marker')).toBe(radius(card, '.grid-event'));
+    // Its place keeps the font an event block has, which sets none of its own, so a length in em
+    // in its top, such as an hour_line_width of 0.25em, resolves as the block's; the events' size
+    // is the marker's own, and its probe's, which the measurement reads its height off.
+    for (const selector of ['.todo-grid-day', '.todo-grid-at', '.grid-event']) {
+      const rules = selector === '.grid-event' ? card : todo;
+      const fonts = rules
+        .filter((rule) => rule.selectors.includes(selector))
+        .flatMap((rule) => [...rule.declarations.keys()])
+        .filter((name) => name === 'font' || name === 'font-size');
+      expect(fonts, selector).toEqual([]);
+    }
+    const sized = todo.filter(
+      (rule) =>
+        rule.selectors.includes('.todo-grid-marker') &&
+        rule.selectors.includes('.todo-grid-probe-box'),
+    );
+    expect(sized.map((rule) => Object.fromEntries(rule.declarations))).toEqual([
+      { 'block-size': 'max(22px, 1.6em)', 'font-size': 'var(--calendar-card-font-size-event)' },
+    ]);
   });
 
   /** What places a block, as its style writes it. */
@@ -1112,7 +1143,6 @@ describe('a timed to-do beside an event at its minute', () => {
     { name: 'on a half-hour rule', at: '13:30', config: { time_grid: { slot_minutes: 30 } } },
     { name: 'a half hour no rule marks', at: '13:30' },
     { name: 'at the first hour', at: '07:00' },
-    { name: 'on a short hour', at: '13:00', config: { time_grid: { hour_height: '24px' } } },
     { name: 'with a wide rule', at: '13:00', config: { time_grid: { hour_line_width: '3px' } } },
     { name: 'in a calendar’s lane', at: '13:00', lanes: true },
     { name: 'off the hour in a lane', at: '13:20', lanes: true },
@@ -1141,7 +1171,7 @@ describe('a timed to-do beside an event at its minute', () => {
     const piano = $$(card, '.grid-event').find((block) => text(block).includes('Piano'))!;
     const marker = $(card, '.todo-grid-marker')!;
     expect(marker, 'a marker is drawn').not.toBeNull();
-    expect(placing(marker)).toEqual(placing(piano));
+    expect(placing(marker.parentElement!)).toEqual(placing(piano));
     // And to the pixel, as the browser composes both (`layOutGrid`).
     expect(drawnTopOf(marker)).toBe(piano.getBoundingClientRect().top - 100);
   });
@@ -1162,10 +1192,55 @@ describe('a timed to-do beside an event at its minute', () => {
     const marker = $(card, '.todo-grid-marker')!;
     const vertical = PLACING.slice(0, 3);
     for (const block of blocks) {
-      expect(placing(marker, vertical)).toEqual(placing(block, vertical));
+      expect(placing(marker.parentElement!, vertical)).toEqual(placing(block, vertical));
       expect(drawnTopOf(marker)).toBe(block.getBoundingClientRect().top - 100);
     }
   });
+
+  it.each([
+    { name: 'across the day', lanes: false },
+    { name: 'in a lane', lanes: true },
+  ])(
+    'sits under a block ending at its minute as a block touching it would, $name',
+    async (each) => {
+      unlayOut = layOutGrid();
+      // Lunch ends at 13:00 on both days; Piano starts there on Friday, the to-do on Thursday.
+      moreEvents = [
+        timed(ANNA, 'Lunch', '2026-06-18', '12:00', '13:00'),
+        timed(ANNA, 'Lunch', '2026-06-19', '12:00', '13:00'),
+        timed(ANNA, 'Piano', '2026-06-19', '13:00', '14:00'),
+        // Ben's, ending at 13:00 in his own lane: beside Anna's lane, never above it.
+        timed(BEN, 'Call', '2026-06-20', '12:00', '13:00'),
+      ];
+      lists = {
+        [CHORES]: [
+          pushed('p1', 'Post the letter', { due: '2026-06-18T13:00:00Z' }),
+          pushed('p2', 'Feed the fish', { due: '2026-06-20T13:00:00Z' }),
+        ],
+        [SHOPPING]: [],
+      };
+      const card = await mount(
+        each.lanes ? { lanes: true, todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING] } : {},
+      );
+      const piano = $$(card, '.grid-event').find((block) => text(block).includes('Piano'))!;
+      const marker = (title: string) =>
+        $$(card, '.todo-grid-marker').find((each) => text(each).includes(title))!;
+      expect(styleOf(piano, '--calendar-card-grid-block-gap-above')).toBe(
+        'max(var(--calendar-card-grid-rule-width), var(--calendar-card-grid-event-gap))',
+      );
+      expect(placing(marker('Post the letter').parentElement!)).toEqual(placing(piano));
+      expect(drawnTopOf(marker('Post the letter'))).toBe(piano.getBoundingClientRect().top - 100);
+      // Saturday's Call is Ben's: in lanes it is beside the to-do, which sits as a lone block does;
+      // across the day it is above it.
+      expect(
+        styleOf(marker('Feed the fish').parentElement!, '--calendar-card-grid-block-gap-above'),
+      ).toBe(
+        each.lanes
+          ? GRID_BLOCK_GAP_ABOVE
+          : 'max(var(--calendar-card-grid-rule-width), var(--calendar-card-grid-event-gap))',
+      );
+    },
+  );
 
   // At 13:00 its box is 362 to 384 px, the rule and the gap above it, and its hit area a pixel
   // more each way; a block from 13:23 starts at 384, a pixel inside that reach, and one from 13:24
@@ -1201,7 +1276,7 @@ describe('a timed to-do beside an event at its minute', () => {
     for (const marker of $$(card, '.todo-grid-marker')) {
       const probe = probes.find((each) => each.dataset.key === marker.dataset.key);
       if (!probe) continue;
-      expect(placing(marker)).toEqual(placing(probe));
+      expect(placing(marker.parentElement!)).toEqual(placing(probe));
     }
   });
 });

@@ -195,13 +195,14 @@ arrives, takes the renderer's own path, untouched.
   as one more all-day event would (`planGridBand`). A pill keeps a banner's height, shorter than a
   marker's 24 px target, so the band never grows for to-dos; a mouse click on its ring checks it
   off, and a tap opens its details. Timed ones are one-line markers at their due
-  minute (`markerHeight`), placed by the card as an event block starting then would be
-  (`TodoGridInput.place`, `placeAtMinute` in `rendering/grid.ts`, its top composed as `.grid-event`
-  composes a block's, `grid-block.ts`), so a marker's top edge is an event's at the same minute and
-  its inline edges its lane's events'. Each is drawn only where its box, read off an
-  unseen probe placed the same way, `HIT_EXTRA` above and below included, meets no event box the
-  browser drew (`placeMarkers`). Markers whose hit areas
-  meet collapse into one that opens the Day Panel. Whatever is not drawn, every timed to-do before
+  minute, placed by the card as an event block starting then would be (`TodoGridInput.place`,
+  `placeAtMinute` in `rendering/grid.ts`): the same rule-aware clearance, under a block ending at
+  its minute as a touching block's, and its top composed as `.grid-event` composes a block's
+  (`grid-block.ts`), written on a wrapper in the event blocks' font so a length in `em` resolves
+  as theirs does. So a marker's top edge is an event's at the same minute and its inline edges its
+  lane's events'. Each is drawn only where its box, read off an unseen probe placed the same way,
+  `HIT_EXTRA` above and below included, meets no event box the browser drew (`placeMarkers`).
+  Markers whose hit areas meet collapse into one that opens the Day Panel. Whatever is not drawn, every timed to-do before
   the plane is measured included, is counted in the day's mark after its date.
 - **Grid's refits.** Every to-do part is drawn after one of the grid's own, in a layer of its own,
   and the grid refits its events for its to-dos only when what it draws of them moved

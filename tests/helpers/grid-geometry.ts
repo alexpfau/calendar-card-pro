@@ -107,8 +107,12 @@ export function layOutGrid(): () => void {
       )[Number((this as HTMLElement).dataset.column)];
       return body ? body.getBoundingClientRect() : real.call(this);
     }
+    // A marker, and its probe's box, fill the place their wrapper is given.
+    if (this.matches('.todo-grid-marker, .todo-grid-probe-box') && this.parentElement) {
+      return this.parentElement.getBoundingClientRect();
+    }
     const plane = this.closest('.grid-day-body, .todo-grid-day');
-    if (plane && this.matches('.event, .todo-grid-marker, .todo-grid-probe')) {
+    if (plane && this.matches('.event, .todo-grid-at')) {
       const frame = plane.getBoundingClientRect();
       const style = this.getAttribute('style') ?? '';
       const rule =
@@ -120,9 +124,7 @@ export function layOutGrid(): () => void {
       const above = gapAbove(style, rule);
       const top = ((percent(style, '--calendar-card-grid-block-top') ?? 0) * frame.height) / 100;
       const height = !this.matches('.event')
-        ? this.matches('.todo-grid-probe')
-          ? 0
-          : 22
+        ? 22
         : ((percent(style, '--calendar-card-grid-block-height') ?? 0) * frame.height) / 100 -
           above -
           gapBelow(style);

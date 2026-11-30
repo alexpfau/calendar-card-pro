@@ -374,7 +374,7 @@ describe('Pick From Preview’s to-do parts', () => {
       // What each to-do part takes in from inside it, pinned whole, as the card's own are.
       expect([...absorbed].sort()).toEqual([
         // A Grid marker's unseen probe, which its box is read off and no pointer meets: the grid.
-        '.grid-container ⊃ i.todo-grid-probe',
+        '.grid-container ⊃ i.todo-grid-probe-box',
         // A list's chip and its row in the filter's menu: that list.
         '.legend-chip.todo-list ⊃ span.legend-chip-label',
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
