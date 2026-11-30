@@ -7055,6 +7055,23 @@ export const cardStyles = css`
     margin-inline-end: 0;
   }
 
+  /* A picture or an icon is centered on the title's capitals, as the emoji and words beside it
+     are (backlog item 496). vertical-align: middle centers it on half the x-height, which sat it
+     about a tenth of the text's size low; raising its bottom edge by half the cap height less half
+     its own height centers it instead, inside the line, so the banner keeps its height. The icon
+     is made a box of the same 1em, its inner icon a block, so the one rule fits both. Where the
+     cap unit is not known, 0.7em stands in for the cap height. */
+  .grid-banner-label > .label-image,
+  .grid-banner-label > .label-icon {
+    vertical-align: -0.15em;
+    vertical-align: calc(0.5cap - 0.5em);
+  }
+
+  .grid-banner-label > .label-icon {
+    display: inline-block;
+    --ha-icon-display: block;
+  }
+
   /* The event runs past the window edge. Drawn as content rather than as a border so
      it travels with the text direction. The marks are read from custom properties, with these
      marks as their fallbacks, so a right-to-left banner can point them the other way. */
