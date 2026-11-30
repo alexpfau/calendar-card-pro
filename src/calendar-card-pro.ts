@@ -2238,7 +2238,7 @@ class CalendarCardPro extends LitElement {
   private _searchBody = false;
 
   /** The to-do a search picked, whose details open once the panel has gone (`_searchGone`). */
-  private _searchTodoPick: { listId: string; key: string; title: string } | null = null;
+  private _searchTodoPick: Search.SearchRow | null = null;
 
   /**
    * How `handleAction` runs the actions only the card knows, for one press.
@@ -12739,7 +12739,7 @@ class CalendarCardPro extends LitElement {
     if (row.todo) {
       // A to-do's details open once the panel has gone and focus is back on the magnifier, which
       // they open beside and give focus back to (`_searchGone`); nothing pages.
-      this._searchTodoPick = { ...row.todo, title: row.title };
+      this._searchTodoPick = row;
       return;
     }
     this._pickDate(row.day);
@@ -12776,13 +12776,7 @@ class CalendarCardPro extends LitElement {
         this._searchTodoPick = null;
         if (todo) {
           const magnifier = this.renderRoot.querySelector<HTMLElement>('.search-button');
-          this._todos?.openTodo?.(
-            this._todoHost,
-            todo.listId,
-            todo.key,
-            magnifier ?? undefined,
-            todo.title,
-          );
+          this._todos?.openTodo?.(this._todoHost, todo, magnifier ?? undefined);
         }
         this.requestUpdate();
       }),

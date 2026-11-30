@@ -344,6 +344,37 @@ describe('what a pick and the card do around an open search', () => {
     expect($(card, '.todo-status')?.textContent?.trim()).toBe('This to-do is no longer available.');
   });
 
+  it('opens nothing where a to-do without a uid went and one of the same title took its place', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const oat = pushed(null, 'Buy milk', { description: 'oat' });
+    const cow = pushed(null, 'Buy milk', { description: 'cow' });
+    at.fake.push(SHOPPING, [oat, cow]);
+    await settle([card]);
+    const opened = await openSearch(card);
+    const picked = opened.params.source.find('oat').groups[0].hits[0].row;
+    opened.params.source.pick(picked.id);
+    at.fake.push(SHOPPING, [cow]);
+    opened.gone();
+    await afterClose(card);
+
+    expect(requests[requests.length - 1].dialogTag).toBe(SEARCH_PANEL_TAG);
+    expect($(card, '.todo-status')?.textContent?.trim()).toBe('This to-do is no longer available.');
+  });
+
+  it('still opens a to-do without a uid that nothing moved', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(SHOPPING, [pushed(null, 'Buy milk', { description: 'oat' })]);
+    await settle([card]);
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('milk').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+
+    expect(requests[requests.length - 1].dialogTag).toBe(EVENT_POPOVER_TAG);
+  });
+
   it('lists checked to-dos by when they were completed, those without a time after, by list order', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

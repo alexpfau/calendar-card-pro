@@ -17,7 +17,7 @@ import {
 } from './kit';
 import { railCounts } from './model';
 import { itemSession } from './popover';
-import { searchTodos } from './search';
+import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
 import { createTodoStore } from './store';
@@ -229,19 +229,17 @@ export function install(kit: TodoKit): TodoRuntime {
     searchTodos(host, everyList) {
       return onPage(host) ? searchTodos(sessionOf(host), everyList) : { rows: [], loading: false };
     },
-    openTodo(host, listId, key, anchor, title) {
+    openTodo(host, picked, anchor) {
       if (!onPage(host) || host.inert()) return;
       const session = sessionOf(host);
-      // Gone while the search panel closed, as when another device deleted or moved it. One
-      // without a uid is known by its place, which the next one takes when it goes: its title too.
-      const list = session.model().lists.find((each) => each.id === listId);
-      const row = list?.rows.find((each) => each.key === key);
-      if (!row || (!row.item.identity && title !== undefined && row.item.summary !== title)) {
+      // Gone while the search panel closed, as when another device deleted or moved it.
+      const found = stillThere(session, picked);
+      if (!found) {
         session.announce(session.strings().itemGone);
         return;
       }
       host.openPopover(
-        itemSession(session, listId, key, () => host.requestUpdate()),
+        itemSession(session, found.list.id, found.row.key, () => host.requestUpdate()),
         anchor,
       );
     },

@@ -428,11 +428,11 @@ export interface TodoRuntime {
    */
   searchTodos?(host: TodoHost, everyList: boolean): TodoSearch;
   /**
-   * Opens a to-do's details beside a control, as a press on its row does: a search's pick
-   * (backlog item 530). `title` is what the pick showed, which a to-do without a uid, known by its
-   * place alone, must still have, since another can take its place.
+   * Opens the details of a to-do a search picked (backlog item 530) beside a control, as a press on
+   * its row does, or says it is gone. One without a uid, known by its place alone, which another
+   * takes when it goes, opens only while that place would still be drawn exactly as the pick was.
    */
-  openTodo?(host: TodoHost, listId: string, key: string, anchor?: Element, title?: string): void;
+  openTodo?(host: TodoHost, picked: SearchRow, anchor?: Element): void;
   /**
    * What the overlay's card takes of the host's To-dos view beyond the eager state: its
    * destination, sidebar mode, rail and add mode (spec §8.6).

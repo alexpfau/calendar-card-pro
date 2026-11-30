@@ -6,9 +6,10 @@
  */
 
 import type { TodoSearch } from './kit';
-import type { Model } from './model';
+import type { ListModel, Model, RowModel } from './model';
 import type { Session } from './session';
-import { dueText } from './text';
+import type { TodoStrings } from './strings';
+import { type Clock, dueText } from './text';
 import type { FoldedText, SearchRow } from '../utils/search';
 
 /** Every session's last answer: what it was built from, and what the panel would draw of it. */
@@ -40,24 +41,55 @@ export function searchTodos(session: Session, everyList: boolean): TodoSearch {
   if (memo && memo.key.every((part, index) => part === key[index])) return memo.search;
 
   const search = describe(session, model, new Set(hidden ? hidden.split('\n') : []), checked);
-  const drawn = JSON.stringify([
-    search.loading,
-    search.rows.map((row) => [
-      row.id,
-      row.start,
-      row.title,
-      row.folded.unmarked,
-      row.dayText,
-      row.month,
-      row.location,
-      row.color,
-      row.todo?.done,
-      row.todo?.overdue,
-    ]),
-  ]);
+  const drawn = JSON.stringify([search.loading, search.rows.map(drawnOf)]);
   const kept = memo && memo.drawn === drawn ? memo.search : search;
   answers.set(session, { key, drawn, search: kept });
   return kept;
+}
+
+/**
+ * What the panel draws of a found to-do, and where among the others.
+ *
+ * @param row - The row
+ * @returns Its parts
+ */
+function drawnOf(row: SearchRow): unknown[] {
+  return [
+    row.id,
+    row.start,
+    row.title,
+    row.folded.unmarked,
+    row.dayText,
+    row.month,
+    row.location,
+    row.color,
+    row.todo?.done,
+    row.todo?.overdue,
+  ];
+}
+
+/**
+ * Whether the to-do a search picked is still there to open: the row its key names, and for one
+ * without a uid, known by its place alone, which the next one takes when it goes, one that would
+ * be drawn exactly as the pick was, its title, notes, due and state alike.
+ *
+ * @param session - The host's session
+ * @param picked - The row picked
+ * @returns The list and the row, or undefined where it is gone
+ */
+export function stillThere(
+  session: Session,
+  picked: SearchRow,
+): { list: ListModel; row: RowModel } | undefined {
+  const todo = picked.todo;
+  const list = session.model().lists.find((each) => each.id === todo?.listId);
+  const row = list?.rows.find((each) => each.key === todo?.key);
+  if (!list || !row) return undefined;
+  if (row.item.identity) return { list, row };
+  const now = rowOf(session, list, row, session.strings(), session.clock());
+  return JSON.stringify(drawnOf(now)) === JSON.stringify(drawnOf(picked))
+    ? { list, row }
+    : undefined;
 }
 
 /**
@@ -79,10 +111,8 @@ function describe(
   hidden: ReadonlySet<string>,
   checked: boolean,
 ): TodoSearch {
-  const { fold, monthHeading } = session.kit.search;
   const strings = session.strings();
   const clock = session.clock();
-  const language = clock.language;
   const rows: SearchRow[] = [];
   let loading = false;
   for (const list of model.lists) {
@@ -91,47 +121,69 @@ function describe(
     if (!list.available) continue;
     for (const row of list.rows) {
       if (row.done && !checked) continue;
-      const due = row.item.due;
-      const day =
-        due.kind === 'date'
-          ? new Date(due.y, due.m - 1, due.d)
-          : due.kind === 'datetime'
-            ? new Date(due.at)
-            : undefined;
-      // A checked one by when it was completed, and where Home Assistant does not say, after
-      // those it does, in its list's order: never by its due, which says nothing of that.
-      const start = row.done ? (row.item.completedAt ?? 0) : (day?.getTime() ?? 0);
-      const month = day && `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
-      rows.push({
-        id: JSON.stringify(['todo', list.id, row.key]),
-        entityId: list.id,
-        title: row.item.summary,
-        location: list.name,
-        folded: {
-          title: fold(row.item.summary, language),
-          location: UNSEARCHED,
-          unmarked: fold(row.item.description ?? '', language).text,
-        },
-        start,
-        end: start,
-        day: '',
-        monthKey: row.done ? 'checked' : (month ?? 'undated'),
-        month: row.done ? strings.completed : day ? monthHeading(day, language) : strings.noDate,
-        dayText: dueText(due, row.due, clock, strings.overdue),
-        timeText: '',
-        color: list.color,
-        calendar: list.name,
-        target: { entityId: list.id, start: '', summary: '' },
-        todo: {
-          listId: list.id,
-          key: row.key,
-          done: row.done,
-          overdue: row.due.overdue,
-          dated: day !== undefined,
-          word: strings.todo,
-        },
-      });
+      rows.push(rowOf(session, list, row, strings, clock));
     }
   }
   return { rows, loading };
+}
+
+/**
+ * One to-do as the panel draws it (`describe`).
+ *
+ * @param session - The host's session
+ * @param list - Its list
+ * @param row - The to-do
+ * @param strings - The to-do strings in the card's language
+ * @param clock - The card's language, hour cycle and moment
+ * @returns The row
+ */
+function rowOf(
+  session: Session,
+  list: ListModel,
+  row: RowModel,
+  strings: TodoStrings,
+  clock: Clock,
+): SearchRow {
+  const { fold, monthHeading } = session.kit.search;
+  const language = clock.language;
+  const due = row.item.due;
+  const day =
+    due.kind === 'date'
+      ? new Date(due.y, due.m - 1, due.d)
+      : due.kind === 'datetime'
+        ? new Date(due.at)
+        : undefined;
+  // A checked one by when it was completed, and where Home Assistant does not say, after
+  // those it does, in its list's order: never by its due, which says nothing of that.
+  const start = row.done ? (row.item.completedAt ?? 0) : (day?.getTime() ?? 0);
+  const month = day && `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+  return {
+    id: JSON.stringify(['todo', list.id, row.key]),
+    entityId: list.id,
+    title: row.item.summary,
+    location: list.name,
+    folded: {
+      title: fold(row.item.summary, language),
+      location: UNSEARCHED,
+      unmarked: fold(row.item.description ?? '', language).text,
+    },
+    start,
+    end: start,
+    day: '',
+    monthKey: row.done ? 'checked' : (month ?? 'undated'),
+    month: row.done ? strings.completed : day ? monthHeading(day, language) : strings.noDate,
+    dayText: dueText(due, row.due, clock, strings.overdue),
+    timeText: '',
+    color: list.color,
+    calendar: list.name,
+    target: { entityId: list.id, start: '', summary: '' },
+    todo: {
+      listId: list.id,
+      key: row.key,
+      done: row.done,
+      overdue: row.due.overdue,
+      dated: day !== undefined,
+      word: strings.todo,
+    },
+  };
 }
