@@ -1840,13 +1840,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Each day's markers, over its time plane: the day body's own cell, its size to the pixel,
-       taking no press but its markers'. Its font is the one a marker's height is measured from. */
+       taking no press but its markers'. Its font is its body's, the one an event block has, so a
+       marker's place, an event block's at its minute written by the card (placeAtMinute in
+       grid.ts), resolves a length in em as the block's does; held inside the plane by no height of
+       its own, one that would cross the plane's end is counted instead. */
     .todo-grid-day {
       position: relative;
       z-index: 1;
       min-inline-size: 0;
-      font-size: var(--calendar-card-font-size-event);
       pointer-events: none;
+      --calendar-card-grid-block-min-height: 0px;
+    }
+
+    .todo-grid-at {
+      position: absolute;
     }
 
     /* Between a size the observer reports and the measurement it waits a frame for. */
@@ -1854,14 +1861,42 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       visibility: hidden;
     }
 
+    /* Its place's whole width, in the events' size; an event block's corner. */
     .todo-grid-marker {
-      position: absolute;
-      inset-inline-start: var(--calendar-card-grid-event-gap, 1px);
-      inline-size: calc(100% - 2 * var(--calendar-card-grid-event-gap, 1px));
-      block-size: max(22px, 1.6em);
+      position: relative;
+      inline-size: 100%;
       padding-inline: 4px;
-      border-radius: 6px;
+      border-radius: 4px;
       pointer-events: auto;
+    }
+
+    /* A marker's height, and its probe's: the box a measurement reads is the one drawn. */
+    .todo-grid-marker,
+    .todo-grid-probe-box {
+      block-size: max(22px, 1.6em);
+      font-size: var(--calendar-card-font-size-event);
+    }
+
+    /* Where each marker would be, unseen and taking nothing, so its box is read before it is
+       drawn: clipped to the plane, so a probe past its end, whose to-do is counted instead, adds no
+       scroll to the card; clip, and hidden where clip is unknown, which is a scroll box. */
+    .todo-grid-probes {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      overflow: clip;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .todo-grid-probe-box,
+    .todo-grid-probe-gap {
+      display: block;
+    }
+
+    /* Its clearance above, as a height, which a font changes through an em. */
+    .todo-grid-probe-gap {
+      block-size: var(--calendar-card-grid-block-gap-above);
     }
 
     /* Its target, a pixel above and below its box: at least 24px tall (spec 4.4). */

@@ -7,7 +7,9 @@
  * column, and may open rows up to `allday_band_max_rows`, as one more all-day event would. A marker
  * is drawn only where its hit area, its box and a pixel above and below, meets no drawn event: the
  * rectangles are the ones the browser drew, read off the page, so clipping, clearance and minimum
- * heights are all in them. Markers whose hit areas meet collapse into one, which opens the day's
+ * heights are all in them. So is the marker's own place: the card positions it as an event block
+ * starting at its minute (`grid.ts` › `placeAtMinute`), and the browser's box for it, read off an
+ * unseen probe drawn there, is the one checked. Markers whose hit areas meet collapse into one, which opens the day's
  * Day Panel. Whatever is not drawn is counted in the day's mark after its date: a to-do outside the
  * drawn hours or crossing their end, one over an event, one past the band's last row, and every
  * timed one until the plane has been measured.
@@ -120,7 +122,11 @@ export interface MarkerTodo {
   readonly id: string;
   /** Its due's minute of the day. */
   readonly minute: number;
-  /** The slot it may take across the day, its lane's or the whole column, in pixels. */
+  /**
+   * Where the browser draws its marker's box, in pixels from the plane's top and inline start: an
+   * event block's top edge at its minute, and its lane's or the whole column's inline edges.
+   */
+  readonly top: number;
   readonly left: number;
   readonly right: number;
 }
@@ -198,28 +204,10 @@ export function samePlan(a: MarkerPlan, b: MarkerPlan): boolean {
 }
 
 /**
- * A marker's top as its style writes it: its minute's share of the plane, never nearer the plane's
- * top than its hit area's extra, where the band above is another's target. As `placeMarkers`
- * places it at any height, so a plan kept across a resize is drawn where it was checked.
- *
- * @param marker - The marker
- * @param startMin - The drawn hours' first minute
- * @param endMin - Their end
- * @returns The CSS value
- */
-export function markerTopStyle(
-  marker: Pick<PlacedMarker, 'minute'>,
-  startMin: number,
-  endMin: number,
-): string {
-  return `max(${HIT_EXTRA}px, ${((marker.minute - startMin) / (endMin - startMin)) * 100}%)`;
-}
-
-/**
  * Where a day's timed to-dos are drawn (spec §4.4). Until the plane is measured nothing is: every
- * one is counted. A to-do outside the drawn hours, or whose hit area crosses the plane's end, or
- * meets a drawn event, is counted. One whose hit area meets a marker already drawn joins it; else
- * it is a marker of its own.
+ * one is counted. A to-do outside the drawn hours, or whose hit area leaves the plane at either
+ * end, or meets a drawn event, is counted. One whose hit area meets a marker already drawn joins
+ * it; else it is a marker of its own.
  *
  * @param input - The plane, the events drawn on it and the to-dos
  * @returns The plan
@@ -229,7 +217,6 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
   if (!(input.height > 0) || !(input.width > 0) || !(span > 0)) {
     return { markers: [], hidden: input.todos.map((todo) => todo.id) };
   }
-  const pitch = input.height / span;
   const height = input.markerHeight;
   const markers: Array<{
     minute: number;
@@ -240,16 +227,21 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
   }> = [];
   const hidden: string[] = [];
   for (const todo of input.todos) {
-    if (todo.minute < input.startMin || todo.minute >= input.endMin) {
+    if (
+      todo.minute < input.startMin ||
+      todo.minute >= input.endMin ||
+      !Number.isFinite(todo.top) ||
+      !(todo.right > todo.left)
+    ) {
       hidden.push(todo.id);
       continue;
     }
-    // No higher than its hit area's extra above the plane's top, where the band above it is
-    // another's target: so a marker at the first hour still takes the whole 24 px.
-    const top = Math.max(HIT_EXTRA, (todo.minute - input.startMin) * pitch);
-    const at = { top, left: todo.left, right: todo.right };
+    const at = { top: todo.top, left: todo.left, right: todo.right };
     const hit = hitBox(at, height);
+    // Never into the band above, which is another's target, nor past the plane's end. A block's
+    // clearance keeps a marker at the first hour a pixel down, so its whole 24 px is the plane's.
     if (
+      hit.top < 0 ||
       hit.bottom > input.height + HIT_EXTRA ||
       input.obstacles.some((box) => overlaps(box, hit))
     ) {

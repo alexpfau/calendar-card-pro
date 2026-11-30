@@ -20,7 +20,6 @@ import {
   type MarkerPlan,
   type PlacedMarker,
   markerHeight,
-  markerTopStyle,
   placeMarkers,
   planGridBand,
   samePlan,
@@ -34,6 +33,9 @@ import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
 
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
 const COVERED = Object.freeze({ kind: 'covered' });
+
+/** What of a probe the measurement watches: its box, the marker's, and its clearance. */
+const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
 
 /** The room the marks after a date need beside it: two 24px targets and the gaps around them. */
 const MARK_GAP = 4;
@@ -180,6 +182,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   // DRAWING
   //---------------------------------------------------------------------------
 
+  /** A style's declarations as its attribute's text, as every part here writes its style. */
+  const styleText = (style: Readonly<Record<string, string>> | undefined) =>
+    Object.entries(style ?? {})
+      .map(([property, value]) => `${property}: ${value}`)
+      .join('; ');
+
   /**
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
@@ -321,22 +329,36 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     </div>`;
   };
 
-  /** A marker at a to-do's minute, or a collapsed one opening the day's Day Panel. */
+  /**
+   * A marker at a to-do's minute, or a collapsed one opening the day's Day Panel, in its place: an
+   * event block's at its minute, in its lane or across the day, in the font the day's event blocks
+   * have, so its top resolves as theirs does, the marker inside it drawn in the events' own size.
+   */
   const marker = (
     day: CalendarDay,
+    column: number,
     placed: PlacedMarker,
     todos: ReadonlyMap<string, { readonly todo: DayTodo; readonly lane: number }>,
     input: TodoGridInput,
   ) => {
+    const first = todos.get(placed.ids[0])!;
+    return html`<div
+      class="todo-grid-at"
+      style=${styleText(input.place(column, placed.minute, first.lane))}
+    >
+      ${markerButton(day, placed, todos)}
+    </div>`;
+  };
+
+  /** A marker's button: one to-do's, or a collapsed one's. */
+  const markerButton = (
+    day: CalendarDay,
+    placed: PlacedMarker,
+    todos: ReadonlyMap<string, { readonly todo: DayTodo; readonly lane: number }>,
+  ) => {
     const { session } = day;
     const first = todos.get(placed.ids[0])!;
-    const lanes = Math.max(1, input.lanes.length);
-    const top = markerTopStyle(placed, input.startMin, input.endMin);
-    const at =
-      first.lane < 0
-        ? `top: ${top}`
-        : `top: ${top}; inset-inline-start: ${(first.lane * 100) / lanes}%; inline-size: ${100 / lanes}%`;
-    const style = `${at}; --calendar-card-todo-ring: ${first.todo.list.color}`;
+    const style = `--calendar-card-todo-ring: ${first.todo.list.color}`;
     if (placed.ids.length === 1) {
       return html`<button
         type="button"
@@ -390,6 +412,24 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       style=${`grid-column: ${column + 2}; grid-row: ${row}`}
       >${h.glyph()}<span class="todo-grid-title">${'\u00a0'}</span></span
     >`;
+
+  /**
+   * Where a to-do's marker would be drawn, unseen: placed as the marker is, so the browser's box for
+   * it is the marker's, read before any marker is drawn (`measure`). One for every timed to-do in
+   * the drawn hours, drawn or not; none outside them. Its clearance is drawn too, as a height, so a
+   * font that changes it without changing any size else is observed (`observe`).
+   */
+  const probe = (column: number, todo: DayTodo, lane: number, input: TodoGridInput) => {
+    const at = input.place(column, todo.minute!, lane);
+    return at
+      ? html`<span
+          class="todo-grid-at todo-grid-probe"
+          data-key=${todo.row.key}
+          style=${styleText(at)}
+          ><span class="todo-grid-probe-box"></span><span class="todo-grid-probe-gap"></span
+        ></span>`
+      : nothing;
+  };
 
   /** Whether a day draws today's overdue entry: it holds one, and no open sidebar shows it. */
   const entryShown = (day: CalendarDay) => day.overdue > 0 && !day.sidebarOpen;
@@ -455,10 +495,17 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           data-column=${column}
           style=${`grid-column: ${column + 2}; grid-row: 4`}
         >
+          <div class="todo-grid-probes" aria-hidden="true">
+            ${repeat(
+              times.slotted,
+              ({ todo }) => todo.row.key,
+              ({ todo, lane }) => probe(column, todo, lane, input),
+            )}
+          </div>
           ${repeat(
             markers?.markers ?? [],
             (each) => each.ids[0],
-            (each) => marker(day, each, byId, input),
+            (each) => marker(day, column, each, byId, input),
           )}
         </div>`,
       );
@@ -512,7 +559,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const size = `${entry.contentRect.width}x${entry.contentRect.height}`;
         const was = state.sizes.get(entry.target);
         if (was !== size) moved = true;
-        if (was !== undefined && was !== size) resized = true;
+        // A probe's size, which a font changes, moves the markers with it as drawn; measured again,
+        // they are not hidden for it, which would take the focus from one.
+        if (was !== undefined && was !== size && !entry.target.matches(PROBE_PARTS)) resized = true;
         state.sizes.set(entry.target, size);
       }
       // Until the measurement the markers are not shown, since their places were read at the old
@@ -587,33 +636,46 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       if (!day || !times || times.slotted.length === 0 || !body) return;
       watched.push(body);
       const frame = body.getBoundingClientRect();
-      const rtl = getComputedStyle(body).direction === 'rtl';
       const layer = root.querySelector(`.todo-grid-day[data-column="${column}"]`);
-      const font = layer ? parseFloat(getComputedStyle(layer).fontSize) : NaN;
       const obstacles = [...body.querySelectorAll('.event')]
         .map((element) => within(element.getBoundingClientRect(), frame))
         .filter((box) => box.bottom > box.top && box.right > box.left);
-      const lanes = Math.max(1, input.lanes.length);
-      const slot = (lane: number) => {
-        if (lane < 0) return { left: 0, right: frame.width };
-        const start = (frame.width * lane) / lanes;
-        const end = (frame.width * (lane + 1)) / lanes;
-        return rtl
-          ? { left: frame.width - end, right: frame.width - start }
-          : { left: start, right: end };
-      };
+      // Each marker's box as the browser draws it, off its probe: its top an event block's at its
+      // minute, its edges its lane's, whichever way the day runs, its height the marker's own.
+      const boxes = [...(layer?.querySelectorAll<HTMLElement>('.todo-grid-probe') ?? [])].map(
+        (element) => {
+          const box = element.firstElementChild ?? element;
+          return { key: element.dataset.key, box, at: within(box.getBoundingClientRect(), frame) };
+        },
+      );
+      const probes = new Map(boxes.map(({ key, at }) => [key, at] as const));
+      // A size that changes what the browser draws them at, the font's through an em, is measured
+      // again: the marker's height, and its clearance's.
+      for (const element of layer?.querySelectorAll(PROBE_PARTS) ?? []) {
+        watched.push(element);
+      }
+      const drawn = boxes[0];
+      const height = drawn ? drawn.at.bottom - drawn.at.top : 0;
       const plan = placeMarkers({
         height: frame.height,
         width: frame.width,
         startMin: input.startMin,
         endMin: input.endMin,
-        markerHeight: markerHeight(font),
+        markerHeight:
+          height > 0
+            ? height
+            : markerHeight(drawn ? parseFloat(getComputedStyle(drawn.box).fontSize) : NaN),
         obstacles,
-        todos: times.slotted.map(({ todo, lane }) => ({
-          id: todo.row.key,
-          minute: todo.minute!,
-          ...slot(lane),
-        })),
+        todos: times.slotted.map(({ todo }) => {
+          const box = probes.get(todo.row.key);
+          return {
+            id: todo.row.key,
+            minute: todo.minute!,
+            top: box?.top ?? NaN,
+            left: box?.left ?? 0,
+            right: box?.right ?? 0,
+          };
+        }),
       });
       const was = state.placed.get(day.key);
       if (!was || was.sig !== times.sig || !samePlan(was.plan, plan)) {

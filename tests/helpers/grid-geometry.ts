@@ -1,9 +1,13 @@
 /**
  * Grid laid out as a browser would, where `todos.js` measures it (`src/todos/grid.ts` › `measure`):
  * happy-dom computes no layout. Day bodies are 150 px wide from x = 60 and 900 px tall from
- * y = 100 (`setPlaneHeight`), a pixel a minute over the default hours of 07:00 to 22:00; each event block sits where
- * its own style puts it; day headers are 150 px wide and 50 tall, their date's line a set width
- * (`setDateWidth`); a day's mark is 30 px a part. Everything else measures as happy-dom does.
+ * y = 100 (`setPlaneHeight`), a pixel a minute over the default hours of 07:00 to 22:00, and a
+ * day's to-do layer is its body's box; each event block, and each element placed as one (a
+ * to-do's marker and its probe), sits where its own style puts it, its clearances composed as
+ * `.grid-event` composes them: the block gap is 1 px and the rule
+ * `--calendar-card-grid-rule-width`, as the container writes it;
+ * day headers are 150 px wide and 50 tall, their date's line a set width (`setDateWidth`); a
+ * day's mark is 30 px a part. Everything else measures as happy-dom does.
  */
 
 import { vi } from 'vitest';
@@ -24,8 +28,33 @@ const rect = (left: number, top: number, width: number, height: number) =>
 
 /** A percentage a style writes for a property, as `calc(12% + …)` or `12%`. */
 const percent = (style: string, property: string) => {
-  const match = new RegExp(`${property}:\\s*(?:calc\\()?(-?[\\d.]+)%`).exec(style);
+  const match = new RegExp(`(?:^|;)\\s*${property}:\\s*(?:calc\\()?(-?[\\d.]+)%`).exec(style);
   return match ? Number(match[1]) : undefined;
+};
+
+/** `--calendar-card-grid-event-gap`, which the stylesheet declares on the container. */
+const EVENT_GAP = 1;
+
+/** The clearance a block's style asks for above it, as the stylesheet resolves it. */
+const gapAbove = (style: string, rule: number) => {
+  const value = /--calendar-card-grid-block-gap-above:\s*([^;]+)/.exec(style)?.[1].trim();
+  if (value === '0px') return 0;
+  if (value === 'var(--calendar-card-grid-event-gap)') return EVENT_GAP;
+  if (value?.startsWith('max(')) return Math.max(rule, EVENT_GAP);
+  // Unwritten, the stylesheet's default; written out, as a to-do's marker writes it.
+  if (value === undefined || value.startsWith('calc(')) return EVENT_GAP + rule;
+  throw new Error(`unknown clearance ${value}`);
+};
+
+/** The clearance below, as `gapAbove`. */
+const gapBelow = (style: string) =>
+  /--calendar-card-grid-block-gap-below:\s*0px/.test(style) ? 0 : EVENT_GAP;
+
+/** The px of a length an inline style adds to or takes from a percentage: the block gap's. */
+const gaps = (style: string, property: string) => {
+  const value = new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`).exec(style)?.[1] ?? '';
+  if (!value.includes('--calendar-card-grid-event-gap')) return 0;
+  return value.includes('* 2') ? -2 * EVENT_GAP : EVENT_GAP;
 };
 
 /** How wide a date's room is beside its numeral: wide enough for the marks unless told not. */
@@ -71,20 +100,39 @@ export function layOutGrid(): () => void {
         : rect(cell.left, 20, dateWidth, 25);
     }
     if (this.matches('.todo-grid-mark')) return rect(0, 0, this.childElementCount * 30, 24);
-    const body = this.closest('.grid-day-body');
-    if (body && this.matches('.event')) {
-      const frame = body.getBoundingClientRect();
+    if (this.matches('.todo-grid-day')) {
+      const container = this.closest('.grid-container');
+      const body = [...(container?.children ?? [])].filter((child) =>
+        child.matches('.grid-day-body'),
+      )[Number((this as HTMLElement).dataset.column)];
+      return body ? body.getBoundingClientRect() : real.call(this);
+    }
+    // A marker, and its probe's box, fill the place their wrapper is given.
+    if (this.matches('.todo-grid-marker, .todo-grid-probe-box') && this.parentElement) {
+      return this.parentElement.getBoundingClientRect();
+    }
+    const plane = this.closest('.grid-day-body, .todo-grid-day');
+    if (plane && this.matches('.event, .todo-grid-at')) {
+      const frame = plane.getBoundingClientRect();
       const style = this.getAttribute('style') ?? '';
-      const top = percent(style, '--calendar-card-grid-block-top') ?? 0;
-      const height = percent(style, '--calendar-card-grid-block-height') ?? 0;
-      const start = percent(style, 'inset-inline-start') ?? 0;
-      const width = percent(style, 'width') ?? 100;
-      return rect(
-        frame.left + (frame.width * start) / 100,
-        frame.top + (frame.height * top) / 100,
-        (frame.width * width) / 100,
-        (frame.height * height) / 100,
-      );
+      const rule =
+        parseFloat(
+          (this.closest('.grid-container') as HTMLElement | null)?.style.getPropertyValue(
+            '--calendar-card-grid-rule-width',
+          ) ?? '',
+        ) || 0;
+      const above = gapAbove(style, rule);
+      const top = ((percent(style, '--calendar-card-grid-block-top') ?? 0) * frame.height) / 100;
+      const height = !this.matches('.event')
+        ? 22
+        : ((percent(style, '--calendar-card-grid-block-height') ?? 0) * frame.height) / 100 -
+          above -
+          gapBelow(style);
+      const start =
+        ((percent(style, 'inset-inline-start') ?? 0) * frame.width) / 100 +
+        gaps(style, 'inset-inline-start');
+      const width = ((percent(style, 'width') ?? 100) * frame.width) / 100 + gaps(style, 'width');
+      return rect(frame.left + start, frame.top + Math.max(0, top + above), width, height);
     }
     return real.call(this);
   });
