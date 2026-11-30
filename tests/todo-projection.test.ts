@@ -2493,18 +2493,19 @@ describe('what the to-do stylesheet keeps', () => {
         );
       }
     }
+    // Every segment the line draws, its conditions aside, is hidden in forced colors.
+    const segments = all
+      .filter((rule) => rule.at === '' && /^\.day-line .*::(before|after)$/.test(rule.selector))
+      .filter((rule) => rule.declarations.includes("content: ''"))
+      .map((rule) => rule.selector.replace(/:not\([^)]*\)/g, ''));
+    expect(segments).toHaveLength(6);
     expect(
       all.filter(
         (rule) =>
           rule.at === '@media (forced-colors: active)' && rule.selector.startsWith('.day-line'),
       ),
     ).toEqual(
-      [
-        '.day-line .day-table td.event::before',
-        '.day-line .column-events > .event::before',
-        '.day-line .day-table td.todo-cell-todo::after',
-        '.day-line .column-events > .todo-cell-todo::after',
-      ].map((selector) => ({
+      segments.map((selector) => ({
         at: '@media (forced-colors: active)',
         selector,
         declarations: ['display: none'],

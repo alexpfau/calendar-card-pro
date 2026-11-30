@@ -1967,6 +1967,35 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --day-anchor-end: calc(12px - var(--calendar-card-lane-gap));
     }
 
+    /* A date that is the day's button, inside its heading: the cell takes the pointer and the
+       hover wash the card gives a date cell holding its button directly (DAYS THAT ADD AN EVENT). */
+    .day-line .date-column:has(> .day-heading > .day-add-button),
+    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+      cursor: pointer;
+    }
+
+    @media (hover: hover) {
+      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
+      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
+        --calendar-card-day-add-wash: color-mix(
+          in srgb,
+          var(--ha-ripple-hover-color) 8%,
+          transparent
+        );
+        background-color: var(--calendar-card-day-add-wash);
+      }
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .day-line .date-column:has(> .day-heading > .day-add-button):hover,
+        .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
+          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+          background-color: rgba(128, 128, 128, 0.08);
+        }
+      }
+    }
+
     /* A to-do's row or "+N more" between events ends their run, as the day's edge does: a tinted
        event beside it rounds that side's corners, its bar kept clear of the curve. Untinted, the
        bar stays flush with the row, as a joined day's bars are. */
@@ -2563,6 +2592,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       /* The day line is decoration, which the system's colors would draw as a rule. */
       .day-line .day-table td.event::before,
       .day-line .column-events > .event::before,
+      .day-line .day-table td.todo-cell-todo::before,
+      .day-line .column-events > .todo-cell-todo::before,
       .day-line .day-table td.todo-cell-todo::after,
       .day-line .column-events > .todo-cell-todo::after {
         display: none;

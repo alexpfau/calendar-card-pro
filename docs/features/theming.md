@@ -267,24 +267,21 @@ The card root, `.calendar-card-pro`, names the view being drawn, and follows the
 screen. List view has no class of its own; select it as
 `.calendar-card-pro:not(.column-view):not(.grid-view):not(.month-view)`.
 
-| Class         | Applied when                                                                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `column-view` | [column view](/features/column-view) is the layout being drawn                                                                                                |
-| `grid-view`   | [grid view](/features/grid-view) is the layout being drawn                                                                                                    |
-| `month-view`  | [month view](/features/month-view) is the layout being drawn                                                                                                  |
-| `day-line`    | a card with [to-do lists](/features/todos#the-day-line) draws the day line in list or column view, as `::before` and `::after` on each `.event` and to-do row |
+| Class         | Applied when                                                   |
+| ------------- | -------------------------------------------------------------- |
+| `column-view` | [column view](/features/column-view) is the layout being drawn |
+| `grid-view`   | [grid view](/features/grid-view) is the layout being drawn     |
+| `month-view`  | [month view](/features/month-view) is the layout being drawn   |
 
 Every event carries `.event`, plus `past-event` once it has finished. In list and column view,
 and in a month's list of one day, it also carries its place in the day; grid view's events, and
 a month's bars and lines, carry none of these:
 
-| Class             | Applied when                                                                                                      |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `event-first`     | the event is the first of its day                                                                                 |
-| `event-middle`    | the event is neither first nor last                                                                               |
-| `event-last`      | the event is the last of its day                                                                                  |
-| `event-run-start` | on a day with [to-dos](/features/todos), the row before the event is a to-do's, so a tinted event rounds that end |
-| `event-run-end`   | on a day with to-dos, the row after the event is a to-do's or **+N more**                                         |
+| Class          | Applied when                        |
+| -------------- | ----------------------------------- |
+| `event-first`  | the event is the first of its day   |
+| `event-middle` | the event is neither first nor last |
+| `event-last`   | the event is the last of its day    |
 
 ::: warning A Lone Event Is Both First And Last
 A day with a single event gets `event-first` **and** `event-last` together, so a rule written
@@ -505,24 +502,29 @@ card_mod:
 A card with [to-do lists](/features/todos) draws them with classes of its own. Its sidebar and its
 To-dos view are drawn inside the card, so card-mod reaches them as it reaches the events:
 
-| Class                | Element                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                                          |
-| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                   |
-| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                                   |
-| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue                |
-| `.todo-ring`         | a to-do's circle                                                                                                               |
-| `.todo-title`        | a to-do's title in a row                                                                                                       |
-| `.todo-list-heading` | a list's name, in its color                                                                                                    |
-| `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones |
-| `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                      |
-| `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                     |
-| `.day-heading`       | a List day's date while the day line is drawn, a heading; Columns' is its `.column-date-content`                               |
-| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                           |
-| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                          |
-| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                               |
-| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot                          |
-| `.todos-entry`       | the view switcher's To-dos segment                                                                                             |
+| Class                | Element                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                                             |
+| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                      |
+| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                                      |
+| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue                   |
+| `.todo-ring`         | a to-do's circle                                                                                                                  |
+| `.todo-title`        | a to-do's title in a row                                                                                                          |
+| `.todo-list-heading` | a list's name, in its color                                                                                                       |
+| `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones    |
+| `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                         |
+| `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                        |
+| `.day-line`          | `ha-card` while it draws the [day line](/features/todos#the-day-line), as `::before` and `::after` on each `.event` and to-do row |
+| `.day-heading`       | a List day's date while the day line is drawn, a heading; Columns' is its `.column-date-content`                                  |
+| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                              |
+| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                             |
+| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                                  |
+| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot                             |
+| `.todos-entry`       | the view switcher's To-dos segment                                                                                                |
+
+On a day with to-dos, an event a to-do or **+N more** follows carries `event-run-end`, and one a
+to-do precedes `event-run-start`: a tinted event rounds that end, as the first and last of a day
+do.
 
 ### Custom Title Styling
 

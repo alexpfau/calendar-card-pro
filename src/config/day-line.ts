@@ -14,7 +14,7 @@
  * whose events are tinted, a 4px `event_gap`. It overrides nothing written.
  */
 
-import type { TodoSetup } from './todo-config';
+import { type TodoSetup, resolveTodoSetup } from './todo-config';
 import type * as Types from './types';
 import { isConfigBlock } from '../utils/helpers';
 
@@ -128,5 +128,40 @@ export function withDayLine(
       ? { event_gap: TINTED_LINE_GAP }
       : {}),
     _dayLine: { anchorToday: list && !written(raw, view, 'today_indicator_position') },
+  };
+}
+
+/** The options the line brings a value for where they are unwritten, at the top level. */
+export const LINE_DEFAULT_KEYS = [
+  'date_vertical_alignment',
+  'event_gap',
+  'today_indicator_position',
+] as const;
+
+/**
+ * What the line brings at the top level, as the editor shows a card's options: List's date on top
+ * where List draws the line, and a tinted card's 4px gap where List or Columns draws it, each only
+ * where the top level writes nothing. The card reads a layout's block as well (`withDayLine`);
+ * the editor resolves a block over these as it resolves one over any top-level value.
+ *
+ * @param raw - The configuration as written
+ * @param merged - The configuration merged over the defaults
+ * @returns The values, none on a card that draws no line
+ */
+export function rootDefaults(
+  raw: Readonly<Record<string, unknown>>,
+  merged: Readonly<Types.Config>,
+): Partial<Pick<Types.Config, 'date_vertical_alignment' | 'event_gap'>> {
+  const setup = resolveTodoSetup(raw, merged);
+  if (setup.kind === 'none') return {};
+  const unwritten = (key: string) => raw[key] === undefined || raw[key] === null;
+  const list = drawsDayLine(raw, 'list', setup);
+  return {
+    ...(list && unwritten('date_vertical_alignment') ? { date_vertical_alignment: 'top' } : {}),
+    ...((list || drawsDayLine(raw, 'column', setup)) &&
+    merged.event_background_opacity > 0 &&
+    unwritten('event_gap')
+      ? { event_gap: TINTED_LINE_GAP }
+      : {}),
   };
 }
