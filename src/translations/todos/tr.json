@@ -48,16 +48,16 @@
     "one": "{count} gösteriliyor",
     "other": "{count} gösteriliyor"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Taşınıyor…",
+  "movedToList": "{list} listesine taşındı",
+  "moveDisclosure": "Yeni bir yapılacak olarak taşınır. Alt görevler veya öncelik gibi Home Assistant'ın göstermediği ayrıntılar aktarılmayabilir.",
+  "moveNotStarted": "Taşınamadı. Hiçbir şey değişmedi.",
+  "moveNotConfirmed": "{target} listesi kopyayı onaylamadı. {source} listesinden hiçbir şey silinmedi.",
+  "moveTargetConflict": "{target} listesi taşıma sırasında değişti. {source} listesinden hiçbir şey silinmedi.",
+  "moveSourceChanged": "Taşıma sırasında {source} listesinde değiştiği için oradan silinmedi. {target} listesine bir kopya eklendi.",
+  "moveSourceMissing": "Bu yapılacak artık {source} listesinde yok. {target} listesine bir kopya eklendi.",
+  "moveNotDeleted": "{target} listesine bir kopya eklendi. {source} listesinden hiçbir şey silinmedi.",
+  "removeNotConfirmed": "{target} listesine bir kopya eklendi. {source} listesinden kaldırma işlemi onaylanmadı.",
+  "reopenToMove": "Başka bir listeye taşımak için tamamlanmadı olarak işaretleyin.",
+  "mayStopRepeating": "{list} listesi bu yapılacağı tekrarlamayı bırakabilir."
 }

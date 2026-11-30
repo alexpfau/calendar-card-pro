@@ -13,7 +13,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { deepActive } from './checkoff';
+import { deepActive, inClosedDialog } from './checkoff';
 import { createGrid } from './grid';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
@@ -339,7 +339,33 @@ export function createCalendar(
     if (host.inert()) return;
     const inner = itemSession(session, todo.row.listId, todo.row.key, () => host.requestUpdate());
     if (!inPanel) {
-      host.openPopover(inner, anchor);
+      // Where closing found nothing to give focus back to (spec §13.3): to the to-do's own control
+      // on its day where it was only drawn anew, else down its chain, since it left under its
+      // details, moved or deleted. Queued: details closed at once end before Home Assistant's
+      // dialog manager hears, and it takes focus off whatever holds it as it does.
+      const was = focusIn(host.root());
+      host.openPopover(
+        was
+          ? whenEnded(inner, () =>
+              queueMicrotask(() => {
+                const root = host.root();
+                if (was.element.isConnected || !root?.host.isConnected) return;
+                const now = deepActive();
+                const nowhere =
+                  !now || now === document.body || now === root.host || inClosedDialog(now);
+                if (!nowhere) return;
+                const again = targets(root).find(
+                  (element) =>
+                    dayOf(element) === was.day &&
+                    element.closest('[data-key]')?.getAttribute('data-key') === todo.row.key,
+                );
+                if (again) again.focus({ preventScroll: true });
+                else chain(session, was);
+              }),
+            )
+          : inner,
+        anchor,
+      );
       return;
     }
     // Stacked above the Day Panel: its close is kept, so the panel takes it along (spec §4.7).
@@ -981,17 +1007,6 @@ export function createCalendar(
   const live = (element: HTMLElement | null | undefined) =>
     element?.isConnected ? element : undefined;
 
-  /** Whether an element is inside a dialog that has closed, across shadow roots: nowhere to be. */
-  const inClosedDialog = (element: Element) => {
-    for (let at: Element | null = element; at;) {
-      const dialog = at.closest('dialog');
-      if (dialog) return !dialog.open;
-      const root = at.getRootNode();
-      at = root instanceof ShadowRoot ? root.host : null;
-    }
-    return false;
-  };
-
   /** An element focus can be moved to, given `tabindex="-1"` where it takes none of its own. */
   const focusable = (element: HTMLElement | undefined) => {
     if (element && element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
@@ -1011,9 +1026,11 @@ export function createCalendar(
   /** The calendar to-do controls whose leaving moves focus: the targets and the checkboxes. */
   const TRACKED = `${TARGETS}, [data-todo-day] input.todo-ring`;
 
-  const targets = (root: ParentNode | null): HTMLElement[] => [
-    ...(root?.querySelectorAll<HTMLElement>(TARGETS) ?? []),
-  ];
+  const targets = (root: ParentNode | null): HTMLElement[] =>
+    // Never a copy drawn to be measured, such as the Day List's (`renderListStaging`): it is inert.
+    [...(root?.querySelectorAll<HTMLElement>(TARGETS) ?? [])].filter(
+      (element) => !element.closest('[inert]'),
+    );
 
   /** The day a calendar to-do control is on. */
   const dayOf = (element: HTMLElement) =>

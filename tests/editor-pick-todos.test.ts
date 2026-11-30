@@ -23,7 +23,6 @@ import { layOutGrid } from './helpers/grid-geometry';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { PAGES } from '../src/rendering/editor/pages';
 import {
@@ -145,7 +144,6 @@ const frames = {
 let unlayOut: () => void = () => {};
 
 /** The to-do surfaces this build turns on, which every test here starts from and goes back to. */
-const SHIPPED_SURFACES = [...TodoConfig.TODO_SURFACES];
 
 beforeEach(() => {
   recorder = new Recorder();
@@ -156,15 +154,12 @@ beforeEach(() => {
     setTimeout(() => callback(Date.now()), 16) as unknown as number;
   window.cancelAnimationFrame = (id) => clearTimeout(id);
   recorder.install();
-  for (const surface of SHIPPED_SURFACES) TodoConfig.TODO_SURFACES.add(surface);
 });
 
 afterEach(() => {
   unlayOut();
   unlayOut = () => {};
   document.body.replaceChildren();
-  TodoConfig.TODO_SURFACES.clear();
-  for (const surface of SHIPPED_SURFACES) TodoConfig.TODO_SURFACES.add(surface);
   vi.useRealTimers();
   recorder.uninstall();
   window.requestAnimationFrame = frames.request;

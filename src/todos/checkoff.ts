@@ -145,6 +145,22 @@ export function deepActive(): Element | null {
   return active;
 }
 
+/**
+ * Whether an element is inside a dialog that has closed, across shadow roots: nowhere to be.
+ *
+ * @param element - The element
+ * @returns Whether it is
+ */
+export function inClosedDialog(element: Element): boolean {
+  for (let at: Element | null = element; at;) {
+    const dialog = at.closest('dialog');
+    if (dialog) return !dialog.open;
+    const root = at.getRootNode();
+    at = root instanceof ShadowRoot ? root.host : null;
+  }
+  return false;
+}
+
 //-----------------------------------------------------------------------------
 // THE LEDGER
 //-----------------------------------------------------------------------------

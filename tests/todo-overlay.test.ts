@@ -93,14 +93,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
   recorder.install();
-  for (const surface of ['view', 'sidebar', 'filter', 'calendar'] as const) {
-    TodoConfig.TODO_SURFACES.add(surface);
-  }
 });
 
 afterEach(() => {
   document.body.replaceChildren();
-  TodoConfig.TODO_SURFACES.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
   recorder.uninstall();

@@ -5,8 +5,8 @@
  * Each case mounts the real card, presses one way in to adding an event, and records what the
  * card handed the popover (functions and elements named, nothing else changed) and the popover as
  * it draws, one node to a line with Lit's marker numbers masked. It records twice: a card with no
- * to-do list, and a card whose one list cannot take a new to-do, which loads the real `todos.js`
- * with every surface on. Both must open exactly today's form: the switch is for a card that can
+ * to-do list, and a card whose one list cannot take a new to-do, which loads the real `todos.js`.
+ * Both must open exactly today's form: the switch is for a card that can
  * add both kinds (spec §10.1).
  *
  * The records were written on the tree before the shared add landed. One that differs is a stop,
@@ -20,7 +20,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Recorder, deliverWidth, serializeNodes, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
@@ -337,11 +336,6 @@ async function record(entry: Case, lists: boolean): Promise<string> {
   recorder.install();
   const opened: unknown[] = [];
   const stopDialogs = dialogManager(opened);
-  const surfaces = [...TodoConfig.TODO_SURFACES];
-  if (lists)
-    for (const surface of ['view', 'sidebar', 'filter', 'calendar'] as const) {
-      TodoConfig.TODO_SURFACES.add(surface);
-    }
   try {
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
     card.setConfig({
@@ -374,8 +368,6 @@ async function record(entry: Case, lists: boolean): Promise<string> {
     document.body.replaceChildren();
     recorder.uninstall();
     vi.useRealTimers();
-    TodoConfig.TODO_SURFACES.clear();
-    for (const surface of surfaces) TodoConfig.TODO_SURFACES.add(surface);
   }
 }
 

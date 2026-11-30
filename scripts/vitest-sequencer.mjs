@@ -34,8 +34,9 @@ import { relative, sep } from 'node:path';
  * runs of one commit (46151803543, attempts 1 and 2, Nov 28), since in each one of the four
  * runners ran every file 35 to 40% slower than the other three, a different one each time. The
  * six `editor-field-index` files, split since, from the lower of two runs of their own
- * (46155827293 and 46156430514, Nov 28), and `todo-zero-impact` likewise once the calendar's days
- * took to-dos (46270613045 and 46272678948, Nov 29: 143 s on a slow runner, 110 s on another).
+ * (46155827293 and 46156430514, Nov 28), and `todo-zero-impact` likewise once each of its cases
+ * ran once rather than with and without the to-do surfaces (46347766604 and 46350025750, Nov 30:
+ * 57.9 s, and 83.4 s on a slow runner).
  * `todo-projection-goldens`, `todo-grid` and `editor-pick-todos` once Grid took to-dos, from the
  * lower of attempts 1 and 4 of 46290138478 (Nov 29). `editor-hass-feeds`, `todo-view`,
  * `editor-quick-setup`, `editor-search-full`, `editor-pages`, `editor-misplaced-notice`,
@@ -52,7 +53,6 @@ import { relative, sep } from 'node:path';
  */
 export const WEIGHTS = {
   'tests/editor-workspace.test.ts': 133,
-  'tests/todo-zero-impact.test.ts': 110,
   'tests/editor-warm-up-corpus-1.test.ts': 97,
   'tests/editor-warm-up-corpus-2.test.ts': 97,
   'tests/editor-warm-up-corpus-3.test.ts': 97,
@@ -65,6 +65,7 @@ export const WEIGHTS = {
   'tests/editor-reachability-2.test.ts': 83,
   'tests/editor-reachability-3.test.ts': 76,
   'tests/editor-reachability-1.test.ts': 75,
+  'tests/todo-zero-impact.test.ts': 58,
   'tests/editor-grid-reconciliation.test.ts': 57,
   'tests/editor-routing.test.ts': 57,
   'tests/editor-config-migration.test.ts': 44,

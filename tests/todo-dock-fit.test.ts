@@ -12,7 +12,6 @@ import '../src/calendar-card-pro';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint, writeViewChoice } from '../src/utils/view-choice';
@@ -44,9 +43,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
   recorder.install();
-  for (const surface of ['view', 'sidebar', 'filter'] as const) {
-    TodoConfig.TODO_SURFACES.add(surface);
-  }
   localStorage.clear();
 });
 

@@ -12,7 +12,6 @@ import '../src/calendar-card-pro';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { SEND_TIMEOUT } from '../src/todos/ops';
@@ -90,8 +89,6 @@ const LIST_CARD = { todo_lists: [CHORES, SHOPPING], view: 'month', toolbar: { sh
 let recorder: Recorder;
 /** Each popover a card asked Home Assistant to show. */
 let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
-/** The surfaces as the module ships them, put back after each test. */
-const SHIPPED = [...TodoConfig.TODO_SURFACES];
 
 beforeEach(() => {
   requests = [];
@@ -99,16 +96,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
   recorder.install();
-  // The To-dos view alone, whichever test runs first: the shipped set also has the sidebar, which
-  // draws the calendar's ◧ where these tests expect its room.
-  TodoConfig.TODO_SURFACES.clear();
-  TodoConfig.TODO_SURFACES.add('view');
 });
 
 afterEach(() => {
   document.body.replaceChildren();
-  TodoConfig.TODO_SURFACES.clear();
-  for (const surface of SHIPPED) TodoConfig.TODO_SURFACES.add(surface);
   vi.useRealTimers();
   recorder.uninstall();
 });
@@ -913,8 +904,11 @@ describe('+ in the To-dos view', () => {
     const at = home();
     const card = await mount({ ...LIST_CARD, toolbar: { show: true, legend: false } }, at);
     const start = () => $$(card, '.toolbar-start > *').map((each) => each.className);
-    // ◧'s room, then +.
-    expect(start()).toEqual(['todos-slot', 'toolbar-button add-event-button']);
+    // ◧, then +.
+    expect(start()).toEqual([
+      'toolbar-button todos-button pressed',
+      'toolbar-button add-event-button',
+    ]);
     const calendarAdd = $(card, '.toolbar-start .add-event-button');
     expect(calendarAdd?.getAttribute('aria-label')).toBe('Add item');
     calendarAdd!.click();
@@ -1028,7 +1022,6 @@ describe('an overlay drawn without a toolbar', () => {
 
 describe('the title in the To-dos view', () => {
   it('sits over the pane’s heading, beside the rail or alone, as it sits over the calendar', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, title: 'Family' }, home());
     const heading = () => $(card, '.toolbar-heading')!;
     expect($(card, '.todo-sidebar')?.style.inlineSize).toBe('320px');
@@ -1054,7 +1047,6 @@ describe('the title in the To-dos view', () => {
   });
 
   it('opens and closes the sidebar and the rail as one, from ◧ in either body', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, title: 'Family' }, home());
     expect($(card, '.todo-sidebar')).not.toBeNull();
     await press(card, '[aria-controls="todo-sidebar"]');
@@ -1074,7 +1066,6 @@ describe('the title in the To-dos view', () => {
   });
 
   it('starts the rail as the sidebar starts, and open on a card of lists alone', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const closed = await mount(
       { ...LIST_CARD, title: 'Family', todos: { sidebar: 'closed' } },
       home(),

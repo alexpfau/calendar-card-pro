@@ -16,12 +16,14 @@ import {
   DUST,
   ERRANDS,
   INBOX,
+  LETTER,
   LIST_CARD,
   MILK,
   REPAIRS,
   SHOPPING,
   adds,
   details,
+  key,
   lines,
   removes,
   text,
@@ -354,5 +356,129 @@ describe('what a move draft carries', () => {
       'A copy was added to Shopping. Nothing was deleted from Chores.',
     );
     expect(removes(at)).toEqual([]);
+  });
+});
+
+/**
+ * A to-do that leaves under its details, moved here, hands focus on once they close, where
+ * closing found nothing to give it back to (spec §13.3): never to the page.
+ */
+describe('focus once the details of a moved to-do close', () => {
+  /** Moves the to-do to Shopping and lets the details play their way out. */
+  const moveAway = async (opened: Awaited<ReturnType<typeof details>>, uid: string) => {
+    const { at, draw, pick, press } = opened;
+    const item = CHORE_ITEMS.find((each) => each.uid === uid)!;
+    await pick(SHOPPING);
+    await press('Save');
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', item.summary)]);
+    await draw();
+    at.fake.reads[0].resolve({ items: CHORE_ITEMS });
+    await draw();
+    removes(at)[0].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((each) => each !== item),
+    );
+    await draw();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await draw();
+    expect(opened.root.querySelector('dialog')!.open).toBe(false);
+    expect(text($(opened.card, '.todo-status'))).toBe('Moved to Shopping');
+  };
+
+  /** What holds focus in the card, through its shadow root. */
+  const focused = (card: Parameters<typeof $>[0]) => card.shadowRoot!.activeElement as HTMLElement;
+
+  it('goes to the next row’s details in the To-dos view', async () => {
+    const opened = await details('d1');
+    const order = [...opened.card.shadowRoot!.querySelectorAll<HTMLElement>('[data-key]')].map(
+      (row) => row.dataset.key,
+    );
+    await moveAway(opened, 'd1');
+    const active = focused(opened.card);
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    const now = active.closest<HTMLElement>('[data-key]')!.dataset.key;
+    expect(order.indexOf(now)).toBe(order.indexOf(key(CHORES, 'd1')) + 1);
+  });
+
+  it('goes to the next row’s details in the sidebar', async () => {
+    const opened = await details('w1', { within: '.todo-sidebar' });
+    await moveAway(opened, 'w1');
+    const active = focused(opened.card);
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    expect(active.closest('.todo-sidebar')).not.toBeNull();
+    expect(active.closest('[data-key]')?.getAttribute('data-key')).toBe(key(CHORES, 'b1'));
+  });
+
+  it('goes down its day’s chain on the calendar', async () => {
+    const opened = await details('w1', {
+      within: '.content-container',
+      config: { view: 'list' },
+    });
+    await moveAway(opened, 'w1');
+    const active = focused(opened.card);
+    // Its day held nothing else: the next day's first.
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    expect(active.closest('.content-container')).not.toBeNull();
+    expect(active.closest('[data-key]')?.getAttribute('data-key')).toBe(key(CHORES, 'b1'));
+  });
+
+  it('comes back to its own control on its day where the to-do was only drawn anew', async () => {
+    // An Inbox to-do on its day, which nothing redraws, and which a chain would hand focus to.
+    const PARCEL = pushed('i2', 'Post the parcel', { due: '2026-11-21' });
+    const opened = await details('w1', {
+      within: '.content-container',
+      config: { view: 'list' },
+      inbox: [LETTER, PARCEL],
+    });
+    const { card, element, draw } = opened;
+    const opener = `.content-container [data-key="${CSS.escape(key(CHORES, 'w1'))}"] .todo-body`;
+    const before = card.shadowRoot!.querySelector(opener);
+    expect(
+      card.shadowRoot!.querySelector(`[data-key="${CSS.escape(key(INBOX, 'i2'))}"]`),
+    ).not.toBeNull();
+    // Chores stops taking updates: its rows can no longer be checked, so each is drawn anew.
+    const hass = card.hass!;
+    const chores = hass.states[CHORES];
+    card.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        [CHORES]: { ...chores, attributes: { ...chores.attributes, supported_features: 123 } },
+      },
+    } as typeof hass;
+    await draw();
+    expect(before?.isConnected).toBe(false);
+    (element as unknown as { closeDialog(): boolean }).closeDialog();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await draw();
+    expect(focused(card)).toBe(card.shadowRoot!.querySelector(opener));
+  });
+
+  it('never gives focus to an inert copy drawn to be measured, as the Day List’s', async () => {
+    const opened = await details('w1', { within: '.content-container', config: { view: 'list' } });
+    const { card, element, draw } = opened;
+    const cell = card
+      .shadowRoot!.querySelector(
+        `.content-container [data-key="${CSS.escape(key(CHORES, 'w1'))}"]`,
+      )!
+      .closest<HTMLElement>('[data-todo-day]')!;
+    // A narrow month measures its Day List from such a copy (`renderListStaging`); here the row
+    // folds away behind "+N more" while its details are open, and only the copy is left.
+    const copy = document.createElement('div');
+    copy.setAttribute('inert', '');
+    copy.setAttribute('aria-hidden', 'true');
+    copy.append(cell.cloneNode(true));
+    card.shadowRoot!.querySelector('.content-container')!.append(copy);
+    cell.remove();
+    (element as unknown as { closeDialog(): boolean }).closeDialog();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await draw();
+    const active = focused(card);
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    expect(active.closest('[inert]')).toBeNull();
   });
 });

@@ -48,16 +48,16 @@
     "one": "{count} mostrada",
     "other": "{count} mostrades"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "S'està movent…",
+  "movedToList": "S'ha mogut a {list}",
+  "moveDisclosure": "Es mou com una tasca nova. Pot ser que els detalls que Home Assistant no mostra, com ara les subtasques o la prioritat, no es conservin.",
+  "moveNotStarted": "No s'ha pogut moure. No ha canviat res.",
+  "moveNotConfirmed": "{target} no ha confirmat la còpia. No s'ha eliminat res de {source}.",
+  "moveTargetConflict": "{target} ha canviat durant el trasllat. No s'ha eliminat res de {source}.",
+  "moveSourceChanged": "La tasca ha canviat a {source} durant el trasllat, així que no s'ha eliminat d'allà. S'ha afegit una còpia a {target}.",
+  "moveSourceMissing": "La tasca ja no és a {source}. S'ha afegit una còpia a {target}.",
+  "moveNotDeleted": "S'ha afegit una còpia a {target}. No s'ha eliminat res de {source}.",
+  "removeNotConfirmed": "S'ha afegit una còpia a {target}. No s'ha confirmat que s'hagi eliminat de {source}.",
+  "reopenToMove": "Torna-la a obrir per moure-la a una altra llista.",
+  "mayStopRepeating": "Pot ser que {list} deixi de repetir-la."
 }

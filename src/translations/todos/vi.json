@@ -45,16 +45,16 @@
   "shownCount": {
     "other": "đang hiện {count}"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Đang di chuyển…",
+  "movedToList": "Đã chuyển sang {list}",
+  "moveDisclosure": "Sẽ chuyển thành một việc cần làm mới. Các chi tiết Home Assistant không hiển thị, như tác vụ con hoặc mức độ ưu tiên, có thể không được chuyển theo.",
+  "moveNotStarted": "Không di chuyển được. Không có gì thay đổi.",
+  "moveNotConfirmed": "{target} không xác nhận bản sao. Không có gì bị xóa khỏi {source}.",
+  "moveTargetConflict": "{target} đã thay đổi trong lúc di chuyển. Không có gì bị xóa khỏi {source}.",
+  "moveSourceChanged": "Việc cần làm đã thay đổi ở {source} trong lúc di chuyển nên không bị xóa khỏi đó. Đã thêm một bản sao vào {target}.",
+  "moveSourceMissing": "Việc cần làm không còn trong {source}. Đã thêm một bản sao vào {target}.",
+  "moveNotDeleted": "Đã thêm một bản sao vào {target}. Không có gì bị xóa khỏi {source}.",
+  "removeNotConfirmed": "Đã thêm một bản sao vào {target}. Việc xóa khỏi {source} chưa được xác nhận.",
+  "reopenToMove": "Đánh dấu là chưa hoàn thành để chuyển sang danh sách khác.",
+  "mayStopRepeating": "{list} có thể sẽ ngừng lặp lại việc cần làm này."
 }

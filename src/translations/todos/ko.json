@@ -45,16 +45,16 @@
   "shownCount": {
     "other": "{count}개 표시됨"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "이동 중…",
+  "movedToList": "{list}(으)로 이동됨",
+  "moveDisclosure": "새 할 일로 만들어 이동합니다. 하위 작업이나 우선순위처럼 Home Assistant에 표시되지 않는 세부 정보는 함께 옮겨지지 않을 수 있습니다.",
+  "moveNotStarted": "이동하지 못했습니다. 변경된 내용은 없습니다.",
+  "moveNotConfirmed": "{target}에서 사본이 확인되지 않았습니다. {source}에서는 아무것도 삭제되지 않았습니다.",
+  "moveTargetConflict": "이동 중에 {target}에 변경 사항이 생겼습니다. {source}에서는 아무것도 삭제되지 않았습니다.",
+  "moveSourceChanged": "이동 중에 {source}에서 이 할 일이 변경되어 그곳에서는 삭제되지 않았습니다. {target}에 사본이 추가되었습니다.",
+  "moveSourceMissing": "이 할 일이 더 이상 {source}에 없습니다. {target}에 사본이 추가되었습니다.",
+  "moveNotDeleted": "{target}에 사본이 추가되었습니다. {source}에서는 아무것도 삭제되지 않았습니다.",
+  "removeNotConfirmed": "{target}에 사본이 추가되었습니다. {source}에서의 제거는 확인되지 않았습니다.",
+  "reopenToMove": "다른 목록으로 이동하려면 미완료로 되돌리세요.",
+  "mayStopRepeating": "{list}에서 이 할 일의 반복이 중단될 수 있습니다."
 }

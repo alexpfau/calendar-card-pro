@@ -48,16 +48,16 @@
     "one": "{count} vist",
     "other": "{count} vist"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Blir flytta…",
+  "movedToList": "Flytta til {list}",
+  "moveDisclosure": "Blir flytta som eit nytt gjeremål. Detaljar som Home Assistant ikkje viser, til dømes deloppgåver eller prioritet, blir kanskje ikkje overførte.",
+  "moveNotStarted": "Gjeremålet kunne ikkje flyttast. Ingenting vart endra.",
+  "moveNotConfirmed": "{target} har ikkje stadfest nokon kopi. Ingenting vart sletta frå {source}.",
+  "moveTargetConflict": "{target} vart endra under flyttinga. Ingenting vart sletta frå {source}.",
+  "moveSourceChanged": "Gjeremålet vart endra i {source} under flyttinga, så det vart ikkje sletta der. Ein kopi vart lagd til i {target}.",
+  "moveSourceMissing": "Gjeremålet finst ikkje lenger i {source}. Ein kopi vart lagd til i {target}.",
+  "moveNotDeleted": "Ein kopi vart lagd til i {target}. Ingenting vart sletta frå {source}.",
+  "removeNotConfirmed": "Ein kopi vart lagd til i {target}. Fjerninga frå {source} vart ikkje stadfest.",
+  "reopenToMove": "Opne gjeremålet igjen for å flytte det til ei anna liste.",
+  "mayStopRepeating": "{list} kan slutte å gjenta gjeremålet."
 }
