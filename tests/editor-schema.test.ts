@@ -814,6 +814,7 @@ describe('editor: change detection', () => {
       'allday_badge_color_mode',
       'allday_badge_position',
       'countdown_once_per_day',
+      'day_line_mode',
       'filter_duplicates_mode',
       'fixed_height',
       'height_mode',
@@ -978,6 +979,9 @@ describe('editor: applicability', () => {
       lanes: ['column', 'grid', 'list'],
       min_lane_width: ['grid', 'list'],
       lanes_fallback: ['list'],
+      // The line through a day's items: a grid's events sit on its hours and a month's in its
+      // cells, with no run of rows to join.
+      day_line: ['column', 'list'],
       // Grid marks the present with its now line; `gridTimedEventContentParts` clears the
       // label whatever the option resolves to. Month's day list draws List's rows, which
       // carry it.
@@ -1988,6 +1992,8 @@ describe('editor: the panel set', () => {
       buildConfig({ event_tap_action: { action: 'none' } }),
       // How narrow a lane may be is held back until there are lanes to size.
       buildConfig({ lanes: true }),
+      // The day line is offered only on a card with lists and a calendar.
+      buildConfig({ todo_lists: ['todo.chores'] }),
       buildConfig({
         weather: { entity: 'weather.home', position: 'both', date: {}, event: {} },
       }),
@@ -2019,6 +2025,7 @@ describe('editor: the panel set', () => {
       card_height: 'height_mode',
       card_max_height: 'height_mode',
       filter_duplicates: 'filter_duplicates_mode',
+      day_line: 'day_line_mode',
     };
 
     // `weather` and every registered view block are containers offered as their members

@@ -50,6 +50,8 @@ const CARD_CONFIGS: ReadonlyArray<Partial<Types.Config>> = [
   { allday_badge: 'time', allday_badge_color: '#ff0000' },
   { language: 'de' },
   { show_countdown: true },
+  // The Day Line, built only on a card with lists.
+  { todo_lists: ['todo.chores'] },
 ];
 
 describe('editor search finds the control that writes a key', () => {
