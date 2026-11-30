@@ -16,7 +16,13 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
-import { layOutGrid, setDateWidth, setPlaneHeight, setWeatherWidth } from './helpers/grid-geometry';
+import {
+  layOutGrid,
+  setDateWidth,
+  setMarkPartWidth,
+  setPlaneHeight,
+  setWeatherWidth,
+} from './helpers/grid-geometry';
 import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
 import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -302,6 +308,7 @@ beforeEach(() => {
   heldForecast = null;
   setDateWidth(60);
   setWeatherWidth(0);
+  setMarkPartWidth(30);
   setPlaneHeight(900);
   document.body.replaceChildren();
 });
@@ -772,6 +779,35 @@ describe('Grid’s to-dos', () => {
     card.requestUpdate();
     await play(card, 100);
     expect(where()).toEqual(first);
+    // Bounded to the column, its parts wrap there, and a part too wide alone wraps its glyph.
+    const wraps = declarations(todoStyles(css).cssText)
+      .filter(
+        (each) =>
+          each.selectors.some((selector) => selector.startsWith('.todo-grid-mark.below')) &&
+          ['flex-wrap', 'max-inline-size'].includes(each.property),
+      )
+      .map((each) => `${each.selectors.join(', ')} { ${each.property}: ${each.value} }`);
+    expect(wraps).toEqual([
+      '.todo-grid-mark.below { flex-wrap: wrap }',
+      '.todo-grid-mark.below > * { flex-wrap: wrap }',
+      '.todo-grid-mark.below > * { max-inline-size: 100% }',
+    ]);
+  });
+
+  it('measures again when a mark’s own size is reported changed, the markers shown', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount();
+    const mark = () => $(card, '.todo-grid-mark')!;
+    expect(mark().classList.contains('below')).toBe(false);
+    expect(deliverWidth(mark(), 30, 24)).toBeGreaterThan(0);
+    await play(card, 100);
+    // A larger font widens its parts past the 86px the date leaves them, with nothing redrawn.
+    setMarkPartWidth(90);
+    deliverWidth(mark(), 90, 24);
+    const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
+    expect(stale().every((each) => !each)).toBe(true);
+    await play(card, 100);
+    expect(mark().classList.contains('below')).toBe(true);
   });
 
   it('paints a day’s mark over its date’s box, which spans the header, so a press reaches it', () => {

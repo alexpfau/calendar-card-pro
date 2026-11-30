@@ -2301,10 +2301,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* On the second line its parts wrap within its own column, so a cramped day's never reach the
-       next day's; the card bounds it to the column (grid.ts). */
+       next day's; the card bounds it to the column (grid.ts). A part too wide for it alone wraps
+       its glyph above its number. */
     .todo-grid-mark.below {
       align-self: start;
       flex-wrap: wrap;
+    }
+
+    .todo-grid-mark.below > * {
+      flex-wrap: wrap;
+      max-inline-size: 100%;
     }
 
     .todo-grid-overdue,

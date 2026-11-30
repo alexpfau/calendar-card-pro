@@ -40,6 +40,9 @@ const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
 /** The room the marks after a date need beside it: two 24px targets and the gaps around them. */
 const MARK_GAP = 4;
 
+/** A day's mark and its parts, watched for a size a font or a theme changes. */
+const MARK_PARTS = '.todo-grid-mark, .todo-grid-mark > *';
+
 /** What draws on a day header's date line: its number, its month and its weather. */
 const DATE_LINE =
   '.column-date-content > .day, .column-date-content > .month, .column-date-content > .weather';
@@ -567,13 +570,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const was = state.sizes.get(entry.target);
         if (was !== size) moved = true;
         // A probe's size, which a font changes, moves the markers with it as drawn; measured again,
-        // they are not hidden for it, which would take the focus from one. Nor for a date's part,
-        // which moves only a day's mark.
+        // they are not hidden for it, which would take the focus from one. Nor for a date's part
+        // or a mark's, which move only a day's mark.
         if (
           was !== undefined &&
           was !== size &&
           !entry.target.matches(PROBE_PARTS) &&
-          !entry.target.matches(DATE_LINE)
+          !entry.target.matches(DATE_LINE) &&
+          !entry.target.matches(MARK_PARTS)
         ) {
           resized = true;
         }
@@ -731,7 +735,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           ? cell.right - Math.max(...line.map((box) => box.right))
           : Math.min(...line.map((box) => box.left)) - cell.left;
         // Its width on one line, its parts and the gaps between them: a mark on the second line
-        // wraps within its column, and its narrower box there must not bring it back up.
+        // wraps within its column, and its narrower box there must not bring it back up. Watched,
+        // since a font or a theme can widen it with nothing redrawn.
+        watched.push(element, ...element.children);
         const pieces = [...element.children].map((part) => part.getBoundingClientRect().width);
         const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
         const width = Math.max(

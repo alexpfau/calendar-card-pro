@@ -8,8 +8,8 @@
  * `--calendar-card-grid-rule-width`, as the container writes it;
  * day headers are 150 px wide and 50 tall, their date's line a set width (`setDateWidth`), and a
  * day's weather, where it draws one, 6 px after it and a set width (`setWeatherWidth`); a day's
- * mark is 30 px a part on the date's line, and on a second line, where its column wraps it, as
- * wide as one part. Everything else measures as happy-dom does.
+ * mark is a set width a part (`setMarkPartWidth`) on the date's line, and on a second line, where
+ * its column wraps it, as wide as one part. Everything else measures as happy-dom does.
  */
 
 import { vi } from 'vitest';
@@ -75,6 +75,14 @@ export function setWeatherWidth(width: number): void {
   weatherWidth = width;
 }
 
+/** How wide each part of a day's mark is: 30 px unless told. */
+let markPartWidth = 30;
+
+/** Sets how wide each part of a day's mark is, as a font or a theme changes it. */
+export function setMarkPartWidth(width: number): void {
+  markPartWidth = width;
+}
+
 /** How tall a day's plane is: 900 px, a pixel a minute, unless told otherwise. */
 let planeHeight = 900;
 
@@ -115,9 +123,10 @@ export function layOutGrid(): () => void {
       return rect(cell.left + dateWidth + 6, 25, weatherWidth, weatherWidth > 0 ? 20 : 0);
     }
     if (this.matches('.todo-grid-mark')) {
-      return rect(0, 0, this.classList.contains('below') ? 30 : this.childElementCount * 30, 24);
+      const parts = this.classList.contains('below') ? 1 : this.childElementCount;
+      return rect(0, 0, parts * markPartWidth, 24);
     }
-    if (this.parentElement?.matches('.todo-grid-mark')) return rect(0, 0, 30, 24);
+    if (this.parentElement?.matches('.todo-grid-mark')) return rect(0, 0, markPartWidth, 24);
     if (this.matches('.todo-grid-day')) {
       const container = this.closest('.grid-container');
       const body = [...(container?.children ?? [])].filter((child) =>
