@@ -231,6 +231,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline: none;
     }
 
+    /* Every other count beside a heading or a label reads smaller than it, in regular weight, as
+       the pane's and the sidebar headers' do: the sidebar's Today segment, All's list cards and a
+       list's Completed fold. An overdue count keeps its ink. */
+    .todo-sb-segment > .todo-count,
+    .todo-card-heading .todo-count,
+    .todo-card-heading .todo-badge,
+    .todo-fold > .todo-count {
+      font-size: 0.75em;
+      font-weight: 400;
+    }
+
     .todo-pane-heading:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: 2px;
