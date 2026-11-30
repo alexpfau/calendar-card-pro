@@ -1254,13 +1254,8 @@ function renderListLaneAcross(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
-  keys: ReadonlyArray<string> = [],
 ): TemplateResult | typeof nothing {
-  // A day's to-dos that no drawn lane takes, its overdue entry and its "+N more" take this row of
-  // their own under the lanes (spec §5).
-  const all = todoLeaves(day.todos);
-  const leaves = all?.inLane(day.todos, null, keys) ? all : undefined;
-  if (events.length === 0 && !leaves) return nothing;
+  if (events.length === 0) return nothing;
   const acrossDay: Types.EventsByDay = { ...day, events: [...events] };
   const row = (index: number, at = index, rows?: number, run?: EventRun) =>
     renderEvent(
@@ -1281,22 +1276,18 @@ function renderListLaneAcross(
       run,
     );
 
-  return html`<div
-    class=${over && !leaves ? 'lane-cell lane-across lane-over' : 'lane-cell lane-across'}
-  >
+  return html`<div class=${over ? 'lane-cell lane-across lane-over' : 'lane-cell lane-across'}>
     <table class="day-table">
       ${
-        leaves
-          ? leaves.rows('list', day.todos, { events, event: row, lane: null, lanes: keys })
-          : // On a card with lists, keyed as the leaves key them, so a row is kept as the day's
-            // to-dos come and go; a card without lists keeps its rows by their place, as it did.
-            config.todo_lists?.length
-            ? repeat(
-                acrossDay.events,
-                (event, index) => `${event._entityId}-${event.summary}-${index}`,
-                (_event, index) => row(index),
-              )
-            : acrossDay.events.map((_event, index) => row(index))
+        // On a card with lists, keyed as the leaves key them, so a row is kept as the day's to-dos
+        // come and go; a card without lists keeps its rows by their place, as it did.
+        config.todo_lists?.length
+          ? repeat(
+              acrossDay.events,
+              (event, index) => `${event._entityId}-${event.summary}-${index}`,
+              (_event, index) => row(index),
+            )
+          : acrossDay.events.map((_event, index) => row(index))
       }
     </table>
   </div>`;
@@ -1392,7 +1383,6 @@ function renderLaneDay(
         hass,
         eventsTappable,
         dayLabelId,
-        keys,
       )}
     </div>
   `;

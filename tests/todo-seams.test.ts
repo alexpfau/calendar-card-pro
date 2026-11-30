@@ -1631,7 +1631,7 @@ describe('the renderers’ and the popover’s seams', () => {
             <td class="event">${mark(layout, todos)}</td>
           </tr>`,
     ],
-    inLane: (_todos, lane) => lane === null,
+    inLane: (_todos, lane, lanes) => lane === lanes[0],
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
@@ -1942,7 +1942,6 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
       '.todo-info',
       '.todo-add-info',
       '.todo-row > .todo-body',
-      '.todo-cal-more',
       // Only where they open something: a static overdue summary does not answer.
       ".todo-line[role='button']",
       'button.todo-grid-pill',
