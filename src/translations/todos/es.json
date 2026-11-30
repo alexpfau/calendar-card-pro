@@ -4,7 +4,7 @@
   "unavailable": "No disponible",
   "event": "Evento",
   "todo": "Tarea",
-  "overdue": "Vencida",
+  "overdue": "Fuera de plazo",
   "overdueCount": {
     "one": "{count} vencida",
     "other": "{count} vencidas"
@@ -17,7 +17,7 @@
   "time": "Hora",
   "readOnly": "Solo lectura",
   "addOnly": "Solo añadir",
-  "completed": "Completadas",
+  "completed": "Completado",
   "open": "Pendiente",
   "noStatus": "Sin estado",
   "addWithDetails": "Añadir con detalles",

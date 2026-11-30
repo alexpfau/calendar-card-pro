@@ -14,7 +14,7 @@
     "other": "{count} tehtävää"
   },
   "noDate": "Ei päivämäärää",
-  "time": "Aika",
+  "time": "Kellonaika",
   "readOnly": "Vain luku",
   "addOnly": "Vain lisäys",
   "completed": "Valmis",

@@ -1,7 +1,7 @@
 {
   "needsVersion": "Wymagany Home Assistant {version} lub nowszy",
   "notSetUp": "Listy zadań nie są skonfigurowane w Home Assistant.",
-  "unavailable": "Niedostępny",
+  "unavailable": "Niedostępna",
   "event": "Wydarzenie",
   "todo": "Zadanie",
   "overdue": "Zaległe",

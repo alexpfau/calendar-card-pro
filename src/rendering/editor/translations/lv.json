@@ -1296,7 +1296,7 @@
   "todo_lists.open": "Atvērt: {name}",
   "todo_lists.on_days": "Kalendāra dienās",
   "todo_lists.off_days": "Nav kalendāra dienās",
-  "todo_lists.unavailable": "Nepieejams Home Assistant",
+  "todo_lists.unavailable": "Nepieejams Home Assistant sistēmā",
   "todo_list.page": "Darāmo lietu saraksts",
   "todo_list.page.aliases": "iepirkumu saraksts, pirkumi, iepirkšanās, pārtika, produkti",
   "todo_list.name": "Nosaukums",

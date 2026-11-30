@@ -1,6 +1,6 @@
 {
   "needsVersion": "Reikia Home Assistant {version} arba naujesnės versijos",
-  "notSetUp": "Užduočių sąrašai Home Assistant nenustatyti.",
+  "notSetUp": "Užduočių sąrašai Home Assistant sistemoje nenustatyti.",
   "unavailable": "Nepasiekiamas",
   "event": "Įvykis",
   "todo": "Užduotis",

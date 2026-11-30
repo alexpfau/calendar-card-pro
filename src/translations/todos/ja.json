@@ -1,6 +1,6 @@
 {
   "needsVersion": "Home Assistant {version} 以降が必要です",
-  "notSetUp": "Home AssistantでTo-Doリストが設定されていません。",
+  "notSetUp": "Home AssistantでToDoリストが設定されていません。",
   "unavailable": "切断",
   "event": "予定",
   "todo": "ToDo",
@@ -40,7 +40,7 @@
   "sidebarShows": "表示",
   "comingUp": "近日中",
   "openTodos": "ToDoを開く",
-  "listsHidden": "フィルターによってすべてのTo-Doリストが非表示になっています。",
+  "listsHidden": "フィルターによってすべてのToDoリストが非表示になっています。",
   "showLists": "リストを表示",
   "shownCount": {
     "other": "{count}件を表示中"

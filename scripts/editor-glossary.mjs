@@ -1367,7 +1367,7 @@ export const GLOSSARY_TERMS = [
       de: 'To-do-Liste',
       et: 'Ülesannete loend',
       it: 'Lista di attività',
-      ja: 'To-Doリスト',
+      ja: 'ToDoリスト',
       ko: '할 일 목록',
       lt: 'Užduočių sąrašas',
       lv: 'Darāmo lietu saraksts',

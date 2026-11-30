@@ -4,7 +4,7 @@
   "unavailable": "No disponible",
   "event": "Esdeveniment",
   "todo": "Tasca",
-  "overdue": "Vençuda",
+  "overdue": "Fora de termini",
   "overdueCount": {
     "one": "{count} vençuda",
     "other": "{count} vençudes"
@@ -17,7 +17,7 @@
   "time": "Hora",
   "readOnly": "Només de lectura",
   "addOnly": "Només afegir",
-  "completed": "Completades",
+  "completed": "Completat",
   "open": "Pendent",
   "noStatus": "Sense estat",
   "addWithDetails": "Afegeix amb detalls",
