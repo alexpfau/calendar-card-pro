@@ -6,6 +6,7 @@
  */
 
 import { css, html, nothing, svg } from 'lit';
+import { Directive, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -39,7 +40,7 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 const kit = (): TodoKit => ({
-  lit: { html, svg, css, nothing, repeat, classMap, styleMap },
+  lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
   languageMark: () => '',

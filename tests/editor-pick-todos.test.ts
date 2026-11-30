@@ -236,7 +236,7 @@ function leaves(root: ShadowRoot): Element[] {
 const TODO_SURFACES =
   '.todo-sidebar, .todo-view, .view-switcher[data-minimal], .todo-status, .todos-button, .todos-entry, ' +
   '.legend-chip.todo-list, .legend-menu-row.todo-list, ' +
-  '.todo-cell, .todo-line, .todo-month-mark, .todo-dl-head .todo-entry, .todo-entry-date, ' +
+  '.todo-cell, .todo-line, .todo-month-mark, .todo-dl-after .todo-entry, .todo-entry-date, ' +
   '.month-more.todo-cal, .todo-grid-pill, .todo-grid-mark, .todo-grid-day';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
