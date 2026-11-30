@@ -1242,12 +1242,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
-       mode raised on it, as a segmented control is. 44px tall where a finger presses it. */
+       mode raised on it, as a segmented control is. 44px tall where a finger presses it. A pill
+       holding pills, the shape the toolbar's view switcher draws: the track and each mode are
+       rounded to half their height, which 999px is at any height, so a mode's ends sit inside
+       the track's at its padding however tall the pointer makes them. */
     .todo-add-switch {
       display: flex;
       gap: 2px;
       padding: 2px;
-      border-radius: 9px;
+      border-radius: 999px;
       background: var(--cell);
     }
 
@@ -1257,7 +1260,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: 28px;
       padding: 4px 8px;
       border: 0;
-      border-radius: 7px;
+      border-radius: 999px;
       background: transparent;
       color: var(--text);
       font: inherit;
@@ -2849,6 +2852,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       /* The sidebar's mode, which its fill says pressed; the keyboard's ring takes its place there. */
       .todo-sb-segment[aria-pressed='true']:not(:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+      /* The add form's switch: its track and its shown mode, which their fills drew, as the
+         sidebar's mode is drawn. */
+      .todo-add-switch {
+        outline: 1px solid CanvasText;
+      }
+      .todo-add-mode[aria-pressed='true']:not(:focus-visible) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
       }
