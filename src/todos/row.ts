@@ -7,6 +7,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import { ICON_INFO } from './icons';
 import type { ListModel, RowModel } from './model';
 import { checkoffText } from './popover';
 import type { Session } from './session';
@@ -29,6 +30,12 @@ export interface RowOptions {
    * (`Session.label`); absent where one list's rows sit under its own header.
    */
   readonly label?: unknown;
+  /**
+   * Whether the row draws an (i) at its end that opens its details as its body does (backlog item
+   * 502): for a pointer that hovers, while the row is hovered or holds focus, and never in the Tab
+   * order, since the body is the same control there. The To-dos view's rows draw it.
+   */
+  readonly info?: boolean;
 }
 
 /**
@@ -77,6 +84,23 @@ export function rowTemplate(
   // The label joins the title's one binding rather than taking one of its own, so a row without one
   // keeps the markup it always had.
   const label = options.label ?? nothing;
+  const info = options.info
+    ? html`<button
+        type="button"
+        class="todo-info"
+        tabindex="-1"
+        aria-label=${s.moreOptions}
+        aria-describedby=${described}
+        title=${s.moreOptions}
+        @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
+      >
+        <svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d=${ICON_INFO}></path>
+        </svg>
+      </button>`
+    : nothing;
+  // The (i) joins the description's one binding, so a row without it keeps the markup it had.
+  const tail = info === nothing ? about : html`${info}${about}`;
   const body = html`<span class="todo-title" dir="auto"
       >${label === nothing ? item.summary : html`${label}${item.summary}`}</span
     >
@@ -99,7 +123,7 @@ export function rowTemplate(
           ></span></span
         ><span class="todo-text">${body}</span>
       </button>
-      ${about}
+      ${tail}
     </div>`;
   }
   return html`<div class=${classes} data-key=${row.key} aria-busy=${busy ? 'true' : nothing}>
@@ -123,7 +147,7 @@ export function rowTemplate(
     >
       <span class="todo-text">${body}</span>
     </button>
-    ${about}
+    ${tail}
   </div>`;
 }
 

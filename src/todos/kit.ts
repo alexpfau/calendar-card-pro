@@ -177,6 +177,8 @@ export interface TodoHost {
   requestUpdate(): void;
   /** Says something in the card's status region. */
   announce(text: string): void;
+  /** The day the card's weeks start on, 0 for Sunday, as its calendar draws them. */
+  firstDayOfWeek(): number;
   /** The card itself, where focus goes when nothing of it nearer is left (`Session.focusTarget`). */
   focusTarget(): HTMLElement;
   /**

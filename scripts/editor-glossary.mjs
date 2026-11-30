@@ -221,6 +221,26 @@ export const GLOSSARY_TERMS = [
     rejected: {},
   },
   {
+    name: 'notes',
+    // Home Assistant names this field Description in its own to-do dialog; the card says Notes for
+    // a to-do everywhere, as the to-do apps people use do, and keeps Description for an event's.
+    sense: "a to-do's notes, the field Home Assistant stores as its description",
+    decided: {
+      de: 'Notizen',
+      et: 'Märkmed',
+      it: 'Note',
+      ja: 'メモ',
+      ko: '메모',
+      lt: 'Pastabos',
+      lv: 'Piezīmes',
+      nb: 'Notater',
+      pl: 'Notatki',
+      sk: 'Poznámky',
+      sv: 'Anteckningar',
+    },
+    rejected: {},
+  },
+  {
     name: 'label',
     sense: 'the small text tag drawn beside an event',
     decided: {

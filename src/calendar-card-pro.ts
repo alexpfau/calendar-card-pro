@@ -1812,6 +1812,7 @@ class CalendarCardPro extends LitElement {
         this._repaintInPlace();
       },
       focusTarget: () => this,
+      firstDayOfWeek: () => this._firstDayOfWeek,
       hiddenLists: () => {
         const lists = new Set(this._todoSetup.lists);
         return [...this._activeHiddenCalendars].filter((id) => lists.has(id));
