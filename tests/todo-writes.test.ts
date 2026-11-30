@@ -11,7 +11,7 @@ import { type FakeCall, fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { resolveTodos } from '../src/todos/config';
 import { buildModel } from '../src/todos/model';
-import { type AddOperation, CONFIRM_TIMEOUT } from '../src/todos/ops';
+import { type AddOperation, type AddRequest, CONFIRM_TIMEOUT } from '../src/todos/ops';
 import { createTodoStore } from '../src/todos/store';
 import {
   type ClearProgress,
@@ -209,6 +209,45 @@ describe('an add', () => {
     await settle();
     expect([add.uid, add.fallback, add.unresolved]).toEqual(['m', false, false]);
     expect(ops.unresolved(CHORES)).toBe(1);
+  });
+
+  it('is resolved by its title on the item the fallback showed, once that item reads so', async () => {
+    const { fake, ops } = await setup([]);
+    const add = ops.add({ listId: CHORES, title: 'Task', bits: 1 });
+    fake.calls[0].resolve();
+    await settle();
+    fake.push(CHORES, [pushed('x', 'Task!')]);
+    await settle();
+    expect([add.uid, add.fallback, add.unresolved]).toEqual(['x', true, true]);
+    fake.push(CHORES, [pushed('x', 'Task')]);
+    await settle();
+    expect([add.uid, add.fallback, add.unresolved]).toEqual(['x', false, false]);
+  });
+
+  it('lets go of its starter once it shows an item or is refused, never while it may show one', async () => {
+    const { fake, ops } = await setup([]);
+    const starter = (add: AddOperation) => (add as unknown as { request: AddRequest }).request;
+    const told = { onChange: () => {}, gate: () => null };
+    const shown = ops.add({ listId: CHORES, title: 'Milk', bits: 1, ...told });
+    fake.calls[0].resolve();
+    await settle();
+    fake.push(CHORES, [pushed('x', 'Paper towels')]);
+    await settle();
+    // Kept unresolved, it holds nothing of the surface that made it.
+    expect([shown.unresolved, starter(shown).onChange, starter(shown).gate]).toEqual([
+      true,
+      undefined,
+      undefined,
+    ]);
+    const refused = ops.add({ listId: CHORES, title: 'Eggs', bits: 1, ...told });
+    fake.calls[1].reject({ code: 'invalid', message: 'No' });
+    await settle();
+    expect(starter(refused).onChange).toBeUndefined();
+    // Not confirmed, it may still show its item, and its starter is told then.
+    const lost = ops.add({ listId: CHORES, title: 'Bread', bits: 1, ...told });
+    fake.calls[2].resolve();
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect([lost.outcome, starter(lost).onChange]).toEqual(['unconfirmed', told.onChange]);
   });
 
   it('stays unresolved after its deadline, and until a snapshot attributes it', async () => {

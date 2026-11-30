@@ -282,7 +282,8 @@ class Add implements AddOperation {
   uid?: string;
   fallback = false;
   unresolved = false;
-  seqAtSend = 0;
+  /** The ledger's clock when it was sent: only a snapshot shown later can attribute it. */
+  sentAt = 0;
   /** The uids the list held when it was sent: a new uid is one not among them. */
   uidsAtSend: ReadonlySet<string> = new Set();
   /** Attributed before its result arrived. */
@@ -291,8 +292,15 @@ class Add implements AddOperation {
   readonly settled: Promise<AddOperation>;
   private resolve!: (add: AddOperation) => void;
 
+  /**
+   * @param request - The add; what its starter is told through is let go once nothing more can
+   * change what it shows, though the add may stay in the ledger for the page's life
+   * @param owner - The coordinator that sent it, the one whose connection ends its waits
+   * @param moved - Told each time it moves on
+   */
   constructor(
-    readonly request: AddRequest,
+    public request: AddRequest,
+    readonly owner: TodoOps,
     private readonly moved: (add: Add) => void,
   ) {
     this.settled = new Promise((resolve) => (this.resolve = resolve));
@@ -322,6 +330,7 @@ class Add implements AddOperation {
     }
     if (FINAL.has(outcome)) this.resolve(this);
     this.request.onChange?.(this);
+    this.letGo();
     this.moved(this);
   }
 
@@ -339,7 +348,19 @@ class Add implements AddOperation {
     if (this.outcome === 'sending') this.seen = true;
     else if (this.outcome === 'acknowledged') this.move('confirmed');
     else this.request.onChange?.(this);
+    this.letGo();
     this.moved(this);
+  }
+
+  /**
+   * Lets go of its starter once nothing more can change what it shows: its result is in, and it
+   * shows an item or was refused. What attribution still needs stays; the starter's callback and
+   * gates go, so an add kept unresolved holds nothing of the surface that made it.
+   */
+  private letGo(): void {
+    if (!FINAL.has(this.outcome) || (this.uid === undefined && this.unresolved)) return;
+    const { listId, title, bits, claim, matches } = this.request;
+    this.request = { listId, title, bits, claim, matches };
   }
 }
 
@@ -380,14 +401,31 @@ const folded = (text: string) => text.trim().toLocaleLowerCase();
  */
 const keyOf = (listId: string, uid: string) => `${listId}\n${uid}`;
 
+/**
+ * The adds that may still land, kept for the page rather than for one connection's coordinator
+ * (spec §3.4): a connection replaced, or a list let go and taken again, forgets none, so a move
+ * to a list cannot start while an add to it may land. Every coordinator of a store shares one,
+ * and any of them attributes an add from the snapshots it is shown.
+ */
+export class AddLedger {
+  /** Each list's adds that may still land, in send order, whichever coordinator sent them. */
+  readonly adds = new Map<string, Add[]>();
+  /** Each list's uids already given to an add, so no uid is given twice. */
+  readonly attributed = new Map<string, Set<string>>();
+  /**
+   * Ticks with each snapshot a coordinator is shown, so "shown after the send" compares across
+   * connections and subscriptions, whose own sequences don't.
+   */
+  clock = 0;
+}
+
 /** The coordinator of one connection's writes. */
 export class TodoOps {
   private readonly reserved = new Map<string, Write | Hold>();
   private readonly active = new Set<Write>();
-  /** Each list's adds that may still land, in send order. */
-  private readonly adds = new Map<string, Add[]>();
-  /** Each list's uids already given to an add, so no uid is given twice. */
-  private readonly attributed = new Map<string, Set<string>>();
+  /** Each list's adds that may still land, and the uids given to them, for the whole page. */
+  private readonly adds: Map<string, Add[]>;
+  private readonly attributed: Map<string, Set<string>>;
   /** Each list's line of claims and the adds waiting behind one, in order. */
   private readonly lines = new Map<string, Array<ClaimEntry | Add>>();
   private readonly watchers = new Set<OpsWatcher>();
@@ -396,7 +434,17 @@ export class TodoOps {
   /** Moves each time the connection comes back or is let go (`invalidate`). */
   private epoch = 0;
 
-  constructor(private readonly host: OpsHost) {}
+  /**
+   * @param host - The store and connection it belongs to
+   * @param ledger - The page's adds that may still land, shared by every coordinator of a store
+   */
+  constructor(
+    private readonly host: OpsHost,
+    private readonly ledger: AddLedger = new AddLedger(),
+  ) {
+    this.adds = ledger.adds;
+    this.attributed = ledger.attributed;
+  }
 
   /**
    * The coordinator's generation: it moves whenever every write begun before ends with the
@@ -508,7 +556,7 @@ export class TodoOps {
    * @returns The add, already final where it could not be sent
    */
   add(request: AddRequest): AddOperation {
-    const add = new Add(request, (each) => this.addMoved(each));
+    const add = new Add(request, this, (each) => this.addMoved(each));
     const blocked = this.addGate(add);
     if (blocked) {
       add.move('blocked', blocked);
@@ -600,7 +648,7 @@ export class TodoOps {
       return;
     }
     const list = this.host.list(request.listId);
-    add.seqAtSend = list?.seq ?? 0;
+    add.sentAt = this.ledger.clock;
     add.uidsAtSend = new Set(
       (list?.items ?? []).flatMap((item) => (item.uid === null ? [] : [item.uid])),
     );
@@ -639,13 +687,15 @@ export class TodoOps {
   }
 
   /**
-   * Whether an add to a list is in flight: sent, and neither answered nor attributed.
+   * Whether an add this coordinator sent to a list is in flight: sent, and neither answered nor
+   * attributed. Another connection's add is not waited for here: a move that wins the claim finds
+   * it unresolved instead.
    *
    * @param listId - The list
    * @returns Whether one is
    */
   private inFlight(listId: string): boolean {
-    return (this.adds.get(listId) ?? []).some(
+    return this.own(listId).some(
       (add) => add.unresolved && (add.outcome === 'sending' || add.outcome === 'acknowledged'),
     );
   }
@@ -739,7 +789,8 @@ export class TodoOps {
   }
 
   /**
-   * How many adds to a list may still land: a move to it cannot start while any does.
+   * How many adds to a list may still land, sent through any connection since the page loaded: a
+   * move to it cannot start while any does.
    *
    * @param listId - The list
    * @returns The count
@@ -767,7 +818,7 @@ export class TodoOps {
       if (write.outcome === 'acknowledged') write.move('confirmed');
       else write.seen = true;
     }
-    this.attribute(listId, items, seq);
+    this.attribute(listId, items, (this.ledger.clock += 1));
     for (const watcher of [...this.watchers]) watcher.snapshot?.(listId, items, seq, lease);
   }
 
@@ -777,31 +828,34 @@ export class TodoOps {
    * where no more landed than were sent and each item is new to the add it would go to, against
    * that add's own list at send; otherwise the title stays unresolved. Failing that, the one new
    * item goes to the list's one unmatched add, as a fallback: shown as its, and never resolving
-   * it, so an item of its title landing later still does.
+   * it, so an item of its title landing later still does, the one it showed included. Every add
+   * to the list is looked at, whichever coordinator sent it.
    *
    * @param listId - The list
    * @param items - The snapshot
-   * @param seq - Its sequence
+   * @param now - The ledger's clock for it
    */
-  private attribute(listId: string, items: readonly TodoItem[], seq: number): void {
+  private attribute(listId: string, items: readonly TodoItem[], now: number): void {
     const pending = (this.adds.get(listId) ?? []).filter(
-      (add) => add.unresolved && add.seqAtSend < seq,
+      (add) => add.unresolved && add.sentAt < now,
     );
     if (!pending.length) return;
     const given = this.attributed.get(listId) ?? new Set<string>();
     this.attributed.set(listId, given);
-    const fresh = (add: Add) =>
+    // New to the first add, and given to none, unless only by the fallback to one of `adds`.
+    const fresh = (adds: readonly Add[]) =>
       items.filter(
         (item) =>
           item.identity &&
-          !add.uidsAtSend.has(item.uid as string) &&
-          !given.has(item.uid as string),
+          !adds[0].uidsAtSend.has(item.uid as string) &&
+          (!given.has(item.uid as string) ||
+            adds.some((add) => add.fallback && add.uid === item.uid)),
       );
     // A move's copy first, and only by its exact payload: exactly one new item that is it, in this
     // snapshot or a later one; a title alone never resolves it, since a move to the list may start
     // once it is resolved.
     for (const add of pending.filter((each) => each.request.claim)) {
-      const exact = fresh(add).filter((item) => add.request.matches?.(item) ?? false);
+      const exact = fresh([add]).filter((item) => add.request.matches?.(item) ?? false);
       if (exact.length !== 1) continue;
       given.add(exact[0].uid as string);
       add.attribute(exact[0].uid as string, false);
@@ -810,7 +864,7 @@ export class TodoOps {
     const titles = [...new Set(ordinary.map((add) => folded(add.title)))];
     for (const title of titles) {
       const same = ordinary.filter((add) => folded(add.title) === title);
-      const matches = fresh(same[0]).filter((item) => folded(item.summary) === title);
+      const matches = fresh(same).filter((item) => folded(item.summary) === title);
       if (matches.length === 0 || matches.length > same.length) continue;
       // An item already on the list when a later add was sent cannot be that add's.
       if (matches.some((item, index) => same[index].uidsAtSend.has(item.uid as string))) continue;
@@ -824,7 +878,7 @@ export class TodoOps {
     const left = pending.filter((add) => add.uid === undefined);
     // A move's copy is never taken by the fallback: only its own exact match confirms it.
     if (left.length === 1 && !left[0].request.claim) {
-      const candidates = fresh(left[0]);
+      const candidates = fresh(left);
       if (candidates.length === 1) {
         given.add(candidates[0].uid as string);
         left[0].attribute(candidates[0].uid as string, true);
@@ -833,11 +887,14 @@ export class TodoOps {
     for (const add of pending) if (!add.unresolved) this.forgetAdd(add);
   }
 
-  /** The connection came back, or no card uses it any more: every reservation ends. */
+  /**
+   * The connection came back, or no card uses it any more: every reservation ends, and the waits
+   * of the adds it sent, which stay in the ledger while they may land.
+   */
   invalidate(): void {
     this.epoch += 1;
     for (const write of [...this.active]) this.end(write, 'connection');
-    for (const pending of this.adds.values()) for (const add of pending) this.endAdd(add);
+    for (const add of this.own()) this.endAdd(add);
     for (const listId of [...this.lines.keys()]) this.clearLine(listId, 'connection');
     for (const watcher of [...this.watchers]) watcher.ended?.(undefined, 'connection');
   }
@@ -847,32 +904,30 @@ export class TodoOps {
     for (const write of [...this.active]) {
       if (write.outcome === 'sending') write.move('unknown', 'connection');
     }
-    for (const pending of this.adds.values()) {
-      for (const add of pending) if (add.outcome === 'sending') add.move('unknown', 'connection');
-    }
+    for (const add of this.own()) if (add.outcome === 'sending') add.move('unknown', 'connection');
     for (const watcher of [...this.watchers]) watcher.ended?.(undefined, 'offline');
   }
 
   /**
    * A list was subscribed afresh, or let go: every reservation on it ends, since the new lease's
    * first snapshot is a baseline and confirms nothing sent before it. Its unresolved adds stay
-   * unresolved, since they may land later; once the list is let go for good (`gone`), they are
-   * forgotten with it. A claim waiting on it is refused; adds waiting behind a claim on a list let
-   * go end blocked, and on one subscribed afresh go once the claim does, their gates run again.
+   * unresolved, since they may land later, and stay in the ledger when the list is let go for good
+   * (`gone`), so a move to it, taken again or on another connection, still waits for them. A claim
+   * waiting on it is refused; adds waiting behind a claim on a list let go end blocked, and on one
+   * subscribed afresh go once the claim does, their gates run again.
    *
    * @param listId - The list
    * @param gone - Whether the list was let go, rather than subscribed afresh
    */
   endList(listId: string, gone = false): void {
     for (const write of [...this.active]) if (write.listId === listId) this.end(write, 'lease');
-    for (const add of this.adds.get(listId) ?? []) this.endAdd(add);
+    for (const add of this.own(listId)) this.endAdd(add);
     for (const claim of [...(this.lines.get(listId) ?? [])]) {
       if (claim instanceof ClaimEntry && !claim.held) this.dropClaim(claim);
     }
     if (gone) {
       this.clearLine(listId, 'lease');
-      this.adds.delete(listId);
-      this.attributed.delete(listId);
+      if (!this.adds.has(listId)) this.attributed.delete(listId);
     }
     for (const watcher of [...this.watchers]) watcher.ended?.(listId, 'lease');
   }
@@ -903,6 +958,18 @@ export class TodoOps {
   private endAdd(add: Add): void {
     if (add.outcome === 'sending') add.move('unknown', 'lease');
     else if (add.outcome === 'acknowledged') add.move('unconfirmed', 'lease');
+  }
+
+  /**
+   * The adds in the ledger this coordinator sent: its connection ends their waits, and their moves
+   * move its lines on.
+   *
+   * @param listId - One list's only
+   * @returns The adds
+   */
+  private own(listId?: string): Add[] {
+    const lists = listId === undefined ? [...this.adds.values()] : [this.adds.get(listId) ?? []];
+    return lists.flat().filter((add) => add.owner === this);
   }
 
   /**

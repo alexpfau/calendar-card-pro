@@ -18,7 +18,7 @@
 import { Checkoffs } from './checkoff';
 import { type Due, NO_DUE, nextBoundary, parseDue } from './due';
 import type { TodoKit } from './kit';
-import { type OpsHost, TodoOps } from './ops';
+import { AddLedger, type OpsHost, TodoOps } from './ops';
 import { READS_FROM, atLeast, parseVersion } from './version';
 import type { Hass, HassEntity } from '../config/types';
 
@@ -268,6 +268,17 @@ export function diffItems(
 }
 
 /**
+ * The Home Assistant a `hass` belongs to, by the URL its frontend signed in to.
+ *
+ * @param hass - The `hass`
+ * @returns The URL, if it names one
+ */
+function serverOf(hass: Hass): string | undefined {
+  const url = (hass as { auth?: { data?: { hassUrl?: unknown } } }).auth?.data?.hassUrl;
+  return typeof url === 'string' && url ? url : undefined;
+}
+
+/**
  * Builds the page's store.
  *
  * @param Logger - The card's logger, from the kit
@@ -275,6 +286,12 @@ export function diffItems(
  */
 export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   const registries = new WeakMap<Connection, Registry>();
+  /**
+   * The adds that may still land, by Home Assistant, as its URL names it: every connection to it
+   * shares one, so neither a connection replaced nor a list let go forgets an add (spec §3.4). A
+   * connection whose Home Assistant has no URL to tell it by keeps a ledger of its own.
+   */
+  const ledgers = new Map<string, AddLedger>();
   /** The registries in use, for a flush, which looks through every connection. */
   const inUse = new Set<Registry>();
   const consumers = new Set<Consumer>();
@@ -341,9 +358,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
    * listeners, which it takes again where they were let go (`retire`).
    *
    * @param connection - The connection
+   * @param server - Its Home Assistant's URL, where the `hass` it came with names one, read only
+   * the first time the connection is seen
    * @returns Its registry
    */
-  function registryOf(connection: Connection): Registry {
+  function registryOf(connection: Connection, server: () => string | undefined): Registry {
     const known = registries.get(connection);
     if (known) {
       listen(known);
@@ -364,7 +383,13 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         );
       },
     };
-    const ops = new TodoOps(host);
+    const url = server();
+    let ledger = url === undefined ? undefined : ledgers.get(url);
+    if (!ledger) {
+      ledger = new AddLedger();
+      if (url !== undefined) ledgers.set(url, ledger);
+    }
+    const ops = new TodoOps(host, ledger);
     const registry: Registry = {
       connection,
       generation: (generations += 1),
@@ -744,7 +769,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           const connection = hass?.connection;
           const registry =
             connection && typeof connection.subscribeMessage === 'function'
-              ? registryOf(connection)
+              ? registryOf(connection, () => serverOf(hass))
               : null;
           const previous = consumer.registry;
           if (registry !== previous) {
