@@ -3528,12 +3528,14 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a layout keeps at a calendar column this wide the form it has across the card (spec
-   * §6.2): a month's form, a list's room, and for Columns and Grid the layout and day count the
-   * card draws at each width, fitted as it would fit them, so docking never sends either into its
-   * fallback. Asked of the layout the card asks for, never of a fallback it is drawing: a Columns
-   * card drawn as a list beside the sidebar would otherwise read as a list that fits there, and
-   * keep the sidebar that made it one. A month narrow across the card does not dock into it.
+   * Whether a layout keeps its form at a calendar column this wide (spec §6.2): a month's form, a
+   * list's room, and for Columns and Grid their own form, fitted at the calendar column's width as
+   * the card fits its own width. They may draw fewer days there, as a narrower card does, but
+   * docking never sends either into its fallback: not to List, and not into columns narrower
+   * than `min_day_width` under `min_days_fallback: cramp`. Asked of the layout the card asks for,
+   * never of a fallback it is drawing: a Columns card drawn as a list beside the sidebar would
+   * otherwise read as a list that fits there, and keep the sidebar that made it one. A month
+   * narrow across the card does not dock into it.
    *
    * @param view - The layout asked for (`requestedView`), or the configured one while the card is
    *   being edited
@@ -3557,13 +3559,17 @@ class CalendarCardPro extends LitElement {
       view === this.requestedView
         ? this._fitAt(px)
         : ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
-    const [full, docked] = [fit(cardPx), fit(calendarPx)];
-    return full.view === docked.view && full.columns === docked.columns;
+    // Keeping its form, a layout keeps a day at least (`resolveMinDaysToShow`). Crammed is asked
+    // as `_swipeAvailable` asks it of the layout once drawn there.
+    const docked = fit(calendarPx);
+    return (
+      docked.view === view && !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, docked)
+    );
   }
 
   /**
    * The layout the card draws at a width, from where it is now: what `_handleWidthMeasured`
-   * fits, and the dock's fit check asks of both widths it compares.
+   * fits, and the dock's fit check asks of the calendar column's width.
    *
    * @param widthPx - The width the layout would have
    * @returns The layout and its day columns
@@ -6929,13 +6935,14 @@ class CalendarCardPro extends LitElement {
     const calendarShown = !this._showsTodos;
     if (this._visibilityChanged) this._search?.visibilityChanged();
     // A lane a condition now hides or shows changes how wide a day must be, without the card
-    // changing width: the same measurement is fitted again, inside its hysteresis band.
+    // changing width: the same measurement is fitted again, inside its hysteresis band. The
+    // card's own, which beside a docked sidebar is wider than the layout's.
     if (
       this._visibilityChanged &&
-      this._measuredWidthPx !== null &&
+      this._cardWidthPx !== null &&
       ViewConfig.asksForLanes(this.config)
     ) {
-      this._handleWidthMeasured(this._measuredWidthPx);
+      this._handleWidthMeasured(this._cardWidthPx);
     }
 
     // Editing shows the card as configured: a page the date navigation reached gives way to

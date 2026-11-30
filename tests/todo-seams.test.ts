@@ -700,24 +700,32 @@ describe('◧ and the sidebar', () => {
   });
 
   it('decides the dock again for a layout the viewer switches to', async () => {
-    const card = await mount(
-      {
-        ...LIST_CARD,
-        view: 'list',
-        days_to_show: 7,
-        toolbar: { show: true, view_switcher_layouts: ['column'] },
-      },
-      800,
-    );
+    const measured = (card: HTMLElement) =>
+      (card as unknown as { _measuredWidthPx: number })._measuredWidthPx;
+    const week = {
+      ...LIST_CARD,
+      view: 'list',
+      days_to_show: 7,
+      toolbar: { show: true, view_switcher_layouts: ['column'] },
+    };
+    // A week's columns that keep every day would fall back to List in the 552 px column, so the
+    // sidebar leaves the card to them.
+    const card = await mount({ ...week, column: { min_days_to_show: 7 } }, 800);
     expect($(card, '.todo-dock')).not.toBeNull();
     $(card, '[data-view="column"]')!.click();
     await settle([card]);
-    // A week's columns lose days in the 552 px column, so the sidebar leaves the card to them.
     expect($$(card, '.todos-button, .todo-dock')).toEqual([]);
-    expect((card as unknown as { _measuredWidthPx: number })._measuredWidthPx).toBe(800);
+    expect(measured(card)).toBe(800);
     $(card, '[data-view="list"]')!.click();
     await settle([card]);
     expect($(card, '.todo-dock')).not.toBeNull();
+    // Paging columns keep their form there with fewer days, so the sidebar stays beside them.
+    document.body.replaceChildren();
+    const paging = await mount(week, 800);
+    $(paging, '[data-view="column"]')!.click();
+    await settle([paging]);
+    expect($(paging, '.todo-dock')).not.toBeNull();
+    expect(measured(paging)).toBe(TodoConfig.calendarWidth(800));
   });
 
   it('draws nothing of the lists once the configuration drops them', async () => {
