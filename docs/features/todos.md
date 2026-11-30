@@ -68,8 +68,8 @@ todo_lists:
 - `home-assistant` follows the icon Home Assistant holds for the list itself. A list with no icon
   there keeps its dot.
 - The label stands in the dot's place in the [sidebar](#the-sidebar)'s headers, on the
-  [To-dos view](#the-to-dos-view)'s cards, in its rail and over Completed's groups, and in a
-  to-do's details.
+  [To-dos view](#the-to-dos-view)'s cards, in its rail, over a list's own page and over
+  Completed's groups, and in a to-do's details and the add form.
 - It leads a to-do's title on [calendar days](#on-calendar-days) in every layout, and in the rows of
   the sidebar's Today and the To-dos view's Today and Scheduled, where several lists meet. A list's
   own rows under its header carry none.

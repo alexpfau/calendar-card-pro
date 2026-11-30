@@ -20,6 +20,7 @@ import {
 import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
+import { editorEntityIds } from '../src/rendering/editor/hass-key';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
 
@@ -1125,6 +1126,29 @@ describe('a list’s label (backlog item 481)', () => {
     // None takes the label off, as a calendar's moving to None does.
     await changeList(editor, 'label_type', 'none');
     expect(written(editor)).toEqual(['todo.chores']);
+  });
+
+  it('says a label following Home Assistant is set on its shape and source, with Reset', async () => {
+    const editor = await mountEditor(
+      card({ todo_lists: [{ entity: 'todo.chores', label: 'home-assistant' }] }),
+      { hass: labeledHass() },
+    );
+    await press(editor, 'todo-row:0');
+    for (const field of ['label_type', 'label_icon_source']) {
+      expect(control(editor, `reset:todo_list:${field}`)?.dataset.resetKeys).toBe(
+        'label_type label',
+      );
+    }
+    await press(editor, 'reset:todo_list:label_icon_source');
+    expect(written(editor)).toEqual(['todo.chores']);
+  });
+
+  it('draws again for a new picture of the person a list’s label names', () => {
+    const ids = editorEntityIds({
+      entities: [],
+      todo_lists: [{ entity: 'todo.chores', label: ['person.anna', 'mdi:broom'] }],
+    } as unknown as Types.Config);
+    expect([...ids]).toEqual(['todo.chores', 'person.anna']);
   });
 
   it('resets the label', async () => {

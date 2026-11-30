@@ -1308,7 +1308,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
               : list
                 ? renderList(model, list)
                 : renderAll(model);
-      const headingName = html`${nameless ? nothing : html`<span class=${list ? 'todo-pane-name todo-list-heading' : 'todo-pane-name'} style=${list ? `--calendar-card-todo-ring:${list.color}` : ''} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}`}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
+      // A list's own pane names it as its rail row does: after its label, where it has one. Its rows
+      // carry none, so the pane is where the label stays while the rail is folded.
+      const paneLabel = list && !nameless ? session.label(list) : nothing;
+      const headingName = html`${nameless ? nothing : paneLabel === nothing ? html`<span class=${list ? 'todo-pane-name todo-list-heading' : 'todo-pane-name'} style=${list ? `--calendar-card-todo-ring:${list.color}` : ''} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}` : html`<span class="todo-head-label" style=${`--calendar-card-todo-ring:${list!.color}`}>${paneLabel}</span><span class="todo-pane-name todo-list-heading" style=${`--calendar-card-todo-ring:${list!.color}`} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}`}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
         @pointerdown=${(ev: Event) => {

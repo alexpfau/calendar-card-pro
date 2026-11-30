@@ -417,6 +417,11 @@ describe('a labeled list where it is named', () => {
     $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!.click();
     await play(card);
     expect($$(root, '.todo-row .todo-label')).toHaveLength(0);
+    // Its own pane names it after its label, which stays there while the rail is folded.
+    expect(parts($(root, '.todo-pane-heading .todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    $(root, `.todo-rail-row[data-at="list:${SHOPPING}"]`)!.click();
+    await play(card);
+    expect($(root, '.todo-pane-heading .todo-head-label')).toBeNull();
   });
 
   it('draws it in a to-do’s details in the dot’s place', async () => {
@@ -546,5 +551,9 @@ describe('the label’s styles', () => {
     expect(sheet).toMatch(
       /\.todo-head-label \.label-image\s*\{[^}]*box-shadow:\s*0 0 0 1\.5px var\(--calendar-card-todo-ring\)/,
     );
+    // In a marker too narrow for both, the title gives way first and the label is cut, never drawn
+    // past the marker's end.
+    expect(sheet).toMatch(/\.todo-grid-label\s*\{[^}]*min-inline-size:\s*0;\s*overflow:\s*hidden;/);
+    expect(sheet).toMatch(/\.todo-grid-label ~ \.todo-grid-title\s*\{\s*flex-shrink:\s*1000;/);
   });
 });

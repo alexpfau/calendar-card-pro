@@ -4150,8 +4150,11 @@ export class CalendarCardProEditor extends LitElement {
   ): FieldShow {
     const t = this._t(ctx);
     const entry = this._todoListEntry(owner.key);
-    const name = parseFieldId(field.id).name;
-    const stored = Helpers.isConfigBlock(entry) && Helpers.hasOwn(entry, name);
+    // Stored where any member the field answers for is: a label's shape and sources store nothing of
+    // their own, and answer for `label` as a calendar's do (`entityConfigKeys`).
+    const keys = field.configKeys;
+    const stored =
+      Helpers.isConfigBlock(entry) && keys.some((member) => Helpers.hasOwn(entry, member));
     const state: Plan.StateWords | undefined = stored
       ? { words: { kind: 'set-entry', shared: false } }
       : undefined;
@@ -4166,7 +4169,7 @@ export class CalendarCardProEditor extends LitElement {
         name: text.name,
         focus: `reset:${field.id}`,
         kind: 'reset',
-        resetKeys: name,
+        resetKeys: keys.join(' '),
         onPress: () => this._resetField(field, owner, 'reset', label),
       });
     }

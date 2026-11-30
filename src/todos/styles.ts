@@ -482,10 +482,23 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --mdc-icon-size: 20px;
     }
 
+    /* Beside a pill's or a marker's title, which gives way first; in a marker too narrow for both,
+       the label is cut at the marker's end rather than drawn past it. */
     .todo-grid-label {
       display: inline-flex;
-      flex: none;
+      flex: 0 1 auto;
       align-items: center;
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .todo-grid-label ~ .todo-grid-title {
+      flex-shrink: 1000;
+    }
+
+    .todo-pane-heading .todo-head-label {
+      margin-inline-end: 8px;
+      vertical-align: middle;
     }
 
     .todo-grid-label .label-image,
