@@ -343,12 +343,23 @@ describe('a wide month day', () => {
     const plan = planMonthDay(room(4, [0, 1, 2], 2, true), todos(6), 0, false);
     expect(plan.lines).toEqual([]);
     expect(plan.onMore).toBe(6);
-    expect(plan.markCount).toBe(0);
+    expect(plan.keep).toBe(false);
   });
 
-  it('marks the date row where the tracks hold events exactly and none is hidden (Saturday)', () => {
+  it('asks its week for the last line where the tracks hold events exactly and none is hidden', () => {
     const plan = planMonthDay(room(4, [0, 1, 2, 3]), todos(1), 0, false);
-    expect(plan).toMatchObject({ lines: [], onMore: 0, markCount: 1, markOverdue: false });
+    expect(plan).toMatchObject({ lines: [], onMore: 0, keep: true, unseen: 1, markOverdue: false });
+    // Kept, that line is the day's "+N more", and it counts them with the event it took.
+    expect(planMonthDay(room(4, [0, 1, 2], 1, true), todos(1), 0, false)).toMatchObject({
+      lines: [],
+      onMore: 1,
+      keep: false,
+    });
+    // The overdue entry alone asks for nothing: it is the date-row mark's.
+    expect(planMonthDay(room(4, [0, 1, 2, 3]), todos(0), 2, false)).toMatchObject({
+      keep: false,
+      markOverdue: true,
+    });
   });
 
   it('turns the last free track into "+N more" for what it cannot hold (a free track)', () => {
@@ -368,28 +379,29 @@ describe('a wide month day', () => {
       lines: [{ track: 2 }],
       markOverdue: false,
     });
-    // With the sidebar open, or no free track, it is the mark's overdue part; both parts at once.
+    // With the sidebar open, or no free track, it is the date-row mark; the to-dos then ask for a
+    // "+N more".
     expect(planMonthDay(room(4, [0]), todos(1), 2, true)).toMatchObject({
       lines: [{ track: 1 }],
       markOverdue: true,
     });
     expect(planMonthDay(room(4, [0, 1, 2, 3]), todos(3), 2, false)).toMatchObject({
-      markCount: 3,
+      keep: true,
       markOverdue: true,
     });
   });
 
-  it('shows no count at zero capacity with events hidden, and keeps them in the name', () => {
+  it('shows no count at zero capacity, and keeps them in the name', () => {
     expect(planMonthDay(room(0, [], 3, false), todos(2), 1, false)).toMatchObject({
       lines: [],
       onMore: 0,
-      markCount: 0,
+      keep: false,
       markOverdue: true,
       unseen: 2,
     });
   });
 
-  it('counts every to-do once: drawn, on a "+N more", on the mark or in the name alone', () => {
+  it('counts every to-do once: drawn, on a "+N more", or in the name alone until kept', () => {
     for (let capacity = 0; capacity <= 5; capacity += 1) {
       for (let taken = 0; taken <= capacity; taken += 1) {
         for (const more of capacity >= 1 ? [false, true] : [false]) {
@@ -405,12 +417,10 @@ describe('a wide month day', () => {
             );
             const plan = planMonthDay(day, todos(count), 0, false);
             const counted =
-              plan.lines.length +
-              (plan.moreTrack?.count ?? 0) +
-              plan.onMore +
-              plan.markCount +
-              plan.unseen;
+              plan.lines.length + (plan.moreTrack?.count ?? 0) + plan.onMore + plan.unseen;
             expect(counted).toBe(count);
+            // Counted in the name alone only at zero capacity, or until the week keeps a line.
+            expect(plan.unseen === 0 || capacity === 0 || plan.keep).toBe(true);
             const free = freeTracks(day);
             const used = [...plan.lines.map((line) => line.track)];
             if (plan.moreTrack) used.push(plan.moreTrack.track);

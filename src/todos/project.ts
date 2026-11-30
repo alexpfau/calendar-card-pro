@@ -459,8 +459,12 @@ export interface MonthPlan {
   readonly moreTrack?: { readonly track: number; readonly count: number };
   /** To-dos the day's drawn "+N more" counts with its hidden events. */
   readonly onMore: number;
-  /** The date-row mark's count part, from 1; 0 for none. */
-  readonly markCount: number;
+  /**
+   * Whether the day asks its week to keep its last line for "+N more": its to-dos have no free
+   * track and no event of its is hidden, so nothing yet counts them. Laid out again keeping it, the
+   * day's "+N more" counts them with the event it took the line from (`onMore`).
+   */
+  readonly keep: boolean;
   /** Whether the date-row mark draws the overdue part. */
   readonly markOverdue: boolean;
   /** To-dos the day draws nowhere and counts nowhere visible: in the cell's name alone. */
@@ -488,13 +492,13 @@ export function freeTracks(room: MonthDayRoom): number[] {
  * Where a wide month day's to-dos go (spec §4.5). They never enter the event layout: they take the
  * tracks it left free, the overdue entry first on today, then the day's to-dos in order. What
  * they cannot hold goes to the day's drawn "+N more" where an event is hidden, else to a "+N more"
- * on the last free track, else, only where no event is hidden, to the date-row mark; at zero
- * capacity with events hidden, nowhere visible.
+ * on the last free track, else the day asks its week to keep its last line for "+N more" (`keep`),
+ * which then counts them with the event it took that line from; at zero capacity, nowhere visible.
  *
  * The entry takes a track while the lists as Home Assistant holds them have an overdue to-do
  * (`track`), so a check-off or a reopen that can still be taken back moves no line: the last
- * overdue one checked off leaves the entry's track held, and one reopened is counted in the
- * date-row mark, until Home Assistant confirms it.
+ * overdue one checked off leaves the entry's track held, and one reopened is drawn in the date-row
+ * mark, until Home Assistant confirms it.
  *
  * @param room - The day's room after its events
  * @param todos - The day's to-dos, in order
@@ -513,14 +517,13 @@ export function planMonthDay(
   const free = freeTracks(room);
   const wantsEntry = track && !sidebarOpen;
   const items = (wantsEntry ? 1 : 0) + todos.length;
-  const eventHidden = room.hidden > 0;
   // Every item fits on a free track.
   if (items <= free.length) {
     return {
       ...(wantsEntry && { entryTrack: free[0] }),
       lines: todos.map((todo, index) => ({ todo, track: free[index + (wantsEntry ? 1 : 0)] })),
       onMore: 0,
-      markCount: 0,
+      keep: false,
       markOverdue: overdue > 0 && !wantsEntry,
       unseen: 0,
     };
@@ -539,19 +542,17 @@ export function planMonthDay(
     lines,
     markOverdue: overdue > 0 && !entryDrawn,
   };
-  if (room.more) return { ...base, onMore: left, markCount: 0, unseen: 0 };
+  if (room.more) return { ...base, onMore: left, keep: false, unseen: 0 };
   if (free.length > 0) {
     return {
       ...base,
       moreTrack: { track: free[free.length - 1], count: left },
       onMore: 0,
-      markCount: 0,
+      keep: false,
       unseen: 0,
     };
   }
-  // No free track: the date-row mark counts them where no event is hidden; at zero capacity with
-  // events hidden, the cell's name alone says so.
-  return eventHidden
-    ? { ...base, onMore: 0, markCount: 0, unseen: left }
-    : { ...base, onMore: 0, markCount: left, unseen: 0 };
+  // No free track and no "+N more": the day asks for its last line where it has one; until its week
+  // keeps it, and at zero capacity for good, the cell's name alone says so.
+  return { ...base, onMore: 0, keep: left > 0 && room.capacity >= 1, unseen: left };
 }

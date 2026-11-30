@@ -293,14 +293,22 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   drawn.push({ name: 'a wide month’s days', card: month });
   const narrow = await mount(closed, busy, 375, SATURDAY_ERRANDS);
   drawn.push({ name: 'a narrow month’s days', card: narrow });
-  // Grid's band pills and overdue entry, its markers, one standing for two, and a day's mark, laid
-  // out as a browser would; last, and on lists of its own, so nothing above is laid out so.
+  // Grid's band pills and overdue entry, its markers, one standing for two, and, with one band
+  // row its "+N more" takes, the overdue entry after today's date, laid out as a browser would;
+  // last, and on lists of its own, so nothing above is laid out so.
   unlayOut = layOutGrid();
   const grid = await mount({ ...closed, view: 'grid', days_to_show: 3 }, home(), 1200, [
     ...SATURDAY_ERRANDS,
     ...GRID_ERRANDS,
   ]);
   drawn.push({ name: 'Grid’s days', card: grid });
+  const oneRow = await mount(
+    { ...closed, view: 'grid', days_to_show: 3, time_grid: { allday_band_max_rows: 1 } },
+    home(),
+    1200,
+    [...SATURDAY_ERRANDS, ...GRID_ERRANDS],
+  );
+  drawn.push({ name: 'Grid’s days, one band row', card: oneRow });
   return drawn;
 }
 
@@ -360,7 +368,7 @@ describe('Pick From Preview’s to-do parts', () => {
           }
         }
       }
-      // The denominator: twelve renders drew to-do surfaces worth checking.
+      // The denominator: fourteen renders drew to-do surfaces worth checking.
       expect(elements).toBeGreaterThan(100);
       expect(
         TODO_PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
@@ -397,15 +405,15 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-entry ⊃ span.todo-entry-words',
         '.todo-entry ⊃ svg.todo-entry-glyph',
         '.todo-entry-line ⊃ svg.todo-entry-glyph',
-        // Grid's overdue entry in the band, a marker standing for several, and a day's mark: the
-        // To-dos page; a pill or a marker of one to-do: its list.
+        // Grid's overdue entry in the band or after its date, and a marker standing for several:
+        // the To-dos page; a pill or a marker of one to-do: its list.
         '.todo-grid-entry ⊃ span.todo-grid-title',
         '.todo-grid-entry ⊃ svg.todo-entry-glyph',
         '.todo-grid-group ⊃ span.todo-grid-extra',
         '.todo-grid-group ⊃ span.todo-grid-title',
         '.todo-grid-group ⊃ span.todo-line-ring',
         '.todo-grid-mark ⊃ span',
-        '.todo-grid-mark ⊃ span.todo-line-ring',
+        '.todo-grid-mark ⊃ svg.todo-entry-glyph',
         '.todo-grid-marker[data-key] ⊃ span.todo-grid-title',
         '.todo-grid-marker[data-key] ⊃ span.todo-line-ring',
         '.todo-grid-pill[data-key] ⊃ span.todo-grid-title',

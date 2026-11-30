@@ -6,8 +6,11 @@
  * to-do's marker and its probe), sits where its own style puts it, its clearances composed as
  * `.grid-event` composes them: the block gap is 1 px and the rule
  * `--calendar-card-grid-rule-width`, as the container writes it;
- * day headers are 150 px wide and 50 tall, their date's line a set width (`setDateWidth`); a
- * day's mark is 30 px a part. Everything else measures as happy-dom does.
+ * day headers are 150 px wide and 50 tall, their date's line a set width (`setDateWidth`), and a
+ * day's weather, where it draws one, 6 px after it and a set width (`setWeatherWidth`), giving way,
+ * as its track does, to room the date keeps at its end (`padding-inline-end`); a day's mark is a
+ * set width a part (`setMarkPartWidth`) on the date's line, and on a second line, where its column
+ * wraps it, as wide as one part. Everything else measures as happy-dom does.
  */
 
 import { vi } from 'vitest';
@@ -65,6 +68,22 @@ export function setDateWidth(width: number): void {
   dateWidth = width;
 }
 
+/** How wide a day's weather is in its header: none unless told. */
+let weatherWidth = 0;
+
+/** Sets how wide a day's weather is, after its date on the date's line; 0 has it drawn empty. */
+export function setWeatherWidth(width: number): void {
+  weatherWidth = width;
+}
+
+/** How wide each part of a day's mark is: 30 px unless told. */
+let markPartWidth = 30;
+
+/** Sets how wide each part of a day's mark is, as a font or a theme changes it. */
+export function setMarkPartWidth(width: number): void {
+  markPartWidth = width;
+}
+
 /** How tall a day's plane is: 900 px, a pixel a minute, unless told otherwise. */
 let planeHeight = 900;
 
@@ -99,7 +118,23 @@ export function layOutGrid(): () => void {
         ? rect(cell.left, 0, 150, 50)
         : rect(cell.left, 20, dateWidth, 25);
     }
-    if (this.matches('.todo-grid-mark')) return rect(0, 0, this.childElementCount * 30, 24);
+    if (header && this.matches('.weather')) {
+      const cell = header.getBoundingClientRect();
+      const kept = parseFloat(
+        this.closest<HTMLElement>('.column-date-content')?.style.paddingInlineEnd ?? '',
+      );
+      const width = Math.max(
+        0,
+        Math.min(weatherWidth, cell.width - dateWidth - 6 - (Number.isFinite(kept) ? kept : 0)),
+      );
+      // An empty one has no size, at its area's start, as a browser draws an empty grid item.
+      return rect(cell.left + dateWidth + 6, 25, width, weatherWidth > 0 ? 20 : 0);
+    }
+    if (this.matches('.todo-grid-mark')) {
+      const parts = this.classList.contains('below') ? 1 : this.childElementCount;
+      return rect(0, 0, parts * markPartWidth, 24);
+    }
+    if (this.parentElement?.matches('.todo-grid-mark')) return rect(0, 0, markPartWidth, 24);
     if (this.matches('.todo-grid-day')) {
       const container = this.closest('.grid-container');
       const body = [...(container?.children ?? [])].filter((child) =>

@@ -211,8 +211,15 @@ arrives, takes the renderer's own path, untouched.
   as theirs does. So a marker's top edge is an event's at the same minute and its inline edges its
   lane's events'. Each is drawn only where its box, read off an unseen probe placed the same way,
   `HIT_EXTRA` above and below included, meets no event box the browser drew (`placeMarkers`).
-  Markers whose hit areas meet collapse into one that opens the Day Panel. Whatever is not drawn, every timed to-do before
-  the plane is measured included, is counted in the day's mark after its date.
+  Markers whose hit areas meet collapse into one that opens the Day Panel. Whatever is not drawn, once the plane is measured, is
+  counted in the day's "+N more" in the band (`planGridBand`), which the card draws counting the
+  banners it has no row for too (`layoutBand` in `rendering/grid.ts`), on the day's lowest free row
+  or on its last, which the card keeps for it as Month keeps a day's last line, a banner there
+  counted on each day it spans. A day that needs its last row while a banner holds it asks the card
+  to keep it (`TodoGridParts.reserve`), and the band is laid out again. Today's overdue entry, where
+  the band has no row for it, sits after today's date, whose line keeps room for it at its end so
+  the weather truncates rather than run under it; only where the number and the month alone leave
+  none does it take a second line.
 - **Grid's refits.** Every to-do part is drawn after one of the grid's own, in a layer of its own,
   and the grid refits its events for its to-dos only when what it draws of them moved
   (`TodoRuntime.gridMoved`): an item added, removed or moved, or the day headers' second line. A
