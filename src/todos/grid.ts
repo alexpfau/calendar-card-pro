@@ -20,7 +20,6 @@ import {
   type MarkerPlan,
   type PlacedMarker,
   markerHeight,
-  markerTopStyle,
   placeMarkers,
   planGridBand,
   samePlan,
@@ -180,6 +179,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   // DRAWING
   //---------------------------------------------------------------------------
 
+  /** A style's declarations as its attribute's text, as every part here writes its style. */
+  const styleText = (style: Readonly<Record<string, string>> | undefined) =>
+    Object.entries(style ?? {})
+      .map(([property, value]) => `${property}: ${value}`)
+      .join('; ');
+
   /** A to-do's ring and title, as a pill and a marker draw them. */
   const face = (todo: DayTodo, extra?: string) => {
     const overdue = todo.row.due.overdue && !todo.row.done;
@@ -325,13 +330,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   ) => {
     const { session } = day;
     const first = todos.get(placed.ids[0])!;
-    const lanes = Math.max(1, input.lanes.length);
-    const top = markerTopStyle(placed, input.startMin, input.endMin);
-    const at =
-      first.lane < 0
-        ? `top: ${top}`
-        : `top: ${top}; inset-inline-start: ${(first.lane * 100) / lanes}%; inline-size: ${100 / lanes}%`;
-    const style = `${at}; --calendar-card-todo-ring: ${first.todo.list.color}`;
+    // Where an event block starting at its minute would be, in its lane or across the day.
+    const style = `${styleText(input.place(placed.minute, first.lane))}; --calendar-card-todo-ring: ${first.todo.list.color}`;
     if (placed.ids.length === 1) {
       return html`<button
         type="button"
@@ -378,6 +378,23 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       style=${`grid-column: ${column + 2}; grid-row: ${row}`}
       >${h.glyph()}<span class="todo-grid-title">${'\u00a0'}</span></span
     >`;
+
+  /**
+   * Where a to-do's marker would be drawn, unseen: placed as the marker is, so the browser's box for
+   * it is the marker's, read before any marker is drawn (`measure`). One for every timed to-do in
+   * the drawn hours, drawn or not; none outside them.
+   */
+  const probe = (todo: DayTodo, lane: number, input: TodoGridInput) => {
+    const at = input.place(todo.minute!, lane);
+    return at
+      ? html`<i
+          class="todo-grid-probe"
+          aria-hidden="true"
+          data-key=${todo.row.key}
+          style=${styleText(at)}
+        ></i>`
+      : nothing;
+  };
 
   /** Whether a day draws today's overdue entry: it holds one, and no open sidebar shows it. */
   const entryShown = (day: CalendarDay) => day.overdue > 0 && !day.sidebarOpen;
@@ -444,6 +461,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           style=${`grid-column: ${column + 2}; grid-row: 4`}
         >
           ${repeat(
+            times.slotted,
+            ({ todo }) => todo.row.key,
+            ({ todo, lane }) => probe(todo, lane, input),
+          )}${repeat(
             markers?.markers ?? [],
             (each) => each.ids[0],
             (each) => marker(day, each, byId, input),
@@ -575,21 +596,19 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       if (!day || !times || times.slotted.length === 0 || !body) return;
       watched.push(body);
       const frame = body.getBoundingClientRect();
-      const rtl = getComputedStyle(body).direction === 'rtl';
       const layer = root.querySelector(`.todo-grid-day[data-column="${column}"]`);
       const font = layer ? parseFloat(getComputedStyle(layer).fontSize) : NaN;
       const obstacles = [...body.querySelectorAll('.event')]
         .map((element) => within(element.getBoundingClientRect(), frame))
         .filter((box) => box.bottom > box.top && box.right > box.left);
-      const lanes = Math.max(1, input.lanes.length);
-      const slot = (lane: number) => {
-        if (lane < 0) return { left: 0, right: frame.width };
-        const start = (frame.width * lane) / lanes;
-        const end = (frame.width * (lane + 1)) / lanes;
-        return rtl
-          ? { left: frame.width - end, right: frame.width - start }
-          : { left: start, right: end };
-      };
+      // Each marker's box as the browser draws it, off its probe: its top an event block's at its
+      // minute, its edges its lane's, whichever way the day runs.
+      const probes = new Map(
+        [...(layer?.querySelectorAll<HTMLElement>('.todo-grid-probe') ?? [])].map(
+          (element) =>
+            [element.dataset.key, within(element.getBoundingClientRect(), frame)] as const,
+        ),
+      );
       const plan = placeMarkers({
         height: frame.height,
         width: frame.width,
@@ -597,11 +616,16 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         endMin: input.endMin,
         markerHeight: markerHeight(font),
         obstacles,
-        todos: times.slotted.map(({ todo, lane }) => ({
-          id: todo.row.key,
-          minute: todo.minute!,
-          ...slot(lane),
-        })),
+        todos: times.slotted.map(({ todo }) => {
+          const box = probes.get(todo.row.key);
+          return {
+            id: todo.row.key,
+            minute: todo.minute!,
+            top: box?.top ?? NaN,
+            left: box?.left ?? 0,
+            right: box?.right ?? 0,
+          };
+        }),
       });
       const was = state.placed.get(day.key);
       if (!was || was.sig !== times.sig || !samePlan(was.plan, plan)) {

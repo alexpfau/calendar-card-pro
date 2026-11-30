@@ -85,6 +85,13 @@ export interface TodoGridInput {
   readonly endMin: number;
   /** The lanes each day is divided among, by key, in order; empty for none. */
   readonly lanes: ReadonlyArray<string>;
+  /**
+   * Where a timed to-do's marker goes, as an event block starting at its minute would be drawn:
+   * its top and inline edges as a style's declarations by CSS property name, by its minute and its lane's place among `lanes` (-1 for
+   * the whole day), on an element that declares `--calendar-card-grid-block-min-height`.
+   * Undefined outside the drawn hours.
+   */
+  place(minute: number, lane: number): Readonly<Record<string, string>> | undefined;
 }
 
 /**

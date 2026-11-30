@@ -20,6 +20,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
+import { GRID_BLOCK_GAP_ABOVE, GRID_BLOCK_TOP } from './grid-block';
 import type * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -806,6 +807,54 @@ function gapAbove(placement: Grid.EventPlacement, edges: Grid.BlockEdges): Recor
           'max(var(--calendar-card-grid-rule-width), var(--calendar-card-grid-event-gap))',
       }
     : {};
+}
+
+/**
+ * Where something with no end of its own is drawn at a minute: exactly where an event block
+ * starting then, alone, would put its top edge, clear of the rule it starts on by the same
+ * clearance, and its inline edges as a block across its lane, or the whole day, puts them. A
+ * to-do's marker is drawn here (`todo-seam.ts` › `TodoGridInput.place`), so a to-do and an event
+ * at the same minute share their top edge to the pixel, and its lane's edges with the lane's
+ * events. Alone, as `renderNewTimedEvent` places a new event: the blocks around it are laid out
+ * without it and never move for it.
+ *
+ * Only what the top edge and the inline edges read, and the top composed from them as
+ * `.grid-event` composes it (`grid-block.ts`), with the default clearance written out where an
+ * event block's is the stylesheet's.
+ *
+ * @param minute - Its minute of the day
+ * @param band - The visible band
+ * @param slotMinutes - Configured rule spacing
+ * @param lane - Its lane's place among the lanes, or -1 for the whole day
+ * @param lanes - How many lanes share the day
+ * @returns Its style's declarations, by CSS property name, or undefined outside the band
+ */
+function placeAtMinute(
+  minute: number,
+  band: Grid.GridBand,
+  slotMinutes: number,
+  lane: number,
+  lanes: number,
+): Record<string, string> | undefined {
+  const placement = Grid.computeEventPlacement(minute, minute, band);
+  if (!placement) return undefined;
+  const laned = lane >= 0 && lanes > 1;
+  const x0Pct = laned ? Grid.intoLane(0, lane, lanes) : 0;
+  const x1Pct = laned ? Grid.intoLane(100, lane, lanes) : 100;
+  const [edges] = Grid.resolveBlockEdges(
+    [{ startMin: minute, endMin: minute, x0Pct, x1Pct }],
+    band,
+    slotMinutes,
+  );
+  const { insetInlineStart, width } = spanHorizontal(x0Pct, x1Pct).style;
+  return {
+    '--calendar-card-grid-block-top': `${placement.topPct}%`,
+    '--calendar-card-grid-block-gap-above': GRID_BLOCK_GAP_ABOVE,
+    ...gapAbove(placement, edges),
+    top: GRID_BLOCK_TOP,
+    'inset-inline-start': insetInlineStart,
+    width,
+  };
 }
 
 /**
@@ -1753,6 +1802,7 @@ export function renderGridGroupedEvents(
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
+    place: (minute, lane) => placeAtMinute(minute, band, slotMinutes, lane, lanes.length),
   });
   // The all-day band below takes `grid-template-columns: subgrid` rather than repeating the
   // parent's own template. The two have to agree on where every day column starts, and
