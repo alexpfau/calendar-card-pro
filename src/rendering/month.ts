@@ -882,6 +882,7 @@ function renderWeek(
       date,
       capacity: lines,
       layout: week.layout,
+      weekNumber,
       more,
     });
   });

@@ -1383,7 +1383,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* The date-row mark, opposite the numeral: its count part lets presses through to the cell,
-       its overdue part is a 24px target of its own. */
+       its overdue part is a 24px target of its own.
+
+       It stops short of the date: the date's 11.5px end padding and a today tile's 1.45em in the
+       day's size, with the mark's gap before them. Where its parts need more, each gives up its
+       number before its ring or glyph, the number wrapping onto a line of its own, out of sight,
+       so a narrow cell or a large size shows the mark's sign rather than digits over the date. */
     .todo-month-mark {
       z-index: 1;
       display: flex;
@@ -1392,6 +1397,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       justify-self: start;
       gap: 4px;
       min-inline-size: 0;
+      max-inline-size: calc(100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em));
       margin-inline-start: 5px;
       font-size: var(--calendar-card-font-size-time, 0.8em);
       line-height: 1;
@@ -1400,10 +1406,36 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       pointer-events: none;
     }
 
+    /* In a week's first cell, after the row's week number (.month-week-number), whose text it
+       holds, unseen, in the number's size: the number's 8.5px start padding less the mark's 5px,
+       then the mark's gap. */
+    .todo-month-mark[data-week]::before {
+      content: attr(data-week);
+      flex: none;
+      padding-inline-start: 3.5px;
+      font-size: var(--calendar-card-week-number-font-size);
+      line-height: 1.2;
+      visibility: hidden;
+    }
+
+    /* Its glyph right after the number's gap, rather than centered in its target, which may
+       reach past it toward the date: the room between the two is a narrow day's tightest. */
+    .todo-month-mark[data-week] .todo-mark-overdue {
+      justify-content: flex-start;
+    }
+
     .todo-mark-count {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 2px;
+      min-inline-size: 0.85em;
+      block-size: 1em;
+      overflow: hidden;
+    }
+
+    .todo-mark-count > .todo-line-ring {
+      margin-block: 0.075em;
     }
 
     .todo-mark-n {
@@ -1412,11 +1444,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-mark-overdue {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 0 2px;
       min-inline-size: 24px;
-      min-block-size: 24px;
+      block-size: max(24px, 1.1em);
+      overflow: hidden;
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
@@ -1428,6 +1462,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-mark-overdue .todo-entry-glyph {
       inline-size: 1.1em;
       block-size: 1.1em;
+      margin-block: calc((max(24px, 1.1em) - 1.1em) / 2);
+    }
+
+    .todo-mark-overdue-n {
+      line-height: max(24px, 1.1em);
     }
 
     /* A narrow day's ring after its capsule, where 8px are left beside it: a ring with no room

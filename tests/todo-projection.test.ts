@@ -947,6 +947,61 @@ describe('a wide month', () => {
   });
 });
 
+describe('a wide month’s date-row mark beside a week number', () => {
+  /** Monday, June 15, today: its cell is its week's first, which the week number shares. */
+  const MONDAY = new Date('2026-06-15T10:00:00Z');
+  const monday = async (config: Record<string, unknown>) => {
+    vi.setSystemTime(MONDAY);
+    lists = {
+      [CHORES]: [
+        pushed('o1', 'Return the library books', { due: '2026-06-10' }),
+        pushed('o2', 'Pay the plumber', { due: '2026-06-11' }),
+        pushed('m1', 'Mow the lawn', { due: '2026-06-22' }),
+        pushed('w1', 'Wash the car', { due: '2026-06-25' }),
+      ],
+      [SHOPPING]: [],
+    };
+    const card = await mount({ view: 'month', ...config }, 1200);
+    // No free track under a date: today's overdue entry and each day's to-dos go to its mark.
+    (card as unknown as { _monthCapacity: number })._monthCapacity = 0;
+    card.requestUpdate();
+    await play(card);
+    return card;
+  };
+  const markOf = (card: Card, key: string) => $(card, `.todo-month-mark[data-todo-day="${key}"]`)!;
+  const weekNumberOf = (mark: HTMLElement) =>
+    text(mark.closest('.month-week')!.querySelector('.month-week-number'));
+
+  it('holds the week number it starts after in a week’s first cell, and nowhere else', async () => {
+    const card = await monday({ show_week_numbers: 'iso' });
+    // Today's overdue part and a later Monday's count, each in its week's first cell.
+    const today = markOf(card, '2026-06-15');
+    expect(today.querySelector('#month-todo-2026-06-15-mark')).not.toBeNull();
+    expect(today.dataset.week).toBe('25');
+    expect(weekNumberOf(today)).toBe('25');
+    const nextMonday = markOf(card, '2026-06-22');
+    expect(text(nextMonday.querySelector('.todo-mark-plus'))).toBe('+1');
+    expect(nextMonday.dataset.week).toBe('26');
+    expect(weekNumberOf(nextMonday)).toBe('26');
+    // A Thursday's mark shares its cell with no number.
+    expect(markOf(card, '2026-06-25').hasAttribute('data-week')).toBe(false);
+  });
+
+  it('holds none where the row draws no number', async () => {
+    for (const config of [{}, { show_week_numbers: 'iso', show_current_week_number: false }]) {
+      const card = await monday({ ...config, month: { start: 'week', weeks: 2 } });
+      // Today's row is the first: without show_current_week_number it is not numbered.
+      expect($$(card, '.month-week-number').map(text)).toEqual(
+        'show_week_numbers' in config ? ['26'] : [],
+      );
+      expect(markOf(card, '2026-06-15').hasAttribute('data-week'), JSON.stringify(config)).toBe(
+        false,
+      );
+      card.remove();
+    }
+  });
+});
+
 describe('a press on a wide month line', () => {
   /** A wide month, Saturday's one to-do's line laid out, its writes and dialogs watched. */
   const setUp = async (features = 127) => {
@@ -1885,6 +1940,40 @@ describe('what the to-do stylesheet keeps', () => {
         declarations: ['position: relative'],
       },
     ]);
+  });
+
+  it('starts a wide month’s mark after the week number it shares a cell with, short of the date', () => {
+    const all = rules();
+    const of = (selector: string) =>
+      all.filter((rule) => rule.selector === selector).map((rule) => rule.declarations);
+    // The number's own text, unseen, in the number's size and from where the number starts:
+    // `.month-week-number` sets 8.5px of start padding, 5px of it the mark's own margin.
+    expect(of('.todo-month-mark[data-week]::before')).toEqual([
+      [
+        'content: attr(data-week)',
+        'flex: none',
+        'padding-inline-start: 3.5px',
+        'font-size: var(--calendar-card-week-number-font-size)',
+        'line-height: 1.2',
+        'visibility: hidden',
+      ],
+    ]);
+    expect(of('.todo-month-mark')[0]).toContain(
+      'max-inline-size: calc(100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em))',
+    );
+    // Short of room, each part's number wraps onto a line its part clips: its sign stays.
+    expect(of('.todo-mark-count')[0]).toEqual(
+      expect.arrayContaining(['flex-wrap: wrap', 'block-size: 1em', 'overflow: hidden']),
+    );
+    expect(of('.todo-mark-overdue')[0]).toEqual(
+      expect.arrayContaining([
+        'flex-wrap: wrap',
+        'min-inline-size: 24px',
+        'block-size: max(24px, 1.1em)',
+        'overflow: hidden',
+      ]),
+    );
+    expect(of('.todo-mark-overdue-n')).toEqual([['line-height: max(24px, 1.1em)']]);
   });
 
   it('holds the overdue entry’s kept place, in Month and in Grid’s mark, unseen and taking no press', () => {

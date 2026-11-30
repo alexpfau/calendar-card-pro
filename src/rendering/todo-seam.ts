@@ -45,6 +45,8 @@ export interface TodoMonthDay {
   /** The line tracks under a date. */
   readonly capacity: number;
   readonly layout: MonthWeekLayout;
+  /** The number the week's row is marked with in its first cell's corner, or null for none. */
+  readonly weekNumber: number | null;
   /** Opens the day's panel from a "+N more" beside a button. */
   readonly more?: (date: Date, button: HTMLElement) => void;
 }
