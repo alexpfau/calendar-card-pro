@@ -34,7 +34,7 @@ import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 22;
+export const KIT_VERSION = 24;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -321,6 +321,39 @@ export interface AddPress {
   readonly timed?: boolean;
 }
 
+/** One to-do a search of the card can find (backlog item 530). */
+export interface TodoSearchItem {
+  /** Its row's key, which opens it again (`TodoRuntime.openTodo`). */
+  readonly key: string;
+  readonly listId: string;
+  /** Its title and its notes, as its details show them. */
+  readonly title: string;
+  readonly notes: string;
+  /** Its list's name and color, as the card's surfaces name and color it. */
+  readonly list: string;
+  readonly color: string;
+  /** Whether it is checked off, or held checked off while its write is pending. */
+  readonly done: boolean;
+  /** Open and past its due. */
+  readonly overdue: boolean;
+  /** When it is due, local midnight on its day or its time, in epoch milliseconds; absent undated. */
+  readonly due?: number;
+  /** When it was completed, where Home Assistant says. */
+  readonly completedAt?: number;
+  /** Its due as a row says it: "Overdue, Mon 23", "Tomorrow, 09:00"; empty where undated. */
+  readonly dueText: string;
+}
+
+/** What a search of the card finds of its to-dos (backlog item 530). */
+export interface TodoSearch {
+  /** Every to-do it can find, list by list in the order written, each list's in its own order. */
+  readonly items: ReadonlyArray<TodoSearchItem>;
+  /** Whether a list searched has not answered yet. */
+  readonly loading: boolean;
+  /** "No date" and "Completed", which head their groups, and "To-do", which names a result. */
+  readonly words: { readonly noDate: string; readonly completed: string; readonly todo: string };
+}
+
 /** What `install` hands back: everything a card with lists draws and keeps through. */
 export interface TodoRuntime {
   /** The to-do surfaces' one stylesheet. */
@@ -398,6 +431,18 @@ export interface TodoRuntime {
    * goes to that day (spec §4.7).
    */
   panelClosed?(host: TodoHost, lost?: Date): void;
+  /**
+   * The to-dos a search of the card finds (backlog item 530): every one on its lists, those the
+   * filter hides left out unless `everyList` (the To-dos view, which the filter never narrows, spec
+   * §9.6), and completed ones only where the card shows them, in its To-dos view or on their days.
+   * The same answer until the to-dos, the filter or the minute change.
+   */
+  searchTodos?(host: TodoHost, everyList: boolean): TodoSearch;
+  /**
+   * Opens a to-do's details beside a control, as a press on its row does: a search's pick
+   * (backlog item 530).
+   */
+  openTodo?(host: TodoHost, listId: string, key: string, anchor?: Element): void;
   /**
    * What the overlay's card takes of the host's To-dos view beyond the eager state: its
    * destination, sidebar mode, rail and add mode (spec §8.6).

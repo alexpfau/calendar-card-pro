@@ -27,6 +27,7 @@
 import * as EventDetails from './event-details';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
+import type { TodoSearch } from '../todos/kit';
 import { intlGeneration } from '../translations/intl-locales';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
@@ -71,11 +72,18 @@ export interface SearchHost {
   nameOf(entityId: string): string;
   /** A calendar's name where it could not be loaded. */
   failedNameOf(entityId: string): string;
+  /**
+   * Whether the To-dos view shows, where a search finds the to-dos alone and loads no calendar
+   * (backlog item 530).
+   */
+  todosOnly?: boolean;
+  /** The to-dos it finds, once `todos.js` is loaded on a card with lists (`searchTodos`). */
+  todos?(): TodoSearch | undefined;
 }
 
 /** What a search tells the card. */
 export interface SearchEvents {
-  /** A result was picked: page the card to it, and ring it. */
+  /** A result was picked: page the card to it, and ring it; or for a to-do, open its details. */
   picked(row: Search.SearchRow): void;
   /** The panel has closed, and focus has gone back where it was. */
   gone(): void;
@@ -135,6 +143,7 @@ export class SearchSession implements SearchSource {
   private _load: WideLoad | null = null;
   private _panel: SearchPanelHandle | null = null;
   private _rows?: { key: unknown[]; rows: Search.SearchRow[] };
+  private _todoRows?: { key: unknown[]; rows: Search.SearchRow[]; said: string };
 
   /**
    * @param _host - Reads what the search needs of the card
@@ -159,7 +168,7 @@ export class SearchSession implements SearchSource {
   prepare(now: number = Date.now()): void {
     const host = this._host();
     const hass = host.hass;
-    if (!hass) return;
+    if (!hass || host.todosOnly) return;
 
     const load = this._load;
     if (load && this._current(load, host, now)) {
@@ -199,10 +208,22 @@ export class SearchSession implements SearchSource {
     const load = this._load;
     if (!this._panel || !load) return;
     const host = this._host();
-    if (!host.hass || this._current(load, host, now)) return;
+    if (!host.hass || host.todosOnly || this._current(load, host, now)) return;
     Logger.debug('Search: a calendar changed while the panel is open; loading the year again');
     this._start(host, host.hass, now);
     this._panel.changed();
+  }
+
+  /**
+   * The to-dos may have changed, as the card hears each time `todos.js` asks it to draw again: an
+   * open panel reads its results again where what it finds of them really changed, so a timer's
+   * redraw never announces the count anew.
+   */
+  todosChanged(): void {
+    const panel = this._panel;
+    const said = this._todoRows?.said;
+    if (!panel || said === undefined) return;
+    if (this._todoRowsFor(this._host()).said !== said) panel.changed();
   }
 
   /**
@@ -290,11 +311,14 @@ export class SearchSession implements SearchSource {
   //---------------------------------------------------------------------------
 
   get loading(): boolean {
-    return (this._load?.pending.size ?? 0) > 0;
+    const host = this._host();
+    if (host.todos?.()?.loading) return true;
+    return !host.todosOnly && (this._load?.pending.size ?? 0) > 0;
   }
 
   get failed(): ReadonlyArray<string> {
     const host = this._host();
+    if (host.todosOnly) return [];
     return [...(this._load?.failed ?? [])]
       .filter((id) => !host.visibility.calendars.has(id))
       .map((id) => host.failedNameOf(id));
@@ -303,7 +327,14 @@ export class SearchSession implements SearchSource {
   find(term: string): Search.SearchResults {
     const host = this._host();
     const now = Date.now();
-    return Search.findRows(this._rowsFor(host, now), term, host.language, now);
+    const todos = this._todoRowsFor(host).rows;
+    const rows = host.todosOnly ? todos : this._rowsFor(host, now);
+    return Search.findRows(
+      todos.length > 0 && !host.todosOnly ? [...rows, ...todos] : rows,
+      term,
+      host.language,
+      now,
+    );
   }
 
   attach(panel: SearchPanelHandle): () => void {
@@ -315,7 +346,9 @@ export class SearchSession implements SearchSource {
   }
 
   pick(id: string): void {
-    const row = this._rows?.rows.find((candidate) => candidate.id === id);
+    const row = [...(this._rows?.rows ?? []), ...(this._todoRows?.rows ?? [])].find(
+      (candidate) => candidate.id === id,
+    );
     if (row) this._events.picked(row);
   }
 
@@ -384,6 +417,83 @@ export class SearchSession implements SearchSource {
 
     this._rows = { key, rows };
     return rows;
+  }
+
+  /**
+   * Every to-do the search can find (`TodoRuntime.searchTodos`), as the panel draws it: its title
+   * marked where a term is found, its notes found unmarked, its list's name where an event's
+   * location is drawn and never searched, its due words, and a month heading where it is open and
+   * dated. Built again only when what `todos.js` answers or the language changes; `said` is what
+   * the panel would draw of them, which tells a real change from a redraw (`todosChanged`).
+   *
+   * @param host - What the card holds now
+   * @returns The rows
+   */
+  private _todoRowsFor(host: SearchHost): { rows: Search.SearchRow[]; said: string } {
+    const search = host.todos?.();
+    const language = host.language;
+    const key: unknown[] = [search, language, intlGeneration()];
+    const memo = this._todoRows;
+    if (memo && memo.key.every((part, index) => part === key[index])) return memo;
+
+    const unmatched: Search.FoldedText = { text: '' };
+    const rows = (search?.items ?? []).map((item): Search.SearchRow => {
+      const dated = item.due !== undefined;
+      const start = item.done ? (item.completedAt ?? item.due ?? 0) : (item.due ?? 0);
+      const monthKey = item.done
+        ? 'checked'
+        : dated
+          ? FormatUtils.getLocalDateKey(new Date(start)).slice(0, 7)
+          : 'undated';
+      return {
+        id: JSON.stringify(['todo', item.listId, item.key]),
+        entityId: item.listId,
+        title: item.title,
+        location: item.list,
+        folded: {
+          title: Search.foldText(item.title, language),
+          location: unmatched,
+          unmarked: Search.foldText(item.notes, language).text,
+        },
+        start,
+        end: start,
+        day: '',
+        monthKey,
+        month: item.done
+          ? search!.words.completed
+          : dated
+            ? Paging.monthHeading(new Date(start), language)
+            : search!.words.noDate,
+        dayText: item.dueText,
+        timeText: '',
+        color: item.color,
+        calendar: item.list,
+        target: { entityId: item.listId, start: '', summary: '' },
+        todo: {
+          listId: item.listId,
+          key: item.key,
+          done: item.done,
+          overdue: item.overdue,
+          dated,
+          word: search!.words.todo,
+        },
+      };
+    });
+    const said = JSON.stringify(
+      rows.map((row) => [
+        row.id,
+        row.title,
+        row.folded.unmarked,
+        row.dayText,
+        row.month,
+        row.todo?.done,
+        row.todo?.overdue,
+        row.color,
+        row.location,
+      ]),
+    );
+    this._todoRows = { key, rows, said };
+    return this._todoRows;
   }
 
   /**

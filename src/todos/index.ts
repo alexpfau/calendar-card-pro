@@ -16,6 +16,8 @@ import {
   type TodoRuntime,
 } from './kit';
 import { railCounts } from './model';
+import { itemSession } from './popover';
+import { searchTodos } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
 import { createTodoStore } from './store';
@@ -223,6 +225,19 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     refresh(host) {
       sessions.get(host)?.consumer.refresh();
+    },
+    searchTodos(host, everyList) {
+      return onPage(host)
+        ? searchTodos(sessionOf(host), everyList)
+        : { items: [], loading: false, words: { noDate: '', completed: '', todo: '' } };
+    },
+    openTodo(host, listId, key, anchor) {
+      if (!onPage(host) || host.inert()) return;
+      const session = sessionOf(host);
+      host.openPopover(
+        itemSession(session, listId, key, () => host.requestUpdate()),
+        anchor,
+      );
     },
     composeTodoDays: calendar.compose,
     todosOn: calendar.todosOn,

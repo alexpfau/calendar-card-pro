@@ -18,7 +18,8 @@
  * putting its words in the field: the combobox pattern allows a pick to perform such a default
  * action, as its own example of a messaging app accepting a recipient does. How many results a
  * term finds is announced once typing pauses, as Home Assistant's own search does. Every word it
- * shows is Home Assistant's own (`hass.localize`), so it needs no translation of its own.
+ * shows is Home Assistant's own (`hass.localize`), so it needs no translation of its own; a to-do's
+ * due, its group's heading and its "To-do" are the to-do file's words, which the card hands it.
  */
 
 import { mdiClose, mdiMagnify } from '@mdi/js';
@@ -676,6 +677,7 @@ export class SearchPanel extends Shell.PopoverShell {
    */
   private _renderHit(hit: Search.SearchHit, index: number, active: boolean): TemplateResult {
     const row = hit.row;
+    if (row.todo) return this._renderTodo(hit, row.todo, index, active);
     const name = [row.title, row.dayText, row.timeText, row.calendar]
       .filter((part) => part.trim() !== '')
       .join(', ');
@@ -702,6 +704,47 @@ export class SearchPanel extends Shell.PopoverShell {
           ${row.timeText}${
             row.location ? html` · ${marked(row.location, hit.location)}` : nothing
           }</span
+        >
+      </span>
+    </div>`;
+  }
+
+  /**
+   * One to-do found (backlog item 530): a ring in its list's color where an event draws its bar,
+   * a dot in it once it is checked off, as the card's rings draw one; its title; and a line with
+   * its due, in the error color while overdue, and its list. Named by its title, "To-do", its due
+   * and its list.
+   *
+   * @param hit - The result
+   * @param todo - Its to-do's own
+   * @param index - Its place among the rows drawn
+   * @param active - Whether the keyboard is on it
+   * @returns The option
+   */
+  private _renderTodo(
+    hit: Search.SearchHit,
+    todo: NonNullable<Search.SearchRow['todo']>,
+    index: number,
+    active: boolean,
+  ): TemplateResult {
+    const row = hit.row;
+    const name = [row.title, todo.word, row.dayText, row.calendar]
+      .filter((part) => part.trim() !== '')
+      .join(', ');
+    return html`<div
+      class="cell group result todo${todo.done ? ' done' : ''}${todo.overdue ? ' overdue' : ''}"
+      id="search-option-${index}"
+      role="option"
+      aria-selected=${active ? 'true' : 'false'}
+      aria-label=${name}
+      style="--event-color:${row.color}"
+      @click=${() => this._pick(row.id)}
+    >
+      <span class="bar"></span>
+      <span class="lines">
+        <span class="result-title">${marked(row.title, hit.title)}</span>
+        <span class="result-detail"
+          >${row.dayText ? html`<span class="due">${row.dayText}</span> · ` : nothing}${row.location}</span
         >
       </span>
     </div>`;
@@ -953,6 +996,36 @@ export class SearchPanel extends Shell.PopoverShell {
     .result-detail {
       font-size: 13px;
       color: var(--dim);
+    }
+    /* A to-do's ring where an event's bar is, as its rows draw it on the card. The ring's
+       column is wider than the bar's, so the result starts that much further out and its words
+       line up with the events'. */
+    .result.todo {
+      grid-template-columns: 14px minmax(0, 1fr);
+      padding-inline-start: 1px;
+    }
+    .todo > .bar {
+      position: relative;
+      box-sizing: border-box;
+      width: 14px;
+      height: 14px;
+      margin-top: 2px;
+      border: 2px solid var(--event-color);
+      border-radius: 50%;
+      background: transparent;
+    }
+    .todo.done > .bar::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--event-color);
+    }
+    .todo.overdue .due {
+      color: var(--danger);
     }
     mark {
       border-radius: 3px;

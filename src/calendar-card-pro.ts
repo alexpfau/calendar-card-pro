@@ -1806,7 +1806,10 @@ class CalendarCardPro extends LitElement {
           undefined,
           add,
         ),
-      requestUpdate: () => this._repaintInPlace(),
+      requestUpdate: () => {
+        this._repaintInPlace();
+        this._search?.todosChanged();
+      },
       announce: (text) => {
         this._todoStatus = text;
         this._repaintInPlace();
@@ -2233,6 +2236,9 @@ class CalendarCardPro extends LitElement {
    * back otherwise.
    */
   private _searchPanelGone = true;
+
+  /** The to-do a search picked, whose details open once the panel has gone (`_searchGone`). */
+  private _searchTodoPick: NonNullable<Search.SearchRow['todo']> | null = null;
 
   /**
    * How `handleAction` runs the actions only the card knows, for one press.
@@ -3536,9 +3542,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The toolbar as the To-dos view's body draws it (spec §7.10): the calendar body's controls and
-   * fold plan, unchanged, with the filter and search kept as empty slots, the heading row holding
-   * the title alone, `◧` toggling the rail where it can show, and + adding a to-do where a list
-   * can take one.
+   * fold plan, unchanged, with the filter kept as an empty slot, the heading row holding the title
+   * alone, `◧` toggling the rail where it can show, + adding a to-do where a list can take one,
+   * and search finding the to-dos (backlog item 530).
    *
    * @param toolbar - The calendar body's toolbar
    * @returns The To-dos body's
@@ -11545,7 +11551,8 @@ class CalendarCardPro extends LitElement {
    * @returns The toolbar; with no control in it, no toolbar is drawn
    */
   private _headerToolbar(): Toolbar.HeaderToolbar {
-    // A to-do-only card has no calendar body: no month, dates, filter or search (spec §8.5).
+    // A to-do-only card has no calendar body: no month, dates or filter (spec §8.5). Its search
+    // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
     const legend = todoOnly ? undefined : this._legend();
     const controls: ToolbarControls = {
@@ -11559,7 +11566,7 @@ class CalendarCardPro extends LitElement {
       ...(this._reservesTodosSlot && { todosSlot: true }),
       reset: this._resetButton(),
       refresh: this._refreshButton(),
-      search: todoOnly ? undefined : this._searchButton(),
+      search: this._searchButton(),
       overlay: this._overlayButton(),
       // In the title row where a card with lists draws one without a toolbar (`_titleRowParts`).
       close: this._titleRowParts()?.close ? undefined : this._closeButton(),
@@ -12706,6 +12713,10 @@ class CalendarCardPro extends LitElement {
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
+      // The To-dos view, which a to-do-only card always shows, finds its to-dos alone, on every
+      // list; a calendar layout finds them beside its events, on the lists the filter shows.
+      todosOnly: this._showsTodos,
+      todos: () => this._todos?.searchTodos?.(this._todoHost, this._showsTodos),
     };
   }
 
@@ -12721,6 +12732,12 @@ class CalendarCardPro extends LitElement {
    * @param row - The result picked
    */
   private _pickSearchResult(row: Search.SearchRow): void {
+    if (row.todo) {
+      // A to-do's details open once the panel has gone and focus is back on the magnifier, which
+      // they open beside and give focus back to (`_searchGone`); nothing pages.
+      this._searchTodoPick = row.todo;
+      return;
+    }
     this._settleSearchRing();
     this._pickDate(row.day);
     if (this.effectiveView === 'month' && !this._isBeingEdited) {
@@ -12752,6 +12769,12 @@ class CalendarCardPro extends LitElement {
     afterRender(() =>
       afterRender(() => {
         this._searchPanelGone = true;
+        const todo = this._searchTodoPick;
+        this._searchTodoPick = null;
+        if (todo) {
+          const magnifier = this.renderRoot.querySelector<HTMLElement>('.search-button');
+          this._todos?.openTodo?.(this._todoHost, todo.listId, todo.key, magnifier ?? undefined);
+        }
         this.requestUpdate();
       }),
     );
