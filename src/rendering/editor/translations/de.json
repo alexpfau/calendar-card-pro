@@ -1313,7 +1313,7 @@
   "todo_list.show_in_calendar.helper": "Aufgaben mit Datum erscheinen in den Kalendertagen. Die Seitenleiste und die Ansicht „Aufgaben“ ändern sich dadurch nicht.",
   "todo_list.show_in_calendar.no_dates": "{list} kann hier keine Fälligkeitsdaten festlegen. Datumsangaben aus ihrer Integration erscheinen trotzdem in den Kalendertagen.",
   "todo_list.lane": "Spur",
-  "todo_list.lane.helper": "Der Name einer Spur oder ein Kalender, in dessen Spur die Aufgaben mit Datum dieser Liste kommen. Bleibt das Feld leer, stehen sie unter den Spuren.",
+  "todo_list.lane.helper": "Der Name einer Spur oder ein Kalender, in dessen Spur die Aufgaben mit Datum dieser Liste kommen. Ein Name, den kein Kalender verwendet, gibt der Liste eine eigene Spur. Bleibt das Feld leer, stehen sie unter den Spuren.",
   "heading.where_it_appears": "Wo sie erscheint",
   "heading.what_list_can_do": "Was diese Liste kann",
   "todo_list.fact.delete": "Löschen",

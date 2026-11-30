@@ -131,9 +131,11 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
 
 /**
  * The lane a list's to-dos are drawn in (spec §5): the one its `lane` names by the lane's own key,
- * else the lane its first entry draws the calendar it names into; none where it names neither. A
- * lane's key is an entry's `lane`, trimmed, else its calendar's id, as `utils/lanes.ts` › `laneKey`
- * reads it, which `todos.js` cannot import.
+ * else the lane its first entry draws the calendar it names into, else, for a name no calendar
+ * draws in, a lane of its own by that name (backlog item 494); none for a `calendar.*` id the card
+ * does not hold. A lane's key is an entry's `lane`, trimmed, else its calendar's id, as
+ * `utils/lanes.ts` › `laneKey` reads it, and a list's own lane is `listLanes`', neither of which
+ * `todos.js` can import.
  *
  * @param lane - The list's `lane`
  * @param entities - The card's calendar entries
@@ -154,7 +156,8 @@ export function listLane(
   const calendar = entries.find(
     (entry) => (typeof entry === 'string' ? entry : entry.entity) === lane,
   );
-  return calendar === undefined ? undefined : key(calendar);
+  if (calendar !== undefined) return key(calendar);
+  return CALENDAR_ID.test(lane) ? undefined : lane;
 }
 
 /**

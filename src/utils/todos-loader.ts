@@ -71,12 +71,7 @@ export function todoListLabel(
   hass: Types.Hass | undefined,
   omit?: LaneLabel,
 ): TemplateResult | typeof nothing {
-  if (list.label === undefined) return nothing;
-  const entry = { entity: entityId, ...list } as Types.EntityConfig;
-  const event = { _matchedConfig: entry } as Types.CalendarEventData;
-  const parts = EventUtils.resolveLabelParts(entityId, NO_CALENDARS, event, hass).filter(
-    (part) => Helpers.resolveLabelType(part.value, part.type) !== 'none',
-  );
+  const parts = todoListLabelParts(list, entityId, hass);
   if (parts.length === 0) return nothing;
   // The lane rule events follow (`Presentation.withoutLaneLabel`): only a single label drawn the
   // way the header draws it is left out, so a list labeled otherwise than its lane still says so.
@@ -93,6 +88,29 @@ export function todoListLabel(
       Leaves.renderLabel(part.value, part.iconColor, part.type, part.alt ?? ''),
     )}</span
   >`;
+}
+
+/**
+ * A list's label parts as the card resolves a calendar's, those that draw nothing left out: what
+ * {@link todoListLabel} draws, and what a lane of the list's own heads itself with
+ * (`rendering/lanes.ts` › `laneHeads`).
+ *
+ * @param list - The list's label members
+ * @param entityId - The entity `home-assistant` reads its icon from: the list, or its linked calendar
+ * @param hass - Home Assistant, which holds the icon and the picture
+ * @returns The parts, none where the list has no label to draw
+ */
+export function todoListLabelParts(
+  list: TodoListLabel,
+  entityId: string,
+  hass: Types.Hass | null | undefined,
+): Types.ResolvedLabel[] {
+  if (list.label === undefined) return [];
+  const entry = { entity: entityId, ...list } as Types.EntityConfig;
+  const event = { _matchedConfig: entry } as Types.CalendarEventData;
+  return EventUtils.resolveLabelParts(entityId, NO_CALENDARS, event, hass).filter(
+    (part) => Helpers.resolveLabelType(part.value, part.type) !== 'none',
+  );
 }
 
 /** The configuration the resolver is handed: never read, since the matched entry answers first. */

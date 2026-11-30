@@ -107,7 +107,8 @@ export class Session {
 
   /**
    * The lane a list's to-dos are drawn in where a layout draws lanes (spec §5): the lane its `lane`
-   * names, once per configuration, with a warning where it names none.
+   * names, a calendar's or its own (`listLane`), once per configuration, with a warning where it
+   * names a calendar the card does not show.
    *
    * @param listId - The list
    * @returns The lane's key, or undefined
@@ -120,7 +121,7 @@ export class Session {
         const lane = listLane(list.lane, config.entities);
         if (list.lane && lane === undefined) {
           this.kit.Logger.warn(
-            `todo_lists: ${list.entity} names a lane no calendar draws in:`,
+            `todo_lists: ${list.entity} names a lane for a calendar the card does not show:`,
             list.lane,
           );
         }
