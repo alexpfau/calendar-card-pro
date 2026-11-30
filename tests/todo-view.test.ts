@@ -1354,7 +1354,11 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, '.todo-add-row .todo-icon-button');
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    await settle([card]);
+    await press(card, '.todo-add-chips .todo-chip');
+    await press(card, '.todo-add-info');
     const root = await popover(card, at);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = typed;
@@ -1429,25 +1433,23 @@ describe('the to-do popover', () => {
     expect(button(root, 'Add')!.disabled).toBe(false);
   });
 
-  it('adds with details from the add row, its title carried and today seeded', async () => {
+  it('adds from the add row’s (i), its title carried and no day seeded', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
     const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
     field.value = 'Bins in';
     field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     await settle([card]);
-    await press(card, '.todo-add-row .todo-icon-button');
+    await press(card, '.todo-add-info');
     const root = await popover(card, at);
     expect(root.querySelector<HTMLTextAreaElement>('textarea.cell.title')?.value).toBe('Bins in');
     button(root, 'Add')!.click();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message)).toEqual([
-      expect.objectContaining({
-        service: 'add_item',
-        service_data: { item: 'Bins in', due_date: '2026-11-20' },
-      }),
+      expect.objectContaining({ service: 'add_item', service_data: { item: 'Bins in' } }),
     ]);
   });
 });
