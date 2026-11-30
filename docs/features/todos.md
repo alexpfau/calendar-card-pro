@@ -173,8 +173,8 @@ todos:
   removed or moved, so Grid's events never shift for a check-off. A count a reopen brings back is
   shown after the date until Home Assistant has the change.
 - While any list holds an overdue to-do, today carries a count, such as **⊙ 2** on today's date in
-  List, under the date, and in Columns, beside it in the day's header, or **2 overdue** at the top
-  of today in Month and Grid. It opens the [sidebar](#the-sidebar) on its Overdue section, or the
+  List, under the date, and in Columns, beside it in the day's header, where the day's weather gives
+  way to it, or **2 overdue** at the top of today in Month and Grid. It opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
 - On a folded compact List, `compact_events_to_show` counts a day's to-do rows with its events, in
   the order they are drawn, and `compact_days_to_show` counts a day of to-dos alone as a day; see

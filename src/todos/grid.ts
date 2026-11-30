@@ -37,11 +37,24 @@ const COVERED = Object.freeze({ kind: 'covered' });
 /** What of a probe the measurement watches: its box, the marker's, and its clearance. */
 const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
 
-/** The gap between the date's line and the overdue entry after it. */
+/** The gap between the date's line and the overdue entry after it, and after the entry. */
 const MARK_GAP = 4;
 
 /** A day's mark and its parts, watched for a size a font or a theme changes. */
 const MARK_PARTS = '.todo-grid-mark, .todo-grid-mark > *';
+
+/**
+ * Where a part of the date's line draws its text: its box inside its inline padding, which the
+ * weather takes as room for its ink and hands back with a negative margin, so its box reaches past
+ * its track by as much.
+ */
+const inkBox = (part: Element): DOMRect => {
+  const box = part.getBoundingClientRect();
+  const style = getComputedStyle(part);
+  const left = parseFloat(style.paddingLeft) || 0;
+  const right = parseFloat(style.paddingRight) || 0;
+  return new DOMRect(box.left + left, box.top, Math.max(0, box.width - left - right), box.height);
+};
 
 /** What draws on a day header's date line: its number, its month and its weather. */
 const DATE_LINE =
@@ -185,6 +198,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     for (const date of state.roomed) {
       if (keep.has(date)) continue;
       date.style.removeProperty('padding-inline-end');
+      date.removeAttribute('data-todo-room');
       state.roomed.delete(date);
     }
   };
@@ -750,10 +764,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           element.scrollWidth,
           pieces.reduce((sum, piece) => sum + piece, 0),
         );
-        const room = `${Math.ceil(width + MARK_GAP)}px`;
+        // Its width and a gap on either side, clear of the weather and of the next day.
+        const room = `${Math.ceil(width + 2 * MARK_GAP)}px`;
         if (date.style.getPropertyValue('padding-inline-end') !== room) {
           date.style.setProperty('padding-inline-end', room);
         }
+        // Which holds its weather to its track (todo styles), so it truncates there.
+        date.toggleAttribute('data-todo-room', true);
         roomed.add(date);
         state.roomed.add(date);
         const cell = header.getBoundingClientRect();
@@ -763,9 +780,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         // watched, since the weather can widen in its track and leave the header's size alone.
         const elements = [...date.querySelectorAll(DATE_LINE)];
         watched.push(...elements);
-        const parts = elements
-          .map((part) => part.getBoundingClientRect())
-          .filter((box) => box.width > 0 && box.height > 0);
+        const parts = elements.map(inkBox).filter((box) => box.width > 0 && box.height > 0);
         const line = parts.length ? parts : [date.getBoundingClientRect()];
         const edge = rtl
           ? cell.right - Math.min(...line.map((box) => box.left))
@@ -773,7 +788,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const lead = rtl
           ? cell.right - Math.max(...line.map((box) => box.right))
           : Math.min(...line.map((box) => box.left)) - cell.left;
-        if (cell.width - edge >= width + MARK_GAP) {
+        if (cell.width - edge >= width + 2 * MARK_GAP) {
           place[column] = 'date';
           inline[column] = Math.round(edge + MARK_GAP);
           block[column] = Math.max(

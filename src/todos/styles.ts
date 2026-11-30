@@ -1787,6 +1787,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline-end: 56px;
     }
 
+    /* A date that keeps room for the overdue entry holds its weather to the weather's own track, so
+       the weather truncates there: placed at its track's start, it would otherwise keep its
+       min-content width and run under the entry. */
+    .day-column:has(> .todo-entry-date) .column-date-content > .weather,
+    .column-date-content[data-todo-room] > .weather {
+      max-inline-size: 100%;
+    }
+
     /* A pinned header stays where it is as the events scroll under it, so the entry does too, on
        its date's line (head-pin.ts writes the header's height on the events area). */
     .column-grid[data-pinned] > .day-column > .todo-entry-date {

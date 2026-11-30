@@ -751,12 +751,30 @@ describe('Grid’s to-dos', () => {
     expect(mark.classList.contains('below')).toBe(false);
     // The date's line ends 60px into its 150px column; the entry starts 4px after it, at its bottom.
     expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '5px']);
-    // Its line keeps the entry's 30px and the gap at its end; no other day's keeps any.
+    // Its line keeps the entry's 30px and a gap on either side; no other day's keeps any.
     const room = $$(card, '.grid-day-header .column-date-content').map(
       (date) => date.style.paddingInlineEnd,
     );
-    expect(room[0]).toBe('34px');
+    expect(room[0]).toBe('38px');
     expect(room.slice(1).every((each) => each === '')).toBe(true);
+    // Which holds its weather to the weather's own track, so the weather truncates there rather
+    // than run, at its own width, under the entry.
+    const dates = $$(card, '.grid-day-header .column-date-content');
+    expect(dates.map((date) => date.hasAttribute('data-todo-room'))).toEqual(
+      dates.map((_, index) => index === 0),
+    );
+    // As a Columns day's date holds it beside the overdue count there.
+    for (const selector of [
+      '.column-date-content[data-todo-room] > .weather',
+      '.day-column:has(> .todo-entry-date) .column-date-content > .weather',
+    ]) {
+      expect(
+        declarations(todoStyles(css).cssText)
+          .filter((each) => each.selectors.includes(selector))
+          .map((each) => `${each.property}: ${each.value}`),
+        selector,
+      ).toEqual(['max-inline-size: 100%']);
+    }
   });
 
   it('puts the entry after the day’s weather, never over it', async () => {
@@ -788,10 +806,10 @@ describe('Grid’s to-dos', () => {
       },
       1600,
     );
-    // 70px after the date would reach 136px; the line keeps 34px, so the weather takes 50.
+    // 70px after the date would reach 136px; the line keeps 38px, so the weather takes 46.
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    expect(mark.style.marginInlineStart).toBe('120px');
+    expect(mark.style.marginInlineStart).toBe('116px');
   });
 
   it('keeps the entry after its date where the day’s weather draws nothing', async () => {
@@ -1624,6 +1642,21 @@ describe('Grid’s events beside its to-dos', () => {
     });
     return calls;
   };
+
+  it('refits once more when a measured to-do opens a band row for its day’s "+N more"', async () => {
+    unlayOut = layOutGrid();
+    lists = { [CHORES]: [], [SHOPPING]: [] };
+    const card = await mount();
+    const rows = () => $(card, '.grid-allday-band')!.style.gridTemplateRows;
+    expect(rows()).toBe('repeat(1, auto)');
+    const calls = refits(card);
+    // After Friday's drawn hours: unknown as hidden until the plane is measured, then counted on
+    // the row under Camp's, which the band opens, moving the hours a second time.
+    await push(card, CHORES, [pushed('x1', 'Bring the bike in', { due: '2026-06-19T22:30:00Z' })]);
+    expect(mores(card)).toEqual(['2/2 +1 more']);
+    expect(rows()).toBe('repeat(2, auto)');
+    expect(calls.filter(Boolean).length).toBeGreaterThanOrEqual(2);
+  });
 
   it('refit for a to-do that moves, and never for a status alone', async () => {
     unlayOut = layOutGrid();
