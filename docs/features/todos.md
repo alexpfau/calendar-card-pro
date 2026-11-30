@@ -271,7 +271,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   to-do's details open, nothing in it moves. Once it has been left alone for 5 seconds, it fills
   its room again.
 - The viewer's mode is remembered on their device, as the sidebar's open or closed state is when
-  the toolbar draws its button.
+  the toolbar draws its button. It stays as chosen while the card is open, through the To-dos view
+  and a change of layout, in the full-size card too, which remembers nothing after it closes.
 
 ::: details Where the Sidebar Does Not Show
 It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too

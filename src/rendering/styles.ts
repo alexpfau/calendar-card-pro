@@ -430,6 +430,32 @@ const GRID_RULE_GRADIENTS = css`
   )
 `;
 
+/**
+ * The toolbar's three fills, described where `.card-toolbar` sets them (below), and shared with the
+ * To-dos view's title menu, which is drawn outside the toolbar and styled as the month's button is
+ * (`todo-styles.ts`). The inside of a rule, written as it is indented in the rule that interpolates
+ * it, so the card's stylesheet keeps the bytes it had and a card without lists adopts exactly what
+ * it always did; Prettier would reindent it.
+ */
+// prettier-ignore
+export const TOOLBAR_FILLS = css`--calendar-card-toolbar-fill: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
+    --calendar-card-toolbar-fill-hover: color-mix(
+      in srgb,
+      var(--ha-ripple-hover-color) 12%,
+      var(--calendar-card-toolbar-fill)
+    );
+    --calendar-card-toolbar-fill-pressed: color-mix(
+      in srgb,
+      var(--ha-ripple-pressed-color) 20%,
+      var(--calendar-card-toolbar-fill)
+    );`;
+
+/** The fills' gray floor, for a browser without color-mix(). */
+// prettier-ignore
+export const TOOLBAR_FILLS_WITHOUT_COLOR_MIX = css`--calendar-card-toolbar-fill: rgba(128, 128, 128, 0.15);
+      --calendar-card-toolbar-fill-hover: rgba(128, 128, 128, 0.24);
+      --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.32);`;
+
 /** Base styles for the card component. */
 export const cardStyles = css`
   /* ===== CORE CONTAINER STYLES ===== */
@@ -1048,17 +1074,7 @@ export const cardStyles = css`
      while there is a toolbar: none of this costs a card without one anything. Both rows are
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
   .card-toolbar {
-    --calendar-card-toolbar-fill: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
-    --calendar-card-toolbar-fill-hover: color-mix(
-      in srgb,
-      var(--ha-ripple-hover-color) 12%,
-      var(--calendar-card-toolbar-fill)
-    );
-    --calendar-card-toolbar-fill-pressed: color-mix(
-      in srgb,
-      var(--ha-ripple-pressed-color) 20%,
-      var(--calendar-card-toolbar-fill)
-    );
+    ${TOOLBAR_FILLS}
     --calendar-card-toolbar-selected: var(
       --calendar-card-background-color,
       var(--card-background-color)
@@ -1073,9 +1089,7 @@ export const cardStyles = css`
      accent. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .card-toolbar {
-      --calendar-card-toolbar-fill: rgba(128, 128, 128, 0.15);
-      --calendar-card-toolbar-fill-hover: rgba(128, 128, 128, 0.24);
-      --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.32);
+      ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
 

@@ -1278,7 +1278,7 @@ describe('the seams’ stylesheet', () => {
       ['color', 'var(--secondary-text-color)'],
       ['font-weight', '400'],
     ]);
-    expect(of('.todo-title-menu')).toContainEqual(['gap', '0.3333em']);
+    expect(of('.todo-title-words')).toContainEqual(['gap', '0.3333em']);
     // The month's own, which it matches.
     const month = declarations(cardStyles.cssText);
     const monthOf = (selector: string, property: string) =>
@@ -1291,6 +1291,64 @@ describe('the seams’ stylesheet', () => {
     expect(monthOf('.toolbar-month-name', 'font-weight')).toBe('var(--ha-font-weight-bold, 700)');
     const pane = todo.filter((decl) => decl.selectors.includes('.todo-pane-title'));
     expect(pane.find((decl) => decl.property === 'align-items')?.value).toBe('flex-start');
+  });
+
+  it('ends every tile’s count at one edge, Today’s mark before it on its line', () => {
+    const todo = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todo
+        .filter((decl) => decl.selectors.includes(selector))
+        .map((decl) => [decl.property, decl.value]);
+    // A count too wide for its cell spills toward the disc, not past the end: a flex row packed at
+    // its end, in a column that may shrink below it. Never on two lines, and the mark's taller
+    // fallback glyph adds no height, so Today's digits sit where the others' do.
+    expect(of('.todo-tile')).toContainEqual(['grid-template-columns', 'auto minmax(0, 1fr)']);
+    expect(of('.todo-tile-count')).toEqual(
+      expect.arrayContaining([
+        ['display', 'flex'],
+        ['align-items', 'baseline'],
+        ['justify-content', 'flex-end'],
+        ['white-space', 'nowrap'],
+      ]),
+    );
+    expect(of('.todo-tile-count > .todo-overdue-mark')).toEqual([['line-height', '1']]);
+  });
+
+  it('draws the title menu as the month’s button, with the toolbar’s fills it stands outside', () => {
+    const card = declarations(cardStyles.cssText);
+    const todo = declarations(todoStyles(css).cssText);
+    const on = (decls: typeof seams, selector: string) =>
+      decls
+        .filter((decl) => decl.selectors.includes(selector))
+        .map((decl) => [decl.at.join(), decl.property, decl.value]);
+    // The fills its hover and press read are the toolbar's own, with their gray floor, so a theme
+    // or a change to the toolbar's reaches it too.
+    const fills = on(card, '.card-toolbar').filter(([, property]) =>
+      property.startsWith('--calendar-card-toolbar-fill'),
+    );
+    expect(fills.map(([at]) => at)).toContain(
+      '@supports not (color: color-mix(in srgb, red, blue))',
+    );
+    expect(on(seams, '.todo-title-menu')).toEqual(fills);
+    // Its pill, hover, press, ring and caret are the month's rules (toolbar-month-button and
+    // toolbar-month-icon): todos.js gives the button nothing of its own to drift from them.
+    expect(on(todo, '.todo-title-menu')).toEqual([]);
+    expect(on(todo, '.toolbar-month-button')).toEqual([]);
+    expect(on(todo, '.toolbar-month-icon')).toEqual([]);
+    for (const selector of ['.toolbar-month-button:hover', '.toolbar-month-button:focus-visible']) {
+      expect(card.some((decl) => decl.selectors.includes(selector))).toBe(true);
+    }
+    // Pulled back by the pill's start padding, as the month is, so its words stay in place.
+    const monthPad = card.find(
+      (decl) =>
+        decl.selectors.includes('.toolbar-month-button') && decl.property === 'padding-inline',
+    )!.value;
+    const pullBack = (decls: typeof seams, selector: string) =>
+      decls.find(
+        (decl) => decl.selectors.includes(selector) && decl.property === 'margin-inline-start',
+      )?.value;
+    expect(pullBack(card, '.toolbar-month.with-picker')).toBe(`-${monthPad.split(' ')[0]}`);
+    expect(pullBack(todo, '.todo-pane-heading.with-menu')).toBe(`-${monthPad.split(' ')[0]}`);
   });
 
   it('leaves the overdue dot’s ink to todos.js, which sets the dot and defines it on the card', () => {

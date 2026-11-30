@@ -447,6 +447,57 @@ describe('the full-size card of a card with lists', () => {
     expect(inner.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
   });
 
+  it('keeps the sidebar’s mode chosen here through its To-dos view and back, storing none', async () => {
+    const at = home();
+    const card = await mount(
+      { todo_lists: [CHORES], view: 'month', toolbar: { show: true }, overlay: { view: 'month' } },
+      at,
+    );
+    const inner = await overlay(card, at, 1200);
+    const press = async (selector: string) => {
+      const target = inner.shadowRoot!.querySelector<HTMLElement>(selector);
+      expect(target, selector).not.toBeNull();
+      target!.click();
+      await quiet(inner, card);
+    };
+    const mode = () =>
+      inner.shadowRoot!.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]')?.dataset
+        .mode;
+    expect(mode()).toBe('lists');
+    await press('.todo-sb-segment[data-mode="today"]');
+    expect(mode()).toBe('today');
+    await press('.view-switcher-segment[data-view="todos"]');
+    expect(inner.shadowRoot!.querySelector('.todo-view-surface')).not.toBeNull();
+    await press('.view-switcher-segment[data-view="month"]');
+    expect(mode()).toBe('today');
+    expect(stored().some((choice) => 'sidebarMode' in choice)).toBe(false);
+  });
+
+  it('starts its sidebar over on Reset, not on the opener’s mode', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [CHORES],
+        view: 'month',
+        toolbar: { show: true, reset: true },
+        overlay: { view: 'month' },
+      },
+      at,
+    );
+    card.shadowRoot!.querySelector<HTMLElement>('.todo-sb-segment[data-mode="today"]')!.click();
+    await quiet(card);
+    const inner = await overlay(card, at, 1200);
+    const mode = () =>
+      inner.shadowRoot!.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]')?.dataset
+        .mode;
+    expect(mode()).toBe('today');
+    const reset = inner.shadowRoot!.querySelector<HTMLElement>('.reset-button');
+    expect(reset).not.toBeNull();
+    reset!.click();
+    await quiet(inner, card);
+    expect(mode()).toBe('lists');
+  });
+
   it('opens its add form on the opener’s mode, and remembers none', async () => {
     const at = home();
     const card = await mount({ todo_lists: [CHORES], view: 'list', toolbar: { show: true } }, at);

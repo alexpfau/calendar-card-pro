@@ -227,6 +227,14 @@ describe('the To-dos view', () => {
     await press(card, '[aria-controls="todo-rail"]');
     await press(card, '.todo-tile[data-at="all"]');
     expect(text($(card, '.todo-title-menu'))).toContain('All');
+    // The month's button, its caret right after the words, under a heading pulled back for it.
+    const menu = $(card, '.todo-title-menu')!;
+    expect([...menu.classList]).toEqual(['todo-title-menu', 'toolbar-month-button']);
+    expect([...menu.children].map((child) => child.getAttribute('class'))).toEqual([
+      'todo-title-words',
+      'toolbar-month-icon',
+    ]);
+    expect(menu.parentElement?.className).toBe('todo-pane-heading with-menu');
     await press(card, `[data-group="board:${CHORES}"] .todo-route`);
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
   });
@@ -323,7 +331,11 @@ describe('the To-dos view', () => {
     await press(card, '[data-view="todos"]');
     const tile = (destination: string) =>
       text($(card, `.todo-tile[data-at="${destination}"] .todo-tile-count`));
-    expect(tile('today')).toBe('2 ⊙');
+    expect(tile('today')).toBe('⊙2');
+    // The mark goes before the count, so every tile's count ends at the same edge.
+    const today = $(card, '.todo-tile[data-at="today"] .todo-tile-count')!;
+    expect(today.firstElementChild?.className).toBe('todo-overdue-mark');
+    expect(today.lastChild?.textContent).toBe('2');
     expect(tile('scheduled')).toBe('3');
     expect(tile('all')).toBe('6');
     expect(tile('completed')).toBe('');

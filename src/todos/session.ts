@@ -250,9 +250,29 @@ export class Session {
 
   /**
    * What this device chose for the card's to-dos, every member `todos.js` reads. The overlay's
-   * card takes its opener's choices, and reads nothing (spec §8.6).
+   * card takes its opener's choices, and reads nothing (spec §8.6). The sidebar's mode is the one
+   * the card holds (`sidebarMode`).
    */
   stored(): TodoChoice {
+    return { ...this.chosen(), sidebarMode: this.sidebarMode() };
+  }
+
+  /**
+   * The sidebar's mode a viewer chose for this card, or none, which follows the author's: the one
+   * the card holds, read from the device or the opener the first time it is asked for under a
+   * configuration, and changed by a press, so a sidebar made again draws the one last drawn.
+   */
+  sidebarMode(): TodoChoice['sidebarMode'] {
+    let held = this.host.heldSidebarMode();
+    if (held === undefined) {
+      held = this.chosen().sidebarMode ?? null;
+      this.host.holdSidebarMode(held);
+    }
+    return held ?? undefined;
+  }
+
+  /** What the device or the opener chose, as it is stored there. */
+  private chosen(): TodoChoice {
     const frame = this.host.frame();
     return frame
       ? {
