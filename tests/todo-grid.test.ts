@@ -15,7 +15,8 @@
 import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
+import { declarations } from './helpers/css-declarations';
+import { layOutGrid, setDateWidth, setPlaneHeight, setWeatherWidth } from './helpers/grid-geometry';
 import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
 import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -54,6 +55,15 @@ const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
 const CHORES = 'todo.chores';
 const SHOPPING = 'todo.shopping';
+const WEATHER = 'weather.home';
+
+/** A daily forecast for every day the tests draw, as Home Assistant streams one. */
+const FORECAST = Array.from({ length: 14 }, (_, day) => ({
+  datetime: new Date(Date.UTC(2026, 5, 15 + day, 12)).toISOString(),
+  condition: 'cloudy',
+  temperature: 3,
+  templow: -1,
+}));
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
@@ -97,6 +107,8 @@ const CHORE_ITEMS = [
 let moreEvents: typeof EVENTS = [];
 let lists: Record<string, unknown[]> = {};
 let subscribers = new Map<string, (message: unknown) => void>();
+/** Forecasts held back until a test sends them, or null to send each at once. */
+let heldForecast: Array<() => void> | null = null;
 
 function fakeHass(): Types.Hass {
   const state = (id: string, name: string, value = 'off', features = 7) => ({
@@ -112,6 +124,7 @@ function fakeHass(): Types.Hass {
       [BEN]: state(BEN, 'Ben'),
       [CHORES]: state(CHORES, 'Chores', '5', 127),
       [SHOPPING]: state(SHOPPING, 'Shopping', '0', 127),
+      [WEATHER]: state(WEATHER, 'Home', 'cloudy', 0),
     },
     locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
     language: 'en',
@@ -126,6 +139,12 @@ function fakeHass(): Types.Hass {
         callback: (message: unknown) => void,
         message: Record<string, unknown>,
       ) => {
+        if (message.type === 'weather/subscribe_forecast') {
+          const send = () => callback({ type: 'daily', forecast: structuredClone(FORECAST) });
+          if (heldForecast) heldForecast.push(send);
+          else setTimeout(send, 0);
+          return Promise.resolve(() => {});
+        }
         if (message.type !== 'todo/item/subscribe') {
           return Promise.reject({ code: 'unknown_command' });
         }
@@ -280,7 +299,9 @@ beforeEach(() => {
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: [] };
   moreEvents = [];
   subscribers = new Map();
+  heldForecast = null;
   setDateWidth(60);
+  setWeatherWidth(0);
   setPlaneHeight(900);
   document.body.replaceChildren();
 });
@@ -659,6 +680,74 @@ describe('Grid’s to-dos', () => {
     expect(mark.classList.contains('below')).toBe(false);
     // The date's line ends 60px into its 150px column; the mark starts 4px after it, at its bottom.
     expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '5px']);
+  });
+
+  it('puts a day’s mark after the day’s weather, never over it', async () => {
+    setWeatherWidth(40);
+    unlayOut = layOutGrid();
+    const card = await mount({
+      weather_entity: WEATHER,
+      time_grid: { weather: { position: 'both' } },
+    });
+    expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
+    const mark = $(card, '.todo-grid-mark')!;
+    expect(mark.classList.contains('below')).toBe(false);
+    // The date's line ends at 60px, the weather 6px after it and 40 wide; the mark 4px after that.
+    expect(mark.style.marginInlineStart).toBe('110px');
+  });
+
+  it('keeps a day’s mark after its date where the day’s weather draws nothing', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({
+      weather_entity: WEATHER,
+      time_grid: {
+        weather: { position: 'date', date: { show_conditions: false, show_high_temp: false } },
+      },
+    });
+    expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
+  });
+
+  it('moves a day’s mark after the weather a forecast brings once it was measured', async () => {
+    setWeatherWidth(40);
+    heldForecast = [];
+    unlayOut = layOutGrid();
+    const card = await mount({
+      weather_entity: WEATHER,
+      time_grid: { weather: { position: 'date' } },
+    });
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
+    for (const send of heldForecast) send();
+    await play(card);
+    expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('110px');
+  });
+
+  it('takes a second line under every date where the weather leaves its marks no room', async () => {
+    setWeatherWidth(70);
+    unlayOut = layOutGrid();
+    const card = await mount({
+      weather_entity: WEATHER,
+      time_grid: { weather: { position: 'date' } },
+    });
+    const head = $$(card, '.todo-grid-mark');
+    expect(head.length).toBeGreaterThan(0);
+    expect(head.every((mark) => mark.classList.contains('below'))).toBe(true);
+  });
+
+  it('paints a day’s mark over its date’s box, which spans the header, so a press reaches it', () => {
+    const zIndex = (sheet: string, selector: string) =>
+      Number(
+        declarations(sheet).find(
+          (each) =>
+            each.at.length === 0 &&
+            each.selectors.includes(selector) &&
+            each.property === 'z-index',
+        )?.value,
+      );
+    expect(zIndex(todoStyles(css).cssText, '.todo-grid-mark')).toBeGreaterThan(
+      zIndex(cardStyles.cssText, '.column-date-content'),
+    );
   });
 
   it('takes a second line under every date where one column leaves its marks no room', async () => {
