@@ -655,11 +655,11 @@ describe('Pick From Preview’s to-do parts', () => {
       '.todo-view': 'overview › todo_lists',
       '.todo-rail': 'overview › todo_lists',
       '.todo-tiles': 'overview › todo_lists',
-      '.todo-rail-row[data-at^="list:"]': 'todo_list › heading.name_and_color',
+      '.todo-rail-row[data-at^="list:"]': 'todo_list › heading.name_and_look',
       '.todo-pane-title': 'overview › todo_lists',
       '.todo-board': 'overview › todo_lists',
-      '.todo-board-card': 'todo_list › heading.name_and_color',
-      '.todo-row[data-key]': 'todo_list › heading.name_and_color',
+      '.todo-board-card': 'todo_list › heading.name_and_look',
+      '.todo-row[data-key]': 'todo_list › heading.name_and_look',
       '.todo-status': 'overview › todo_lists',
     });
   });

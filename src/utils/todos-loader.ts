@@ -9,18 +9,29 @@
  * never calls this.
  */
 
-import { css, html, nothing, svg } from 'lit';
+import { type TemplateResult, css, html, nothing, svg } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { supportsColorMix } from './color-mix';
+import * as EventUtils from './events';
+import * as Helpers from './helpers';
 import { linkText } from './links';
 import * as Logger from './logger';
 import { languageMark } from './text-direction';
 import { VERSION } from '../config/constants';
+import type * as Types from '../config/types';
+import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
-import { KIT_VERSION, type TodoKit, type TodoModule, type TodoRuntime } from '../todos/kit';
+import {
+  KIT_VERSION,
+  type LaneLabel,
+  type TodoKit,
+  type TodoListLabel,
+  type TodoModule,
+  type TodoRuntime,
+} from '../todos/kit';
 import { intlLocales } from '../translations/intl-locales';
 import { getTranslations } from '../translations/localize';
 
@@ -37,6 +48,55 @@ export function todosModuleUrl(cardUrl: string): string {
 }
 
 /**
+ * A to-do list's label, as the card draws a calendar's before an event's title.
+ *
+ * Resolved by `EventUtils.resolveLabelParts` itself, the list standing in as the entry: every
+ * reader there takes the matched entry before the card's `entities`, so the list's own members
+ * answer and nothing else is consulted. One resolver means a list's `home-assistant` follows the
+ * list's icon, a `person.…` id that person's picture, and `label_type` overrides the shape, exactly
+ * as on a calendar. Rendered at the caller's render, never cached, so a new picture or icon in
+ * Home Assistant shows on the next update, as an event's does.
+ *
+ * @param list - The list's label members
+ * @param entityId - The list
+ * @param hass - Home Assistant, which holds the icon and the picture
+ * @param omit - The label a lane's header draws alone, which an item in that lane leaves out
+ * @returns The parts in a `.todo-label`, or `nothing`
+ */
+export function todoListLabel(
+  list: TodoListLabel,
+  entityId: string,
+  hass: Types.Hass | undefined,
+  omit?: LaneLabel,
+): TemplateResult | typeof nothing {
+  if (list.label === undefined) return nothing;
+  const entry = { entity: entityId, ...list } as Types.EntityConfig;
+  const event = { _matchedConfig: entry } as Types.CalendarEventData;
+  const parts = EventUtils.resolveLabelParts(entityId, NO_CALENDARS, event, hass).filter(
+    (part) => Helpers.resolveLabelType(part.value, part.type) !== 'none',
+  );
+  if (parts.length === 0) return nothing;
+  // The lane rule events follow (`Presentation.withoutLaneLabel`): only a single label drawn the
+  // way the header draws it is left out, so a list labeled otherwise than its lane still says so.
+  if (
+    omit !== undefined &&
+    parts.length === 1 &&
+    parts[0].value === omit.value &&
+    Helpers.resolveLabelType(parts[0].value, parts[0].type) === omit.type
+  ) {
+    return nothing;
+  }
+  return html`<span class="todo-label" aria-hidden="true"
+    >${parts.map((part) =>
+      Leaves.renderLabel(part.value, part.iconColor, part.type, part.alt ?? ''),
+    )}</span
+  >`;
+}
+
+/** The configuration the resolver is handed: never read, since the matched entry answers first. */
+const NO_CALENDARS = { entities: [] } as unknown as Types.Config;
+
+/**
  * The card's kit: its own Lit, logger, menu controller, text direction, strings and locale rule, which
  * `todos.js` draws and reports with. Only what the card already bundles, so the kit itself adds
  * no code to it but the references.
@@ -50,6 +110,7 @@ const cardKit = (): TodoKit => ({
   linkText,
   intlLocales,
   supportsColorMix,
+  label: todoListLabel,
 });
 
 const loads = new Map<string, Promise<TodoRuntime>>();

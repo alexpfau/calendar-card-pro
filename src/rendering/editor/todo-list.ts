@@ -15,7 +15,18 @@
  * DOM-free and free of Day.js, as the editor's own modules are.
  */
 
+import { LABEL_MEMBERS, asEntityConfig, labelTypeOf, storedLabel } from './entities';
+import type { HaFormSchema } from './ha-form';
+import {
+  LABEL_ICON_SOURCE,
+  LABEL_IMAGE_SOURCE,
+  LABEL_TYPE,
+  labelIconSourceOf,
+  labelImageSourceOf,
+} from './schemas/entity';
+import { todoListSchemaFor } from './schemas/todo-list';
 import type { ListsBefore } from './todo-yaml';
+import { deepEqual } from './value';
 import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { calendarColors, listColorTokens } from '../../todos/colors';
@@ -202,9 +213,13 @@ export function listsBefore(raw: Readonly<Record<string, unknown>>): ListsBefore
     : { had: false };
 }
 
+/** A list's label fields: the members it stores and the two sources read off its value. */
+export const LABEL_FIELDS = [...LABEL_MEMBERS, LABEL_ICON_SOURCE, LABEL_IMAGE_SOURCE] as const;
+
 /**
- * A list's form data: its name, color and lane where written, and whether it shows on calendar
- * days, on unless written off.
+ * A list's form data: its name, color and lane where written, whether it shows on calendar days,
+ * on unless written off, and its label as a calendar's page binds one: its shape and sources read
+ * off the value as stored.
  *
  * @param entry - The entry as written
  * @returns The data, by field name
@@ -213,12 +228,64 @@ export function listFormData(entry: unknown): Record<string, unknown> {
   const own = Helpers.isConfigBlock(entry) ? entry : {};
   const text = (value: unknown): string | undefined =>
     typeof value === 'string' && value !== '' ? value : undefined;
+  const label = asLabel(own);
   return {
     name: text(own.name),
     color: text(own.color),
     show_in_calendar: own.show_in_calendar !== false,
     lane: text(own.lane),
+    [LABEL_TYPE]: labelTypeOf(label),
+    [LABEL_ICON_SOURCE]: labelIconSourceOf(label.label),
+    [LABEL_IMAGE_SOURCE]: labelImageSourceOf(label.label),
+    label: label.label,
+    label_icon_color: text(own.label_icon_color),
   };
+}
+
+/**
+ * The shape and sources a list's label is drawn for, from its form data, which pick its label
+ * fields (`field-index.ts` › `todoListFieldIndex`).
+ *
+ * @param data - The list's form data ({@link listFormData})
+ * @returns The shape and sources
+ */
+export function labelShape(data: Readonly<Record<string, unknown>>): {
+  readonly type: string;
+  readonly iconSource: string;
+  readonly imageSource: string;
+} {
+  return {
+    type: String(data[LABEL_TYPE]),
+    iconSource: String(data[LABEL_ICON_SOURCE]),
+    imageSource: String(data[LABEL_IMAGE_SOURCE]),
+  };
+}
+
+/**
+ * A list's schema as its own label calls for it.
+ *
+ * @param declared - The schema as declared (`schemas/todo-list.ts` › `buildTodoListSchema`)
+ * @param entry - The list's entry as written
+ * @returns The schema the list draws
+ */
+export function listSchema(declared: ReadonlyArray<HaFormSchema>, entry: unknown): HaFormSchema[] {
+  const shape = labelShape(listFormData(entry));
+  return todoListSchemaFor(declared, shape.type, shape.iconSource, shape.imageSource);
+}
+
+/**
+ * A list's label members as a calendar entry holds them, for the calendar page's readers.
+ *
+ * @param own - The entry, as an object
+ * @returns The members, the list's id as the entity
+ */
+function asLabel(own: Readonly<Record<string, unknown>>): Types.EntityConfig {
+  const label = own.label;
+  return asEntityConfig({
+    entity: typeof own.entity === 'string' ? own.entity : '',
+    ...((typeof label === 'string' && label !== '') || Array.isArray(label) ? { label } : {}),
+    ...(Helpers.isLabelType(own.label_type) ? { label_type: own.label_type } : {}),
+  } as Types.EntityConfig);
 }
 
 /**
@@ -238,6 +305,7 @@ export function writeList(
   entries: ReadonlyArray<unknown>,
   index: number,
   data: Readonly<Record<string, unknown>>,
+  hass?: Types.Hass,
 ): unknown[] {
   const next = [...entries];
   if (index < 0 || index >= entries.length) return next;
@@ -256,6 +324,18 @@ export function writeList(
       else delete own[key];
     } else if (typeof value === 'string' && value.trim() !== '') own[key] = value;
     else delete own[key];
+  }
+  // The label is written as a calendar's is, the family together: a new shape keeps the value only
+  // where it can draw it, and a source moved seeds the icon or the person to start from.
+  if (LABEL_FIELDS.some((key) => !deepEqual(data[key], before[key]))) {
+    const entity = typeof own.entity === 'string' ? own.entity : '';
+    const stored = storedLabel(entity, data, own, hass);
+    for (const key of LABEL_MEMBERS) {
+      if (deepEqual(stored[key], own[key])) continue;
+      moved = true;
+      if (stored[key] === undefined) delete own[key];
+      else own[key] = stored[key];
+    }
   }
   if (!moved) return next;
   next[index] = Object.keys(own).length === 1 && isListId(own.entity) ? own.entity : own;

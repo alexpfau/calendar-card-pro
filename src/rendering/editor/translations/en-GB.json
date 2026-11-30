@@ -14,7 +14,6 @@
   "color.name.grey": "Grey",
   "color.name.blue_grey": "Blue grey",
   "quick_setup.review.colors": "Colours From the Example",
-  "heading.name_and_color": "Name & Colour",
   "todo_list.color": "Colour",
   "todo_list.color.helper": "The colour of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.",
   "split.row_helper": "Turn this entry into two, such as all-day events and events with a time, each with its own colour.",

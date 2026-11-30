@@ -432,6 +432,90 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       background: var(--calendar-card-todo-ring);
     }
 
+    /* A list's label (todos-loader.ts, todoListLabel): before a to-do's title, as a calendar's
+       label leads an event's, drawn by the card's own label rules. A picture keeps the text's
+       height, as a Month line's does: the rows, lines and markers around it are measured at it. */
+    .todo-label {
+      --calendar-card-label-image-size: 1em;
+    }
+
+    /* In a list's dot's place where the list is named, drawn as a lane's header draws its label:
+       a picture round and ringed in the list's color, an icon in that color. */
+    .todo-head-label {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      color: var(--calendar-card-todo-ring);
+    }
+
+    .todo-head-label .todo-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      --calendar-card-label-image-size: 1.5em;
+    }
+
+    .todo-head-label .label-image {
+      inline-size: 1.5em;
+      object-fit: cover;
+      margin: 0;
+      border-radius: 50%;
+      box-shadow: 0 0 0 1.5px var(--calendar-card-todo-ring);
+    }
+
+    .todo-head-label .label-icon {
+      --mdc-icon-size: 1.25em;
+      margin: 0;
+    }
+
+    .todo-head-label .calendar-label {
+      margin: 0;
+      font-size: 1.15em;
+    }
+
+    /* In a popover's list line, in the dot's place. The popover holds none of the card's label
+       rules, so the label's parts are sized here: a picture and an icon at the line's 20 px. */
+    .cell.calendar .todo-label {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .cell.calendar .todo-label .label-image {
+      block-size: 20px;
+      inline-size: auto;
+    }
+
+    .cell.calendar .todo-label .label-icon {
+      --mdc-icon-size: 20px;
+    }
+
+    /* Beside a pill's or a marker's title, which gives way first; in a marker too narrow for both,
+       the label is cut at the marker's end rather than drawn past it. */
+    .todo-grid-label {
+      display: inline-flex;
+      flex: 0 1 auto;
+      align-items: center;
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .todo-grid-label ~ .todo-grid-title {
+      flex-shrink: 1000;
+    }
+
+    .todo-pane-heading .todo-head-label {
+      margin-inline-end: 8px;
+      vertical-align: middle;
+    }
+
+    .todo-grid-label .label-image,
+    .todo-grid-label .label-icon,
+    .todo-grid-label .calendar-label {
+      margin-inline-end: 0;
+    }
+
     .todo-icon {
       flex: none;
       inline-size: 20px;

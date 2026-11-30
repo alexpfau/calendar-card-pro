@@ -1314,6 +1314,9 @@ export interface TodoListEntry {
   color?: unknown;
   show_in_calendar?: unknown;
   lane?: unknown;
+  label?: unknown;
+  label_type?: unknown;
+  label_icon_color?: unknown;
 }
 
 /** One to-do list, normalized (`todos/config.ts` › `normalizeTodoLists`). */
@@ -1332,6 +1335,17 @@ export interface TodoListConfig {
    * or naming no lane, its to-dos take the day's row under the lanes.
    */
   lane?: string;
+  /**
+   * What is drawn in the list's dot's place and before its to-dos' titles, read as a calendar's
+   * `label` is (`Helpers.getLabelType`): text or an emoji, an icon, a picture's address, a person's
+   * entity id, or `home-assistant` for the icon Home Assistant holds for the list. A list draws
+   * each of its parts in order. Absent, the list keeps its dot.
+   */
+  label?: string | string[];
+  /** Forces how `label` is read, every part alike, as a calendar's `label_type` does. */
+  label_type?: LabelType;
+  /** The color of an icon label, as a calendar's `label_icon_color`. */
+  label_icon_color?: string;
 }
 
 /** How the sidebar starts where it fits. */

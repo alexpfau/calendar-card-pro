@@ -27,14 +27,59 @@ todo_lists:
   for a list such as groceries that has no dates worth showing there.
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
+- A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
+  its dot.
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
-  writes these entries, and each list's page sets its name, color, calendar days and lane.
+  writes these entries, and each list's page sets its name, color, label, calendar days and lane.
 
 ::: details Home Assistant Versions
 To-do lists show from Home Assistant 2023.12 and can be changed from 2024.1. Before 2023.12 a list
 says **Needs Home Assistant 2023.12 or later** in place of its to-dos; from 2023.12 until 2024.1 the lists show
 read only, and the sidebar and the To-dos view say once that changing them needs 2024.1. Where the
 card cannot read Home Assistant's version, it shows the lists read only.
+:::
+
+### Showing Whose List It Is
+
+`label` gives a list the mark a calendar's label gives its events, so Anna's chores carry the same
+picture as Anna's events. It takes the list's dot's place wherever the list is named, and leads each
+of its to-dos' titles wherever they sit among events or other lists' to-dos.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - entity: calendar.anna
+    label: person.anna
+todo_lists:
+  - entity: todo.anna_chores
+    label: person.anna
+  - entity: todo.household
+    label: home-assistant
+```
+
+| Option                          | Type           | Default              | Description                                                                                                       |
+| ------------------------------- | -------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `todo_lists → label`            | string or list | -                    | What stands for the list, read as a calendar's [`label`](/features/core-settings#choosing-how-a-label-is-read) is |
+| `todo_lists → label_type`       | string         | derived from `label` | Forces how `label` is read: `none`, `text`, `icon` or `image`                                                     |
+| `todo_lists → label_icon_color` | string         | -                    | The color of an icon label                                                                                        |
+
+- `label` takes what a calendar's does: text or an emoji, an icon such as `mdi:broom`, a picture's
+  address, a person such as `person.anna`, or a list of those, each drawn in turn.
+- `home-assistant` follows the icon Home Assistant holds for the list itself. A list with no icon
+  there keeps its dot.
+- The label stands in the dot's place in the [sidebar](#the-sidebar)'s headers, on the
+  [To-dos view](#the-to-dos-view)'s cards, in its rail, over a list's own page and over
+  Completed's groups, and in a to-do's details and the add form.
+- It leads a to-do's title on [calendar days](#on-calendar-days) in every layout, and in the rows of
+  the sidebar's Today and the To-dos view's Today and Scheduled, where several lists meet. A list's
+  own rows under its header carry none.
+- A picture is drawn at the text's height beside a title, and round in a header.
+
+::: details In a Calendar's Lane
+In List and Columns, a to-do in a [lane](#in-a-calendars-lane) leaves out its label where the lane's
+header shows the same one, as an event does there; a list labeled otherwise keeps its own. Grid
+draws no lane header, so its pills and markers keep every label. Where Grid draws two or more lists'
+to-dos as one marker, such as **Feed the cat · +1 more**, the marker carries no label.
 :::
 
 ## 📅 On Calendar Days
@@ -62,6 +107,8 @@ todos:
 - A to-do with a date alone comes after the day's all-day events; one with a time sits at that
   time, after an event that starts the same minute. Events never move to make room, and under
   `event_order: latest_first` the to-dos run latest first, as the events do.
+- A list's [label](#showing-whose-list-it-is) leads its to-dos' titles, as a calendar's label leads
+  its events'.
 - List and Columns show up to eight to-dos a day, then **+N more**, which opens the day's panel
   with all of it.
 - Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins

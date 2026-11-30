@@ -419,6 +419,10 @@ export interface TodoListRowModel {
   readonly editName: string;
   /** A CSS color for the dot. */
   readonly color?: string;
+  /** What the list is labeled with, drawn as a calendar's row draws its label. */
+  readonly label?: RowLabel;
+  /** Whether the list keeps a label slot on every row. */
+  readonly labelSlot: boolean;
   readonly handle: TemplateResult;
   readonly grabbed?: boolean;
   /** Its place in the keyboard grab's preview order, while there is one. */
@@ -430,7 +434,7 @@ export interface TodoListRowModel {
 
 /**
  * The To-do Lists block's rows (spec §18.1), each as a calendar's row is drawn: its drag handle, a
- * dot in its color, its name and the line under it, a chevron, and its ⋮, with the line a removal
+ * dot in its color, its label where any list has one, its name and the line under it, a chevron, and its ⋮, with the line a removal
  * left drawn where the removed row was. Each row is the reorder group of its own, carrying its
  * list's entity for a pointer drag and its key for Alt+Arrow.
  *
@@ -470,6 +474,7 @@ export function todoListRows(
                   aria-hidden="true"
                   style=${styleMap(row.color ? { '--cal-dot': row.color } : {})}
                 ></span>
+                ${rowLabel(row.label, row.labelSlot)}
                 <span class="cal-text">
                   <span class="cal-title">${row.title}</span>
                   ${
