@@ -959,7 +959,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         inline-size: 44px;
         block-size: 44px;
       }
-      .todo-add-send {
+      /* Two classes, to win over .todo-button, which comes later. */
+      .todo-button.todo-add-send {
         min-block-size: 44px;
         border-radius: 22px;
       }

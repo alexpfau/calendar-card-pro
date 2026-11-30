@@ -638,9 +638,13 @@ describe('the (i)', () => {
     for (const rule of [
       '.todo-chip { min-block-size: 44px;',
       '.todo-chip-clear { inline-size: 44px; block-size: 44px; }',
-      '.todo-add-send { min-block-size: 44px;',
+      // Two classes: .todo-button, which sets 36 px, comes later in the sheet.
+      '.todo-button.todo-add-send { min-block-size: 44px;',
     ])
       expect(coarse).toContain(rule);
+    expect(sheet.indexOf('.todo-button {')).toBeGreaterThan(
+      sheet.indexOf('@media (pointer: coarse)'),
+    );
   });
 
   it('draws a row’s (i) only for a pointer that hovers, while the row is hovered or holds focus', () => {
