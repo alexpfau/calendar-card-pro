@@ -11,7 +11,8 @@ import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
 import { calendarColors } from './colors';
 import { type ResolvedTodos, listLane, normalizeTodoLists, resolveTodos } from './config';
-import type { TodoHost, TodoKit } from './kit';
+import type { LaneLabel, TodoHost, TodoKit } from './kit';
+import type { ListModel } from './model';
 import { type Model, buildModel } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
 import type { Reason } from './ops';
@@ -150,6 +151,36 @@ export class Session {
     });
     this.built = { key, model };
     return model;
+  }
+
+  /**
+   * A list's label, drawn by the card (`TodoKit.label`); `nothing` for a list without one, or one
+   * whose label draws nothing.
+   *
+   * @param list - The list
+   * @param omit - The label a lane's header draws alone, which a row in that lane leaves out
+   * @returns The label
+   */
+  label(list: ListModel, omit?: LaneLabel): unknown {
+    return list.label === undefined
+      ? this.kit.lit.nothing
+      : this.kit.label(list.label, list.id, this.host.hass(), omit);
+  }
+
+  /**
+   * A list's mark where it is named: its label, else its dot in its color.
+   *
+   * @param list - The list
+   * @returns The mark
+   */
+  mark(list: ListModel): unknown {
+    const { html, nothing } = this.kit.lit;
+    const label = this.label(list);
+    return label === nothing
+      ? html`<span class="todo-dot" style="--calendar-card-todo-ring:${list.color}"></span>`
+      : html`<span class="todo-head-label" style="--calendar-card-todo-ring:${list.color}"
+          >${label}</span
+        >`;
   }
 
   /** The to-do strings in the card's language. */

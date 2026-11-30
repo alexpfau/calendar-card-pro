@@ -317,7 +317,13 @@ function renderColumnLaneCells(
       <div class=${eventsClass}>
         ${
           todos && lane
-            ? todos.rows('column', day.todos, { events, event, lane: lane.head.key, lanes: keys })
+            ? todos.rows('column', day.todos, {
+                events,
+                event,
+                lane: lane.head.key,
+                lanes: keys,
+                laneLabel: ofEvent?.label,
+              })
             : repeat(
                 laneDay.events,
                 (each, index) => `${each._entityId}-${each.summary}-${index}`,

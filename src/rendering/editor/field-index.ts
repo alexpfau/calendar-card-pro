@@ -27,7 +27,7 @@ import {
   labelIconSourceOf,
   labelImageSourceOf,
 } from './schemas/entity';
-import { TODO_LIST_PATH, buildTodoListSchema } from './schemas/todo-list';
+import { TODO_LIST_PATH, buildTodoListSchema, todoListSchemaFor } from './schemas/todo-list';
 import * as Synthetic from './synthetic';
 import * as Workspace from './workspace';
 import * as Config from '../../config/config';
@@ -386,22 +386,39 @@ export function buttonFieldIndex(buttonSchema: ReadonlyArray<HaFormSchema>): Fie
   return { fields };
 }
 
-/** A to-do list's fields, the same for every list: built once. */
-let todoListIndex: FieldIndex | undefined;
+/** A to-do list's fields by language and the label shape they are drawn for: built once each. */
+const todoListIndexes = new Map<string, FieldIndex>();
 
 /**
  * Indexes a to-do list's fields, labeled under `schemas/todo-list.ts` › `TODO_LIST_PATH`. Every list
- * declares the same three, so the index is built once; a card without lists never asks for it.
+ * declares the same ones but its label's, which follow its shape and sources as a calendar's do
+ * (`todoListSchemaFor`), so an index is built once per language and shape; a card without lists
+ * never asks for one. A label field answers for the members a calendar's does (`entityConfigKeys`).
  *
+ * @param language - Effective language code
+ * @param label - The list's label shape and sources (`TodoList.listFormData`); absent, every field
+ *   as declared, the label's value as plain text
  * @returns Fields by id, scoped `todo_list`
  */
-export function todoListFieldIndex(): FieldIndex {
-  if (todoListIndex === undefined) {
+export function todoListFieldIndex(
+  language = 'en',
+  label?: { readonly type: string; readonly iconSource: string; readonly imageSource: string },
+): FieldIndex {
+  const key = label
+    ? `${language}|${label.type}|${label.iconSource}|${label.imageSource}`
+    : language;
+  let index = todoListIndexes.get(key);
+  if (index === undefined) {
+    const declared = buildTodoListSchema(language);
+    const schema = label
+      ? todoListSchemaFor(declared, label.type, label.iconSource, label.imageSource)
+      : declared;
     const fields = new Map<FieldId, IndexedField>();
-    indexLeaves(fields, 'todo_list', buildTodoListSchema(), TODO_LIST_PATH, (name) => [name]);
-    todoListIndex = { fields };
+    indexLeaves(fields, 'todo_list', schema, TODO_LIST_PATH, (name) => entityConfigKeys(name));
+    index = { fields };
+    todoListIndexes.set(key, index);
   }
-  return todoListIndex;
+  return index;
 }
 
 /**

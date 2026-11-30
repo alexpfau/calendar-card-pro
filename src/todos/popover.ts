@@ -99,6 +99,23 @@ function dueFrom(draft: DueDraft, list: ListModel): Due | null {
  * @param strings - The to-do strings
  * @returns The words
  */
+/**
+ * A list's mark beside its name in a popover: its label, as the sidebar's header draws it, else its
+ * dot in its color.
+ *
+ * @param session - The host's session
+ * @param list - The list, or undefined while none is chosen
+ * @param blank - The dot's color while there is no list
+ * @returns The mark
+ */
+function listDot(session: Session, list: ListModel | undefined, blank?: string): unknown {
+  const { html, nothing } = session.kit.lit;
+  const label = list === undefined ? nothing : session.label(list);
+  return label === nothing
+    ? html`<span class="dot" style="background:${list?.color ?? blank}"></span>`
+    : label;
+}
+
 export function reasonText(reason: Reason | undefined, strings: TodoStrings): string {
   switch (reason) {
     case 'unavailable':
@@ -775,7 +792,7 @@ export function itemSession(
         ${
           offer.kind === 'move' || chosenGone
             ? html`<label class="cell calendar popup">
-                <span class="dot" style="background:${shape.color}"></span>
+                ${listDot(session, shape)}
                 <select
                   aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
                   aria-describedby=${moveLines.length ? 'todo-move-lines' : nothing}
@@ -804,7 +821,7 @@ export function itemSession(
                 </select>
               </label>`
             : html`<div class="cell calendar">
-                <span class="dot" style="background:${list.color}"></span>
+                ${listDot(session, list)}
                 <span dir="auto">${list.name}</span>
               </div>`
         }
@@ -1150,7 +1167,7 @@ export function addSession(
         ${
           picker
             ? html`<label class="cell calendar popup">
-                <span class="dot" style="background:${list?.color ?? 'transparent'}"></span>
+                ${listDot(session, list, 'transparent')}
                 <select
                   aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
                   aria-describedby=${kept.length ? 'todo-kept' : nothing}
@@ -1176,7 +1193,7 @@ export function addSession(
                 </select>
               </label>`
             : html`<div class="cell calendar">
-                <span class="dot" style="background:${list?.color}"></span>
+                ${listDot(session, list)}
                 <span dir="auto">${list?.name}</span>
               </div>`
         }

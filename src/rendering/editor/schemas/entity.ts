@@ -513,6 +513,53 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
 }
 
 /**
+ * A label's declared fields, as a calendar's page and a to-do list's page both draw them: the
+ * shape, where an icon and an image come from, the value and an icon's color. A to-do list keeps
+ * no picture size, since its label draws at its text's height wherever it appears.
+ *
+ * @param language - Effective language code
+ * @returns The fields, the value as plain text until {@link labelFamilyFor} narrows it
+ */
+export function labelFamily(language: string): HaFormSchema[] {
+  return [
+    labelType(language),
+    labelIconSource(language),
+    labelImageSource(language),
+    text('label'),
+    color('label_icon_color'),
+  ];
+}
+
+/**
+ * The label fields one entry's choices call for, as a calendar's page narrows them
+ * (`entitySchemaFor`): the shape, then what that shape needs.
+ *
+ * @param declared - The declared fields ({@link labelFamily}), whose dropdowns are kept as built
+ * @param type - Shape the label holds
+ * @param iconSource - Where an icon label's value comes from
+ * @param imageSource - Where an image label's value comes from
+ * @returns The fields to draw, without the picture size
+ */
+export function labelFamilyFor(
+  declared: ReadonlyArray<HaFormSchema>,
+  type: string,
+  iconSource: string,
+  imageSource: string,
+): HaFormSchema[] {
+  const kept = declared.find((node) => node.name === LABEL_TYPE);
+  return [
+    ...(kept ? [kept] : []),
+    ...labelFields(
+      type,
+      declared.find((node) => node.name === LABEL_ICON_SOURCE),
+      iconSource,
+      declared.find((node) => node.name === LABEL_IMAGE_SOURCE),
+      imageSource,
+    ).filter((node) => node.name !== LABEL_IMAGE_SIZE),
+  ];
+}
+
+/**
  * The dropdown naming where a calendar's accent color comes from.
  *
  * @param language - Effective language code

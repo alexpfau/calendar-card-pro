@@ -223,7 +223,7 @@ export function applyOwnedChange(
   }
 
   if (owner.kind === 'todo_list') {
-    const lists = TodoList.writeList(place.list, place.index, data);
+    const lists = TodoList.writeList(place.list, place.index, data, hass);
     return deepEqual(lists, place.list)
       ? undefined
       : {

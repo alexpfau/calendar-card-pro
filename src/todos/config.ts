@@ -10,6 +10,7 @@
  */
 
 import type * as Types from '../config/types';
+import type { LabelType } from '../utils/helpers';
 
 /**
  * The to-do options' defaults: the `todo_lists` and `todos` keys, and the toolbar's `todos`.
@@ -54,6 +55,22 @@ const isBlock = (value: unknown): value is Record<string, unknown> =>
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value : undefined;
 
+/** The shapes `label_type` names, as `utils/helpers.ts` › `isLabelType` reads them. */
+const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image'];
+
+/**
+ * A list's `label` as the card reads a calendar's: a non-empty string, or a list of its non-empty
+ * strings, which may be empty. Anything else is no label.
+ *
+ * @param value - `label` as written
+ * @returns The label, or undefined
+ */
+function labelOf(value: unknown): string | string[] | undefined {
+  if (typeof value === 'string') return value === '' ? undefined : value;
+  if (!Array.isArray(value)) return undefined;
+  return value.filter((part): part is string => typeof part === 'string' && part !== '');
+}
+
 /**
  * The lists `todo_lists` names, normalized: each entry an object, its entity a `todo.*` id, the
  * first of a repeated entity kept. Absent, `null` or `[]` is no list; a single string is one, and
@@ -74,6 +91,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     const entry: Types.TodoListEntry =
       typeof item === 'string' ? { entity: item } : isBlock(item) ? item : {};
     const { entity, name, color, show_in_calendar: onDays, lane } = entry;
+    const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     if (typeof entity !== 'string' || !TODO_ID.test(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
       continue;
@@ -83,7 +101,10 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       (name != null && !text(name)) ||
       (color != null && !text(color)) ||
       (onDays !== undefined && typeof onDays !== 'boolean') ||
-      (lane != null && !text(lane))
+      (lane != null && !text(lane)) ||
+      (label != null && label !== '' && labelOf(label) === undefined) ||
+      (labelType != null && !LABEL_TYPES.includes(labelType)) ||
+      (iconColor != null && !text(iconColor))
     ) {
       warn?.('todo_lists entry reads a member as its default:', item);
     }
@@ -93,6 +114,9 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       color: text(color),
       show_in_calendar: onDays !== false,
       lane: text(lane)?.trim(),
+      label: labelOf(label),
+      label_type: LABEL_TYPES.includes(labelType) ? (labelType as LabelType) : undefined,
+      label_icon_color: text(iconColor),
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;

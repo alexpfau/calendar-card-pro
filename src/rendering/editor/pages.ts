@@ -998,8 +998,9 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
 ];
 
 /**
- * A to-do list's page (spec §18.2). Who the list is comes first, its name and then its color as
- * the heading names them, both drawn on every list's page since every list has both; then where
+ * A to-do list's page (spec §18.2). Who the list is comes first, its name and then its color, both
+ * drawn on every list's page since every list has both, then its label as a calendar's page offers
+ * one, the fields its shape calls for (`schemas/todo-list.ts` › `todoListSchemaFor`); then where
  * its dated to-dos go: whether they appear on calendar days, which a card with lists alone
  * withholds, and the lane they are drawn in, which a card whose layouts draw no lanes withholds
  * (spec §5); then what the list can do, which no setting here changes, so it holds facts rather
@@ -1007,10 +1008,18 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
  */
 export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
   {
-    key: 'heading.name_and_color',
+    // A calendar's heading for the same question, since a list's label now joins its color.
+    key: 'heading.name_and_look',
+    // The label after the color, in the calendar page's order: its shape, where it comes from,
+    // the value, an icon's color.
     fields: [
       ['todo_list:name', E],
       ['todo_list:color', E],
+      ['todo_list:label_type', E],
+      ['todo_list:label_icon_source', withMode('todo_list:label_type')],
+      ['todo_list:label_image_source', withMode('todo_list:label_type')],
+      ['todo_list:label', withMode('todo_list:label_type')],
+      ['todo_list:label_icon_color', A],
     ],
   },
   {

@@ -561,6 +561,12 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         press: (ev) => press(ev, row, side),
         open: (anchor) => openItem(row, anchor),
         prefix: 'todo',
+        // Today and Scheduled gather every list's rows, so each names its list as an event names its
+        // calendar; a list's own page, a card on the board and Completed's groups are one list's.
+        label:
+          destination === 'today' || destination === 'scheduled'
+            ? session.label(model.lists.find((each) => each.id === row.listId)!)
+            : undefined,
       },
     );
 
@@ -714,6 +720,12 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     return '';
   };
 
+  /** A Completed group's heading: its list's name, after its label where it has one. */
+  const completedName = (list: ListModel) => {
+    const label = session.label(list);
+    return label === nothing ? list.name : html`${label}${list.name}`;
+  };
+
   /** A list's header on the board: its route, its overdue badge and count, and its +. */
   const boardHeader = (list: ListModel): TemplateResult => {
     const s = strings();
@@ -727,7 +739,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           aria-label=${session.inDirection(route)}
           @click=${() => handoff(`list:${list.id}`)}
         >
-          <span class="todo-dot" style="--calendar-card-todo-ring:${list.color}"></span>
+          ${session.mark(list)}
           <span class="todo-list-name" dir="auto">${list.name}</span>
           ${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}
           ${list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing}
@@ -898,7 +910,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             style="--calendar-card-todo-ring:${list.color}"
             dir="auto"
           >
-            ${list.name}
+            ${completedName(list)}
           </h3>
           ${renderClear(list, rows)}
           ${renderRows(model, rows, `completed:${list.id}`, completedMeta, 'done')}
@@ -1197,7 +1209,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           ?autofocus=${inMenu && selected}
           @click=${pick(at)}
         >
-          <span class="todo-dot" style="--calendar-card-todo-ring:${list.color}"></span>
+          ${session.mark(list)}
           <span class="todo-list-name" dir="auto">${list.name}</span>
           <span class="todo-count">${list.available ? list.openCount : s.unavailable}</span>
         </button>`;
@@ -1296,7 +1308,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
               : list
                 ? renderList(model, list)
                 : renderAll(model);
-      const headingName = html`${nameless ? nothing : html`<span class=${list ? 'todo-pane-name todo-list-heading' : 'todo-pane-name'} style=${list ? `--calendar-card-todo-ring:${list.color}` : ''} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}`}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
+      // A list's own pane names it as its rail row does: after its label, where it has one. Its rows
+      // carry none, so the pane is where the label stays while the rail is folded.
+      const paneLabel = list && !nameless ? session.label(list) : nothing;
+      const headingName = html`${nameless ? nothing : paneLabel === nothing ? html`<span class=${list ? 'todo-pane-name todo-list-heading' : 'todo-pane-name'} style=${list ? `--calendar-card-todo-ring:${list.color}` : ''} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}` : html`<span class="todo-head-label" style=${`--calendar-card-todo-ring:${list!.color}`}>${paneLabel}</span><span class="todo-pane-name todo-list-heading" style=${`--calendar-card-todo-ring:${list!.color}`} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}`}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
         @pointerdown=${(ev: Event) => {

@@ -727,7 +727,8 @@ the lists then do on the card.
 
 It works as Add Calendar does: choosing a list does nothing yet, and **Add** puts it on the card and
 opens its page. Once the card has a list, a **To-do Lists** block sits under Calendars, with a row
-per list: its color, its name and whether its dated to-dos show on calendar days. **Add To-do List**
+per list: its color, its label where any list has one, its name and whether its dated to-dos show
+on calendar days. **Add To-do List**
 then moves to the block's foot. On a card of lists alone the block comes first, and the Layouts
 block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, where
 search finds it too, since such a card keeps its size without a layout.
@@ -738,9 +739,12 @@ search finds it too, since such a card keeps its size without a layout.
   it leaves puts the list back.
 - **A list missing from Home Assistant** reads **Not found in Home Assistant** on its row.
 
-A list's page holds its **Name**, its **Color**, **Show on Calendar Days** and, once a layout draws
-[lanes](/features/lanes), its **Lane**. Color reads **Automatic** with the color the card picks for
-it until you choose one. Under them, **What This
+A list's page holds its **Name**, its **Color**, its
+[label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, **Show on
+Calendar Days** and, once a layout draws [lanes](/features/lanes), its **Lane**. Color reads
+**Automatic** with the color the card picks for it until you choose one. **Label Type** picks the
+label's shape, and the fields after it follow it, as on a calendar's page: **Icon Source** with
+**Follow Home Assistant** takes the list's own icon. Under them, **What This
 List Can Do** names what its integration lets the card do with it, such as **Add · Check off ·
 Rename · Delete · Due dates**.
 

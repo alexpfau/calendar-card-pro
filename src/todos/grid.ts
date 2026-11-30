@@ -180,14 +180,19 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   // DRAWING
   //---------------------------------------------------------------------------
 
-  /** A to-do's ring and title, as a pill and a marker draw them. */
-  const face = (todo: DayTodo, extra?: string) => {
+  /**
+   * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
+   * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
+   */
+  const face = (session: Session, todo: DayTodo, extra?: string, labeled = true) => {
     const overdue = todo.row.due.overdue && !todo.row.done;
+    const label = labeled ? session.label(todo.list) : nothing;
+    const bang = overdue ? html`<span class="todo-line-bang" aria-hidden="true">!</span>` : nothing;
+    // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
-        overdue ? html`<span class="todo-line-bang" aria-hidden="true">!</span>` : nothing
-      }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span>${
-        extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing
-      }`;
+        label === nothing ? bang : html`${bang}<span class="todo-grid-label">${label}</span>`
+      }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
+      >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
 
   const classesOf = (base: string, todo: DayTodo, one = true) =>
@@ -218,7 +223,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       @click=${(ev: MouseEvent) => pressOne(session, todo, ev)}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(todo)}
+      ${face(session, todo)}
     </button>`;
   };
 
@@ -345,7 +350,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         @click=${(ev: MouseEvent) => pressOne(session, first.todo, ev)}
         .calendarCardDaySlot=${COVERED}
       >
-        ${face(first.todo)}
+        ${face(session, first.todo)}
       </button>`;
     }
     // "Title · +1 more" (spec §4.4), opening the day's Day Panel.
@@ -363,7 +368,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(first.todo, ` · ${more}`)}
+      ${face(
+        session,
+        first.todo,
+        ` · ${more}`,
+        // A collapsed marker names its first to-do and counts the rest, so a label would claim all
+        // of them for one list; it carries one only where they all are that list's.
+        placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id),
+      )}
     </button>`;
   };
 
