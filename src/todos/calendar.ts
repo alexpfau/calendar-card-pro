@@ -339,19 +339,28 @@ export function createCalendar(
     if (host.inert()) return;
     const inner = itemSession(session, todo.row.listId, todo.row.key, () => host.requestUpdate());
     if (!inPanel) {
-      // A to-do that left under its details, moved or deleted, hands focus down its chain once
-      // they close, where closing found nothing to give it back to (spec §13.3). Queued: details
-      // closed at once end before Home Assistant's dialog manager hears, and it takes focus off
-      // whatever holds it as it does.
+      // Where closing found nothing to give focus back to (spec §13.3): to the to-do's own control
+      // on its day where it was only drawn anew, else down its chain, since it left under its
+      // details, moved or deleted. Queued: details closed at once end before Home Assistant's
+      // dialog manager hears, and it takes focus off whatever holds it as it does.
       const was = focusIn(host.root());
       host.openPopover(
         was
           ? whenEnded(inner, () =>
               queueMicrotask(() => {
+                const root = host.root();
+                if (was.element.isConnected || !root?.host.isConnected) return;
                 const now = deepActive();
                 const nowhere =
-                  !now || now === document.body || now === host.root()?.host || inClosedDialog(now);
-                if (!was.element.isConnected && nowhere) chain(session, was);
+                  !now || now === document.body || now === root.host || inClosedDialog(now);
+                if (!nowhere) return;
+                const again = targets(root).find(
+                  (element) =>
+                    dayOf(element) === was.day &&
+                    element.closest('[data-key]')?.getAttribute('data-key') === todo.row.key,
+                );
+                if (again) again.focus({ preventScroll: true });
+                else chain(session, was);
               }),
             )
           : inner,

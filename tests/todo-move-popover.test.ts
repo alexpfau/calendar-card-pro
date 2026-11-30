@@ -16,6 +16,7 @@ import {
   DUST,
   ERRANDS,
   INBOX,
+  LETTER,
   LIST_CARD,
   MILK,
   REPAIRS,
@@ -423,5 +424,37 @@ describe('focus once the details of a moved to-do close', () => {
     expect(active?.classList.contains('todo-body')).toBe(true);
     expect(active.closest('.content-container')).not.toBeNull();
     expect(active.closest('[data-key]')?.getAttribute('data-key')).toBe(key(CHORES, 'b1'));
+  });
+
+  it('comes back to its own control on its day where the to-do was only drawn anew', async () => {
+    // An Inbox to-do on its day, which nothing redraws, and which a chain would hand focus to.
+    const PARCEL = pushed('i2', 'Post the parcel', { due: '2026-11-21' });
+    const opened = await details('w1', {
+      within: '.content-container',
+      config: { view: 'list' },
+      inbox: [LETTER, PARCEL],
+    });
+    const { card, element, draw } = opened;
+    const opener = `.content-container [data-key="${CSS.escape(key(CHORES, 'w1'))}"] .todo-body`;
+    const before = card.shadowRoot!.querySelector(opener);
+    expect(
+      card.shadowRoot!.querySelector(`[data-key="${CSS.escape(key(INBOX, 'i2'))}"]`),
+    ).not.toBeNull();
+    // Chores stops taking updates: its rows can no longer be checked, so each is drawn anew.
+    const hass = card.hass!;
+    const chores = hass.states[CHORES];
+    card.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        [CHORES]: { ...chores, attributes: { ...chores.attributes, supported_features: 123 } },
+      },
+    } as typeof hass;
+    await draw();
+    expect(before?.isConnected).toBe(false);
+    (element as unknown as { closeDialog(): boolean }).closeDialog();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await draw();
+    expect(focused(card)).toBe(card.shadowRoot!.querySelector(opener));
   });
 });

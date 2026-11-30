@@ -114,12 +114,14 @@ export function useMoveCard(): void {
  * @param config - Its configuration beside its type and calendar
  * @param at - Its Home Assistant
  * @param chores - What Chores holds
+ * @param inbox - What Inbox holds
  * @returns The card
  */
 export async function mount(
   config: Record<string, unknown>,
   at: Home,
   chores: unknown[] = CHORE_ITEMS,
+  inbox: unknown[] = [LETTER],
 ): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
@@ -138,7 +140,7 @@ export async function mount(
   at.fake.push(SHOPPING, [MILK]);
   at.fake.push(ERRANDS, []);
   at.fake.push(REPAIRS, []);
-  at.fake.push(INBOX, [LETTER]);
+  at.fake.push(INBOX, inbox);
   await settle([card]);
   return card;
 }
@@ -162,7 +164,7 @@ export const removes = service('remove_item');
  *
  * @param uid - The item
  * @param options - Its list, the card's configuration beside its lists, Home Assistant's registry,
- *   the destination the pane opens on, and what Chores holds
+ *   the destination the pane opens on, and what Chores and Inbox hold
  * @returns The card, its Home Assistant, the popover and its root, and ways to drive them
  */
 export async function details(
@@ -173,13 +175,14 @@ export async function details(
     entities?: Record<string, unknown>;
     destination?: string;
     chores?: unknown[];
+    inbox?: unknown[];
     /** Where its details button is, `.todo-sidebar` or a calendar day, rather than the To-dos view. */
     within?: string;
   } = {},
 ) {
   const source = options.source ?? CHORES;
   const at = home(options.entities);
-  const card = await mount({ ...LIST_CARD, ...options.config }, at, options.chores);
+  const card = await mount({ ...LIST_CARD, ...options.config }, at, options.chores, options.inbox);
   if (!options.within) {
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
