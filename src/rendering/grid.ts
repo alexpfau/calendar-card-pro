@@ -1426,10 +1426,12 @@ function bannerTitle(
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
   if (label === nothing) return title;
-  // One real space after the label, so a banner named by its text reads it and the title as two
-  // words; `.grid-banner-label` takes the last part's margin off to keep the gap a label's.
+  // A real space after each part, so a banner named by its text reads a merged duplicate's labels
+  // and its title as words of their own, "Anna Ben Holiday"; `.grid-banner-label` takes the
+  // parts' own margins off, so each gap is that space.
+  const run = Array.isArray(label) ? label : [label];
   // prettier-ignore
-  return html`<span class="grid-banner-label">${label} </span>${title}`;
+  return html`<span class="grid-banner-label">${run.map((part) => html`${part} `)}</span>${title}`;
 }
 
 /**

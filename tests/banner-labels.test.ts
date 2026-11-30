@@ -154,18 +154,19 @@ describe('a banner’s label (backlog item 486)', () => {
         ],
       } as Types.CalendarEventData,
     ]);
-    expect(text(banner.querySelector('.grid-banner-label'))).toBe('🏖️🚲');
+    // A space after each, so a banner named by its text reads them as words of their own.
+    expect(banner.querySelector('.grid-banner-label')?.textContent).toBe('🏖️ 🚲 ');
   });
 
   it('holds a picture to the line, inline, so a narrow banner cuts it with an ellipsis', () => {
     const sheet = cardStyles.cssText;
     const rule = (selector: string) =>
-      new RegExp(`${selector.replace(/[.>:]/g, '\\$&')} \\{([^}]*)\\}`)
+      new RegExp(`${selector.replace(/[.>:*]/g, '\\$&')} \\{([^}]*)\\}`)
         .exec(sheet)?.[1]
         .replace(/\s+/g, ' ')
         .trim();
     // No display of its own: an inline-flex box is atomic, and a long label then clipped whole.
     expect(rule('.grid-banner-label')).toBe('--calendar-card-label-image-size: 1em;');
-    expect(rule('.grid-banner-label > :last-child')).toBe('margin-inline-end: 0;');
+    expect(rule('.grid-banner-label > *')).toBe('margin-inline-end: 0;');
   });
 });
