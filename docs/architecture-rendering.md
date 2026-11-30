@@ -205,7 +205,7 @@ arrives, takes the renderer's own path, untouched.
   layout drawing it marks its configuration (`withDayLine`), the today indicator then measured
   within the date where its position is unwritten (`_dayLine.anchorToday`, a `.day-anchor` box).
   The card marks `ha-card` with `.day-line`, and the Day Panel its rows where the layout it opened
-  from draws the line (`DayPanelSource.dayLine`). The to-do
+  from draws the line, or from Month where List would (`DayPanelSource.dayLine`). The to-do
   stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
   above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
   reach from the gap to one gap short of its ring and from one gap past it to the row's end

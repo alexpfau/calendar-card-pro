@@ -889,17 +889,35 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     expect(panel.querySelector('.day-line')).toBeNull();
   });
 
-  it('draws no day line from Month, which ignores day_line, in its panel or its Day List', async () => {
+  it('draws no day line in Month’s own weeks or its Day List', async () => {
     const card = await mount({ view: 'month', day_line: true }, 375);
     // The Day List's rows are List's rows too, without the line.
     const cell = cellOf($(card, '.month-day-list')!, 'Take out the recycling');
     expect(cell.classList.contains('todo-time-beside')).toBe(true);
     expect(card.shadowRoot!.querySelector('.day-line')).toBeNull();
-    card.remove();
-    const wide = await mount({ view: 'month', day_line: true }, 1200);
-    const panel = await panelOf(wide);
-    expect(panel.querySelector('td.todo-cell')).not.toBeNull();
-    expect(panel.querySelector('.day-line')).toBeNull();
+  });
+
+  it('draws the day line through the Day Panel from Month, as List resolves day_line', async () => {
+    /** Whether the panel a wide month's first "+N more" opens draws the line. */
+    const drawn = async (config: Record<string, unknown>) => {
+      const card = await mount({ view: 'month', ...config }, 1200);
+      const panel = await panelOf(card);
+      expect(panel.querySelector('td.todo-cell')).not.toBeNull();
+      // Month's own weeks never draw it.
+      expect(card.shadowRoot!.querySelector('.day-line')).toBeNull();
+      const line = panel.querySelector('.day-panel-rows.day-line') !== null;
+      card.remove();
+      document.body.replaceChildren();
+      return line;
+    };
+    // On under auto while a list shows on calendar days, as in List.
+    expect(await drawn({})).toBe(true);
+    // Off where the card turns it off: at the top level, or in list:, which List reads first.
+    expect(await drawn({ day_line: false })).toBe(false);
+    expect(await drawn({ list: { day_line: false } })).toBe(false);
+    expect(await drawn({ day_line: false, list: { day_line: true } })).toBe(true);
+    // month: is not read, as Month draws no line of its own.
+    expect(await drawn({ month: { day_line: false } })).toBe(true);
   });
 });
 

@@ -240,8 +240,10 @@ column:
 - It is as wide as the bars, `vertical_line_width`, so `none` hides it with them. Its color is
   `--calendar-card-day-line-color`; see [To-do Colors](/features/theming#to-do-colors).
 - Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
-  Grid and Month draw no line. The day's panel draws it through the day's rows when it opens from
-  List or Columns while they draw it. A card without lists never draws it, whatever `day_line` says.
+  Grid and Month draw no line in their own days. The day's panel draws it through the day's rows
+  when it opens from List or Columns while they draw it, and from Month as List would: from the
+  `list:` block or the top level, never `month:`. A card without lists never draws it, whatever
+  `day_line` says.
 - While it is drawn, List puts each date at the top of its day and the today indicator beside the
   date's number, and a card whose top-level `event_background_opacity` tints its events sets them
   4px apart, to-dos with them. Each applies only where nothing is written: a

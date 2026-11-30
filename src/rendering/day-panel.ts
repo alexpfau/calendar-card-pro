@@ -78,9 +78,9 @@ export interface DayPanelSource {
   /** The card's language as it is now, which the title and the rows are marked with. */
   language?(): string;
   /**
-   * Whether the layout the panel opened from draws the day line (`config/day-line.ts`), which its
-   * rows then draw through their items as that layout's days do; only List and Columns on a card
-   * with lists do.
+   * Whether the panel's rows draw the day line (`config/day-line.ts`) through their items: where the
+   * List or Columns it opened from draws it, and from Month as List would draw it, on a card with
+   * lists.
    */
   dayLine?(): boolean;
   /**
