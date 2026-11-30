@@ -9722,6 +9722,14 @@ export const cardStyles = css`
     border-radius: 6px;
   }
 
+  /* An add button's ring, drawn 2px inside its box, and its hover wash keep 4px off the day's
+     name at either end, as the list layout's date column keeps its own inside its padding. The
+     room is the button's own: the content clips anything reaching past the weeks' edge, so the
+     name moves 6px in rather than the box 6px out. */
+  .month-day-list-header.day-add-button {
+    padding-inline: 6px;
+  }
+
   .month-day-list-date {
     font-size: var(--calendar-card-font-size-weekday);
     font-weight: 600;
