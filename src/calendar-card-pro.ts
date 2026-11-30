@@ -2234,6 +2234,12 @@ class CalendarCardPro extends LitElement {
    */
   private _searchPanelGone = true;
 
+  /** Whether the To-dos view showed as the search panel opened (`_syncSearchBody`). */
+  private _searchBody = false;
+
+  /** The to-do a search picked, whose details open once the panel has gone (`_searchGone`). */
+  private _searchTodoPick: Search.SearchRow | null = null;
+
   /**
    * How `handleAction` runs the actions only the card knows, for one press.
    *
@@ -3536,9 +3542,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The toolbar as the To-dos view's body draws it (spec §7.10): the calendar body's controls and
-   * fold plan, unchanged, with the filter and search kept as empty slots, the heading row holding
-   * the title alone, `◧` toggling the rail where it can show, and + adding a to-do where a list
-   * can take one.
+   * fold plan, unchanged, with the filter kept as an empty slot, the heading row holding the title
+   * alone, `◧` toggling the rail where it can show, + adding a to-do where a list can take one,
+   * and search finding the to-dos (backlog item 530).
    *
    * @param toolbar - The calendar body's toolbar
    * @returns The To-dos body's
@@ -7232,6 +7238,7 @@ class CalendarCardPro extends LitElement {
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     this._syncSearchRing();
+    this._syncSearchBody();
     this._syncMonthFocus();
     Legend.markShortenedChips(this.renderRoot);
     Menu.repositionMenus(this.renderRoot);
@@ -11553,7 +11560,8 @@ class CalendarCardPro extends LitElement {
    * @returns The toolbar; with no control in it, no toolbar is drawn
    */
   private _headerToolbar(): Toolbar.HeaderToolbar {
-    // A to-do-only card has no calendar body: no month, dates, filter or search (spec §8.5).
+    // A to-do-only card has no calendar body: no month, dates or filter (spec §8.5). Its search
+    // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
     const legend = todoOnly ? undefined : this._legend();
     const controls: ToolbarControls = {
@@ -11567,7 +11575,7 @@ class CalendarCardPro extends LitElement {
       ...(this._reservesTodosSlot && { todosSlot: true }),
       reset: this._resetButton(),
       refresh: this._refreshButton(),
-      search: todoOnly ? undefined : this._searchButton(),
+      search: this._searchButton(),
       overlay: this._overlayButton(),
       // In the title row where a card with lists draws one without a toolbar (`_titleRowParts`).
       close: this._titleRowParts()?.close ? undefined : this._closeButton(),
@@ -12656,6 +12664,7 @@ class CalendarCardPro extends LitElement {
       gone: () => this._searchGone(),
     }));
     if (session.isOpen) return;
+    this._searchBody = this._showsTodos;
     session.prepare();
 
     button.focus({ preventScroll: true });
@@ -12714,6 +12723,10 @@ class CalendarCardPro extends LitElement {
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
+      // The To-dos view, which a to-do-only card always shows, finds its to-dos alone, on every
+      // list; a calendar layout finds them beside its events, on the lists the filter shows.
+      todosOnly: this._showsTodos,
+      todos: () => this._todos?.searchTodos?.(this._todoHost, this._showsTodos),
     };
   }
 
@@ -12729,7 +12742,14 @@ class CalendarCardPro extends LitElement {
    * @param row - The result picked
    */
   private _pickSearchResult(row: Search.SearchRow): void {
+    // An earlier pick's ring, still waiting for its page, would otherwise open its day later.
     this._settleSearchRing();
+    if (row.todo) {
+      // A to-do's details open once the panel has gone and focus is back on the magnifier, which
+      // they open beside and give focus back to (`_searchGone`); nothing pages.
+      this._searchTodoPick = row;
+      return;
+    }
     this._pickDate(row.day);
     if (this.effectiveView === 'month' && !this._isBeingEdited) {
       // After the page, which lets go of a selection made on another.
@@ -12760,6 +12780,12 @@ class CalendarCardPro extends LitElement {
     afterRender(() =>
       afterRender(() => {
         this._searchPanelGone = true;
+        const todo = this._searchTodoPick;
+        this._searchTodoPick = null;
+        if (todo) {
+          const magnifier = this.renderRoot.querySelector<HTMLElement>('.search-button');
+          this._todos?.openTodo?.(this._todoHost, todo, magnifier ?? undefined);
+        }
         this.requestUpdate();
       }),
     );
@@ -12869,6 +12895,20 @@ class CalendarCardPro extends LitElement {
       () => this._settleSearchRing(),
       Constants.TIMING.SEARCH_RING,
     );
+  }
+
+  /**
+   * Keeps an open search panel true to the body on screen, after every update: a switch between
+   * the calendar and the To-dos view closes it, since the one finds events and to-dos on the lists
+   * the filter shows and the other the to-dos alone; otherwise it reads its results again where what
+   * it finds of the to-dos changed, as after a write, a push or a list renamed in Home Assistant
+   * (`SearchSession.todosChanged`).
+   */
+  private _syncSearchBody(): void {
+    const search = this._search;
+    if (!search?.isOpen) return;
+    if (this._searchBody !== this._showsTodos) search.close();
+    else search.todosChanged();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

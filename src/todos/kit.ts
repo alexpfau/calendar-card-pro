@@ -31,10 +31,11 @@ import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popo
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
+import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 24;
+export const KIT_VERSION = 25;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -107,6 +108,15 @@ export interface TodoKit {
     hass: Hass | undefined,
     omit?: LaneLabel,
   ): TemplateResult | typeof nothing;
+  /**
+   * Words folded for matching as the card's search folds them (`utils/search.ts` › `foldText`), and
+   * a month's heading as its results head a month (`utils/paging.ts` › `monthHeading`), so a to-do
+   * found beside the events is matched and grouped as they are (backlog item 530).
+   */
+  readonly search: {
+    fold(text: string, language: string): FoldedText;
+    monthHeading(date: Date, language: string): string;
+  };
 }
 
 /** What a list's label is read from: its entry's three label members. */
@@ -321,6 +331,18 @@ export interface AddPress {
   readonly timed?: boolean;
 }
 
+/** What a search of the card finds of its to-dos (backlog item 530). */
+export interface TodoSearch {
+  /**
+   * Every to-do it can find, list by list in the order written, each list's in its own order, as
+   * the search panel draws it (`SearchRow.todo`). The same array until what the panel would draw
+   * of them changes, so a redraw of the card is told apart from a change by identity.
+   */
+  readonly rows: ReadonlyArray<SearchRow>;
+  /** Whether a list searched has not answered yet. */
+  readonly loading: boolean;
+}
+
 /** What `install` hands back: everything a card with lists draws and keeps through. */
 export interface TodoRuntime {
   /** The to-do surfaces' one stylesheet. */
@@ -398,6 +420,19 @@ export interface TodoRuntime {
    * goes to that day (spec §4.7).
    */
   panelClosed?(host: TodoHost, lost?: Date): void;
+  /**
+   * The to-dos a search of the card finds (backlog item 530): every one on its lists, those the
+   * filter hides left out unless `everyList` (the To-dos view, which the filter never narrows, spec
+   * §9.6), and completed ones only where the card shows them, in its To-dos view or on their days.
+   * The same answer until the to-dos, the filter or the minute change.
+   */
+  searchTodos?(host: TodoHost, everyList: boolean): TodoSearch;
+  /**
+   * Opens the details of a to-do a search picked (backlog item 530) beside a control, as a press on
+   * its row does, or says it is gone. One without a uid, known by its place alone, which another
+   * takes when it goes, opens only while that place would still be drawn exactly as the pick was.
+   */
+  openTodo?(host: TodoHost, picked: SearchRow, anchor?: Element): void;
   /**
    * What the overlay's card takes of the host's To-dos view beyond the eager state: its
    * destination, sidebar mode, rail and add mode (spec §8.6).
