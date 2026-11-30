@@ -1304,6 +1304,8 @@
   "todo_list.name.helper": "Hva kortet kaller denne listen. Står feltet tomt, får den navnet fra Home Assistant.",
   "todo_list.fact.add": "Legg til",
   "todo_list.fact.check_off": "Kryss av",
+  "todo_list.link_calendar": "Koblet kalender",
+  "todo_list.link_calendar.helper": "Tar kalenderens etikett og farge der listen ikke har egne, og banen dens der Bane står tomt.",
   "todo_list.color": "Farge",
   "todo_list.color.helper": "Fargen på listens ringer, prikker og overskrift. «Automatisk» velger en som skiller seg fra kalenderne.",
   "todo_list.label_icon_source": "Ikonkilde",

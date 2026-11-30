@@ -63,7 +63,7 @@ import {
 } from './pages';
 import * as Reset from './reset';
 import * as Routing from './routing';
-import { LANE, SHOW_IN_CALENDAR } from './schemas/todo-list';
+import { LANE, LINK_CALENDAR, SHOW_IN_CALENDAR } from './schemas/todo-list';
 import { interpolate } from './strings';
 import {
   SYNTHETIC_FIELDS,
@@ -1228,7 +1228,7 @@ export function planTodoList(
     for (const [id, appearance] of heading.fields) {
       // A label field the list's shape does not call for is not built, as on a calendar's page.
       if (present !== undefined && !present.has(id)) continue;
-      if (id === SHOW_IN_CALENDAR && !mixed) {
+      if ((id === SHOW_IN_CALENDAR || id === LINK_CALENDAR) && !mixed) {
         gated.push({ id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR });
       } else if (id === LANE && !laned) {
         gated.push(

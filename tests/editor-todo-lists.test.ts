@@ -413,6 +413,7 @@ describe('a list’s page', () => {
     );
     expect(settings).toEqual([
       'todo_list:name',
+      'todo_list:link_calendar',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:show_in_calendar',
@@ -539,6 +540,7 @@ describe('a list’s page', () => {
     );
     expect(settings).toEqual([
       'todo_list:name',
+      'todo_list:link_calendar',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:show_in_calendar',
@@ -1089,6 +1091,7 @@ describe('a list’s label (backlog item 481)', () => {
     // Following Home Assistant there is no icon to pick, only its color.
     expect(settings(editor)).toEqual([
       'todo_list:name',
+      'todo_list:link_calendar',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:label_icon_source',
@@ -1170,5 +1173,137 @@ describe('a list’s label (backlog item 481)', () => {
     expect(slots).toHaveLength(2);
     expect(slots[0].querySelector('img')?.getAttribute('src')).toBe('/api/image/anna');
     expect(slots[1].childElementCount).toBe(0);
+  });
+});
+
+describe('a list linked to a calendar (backlog item 481)', () => {
+  /** The settings a list's page draws, by id. */
+  const settings = (editor: Editor) =>
+    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
+      (each) => each.dataset.setting,
+    );
+
+  it('offers Linked Calendar after the name, and writes it to the list’s own entry', async () => {
+    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    expect(settings(editor).slice(0, 3)).toEqual([
+      'todo_list:name',
+      'todo_list:link_calendar',
+      'todo_list:color',
+    ]);
+    await changeList(editor, 'link_calendar', 'calendar.anna');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.anna' }]);
+    await press(editor, 'reset:todo_list:link_calendar');
+    expect(written(editor)).toEqual(['todo.chores']);
+  });
+
+  it('withholds it on a card of lists alone, which has no calendar to link', async () => {
+    const editor = await mountEditor(
+      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    expect(settings(editor)).not.toContain('todo_list:link_calendar');
+  });
+
+  it('draws the calendar’s label and color on the list’s row, and its color in the control', async () => {
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: '🧹', accent_color: '#e91e63' }],
+        todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.anna' }, 'todo.groceries'],
+      }),
+      { hass: hass() },
+    );
+    const row = editor.shadowRoot!.querySelector('[data-todo-row="0"]')!;
+    expect(row.querySelector('.cal-badge')?.textContent?.trim()).toBe('🧹');
+    expect((row.querySelector('.cal-dot') as HTMLElement).style.getPropertyValue('--cal-dot')).toBe(
+      '#e91e63',
+    );
+    await press(editor, 'todo-row:0');
+    const control = editor.shadowRoot!.querySelector('[data-field="todo_list:color"]');
+    expect(control?.textContent).toContain('Automatic');
+    expect(control?.innerHTML).toContain('#e91e63');
+  });
+
+  it('shows the calendar’s label as the list’s, keeps following it, and writes None as none', async () => {
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }],
+        todo_lists: [linked],
+      }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    const data = (field = 'label_type') =>
+      editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+        `[data-field="todo_list:${field}"] ha-form`,
+      )?.data;
+    // What the list draws, not None.
+    expect(data()?.label_type).toBe('icon');
+    expect(data('label')?.label).toBe('mdi:broom');
+
+    // A change elsewhere leaves the label to the calendar.
+    await changeList(editor, 'name', 'Chores');
+    expect(written(editor)).toEqual([{ ...linked, name: 'Chores' }]);
+    await press(editor, 'reset:todo_list:name');
+
+    // Its own icon color, and the calendar's label still.
+    await changeList(editor, 'label_icon_color', '#ff0000');
+    expect(written(editor)).toEqual([{ ...linked, label_icon_color: '#ff0000' }]);
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
+
+    // None is the one way to draw none, so it is written.
+    await changeList(editor, 'label_type', 'none');
+    expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
+    expect(data()?.label_type).toBe('none');
+    await press(editor, 'reset:todo_list:label_type');
+    expect(written(editor)).toEqual([linked]);
+
+    // An icon of its own keeps the icon color it was shown in.
+    await changeList(editor, 'label', 'mdi:pot-steam');
+    expect(written(editor)).toEqual([
+      { ...linked, label: 'mdi:pot-steam', label_icon_color: '#00ff00' },
+    ]);
+    await press(editor, 'reset:todo_list:label_type');
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
+
+    // A label of its own taken to None stays none, rather than showing the calendar's again.
+    await changeList(editor, 'label_type', 'text');
+    await changeList(editor, 'label', '🧹');
+    expect(written(editor)).toEqual([{ ...linked, label: '🧹' }]);
+    await changeList(editor, 'label_type', 'none');
+    expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
+  });
+
+  it('keeps following a calendar that writes its label’s shape, and starts Custom from its icon', async () => {
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const states = hass().states;
+    const anna = states['calendar.anna'];
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: 'home-assistant', label_type: 'icon' }],
+        todo_lists: [linked],
+      }),
+      {
+        hass: hass({
+          states: {
+            ...states,
+            'calendar.anna': { ...anna, attributes: { ...anna.attributes, icon: 'mdi:briefcase' } },
+          },
+        }),
+      },
+    );
+    await press(editor, 'todo-row:0');
+    // A shape written out, where it says what the label already is, is the calendar's label still.
+    await changeList(editor, 'label_icon_color', '#ff0000');
+    expect(written(editor)).toEqual([{ ...linked, label_icon_color: '#ff0000' }]);
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
+    // Custom starts from the icon on screen, the calendar's rather than the list's.
+    await changeList(editor, 'label_icon_source', 'custom');
+    expect(written(editor)).toEqual([{ ...linked, label: 'mdi:briefcase' }]);
   });
 });

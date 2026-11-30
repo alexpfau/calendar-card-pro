@@ -5,8 +5,11 @@
  * color close to one the card's calendars draw in is skipped, so a ring never reads as an event's
  * bar; where every one is close, the least close is used. No list takes a palette color another
  * list already has while one is left unused. The answer depends on the configuration alone, so
- * the editor can compute the same one.
+ * the editor can compute the same one; a list linked to a calendar takes that calendar's own color
+ * ({@link linkedColor}), which may be Home Assistant's registry color for it.
  */
+
+import type { LinkedCalendar } from '../config/types';
 
 /** The palette, in order: a theme color, the share of it kept, and its default value. */
 const PALETTE: ReadonlyArray<readonly [string, number, string]> = [
@@ -252,3 +255,29 @@ function paletteIndices(
     return chosen;
   });
 }
+
+/**
+ * The color a list takes from the calendar its `link_calendar` names (backlog item 481): the color
+ * that calendar's events draw in, where it is the calendar's own. That is the accent the link
+ * resolved (`config.ts` › `resolveLinks`), a `home-assistant` one read from this calendar's color in
+ * Home Assistant's registry. The card's fallback for a calendar the registry holds no color for is
+ * not handed over: the list then takes a palette color as any list does.
+ *
+ * `home-assistant` is spelled out rather than imported: `todos.js` imports nothing of the card
+ * (`utils/entity-colors.ts` › `ENTITY_COLOR_SENTINEL` is the same word).
+ *
+ * @param linked - What the link resolved to, or undefined
+ * @param registry - Each calendar's color in Home Assistant's registry, resolved for CSS
+ * @returns The color, or undefined where the list takes a palette color
+ */
+export function linkedColor(
+  linked: Pick<LinkedCalendar, 'entity' | 'accent_color'> | undefined,
+  registry: ReadonlyMap<string, string> | undefined,
+): string | undefined {
+  if (linked === undefined) return undefined;
+  const own = linked.accent_color;
+  return own === FOLLOW_HOME_ASSISTANT ? registry?.get(linked.entity) : own;
+}
+
+/** The accent that follows Home Assistant's registry color. */
+const FOLLOW_HOME_ASSISTANT = 'home-assistant';

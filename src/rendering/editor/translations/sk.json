@@ -1303,6 +1303,8 @@
   "todo_list.name.helper": "Ako karta nazýva tento zoznam. Ak pole ostane prázdne, použije sa názov z Home Assistanta.",
   "todo_list.fact.add": "Pridať",
   "todo_list.fact.check_off": "Odškrtnúť",
+  "todo_list.link_calendar": "Prepojený kalendár",
+  "todo_list.link_calendar.helper": "Preberá štítok a farbu kalendára, ak zoznam nemá vlastné, a jeho pruh, ak je Pruh prázdny.",
   "todo_list.color": "Farba",
   "todo_list.color.helper": "Farba krúžkov, bodiek a nadpisu zoznamu. „Automatická“ vyberie farbu, ktorá sa odlišuje od kalendárov.",
   "todo_list.label_icon_source": "Zdroj ikony",

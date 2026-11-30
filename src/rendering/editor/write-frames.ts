@@ -137,7 +137,7 @@ export function projectionFor(
   const place = placeOf(owner, state);
   if (place === undefined) return undefined;
   const entry = place.list[place.index];
-  if (owner.kind === 'todo_list') return TodoList.listFormData(entry);
+  if (owner.kind === 'todo_list') return TodoList.listFormData(entry, state.config);
   return owner.kind === 'entry'
     ? Entities.toEntityFormData(
         entry as string | Types.EntityConfig,
@@ -223,7 +223,7 @@ export function applyOwnedChange(
   }
 
   if (owner.kind === 'todo_list') {
-    const lists = TodoList.writeList(place.list, place.index, data, hass);
+    const lists = TodoList.writeList(place.list, place.index, data, hass, state.config);
     return deepEqual(lists, place.list)
       ? undefined
       : {

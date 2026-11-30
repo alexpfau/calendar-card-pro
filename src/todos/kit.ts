@@ -80,10 +80,16 @@ export interface TodoKit {
   /** Whether the browser has color-mix(), as the card measures it (`utils/color-mix.ts`). */
   supportsColorMix(): boolean;
   /**
+   * Each calendar's color in Home Assistant's registry, resolved for CSS
+   * (`utils/entity-colors.ts` › `entityColors`): a new map after each read of the registry.
+   */
+  entityColors(): ReadonlyMap<string, string>;
+  /**
    * A list's label, drawn as the card draws a calendar's before an event's title
    * (`utils/todos-loader.ts` › `todoListLabel`): each part resolved as `resolveLabelParts` resolves
-   * a calendar's, `home-assistant` to the icon Home Assistant holds for the list. `nothing` where
-   * no part draws, and where the only part is the one a lane's header already shows (`omit`).
+   * a calendar's, `home-assistant` to the icon Home Assistant holds for `entityId`, the list or
+   * its linked calendar. `nothing` where no part draws, and where the only part is the one a
+   * lane's header already shows (`omit`).
    */
   label(
     list: TodoListLabel,

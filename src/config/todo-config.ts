@@ -65,7 +65,7 @@ export interface OverlayTodos {
   readonly sidebarMode?: Types.TodoSidebarMode;
   readonly addMode?: 'event' | 'todo';
   /** The opener's lists, normalized, and its `todos:` block resolved, its lock included. */
-  readonly lists?: ReadonlyArray<Types.TodoListConfig>;
+  readonly lists?: ReadonlyArray<Types.ResolvedTodoList>;
   readonly todos?: Readonly<Required<Types.TodosConfig>>;
   /** The lists the opener's filter hides. */
   readonly hiddenLists: ReadonlyArray<string>;

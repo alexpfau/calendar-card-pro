@@ -10,7 +10,13 @@
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
 import { calendarColors } from './colors';
-import { type ResolvedTodos, listLane, normalizeTodoLists, resolveTodos } from './config';
+import {
+  type ResolvedTodos,
+  listLane,
+  normalizeTodoLists,
+  resolveLinks,
+  resolveTodos,
+} from './config';
 import type { LaneLabel, TodoHost, TodoKit } from './kit';
 import type { ListModel } from './model';
 import { type Model, buildModel } from './model';
@@ -19,7 +25,7 @@ import type { Reason } from './ops';
 import type { TodoConsumer, TodoStore } from './store';
 import { type TodoStrings, todoStrings } from './strings';
 import type { Clock } from './text';
-import type { TodoListConfig, Translations } from '../config/types';
+import type { ResolvedTodoList, Translations } from '../config/types';
 import type { TodoChoice } from '../utils/todo-choice';
 
 /** A host's session. */
@@ -27,7 +33,7 @@ export class Session {
   readonly consumer: TodoConsumer;
   private version = 0;
   private built?: { key: readonly unknown[]; model: Model };
-  private listsMemo?: { from: unknown; lists: TodoListConfig[]; todos: ResolvedTodos };
+  private listsMemo?: { from: unknown; lists: ResolvedTodoList[]; todos: ResolvedTodos };
   private lanesMemo?: { from: unknown; lanes: ReadonlyMap<string, string | undefined> };
   private modalityStops = 0;
   private stopModality?: () => void;
@@ -72,16 +78,24 @@ export class Session {
   }
 
   /** The lists as configured, normalized, and the `todos:` block; the overlay's are its opener's. */
-  private configured(): { lists: TodoListConfig[]; todos: ResolvedTodos } {
+  private configured(): { lists: ResolvedTodoList[]; todos: ResolvedTodos } {
     const frame = this.host.frame();
     const config = this.host.config();
     const from = frame ?? config;
     if (this.listsMemo?.from === from) return this.listsMemo;
     const warn = (message: string, about: unknown) => this.kit.Logger.warn(message, about);
     const ids = this.host.setup().lists;
-    const lists = (frame?.lists ?? normalizeTodoLists(config.todo_lists, warn)).filter((list) =>
-      ids.includes(list.entity),
-    );
+    // A link is read against the card's own calendars; the overlay's lists come from its opener as
+    // the opener read them, link and all.
+    const lists = (
+      frame?.lists ??
+      resolveLinks(
+        normalizeTodoLists(config.todo_lists, warn),
+        config.entities,
+        warn,
+        config.accent_color,
+      )
+    ).filter((list) => ids.includes(list.entity));
     // The overlay's lock is its opener's, whatever its own `overlay:` writes (spec §3.9); an
     // opener that could not hand it over locks both, rather than widen it.
     const todos: ResolvedTodos = frame
@@ -123,7 +137,7 @@ export class Session {
   }
 
   /** The lists, normalized, in the order written. */
-  lists(): TodoListConfig[] {
+  lists(): ResolvedTodoList[] {
     return this.configured().lists;
   }
 
@@ -136,7 +150,10 @@ export class Session {
     const now = Date.now();
     const hass = this.host.hass();
     const config = this.host.config();
-    const key = [this.version, hass, config, this.host.frame(), Math.floor(now / 60_000)];
+    // The registry's colors too: a linked list may take its calendar's, and they change with no new
+    // `hass` (`utils/entity-colors.ts`), each read handing over a new map.
+    const registry = this.kit.entityColors();
+    const key = [this.version, hass, config, this.host.frame(), Math.floor(now / 60_000), registry];
     if (this.built && key.every((part, index) => part === this.built!.key[index])) {
       return this.built.model;
     }
@@ -148,6 +165,7 @@ export class Session {
       now,
       calendarColors: calendarColors(config),
       mixes: this.kit.supportsColorMix(),
+      registry,
     });
     this.built = { key, model };
     return model;
@@ -164,7 +182,7 @@ export class Session {
   label(list: ListModel, omit?: LaneLabel): unknown {
     return list.label === undefined
       ? this.kit.lit.nothing
-      : this.kit.label(list.label, list.id, this.host.hass(), omit);
+      : this.kit.label(list.label, list.labelFrom ?? list.id, this.host.hass(), omit);
   }
 
   /**
