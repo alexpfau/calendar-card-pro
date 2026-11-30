@@ -22,6 +22,8 @@ import { formatTime } from './format';
 import * as Helpers from './helpers';
 import { linkText } from './links';
 import * as Logger from './logger';
+import { monthHeading } from './paging';
+import { foldText } from './search';
 import { languageMark } from './text-direction';
 import { VERSION } from '../config/constants';
 import type * as Types from '../config/types';
@@ -134,6 +136,7 @@ const cardKit = (): TodoKit => ({
   supportsColorMix,
   entityColors,
   label: todoListLabel,
+  search: { fold: foldText, monthHeading },
 });
 
 const loads = new Map<string, Promise<TodoRuntime>>();

@@ -31,6 +31,7 @@ import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popo
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
+import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
@@ -107,6 +108,15 @@ export interface TodoKit {
     hass: Hass | undefined,
     omit?: LaneLabel,
   ): TemplateResult | typeof nothing;
+  /**
+   * Words folded for matching as the card's search folds them (`utils/search.ts` › `foldText`), and
+   * a month's heading as its results head a month (`utils/paging.ts` › `monthHeading`), so a to-do
+   * found beside the events is matched and grouped as they are (backlog item 530).
+   */
+  readonly search: {
+    fold(text: string, language: string): FoldedText;
+    monthHeading(date: Date, language: string): string;
+  };
 }
 
 /** What a list's label is read from: its entry's three label members. */
@@ -321,37 +331,16 @@ export interface AddPress {
   readonly timed?: boolean;
 }
 
-/** One to-do a search of the card can find (backlog item 530). */
-export interface TodoSearchItem {
-  /** Its row's key, which opens it again (`TodoRuntime.openTodo`). */
-  readonly key: string;
-  readonly listId: string;
-  /** Its title and its notes, as its details show them. */
-  readonly title: string;
-  readonly notes: string;
-  /** Its list's name and color, as the card's surfaces name and color it. */
-  readonly list: string;
-  readonly color: string;
-  /** Whether it is checked off, or held checked off while its write is pending. */
-  readonly done: boolean;
-  /** Open and past its due. */
-  readonly overdue: boolean;
-  /** When it is due, local midnight on its day or its time, in epoch milliseconds; absent undated. */
-  readonly due?: number;
-  /** When it was completed, where Home Assistant says. */
-  readonly completedAt?: number;
-  /** Its due as a row says it: "Overdue, Mon 23", "Tomorrow, 09:00"; empty where undated. */
-  readonly dueText: string;
-}
-
 /** What a search of the card finds of its to-dos (backlog item 530). */
 export interface TodoSearch {
-  /** Every to-do it can find, list by list in the order written, each list's in its own order. */
-  readonly items: ReadonlyArray<TodoSearchItem>;
+  /**
+   * Every to-do it can find, list by list in the order written, each list's in its own order, as
+   * the search panel draws it (`SearchRow.todo`). The same array until what the panel would draw
+   * of them changes, so a redraw of the card is told apart from a change by identity.
+   */
+  readonly rows: ReadonlyArray<SearchRow>;
   /** Whether a list searched has not answered yet. */
   readonly loading: boolean;
-  /** "No date" and "Completed", which head their groups, and "To-do", which names a result. */
-  readonly words: { readonly noDate: string; readonly completed: string; readonly todo: string };
 }
 
 /** What `install` hands back: everything a card with lists draws and keeps through. */

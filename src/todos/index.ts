@@ -227,9 +227,7 @@ export function install(kit: TodoKit): TodoRuntime {
       sessions.get(host)?.consumer.refresh();
     },
     searchTodos(host, everyList) {
-      return onPage(host)
-        ? searchTodos(sessionOf(host), everyList)
-        : { items: [], loading: false, words: { noDate: '', completed: '', todo: '' } };
+      return onPage(host) ? searchTodos(sessionOf(host), everyList) : { rows: [], loading: false };
     },
     openTodo(host, listId, key, anchor) {
       if (!onPage(host) || host.inert()) return;
