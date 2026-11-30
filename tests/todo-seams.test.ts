@@ -1146,23 +1146,33 @@ describe('the seams’ stylesheet', () => {
         .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]),
     ).toEqual([
       ['.todo-title-row', 'display', 'flex'],
+      // The end takes a line of its own where it does not fit beside the title's longest word.
+      ['.todo-title-row', 'flex-wrap', 'wrap'],
       ['.todo-title-row', 'align-items', 'flex-start'],
       ['.todo-title-row', 'gap', '8px'],
       ['.todo-title-row', 'margin-block-end', '16px'],
-      ['.todo-title-row > .card-header', 'flex', '1 1 auto'],
+      // The title's longest word decides where the end wraps, and 0 where min-content is not
+      // known there; beside the end the title still takes the room left.
+      ['.todo-title-row > .card-header', 'flex', '1 1 0'],
+      ['.todo-title-row > .card-header', 'flex', '1 1 min-content'],
       ['.todo-title-row > .card-header', 'min-width', '0'],
       ['.todo-title-row > .card-header', 'margin-block-end', '0'],
       ['.todo-title-end', 'display', 'flex'],
       ['.todo-title-end', 'flex', 'none'],
+      // On a line of its own, never wider than the row: Close wraps rather than leaves the card.
+      ['.todo-title-end', 'flex-wrap', 'wrap'],
       ['.todo-title-end', 'align-items', 'center'],
+      ['.todo-title-end', 'justify-content', 'flex-end'],
       ['.todo-title-end', 'gap', '8px'],
+      ['.todo-title-end', 'max-inline-size', '100%'],
       // One line of the title tall, in the title's own size, whatever unit it is written in.
       [
         '.todo-title-end',
         'font-size',
         'var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))',
       ],
-      ['.todo-title-end', 'block-size', '1.33em'],
+      // A line of 36px controls centered on that line, which a second line of them adds to.
+      ['.todo-title-end', 'margin-block', 'calc((1.33em - 36px) / 2)'],
       ['.todo-title-end', 'margin-inline-start', 'auto'],
       ['.todo-title-end', 'padding-inline-start', '0'],
       ['.toolbar-heading.todos-body', 'margin-bottom', '0'],
@@ -1176,6 +1186,12 @@ describe('the seams’ stylesheet', () => {
       'var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))',
     );
     expect(card.find((decl) => decl.property === 'line-height')?.value).toBe('1.33');
+    // The 36px the end's margin centers: every control it can hold is that tall.
+    const height = (selector: string) =>
+      declarations(cardStyles.cssText).find(
+        (decl) => decl.selectors.includes(selector) && decl.property === 'height',
+      )?.value;
+    expect(['.toolbar-button', '.view-switcher'].map(height)).toEqual(['36px', '36px']);
   });
 
   it('starts List’s dock and To-dos view 8px in, as its toolbar, giving the dock’s gap back', () => {

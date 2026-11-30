@@ -75,16 +75,24 @@ export const todoSeamStyles: CSSResult = css`
   /* The title row without a toolbar: the title, wrapping within its own block, and at the row's
      end +, the minimal switcher and, in an overlay, Close, centered on the title's first line,
      one line of it tall. The row keeps the title's margin below it, with a title or without. The
-     end is a .card-toolbar for the toolbar's fills, without the toolbar's inset. */
+     end is a .card-toolbar for the toolbar's fills, without the toolbar's inset.
+     Where the end does not fit beside the title's longest word, it takes a line of its own under
+     the title and wraps there, its controls at the line's end: the title's words no longer run
+     under the controls, and in an overlay narrower than about 200px Close stays inside the card.
+     The title's basis is what moves the end only then: beside the end the title takes the room
+     left, as it did. A browser without min-content there, Safari before 16, keeps the basis of 0,
+     which moves the end only where it does not fit at all. */
   .todo-title-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: 8px;
     margin-block-end: 16px;
   }
 
   .todo-title-row > .card-header {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    flex: 1 1 min-content;
     min-width: 0;
     margin-block-end: 0;
   }
@@ -92,12 +100,16 @@ export const todoSeamStyles: CSSResult = css`
   .todo-title-end {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 8px;
+    max-inline-size: 100%;
     /* The title's own size, however title_font_size writes it, so 1.33em is one line of the
-       title; the buttons inside set sizes of their own. */
+       title. The controls are 36px tall, so a line of them, wrapped or not, is centered on the
+       title's first line by the margin, and a second line of them takes room of its own. */
     font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
-    block-size: 1.33em;
+    margin-block: calc((1.33em - 36px) / 2);
     margin-inline-start: auto;
     padding-inline-start: 0;
   }
