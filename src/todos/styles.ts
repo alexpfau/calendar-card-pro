@@ -487,24 +487,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: 1.15em;
     }
 
-    /* In a popover's list line, in the dot's place. The popover holds none of the card's label
-       rules, so the label's parts are sized here: a picture and an icon at the line's 20 px. */
-    .cell.calendar .todo-label {
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .cell.calendar .todo-label .label-image {
-      block-size: 20px;
-      inline-size: auto;
-    }
-
-    .cell.calendar .todo-label .label-icon {
-      --mdc-icon-size: 20px;
-    }
-
     /* Beside a pill's or a marker's title, which gives way first; in a marker too narrow for both,
        the label is cut at the marker's end rather than drawn past it. */
     .todo-grid-label {

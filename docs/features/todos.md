@@ -69,7 +69,8 @@ todo_lists:
   there keeps its dot.
 - The label stands in the dot's place in the [sidebar](#the-sidebar)'s headers, on the
   [To-dos view](#the-to-dos-view)'s cards, in its rail, over a list's own page and over
-  Completed's groups, and in a to-do's details and the add form.
+  Completed's groups. A to-do's details and the add form name the list by its dot, as they name a
+  calendar.
 - It leads a to-do's title on [calendar days](#on-calendar-days) in every layout, and in the rows of
   the sidebar's Today and the To-dos view's Today and Scheduled, where several lists meet. A list's
   own rows under its header carry none.
