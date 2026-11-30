@@ -33,7 +33,7 @@ import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 16;
+export const KIT_VERSION = 20;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -58,7 +58,7 @@ export interface TodoKit {
   readonly menu: {
     press(ev: MouseEvent, dialog: HTMLDialogElement, inert: boolean, parts: MenuParts): void;
     closeOnPressOutside(ev: MouseEvent): void;
-    closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void;
+    closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed?: boolean): void;
     closeMenus(root: ParentNode, kind?: MenuKind): void;
   };
   /**
