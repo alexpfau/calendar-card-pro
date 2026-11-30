@@ -1131,9 +1131,13 @@ describe('the date navigation', () => {
       expect(input(card).hasAttribute('aria-hidden')).toBe(false);
       expect(input(card).getAttribute('aria-labelledby')).toBe('toolbar-range-text');
 
+      // The press that closes it leaves focus on the month, without a ring (backlog item 531):
+      // Safari focuses no button a press lands on, so focus was left on the card or nowhere.
+      const focus = vi.spyOn(monthButton(card), 'focus');
       pressMonth(card);
       expect(showPicker).toHaveBeenCalledOnce();
-      expect(focused(card)).toBeNull();
+      expect(focused(card)).toBe(monthButton(card));
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
       expect(input(card).getAttribute('aria-hidden')).toBe('true');
 
       pressMonth(card);

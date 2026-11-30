@@ -681,6 +681,33 @@ describe('the To-dos view', () => {
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
   });
 
+  it('hands focus to the title menu’s button when the last focused row leaves in one pane', async () => {
+    // In one pane the heading wraps the title menu's button, so a selector list naming both found
+    // the heading first, and the tabindex written on it sent later handoffs there too.
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    await press(card, '[aria-controls="todo-rail"]');
+    expect($(card, '.todo-rail')).toBeNull();
+    $(card, `[data-key="${CSS.escape(key(SHOPPING, 'm1'))}"] .todo-body`)!.focus();
+
+    at.fake.push(SHOPPING, []);
+    await settle([card]);
+    expect($(card, '[data-key]')).toBeNull();
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+    expect($(card, '#todo-pane-title')?.hasAttribute('tabindex')).toBe(false);
+
+    // In two panes the heading is the title, and takes focus as it did.
+    await press(card, '[aria-controls="todo-rail"]');
+    at.fake.push(SHOPPING, SHOPPING_ITEMS);
+    await settle([card]);
+    $(card, `[data-key="${CSS.escape(key(SHOPPING, 'm1'))}"] .todo-body`)!.focus();
+    at.fake.push(SHOPPING, []);
+    await settle([card]);
+    expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
+  });
+
   it('hands focus to a neighbor’s details when a focused row leaves', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

@@ -1337,9 +1337,12 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             button(memo.order.slice(at + 1).find((key) => button(key))) ??
             button([...memo.order.slice(0, at)].reverse().find((key) => button(key))) ??
             group?.closest('section')?.querySelector<HTMLElement>('h3 button, h3') ??
-            surface.querySelector<HTMLElement>('#todo-pane-title, .todo-title-menu');
+            // The pane's title: in one pane the title menu's button, inside the heading, which a
+            // selector list naming both would pass over for the heading; in two, the heading.
+            surface.querySelector<HTMLElement>('.todo-title-menu') ??
+            surface.querySelector<HTMLElement>('#todo-pane-title[tabindex]');
           if (target) {
-            if (target.tagName === 'H3' || target.tagName === 'H2') target.tabIndex = -1;
+            if (target.tagName === 'H3') target.tabIndex = -1;
             target.focus({ preventScroll: true });
           }
         }

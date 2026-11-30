@@ -128,7 +128,8 @@ export function createCalendar(
   /**
    * Whether the overdue entry beside a Day List's header goes under the day's name: where the
    * name, at its least, the gap and the entry as wide as it draws do not share the list's line
-   * (spec §4.6). The least is 7em of the header's font, or the whole line where that is less. The
+   * (spec §4.6). The least is 7em of the header's font, with the padding an add button keeps for its
+   * ring, or the whole line where that is less. The
    * header and the entry are the list's own children, the header in a part the card keeps so that
    * the entry's coming and going replaces nothing of it (backlog item 507), and no box holds the
    * two that could wrap them; so the entry is measured, its words and count as they are in the
@@ -146,7 +147,15 @@ export function createCalendar(
       parseFloat(style.paddingInlineEnd) -
       parseFloat(style.borderInlineStartWidth) -
       parseFloat(style.borderInlineEndWidth);
-    const least = Math.min(line, 7 * parseFloat(getComputedStyle(header ?? list).fontSize));
+    // The header's own padding, which an add button keeps for its ring, comes on top of the name's.
+    const own = header ? getComputedStyle(header) : undefined;
+    const padding =
+      (parseFloat(own?.paddingInlineStart ?? '') || 0) +
+      (parseFloat(own?.paddingInlineEnd ?? '') || 0);
+    const least = Math.min(
+      line,
+      7 * parseFloat((own ?? getComputedStyle(list)).fontSize) + padding,
+    );
     const entry = getComputedStyle(after);
     const gap = parseFloat(entry.getPropertyValue('--todo-dl-gap')) || 0;
     const under = least + gap + parseFloat(entry.width) > line + 0.5;

@@ -2790,6 +2790,40 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
+    /* A header that adds an event keeps 6px inside at either end for its ring (the card's
+       .month-day-list-header.day-add-button), so its list's thresholds are 12px wider. */
+    .month-day-list:has(> .todo-dl-after):has(> .month-day-list-header.day-add-button) {
+      container-name: todo-dl-head-add;
+    }
+
+    @container todo-dl-head-add (width < calc(15em + 12px)) {
+      .todo-dl-after .todo-entry-words {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .todo-dl-after .todo-entry-count {
+        display: inline;
+      }
+    }
+
+    @container todo-dl-head-add (width < calc(19em + 12px)) {
+      .todo-dl-today .todo-entry-words {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .todo-dl-today .todo-entry-count {
+        display: inline;
+      }
+    }
+
     .todo-dl-today {
       display: inline-flex;
       align-items: center;

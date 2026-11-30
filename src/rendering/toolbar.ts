@@ -1597,8 +1597,16 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     const button = ev.currentTarget as HTMLElement;
     const input = inputBeside(button);
     if (!input) return;
-    // Only a pointer's click: a key press arrives without a pointerdown of its own.
-    if (pickersClosedByPress.delete(input) && ev.detail > 0) return;
+    // Only a pointer's click: a key press arrives without a pointerdown of its own. The press
+    // that closed the picker took focus from the input, and WebKit, which does not focus a button
+    // a press lands on, left it on the card or nowhere: it goes to the button, without a ring, as
+    // a menu's does when a press closes it (menu.ts, finishClose).
+    if (pickersClosedByPress.delete(input) && ev.detail > 0) {
+      if ((button.getRootNode() as Document | ShadowRoot).activeElement !== button) {
+        button.focus({ preventScroll: true, focusVisible: false });
+      }
+      return;
+    }
     if (nav.inert) return;
     const returnFocus =
       (button.getRootNode() as Document | ShadowRoot).activeElement === button ? button : null;
