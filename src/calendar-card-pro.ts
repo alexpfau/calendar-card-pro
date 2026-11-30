@@ -11421,6 +11421,7 @@ class CalendarCardPro extends LitElement {
         (dayAdd !== undefined && days.length > 0) ||
         (this._eventsActivatable &&
           Render.drawsEvent(this.effectiveView, days, this.effectiveConfig)) ||
+        Render.drawsMore(this.effectiveView, days, this.effectiveConfig) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
     }
 
@@ -11715,7 +11716,7 @@ class CalendarCardPro extends LitElement {
    *
    * @param toolbar - The header toolbar this render draws
    * @param drawsEventTarget - Whether this render draws at least one event as a target, a
-   *   day's add button, or a link in an event's row
+   *   day's add button, a day's "+N more", or a link in an event's row
    * @returns True while the card hosts at least one control
    */
   private _hostsControls(toolbar: Toolbar.HeaderToolbar, drawsEventTarget: boolean): boolean {

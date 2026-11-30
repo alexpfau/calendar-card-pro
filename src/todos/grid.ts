@@ -1,13 +1,15 @@
 /**
  * Grid's to-dos (spec §4.4): date-only ones as pills in the all-day band, timed ones as one-line
- * markers at their due minute, and each day's mark after its date for what is not drawn. Events are
- * the grid's own and never move: every part is drawn after one of the grid's, in a layer of its
- * own, and a press on any of them is its own (`todo-target`), never a slot's.
+ * markers at their due minute, and what is not drawn counted in the day's "+N more" in the band,
+ * which the card draws with the banners it has no row for. Events are the grid's own and move only
+ * into that "+N more", where a day needs its last band row for one: every part is drawn after one
+ * of the grid's, in a layer of its own, and a press on any of them is its own (`todo-target`),
+ * never a slot's.
  *
  * Where a marker may go is read off the page after each update (`measure`): the plane's height,
- * hence its pitch, and every event's drawn box. A day's timed to-dos are counted in its mark until
- * then, so no marker is ever drawn over an event on a guess, and the measurement asks for a status
- * update when what it finds moved. What Grid draws of the to-dos moving (an item added, removed or
+ * hence its pitch, and every event's drawn box. Until then no marker is drawn, so none is ever
+ * drawn over an event on a guess, and none is counted hidden either; the measurement asks for a
+ * status update when what it finds moved. What Grid draws of the to-dos moving (an item added, removed or
  * re-timed, or the day headers' second line) is the one to-do change Grid refits its events for
  * (`moved`): a check-off or a pending state is drawn as a class and refits nothing.
  */

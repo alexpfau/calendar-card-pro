@@ -636,6 +636,8 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
     },
   ],
   ['no time', { show_time: false }],
+  // One all-day band row, which the 18th's two all-day events give to Grid's "+N more".
+  ['one band row', { time_grid: { allday_band_max_rows: 1 } }],
   // One calendar drawn larger: its events write their scaled sizes on themselves, and a wide
   // month draws a pair of probes in those sizes to count the lines such an event takes.
   [

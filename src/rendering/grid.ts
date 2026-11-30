@@ -15,6 +15,7 @@
 
 import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -1775,6 +1776,22 @@ function renderBandMore(
 }
 
 /**
+ * Whether grid view draws a "+N more" in its all-day band for these days: a day with more
+ * banners than the band has rows. Asked before the content renders, as `gridDrawsEvent` is: a
+ * card drawing one hosts a control, and may not present itself as a button. A card with to-do
+ * lists hosts controls already, so the to-dos' own "+N more" are not asked about.
+ *
+ * @param gridDays - The days grid view renders, after any width-driven reduction
+ * @param config - Card configuration, resolved for grid view
+ * @returns True when at least one day draws its "+N more"
+ */
+export function gridDrawsMore(gridDays: Types.EventsByDay[], config: Types.Config): boolean {
+  if (gridDays.length === 0) return false;
+  const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
+  return layoutBand(gridDays, maxRows).hidden.some((count) => count > 0);
+}
+
+/**
  * Whether grid view draws at least one event of its own for these days: a banner, or a
  * timed block inside the visible hours. The `+N` block does not count; it stands for
  * several events and is not a tap target.
@@ -2169,22 +2186,27 @@ export function renderGridGroupedEvents(
                           dayLabelIds[banner.placement.columnIndex],
                         ),
                       ),
+                      // Keyed by its day, so a "+N more" that moves to another day is a new
+                      // button, and a Day Panel it opened goes with the old one.
                       ...mores.map((more) =>
-                        renderBandMore(
-                          more.column,
-                          more.row,
-                          new Date(more.day.timestamp),
-                          more.count,
-                          more.todos
-                            ? (leaves?.more(
-                                more.day.todos,
-                                layout.hidden[more.column],
-                                more.todos,
-                              ) ?? '')
-                            : '',
-                          language,
-                          hass,
-                          openDay,
+                        keyed(
+                          more.day.timestamp,
+                          renderBandMore(
+                            more.column,
+                            more.row,
+                            new Date(more.day.timestamp),
+                            more.count,
+                            more.todos
+                              ? (leaves?.more(
+                                  more.day.todos,
+                                  layout.hidden[more.column],
+                                  more.todos,
+                                ) ?? '')
+                              : '',
+                            language,
+                            hass,
+                            openDay,
+                          ),
                         ),
                       ),
                     ],

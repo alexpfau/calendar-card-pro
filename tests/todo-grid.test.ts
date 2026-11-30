@@ -955,6 +955,58 @@ describe('Grid’s to-dos', () => {
     expect(text(panel.shadowRoot?.querySelector('.day-panel'))).toContain('Fair');
   });
 
+  it('closes a Day Panel whose "+N more" moves to another day', async () => {
+    const fairs = (date: string) =>
+      ['Fair', 'Picnic'].map((summary) => ({
+        calendar: ANNA,
+        summary,
+        start: { date },
+        end: { date: date.replace(/\d\d$/, (day) => String(Number(day) + 1)) },
+      }));
+    moreEvents = fairs('2026-06-17');
+    const card = await mount({ todo_lists: [], time_grid: { allday_band_max_rows: 1 } });
+    // Wednesday's two share its one row, and Camp keeps Friday's: the button after Camp's.
+    expect(mores(card)).toEqual(['0/1 +2 more']);
+    const wednesday = $(card, '.grid-more')!;
+    wednesday.click();
+    await play(card);
+    const panel = () =>
+      document.body.querySelector(DAY_PANEL_TAG) as (HTMLElement & { open?: boolean }) | null;
+    expect(text(panel()?.shadowRoot?.querySelector('.day-panel'))).toContain('Picnic');
+    // Moved to Thursday: Thursday's "+N more" is a button of its own, and Wednesday's leaves with
+    // the panel it opened, rather than the same button, renamed, keeping it open.
+    moreEvents = fairs('2026-06-18');
+    await (card as unknown as { updateEvents(force?: boolean): Promise<void> }).updateEvents(true);
+    await play(card);
+    expect(mores(card)).toEqual(['1/1 +2 more']);
+    expect(wednesday.isConnected).toBe(false);
+    expect(panel()?.open ?? false).toBe(false);
+  });
+
+  it('is no button of its own where Grid draws a "+N more" on a card without lists', async () => {
+    moreEvents = [
+      {
+        calendar: ANNA,
+        summary: 'Fair',
+        start: { date: '2026-06-19' },
+        end: { date: '2026-06-20' },
+      },
+    ];
+    const config = {
+      todo_lists: [],
+      toolbar: { show: false },
+      tap_action: { action: 'more-info' },
+      event_tap_action: { action: 'none' },
+    };
+    const plain = await mount(config);
+    expect($$(plain, '.grid-more')).toEqual([]);
+    expect($(plain, 'ha-card')!.getAttribute('role')).toBe('button');
+    document.body.replaceChildren();
+    const card = await mount({ ...config, time_grid: { allday_band_max_rows: 1 } });
+    expect($$(card, '.grid-more').length).toBeGreaterThan(0);
+    expect($(card, 'ha-card')!.hasAttribute('role')).toBe(false);
+  });
+
   it('keeps a day’s band row for "+N more" where its to-dos need it and a banner holds it', async () => {
     unlayOut = layOutGrid();
     lists = {
