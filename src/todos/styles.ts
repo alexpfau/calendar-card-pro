@@ -1457,10 +1457,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
+    /* The shown mode raised out of the track as the view switcher's selected view is, in the
+       color and shadow the seams' stylesheet hands the surface (backlog item 528): the card's
+       background in a light scheme, a lighter mix in a dark one, where the card's own background
+       is darker than the track and read as pressed in. */
     .todo-sb-segment[aria-pressed='true'] {
-      background: var(--card-background-color, var(--ha-card-background, #fff));
+      background: var(
+        --calendar-card-toolbar-selected,
+        var(--card-background-color, var(--ha-card-background, #fff))
+      );
       color: var(--primary-text-color);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+      box-shadow: var(--todo-selected-shadow);
     }
 
     .todo-sb-segment:focus-visible {
@@ -1525,6 +1532,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: flex;
       align-items: center;
       min-block-size: 44px;
+      /* Its rows sit 2px closer under it, a block with their title (backlog item 529), which the
+         fill's head probe measures. Its target stays 44px tall; the first row's covers its last
+         2px. The first row still sits farther under the title than the next row under it. */
+      margin-block-end: -2px;
     }
 
     .todo-sb-heading {
@@ -1839,12 +1850,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        weight, line height and color, its time drawn as the event's time line. Its ring stands
        where an event's accent bar stands, in a check target 26px wide and as tall as the row, at
        least 24px (WCAG 2.5.8), which takes 8px of the gutter before the bar, so its title starts
-       4px past an event's. The Day List and the Day Panel keep their 44px rows. */
+       4px past an event's. The Day List and the Day Panel keep their 44px rows. Its hover and
+       press wash a pill (backlog item 525): a row has no accent bar to sit flush against, and a
+       one-line row's start cap is then about as round as its check target is wide, so its ring
+       stands in the cap's middle. */
     .day-table td.todo-cell > .todo-row,
     .column-events > .todo-cell > .todo-row {
       min-block-size: 24px;
       margin-inline-start: -8px;
-      border-radius: 0;
+      border-radius: 9999px;
     }
 
     /* Columns' body clips at the first day's start, where the 8px the check target takes would be
@@ -1868,14 +1882,30 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-block: var(--calendar-card-event-spacing, 4px);
     }
 
-    /* With 0.2em more above its first line than below its last, the room above an event's
-       title, so one-line to-dos sit as far apart as events. */
+    /* With 0.2em above its first line, the room above an event's title. */
     .day-table td.todo-cell .todo-title,
     .column-events > .todo-cell .todo-title {
       margin-block-start: -0.175em;
       font-weight: 500;
       line-height: 1.2;
       color: var(--calendar-card-color-event, var(--primary-text-color));
+    }
+
+    /* And 0.15em of the title's size under its last line, whichever line that is (backlog items
+       525 and 526): the ring, 1.15em on the title's 1.2em line, stands 0.05em short of the line's
+       foot, so the row's wash then holds as much above its content as below, and to-dos sit that
+       much farther apart than they did. Beside the title, the time leaves it a line of its own. */
+    .day-table td.todo-cell .todo-text::after,
+    .column-events > .todo-cell .todo-text::after {
+      content: '';
+      flex: none;
+      block-size: 0.15em;
+      font-size: var(--calendar-card-font-size-event, inherit);
+    }
+
+    .day-table td.todo-cell.todo-time-beside .todo-text::after,
+    .column-events > .todo-cell.todo-time-beside .todo-text::after {
+      flex-basis: 100%;
     }
 
     .day-table td.todo-cell .todo-completed .todo-title,
@@ -1906,7 +1936,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The time line: the event's clock, size, color and gap under the title, the clock set
        against the text by event_icon_vertical_alignment, the text cut at time_max_lines. Under
-       a label of the clock's width, its text starts where the title's does, as an event's. */
+       a label of the clock's width, its text starts where the title's does, as an event's. Its
+       line height is the event time line's: inherited, it was the dashboard's, 1.6 in Home
+       Assistant, which left a timed to-do 2.4px of extra room under its time and 2.4px between
+       its title and time (backlog item 526). */
     .day-table td.todo-cell .todo-meta,
     .column-events > .todo-cell .todo-meta {
       display: flex;
@@ -1914,6 +1947,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-block-start: 3px;
       overflow: visible;
       white-space: normal;
+      line-height: 1.2;
       color: var(--calendar-card-color-time, var(--secondary-text-color));
     }
 

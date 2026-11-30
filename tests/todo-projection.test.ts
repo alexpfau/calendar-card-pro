@@ -23,6 +23,8 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { cardStyles } from '../src/rendering/styles';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
@@ -2643,8 +2645,8 @@ describe('what the to-do stylesheet keeps', () => {
    * The to-do stylesheet's rules, each with the at-rules it sits in and its declarations as
    * written: happy-dom computes no container query and no line clamp, so these are read by value.
    */
-  const rules = () => {
-    const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = (sheet: string = todoStyles(css).cssText) => {
+    const source = sheet.replace(/\/\*[\s\S]*?\*\//g, '');
     const out: Array<{ at: string; selector: string; declarations: string[] }> = [];
     const within: string[] = [];
     let start = 0;
@@ -2925,7 +2927,8 @@ describe('what the to-do stylesheet keeps', () => {
         // At least 24px tall, so a check target never reaches into the next row.
         'min-block-size: 24px',
         'margin-inline-start: -8px',
-        'border-radius: 0',
+        // Its hover and press wash a pill (backlog item 525).
+        'border-radius: 9999px',
       ]);
       // Its ring set on its title's first line by the shared rule, its target 24px tall from it
       // (backlog item 512, tests/todo-sidebar.test.ts).
@@ -2950,6 +2953,8 @@ describe('what the to-do stylesheet keeps', () => {
         'margin-block-start: 3px',
         'overflow: visible',
         'white-space: normal',
+        // The event time line's, never the dashboard's (backlog item 526).
+        'line-height: 1.2',
         'color: var(--calendar-card-color-time, var(--secondary-text-color))',
       ]);
       expect(of(`${cell} .todo-time-icon`)).toContain(
@@ -2972,6 +2977,96 @@ describe('what the to-do stylesheet keeps', () => {
     expect(rules().some((rule) => rule.selector.includes('.month-day-table td.todo-cell >'))).toBe(
       false,
     );
+  });
+
+  it('centers a List or Columns to-do row’s wash on its content, each row 0.15em apart (525, 526)', () => {
+    const all = rules();
+    const of = (selector: string) =>
+      all
+        .filter((rule) => rule.selector === selector && rule.at === '')
+        .flatMap((rule) => rule.declarations);
+    const ems = (declarations: string[], property: string) =>
+      declarations
+        .filter((declaration) => declaration.startsWith(`${property}:`))
+        .flatMap((declaration) => [...declaration.matchAll(/(-?[\d.]+)em/g)].map((m) => +m[1]));
+    for (const cell of ['.day-table td.todo-cell', '.column-events > .todo-cell']) {
+      // The title keeps 0.2em above its first line, the room above an event's title...
+      const title = [...of('.todo-cell .todo-title'), ...of(`${cell} .todo-title`)];
+      const [paddingTop] = ems(title, 'padding-block');
+      const [marginTop] = ems(title, 'margin-block-start');
+      expect(+(paddingTop + marginTop).toFixed(3)).toBe(0.2);
+      // ...and its ring, 1.15em on a 1.2em line, stands 0.05em short of the line's foot, so the
+      // row ends 0.15em of the title's size under its last line, whatever that line is: the wash
+      // then holds as much above the ring as below the row's content.
+      const [ring] = ems(of(`${cell} .todo-check`), '--todo-ring-size');
+      const lineHeight = Number(title.find((d) => d.startsWith('line-height:'))!.split(':')[1]);
+      expect(of(`${cell} .todo-text::after`)).toEqual([
+        "content: ''",
+        'flex: none',
+        'block-size: 0.15em',
+        'font-size: var(--calendar-card-font-size-event, inherit)',
+      ]);
+      expect(+(0.2 - (lineHeight - ring)).toFixed(3)).toBe(0.15);
+      // Beside the title, the time leaves the room a line of its own.
+      expect(of(`${cell}.todo-time-beside .todo-text::after`)).toEqual(['flex-basis: 100%']);
+    }
+    // Nothing of it reaches the Day List's or the Day Panel's rows.
+    expect(all.some((rule) => /month-day-table.*todo-text::after/.test(rule.selector))).toBe(false);
+  });
+
+  it('raises the sidebar’s shown mode as the view switcher raises the selected view (528)', () => {
+    // Each custom property a rule declares, by selector and at-rule, from a sheet.
+    const declared = (sheet: string, at: string, selector: string, property: string) =>
+      rules(sheet)
+        .filter((rule) => rule.selector === selector && rule.at === at)
+        .flatMap((rule) => rule.declarations)
+        .filter((declaration) => declaration.startsWith(`${property}:`));
+    const lightDark = '@supports (color: light-dark(#000, #fff))';
+    const card = cardStyles.cssText;
+    const seams = todoSeamStyles.cssText;
+    // The sidebar's surface takes the toolbar's selected color as the toolbar declares it, in a
+    // light scheme and where light-dark() lifts it in a dark one...
+    for (const at of ['', lightDark]) {
+      const toolbar = declared(card, at, '.card-toolbar', '--calendar-card-toolbar-selected');
+      expect(toolbar).toHaveLength(1);
+      expect(declared(seams, at, '.todo-surface', '--calendar-card-toolbar-selected')).toEqual(
+        toolbar,
+      );
+    }
+    expect(toolbar(card)).toContain('light-dark(');
+    // ...and the selected view's shadow.
+    const shadow = declared(card, '', '.view-switcher-segment.selected', 'box-shadow');
+    expect(shadow).toHaveLength(1);
+    expect(declared(seams, '', '.todo-surface', '--todo-selected-shadow')).toEqual([
+      shadow[0].replace('box-shadow:', '--todo-selected-shadow:'),
+    ]);
+    // The pressed segment reads both, never the card's own background, which a dark scheme draws
+    // darker than the track.
+    const pressed = rules()
+      .filter((rule) => rule.selector === ".todo-sb-segment[aria-pressed='true']" && !rule.at)
+      .flatMap((rule) => rule.declarations);
+    expect(pressed).toEqual([
+      'background: var( --calendar-card-toolbar-selected, var(--card-background-color, var(--ha-card-background, #fff)) )',
+      'color: var(--primary-text-color)',
+      'box-shadow: var(--todo-selected-shadow)',
+    ]);
+
+    function toolbar(sheet: string) {
+      return declared(sheet, lightDark, '.card-toolbar', '--calendar-card-toolbar-selected')[0];
+    }
+  });
+
+  it('sits a sidebar list’s rows 2px closer under their header, its target still 44px (529)', () => {
+    expect(
+      rules()
+        .filter((rule) => rule.selector === '.todo-sb-head' && !rule.at)
+        .flatMap((rule) => rule.declarations),
+    ).toEqual([
+      'display: flex',
+      'align-items: center',
+      'min-block-size: 44px',
+      'margin-block-end: -2px',
+    ]);
   });
 
   it('hides a compact entry’s words from sight only, so assistive technology still reads them', async () => {
