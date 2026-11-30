@@ -16,6 +16,7 @@ import {
   goPage,
   lastConfig,
   mountEditor,
+  reportsOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { HA_CARD_KEYS } from '../src/config/constants';
@@ -658,6 +659,39 @@ describe('Stored Settings, its actions', () => {
     const entities = lastConfig(editor)!.entities as Array<Record<string, unknown>>;
     expect(entities[2].allday_expires_at).toBe('10:00');
     expect(entities[0]).toEqual(WALL.entities[0]);
+  });
+
+  it('lets go of a calendar line a configuration from outside takes away, and its late change writes nothing', async () => {
+    const ben = { entity: 'calendar.ben', allday_expires_at: '08:00' };
+    const editor = await mountEditor({
+      config_version: VERSION,
+      entities: [{ entity: 'calendar.anna', allday_expires_at: '09:00' }, ben],
+    });
+    await openAudit(editor);
+    await act(editor, 'entities[0].allday_expires_at', 'change');
+    const form = $(
+      editor,
+      '[data-audit="entities[0].allday_expires_at"] ha-form',
+    ) as HTMLElement & {
+      data: Record<string, unknown>;
+    };
+    const held = { ...form.data };
+
+    // Ben's entry takes the place, and the path, Anna's had.
+    editor.setConfig({ config_version: VERSION, entities: [ben] } as unknown as Types.Config);
+    await editor.updateComplete;
+    expect($(editor, '[data-audit="entities[0].allday_expires_at"]')).not.toBeNull();
+    expect($(editor, '[data-audit="entities[0].allday_expires_at"] ha-form')).toBeNull();
+
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { ...held, allday_expires_at: '10:00' } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+    expect(reportsOf(editor)).toEqual([]);
   });
 
   it('resets all of Grid in one undo step, and says so', async () => {
