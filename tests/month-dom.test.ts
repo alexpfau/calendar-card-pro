@@ -412,7 +412,7 @@ describe('events in the cells', () => {
     )!;
     const title = pill.querySelector('.grid-banner-title')!;
     expect(title.firstElementChild?.className).toBe('grid-banner-label');
-    expect(text(title)).toBe('🧳Holiday');
+    expect(text(title)).toBe('🧳 Holiday');
     const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');
     expect(text(line.querySelector('.month-line-label'))).toBe('🧳');
   });

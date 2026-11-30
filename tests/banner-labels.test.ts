@@ -96,7 +96,8 @@ describe('a banner’s label (backlog item 486)', () => {
   it('leads the title with each kind of label, inside it', () => {
     const [emoji] = banners({ label: '🏖️' });
     expect(lead(emoji)).toEqual(['span.calendar-label label-emoji']);
-    expect(emoji.textContent?.trim()).toBe('🏖️Holiday');
+    // One real space between them, so a banner named by its text reads two words.
+    expect(emoji.textContent?.trim()).toBe('🏖️ Holiday');
 
     const [words] = banners({ label: 'Anna' });
     expect(lead(words)).toEqual(['span.calendar-label']);
@@ -140,7 +141,7 @@ describe('a banner’s label (backlog item 486)', () => {
       'grid-banner-label',
       'label-icon private-lock',
     ]);
-    expect(text(title)).toBe('🏖️Private');
+    expect(text(title)).toBe('🏖️ Private');
   });
 
   it('draws every calendar’s label on a merged duplicate', () => {
@@ -156,12 +157,15 @@ describe('a banner’s label (backlog item 486)', () => {
     expect(text(banner.querySelector('.grid-banner-label'))).toBe('🏖️🚲');
   });
 
-  it('holds a picture to the line, in a box that reads as a word of its own', () => {
+  it('holds a picture to the line, inline, so a narrow banner cuts it with an ellipsis', () => {
     const sheet = cardStyles.cssText;
-    const rule = /\.grid-banner-label \{([^}]*)\}/.exec(sheet)?.[1].replace(/\s+/g, ' ').trim();
-    expect(rule).toBe(
-      'display: inline-flex; align-items: center; vertical-align: top; height: 1.2em; ' +
-        '--calendar-card-label-image-size: 1em;',
-    );
+    const rule = (selector: string) =>
+      new RegExp(`${selector.replace(/[.>:]/g, '\\$&')} \\{([^}]*)\\}`)
+        .exec(sheet)?.[1]
+        .replace(/\s+/g, ' ')
+        .trim();
+    // No display of its own: an inline-flex box is atomic, and a long label then clipped whole.
+    expect(rule('.grid-banner-label')).toBe('--calendar-card-label-image-size: 1em;');
+    expect(rule('.grid-banner-label > :last-child')).toBe('margin-inline-end: 0;');
   });
 });

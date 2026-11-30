@@ -1409,8 +1409,9 @@ export function renderBanner(
 /**
  * A banner's title: the event's, after a lock where it is a private event's Private, and before
  * both its calendar's label, as a Month line and a timed block draw it (backlog item 486). The
- * label goes inside the title, so a continuation mark still leads the banner and the title is cut
- * before the label is. Banners are not drawn in lanes, so a lane's header never takes it.
+ * label goes inside the title, inline, so a continuation mark still leads the banner and a banner
+ * too narrow for both cuts the title, then the label, with an ellipsis. Banners are not drawn in
+ * lanes, so a lane's header never takes it.
  *
  * @param event - The banner's event
  * @param parts - Its shared content, for its label
@@ -1424,7 +1425,11 @@ function bannerTitle(
   const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
-  return label === nothing ? title : html`<span class="grid-banner-label">${label}</span>${title}`;
+  if (label === nothing) return title;
+  // One real space after the label, so a banner named by its text reads it and the title as two
+  // words; `.grid-banner-label` takes the last part's margin off to keep the gap a label's.
+  // prettier-ignore
+  return html`<span class="grid-banner-label">${label} </span>${title}`;
 }
 
 /**

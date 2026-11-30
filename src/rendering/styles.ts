@@ -7041,17 +7041,18 @@ export const cardStyles = css`
     }
   }
 
-  /* A banner's label leads its title inside it (bannerTitle in grid.ts). A box of its own, as a
-     Month line's label is, which is also what makes a banner named by its text read the label and
-     the title as two words rather than one, "AnnaVacation". Centered on the line's middle, and
-     one line of text high, so its picture stays the text's height whatever label_image_size says;
-     the day's panel and the List rows draw rows, which take it. */
+  /* A banner's label leads its title inside it, inline, so a banner too narrow for both cuts it
+     with the title's ellipsis rather than dropping it whole (bannerTitle in grid.ts). A banner is
+     one line of text high, as a Month line is, so its picture stays the text's height whatever
+     label_image_size says; the day's panel and the List rows draw rows, which take it. The run
+     ends in a real space, so a banner named by its text reads "Anna Vacation" rather than
+     "AnnaVacation"; its last part gives up its own gap for it. */
   .grid-banner-label {
-    display: inline-flex;
-    align-items: center;
-    vertical-align: top;
-    height: 1.2em;
     --calendar-card-label-image-size: 1em;
+  }
+
+  .grid-banner-label > :last-child {
+    margin-inline-end: 0;
   }
 
   /* The event runs past the window edge. Drawn as content rather than as a border so
