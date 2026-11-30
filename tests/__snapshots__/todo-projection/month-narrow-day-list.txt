@@ -764,56 +764,57 @@
   <div class="month-day-list" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-month-list-min: 72px; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1">
     #text "\n    "
     #comment "?lit$#$"
-    <div class="todo-cal todo-dl-head">
+    <div class="month-day-list-header">
       #comment "?lit$#$"
-      <div class="month-day-list-header">
-        #comment "?lit$#$"
-        <span class="month-day-list-date" id="calendar-card-day-2026-06-17" lang="en">
-          <span class="month-day-list-name">
+      <span class="month-day-list-date" id="calendar-card-day-2026-06-17" lang="en">
+        <span class="month-day-list-name">
+          #comment "?lit$#$"
+          #text "Wednesday, June 17, 2026"
+        <span class="month-day-list-fit" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="month-day-list-rest">
+            #comment "?lit$#$"
+            <span class="month-day-list-fit">
+              #comment "?lit$#$"
+              <span class="month-day-list-rest">
+                #comment "?lit$#$"
+                <span class="month-day-list-fit">
+                  #comment "?lit$#$"
+                  <span class="month-day-list-rest">
+                    #comment "?lit$#$"
+                    <span class="month-day-list-fit">
+                      #comment "?lit$#$"
+                      <span class="month-day-list-rest">
+                        #comment "?lit$#$"
+                        <span class="month-day-list-fit">
+                          #comment "?lit$#$"
+                          <span class="month-day-list-rest">
+                            #comment "?lit$#$"
+                            <span class="month-day-list-fit">
+                              #comment "?lit$#$"
+                              <span class="month-day-list-rest">
+                                #comment "?lit$#$"
+                              <span class="month-day-list-form">
+                                #comment "?lit$#$"
+                                #text "17"
+                          <span class="month-day-list-form">
+                            #comment "?lit$#$"
+                            #text "Jun 17"
+                      <span class="month-day-list-form">
+                        #comment "?lit$#$"
+                        #text "Wed, Jun 17"
+                  <span class="month-day-list-form">
+                    #comment "?lit$#$"
+                    #text "Wed, Jun 17, 2026"
+              <span class="month-day-list-form">
+                #comment "?lit$#$"
+                #text "Wed, June 17, 2026"
+          <span class="month-day-list-form">
             #comment "?lit$#$"
             #text "Wednesday, June 17, 2026"
-          <span class="month-day-list-fit" aria-hidden="true">
-            #comment "?lit$#$"
-            <span class="month-day-list-rest">
-              #comment "?lit$#$"
-              <span class="month-day-list-fit">
-                #comment "?lit$#$"
-                <span class="month-day-list-rest">
-                  #comment "?lit$#$"
-                  <span class="month-day-list-fit">
-                    #comment "?lit$#$"
-                    <span class="month-day-list-rest">
-                      #comment "?lit$#$"
-                      <span class="month-day-list-fit">
-                        #comment "?lit$#$"
-                        <span class="month-day-list-rest">
-                          #comment "?lit$#$"
-                          <span class="month-day-list-fit">
-                            #comment "?lit$#$"
-                            <span class="month-day-list-rest">
-                              #comment "?lit$#$"
-                              <span class="month-day-list-fit">
-                                #comment "?lit$#$"
-                                <span class="month-day-list-rest">
-                                  #comment "?lit$#$"
-                                <span class="month-day-list-form">
-                                  #comment "?lit$#$"
-                                  #text "17"
-                            <span class="month-day-list-form">
-                              #comment "?lit$#$"
-                              #text "Jun 17"
-                        <span class="month-day-list-form">
-                          #comment "?lit$#$"
-                          #text "Wed, Jun 17"
-                    <span class="month-day-list-form">
-                      #comment "?lit$#$"
-                      #text "Wed, Jun 17, 2026"
-                <span class="month-day-list-form">
-                  #comment "?lit$#$"
-                  #text "Wed, June 17, 2026"
-            <span class="month-day-list-form">
-              #comment "?lit$#$"
-              #text "Wednesday, June 17, 2026"
+    #text "\n    "
+    #comment ""
+    <span class="todo-cal todo-dl-after">
       #comment "?lit$#$"
       <button type="button" data-todo-focus="entry" class="todo-entry todo-cal todo-target todo-entry-compact" data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
         #text "\n      "
@@ -829,7 +830,6 @@
           #text "2"
         #comment "?lit$#$"
         #text "\n    "
-    #text "\n    "
     <div class="month-day-list-rows" lang="en">
       #comment "?lit$#$"
       #comment "?lit$#$"

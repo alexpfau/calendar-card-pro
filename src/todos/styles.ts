@@ -2643,25 +2643,60 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       line-height: max(24px, 1.1em);
     }
 
-    /* The Day List's header with today's entry beside its title, never inside its add button;
-       a 44px line of its own under it where the line cannot hold both. */
-    /* At the top: the entry, 24px tall, centers on the title's line, which its 2px above and 1.2em
-       hold; aligned by baselines it pushed the title down. */
-    .todo-dl-head {
+    /* Today's entry beside the Day List's title, never inside its add button: drawn after the
+       header, not around it (backlog item 507), so the list lays the two out side by side as a
+       grid while it holds one, the rows' box under both taking the rest of the list, as in its
+       column. At the top: the entry, 24px tall, centers on the title's line, which its 2px above
+       and 1.2em hold; aligned by baselines it pushed the title down. The pill below the rows is
+       positioned, and takes no place of the grid. The entry's own line, the second, holds nothing
+       and takes no room until the entry moves to it. */
+    .month-day-list:has(> .todo-dl-after) {
+      --todo-dl-gap: 8px;
       container: todo-dl-head / inline-size;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .month-day-list:has(> .todo-dl-after) > .month-day-list-header {
+      grid-area: 1 / 1;
+      align-self: start;
+      min-inline-size: 0;
+    }
+
+    /* Its gap to the title its own, so the header keeps the whole line once the entry leaves it.
+       As wide as it draws wherever it stands, so placing it never changes what placed it. */
+    .month-day-list > .todo-dl-after {
+      grid-area: 1 / 2;
+      align-self: start;
       display: flex;
-      flex: none;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      column-gap: 8px;
+      inline-size: max-content;
+      margin-inline-start: var(--todo-dl-gap);
+    }
+
+    /* Under the title where the title, at its least, and the entry do not share the line, as the
+       to-dos measure them, its words and count as wide as they draw (calendar.ts, placeBeside). */
+    .month-day-list > .todo-dl-after[data-under] {
+      grid-area: 2 / 1 / auto / -1;
+      justify-self: start;
+      margin-inline-start: 0;
+    }
+
+    .month-day-list:has(> .todo-dl-after[data-under]) > .month-day-list-header {
+      grid-column: 1 / -1;
+    }
+
+    .month-day-list:has(> .todo-dl-after) > .month-day-list-rows {
+      grid-area: 3 / 1 / auto / -1;
     }
 
     /* Where the title and the entry cannot share the line, the entry gives up its words for its
-       count first, and only then moves under the title (spec 4.6). The widths are English's: the
-       title's least, 7em, the entry 7.2em and "Today ·" 3.3em more, with the gap; a language with
-       longer words moves under the title a little sooner. */
+       count first (spec 4.6), and moves under the title only where even its count does not fit.
+       The widths are English's: the title's least, 7em, the entry 7.2em and "Today ·" 3.3em more,
+       with the gap. A language with longer words keeps them, and the entry moves under the title
+       sooner, as it is measured. */
     @container todo-dl-head (width < 15em) {
-      .todo-dl-head .todo-entry-words {
+      .todo-dl-after .todo-entry-words {
         position: absolute;
         inline-size: 1px;
         block-size: 1px;
@@ -2669,7 +2704,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         clip-path: inset(50%);
         white-space: nowrap;
       }
-      .todo-dl-head .todo-entry-count {
+      .todo-dl-after .todo-entry-count {
         display: inline;
       }
     }
@@ -2688,23 +2723,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* The title takes the line the entry leaves it, its longest form that fits shown, and the entry
-       moves under it only where the title would keep less than its least. Not sized to its content,
-       which holds every form side by side. */
-    .todo-dl-head > .month-day-list-header {
-      flex: 1 1 0;
-      min-inline-size: min(100%, 7em);
-    }
-
     .todo-dl-today {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       color: var(--secondary-text-color);
-    }
-
-    .month-day-list[data-add-pressed] > .todo-dl-head > .month-day-list-header {
-      background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
     }
 
     /* The Day Panel's own status region, read and not shown. */
@@ -2958,9 +2981,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-pill:not(.todo-grid-entry):not(.todo-completed),
       .todo-grid-marker:not(.todo-completed) {
         background: var(--calendar-card-todo-marker, rgba(128, 128, 128, 0.14));
-      }
-      .month-day-list[data-add-pressed] > .todo-dl-head > .month-day-list-header {
-        background-color: rgba(128, 128, 128, 0.16);
       }
     }
 

@@ -220,7 +220,7 @@ arrives, takes the renderer's own path, untouched.
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
   date row. A narrow day's to-dos are segments of its capsule in their lists' colors, in the Day
   List's order (`TodoLeaves.narrow`), and the Day List fits events first, then to-dos, under one
-  "+N more", with today's overdue entry beside its header (`TodoLeaves.header`). The Day Panel lists every to-do of its day (`todosOn`).
+  "+N more", with today's overdue entry beside its header (`TodoLeaves.beside`). The Day Panel lists every to-do of its day (`todosOn`).
 - **Grid.** `grid-plan.ts` places, pure, and `grid.ts` measures. Date-only to-dos are pills in the
   all-day band, in rows no banner holds in their column, opening rows up to `allday_band_max_rows`
   as one more all-day event would (`planGridBand`). A pill keeps a banner's height, shorter than a
@@ -252,8 +252,16 @@ arrives, takes the renderer's own path, untouched.
   `nothing` on any other day, and the card draws it in a part that already follows the date: List's
   after its today indicator, Columns' after the header's rule (`renderSharedDayHeader`'s `after`).
   So its coming and going replaces nothing of the date, a focused add button included, and a card
-  without lists, or whose lists put nothing on a day, draws what it drew. Month, Grid, the Day List
-  and the Day Panel draw it in the day. It routes to the
+  without lists, or whose lists put nothing on a day, draws what it drew. Month, Grid and the Day
+  Panel draw it in the day. The Day List draws it after its header, as a sibling rather than around
+  it, for the same reason (backlog item 507): `TodoLeaves.beside` hands it back, and the card draws
+  it before the rows' box through a directive on the list (`besideHeader` in `rendering/month.ts`),
+  which adds no part, and so no node, to a list it has drawn nothing beside. While it shows, the
+  list lays the header and the entry out as a grid, and since no box holds the two to wrap them,
+  `todos.js` measures the entry as it draws, in its language and the card's fonts, and marks it
+  `data-under` where it and the name at its least do not share the line (`placeBeside`): as it is
+  drawn, before the browser paints it, and on the next frame after a resize, never from the
+  ResizeObserver's own callback. It routes to the
   sidebar's Overdue heading in Today mode where the sidebar fits and a viewer may open it, else to
   the To-dos view on Today where that is reachable, else it is a status line. Its line keeps its
   place while a check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a

@@ -10,6 +10,7 @@
  */
 
 import { type TemplateResult, css, html, nothing, svg } from 'lit';
+import { Directive, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -122,7 +123,7 @@ const NO_CALENDARS = { entities: [] } as unknown as Types.Config;
  * no code to it but the references.
  */
 const cardKit = (): TodoKit => ({
-  lit: { html, svg, css, nothing, repeat, classMap, styleMap },
+  lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger,
   menu: { press: pressMenuButton, closeOnPressOutside, closeMenu, closeMenus },
   languageMark,

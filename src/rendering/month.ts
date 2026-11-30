@@ -30,7 +30,8 @@
  */
 
 import { mdiChevronDown } from '@mdi/js';
-import { TemplateResult, html, nothing } from 'lit';
+import { TemplateResult, html, nothing, render } from 'lit';
+import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -166,6 +167,48 @@ export interface MonthListScroll {
 
 /** The class a narrow month's list's rows' box carries while it scrolls them. */
 export const MONTH_LIST_SCROLLS_CLASS = 'scrolls';
+
+/**
+ * The rows' box of each Day List `besideHeader` has drawn into: Lit's `render` keeps its part on
+ * the node it draws before, so every later draw has to name the same one.
+ */
+const besideAnchors = new WeakMap<Element, Element>();
+
+/**
+ * Draws what a card with lists puts beside a Day List's header, today's overdue entry, after the
+ * header and before the rows' box: in a part Lit's `render` keeps there, not one of the list's
+ * template. A part there would be a node in every card's list, lists or none, and drawing the
+ * header inside a box around it while there was an entry replaced the header each time the entry
+ * came or went, a focused add button with it (backlog item 507). Until there is something to
+ * draw, it adds nothing to the list.
+ *
+ * The rows' box is found as the first element child that is not the header: on a first render it
+ * is the list's only one, its bound class not yet written and the header and the pill below the
+ * rows not drawn yet; on a later one the header comes first and the rows' box next, as nothing is
+ * drawn beside the header until this draws it.
+ */
+const besideHeader = directive(
+  class extends Directive {
+    render(_value: unknown): typeof nothing {
+      return nothing;
+    }
+
+    update(part: ElementPart, [value]: [unknown]): typeof nothing {
+      const list = part.element as HTMLElement;
+      let rows = besideAnchors.get(list);
+      if (!rows) {
+        if (value === nothing) return nothing;
+        rows = [...list.children].find(
+          (child) => !child.classList.contains('month-day-list-header'),
+        );
+        if (!rows) return nothing;
+        besideAnchors.set(list, rows);
+      }
+      render(value, list, { host: part.options?.host, renderBefore: rows });
+      return nothing;
+    }
+  },
+);
 
 /**
  * The class of the hidden copy of the selected day's list the card fits the list from
@@ -1904,7 +1947,7 @@ function renderDayTitleFit(
  * @param more - Opens the day's panel from "+N more"
  * @param scroll - Where it lists every row and scrolls them, what it is handed for that
  * @param todos - The day's to-dos, where it holds any: listed after its events by one fit, the
- *   overdue entry beside its title
+ *   overdue entry beside its title (`besideHeader`)
  * @returns The list
  */
 export function renderMonthDayList(
@@ -1993,15 +2036,16 @@ export function renderMonthDayList(
       </div>`
     : html`<div class="month-day-list-header">${name}</div>`;
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
-  const head = leaves ? leaves.header(todos, header) : header;
+  const beside = besideHeader(leaves ? leaves.beside(todos) : nothing);
 
   if (scroll) {
     return html`<div
       class="month-day-list ${MONTH_LIST_SCROLLS_CLASS}"
       style=${styleMap(oneLineListStyle(config))}
       .calendarCardDaySlot=${Activation.daySlot(timestamp)}
+      ${beside}
     >
-      ${head}
+      ${header}
       <div
         class="month-day-list-rows ${MONTH_LIST_SCROLLS_CLASS}"
         lang=${language}
@@ -2020,8 +2064,9 @@ export function renderMonthDayList(
     class="month-day-list"
     style=${styleMap(oneLineListStyle(config))}
     .calendarCardDaySlot=${Activation.daySlot(timestamp)}
+    ${beside}
   >
-    ${head}
+    ${header}
     <div class="month-day-list-rows" lang=${language}>${rows}</div>
   </div>`;
 }
