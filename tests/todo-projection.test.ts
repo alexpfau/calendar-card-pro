@@ -515,6 +515,23 @@ describe('List', () => {
     expect($$(none, '.todo-cell, .todo-entry')).toEqual([]);
   });
 
+  it('cuts a later day holding events alone where an earlier day’s to-dos spent the budget', async () => {
+    lists = { [CHORES]: [pushed('c1', 'Call the dentist', { due: '2026-06-17' })], [SHOPPING]: [] };
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const card = await mount({ view: 'list', days_to_show: 3, compact_events_to_show: 4 });
+    // Today draws the to-do and both its events left; Thursday, no to-do on it, gets the one row
+    // the budget leaves, and draws it as a day of events.
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
+      '○ Call the dentist',
+      'Dentist',
+      'Football',
+    ]);
+    const thursday = dayOf(card, '2026-06-18')!;
+    expect(rowsOf(thursday)).toEqual(['Review']);
+    expect(thursday.querySelector('.todo-cell, [data-todo-day]')).toBeNull();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('skips events alone under skip_first_events, a day’s to-dos staying on it', async () => {
     const card = await mount({ view: 'list', days_to_show: 7, skip_first_events: 1 });
     // Dentist, today's first event List draws, is skipped; today's to-dos stay.
@@ -638,8 +655,8 @@ describe('List', () => {
       900,
     );
     expect(rowsOf(laneCell(card, '2026-06-17', 'Family')!)).toContain('○ Call the dentist');
-    // Shopping's Saturday Bread names a lane no calendar draws in: on no day, and Saturday, which
-    // holds nothing else, is not drawn for it.
+    // Shopping's lane names a calendar the card does not show, so no lane: its Saturday Bread is
+    // on no day (backlog item 493), and Saturday, which holds nothing else, is not drawn for it.
     expect($$(card, '.todo-cell .todo-title').map(text)).not.toContain('Bread');
     expect($(card, '#calendar-card-day-2026-06-20')).toBeNull();
   });
@@ -702,7 +719,11 @@ describe('List', () => {
     );
     const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
     expect(heads.map((head) => head.dataset.lane)).toEqual([BEN]);
-    expect(rowsOf(acrossOf(card, '2026-06-17')!)).toContain('○ Call the dentist');
+    // Parents is not drawn, so Chores is in no lane drawn: on no day (backlog item 493), not in a
+    // row under the lanes; the overdue count on today's date still counts it.
+    expect(acrossOf(card, '2026-06-17')).toBeNull();
+    expect($$(card, '.todo-cell')).toEqual([]);
+    expect(datedEntryOf(laneDay(card, '2026-06-17'))).not.toBeNull();
     // The width is fitted for the lanes drawn, not for Parents read as the list's own.
     const fitted = (card as unknown as { _fitConfig: Types.Config })._fitConfig;
     expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(1);
@@ -1939,6 +1960,51 @@ describe('the Day Panel', () => {
 });
 
 describe('what stays drawn as a day’s to-dos come and go', () => {
+  it.each([
+    ['Columns', { ...COLUMNS, days_to_show: 4 }, 900, '.column-day-header.day-add-button'],
+    ['List', { view: 'list', days_to_show: 4 }, 400, '.date-column .day-add-button'],
+  ])(
+    'keeps today’s focused add button as the overdue count comes and goes (%s)',
+    async (_name, config, width, selector) => {
+      // Nothing on today, nothing overdue: today draws no to-do part at all.
+      lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
+      const card = await mount({ ...config, day_tap_action: { action: 'add-event' } }, width);
+      const today = () =>
+        $(card, '#calendar-card-day-2026-06-17')!.closest<HTMLElement>('.day-column, .day-table')!;
+      const add = today().querySelector<HTMLElement>(selector)!;
+      add.focus();
+      expect(card.shadowRoot!.activeElement).toBe(add);
+      // Water the plants, due yesterday, is the first overdue to-do: the count comes onto today.
+      await push(card, CHORES, [CHORE_ITEMS[4], CHORE_ITEMS[3]]);
+      expect(datedEntryOf(today())).not.toBeNull();
+      expect(today().querySelector(selector)).toBe(add);
+      expect(card.shadowRoot!.activeElement).toBe(add);
+      // And goes with it.
+      await push(card, CHORES, [CHORE_ITEMS[4]]);
+      expect(datedEntryOf(today())).toBeNull();
+      expect(today().querySelector(selector)).toBe(add);
+      expect(card.shadowRoot!.activeElement).toBe(add);
+    },
+  );
+
+  // List keeps its focusable parts too, the add button above and its cell; only the box its date's
+  // id moves into comes and goes with the count, so the count is not read with each event.
+  it('keeps today’s Columns header as the overdue count comes and goes', async () => {
+    lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
+    const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    const header = () =>
+      $(card, '#calendar-card-day-2026-06-17')!.closest<HTMLElement>('.column-day-header')!;
+    const before = header();
+    const number = before.querySelector('.day');
+    await push(card, CHORES, [CHORE_ITEMS[4], CHORE_ITEMS[3]]);
+    expect(datedEntryOf(before.closest('.day-column'))).not.toBeNull();
+    expect(header()).toBe(before);
+    expect(header().querySelector('.day')).toBe(number);
+    await push(card, CHORES, [CHORE_ITEMS[4]]);
+    expect(datedEntryOf(before.closest('.day-column'))).toBeNull();
+    expect(header()).toBe(before);
+  });
+
   const without = (...uids: string[]) =>
     CHORE_ITEMS.filter((item) => !uids.includes((item as { uid: string }).uid));
   const marketDue = pushed('m1', 'Buy flowers', { due: '2026-06-24T12:00:00Z' });

@@ -1053,9 +1053,9 @@ export function createCalendar(
         ),
       };
     },
-    dated: (todos, content) => {
+    dated: (todos) => {
       const day = todos as CalendarDay;
-      return day.overdue > 0 ? html`${content}${datedEntry(day)}` : content;
+      return day.overdue > 0 ? datedEntry(day) : nothing;
     },
     header: (todos, header) => {
       const day = todos as CalendarDay;
@@ -1317,11 +1317,12 @@ export function createCalendar(
         calendar.compact,
         calendar.latestFirst,
         (day) => (day.todos as CalendarDay | undefined)?.todos ?? [],
-        (day, events, todos) => ({
-          ...day,
-          events,
-          todos: { ...(day.todos as CalendarDay), todos },
-        }),
+        // A day of events alone stays one: only a day composing gave a CalendarDay has to-dos to
+        // cut, and keeps it, its overdue entry with it, whatever the cut leaves of them.
+        (day, events, todos) =>
+          day.todos === undefined
+            ? { ...day, events }
+            : { ...day, events, todos: { ...(day.todos as CalendarDay), todos } },
       );
     },
     todosOn(start, count, host) {

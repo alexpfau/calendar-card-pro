@@ -380,20 +380,6 @@ function renderColumnLaneCells(
 //-----------------------------------------------------------------------------
 
 /**
- * A column's day header, followed by today's overdue entry where the day holds it
- * (`TodoLeaves.dated`, backlog item 493), which the to-do stylesheet sets beside the date. The
- * header itself, the same value, on every other day and on a card without lists.
- *
- * @param day - The day
- * @param header - The day's header
- * @returns The header, and the entry after it where there is one
- */
-function withTodoEntry(day: Types.EventsByDay, header: TemplateResult): unknown {
-  const leaves = todoLeaves(day.todos);
-  return leaves ? leaves.dated(day.todos, header) : header;
-}
-
-/**
  * Render one day as a column: header, optional rule, then the day's events.
  *
  * @param day - Day data containing events
@@ -460,19 +446,17 @@ function renderDayColumn(
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
-      ${withTodoEntry(
-        day,
-        Leaves.renderSharedDayHeader(
-          dayDate,
-          config,
-          language,
-          isToday,
-          weatherContent,
-          headerSeparator,
-          hass,
-          dayLabelId,
-          dayAdd && { label: dayAdd.label, timestamp: day.timestamp },
-        ),
+      ${Leaves.renderSharedDayHeader(
+        dayDate,
+        config,
+        language,
+        isToday,
+        weatherContent,
+        headerSeparator,
+        hass,
+        dayLabelId,
+        dayAdd && { label: dayAdd.label, timestamp: day.timestamp },
+        leaves?.dated(day.todos) ?? nothing,
       )}
       <div class=${eventsClass}>
         ${

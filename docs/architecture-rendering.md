@@ -231,10 +231,12 @@ arrives, takes the renderer's own path, untouched.
   check-off or a pending state is a class and refits nothing.
 - **The overdue entry.** Today carries one entry while a shown list holds an overdue to-do,
   counted whether or not its list shows on calendar days (`overdueCount`). List and Columns draw it
-  on the date, as "⊙ N" whose name keeps its words: the card hands its date cell's last binding, the
-  today indicator, or a column's header to `TodoLeaves.dated`, which returns the same value on any
-  other day, so a card without lists draws what it drew. Month, Grid, the Day List and the Day Panel
-  draw it in the day. It routes to the
+  on the date, as "⊙ N" whose name keeps its words. `TodoLeaves.dated` hands back the entry alone,
+  `nothing` on any other day, and the card draws it in a part that already follows the date: List's
+  after its today indicator, Columns' after the header's rule (`renderSharedDayHeader`'s `after`).
+  So its coming and going replaces nothing of the date, a focused add button included, and a card
+  without lists, or whose lists put nothing on a day, draws what it drew. Month, Grid, the Day List
+  and the Day Panel draw it in the day. It routes to the
   sidebar's Overdue heading in Today mode where the sidebar fits and a viewer may open it, else to
   the To-dos view on Today where that is reachable, else it is a status line. Its line keeps its
   place while a check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a

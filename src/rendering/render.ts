@@ -932,17 +932,18 @@ function listDate(
   dayLabelId?: string,
 ): ListDate {
   const indicator = Leaves.renderTodayIndicator(config, isToday);
-  const leaves = todoLeaves(day.todos);
+  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
   const date = renderDayAddButton(
     renderDateColumn(new Date(day.timestamp), config, language, isToday, weatherForecasts, hass),
     day.timestamp,
     dayAdd,
     dayLabelId,
   );
-  if (config._dayLine)
-    return dayLineDate(day, config._dayLine, date, indicator, dayAdd, dayLabelId);
-  const after = leaves ? leaves.dated(day.todos, indicator) : indicator;
-  const apart = after !== indicator && !dayAdd && dayLabelId !== undefined;
+  if (config._dayLine) {
+    return dayLineDate(config._dayLine, date, indicator, entry, dayAdd, dayLabelId);
+  }
+  const after = entry === nothing ? indicator : html`${indicator}${entry}`;
+  const apart = entry !== nothing && !dayAdd && dayLabelId !== undefined;
   return {
     id: dayAdd || apart ? nothing : (dayLabelId ?? nothing),
     date: apart ? html`<div class="date-label" id=${dayLabelId}>${date}</div>` : date,
@@ -958,23 +959,22 @@ function listDate(
  * from the cell onto the heading, so a row is described by the date alone; where the day is a
  * button, the button carries it, as it does on any card, and names the heading.
  *
- * @param day - The day
  * @param line - What the line brings (`Types.Config._dayLine`)
  * @param date - The day's date, inside its add button where there is one
  * @param indicator - The today indicator, or nothing
+ * @param entry - Today's overdue entry (`TodoLeaves.dated`), or nothing
  * @param dayAdd - How to draw the day's add button, or undefined for none
  * @param dayLabelId - The id the date carries
  * @returns The cell's id, its date and what follows the date
  */
 function dayLineDate(
-  day: Types.EventsByDay,
   line: NonNullable<Types.Config['_dayLine']>,
   date: TemplateResult,
   indicator: TemplateResult | typeof nothing,
+  entry: unknown,
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
 ): ListDate {
-  const leaves = todoLeaves(day.todos);
   const heading = html`<div
     class="day-heading"
     role="heading"
@@ -985,11 +985,11 @@ function dayLineDate(
     ${date}
   </div>`;
   const anchored = line.anchorToday && indicator !== nothing;
-  const after = anchored ? nothing : indicator;
+  const shown = anchored ? nothing : indicator;
   return {
     id: nothing,
     date: anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading,
-    after: leaves ? leaves.dated(day.todos, after) : after,
+    after: entry === nothing ? shown : html`${shown}${entry}`,
   };
 }
 

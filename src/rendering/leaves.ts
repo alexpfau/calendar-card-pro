@@ -167,6 +167,10 @@ export function maxDateScale(config: Types.Config): number {
 /**
  * Render the shared column-style day header.
  *
+ * On a Columns card drawing the day line (backlog item 493) the date is a heading naming the
+ * day's column, unless the header is a button, whose content assistive technology reads as its
+ * name alone.
+ *
  * The class names are the shared day-header classes now, even though they still say
  * `column`. They predate grid view, and renaming them would be a separate mechanical
  * change that should not be bundled with a behavior fix.
@@ -185,10 +189,9 @@ export function maxDateScale(config: Types.Config): number {
  *   day. While it is one, the id moves from the header to the date inside it, which describes
  *   the button and the day's events alike; on the header it would describe both by the button's
  *   name. Without a name, the button runs another action and the date names it.
- *
- * On a Columns card drawing the day line (backlog item 493) the date is a heading naming the
- * day's column, unless the header is a button, whose content assistive technology reads as its
- * name alone.
+ * @param after What a layout draws after the header and its rule, today's overdue entry on a
+ *   card with to-do lists (backlog item 493); in the rule's part, so its coming and going
+ *   replaces nothing of the header, a focused add button included. Nothing for none.
  * @returns Rendered shared day header
  */
 export function renderSharedDayHeader(
@@ -201,6 +204,7 @@ export function renderSharedDayHeader(
   hass?: Types.Hass | null,
   id?: string,
   dayAdd?: { label?: string; timestamp: number },
+  after: unknown = nothing,
 ): TemplateResult {
   const todayIndicator = renderTodayIndicator(config, isToday, 'inline');
   const hasInlineIndicator = todayIndicator !== nothing;
@@ -241,7 +245,7 @@ export function renderSharedDayHeader(
         ${renderDateContent(date, config, language, isToday, weatherContent, hass)}
       </div>
     </div>
-    ${headerSeparator}
+    ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
   `;
 }
 
