@@ -943,14 +943,16 @@ export class TodoOps {
     if (!pending.length) return;
     const given = this.attributed.get(listId) ?? new Set<string>();
     this.attributed.set(listId, given);
+    // Given in a ledger this one overlaps counts as given here too.
+    const elsewhere = this.overlap().flatMap((ledger) => ledger.attributed.get(listId) ?? []);
+    const taken = (uid: string) => given.has(uid) || elsewhere.some((each) => each.has(uid));
     // New to the first add, and given to none, unless only by the fallback to one of `adds`.
     const fresh = (adds: readonly Add[]) =>
       items.filter(
         (item) =>
           item.identity &&
           !adds[0].uidsAtSend.has(item.uid as string) &&
-          (!given.has(item.uid as string) ||
-            adds.some((add) => add.fallback && add.uid === item.uid)),
+          (!taken(item.uid as string) || adds.some((add) => add.fallback && add.uid === item.uid)),
       );
     // A move's copy first, and only by its exact payload: exactly one new item that is it, in this
     // snapshot or a later one; a title alone never resolves it, since a move to the list may start
@@ -1085,6 +1087,16 @@ export class TodoOps {
     const left = pending.filter((each) => each !== add);
     if (left.length) this.adds.set(add.listId, left);
     else this.adds.delete(add.listId);
+  }
+
+  /**
+   * A list's subscription was refused: the adds waiting for it to answer a reconnect are never
+   * sent, and say it is unavailable.
+   *
+   * @param listId - The list
+   */
+  refused(listId: string): void {
+    this.clearLine(listId, 'unavailable');
   }
 
   /**

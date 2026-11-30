@@ -443,6 +443,10 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       ready: () => {
         // A `ready` follows a disconnect: what was queued or in flight before it proves nothing.
         registry.generation = generations += 1;
+        // Behind before anything is told it ended, so an add a callback starts waits too.
+        for (const entry of registry.lists.values()) {
+          if (entry.sub && !entry.failure) entry.behind = true;
+        }
         registry.ops.invalidate();
         for (const entry of registry.lists.values()) {
           if (entry.failure) {
@@ -451,7 +455,6 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           }
           if (!entry.sub) continue;
           entry.sub.quiet = true;
-          entry.behind = true;
           // Sent again before `ready`, its next push answers that: a baseline (`receive`).
           entry.sub.pushed = false;
           // The library sends every subscription again before `ready`; one silent 30 s later is
@@ -581,6 +584,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
    */
   function refuse(registry: Registry, entry: Entry, code: string | undefined): void {
     close(registry, entry);
+    registry.ops.refused(entry.listId);
     const version = parseVersion(registry.hass?.config?.version);
     entry.failure =
       code === 'unknown_command'
@@ -641,13 +645,19 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       return;
     }
     sub.quiet = false;
+    const baseline = !sub.pushed;
+    // A malformed push answers nothing: the list stays behind a reconnect, its timers run on, and
+    // the next push is still the baseline that sends what waited for it.
+    const behind = entry.behind;
+    entry.behind = false;
+    if (!accept(registry, entry, message, baseline)) {
+      entry.behind = behind;
+      return;
+    }
+    sub.pushed = true;
     clearTimeout(entry.watchdog);
     clearTimeout(entry.reload);
     entry.watchdog = entry.reload = undefined;
-    const baseline = !sub.pushed;
-    sub.pushed = true;
-    entry.behind = false;
-    accept(registry, entry, message, baseline);
   }
 
   /**
@@ -801,6 +811,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             // (spec §3.4).
             previous?.checkoffs.abandon(api, owner?.());
             // A replaced connection: what its writes would still prove, nothing will see.
+            if (registry) registry.replaced = false;
             if (previous && registry) previous.replaced = true;
             if (previous && ![...consumers].some((other) => other.registry === previous)) {
               previous.ops.invalidate();
