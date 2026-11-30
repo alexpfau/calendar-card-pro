@@ -332,7 +332,9 @@ path changes.
 Where a card can add both, its + and a pressed day open one form for an event or a to-do
 (`todos/add.ts` › `sharedAdd`, drawn by the popover's `_renderShared`). The card decides where a
 press opens it (`_addEventAt`): Grid's own presses and the `add-event` action add events only, and
-where the card can add to-dos alone, the to-do form opens by itself.
+where the card can add to-dos alone, the to-do form opens by itself. A pressed day in a list's own
+lane, in Grid too, opens it in To-do mode on that lane's lists (`_addTodoInLane`, `laneList`), at
+the time pressed where the list keeps times, and remembers no mode.
 
 - **The list.** A press on the calendar adds to the first list that can take a to-do, is shown by
   the filter and keeps dates, else the first that can take one (`calendarList`). A pressed day

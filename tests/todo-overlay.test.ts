@@ -349,6 +349,43 @@ describe('the full-size card of a card with lists', () => {
     expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(2);
   });
 
+  it('adds a to-do from a press in a list’s own lane, as its opener does, and remembers none', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [CHORES, { entity: SHOPPING, lane: 'Household' }],
+        view: 'list',
+        lanes: true,
+        day_tap_action: { action: 'add-event' },
+        toolbar: { show: true },
+        overlay: { view: 'list' },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    const cell = all(inner.shadowRoot, '.lane-cell[data-lane="Household"]').pop()!;
+    for (const type of ['pointerdown', 'pointerup']) {
+      cell.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+          pointerId: 1,
+          button: 0,
+          isPrimary: true,
+          pointerType: 'mouse',
+          clientX: 10,
+          clientY: 10,
+        }),
+      );
+    }
+    await settle([inner]);
+    const params = last().dialogParams as unknown as PopoverModel.PopoverParams;
+    expect(params.shared?.mode).toBe('todo');
+    const form = await shown(inner, at);
+    expect(form.shadowRoot!.querySelector<HTMLSelectElement>('.cell.calendar select')?.value).toBe(
+      SHOPPING,
+    );
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+  });
+
   it('draws no lane for lists only its block writes, on an opener without lists', async () => {
     const at = home();
     const card = await mount(

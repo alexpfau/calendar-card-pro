@@ -10016,6 +10016,7 @@ class CalendarCardPro extends LitElement {
     const action = this.config.day_tap_action;
     const kind = DayActions.dayActionKind(action);
     if (kind === 'add') {
+      if (this._addTodoInLane(hit, origin)) return;
       this._addEventAt(hit, origin, dayTimestamp, panel || this.effectiveView !== 'grid');
       return;
     }
@@ -11827,7 +11828,8 @@ class CalendarCardPro extends LitElement {
    * On a card with lists, + and a pressed day outside Grid open the form shared with a to-do
    * (spec §10.3): the to-do half due on the event's day, on the list the press adds to, and the
    * Event | To-do switch where the card can add both; where it can add to-dos alone, the to-do
-   * form. Grid's own presses and the card's `add-event` actions add events only.
+   * form. Grid's own presses and the card's `add-event` actions add events only, but for a pressed
+   * day in a list's own lane, which adds a to-do there (`_addTodoInLane`).
    *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for the popover to open beside
@@ -11865,6 +11867,41 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add);
+  }
+
+  /**
+   * Opens the add form in To-do mode for a press in a list's own lane (backlog item 503): on the
+   * lane's first list that can take a to-do, the others in its list picker, due on the day pressed,
+   * and in Grid at the quarter hour pressed where that list keeps times. With the Event | To-do
+   * switch where the card can add an event too, whose mode this press never remembers. Nothing
+   * where the press was in no such lane, or no list of the lane can take a to-do now, which leaves
+   * the press to add as it would on a card whose to-dos take none (`_addEventAt`).
+   *
+   * @param hit - The day the press landed on, if any
+   * @param origin - Where the press was, for the popover to open beside
+   * @returns Whether it opened the form
+   */
+  private _addTodoInLane(
+    hit: Activation.DayHit | undefined,
+    origin?: Feedback.PressOrigin,
+  ): boolean {
+    const lane = hit?.lane;
+    if (lane === undefined || this._isBeingEdited) return false;
+    const lists = this._shownLanes.find((candidate) => candidate.key === lane)?.lists;
+    if (!lists || !this._listsTakeTodos) return false;
+    const times = AddEvent.newEventTimesOn(hit!.timestamp, hit!.allDay ? 'all-day' : hit!.minute);
+    const add = this._todos?.sharedAdd?.(this._todoHost, {
+      day: times.start,
+      seeded: true,
+      events: this._canAddEvents,
+      mode: 'todo',
+      lists,
+      timed: hit!.minute !== undefined,
+    });
+    if (!add) return false;
+    if (add.renderSwitch) this._openCreateEventDialog(times, origin, false, undefined, add);
+    else this._openTodoPopover(add.todo, undefined, origin);
+    return true;
   }
 
   /**
