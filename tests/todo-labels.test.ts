@@ -488,15 +488,17 @@ describe('a labeled list’s to-dos on calendar days', () => {
     }
   });
 
-  it('keep it in the day’s own row under the lanes, which no header names', async () => {
+  // A list in no lane is drawn on no day of a laned layout (backlog item 493), so the day's own row
+  // under the lanes, which no header names, holds no to-do to keep a label in.
+  it('keep it in a lane whose header shows another calendar’s', async () => {
     const card = await mount({
       lanes: true,
       entities: [{ entity: ANNA, label: PERSON_ANNA }, BEN],
-      todo_lists: [{ entity: CHORES, label: PERSON_ANNA }, SHOPPING],
+      todo_lists: [{ entity: CHORES, label: PERSON_ANNA, lane: BEN }, SHOPPING],
     });
-    expect(parts($(titleOf(card.shadowRoot!, 'Call the dentist'), '.todo-label'))).toEqual([
-      `img:${ANNA_PICTURE}`,
-    ]);
+    const title = titleOf(card.shadowRoot!, 'Call the dentist');
+    expect(title.closest('.lane-cell')?.getAttribute('data-lane')).toBe(BEN);
+    expect(parts($(title, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
   });
 
   it('lead a wide month’s line, in the run a calendar’s label takes', async () => {

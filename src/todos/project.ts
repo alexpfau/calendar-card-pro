@@ -247,33 +247,35 @@ export function drawnOrder(todos: readonly DayTodo[], latestFirst: boolean): Day
 
 /**
  * A day drawn in lanes, its to-dos capped as a List or Columns day's are, the first
- * {@link TODO_ROWS_PER_DAY} in the order it draws them kept: each kept one in its list's lane where
- * that lane is drawn, the others in the day's own row with its overdue entry and its one
- * "+N more" (spec §5).
+ * {@link TODO_ROWS_PER_DAY} in the order it draws them kept, each in its list's lane. A to-do whose
+ * list is drawn in no lane is drawn nowhere on the day and counted nowhere: it shows in the
+ * sidebar and the To-dos view (spec §5, amended).
  *
  * @param todos - The day's to-dos, in their own order
  * @param latestFirst - Whether the day reads latest first
  * @param laneOf - The lane a to-do's list is drawn in, or null for none drawn
- * @returns The to-dos each lane draws, by key, those the day's row draws under `null`, and how
- *   many "+N more" counts
+ * @returns The to-dos each lane draws, by key, and how many the day's one "+N more" counts
  */
 export function splitByLane(
   todos: readonly DayTodo[],
   latestFirst: boolean,
   laneOf: (todo: DayTodo) => string | null,
-): { readonly lanes: ReadonlyMap<string | null, readonly DayTodo[]>; readonly more: number } {
-  const kept = drawnOrder(todos, latestFirst).slice(0, TODO_ROWS_PER_DAY);
-  const lanes = new Map<string | null, DayTodo[]>();
-  for (const todo of kept) {
+): { readonly lanes: ReadonlyMap<string, readonly DayTodo[]>; readonly more: number } {
+  const laned = drawnOrder(todos, latestFirst).flatMap((todo) => {
     const lane = laneOf(todo);
+    return lane === null ? [] : [{ todo, lane }];
+  });
+  const lanes = new Map<string, DayTodo[]>();
+  for (const { todo, lane } of laned.slice(0, TODO_ROWS_PER_DAY)) {
     lanes.set(lane, [...(lanes.get(lane) ?? []), todo]);
   }
-  return { lanes, more: todos.length - kept.length };
+  return { lanes, more: Math.max(0, laned.length - TODO_ROWS_PER_DAY) };
 }
 
 /**
- * A List or Columns day's items, its to-dos capped at {@link TODO_ROWS_PER_DAY} with one
- * "+N more" after the last drawn (spec §4.1). Events are never capped here.
+ * A List or Columns day's items, its to-dos capped at {@link TODO_ROWS_PER_DAY}, the first drawn
+ * kept, with one "+N more" for the rest at the end of the day, after its last event (spec §4.1,
+ * amended). Events are never capped here.
  *
  * @param items - The day's items, merged
  * @returns The items drawn
@@ -281,21 +283,84 @@ export function splitByLane(
 export function capTodos(items: readonly DayItem[]): DayItem[] {
   const todos = items.filter((item) => item.kind === 'todo').length;
   if (todos <= TODO_ROWS_PER_DAY) return [...items];
-  const drawn: DayItem[] = [];
   let seen = 0;
-  for (const item of items) {
-    if (item.kind === 'todo') {
-      seen += 1;
-      if (seen > TODO_ROWS_PER_DAY) continue;
-      drawn.push(item);
-      if (seen === TODO_ROWS_PER_DAY) {
-        drawn.push({ kind: 'more', count: todos - TODO_ROWS_PER_DAY });
-      }
+  const drawn = items.filter((item) => item.kind !== 'todo' || ++seen <= TODO_ROWS_PER_DAY);
+  return [...drawn, { kind: 'more', count: todos - TODO_ROWS_PER_DAY }];
+}
+
+/** A collapsed compact List's limits, as `compact_events_to_show` and its options set them. */
+export interface CompactBudget {
+  /** `compact_events_to_show`: the rows drawn, events and to-dos together. */
+  readonly events?: number;
+  /** `compact_days_to_show`: the days drawn that hold a row. */
+  readonly days?: number;
+  /** `compact_events_complete_days`: a day once started is drawn whole. */
+  readonly completeDays: boolean;
+}
+
+/**
+ * A collapsed compact List's days with its budget spent on to-dos as on events (backlog item
+ * 493): the rows are counted in the order they are drawn, a day's to-do rows among its events,
+ * and drawing stops where the budget does. The overdue entry, on the date, and "+N more" count
+ * nothing. A day the budget cuts draws only the rows inside it, and no "+N more", since what it
+ * leaves is behind the card's expand control as a cut event is; under `completeDays` a day once
+ * started is drawn whole. `days` counts the days holding a row. A day holding none, a "No events"
+ * notice, is kept where it lies before the last day drawn, and dropped after it.
+ *
+ * Only ever draws less than grouping did: grouping spent the same budget on events alone, so its
+ * days already hold every event a budget shared with to-dos can reach.
+ *
+ * @param days - The days, composed, in the order drawn
+ * @param budget - The limits
+ * @param latestFirst - Whether the days read latest first
+ * @param todosOf - A day's to-dos
+ * @param cut - A day holding only the events and to-dos given, in their order
+ * @returns The days drawn
+ */
+export function budgetDays<D extends GroupedDay>(
+  days: readonly D[],
+  budget: CompactBudget,
+  latestFirst: boolean,
+  todosOf: (day: D) => readonly DayTodo[],
+  cut: (day: D, events: CalendarEventData[], todos: DayTodo[]) => D,
+): D[] {
+  // A budget of none holds every row back, which the caller answers before composing.
+  if (budget.events !== undefined && budget.events <= 0) return [...days];
+  let left = budget.events ?? Infinity;
+  let counted = 0;
+  let stopped = false;
+  const drawn: D[] = [];
+  let pending: D[] = [];
+  for (const day of days) {
+    const events = day.events.filter((event) => !event._isEmptyDay);
+    const items = capTodos(
+      mergeDay(events, todosOf(day), dayKey(new Date(day.timestamp)), latestFirst),
+    ).filter((item) => item.kind !== 'more');
+    if (items.length === 0) {
+      pending.push(day);
       continue;
     }
-    drawn.push(item);
+    if (stopped) break;
+    drawn.push(...pending);
+    pending = [];
+    counted += 1;
+    if (budget.completeDays || items.length <= left) {
+      drawn.push(day);
+      left -= Math.min(left, items.length);
+    } else {
+      const kept = items.slice(0, left);
+      drawn.push(
+        cut(
+          day,
+          kept.flatMap((item) => (item.kind === 'event' ? [events[item.index]] : [])),
+          kept.flatMap((item) => (item.kind === 'todo' ? [item.todo] : [])),
+        ),
+      );
+      left = 0;
+    }
+    if (left <= 0 || (budget.days !== undefined && counted >= budget.days)) stopped = true;
   }
-  return drawn;
+  return stopped ? drawn : [...drawn, ...pending];
 }
 
 //-----------------------------------------------------------------------------
@@ -313,15 +378,19 @@ export interface GroupedDay {
  * A card's drawn days with to-dos attached (spec §4.1). It never removes, reorders, re-slices or
  * changes an event day or an event in it: a day gaining to-dos takes a `todos` member, and loses
  * only the synthesized "No events" row (`_isEmptyDay`), so that never sits beside to-dos. A day
- * holding only to-dos is added inside the page the layout draws, and none while a compact card is
- * collapsed; nothing else changes, and a card none of whose to-dos lands gets its days back as
- * they were.
+ * holding only to-dos is added inside the bounds given; nothing else changes, and a card none of
+ * whose to-dos lands gets its days back as they were. A collapsed compact List's budget then
+ * applies to the result ({@link budgetDays}).
  *
  * @param days - The days, as grouping hands them over, in their order
  * @param attached - What to attach to each day holding to-dos, by day key
- * @param bounds - The first and last day the page draws, local midnights; null for none added
+ * @param bounds - The first and last day a day of to-dos alone may be added on, local midnights;
+ *   null for none added
  * @param latestFirst - Whether the days run latest first
  * @param makeDay - A day holding no event, as grouping would make it
+ * @param replaces - Whether what a day gains takes the place of its "No events": every attached
+ *   day unless told otherwise; a List or Columns day gaining only the overdue entry, which its date
+ *   draws, keeps it
  * @returns The days
  */
 export function composeDays<D extends GroupedDay, T>(
@@ -330,6 +399,7 @@ export function composeDays<D extends GroupedDay, T>(
   bounds: { readonly first: Date; readonly last: Date } | null,
   latestFirst: boolean,
   makeDay: (date: Date) => D,
+  replaces: (todos: T) => boolean = () => true,
 ): D[] {
   if (attached.size === 0) return days as D[];
   const seen = new Set<string>();
@@ -340,9 +410,10 @@ export function composeDays<D extends GroupedDay, T>(
     if (todos === undefined) return day;
     return {
       ...day,
-      events: day.events.some((event) => event._isEmptyDay)
-        ? day.events.filter((event) => !event._isEmptyDay)
-        : day.events,
+      events:
+        replaces(todos) && day.events.some((event) => event._isEmptyDay)
+          ? day.events.filter((event) => !event._isEmptyDay)
+          : day.events,
       todos,
     };
   });

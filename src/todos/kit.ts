@@ -14,6 +14,7 @@ import type { classMap } from 'lit/directives/class-map.js';
 import type { repeat } from 'lit/directives/repeat.js';
 import type { styleMap } from 'lit/directives/style-map.js';
 
+import type { CompactBudget } from './project';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
@@ -32,7 +33,7 @@ import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 11;
+export const KIT_VERSION = 12;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -77,6 +78,11 @@ export interface TodoKit {
    * `intlLocales`), so `todos.js` falls back as the card does.
    */
   intlLocales(language: string): string[];
+  /**
+   * A clock reading as the card writes an event's (`utils/format.ts` › `formatTime`), so a to-do's
+   * time on a List or Columns day follows `time_24h` and `time_two_digit_hours` as an event's does.
+   */
+  formatTime(date: Date, use24h: boolean, twoDigitHours: boolean, language: string): string;
   /** Whether the browser has color-mix(), as the card measures it (`utils/color-mix.ts`). */
   supportsColorMix(): boolean;
   /**
@@ -211,8 +217,28 @@ export interface TodoCalendar {
   /** The first day the page draws and how many, inside which a day of to-dos alone is added. */
   readonly first: Date;
   readonly days: number;
-  /** Whether a compact list is collapsed, which adds no day. */
+  /** Whether a compact list is collapsed. */
   readonly collapsed: boolean;
+  /**
+   * A collapsed compact List's limits, which its to-do rows count against as its events do; absent
+   * while it is unfolded, and in every other layout.
+   */
+  readonly compact?: CompactBudget;
+  /**
+   * The lanes the layout on screen draws, by key; empty or absent for none. A to-do whose list is
+   * drawn in none of them is drawn on no calendar day (spec §5, amended).
+   */
+  readonly lanes?: ReadonlyArray<string>;
+  /**
+   * How a List or Columns day writes an event's time, which its timed to-dos follow: whether it
+   * shows times (`show_time`), whether beside the title (`time_position: title`), and
+   * `time_two_digit_hours`.
+   */
+  readonly time: {
+    readonly show: boolean;
+    readonly beside: boolean;
+    readonly twoDigitHours: boolean;
+  };
   /** Whether the list reads latest first. */
   readonly latestFirst: boolean;
   /**

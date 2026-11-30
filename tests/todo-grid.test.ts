@@ -1009,11 +1009,14 @@ describe('a new event’s block in Grid', () => {
 });
 
 describe('Grid’s lanes', () => {
-  it('draws a list’s markers in the lane it names, and counts a list no lane takes', async () => {
+  it('draws a list’s markers in the lane it names, and draws and counts a list no lane takes nowhere', async () => {
     unlayOut = layOutGrid();
     lists = {
       [CHORES]: CHORE_ITEMS,
-      [SHOPPING]: [pushed('s1', 'Buy stamps', { due: '2026-06-17T13:00:00Z' })],
+      [SHOPPING]: [
+        pushed('s1', 'Buy stamps', { due: '2026-06-17T13:00:00Z' }),
+        pushed('s2', 'Post the letter', { due: '2026-06-17' }),
+      ],
     };
     const card = await mount({
       lanes: true,
@@ -1042,10 +1045,12 @@ describe('Grid’s lanes', () => {
         'calc(50% - var(--calendar-card-grid-event-gap) * 2)',
       ],
     ]);
-    // After the drawn hours, and Shopping, which names no lane: counted, never across the lanes.
-    expect(marks(card)[0]).toBe('0 +2');
-    // Date-only ones stay in the band the lanes share.
+    // After the drawn hours: counted. Shopping names no lane: on no day, counted nowhere (spec §5,
+    // amended in backlog item 493); it stays in the sidebar and the To-dos view.
+    expect(marks(card)[0]).toBe('0 +1');
+    // Date-only ones stay in the band the lanes share, a list in no lane's not among them.
     expect(pills(card)).toContain('2/2 Call the dentist');
+    expect(pills(card).join()).not.toContain('Post the letter');
   });
 });
 

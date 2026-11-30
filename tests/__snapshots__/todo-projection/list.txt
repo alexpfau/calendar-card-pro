@@ -19,43 +19,40 @@
       #text "\n          "
       #comment "?lit$#$"
       #text "\n            "
-      <td style="position: relative" class="date-column " rowspan="6" id="calendar-card-day-2026-06-17">
+      <td style="position: relative" class="date-column " rowspan="5">
         #text "\n              "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
+        <div class="date-label" id="calendar-card-day-2026-06-17">
           #comment "?lit$#$"
-          #text "Wed"
           #text "\n    "
-        #text "\n    "
-        <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink)">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "17"
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Wed"
+            #text "\n    "
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink)">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "17"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
         #text "\n              "
         #comment "?lit$#$"
-        #text "\n            "
-      #text "\n          "
-      #text "\n          "
-      <td class="event todo-cal todo-cell todo-target todo-cell-entry event-first" data-todo-day="2026-06-17">
-        #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <button type="button" data-todo-focus="entry" class="todo-entry todo-cal todo-target " data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
+        <button type="button" class="todo-entry todo-entry-date todo-cal todo-target" data-todo-focus="entry" data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
           #text "\n      "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -67,24 +64,12 @@
           <span class="todo-entry-count" aria-hidden="true">
             #comment "?lit$#$"
             #text "2"
-          #comment "?lit$#$"
-          <svg class="todo-icon todo-chevron" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
           #text "\n    "
-        #comment "?lit$#$"
-        <span hidden="" id="todo-list-2026-06-17-edit">
-          #comment "?lit$#$"
-          #text "Edit item"
         #comment "?"
-        #text "\n          "
-      #text "\n        "
-    #comment ""
-    #comment ""
-    <tr class="todo-tr">
+        #text "\n            "
       #text "\n          "
-      #comment "?lit$#$"
       #text "\n          "
-      <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc1">
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc1">
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
@@ -116,6 +101,9 @@
             #text "Today, Chores"
           #text "\n  "
         #comment "?lit$#$"
+        <span hidden="" id="todo-list-2026-06-17-edit">
+          #comment "?lit$#$"
+          #text "Edit item"
         #comment "?"
         #text "\n          "
       #text "\n        "
@@ -148,7 +136,13 @@
               #comment "?lit$#$"
               <span class="todo-meta">
                 #comment "?lit$#$"
-                #text "08:00"
+                #comment "?lit$#$"
+                <svg class="todo-time-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z">
+                <span class="todo-time-text">
+                  <span>
+                    #comment "?lit$#$"
+                    #text "8:00"
               #text "\n    "
               #comment "?lit$#$"
               #comment "?"
@@ -348,7 +342,13 @@
               #comment "?lit$#$"
               <span class="todo-meta">
                 #comment "?lit$#$"
-                #text "18:00"
+                #comment "?lit$#$"
+                <svg class="todo-time-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z">
+                <span class="todo-time-text">
+                  <span>
+                    #comment "?lit$#$"
+                    #text "18:00"
               #text "\n    "
               #comment "?lit$#$"
               #comment "?"
@@ -743,25 +743,6 @@
       #text "\n        "
     #comment ""
     #comment ""
-    <tr class="todo-tr">
-      #text "\n          "
-      #comment "?lit$#$"
-      #text "\n          "
-      <td class="event todo-cal todo-cell todo-target todo-cell-more" data-todo-day="2026-06-18">
-        #text "\n            "
-        #comment "?lit$#$"
-        #comment "?lit$#$"
-        <button type="button" class="todo-cal-more todo-target" data-todo-focus="more" data-todo-day="2026-06-18" aria-label="+3 more, 3 to-dos, Thursday, June 18">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "+3 more"
-          #text "\n    "
-        #comment "?lit$#$"
-        #comment "?"
-        #text "\n          "
-      #text "\n        "
-    #comment ""
-    #comment ""
     #text "\n    "
     <tr>
       #text "\n      "
@@ -1059,7 +1040,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+      <td class="event event-tappable event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -1125,6 +1106,25 @@
         #text "\n      "
       #text "\n    "
     #text "\n  "
+    #comment ""
+    #comment ""
+    <tr class="todo-tr">
+      #text "\n          "
+      #comment "?lit$#$"
+      #text "\n          "
+      <td class="event todo-cal todo-cell todo-target todo-cell-more event-last" data-todo-day="2026-06-18">
+        #text "\n            "
+        #comment "?lit$#$"
+        #comment "?lit$#$"
+        <button type="button" class="todo-cal-more todo-target" data-todo-focus="more" data-todo-day="2026-06-18" aria-label="+3 more, 3 to-dos, Thursday, June 18">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "+3 more"
+          #text "\n    "
+        #comment "?lit$#$"
+        #comment "?"
+        #text "\n          "
+      #text "\n        "
     #comment ""
     #text "\n    "
   #text "\n  "
