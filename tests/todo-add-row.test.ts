@@ -522,6 +522,19 @@ describe('the (i)', () => {
     );
   });
 
+  it('draws the open row, its chips, Add and their icons in system colors where colors are forced', () => {
+    const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
+    const forced = sheet.slice(sheet.indexOf('@media (forced-colors: active)'));
+    for (const rule of [
+      '.todo-add-row.open { outline: 1px solid CanvasText; }',
+      '.todo-chip, .todo-add-send { border: 1px solid ButtonText; }',
+      '.todo-chip .todo-icon, .todo-add-info .todo-icon, .todo-info .todo-icon { color: inherit; }',
+      '.todo-chip-set { border-color: Highlight; }',
+      '.todo-add-field:focus-visible, .todo-add-notes:focus-visible { outline: 2px solid Highlight; }',
+    ])
+      expect(forced).toContain(rule);
+  });
+
   it('draws a row’s (i) only for a pointer that hovers, while the row is hovered or holds focus', () => {
     const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
     expect(sheet).toContain('.todo-icon-button.todo-info { display: none; }');

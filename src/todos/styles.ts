@@ -2355,8 +2355,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-add-row.open {
         outline: 1px solid CanvasText;
       }
-      .todo-chip {
-        border-color: ButtonText;
+      .todo-chip,
+      .todo-add-send {
+        border: 1px solid ButtonText;
+      }
+      /* Their icons take the system's text color, as every other control's does here. */
+      .todo-chip .todo-icon,
+      .todo-add-info .todo-icon,
+      .todo-info .todo-icon {
+        color: inherit;
       }
       .todo-chip-set {
         border-color: Highlight;
