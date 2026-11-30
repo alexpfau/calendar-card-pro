@@ -56,21 +56,15 @@ export function laneList(
 }
 
 /**
- * A pressed day as a due on a list: the time pressed where the press holds one and the list keeps
- * times, else the day.
+ * The time a press holds, as the form's time field takes it, where it holds one.
  *
  * @param press - The press
- * @param keepsTime - Whether the list keeps times
- * @returns The due
+ * @returns `HH:MM`, or undefined for a press on a day alone
  */
-function pressedDue(press: AddPress, keepsTime: boolean): Due {
-  if (press.timed && keepsTime) return { kind: 'datetime', at: press.day.getTime() };
-  return {
-    kind: 'date',
-    y: press.day.getFullYear(),
-    m: press.day.getMonth() + 1,
-    d: press.day.getDate(),
-  };
+function pressedTime(press: AddPress): string | undefined {
+  if (!press.timed) return undefined;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(press.day.getHours())}:${pad(press.day.getMinutes())}`;
 }
 
 /**
@@ -108,14 +102,20 @@ export function sharedAdd(
   const added = (kind: AddMode) => {
     if (remembers && !ended) host.store({ add: kind });
   };
-  const due: Due =
-    press.due ??
-    pressedDue(press, model.lists.find((list) => list.id === listId)?.keeps.time === true);
+  const due: Due = press.due ?? {
+    kind: 'date',
+    y: press.day.getFullYear(),
+    m: press.day.getMonth() + 1,
+    d: press.day.getDate(),
+  };
+  const time = pressedTime(press);
   return {
     mode,
     todo: wrap(
       whenEnded(
-        addSession(session, { listId, due, seeded: press.seeded }, () => added('todo')),
+        addSession(session, { listId, due, seeded: press.seeded, ...(time && { time }) }, () =>
+          added('todo'),
+        ),
         () => (ended = true),
       ),
     ),

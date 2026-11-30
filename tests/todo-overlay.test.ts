@@ -380,9 +380,21 @@ describe('the full-size card of a card with lists', () => {
     const params = last().dialogParams as unknown as PopoverModel.PopoverParams;
     expect(params.shared?.mode).toBe('todo');
     const form = await shown(inner, at);
-    expect(form.shadowRoot!.querySelector<HTMLSelectElement>('.cell.calendar select')?.value).toBe(
-      SHOPPING,
-    );
+    const root = form.shadowRoot!;
+    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')?.value).toBe(SHOPPING);
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Bins out';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([form, inner]);
+    all(root, '.foot button')
+      .find((each) => text(each) === 'Add')!
+      .click();
+    await settle([form, inner]);
+    expect(at.fake.calls.map((call) => call.message)).toEqual([
+      expect.objectContaining({ service: 'add_item', target: { entity_id: SHOPPING } }),
+    ]);
+    at.fake.calls[0].resolve();
+    await settle([form, inner]);
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
   });
 

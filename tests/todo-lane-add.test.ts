@@ -316,13 +316,34 @@ describe('a press in a list’s own lane', () => {
     const at = home();
     const card = await mount(CARD, at);
     const day = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')].pop()!;
+    day.focus();
     day.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
     );
-    day.click();
     await settle([card]);
-    expect(requests.length).toBeGreaterThan(0);
-    expect(requests.every((each) => each.dialogParams.shared?.mode === 'event')).toBe(true);
+    expect(requests).toHaveLength(1);
+    expect(last().dialogParams.calendarId).toBe(ANNA);
+    expect(last().dialogParams.shared?.mode).toBe('event');
+  });
+
+  it('adds a to-do for the card’s own add-event action in the lane, an event elsewhere', async () => {
+    const at = home();
+    const card = await mount(
+      { ...CARD, day_tap_action: 'none', tap_action: { action: 'add-event' } },
+      at,
+    );
+    await tap(card, laneCell(card, 'Household'));
+    await settle([card]);
+    expect(last().dialogParams.shared?.mode).toBe('todo');
+    expect(listOf((await shown(card, at)).shadowRoot!).chosen).toBe(CHORES);
+    requests = [];
+    document
+      .querySelectorAll('body > :not(calendar-card-pro-dev)')
+      .forEach((each) => each.remove());
+    await tap(card, laneCell(card, BEN));
+    await settle([card]);
+    expect(requests.map((each) => each.dialogParams.calendarId)).toEqual([BEN]);
+    expect(last().dialogParams.shared).toBeUndefined();
   });
 });
 
@@ -392,6 +413,52 @@ describe('a tap in a list’s own slice of Grid', () => {
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe('Garden');
     expect(text(root.querySelector('#todo-kept'))).toBe("Garden doesn't keep dates.");
+  });
+
+  it('keeps the time pressed for the list picked, where the first list keeps none', async () => {
+    const at = home();
+    const { card, plane } = await grid(at, { todo_lists: [...HOUSEHOLD].reverse() });
+    await tap(card, plane, X.Household, Y(10, 20));
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    select.value = CHORES;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([popover, card]);
+    expect(due(root, 'time')).toBe('10:15');
+    select.value = GROCERIES;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([popover, card]);
+    expect(due(root, 'time')).toBeUndefined();
+    expect(root.querySelector('#todo-kept')).toBeNull();
+
+    // A time set by hand is the viewer's: a list picked after keeps it.
+    select.value = CHORES;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([popover, card]);
+    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+    time.value = '11:00';
+    time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    await settle([popover, card]);
+    for (const id of [GROCERIES, CHORES]) {
+      select.value = id;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle([popover, card]);
+    }
+    expect(due(root, 'time')).toBe('11:00');
+  });
+
+  it('adds a to-do in the lane where no calendar takes a new event, and nothing elsewhere', async () => {
+    const at = home(false);
+    const { card, plane } = await grid(at);
+    expect(card.shadowRoot!.querySelector('.day-add-button')).toBeNull();
+    await tap(card, plane, X[BEN], Y(10, 20));
+    expect(requests).toEqual([]);
+    await tap(card, plane, X.Household, Y(10, 20));
+    expect(last().dialogParams.todo).toBeDefined();
+    const root = (await shown(card, at)).shadowRoot!;
+    expect(listOf(root).chosen).toBe(CHORES);
+    expect(due(root, 'time')).toBe('10:15');
   });
 
   it('adds an event in a calendar’s slice, as it always did', async () => {

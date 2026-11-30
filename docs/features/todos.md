@@ -231,8 +231,10 @@ todo_lists:
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,
-on the lane's first list, due on the day tapped. In Grid it is due at the quarter hour tapped where
-the list keeps times.
+on the lane's first list, due on the day tapped. In Grid it is due at the quarter hour tapped on any
+list you pick that keeps times, and it adds a to-do there even where no calendar takes new events.
+`add-event` in `tap_action` or `hold_action` does the same in the lane, where a calendar takes new
+events.
 
 - Where several lists share the lane, the form starts on the first one the
   [filter](#hiding-lists-with-the-filter) shows, and its list picker offers the others.
@@ -401,7 +403,7 @@ day_tap_action:
 
 ::: details Where Only Events Are Added
 In Grid, a press in the time area or the all-day band and drawing an event add events only, as do
-`add-event` in `tap_action`, `hold_action` or a toolbar button of your own. A tap in a
+`add-event` in `tap_action`, `hold_action` or a toolbar button of your own. A press in a
 [list's own lane](#in-a-calendars-lane) adds a to-do instead, but drawing there still adds an
 event. While the card is edited, nothing adds. In the
 [full-size card](/features/header-toolbar#opening-the-card-full-size), the form opens on the mode
