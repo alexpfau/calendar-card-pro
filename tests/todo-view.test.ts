@@ -323,7 +323,11 @@ describe('the To-dos view', () => {
     await press(card, '[data-view="todos"]');
     const tile = (destination: string) =>
       text($(card, `.todo-tile[data-at="${destination}"] .todo-tile-count`));
-    expect(tile('today')).toBe('2 ⊙');
+    expect(tile('today')).toBe('⊙ 2');
+    // The mark goes before the count, so every tile's count ends at the same edge.
+    const today = $(card, '.todo-tile[data-at="today"] .todo-tile-count')!;
+    expect(today.firstElementChild?.className).toBe('todo-overdue-mark');
+    expect(today.lastChild?.textContent).toBe('2');
     expect(tile('scheduled')).toBe('3');
     expect(tile('all')).toBe('6');
     expect(tile('completed')).toBe('');

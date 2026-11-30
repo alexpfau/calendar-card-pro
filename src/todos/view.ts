@@ -1189,7 +1189,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           >
             <span class="todo-tile-disc" style="--todo-disc:${tile.disc}">${svg(tile.icon)}</span>
             <span class="todo-tile-count"
-              >${tile.count !== undefined ? tile.count : nothing}${tile.overdue ? html`<span class="todo-overdue-mark"> ⊙</span>` : nothing}</span
+              >${tile.overdue ? html`<span class="todo-overdue-mark">⊙ </span>` : nothing}${tile.count !== undefined ? tile.count : nothing}</span
             >
             <span class="todo-tile-name">${tile.name}</span>
           </button>`;

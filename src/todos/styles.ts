@@ -325,6 +325,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--text-primary-color, #fff);
     }
 
+    /* Every count keeps the end edge: Today's overdue mark goes before its count, never after. */
     .todo-tile-count {
       grid-area: count;
       justify-self: end;
