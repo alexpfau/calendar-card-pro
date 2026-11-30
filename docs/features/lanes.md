@@ -245,7 +245,9 @@ someone else's slice, it goes back to its own.
 A [to-do list](/features/todos#in-a-calendars-lane) takes a lane with `lane`, a lane's name or a
 calendar's ID, so a person's to-dos stand beside their events. A list
 [linked to a calendar](/features/todos#linking-a-list-to-a-calendar) takes that calendar's lane
-where it writes no `lane`.
+where it writes no `lane`. A name no calendar's lane carries gives the list a lane of its own, after
+the calendars', headed by that name, so a household list can stand beside the family without a
+calendar of its own.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -256,6 +258,8 @@ lanes: true
 todo_lists:
   - entity: todo.anna_chores
     lane: calendar.anna
+  - entity: todo.household
+    lane: Household
 ```
 
 A list without one keeps its to-dos in the day's own row under the lanes in List and Columns; in

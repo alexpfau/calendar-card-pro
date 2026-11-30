@@ -6,6 +6,8 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import { preselectedCalendarId } from '../src/interaction/add-event';
 import { laneAt } from '../src/rendering/activation';
+import * as LaneRender from '../src/rendering/lanes';
+import { listLane } from '../src/todos/config';
 import * as EventUtils from '../src/utils/events';
 import * as GridUtils from '../src/utils/grid';
 import * as Lanes from '../src/utils/lanes';
@@ -168,6 +170,156 @@ describe('the lanes a layout draws', () => {
     // back from its lanes.
     expect([...ViewConfig.VIEW_SCOPE.min_lane_width].sort()).toEqual(['grid', 'list']);
     expect([...ViewConfig.VIEW_SCOPE.lanes_fallback]).toEqual(['list']);
+  });
+});
+
+describe('a lane of a list’s own (backlog item 494)', () => {
+  const HOME = 'todo.household';
+  const SHOP = 'todo.groceries';
+  const CHORES = 'todo.chores';
+  const keys = (lanes: ReadonlyArray<Lanes.Lane>) =>
+    lanes.map((lane) => [lane.key, lane.entityIds, lane.lists]);
+
+  it('is a name no calendar draws in, shared by the lists naming it, after the calendars’ lanes', () => {
+    const calendars = entries({ entity: ANNA, lane: 'Parents' }, BEN);
+    const lists = [
+      { entity: HOME, lane: ' Household ' },
+      SHOP,
+      { entity: CHORES, lane: 'Household' },
+      { entity: 'todo.garden', lane: 'Garden' },
+    ];
+    expect(keys(Lanes.listLanes(lists, calendars))).toEqual([
+      ['Household', [], [HOME, CHORES]],
+      ['Garden', [], ['todo.garden']],
+    ]);
+    const config = buildConfig({ lanes: true, entities: calendars, todo_lists: lists });
+    expect(
+      Lanes.laneUniverse(ViewConfig.resolveEffectiveConfig(config, 'list'), 'list').map(
+        (lane) => lane.key,
+      ),
+    ).toEqual(['Parents', BEN, 'Household', 'Garden']);
+  });
+
+  it('is none where the name is a calendar’s lane or a calendar, or the list stays off the days', () => {
+    const calendars = entries({ entity: ANNA, lane: 'Parents' }, BEN);
+    expect(
+      Lanes.listLanes(
+        [
+          { entity: HOME, lane: 'Parents' },
+          { entity: SHOP, lane: BEN },
+          { entity: CHORES, lane: ANNA },
+          // A calendar's id the card does not hold names that calendar, never a lane of its own.
+          { entity: 'todo.a', lane: 'calendar.nobody' },
+          { entity: 'todo.b', lane: 'Garden', show_in_calendar: false },
+          { entity: 'todo.c', lane: '   ' },
+          { entity: 'todo.d', link_calendar: BEN },
+          'not a list',
+          { entity: HOME, lane: 'Second entry of a list, ignored' },
+        ],
+        calendars,
+      ),
+    ).toEqual([]);
+    expect(Lanes.listLanes(undefined, calendars)).toEqual([]);
+    expect(Lanes.listLanes('todo.x', calendars)).toEqual([]);
+  });
+
+  it('is read against every calendar on the card, one hidden from the viewer included', () => {
+    const all = entries({ entity: ANNA, lane: 'Parents' }, BEN);
+    const config = {
+      lanes: true,
+      event_type: 'all' as const,
+      entities: [all[1]],
+      todo_lists: [{ entity: HOME, lane: 'Parents' }],
+    };
+    expect(Lanes.laneUniverse(config, 'grid', all).map((lane) => lane.key)).toEqual([BEN]);
+    // Read against the viewer's calendars alone, Parents would be a lane of the list's own.
+    expect(Lanes.laneUniverse(config, 'grid').map((lane) => lane.key)).toEqual([BEN, 'Parents']);
+  });
+
+  it('is dropped once the filter hides each of its lists', () => {
+    const universe = [
+      ...Lanes.buildLanes(entries(BEN)),
+      ...Lanes.listLanes(
+        [
+          { entity: HOME, lane: 'Household' },
+          { entity: CHORES, lane: 'Household' },
+        ],
+        entries(BEN),
+      ),
+    ];
+    expect(Lanes.shownLanes(universe, new Set([HOME])).map((lane) => lane.key)).toEqual([
+      BEN,
+      'Household',
+    ]);
+    expect(Lanes.shownLanes(universe, new Set([HOME, CHORES])).map((lane) => lane.key)).toEqual([
+      BEN,
+    ]);
+  });
+
+  it('takes its room in the fit, as a calendar’s does', () => {
+    const config = buildConfig({
+      view: 'grid',
+      entities: [ANNA, BEN],
+      lanes: true,
+      todo_lists: [{ entity: HOME, lane: 'Household' }],
+    });
+    expect(ViewConfig.laneFit(config, 'grid')).toEqual({ count: 3, width: 40 });
+  });
+
+  it('is the lane `todos.js` draws the list’s to-dos in, by the same rule', () => {
+    // `todos.js` cannot import the card's rule, so it keeps its own (`listLane`): the two must
+    // agree on every list that shows on calendar days, or a lane is drawn that nothing fills.
+    const calendars = entries({ entity: ANNA, lane: 'Parents' }, BEN, { entity: ANNA_WORK });
+    const names = ['Household', 'Parents', BEN, ANNA, ANNA_WORK, 'calendar.nobody', 'Garden'];
+    const lists = names.map((lane, at) => ({ entity: `todo.list_${at}`, lane }));
+    const own = new Map(
+      Lanes.listLanes(lists, calendars).flatMap((lane) => lane.lists!.map((id) => [id, lane.key])),
+    );
+    const calendarLanes = new Set(Lanes.buildLanes(calendars).map((lane) => lane.key));
+    for (const list of lists) {
+      const drawn = listLane(list.lane, calendars);
+      expect(own.get(list.entity), list.lane).toBe(
+        drawn === undefined || calendarLanes.has(drawn) ? undefined : drawn,
+      );
+    }
+    expect([...own.values()]).toEqual(['Household', 'Garden']);
+  });
+
+  it('is headed by its name, its first labeled list’s label and its first list’s color', () => {
+    const [lane] = Lanes.listLanes(
+      [
+        { entity: SHOP, lane: 'Household' },
+        { entity: HOME, lane: 'Household' },
+      ],
+      [],
+    );
+    const config = buildConfig({ entities: [] });
+    // Before `todos.js` is here: its name, and its initial in a neutral ring.
+    expect(LaneRender.laneHeads([lane], config, null)).toEqual([
+      {
+        key: 'Household',
+        entityIds: [],
+        name: 'Household',
+        labels: [],
+        accent: 'var(--secondary-text-color)',
+      },
+    ]);
+    const lists: LaneRender.LaneLists = new Map([
+      [SHOP, { id: SHOP, name: 'Groceries', color: '#ff9800' }],
+      [
+        HOME,
+        {
+          id: HOME,
+          name: 'Household',
+          color: '#8d6e63',
+          label: { members: { label: '🧹' }, entity: HOME },
+        },
+      ],
+    ]);
+    const [head] = LaneRender.laneHeads([lane], config, null, lists);
+    expect(head.name).toBe('Household');
+    expect(head.labels.map((label) => label.value)).toEqual(['🧹']);
+    expect(head.accent).toBe('#ff9800');
   });
 });
 

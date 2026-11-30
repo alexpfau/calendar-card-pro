@@ -193,7 +193,12 @@ export function install(kit: TodoKit): TodoRuntime {
           ? countText(strings.overdueCount, language, counts.overdueCount)
           : '',
         ...(sidebar && { sidebarDiffers: sidebar.differs() }),
-        lists: model.lists.map(({ id, name, color }) => ({ id, name, color })),
+        lists: model.lists.map(({ id, name, color, label, labelFrom }) => ({
+          id,
+          name,
+          color,
+          ...(label && { label: { members: label, entity: labelFrom ?? id } }),
+        })),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
         }),

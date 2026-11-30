@@ -320,6 +320,25 @@ describe('the full-size card of a card with lists', () => {
     expect(picture()).toBe('/anna-2.png');
   });
 
+  it('draws a list’s own lane as the opener reads it, whatever lists its block writes', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [{ entity: CHORES, lane: 'Household' }],
+        view: 'list',
+        lanes: true,
+        toolbar: { show: true },
+        overlay: { view: 'list', todo_lists: [{ entity: SHOPPING, lane: 'Errands' }] },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(all(inner.shadowRoot, '.lane-header').map((head) => head.dataset.lane)).toEqual([
+      ANNA,
+      'Household',
+    ]);
+  });
+
   it('keeps the opener’s lock under a block that would lift it', async () => {
     const at = home();
     const open = async (lock: Record<string, unknown>) => {

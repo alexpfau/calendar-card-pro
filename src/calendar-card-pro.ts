@@ -2813,9 +2813,30 @@ class CalendarCardPro extends LitElement {
       visibility.hidden.size === 0
         ? config.entities
         : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility));
-    const lanes = Lanes.shownLanes(Lanes.laneUniverse({ ...config, entities }, view), hidden);
+    // A list's lane is read against every calendar on the card, those hidden from this viewer
+    // included, so it is never a lane of its own for one viewer and a calendar's for another; in
+    // the overlay, against the opener's lists as the opener read them (backlog item 494).
+    const todoLists = this.overlayFrame?.todos?.lists ?? config.todo_lists;
+    const lanes = Lanes.shownLanes(
+      Lanes.laneUniverse({ ...config, entities, todo_lists: todoLists }, view, config.entities),
+      hidden,
+    );
     this._shownLanesCache = { config, view, visibility, hidden, lanes };
     return lanes;
+  }
+
+  /**
+   * Each lane's head, a lane of a list's own named, labeled and colored as `todos.js` draws its
+   * lists (`LaneRender.laneHeads`).
+   *
+   * @param lanes - The lanes drawn
+   * @returns Their heads
+   */
+  private _laneHeads(lanes: ReadonlyArray<Lanes.Lane>): LaneRender.LaneHead[] {
+    const lists = lanes.some((lane) => lane.lists)
+      ? new Map((this._todos?.chrome?.(this._todoHost).lists ?? []).map((list) => [list.id, list]))
+      : undefined;
+    return LaneRender.laneHeads(lanes, this.effectiveConfig, this.safeHass, lists);
   }
 
   /**
@@ -2891,7 +2912,7 @@ class CalendarCardPro extends LitElement {
     const lanes = this._shownLanes;
     if (lanes.length === 0) return undefined;
     return {
-      heads: LaneRender.laneHeads(lanes, this.effectiveConfig, this.safeHass),
+      heads: this._laneHeads(lanes),
       scrolls: mode === 'scroll',
     };
   }
@@ -11197,7 +11218,7 @@ class CalendarCardPro extends LitElement {
           dayAdd,
           this._bandOpenForNew,
           CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
-          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+          this._laneHeads(this._shownLanes),
         );
       }
 
@@ -11229,7 +11250,7 @@ class CalendarCardPro extends LitElement {
             this.safeHass,
             this._eventsActivatable,
             dayAdd,
-            LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+            this._laneHeads(this._shownLanes),
           )
         : Render.renderGroupedEvents(
             days,

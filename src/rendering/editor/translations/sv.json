@@ -1313,7 +1313,7 @@
   "todo_list.show_in_calendar.helper": "Uppgifter med datum visas på kalenderdagarna. Det här ändrar inte sidofältet eller vyn ”Att göra”.",
   "todo_list.show_in_calendar.no_dates": "{list} kan inte ange förfallodatum här. Datum som dess integration skickar visas ändå på kalenderdagarna.",
   "todo_list.lane": "Bana",
-  "todo_list.lane.helper": "Namnet på en bana, eller en kalender vars bana får den här listans uppgifter med datum. Lämnas fältet tomt hamnar de under banorna.",
+  "todo_list.lane.helper": "Namnet på en bana, eller en kalender vars bana får den här listans uppgifter med datum. Ett namn som ingen kalender använder ger listan en egen bana. Lämnas fältet tomt hamnar de under banorna.",
   "heading.where_it_appears": "Var den visas",
   "heading.what_list_can_do": "Vad den här listan kan",
   "todo_list.fact.delete": "Radera",
