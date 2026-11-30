@@ -1303,6 +1303,8 @@
   "todo_list.name.helper": "Kā karte sauc šo sarakstu. Ja lauks ir tukšs, tiek izmantots Home Assistant piešķirtais nosaukums.",
   "todo_list.fact.add": "Pievienot",
   "todo_list.fact.check_off": "Atzīmēt kā izpildītu",
+  "todo_list.link_calendar": "Saistītais kalendārs",
+  "todo_list.link_calendar.helper": "Pārņem kalendāra etiķeti un krāsu, ja sarakstam nav savu, un tā joslu, ja Josla ir tukša.",
   "todo_list.color": "Krāsa",
   "todo_list.color.helper": "Saraksta gredzenu, punktu un virsraksta krāsa. „Automātiska“ izvēlas krāsu, kas atšķiras no kalendāriem.",
   "todo_list.label_icon_source": "Ikonas avots",

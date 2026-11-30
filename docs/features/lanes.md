@@ -243,7 +243,9 @@ someone else's slice, it goes back to its own.
 ## ☑️ To-do Lists in a Lane
 
 A [to-do list](/features/todos#in-a-calendars-lane) takes a lane with `lane`, a lane's name or a
-calendar's ID, so a person's to-dos stand beside their events.
+calendar's ID, so a person's to-dos stand beside their events. A list
+[linked to a calendar](/features/todos#linking-a-list-to-a-calendar) takes that calendar's lane
+where it writes no `lane`.
 
 ```yaml
 type: custom:calendar-card-pro

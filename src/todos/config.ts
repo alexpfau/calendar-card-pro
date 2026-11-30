@@ -48,6 +48,9 @@ export type Warn = (message: string, about: unknown) => void;
 
 const TODO_ID = /^todo\.[a-z0-9_]+$/;
 
+/** A calendar's entity id, as `link_calendar` names one. */
+const CALENDAR_ID = /^calendar\.[a-z0-9_]+$/;
+
 const isBlock = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -92,6 +95,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       typeof item === 'string' ? { entity: item } : isBlock(item) ? item : {};
     const { entity, name, color, show_in_calendar: onDays, lane } = entry;
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
+    const link = entry.link_calendar;
     if (typeof entity !== 'string' || !TODO_ID.test(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
       continue;
@@ -104,7 +108,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       (lane != null && !text(lane)) ||
       (label != null && label !== '' && labelOf(label) === undefined) ||
       (labelType != null && !LABEL_TYPES.includes(labelType)) ||
-      (iconColor != null && !text(iconColor))
+      (iconColor != null && !text(iconColor)) ||
+      (link != null && !(typeof link === 'string' && CALENDAR_ID.test(link.trim())))
     ) {
       warn?.('todo_lists entry reads a member as its default:', item);
     }
@@ -117,6 +122,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       label: labelOf(label),
       label_type: LABEL_TYPES.includes(labelType) ? (labelType as LabelType) : undefined,
       label_icon_color: text(iconColor),
+      link_calendar:
+        typeof link === 'string' && CALENDAR_ID.test(link.trim()) ? link.trim() : undefined,
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;
@@ -148,6 +155,86 @@ export function listLane(
     (entry) => (typeof entry === 'string' ? entry : entry.entity) === lane,
   );
   return calendar === undefined ? undefined : key(calendar);
+}
+
+/**
+ * Each list with what its `link_calendar` takes from the card's calendars (backlog item 481): the
+ * label members and own accent color of the calendar's first entry on the card, and its lane where
+ * the list names none. A list naming a calendar the card does not hold is read as naming none,
+ * with a warning. Read once per configuration by the card that holds the lists; the full-size
+ * overlay's card takes them as read, so an `overlay:` block's own `entities` cannot change them.
+ *
+ * @param lists - The lists, normalized
+ * @param entities - The card's calendar entries
+ * @param warn - Where warnings go
+ * @returns The lists, each with `linked` where it links one
+ */
+export function resolveLinks(
+  lists: ReadonlyArray<Types.TodoListConfig>,
+  entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
+  warn?: Warn,
+): Types.ResolvedTodoList[] {
+  return lists.map((list) => {
+    const id = list.link_calendar;
+    if (id === undefined) return list;
+    const found = (entities ?? []).find(
+      (entry) => (typeof entry === 'string' ? entry : entry?.entity) === id,
+    );
+    if (found === undefined) {
+      warn?.(`todo_lists: ${list.entity} links a calendar the card does not show:`, id);
+      return list;
+    }
+    const entry = typeof found === 'string' ? undefined : found;
+    const label = labelOf(entry?.label);
+    const linked: Types.LinkedCalendar = {
+      entity: id,
+      ...(label !== undefined && { label }),
+      ...(LABEL_TYPES.includes(entry?.label_type) && {
+        label_type: entry!.label_type as LabelType,
+      }),
+      ...(text(entry?.label_icon_color) !== undefined && {
+        label_icon_color: entry!.label_icon_color,
+      }),
+      ...(text(entry?.accent_color) !== undefined && { accent_color: entry!.accent_color }),
+    };
+    return { ...list, lane: list.lane ?? id, linked };
+  });
+}
+
+/**
+ * The label a list draws and whose entity `home-assistant` reads its icon from: its own, where it
+ * writes one; none, where it writes `label_type: none` alone; else its linked calendar's, with that
+ * calendar's shape and the list's own icon color over the calendar's (backlog item 481).
+ *
+ * @param config - The list, its link resolved
+ * @returns The label and its entity, or undefined
+ */
+export function listLabel(config: Types.ResolvedTodoList):
+  | {
+      readonly label: Pick<Types.TodoListConfig, 'label' | 'label_type' | 'label_icon_color'>;
+      readonly from: string;
+    }
+  | undefined {
+  if (config.label !== undefined) {
+    return {
+      label: {
+        label: config.label,
+        label_type: config.label_type,
+        label_icon_color: config.label_icon_color,
+      },
+      from: config.entity,
+    };
+  }
+  const linked = config.linked;
+  if (config.label_type === 'none' || linked?.label === undefined) return undefined;
+  return {
+    label: {
+      label: linked.label,
+      label_type: linked.label_type,
+      label_icon_color: config.label_icon_color ?? linked.label_icon_color,
+    },
+    from: linked.entity,
+  };
 }
 
 /** The values each enumerated `todos:` member accepts; every other member is a boolean. */

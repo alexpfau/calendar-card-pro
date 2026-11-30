@@ -29,7 +29,8 @@ import type { ListsBefore } from './todo-yaml';
 import { deepEqual } from './value';
 import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
-import { calendarColors, listColorTokens } from '../../todos/colors';
+import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors';
+import { normalizeTodoLists, resolveLinks } from '../../todos/config';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
 import * as Helpers from '../../utils/helpers';
 
@@ -50,7 +51,7 @@ export interface ListRow {
 }
 
 /** The fields a list's page edits, each a member of its entry. */
-export const LIST_FIELDS = ['name', 'color', 'show_in_calendar', 'lane'] as const;
+export const LIST_FIELDS = ['name', 'color', 'show_in_calendar', 'lane', 'link_calendar'] as const;
 
 /** A list's capabilities, as Home Assistant's `supported_features` bits name them. */
 export const LIST_FEATURE = {
@@ -234,6 +235,7 @@ export function listFormData(entry: unknown): Record<string, unknown> {
     color: text(own.color),
     show_in_calendar: own.show_in_calendar !== false,
     lane: text(own.lane),
+    link_calendar: text(own.link_calendar),
     [LABEL_TYPE]: labelTypeOf(label),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(label.label),
     [LABEL_IMAGE_SOURCE]: labelImageSourceOf(label.label),
@@ -403,23 +405,36 @@ export function onCalendarDays(entry: unknown, mixed: boolean): 'on' | 'off' | u
  * (`todos/colors.ts` › `listColorTokens`), by entity.
  *
  * @param config - The card's configuration
- * @returns Each list's theme color by name, `purple`; a list with its own color has none
+ * @param registry - Each calendar's color in Home Assistant's registry, which a linked list may take
+ * @returns Each list's theme color by name, `purple`; a list with its own color, or its linked
+ *   calendar's, has none
  */
-export function automaticColors(config: Readonly<Types.Config>): Map<string, string> {
-  const entries = entriesOf(config.todo_lists);
-  const lists = todoListIds(config.todo_lists).map((id) =>
-    entries.find((entry) => entityOf(entry) === id),
-  );
+export function automaticColors(
+  config: Readonly<Types.Config>,
+  registry?: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const lists = linkedLists(config);
   const tokens = listColorTokens(
-    lists.map((entry) => listFormData(entry).color as string | undefined),
+    lists.map((list) => list.color ?? linkedColor(list.linked, config.accent_color, registry)),
     calendarColors(config),
   );
   const colors = new Map<string, string>();
-  lists.forEach((entry, at) => {
+  lists.forEach((list, at) => {
     const token = tokens[at];
-    if (token !== undefined) colors.set(String(entityOf(entry)), token);
+    if (token !== undefined) colors.set(list.entity, token);
   });
   return colors;
+}
+
+/**
+ * The lists as the card reads them, each with what its `link_calendar` takes from the card's
+ * calendars (`todos/config.ts` › `resolveLinks`).
+ *
+ * @param config - The configuration
+ * @returns The lists
+ */
+export function linkedLists(config: Readonly<Types.Config>): Types.ResolvedTodoList[] {
+  return resolveLinks(normalizeTodoLists(config.todo_lists), config.entities);
 }
 
 /**

@@ -9,14 +9,14 @@
  */
 
 import type { Intent } from './checkoff';
-import { listColors } from './colors';
-import type { ResolvedTodos } from './config';
+import { linkedColor, listColors } from './colors';
+import { type ResolvedTodos, listLabel } from './config';
 import { type DueState, dueState } from './due';
 import type { TodoListLabel } from './kit';
 import type { TodoConsumer, TodoItem, TodoListStatus } from './store';
 import { canWrite } from './version';
 import { FEATURE } from './writes';
-import type { Hass, TodoListConfig } from '../config/types';
+import type { Hass, ResolvedTodoList } from '../config/types';
 
 /** One list as a card reads it. */
 export interface ListModel {
@@ -26,6 +26,8 @@ export interface ListModel {
   readonly color: string;
   /** Its label members, drawn by the kit (`TodoKit.label`); absent for a list with no label. */
   readonly label?: TodoListLabel;
+  /** The entity whose icon its label's `home-assistant` reads: itself, or its linked calendar. */
+  readonly labelFrom?: string;
   /** Its place among the card's lists. */
   readonly order: number;
   readonly status: TodoListStatus;
@@ -79,7 +81,7 @@ export interface Model {
 /** What {@link buildModel} reads. */
 export interface ModelInput {
   /** The lists, normalized, in the order written. */
-  readonly lists: readonly TodoListConfig[];
+  readonly lists: readonly ResolvedTodoList[];
   readonly todos: ResolvedTodos;
   readonly consumer: TodoConsumer;
   readonly hass: Hass | undefined;
@@ -88,6 +90,10 @@ export interface ModelInput {
   readonly calendarColors: readonly string[];
   /** Whether the browser has color-mix(); a palette color is written unmixed where it has not. */
   readonly mixes?: boolean;
+  /** The card's own `accent_color`, which a linked list's color may follow (`linkedColor`). */
+  readonly cardAccent?: unknown;
+  /** Each calendar's color in Home Assistant's registry, resolved for CSS. */
+  readonly registry?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -99,7 +105,9 @@ export interface ModelInput {
 export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
   const colors = listColors(
-    input.lists.map((list) => list.color),
+    input.lists.map(
+      (list) => list.color ?? linkedColor(list.linked, input.cardAccent, input.registry),
+    ),
     input.calendarColors,
     input.mixes,
   );
@@ -139,14 +147,8 @@ export function buildModel(input: ModelInput): Model {
       id,
       name,
       color: colors[order],
-      label:
-        config.label === undefined
-          ? undefined
-          : {
-              label: config.label,
-              label_type: config.label_type,
-              label_icon_color: config.label_icon_color,
-            },
+      label: listLabel(config)?.label,
+      labelFrom: listLabel(config)?.from,
       order,
       status: list?.status ?? 'loading',
       available,

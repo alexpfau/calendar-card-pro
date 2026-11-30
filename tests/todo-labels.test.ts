@@ -20,8 +20,10 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
-import { normalizeTodoLists } from '../src/todos/config';
+import { linkedColor } from '../src/todos/colors';
+import { listLabel, normalizeTodoLists, resolveLinks } from '../src/todos/config';
 import { todoStyles } from '../src/todos/styles';
+import * as EntityColors from '../src/utils/entity-colors';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
@@ -75,6 +77,9 @@ const SHOPPING_ITEMS = [pushed('s1', 'Buy stamps', { due: '2026-06-17' })];
 let lists: Record<string, unknown[]> = {};
 let subscribers = new Map<string, (message: unknown) => void>();
 let choresIcon: string | undefined = 'mdi:broom';
+/** Home Assistant's entity registry, and what it calls when an entry changes. */
+let registryEntries: unknown[] = [];
+let onRegistryUpdated: (() => void) | undefined;
 
 function fakeHass(): Types.Hass {
   const state = (id: string, name: string, value = 'off', extra: Record<string, unknown> = {}) => ({
@@ -86,7 +91,7 @@ function fakeHass(): Types.Hass {
   });
   return {
     states: {
-      [ANNA]: state(ANNA, 'Anna'),
+      [ANNA]: state(ANNA, 'Anna', 'off', { icon: 'mdi:briefcase' }),
       [BEN]: state(BEN, 'Ben'),
       [CHORES]: state(CHORES, 'Chores', '5', choresIcon ? { icon: choresIcon } : {}),
       [SHOPPING]: state(SHOPPING, 'Shopping', '1'),
@@ -113,12 +118,18 @@ function fakeHass(): Types.Hass {
         setTimeout(() => callback({ items: structuredClone(items) }), 0);
         return Promise.resolve(() => {});
       },
-      subscribeEvents: () => Promise.resolve(() => {}),
+      subscribeEvents: (callback: () => void) => {
+        onRegistryUpdated = callback;
+        return Promise.resolve(() => {});
+      },
       sendMessagePromise: () => new Promise(() => {}),
       addEventListener: () => {},
       removeEventListener: () => {},
     },
-    callWS: () => new Promise(() => {}),
+    callWS: (message: { type?: string }) =>
+      message.type === 'config/entity_registry/list'
+        ? Promise.resolve(structuredClone(registryEntries))
+        : new Promise(() => {}),
     callService: () => Promise.resolve({}),
     callApi: (_method: string, path: string) => {
       const [, id, query] = /^calendars\/([^?]+)\?(.*)$/.exec(path) ?? [];
@@ -245,6 +256,9 @@ beforeEach(() => {
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
   subscribers = new Map();
   choresIcon = 'mdi:broom';
+  registryEntries = [];
+  onRegistryUpdated = undefined;
+  EntityColors.resetEntityColors();
   setDateWidth(60);
   setPlaneHeight(900);
   document.body.replaceChildren();
@@ -555,5 +569,145 @@ describe('the label’s styles', () => {
     // past the marker's end.
     expect(sheet).toMatch(/\.todo-grid-label\s*\{[^}]*min-inline-size:\s*0;\s*overflow:\s*hidden;/);
     expect(sheet).toMatch(/\.todo-grid-label ~ \.todo-grid-title\s*\{\s*flex-shrink:\s*1000;/);
+  });
+});
+
+//-----------------------------------------------------------------------------
+// A LIST LINKED TO A CALENDAR
+//-----------------------------------------------------------------------------
+
+describe('a list linked to a calendar', () => {
+  const ANNA_ENTRY = {
+    entity: ANNA,
+    label: PERSON_ANNA,
+    label_icon_color: 'blue',
+    accent_color: '#e91e63',
+  };
+
+  it('reads the calendar’s first entry, its lane where the list names none', () => {
+    const warn = vi.fn();
+    const lists = resolveLinks(
+      normalizeTodoLists([
+        { entity: 'todo.a', link_calendar: ANNA },
+        { entity: 'todo.b', link_calendar: ANNA, lane: 'Kids' },
+        { entity: 'todo.c', link_calendar: BEN },
+        { entity: 'todo.d', link_calendar: 'calendar.nobody' },
+        { entity: 'todo.e', link_calendar: 'todo.chores' },
+      ]),
+      [ANNA_ENTRY, { entity: ANNA, label: '🧹' }, BEN],
+      warn,
+    );
+    expect(lists.map(({ lane, linked }) => ({ lane, linked }))).toEqual([
+      { lane: ANNA, linked: ANNA_ENTRY },
+      { lane: 'Kids', linked: ANNA_ENTRY },
+      { lane: BEN, linked: { entity: BEN } },
+      { lane: undefined, linked: undefined },
+      { lane: undefined, linked: undefined },
+    ]);
+    expect(warn).toHaveBeenCalledWith(
+      'todo_lists: todo.d links a calendar the card does not show:',
+      'calendar.nobody',
+    );
+  });
+
+  it('takes the calendar’s label where the list sets none, and none under label_type: none', () => {
+    const [own, inherited, off, iconColor] = resolveLinks(
+      normalizeTodoLists([
+        { entity: 'todo.a', link_calendar: ANNA, label: '🧹' },
+        { entity: 'todo.b', link_calendar: ANNA },
+        { entity: 'todo.c', link_calendar: ANNA, label_type: 'none' },
+        { entity: 'todo.d', link_calendar: ANNA, label_icon_color: 'red' },
+      ]),
+      [ANNA_ENTRY],
+    );
+    expect(listLabel(own)).toEqual({
+      label: { label: '🧹', label_type: undefined, label_icon_color: undefined },
+      from: 'todo.a',
+    });
+    expect(listLabel(inherited)).toEqual({
+      label: { label: PERSON_ANNA, label_type: undefined, label_icon_color: 'blue' },
+      from: ANNA,
+    });
+    expect(listLabel(off)).toBeUndefined();
+    expect(listLabel(iconColor)?.label.label_icon_color).toBe('red');
+  });
+
+  it('takes the calendar’s own color, Home Assistant’s where it follows it, never the card’s', () => {
+    const registry = new Map([[ANNA, 'var(--teal-color)']]);
+    expect(linkedColor({ entity: ANNA, accent_color: '#e91e63' }, 'red', registry)).toBe('#e91e63');
+    expect(linkedColor({ entity: ANNA, accent_color: 'home-assistant' }, 'red', registry)).toBe(
+      'var(--teal-color)',
+    );
+    expect(linkedColor({ entity: ANNA }, 'home-assistant', registry)).toBe('var(--teal-color)');
+    expect(linkedColor({ entity: ANNA }, 'red', registry)).toBeUndefined();
+    expect(
+      linkedColor({ entity: BEN, accent_color: 'home-assistant' }, 'red', registry),
+    ).toBeUndefined();
+    expect(linkedColor(undefined, 'red', registry)).toBeUndefined();
+  });
+
+  const ring = (element: Element | null | undefined) =>
+    (element as HTMLElement | null)?.style.getPropertyValue('--calendar-card-todo-ring');
+
+  it('draws the calendar’s label and color in the list’s header and rows', async () => {
+    const card = await mount({
+      view: 'grid',
+      todos: { sidebar: 'open' },
+      entities: [ANNA_ENTRY, BEN],
+      todo_lists: [{ entity: CHORES, link_calendar: ANNA }, SHOPPING],
+    });
+    const root = card.shadowRoot!;
+    const head = $$(root, '.todo-sb-head').find((each) => text(each).includes('Chores'))!;
+    expect(parts($(head, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect(ring($(head, '.todo-head-label'))).toBe('#e91e63');
+    const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
+    expect(ring($(row, '.todo-ring'))).toBe('#e91e63');
+  });
+
+  it('reads home-assistant as the calendar’s icon, and the list’s own label over it', async () => {
+    const card = await mount({
+      view: 'grid',
+      todos: { sidebar: 'open' },
+      entities: [{ entity: ANNA, label: 'home-assistant' }, BEN],
+      todo_lists: [
+        { entity: CHORES, link_calendar: ANNA },
+        { entity: SHOPPING, link_calendar: ANNA, label: '🛒' },
+      ],
+    });
+    const head = (name: string) =>
+      $$(card.shadowRoot!, '.todo-sb-head').find((each) => text(each).includes(name))!;
+    expect(parts($(head('Chores'), '.todo-head-label'))).toEqual(['icon:mdi:briefcase']);
+    expect(parts($(head('Shopping'), '.todo-head-label'))).toEqual(['🛒']);
+  });
+
+  it('puts the list in the calendar’s lane, its label left out under the lane’s header', async () => {
+    const card = await mount({
+      lanes: true,
+      entities: [ANNA_ENTRY, BEN],
+      todo_lists: [{ entity: CHORES, link_calendar: ANNA }, SHOPPING],
+    });
+    const root = card.shadowRoot!;
+    const cell = titleOf(root, 'Call the dentist').closest<HTMLElement>('.lane-cell')!;
+    expect(cell.dataset.lane).toBe(ANNA);
+    expect($(titleOf(root, 'Call the dentist'), '.todo-label')).toBeNull();
+  });
+
+  it('follows Home Assistant’s color for the calendar as the registry changes it', async () => {
+    registryEntries = [{ entity_id: ANNA, options: { calendar: { color: 'teal' } } }];
+    const card = await mount({
+      view: 'grid',
+      todos: { sidebar: 'open' },
+      entities: [{ entity: ANNA, accent_color: 'home-assistant' }, BEN],
+      todo_lists: [{ entity: CHORES, link_calendar: ANNA }, SHOPPING],
+    });
+    const head = () =>
+      $$(card.shadowRoot!, '.todo-sb-head').find((each) => text(each).includes('Chores'))!;
+    await play(card);
+    expect(ring($(head(), '.todo-dot'))).toBe('var(--teal-color)');
+    // A new color in the registry, with no new `hass`.
+    registryEntries = [{ entity_id: ANNA, options: { calendar: { color: 'red' } } }];
+    onRegistryUpdated?.();
+    await play(card);
+    expect(ring($(head(), '.todo-dot'))).toBe('var(--red-color)');
   });
 });

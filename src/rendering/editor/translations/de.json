@@ -1303,6 +1303,8 @@
   "todo_list.name.helper": "Wie die Karte diese Liste nennt. Bleibt das Feld leer, übernimmt sie den Namen aus Home Assistant.",
   "todo_list.fact.add": "Hinzufügen",
   "todo_list.fact.check_off": "Abhaken",
+  "todo_list.link_calendar": "Verknüpfter Kalender",
+  "todo_list.link_calendar.helper": "Übernimmt Label und Farbe des Kalenders, wo die Liste keine eigenen hat, und seine Spur, wo Spur leer ist.",
   "todo_list.color": "Farbe",
   "todo_list.color.helper": "Die Farbe der Ringe, Punkte und Überschrift der Liste. „Automatisch“ wählt eine, die sich von den Kalendern abhebt.",
   "todo_list.label_icon_source": "Symbolquelle",

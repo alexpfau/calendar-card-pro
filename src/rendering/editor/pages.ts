@@ -1014,6 +1014,8 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
     // the value, an icon's color.
     fields: [
       ['todo_list:name', E],
+      // Before the color and the label, which it fills where the list sets none.
+      ['todo_list:link_calendar', E],
       ['todo_list:color', E],
       ['todo_list:label_type', E],
       ['todo_list:label_icon_source', withMode('todo_list:label_type')],

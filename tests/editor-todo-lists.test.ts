@@ -413,6 +413,7 @@ describe('a list’s page', () => {
     );
     expect(settings).toEqual([
       'todo_list:name',
+      'todo_list:link_calendar',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:show_in_calendar',
@@ -539,6 +540,7 @@ describe('a list’s page', () => {
     );
     expect(settings).toEqual([
       'todo_list:name',
+      'todo_list:link_calendar',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:show_in_calendar',
@@ -1089,6 +1091,7 @@ describe('a list’s label (backlog item 481)', () => {
     // Following Home Assistant there is no icon to pick, only its color.
     expect(settings(editor)).toEqual([
       'todo_list:name',
+      'todo_list:link_calendar',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:label_icon_source',
@@ -1170,5 +1173,55 @@ describe('a list’s label (backlog item 481)', () => {
     expect(slots).toHaveLength(2);
     expect(slots[0].querySelector('img')?.getAttribute('src')).toBe('/api/image/anna');
     expect(slots[1].childElementCount).toBe(0);
+  });
+});
+
+describe('a list linked to a calendar (backlog item 481)', () => {
+  /** The settings a list's page draws, by id. */
+  const settings = (editor: Editor) =>
+    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
+      (each) => each.dataset.setting,
+    );
+
+  it('offers Linked Calendar after the name, and writes it to the list’s own entry', async () => {
+    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    expect(settings(editor).slice(0, 3)).toEqual([
+      'todo_list:name',
+      'todo_list:link_calendar',
+      'todo_list:color',
+    ]);
+    await changeList(editor, 'link_calendar', 'calendar.anna');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.anna' }]);
+    await press(editor, 'reset:todo_list:link_calendar');
+    expect(written(editor)).toEqual(['todo.chores']);
+  });
+
+  it('withholds it on a card of lists alone, which has no calendar to link', async () => {
+    const editor = await mountEditor(
+      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    expect(settings(editor)).not.toContain('todo_list:link_calendar');
+  });
+
+  it('draws the calendar’s label and color on the list’s row, and its color in the control', async () => {
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: '🧹', accent_color: '#e91e63' }],
+        todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.anna' }, 'todo.groceries'],
+      }),
+      { hass: hass() },
+    );
+    const row = editor.shadowRoot!.querySelector('[data-todo-row="0"]')!;
+    expect(row.querySelector('.cal-badge')?.textContent?.trim()).toBe('🧹');
+    expect((row.querySelector('.cal-dot') as HTMLElement).style.getPropertyValue('--cal-dot')).toBe(
+      '#e91e63',
+    );
+    await press(editor, 'todo-row:0');
+    const control = editor.shadowRoot!.querySelector('[data-field="todo_list:color"]');
+    expect(control?.textContent).toContain('Automatic');
+    expect(control?.innerHTML).toContain('#e91e63');
   });
 });

@@ -28,7 +28,7 @@ todo_lists:
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
-  its dot.
+  its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
   writes these entries, and each list's page sets its name, color, label, calendar days and lane.
 
@@ -81,6 +81,39 @@ header shows the same one, as an event does there; a list labeled otherwise keep
 draws no lane header, so its pills and markers keep every label. Where Grid draws two or more lists'
 to-dos as one marker, such as **Feed the cat · +1 more**, the marker carries no label.
 :::
+
+### Linking a List to a Calendar
+
+`link_calendar` ties a list to a calendar on the card, so a person's list takes the label and color
+of their calendar without writing them twice, and stands in that calendar's lane.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - entity: calendar.anna
+    label: person.anna
+    accent_color: '#e91e63'
+lanes: true
+todo_lists:
+  - entity: todo.anna_chores
+    link_calendar: calendar.anna
+```
+
+| Option                       | Type   | Default | Description                                                                          |
+| ---------------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
+| `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none |
+
+- **Label:** the calendar's `label`, with its `label_type` and `label_icon_color`, wherever the list
+  writes no `label` of its own. `home-assistant` there means the calendar's icon. The list's own
+  `label_icon_color` still tints an icon it takes, and `label_type: none` on the list draws none.
+- **Color:** the color the calendar's events draw in, where it is the calendar's own: its
+  `accent_color`, or the color Home Assistant holds for it where the calendar or the card follows
+  Home Assistant. A list's own `color` wins; a calendar with no color of its own leaves the list
+  its palette color.
+- **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`.
+- A calendar the card does not show links nothing, with a warning in the browser's console.
+- In the [visual editor](/features/editor#to-do-lists) it is **Linked Calendar** on the list's page,
+  offered once the card has a calendar.
 
 ## 📅 On Calendar Days
 

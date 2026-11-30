@@ -1303,6 +1303,8 @@
   "todo_list.name.helper": "Kaip kortelė vadina šį sąrašą. Palikus tuščią, naudojamas Home Assistant suteiktas pavadinimas.",
   "todo_list.fact.add": "Pridėti",
   "todo_list.fact.check_off": "Pažymėti atliktą",
+  "todo_list.link_calendar": "Susietas kalendorius",
+  "todo_list.link_calendar.helper": "Perima kalendoriaus etiketę ir spalvą, kai sąrašas savų neturi, ir jo juostą, kai Juosta tuščia.",
   "todo_list.color": "Spalva",
   "todo_list.color.helper": "Sąrašo žiedų, taškų ir antraštės spalva. „Automatinė“ parenka spalvą, kuri išsiskiria iš kalendorių.",
   "todo_list.label_icon_source": "Piktogramos šaltinis",

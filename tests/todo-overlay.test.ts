@@ -198,6 +198,26 @@ describe('the full-size card of a card with lists', () => {
     expect(all(inner.shadowRoot, '.todo-title').map(text)).not.toContain('Milk');
   });
 
+  it('takes a linked list’s label as the opener read it, whatever its own calendars', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        entities: [{ entity: ANNA, label: '🧹' }],
+        todo_lists: [{ entity: CHORES, link_calendar: ANNA }],
+        view: 'list',
+        toolbar: { show: true },
+        overlay: { entities: ['calendar.ben'] },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    // Its sidebar names the list after the label its opener read.
+    const head = all(inner.shadowRoot, '.todo-sb-head').find((each) =>
+      text(each)?.includes('Chores'),
+    );
+    expect(text(head?.querySelector('.todo-head-label'))).toBe('🧹');
+  });
+
   it('keeps the opener’s lock under a block that would lift it', async () => {
     const at = home();
     const open = async (lock: Record<string, unknown>) => {

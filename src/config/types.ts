@@ -1317,6 +1317,22 @@ export interface TodoListEntry {
   label?: unknown;
   label_type?: unknown;
   label_icon_color?: unknown;
+  link_calendar?: unknown;
+}
+
+/**
+ * What a list takes from the calendar its `link_calendar` names, read off that calendar's first
+ * entry on the card (`todos/config.ts` › `resolveLinks`), so the full-size overlay's card, which
+ * takes its lists from its opener, takes them with what they took there.
+ */
+export interface LinkedCalendar {
+  /** The calendar's entity id. */
+  readonly entity: string;
+  readonly label?: string | string[];
+  readonly label_type?: LabelType;
+  readonly label_icon_color?: string;
+  /** The calendar's own `accent_color` as written, `home-assistant` included; absent for none. */
+  readonly accent_color?: string;
 }
 
 /** One to-do list, normalized (`todos/config.ts` › `normalizeTodoLists`). */
@@ -1346,6 +1362,17 @@ export interface TodoListConfig {
   label_type?: LabelType;
   /** The color of an icon label, as a calendar's `label_icon_color`. */
   label_icon_color?: string;
+  /**
+   * A calendar on the card whose label and color the list takes where it sets none, and whose lane
+   * it is drawn in where `lane` is unset.
+   */
+  link_calendar?: string;
+}
+
+/** A to-do list as the card that holds it reads it: with what its `link_calendar` resolved to. */
+export interface ResolvedTodoList extends TodoListConfig {
+  /** Absent where the list links no calendar the card shows. */
+  readonly linked?: LinkedCalendar;
 }
 
 /** How the sidebar starts where it fits. */

@@ -1305,6 +1305,8 @@
   "todo_list.page.aliases": "買い物リスト, 買い物, 食料品, 日用品, 買い出し",
   "todo_list.name": "名前",
   "todo_list.name.helper": "カードでのこのリストの名前です。空欄の場合はHome Assistantでの名前を使います。",
+  "todo_list.link_calendar": "リンクするカレンダー",
+  "todo_list.link_calendar.helper": "リストに独自のラベルや色がない場合はこのカレンダーのものを使い、「レーン」が空欄の場合はそのレーンに入ります。",
   "todo_list.color": "色",
   "todo_list.color.helper": "リストのリング、ドット、見出しの色です。「自動」ではカレンダーと区別しやすい色が選ばれます。",
   "todo_list.label_icon_source": "アイコンの取得元",
