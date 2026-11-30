@@ -185,6 +185,9 @@ export function maxDateScale(config: Types.Config): number {
  *   day. While it is one, the id moves from the header to the date inside it, which describes
  *   the button and the day's events alike; on the header it would describe both by the button's
  *   name. Without a name, the button runs another action and the date names it.
+ * @param after What a layout draws after the header and its rule, today's overdue entry on a
+ *   card with to-do lists (backlog item 493); in the rule's part, so its coming and going
+ *   replaces nothing of the header, a focused add button included. Nothing for none.
  * @returns Rendered shared day header
  */
 export function renderSharedDayHeader(
@@ -197,6 +200,7 @@ export function renderSharedDayHeader(
   hass?: Types.Hass | null,
   id?: string,
   dayAdd?: { label?: string; timestamp: number },
+  after: unknown = nothing,
 ): TemplateResult {
   const todayIndicator = renderTodayIndicator(config, isToday, 'inline');
   const hasInlineIndicator = todayIndicator !== nothing;
@@ -234,7 +238,7 @@ export function renderSharedDayHeader(
         ${renderDateContent(date, config, language, isToday, weatherContent, hass)}
       </div>
     </div>
-    ${headerSeparator}
+    ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
   `;
 }
 

@@ -1591,6 +1591,7 @@ describe('the renderers’ and the popover’s seams', () => {
       marks: [...events.map((_event, event) => ({ event })), { color: 'rgb(1, 2, 3)' }],
     }),
     header: (_todos, header) => header,
+    dated: () => undefined,
   };
   /** A template's text, its nested templates' included. */
   const text = (result: unknown): string =>

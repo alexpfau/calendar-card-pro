@@ -33,13 +33,13 @@ export const ICON_MENU = 'M7,10L12,15L17,10H7Z';
 export const ICON_OVERDUE =
   'M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z';
 
+/** The clock before a timed to-do's time on a List or Columns day, as an event's (`mdiClockOutline`). */
+export const ICON_CLOCK =
+  'M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z';
+
 /** A date chip, and Pick a Date… (mdi calendar-blank-outline's frame with a day marked). */
 export const ICON_DATE =
   'M19 19H5V8H19M16 1V3H8V1H6V3H5C3.89 3 3 3.89 3 5V19A2 2 0 0 0 5 21H19A2 2 0 0 0 21 19V5C21 3.89 20.1 3 19 3H18V1M17 12H12V17H17V12Z';
-
-/** Add Time (mdi clock-outline). */
-export const ICON_TIME =
-  'M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z';
 
 /** The details of a to-do or a draft (mdi information-outline). */
 export const ICON_INFO =

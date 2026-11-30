@@ -974,6 +974,11 @@ export interface AddSeed {
   readonly notes?: string;
   /** Whether the due came from the press or the destination, so a list without dates says so. */
   readonly seeded: boolean;
+  /**
+   * The time pressed, `HH:MM`, as Grid's quarter hour: the due's time on each list chosen that
+   * keeps times, until the viewer sets the time themselves (backlog item 503).
+   */
+  readonly time?: string;
 }
 
 /**
@@ -1000,6 +1005,13 @@ export function addSession(
   let notes = seed.notes ?? '';
   let due: DueDraft = draftOf(seed.due, new Date());
   let dueSet = seed.seeded;
+  // The time pressed follows the list chosen until the viewer sets a time of their own.
+  let timeSet = false;
+  const followTime = () => {
+    if (seed.time === undefined || timeSet) return;
+    const keeps = session.model().lists.find((each) => each.id === listId)?.keeps.time === true;
+    due = { ...due, timeOn: keeps, time: seed.time };
+  };
   let phase: 'edit' | 'sending' | 'unknown' = 'edit';
   let error = '';
   let touched = false;
@@ -1012,6 +1024,7 @@ export function addSession(
   session.watchers.add(watch);
 
   const lists = () => session.model().lists.filter((list) => list.can.add);
+  followTime();
 
   const submit = (closeIt: () => void) => {
     // Once sent, never again from this form: an uncertain add may have landed (spec §3.5).
@@ -1152,6 +1165,7 @@ export function addSession(
                     list,
                     due,
                     (next) => {
+                      timeSet ||= next.timeOn !== due.timeOn || next.time !== due.time;
                       due = next;
                       dueSet = true;
                       update();
@@ -1176,6 +1190,7 @@ export function addSession(
                   ?disabled=${!editing}
                   @change=${(ev: Event) => {
                     listId = (ev.target as HTMLSelectElement).value;
+                    followTime();
                     update();
                   }}
                 >

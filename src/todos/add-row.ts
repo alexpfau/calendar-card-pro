@@ -14,7 +14,7 @@
 import type { TemplateResult } from 'lit';
 
 import { type Due, NO_DUE, dueState } from './due';
-import { ICON_CLEAR, ICON_DATE, ICON_INFO, ICON_TIME } from './icons';
+import { ICON_CLEAR, ICON_CLOCK, ICON_DATE, ICON_INFO } from './icons';
 import type { ListModel } from './model';
 import type { AddOperation } from './ops';
 import { type AddSeed, type DueDraft, dateValue, draftOf, dueFrom, reasonText } from './popover';
@@ -476,7 +476,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                   focusLater(list.id, '.todo-add-time', true);
                 }}
               >
-                ${svg(ICON_TIME)}<span>${s.addTime}</span>
+                ${svg(ICON_CLOCK)}<span>${s.addTime}</span>
               </button>`
             : nothing
       }${
