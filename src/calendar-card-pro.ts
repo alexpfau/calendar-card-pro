@@ -1806,10 +1806,7 @@ class CalendarCardPro extends LitElement {
           undefined,
           add,
         ),
-      requestUpdate: () => {
-        this._repaintInPlace();
-        this._search?.todosChanged();
-      },
+      requestUpdate: () => this._repaintInPlace(),
       announce: (text) => {
         this._todoStatus = text;
         this._repaintInPlace();
@@ -2236,6 +2233,9 @@ class CalendarCardPro extends LitElement {
    * back otherwise.
    */
   private _searchPanelGone = true;
+
+  /** Whether the To-dos view showed as the search panel opened (`_syncSearchBody`). */
+  private _searchBody = false;
 
   /** The to-do a search picked, whose details open once the panel has gone (`_searchGone`). */
   private _searchTodoPick: NonNullable<Search.SearchRow['todo']> | null = null;
@@ -7230,6 +7230,7 @@ class CalendarCardPro extends LitElement {
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     this._syncSearchRing();
+    this._syncSearchBody();
     this._syncMonthFocus();
     Legend.markShortenedChips(this.renderRoot);
     Menu.repositionMenus(this.renderRoot);
@@ -12655,6 +12656,7 @@ class CalendarCardPro extends LitElement {
       gone: () => this._searchGone(),
     }));
     if (session.isOpen) return;
+    this._searchBody = this._showsTodos;
     session.prepare();
 
     button.focus({ preventScroll: true });
@@ -12732,13 +12734,14 @@ class CalendarCardPro extends LitElement {
    * @param row - The result picked
    */
   private _pickSearchResult(row: Search.SearchRow): void {
+    // An earlier pick's ring, still waiting for its page, would otherwise open its day later.
+    this._settleSearchRing();
     if (row.todo) {
       // A to-do's details open once the panel has gone and focus is back on the magnifier, which
       // they open beside and give focus back to (`_searchGone`); nothing pages.
       this._searchTodoPick = row.todo;
       return;
     }
-    this._settleSearchRing();
     this._pickDate(row.day);
     if (this.effectiveView === 'month' && !this._isBeingEdited) {
       // After the page, which lets go of a selection made on another.
@@ -12884,6 +12887,20 @@ class CalendarCardPro extends LitElement {
       () => this._settleSearchRing(),
       Constants.TIMING.SEARCH_RING,
     );
+  }
+
+  /**
+   * Keeps an open search panel true to the body on screen, after every update: a switch between
+   * the calendar and the To-dos view closes it, since the one finds events and to-dos on the lists
+   * the filter shows and the other the to-dos alone; otherwise it reads its results again where what
+   * it finds of the to-dos changed, as after a write, a push or a list renamed in Home Assistant
+   * (`SearchSession.todosChanged`).
+   */
+  private _syncSearchBody(): void {
+    const search = this._search;
+    if (!search?.isOpen) return;
+    if (this._searchBody !== this._showsTodos) search.close();
+    else search.todosChanged();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

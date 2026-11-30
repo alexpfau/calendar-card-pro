@@ -216,9 +216,9 @@ export class SearchSession implements SearchSource {
   }
 
   /**
-   * The to-dos may have changed, as the card hears each time `todos.js` asks it to draw again: an
-   * open panel reads its results again where what it finds of them really changed, which `todos.js`
-   * says by handing over new rows, so a redraw never announces the count anew.
+   * The to-dos may have changed, as the card asks after each of its updates: an open panel reads
+   * its results again where what it finds of them really changed, which `todos.js` says by handing
+   * over new rows, so a redraw never announces the count anew.
    */
   todosChanged(): void {
     const panel = this._panel;

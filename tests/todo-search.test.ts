@@ -284,6 +284,98 @@ describe('to-dos in a calendar layout’s search', () => {
   });
 });
 
+describe('what a pick and the card do around an open search', () => {
+  it('lets go of an earlier pick’s ring waiting for its page when a to-do is picked', async () => {
+    const card = await mount(LIST_CARD, home());
+    const state = card as unknown as { _searchRing: unknown };
+    let opened = await openSearch(card);
+    const polo = opened.params.source.find('polo').groups[0].hits[0].row;
+    opened.params.source.pick(polo.id);
+    opened.gone();
+    expect(state._searchRing).not.toBeNull();
+
+    opened = await openSearch(card);
+    const milk = opened.params.source.find('milk').groups[0].hits[0].row;
+    opened.params.source.pick(milk.id);
+    expect(state._searchRing).toBeNull();
+  });
+
+  it('closes the panel when the card switches between the calendar and the To-dos view', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '.search-button');
+    const params = requests.filter((each) => each.dialogTag === SEARCH_PANEL_TAG).pop()!
+      .dialogParams as SearchPanelParams;
+    const close = vi.fn();
+    params.source.attach({ changed: () => {}, close });
+    await settle([card]);
+    expect(close).not.toHaveBeenCalled();
+
+    await press(card, '[data-view="todos"]');
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('says a picked to-do is gone, and opens nothing, where it went while the panel closed', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const opened = await openSearch(card);
+    const milk = opened.params.source.find('milk').groups[0].hits[0].row;
+    opened.params.source.pick(milk.id);
+    at.fake.push(SHOPPING, [SHOPPING_ITEMS[1]]);
+    opened.gone();
+    await afterClose(card);
+
+    expect(requests[requests.length - 1].dialogTag).toBe(SEARCH_PANEL_TAG);
+    expect($(card, '.todo-status')?.textContent?.trim()).toBe('This to-do is no longer available.');
+  });
+
+  it('lists checked to-dos by when they were completed, those without a time after, by list order', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [
+      pushed('n1', 'Wash the car', { status: 'completed', due: '2027-05-01' }),
+      pushed('n2', 'Wax the floor', { status: 'completed', completed: '2026-11-19T08:00:00Z' }),
+      pushed('n3', 'Wipe the oven', { status: 'completed', completed: '2026-11-20T08:00:00Z' }),
+      pushed('n4', 'Weed the beds', { status: 'completed' }),
+    ]);
+    await settle([card]);
+    const opened = await openSearch(card);
+
+    expect(found(opened, 'w').find(([label]) => label === 'Completed')).toEqual([
+      'Completed',
+      [
+        ['Wipe the oven', '|Chores'],
+        ['Wax the floor', '|Chores'],
+        ['Wash the car', 'May 1, 2027|Chores'],
+        ['Weed the beds', '|Chores'],
+      ],
+    ]);
+  });
+
+  it('tells an open panel of a list renamed in Home Assistant', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const opened = await openSearch(card);
+    opened.params.source.find('milk');
+    opened.changed.mockClear();
+
+    const shopping = at.hass.states[SHOPPING];
+    card.hass = {
+      ...at.hass,
+      states: {
+        ...at.hass.states,
+        [SHOPPING]: {
+          ...shopping,
+          attributes: { ...shopping.attributes, friendly_name: 'Groceries' },
+        },
+      },
+    } as Types.Hass;
+    await settle([card]);
+
+    expect(opened.changed).toHaveBeenCalled();
+    expect(found(opened, 'milk')).toEqual([['No date', [['Milk', '|Groceries']]]]);
+  });
+});
+
 describe('search in the To-dos view', () => {
   it('draws the magnifier rather than an empty slot, and finds the to-dos alone, on every list', async () => {
     const at = home();

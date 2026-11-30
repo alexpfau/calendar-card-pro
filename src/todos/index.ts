@@ -232,6 +232,12 @@ export function install(kit: TodoKit): TodoRuntime {
     openTodo(host, listId, key, anchor) {
       if (!onPage(host) || host.inert()) return;
       const session = sessionOf(host);
+      // Gone while the search panel closed, as when another device deleted or moved it.
+      const list = session.model().lists.find((each) => each.id === listId);
+      if (!list?.rows.some((row) => row.key === key)) {
+        session.announce(session.strings().itemGone);
+        return;
+      }
       host.openPopover(
         itemSession(session, listId, key, () => host.requestUpdate()),
         anchor,

@@ -64,7 +64,8 @@ export function searchTodos(session: Session, everyList: boolean): TodoSearch {
  * Describes the to-dos a search finds as the panel draws them: the title, marked where a term is
  * found; the notes, found unmarked; the list's name where an event's location is drawn; the due
  * as a row says it; and the group it falls in, a month for an open dated one, "No date" for an
- * open undated one, "Completed" for a checked one, whose `start` is when it was completed.
+ * open undated one, "Completed" for a checked one, whose `start` is when it was completed, or 0
+ * where Home Assistant does not say.
  *
  * @param session - The host's session
  * @param model - Its model now
@@ -97,9 +98,9 @@ function describe(
           : due.kind === 'datetime'
             ? new Date(due.at)
             : undefined;
-      const start = row.done
-        ? (row.item.completedAt ?? day?.getTime() ?? 0)
-        : (day?.getTime() ?? 0);
+      // A checked one by when it was completed, and where Home Assistant does not say, after
+      // those it does, in its list's order: never by its due, which says nothing of that.
+      const start = row.done ? (row.item.completedAt ?? 0) : (day?.getTime() ?? 0);
       const month = day && `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
       rows.push({
         id: JSON.stringify(['todo', list.id, row.key]),

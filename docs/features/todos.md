@@ -673,14 +673,17 @@ toolbar:
 
 - **Open to-dos with a due date** are listed among the upcoming events by when they are due, the
   overdue ones first with their due in red. Undated ones follow under **No date**, in each list's
-  order, and checked ones come last under **Completed**, dimmed, the most recently checked first.
+  order, and checked ones come last under **Completed**, dimmed.
   Each shows its list's name and a ring in its color.
 - **In a layout**, a list the [filter](#hiding-lists-with-the-filter) hides is not searched. **In
   the To-dos view** the magnifier finds to-dos alone, on every list, and loads no events.
 - **Checked to-dos are found where the card shows them:** in its To-dos view's **Completed**, or on
   their days with `show_completed`. A card with neither finds open to-dos only.
 - A pick opens the to-do's details beside the magnifier and pages nothing, since an undated to-do
-  has no day to page to. Closing them puts focus back on the magnifier.
+  has no day to page to. One deleted elsewhere in the meantime opens nothing, and the card says
+  it's no longer available.
+- Checked to-dos are listed by when they were checked, where Home Assistant says, from 2025.12;
+  the others follow in their lists' order.
 - A list's name is shown, never searched: "groceries" finds a to-do that says groceries, not
   every to-do on the Groceries list.
 
