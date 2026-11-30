@@ -735,6 +735,45 @@ describe('Grid’s to-dos', () => {
     expect(head.every((mark) => mark.classList.contains('below'))).toBe(true);
   });
 
+  it('measures again when the weather’s own size is reported changed, the markers shown', async () => {
+    setWeatherWidth(40);
+    unlayOut = layOutGrid();
+    const card = await mount({
+      weather_entity: WEATHER,
+      time_grid: { weather: { position: 'date' } },
+    });
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('110px');
+    const weather = $(card, '.grid-day-header .weather')!;
+    expect(deliverWidth(weather, 40, 20)).toBeGreaterThan(0);
+    await play(card, 100);
+    // The weather widens in its track, as a font or a theme widens it: the header keeps its size.
+    setWeatherWidth(50);
+    deliverWidth(weather, 50, 20);
+    const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
+    expect(stale().every((each) => !each)).toBe(true);
+    await play(card, 100);
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('120px');
+  });
+
+  it('keeps the marks on their second line, each wrapping within its own column', async () => {
+    // Today's mark holds the overdue number and "+N", 64px on one line: 60px after the date
+    // leaves it no room, while one part, as wide as the mark is wrapped, would fit there.
+    setDateWidth(90);
+    unlayOut = layOutGrid();
+    const card = await mount({ todos: { sidebar: 'open' } });
+    const today = () => $(card, '.todo-grid-mark[data-column="0"]')!;
+    expect(today().childElementCount).toBe(2);
+    const where = () =>
+      $$(card, '.todo-grid-mark').map(
+        (mark) => `${mark.classList.contains('below')} ${styleOf(mark, 'max-inline-size')}`,
+      );
+    const first = where();
+    expect(first.every((each) => each === 'true calc(100% - 0px)')).toBe(true);
+    card.requestUpdate();
+    await play(card, 100);
+    expect(where()).toEqual(first);
+  });
+
   it('paints a day’s mark over its date’s box, which spans the header, so a press reaches it', () => {
     const zIndex = (sheet: string, selector: string) =>
       Number(

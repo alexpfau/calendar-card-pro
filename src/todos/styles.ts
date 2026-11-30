@@ -2300,8 +2300,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       pointer-events: none;
     }
 
+    /* On the second line its parts wrap within its own column, so a cramped day's never reach the
+       next day's; the card bounds it to the column (grid.ts). */
     .todo-grid-mark.below {
       align-self: start;
+      flex-wrap: wrap;
     }
 
     .todo-grid-overdue,

@@ -8,7 +8,8 @@
  * `--calendar-card-grid-rule-width`, as the container writes it;
  * day headers are 150 px wide and 50 tall, their date's line a set width (`setDateWidth`), and a
  * day's weather, where it draws one, 6 px after it and a set width (`setWeatherWidth`); a day's
- * mark is 30 px a part. Everything else measures as happy-dom does.
+ * mark is 30 px a part on the date's line, and on a second line, where its column wraps it, as
+ * wide as one part. Everything else measures as happy-dom does.
  */
 
 import { vi } from 'vitest';
@@ -113,7 +114,10 @@ export function layOutGrid(): () => void {
       // An empty one has no size, at its area's start, as a browser draws an empty grid item.
       return rect(cell.left + dateWidth + 6, 25, weatherWidth, weatherWidth > 0 ? 20 : 0);
     }
-    if (this.matches('.todo-grid-mark')) return rect(0, 0, this.childElementCount * 30, 24);
+    if (this.matches('.todo-grid-mark')) {
+      return rect(0, 0, this.classList.contains('below') ? 30 : this.childElementCount * 30, 24);
+    }
+    if (this.parentElement?.matches('.todo-grid-mark')) return rect(0, 0, 30, 24);
     if (this.matches('.todo-grid-day')) {
       const container = this.closest('.grid-container');
       const body = [...(container?.children ?? [])].filter((child) =>

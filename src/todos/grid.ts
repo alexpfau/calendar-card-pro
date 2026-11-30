@@ -40,6 +40,10 @@ const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
 /** The room the marks after a date need beside it: two 24px targets and the gaps around them. */
 const MARK_GAP = 4;
 
+/** What draws on a day header's date line: its number, its month and its weather. */
+const DATE_LINE =
+  '.column-date-content > .day, .column-date-content > .month, .column-date-content > .weather';
+
 /** What Grid's parts take of the calendar's words and presses (`calendar.ts`). */
 export interface GridHelpers {
   open(session: Session, todo: DayTodo, anchor: Element, inPanel: boolean): void;
@@ -268,9 +272,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const { session } = day;
     const language = session.host.language();
     const block = head.block[column] ?? 0;
-    const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${
-      head.inline[column] ?? 0
-    }px; ${head.below ? `margin-block-start: ${block}px` : `margin-block-end: ${block}px`}`;
+    const inline = head.inline[column] ?? 0;
+    // On the second line it wraps within its own column, never over the next day's.
+    const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${inline}px; ${
+      head.below
+        ? `margin-block-start: ${block}px; max-inline-size: calc(100% - ${inline}px)`
+        : `margin-block-end: ${block}px`
+    }`;
     const overdueText = session.inDirection(String(day.overdue));
     // Its place held while its last overdue to-do's check-off is not yet confirmed: the mark keeps
     // its width, so the marks never move to a line of their own, or back, within the window.
@@ -559,8 +567,16 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const was = state.sizes.get(entry.target);
         if (was !== size) moved = true;
         // A probe's size, which a font changes, moves the markers with it as drawn; measured again,
-        // they are not hidden for it, which would take the focus from one.
-        if (was !== undefined && was !== size && !entry.target.matches(PROBE_PARTS)) resized = true;
+        // they are not hidden for it, which would take the focus from one. Nor for a date's part,
+        // which moves only a day's mark.
+        if (
+          was !== undefined &&
+          was !== size &&
+          !entry.target.matches(PROBE_PARTS) &&
+          !entry.target.matches(DATE_LINE)
+        ) {
+          resized = true;
+        }
         state.sizes.set(entry.target, size);
       }
       // Until the measurement the markers are not shown, since their places were read at the old
@@ -699,10 +715,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         watched.push(header);
         const cell = header.getBoundingClientRect();
         // The date's line is its number, its month and its weather: a mark after the month alone
-        // was drawn over the weather. A part drawn empty has no box and takes no room.
-        const parts = [
-          ...date.querySelectorAll(':scope > .day, :scope > .month, :scope > .weather'),
-        ]
+        // was drawn over the weather. A part drawn empty has no box and takes no room. Each is
+        // watched, since the weather can widen in its track and leave the header's size alone.
+        const elements = [...date.querySelectorAll(DATE_LINE)];
+        watched.push(...elements);
+        const parts = elements
           .map((part) => part.getBoundingClientRect())
           .filter((box) => box.width > 0 && box.height > 0);
         const line = parts.length ? parts : [date.getBoundingClientRect()];
@@ -713,7 +730,15 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const lead = rtl
           ? cell.right - Math.max(...line.map((box) => box.right))
           : Math.min(...line.map((box) => box.left)) - cell.left;
-        const width = Math.max(element.getBoundingClientRect().width, element.scrollWidth);
+        // Its width on one line, its parts and the gaps between them: a mark on the second line
+        // wraps within its column, and its narrower box there must not bring it back up.
+        const pieces = [...element.children].map((part) => part.getBoundingClientRect().width);
+        const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
+        const width = Math.max(
+          element.getBoundingClientRect().width,
+          element.scrollWidth,
+          pieces.reduce((sum, piece) => sum + piece, 0) + gap * Math.max(0, pieces.length - 1),
+        );
         if (cell.width - edge < width + MARK_GAP) below = true;
         after[column] = Math.round(edge + MARK_GAP);
         start[column] = Math.max(0, Math.round(lead));
