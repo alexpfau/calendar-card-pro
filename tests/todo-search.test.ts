@@ -285,6 +285,22 @@ describe('to-dos in a calendar layout’s search', () => {
 });
 
 describe('what a pick and the card do around an open search', () => {
+  it('opens nothing where a to-do without a uid went and the next one took its place', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(SHOPPING, [pushed(null, 'Milk'), pushed(null, 'Eggs')]);
+    await settle([card]);
+    const opened = await openSearch(card);
+    const milk = opened.params.source.find('milk').groups[0].hits[0].row;
+    opened.params.source.pick(milk.id);
+    at.fake.push(SHOPPING, [pushed(null, 'Eggs')]);
+    opened.gone();
+    await afterClose(card);
+
+    expect(requests[requests.length - 1].dialogTag).toBe(SEARCH_PANEL_TAG);
+    expect($(card, '.todo-status')?.textContent?.trim()).toBe('This to-do is no longer available.');
+  });
+
   it('lets go of an earlier pick’s ring waiting for its page when a to-do is picked', async () => {
     const card = await mount(LIST_CARD, home());
     const state = card as unknown as { _searchRing: unknown };
@@ -373,6 +389,20 @@ describe('what a pick and the card do around an open search', () => {
 
     expect(opened.changed).toHaveBeenCalled();
     expect(found(opened, 'milk')).toEqual([['No date', [['Milk', '|Groceries']]]]);
+  });
+});
+
+describe('a card without lists', () => {
+  it('never tells its open panel of to-dos it does not have', async () => {
+    const card = await mount({ entities: [ANNA], toolbar: { show: true, search: true } }, home());
+    const opened = await openSearch(card);
+    opened.params.source.find('polo');
+    opened.changed.mockClear();
+
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+
+    expect(opened.changed).not.toHaveBeenCalled();
   });
 });
 

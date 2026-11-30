@@ -110,6 +110,9 @@ interface WideLoad {
 // SESSION
 //-----------------------------------------------------------------------------
 
+/** The to-dos of a card that has none, or whose `todos.js` is not here: one empty list, kept. */
+const NO_TODOS: ReadonlyArray<Search.SearchRow> = [];
+
 /**
  * Each calendar the configuration names, once, in the order it first appears.
  *
@@ -222,7 +225,8 @@ export class SearchSession implements SearchSource {
    */
   todosChanged(): void {
     const panel = this._panel;
-    if (panel && this._todoRows && this._host().todos?.()?.rows !== this._todoRows) panel.changed();
+    const rows = this._host().todos?.()?.rows ?? NO_TODOS;
+    if (panel && this._todoRows && rows !== this._todoRows) panel.changed();
   }
 
   /**
@@ -326,7 +330,7 @@ export class SearchSession implements SearchSource {
   find(term: string): Search.SearchResults {
     const host = this._host();
     const now = Date.now();
-    const todos = (this._todoRows = host.todos?.()?.rows ?? []);
+    const todos = (this._todoRows = host.todos?.()?.rows ?? NO_TODOS);
     const rows = host.todosOnly ? todos : this._rowsFor(host, now);
     return Search.findRows(
       todos.length > 0 && !host.todosOnly ? [...rows, ...todos] : rows,
