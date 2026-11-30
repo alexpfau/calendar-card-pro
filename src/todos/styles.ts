@@ -1823,10 +1823,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       grid-area: 1 / 1;
     }
 
+    /* As a grid item it takes no auto margin, which WebKit leaves negative where there is less
+       than no room, drawing the entry outside its day. At the end, safely: its end margin wider
+       than the room below 140px overflows the end, and safe alignment then puts it at the start. */
     .column-grid.with-lanes > .day-column > .todo-entry-date {
-      justify-self: start;
+      justify-self: safe end;
       align-self: end;
       margin-block: 0 var(--calendar-card-column-header-gap, 8px);
+      margin-inline-start: 0;
     }
 
     /* "+N more" at the end of a List or Columns day, plain secondary text as Month's. */
