@@ -200,8 +200,10 @@ describe(`Grid’s to-dos across a clock change in ${ZONE}`, () => {
       const markers = $$(card, '.todo-grid-marker').map((marker) => [
         marker.closest<HTMLElement>('.todo-grid-day')!.dataset.column,
         marker.textContent?.trim(),
-        // The minute's share, as written in `max(1px, …%)`, which happy-dom reads no `top` from.
-        Number(/top:[^;]*?(-?[\d.]+)%/.exec(marker.getAttribute('style') ?? '')![1]).toFixed(3),
+        // The minute's share, as an event block's style writes it; the stylesheet adds its clearance.
+        parseFloat(
+          marker.parentElement!.style.getPropertyValue('--calendar-card-grid-block-top'),
+        ).toFixed(3),
       ]);
       // 15:00 and the next day's 08:00, by the wall clock the grid's hours run on.
       expect(markers).toEqual([

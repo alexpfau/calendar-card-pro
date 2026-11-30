@@ -1137,6 +1137,29 @@ describe('the sidebar’s slots and geometry', () => {
     expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'b', 'a']);
   });
 
+  it('sets every count beside a heading or a label smaller than it, in regular weight', async () => {
+    const card = await mount(CARD, home());
+    await measure(card, { height: 600 });
+    /** A count's winning size, weight and color. */
+    const look = (element: Element | null) => {
+      expect(element).not.toBeNull();
+      return ['font-size', 'font-weight', 'color'].map((property) => winning(element!, property));
+    };
+    const secondary = ['0.75em', '400', 'var(--secondary-text-color)'];
+    const overdue = ['0.75em', '400', 'var(--calendar-card-todo-overdue, var(--todo-overdue-ink))'];
+    // The sidebar's Today segment.
+    expect(look($(card, '.todo-sb-segment[data-mode="today"] .todo-count'))).toEqual(secondary);
+    // All's list cards.
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    const head = `.todo-card-head`;
+    expect(look($(card, `${head} .todo-count`))).toEqual(secondary);
+    expect(look($(card, `${head} .todo-badge`))).toEqual(overdue);
+    // A list's Completed fold.
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    expect(look($(card, '.todo-fold .todo-count'))).toEqual(secondary);
+  });
+
   it('keeps a header’s overdue badge and tag whole beside a long name, here and on the board', async () => {
     // Chores has an overdue to-do; Shopping only takes new ones, so it reads "Add only".
     const lists = {
