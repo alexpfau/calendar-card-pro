@@ -87,6 +87,11 @@ export interface TodoGridInput {
   }>;
   /** `allday_band_max_rows`. */
   readonly maxRows: number;
+  /**
+   * By column, whether the band keeps its last row for the day's "+N more", which counts the
+   * all-day events it has no row for: the day's to-dos are drawn above it.
+   */
+  readonly reserved: ReadonlyArray<boolean>;
   /** The drawn hours, as minutes of the day. */
   readonly startMin: number;
   readonly endMin: number;
@@ -104,12 +109,19 @@ export interface TodoGridInput {
 
 /**
  * What Grid draws of its to-dos, each after an existing part of its own, never in one's place:
- * band pills after the banners, the day marks after the day headers, the markers after the day
- * rules.
+ * band pills after the banners, today's overdue entry after its header where the band has no row
+ * for it, the markers after the day rules.
  */
 export interface TodoGridParts {
-  /** The band rows the to-dos need, the highest used; 0 for none. */
+  /** The band rows the to-dos need, the highest used, a "+N more"'s included; 0 for none. */
   readonly bandRows: number;
+  /**
+   * By column, the day's "+N more" where it counts to-dos or the band keeps a row for it: the
+   * to-dos it counts and its band row. The card draws it, counting its hidden events too.
+   */
+  readonly more: ReadonlyArray<{ readonly todos: number; readonly row: number } | undefined>;
+  /** Columns that ask the card to keep their band's last row for "+N more", a banner holding it. */
+  readonly reserve: ReadonlyArray<number>;
   readonly band: unknown;
   readonly head: unknown;
   readonly plane: unknown;
@@ -138,6 +150,11 @@ export interface TodoLeaves {
   more(todos: unknown, events: number, hidden: number): string;
   /** A wide month day's to-dos, placed on the tracks its events leave free (spec §4.5). */
   month(todos: unknown, day: TodoMonthDay): TodoMonthCell;
+  /**
+   * Whether a wide month day asks its week to keep its last line for "+N more": its to-dos have no
+   * free track and nothing else counts them. Asked before `month`, of the week laid out without it.
+   */
+  monthKeeps(todos: unknown, day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout'>): boolean;
   /**
    * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its
    * name's to-dos (spec §4.6).

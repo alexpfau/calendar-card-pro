@@ -220,15 +220,26 @@ export function monthWeeks(
       Dates.addDays(rowsStart, row * 7 + column),
     );
     const grouped = starts.map((start) => byDate.get(FormatUtils.getLocalDateKey(start)));
+    const events = grouped.map((day) => day?.events ?? []);
+    const layout = MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf);
+    // A day whose to-dos have no line left and nothing yet to count them keeps its last line for
+    // "+N more", which counts them with the event it took that line from. Keeping a line only
+    // frees others' or gives them a "+N more" too, so one round settles every day.
+    const lines = Math.max(0, capacity);
+    const keep = new Set(
+      grouped.flatMap((day, column) =>
+        todoLeaves(day?.todos)?.monthKeeps(day!.todos, { column, capacity: lines, layout })
+          ? [column]
+          : [],
+      ),
+    );
     return {
       starts,
       days: grouped,
-      layout: MonthLayout.layoutMonthWeek(
-        grouped.map((day) => day?.events ?? []),
-        starts,
-        capacity,
-        linesOf,
-      ),
+      layout:
+        keep.size > 0
+          ? MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf, keep)
+          : layout,
     };
   });
 }
@@ -266,7 +277,6 @@ export function monthDrawsRing(
 // Every date format here reads its day in UTC, from `utcCalendarDay`, so a format made before the
 // device's zone changed names the same day after it.
 const firstOfMonthFormats = intlCache<string, Intl.DateTimeFormat | null>();
-const dayNameFormats = intlCache<string, Intl.DateTimeFormat>();
 const fullDateFormats = intlCache<string, Intl.DateTimeFormat>();
 const shorterTitleFormats = intlCache<string, ReadonlyArray<Intl.DateTimeFormat>>();
 const pluralRules = intlCache<string, Intl.PluralRules | null>();
@@ -344,27 +354,6 @@ function firstOfMonthParts(
     else parts.push({ day, text: part.value });
   }
   return parts.filter((part) => part.text !== '');
-}
-
-/**
- * A day named in full, for what "+N more" is spoken as: "Wednesday, November 18".
- *
- * @param date - The day
- * @param language - Card language
- * @returns Its name
- */
-function dayName(date: Date, language: string): string {
-  let format = dayNameFormats.get(language);
-  if (!format) {
-    format = new Intl.DateTimeFormat(intlLocales(language), {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      timeZone: 'UTC',
-    });
-    dayNameFormats.set(language, format);
-  }
-  return format.format(utcCalendarDay(date));
 }
 
 /**
@@ -808,7 +797,7 @@ function renderMore(
     id=${monthItemId(date, 'more')}
     tabindex="-1"
     style=${styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
-    aria-label=${`${text}${parts}, ${dayName(date, language)}`}
+    aria-label=${`${text}${parts}, ${Leaves.dayName(date, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -1748,7 +1737,7 @@ function renderListMore(
   return html`<button
     class="month-day-list-more"
     type="button"
-    aria-label=${`${text}${parts}, ${dayName(day, language)}`}
+    aria-label=${`${text}${parts}, ${Leaves.dayName(day, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);

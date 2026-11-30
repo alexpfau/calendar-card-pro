@@ -151,11 +151,12 @@ todos:
   colored bar stands.
 - List and Columns show up to eight to-dos a day, then **+N more** at the end of the day, after its
   last event, which opens the day's panel with all of it.
-- Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins
-  the day's **+N more**, which names events and to-dos apart. While a check-off or a reopen can
-  still be taken back, no line moves: the overdue count keeps its line, empty, when its last to-do
-  is checked off, and one a reopen brings back is counted after the date, until Home Assistant has
-  the change. Narrower, each to-do adds a segment in its list's color to the bar under its day's
+- Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
+  **+N more**, which names events and to-dos apart; a day whose events fill its lines exactly gives
+  its last line to **+N more**, counting the event it held with the to-dos. While a check-off or a
+  reopen can still be taken back, no line moves: the overdue count keeps its line, empty, when its
+  last to-do is checked off, and one a reopen brings back is shown after the date, until Home
+  Assistant has the change. Narrower, each to-do adds a segment in its list's color to the bar under its day's
   date, in the order the day's list below the month shows it, as an event adds one in its
   calendar's color; a completed to-do counts while `show_completed` keeps it, and an overdue one
   on the day it was due.
@@ -163,11 +164,14 @@ todos:
   as tall as the band's banners so the band keeps its height, and one with a time at that time,
   wherever no event is drawn, lined up with an event starting then and with its lane's events.
   To-dos that would touch are drawn
-  as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted after the day's date,
-  as **+2**, which opens the day's panel. Checking off the last overdue to-do empties today's band
-  row for it, and the row keeps its height until a to-do on a day Grid shows is added, removed or
-  moved, so Grid's events never shift for a check-off. A count a reopen brings back is shown after
-  the date until Home Assistant has the change.
+  as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted in the day's
+  **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
+  day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
+  last line. Where the band has no row for today's overdue count, the count sits after today's
+  date, beside its weather, which gives way to it. Checking off the last overdue to-do empties
+  today's band row for it, and the row keeps its height until a to-do on a day Grid shows is added,
+  removed or moved, so Grid's events never shift for a check-off. A count a reopen brings back is
+  shown after the date until Home Assistant has the change.
 - While any list holds an overdue to-do, today carries a count, such as **⊙ 2** on today's date in
   List, under the date, and in Columns, beside it in the day's header, or **2 overdue** at the top
   of today in Month and Grid. It opens the [sidebar](#the-sidebar) on its Overdue section, or the
@@ -189,9 +193,10 @@ day its events reach, and hides what its limits leave out until it is unfolded. 
 `show_completed: false`, a checked to-do stays on its day for the 3 seconds it can be taken back,
 then leaves. The overdue count on today covers every list, including those kept off the days.
 
-In Grid, a to-do with a time is counted after its date rather than drawn when its time is outside
-the hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do
-with a date alone. Its time decides where it goes; Grid never moves it, and never moves an event.
+In Grid, a to-do is counted in its day's **+N more** rather than drawn when its time is outside the
+hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do with a
+date alone. Its time decides where it goes; Grid never moves it, and moves an event only into the
+day's **+N more**, where the band's last row is an all-day event's and the day needs it for one.
 :::
 
 ::: details When a To-do Shows Twice

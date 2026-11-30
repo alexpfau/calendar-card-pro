@@ -393,8 +393,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-more:focus-visible,
     .todo-grid-pill:focus-visible,
     .todo-grid-marker:focus-visible,
-    .todo-grid-overdue:focus-visible,
-    .todo-grid-more:focus-visible {
+    .todo-grid-overdue:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: -2px;
     }
@@ -1932,15 +1931,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: 500;
     }
 
-    /* The date-row mark, opposite the numeral: its overdue part first, a 24px target of its own,
-       then its count part, which lets presses through to the cell.
+    /* The date-row mark, opposite the numeral: today's overdue entry, a 24px target of its own.
 
        It spans its cell, taking no press of its own, and ends before an unseen copy of the date's
        room (.todo-mark-room): the date's 11.5px end padding, a 1st's month name in the month's
        size and a today tile's 1.45em in the day's, each laid out in the size the date's own part
-       takes, whatever unit the card sets it in. Its parts take the time's size. Where they need
-       more room than is left, each gives up what follows its sign: the overdue part its number,
-       the count part all of it, each wrapping onto a line of its own, out of sight. */
+       takes, whatever unit the card sets it in. It takes the time's size. Where it needs more room
+       than is left, it gives up its number, which wraps onto a line of its own, out of sight. */
     .todo-month-mark {
       z-index: 1;
       display: flex;
@@ -1994,37 +1991,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        reach past it toward the date: the room between the two is a narrow day's tightest. */
     .todo-month-mark[data-week] .todo-mark-overdue {
       justify-content: flex-start;
-    }
-
-    /* A line that is empty unless its ring fits: an item of no width and the line's full height
-       leads it, so a ring with no room wraps onto the next line, out of sight, rather than holding
-       the first. */
-    .todo-mark-count {
-      display: inline-flex;
-      flex: 0 1 auto;
-      flex-wrap: wrap;
-      align-content: flex-start;
-      align-items: center;
-      order: 1;
-      gap: 2px;
-      min-inline-size: 0;
-      block-size: 1em;
-      overflow: hidden;
-      font-size: var(--calendar-card-font-size-time, 0.8em);
-    }
-
-    .todo-mark-count::before {
-      content: '';
-      block-size: 100%;
-      margin-inline-end: -2px;
-    }
-
-    .todo-mark-count > .todo-line-ring {
-      margin-block: 0.075em;
-    }
-
-    .todo-mark-n {
-      display: none;
     }
 
     .todo-mark-overdue {
@@ -2280,18 +2246,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 1em;
     }
 
-    /* A day's mark right after its date: today's overdue number and "+N" for what the day does
-       not draw, each a 24px target. On the date's line where every column leaves it room, else on a
-       second line under the dates; where, the card's measurement says for the whole row. Above
-       the date's own box, which spans its header at z-index 2 and would take every press on the
-       mark's line; the mark takes none but its buttons'. */
+    /* Today's overdue entry after its date, where the band has no row for it: a 24px target on
+       the date's line, which keeps room for it so the weather gives way, else, where the number and
+       the month alone leave none, on a second line; the card's measurement says which. Above the
+       date's own box, which spans its header at z-index 2 and would take every press on its line;
+       the mark takes none but its button's. */
     .todo-grid-mark {
       z-index: 3;
       display: flex;
       align-items: center;
       align-self: end;
       justify-self: start;
-      gap: 4px;
+      gap: 2px;
       min-inline-size: 0;
       font-size: var(--calendar-card-font-size-time, 0.8em);
       line-height: 1;
@@ -2300,9 +2266,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       pointer-events: none;
     }
 
-    /* On the second line its parts wrap within its own column, so a cramped day's never reach the
-       next day's; the card bounds it to the column (grid.ts). A part too wide for it alone wraps
-       its glyph above its number. */
+    /* On the second line it wraps within its own column, so a cramped day's never reaches the next
+       day's; the card bounds it to the column (grid.ts). Too wide for it, its glyph wraps above its
+       number. */
     .todo-grid-mark.below {
       align-self: start;
       flex-wrap: wrap;
@@ -2313,8 +2279,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       max-inline-size: 100%;
     }
 
-    .todo-grid-overdue,
-    .todo-grid-more {
+    .todo-grid-overdue {
       display: inline-flex;
       align-items: center;
       justify-content: center;

@@ -249,6 +249,13 @@ describe('Pick From Preview part map', () => {
         overrides: { toolbar: { ...(config('column').toolbar as object), legend: 'menu' } },
       },
       { view: 'grid' },
+      // Grid again with one band row, which a day of two all-day events gives to its "+N more".
+      {
+        view: 'grid',
+        overrides: {
+          time_grid: { ...(config('grid').time_grid as object), allday_band_max_rows: 1 },
+        },
+      },
       { view: 'month' },
       { view: 'month', width: 375 },
     ];
@@ -405,7 +412,7 @@ describe('Pick From Preview part map', () => {
       '.time events:time_font_size',
       '.grid-now-line, .grid-now-dot layout:time_grid.show_now_line',
       '.grid-event-overflow layout:time_grid.max_simultaneous_events',
-      '.grid-allday-band layout:time_grid.allday_band_max_rows',
+      '.grid-more, .grid-allday-band layout:time_grid.allday_band_max_rows',
       '.grid-weekend layout:time_grid.weekend_background_color',
       '.grid-today layout:time_grid.today_background_color',
       '.grid-day-body layout:time_grid.hour_height',

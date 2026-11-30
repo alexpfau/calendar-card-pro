@@ -37,7 +37,7 @@ const COVERED = Object.freeze({ kind: 'covered' });
 /** What of a probe the measurement watches: its box, the marker's, and its clearance. */
 const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
 
-/** The room the marks after a date need beside it: two 24px targets and the gaps around them. */
+/** The gap between the date's line and the overdue entry after it. */
 const MARK_GAP = 4;
 
 /** A day's mark and its parts, watched for a size a font or a theme changes. */
@@ -75,15 +75,24 @@ interface Timed {
   readonly sig: string;
 }
 
+/**
+ * Where the overdue entry sits in today's header: after its date's line, the weather giving way for
+ * it, or, where the number and the month alone leave it no room, on a second line under the dates.
+ */
+type MarkPlace = 'date' | 'below';
+
 /** The day headers' marks, as last measured. */
 interface Head {
-  /** Whether the marks take a second line under the dates. */
-  readonly below: boolean;
+  /** Each column's place for its mark. */
+  readonly place: readonly MarkPlace[];
   /** Each column's offset from its header's top for a second line, else up from its bottom. */
   readonly block: readonly number[];
-  /** Each column's offset from its header's inline start: after its date, else under it. */
+  /** Each column's offset from its header's inline start: after its line, else under it. */
   readonly inline: readonly number[];
 }
+
+/** No mark measured yet: each on its date's line. */
+const NO_HEAD: Head = { place: [], block: [], inline: [] };
 
 /** One card's Grid, between its render and its measurement. */
 interface GridState {
@@ -105,6 +114,13 @@ interface GridState {
    * checked off is a status, which never moves the band (spec §4.4).
    */
   entries: ReadonlySet<string>;
+  /** Each day's "+N more" row as the leaf last planned it, and as the page last drew it. */
+  moreRows?: string;
+  moreRowsDrawn?: string;
+  /** Whether the last plan moved a "+N more" from where the page drew it. */
+  moreMoved?: boolean;
+  /** The dates that keep room at their end for the overdue entry (`measure`). */
+  roomed: Set<HTMLElement>;
   sizes: WeakMap<Element, string>;
   observed: Set<Element>;
 }
@@ -139,10 +155,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         timed: [],
         moved: false,
         placed: new Map(),
-        head: { below: false, block: [], inline: [] },
+        head: NO_HEAD,
         sizes: new WeakMap(),
         observed: new Set(),
         entries: new Set(),
+        roomed: new Set(),
       };
       states.set(session, state);
       session.onRelease(() => stop(state!));
@@ -160,6 +177,16 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     state.observer = undefined;
     state.observed.clear();
     state.sizes = new WeakMap();
+    giveBack(state, new Set());
+  };
+
+  /** Takes the room kept for the overdue entry from every date but these. */
+  const giveBack = (state: GridState, keep: ReadonlySet<HTMLElement>) => {
+    for (const date of state.roomed) {
+      if (keep.has(date)) continue;
+      date.style.removeProperty('padding-inline-end');
+      state.roomed.delete(date);
+    }
   };
 
   /** A day's timed to-dos, each in its lane where the grid draws lanes. */
@@ -270,24 +297,26 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         >`;
   };
 
-  /** A day's mark after its date: today's overdue number, and what the day does not draw. */
-  const mark = (day: CalendarDay, column: number, count: number, overdue: boolean, head: Head) => {
+  /**
+   * Today's overdue entry after its date, where the band has no row for it: on the date's line,
+   * after the weather, which gives way for it (`measure`).
+   */
+  const mark = (day: CalendarDay, column: number, head: Head) => {
     const { session } = day;
-    const language = session.host.language();
     const block = head.block[column] ?? 0;
     const inline = head.inline[column] ?? 0;
+    const below = head.place[column] === 'below';
     // On the second line it wraps within its own column, never over the next day's.
     const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${inline}px; ${
-      head.below
+      below
         ? `margin-block-start: ${block}px; max-inline-size: calc(100% - ${inline}px)`
         : `margin-block-end: ${block}px`
     }`;
     const overdueText = session.inDirection(String(day.overdue));
     // Its place held while its last overdue to-do's check-off is not yet confirmed: the mark keeps
-    // its width, so the marks never move to a line of their own, or back, within the window.
-    const overduePart = !overdue
-      ? nothing
-      : day.overdue === 0
+    // its width, so the date's line keeps its room for it within the window.
+    const part =
+      day.overdue === 0
         ? html`<span class="todo-grid-overdue todo-grid-held" aria-hidden="true"
             >${h.glyph()}<span>${session.inDirection(String(Math.max(day.settled, 1)))}</span></span
           >`
@@ -310,32 +339,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
                 >${session.inDirection(h.overdueWords(session, day.overdue))}</span
               ></span
             >`;
-    const more = h.moreText(session, count);
-    const countPart =
-      count > 0
-        ? html`<button
-            type="button"
-            class="todo-grid-more todo-target"
-            aria-label=${`${more}${h.moreParts(session, 0, count)}${h.separator(session)}${dayName(day.date, language)}`}
-            data-todo-focus="more"
-            @click=${(ev: Event) => {
-              ev.stopPropagation();
-              if (!session.host.inert()) {
-                session.host.openDay(day.date, ev.currentTarget as HTMLElement);
-              }
-            }}
-            .calendarCardDaySlot=${COVERED}
-          >
-            <span class="todo-line-ring"></span><span>${session.inDirection(`+${count}`)}</span>
-          </button>`
-        : nothing;
     return html`<div
-      class=${head.below ? 'todo-grid-mark todo-cal below' : 'todo-grid-mark todo-cal'}
+      class=${below ? 'todo-grid-mark todo-cal below' : 'todo-grid-mark todo-cal'}
       data-column=${column}
       data-todo-day=${day.key}
       style=${style}
     >
-      ${overduePart}${countPart}
+      ${part}
     </div>`;
   };
 
@@ -454,24 +464,38 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const leaf = (input: TodoGridInput): TodoGridParts => {
     const days = input.days as ReadonlyArray<CalendarDay | undefined>;
     const first = days.find(Boolean);
-    if (!first) return { bandRows: 0, band: nothing, head: nothing, plane: nothing };
+    if (!first) {
+      return { bandRows: 0, band: nothing, head: nothing, plane: nothing, more: [], reserve: [] };
+    }
     const { session } = first;
     const state = stateOf(session);
     const timed = days.map((day) => (day ? timedOf(session, day, input) : undefined));
     state.input = input;
     state.days = days;
     state.timed = timed;
+    // Each day's markers, measured for these to-dos, these hours and these lanes, or none yet.
+    const measured = days.map((day, column) => {
+      const placed = day && state.placed.get(day.key);
+      return placed && placed.sig === timed[column]!.sig ? placed.plan : undefined;
+    });
     const band = planGridBand(
       days.map(
-        (day) =>
+        (day, column) =>
           day && {
             todos: day.todos.filter((todo) => todo.minute === null),
             entry: entryWanted(day) || (state.entries.has(day.key) && !day.sidebarOpen),
+            // What the plane does not draw, once it is measured: until then none is known hidden.
+            extra: measured[column]?.hidden.length ?? 0,
           },
       ),
       input.banners,
       input.maxRows,
+      input.reserved,
     );
+    // A "+N more" that opens or leaves a band row moves the hours, as a pill does: told against
+    // what the page last drew, so the last plan of a render decides.
+    state.moreRows = band.columns.map((column) => column?.more?.row ?? 0).join();
+    state.moreMoved = state.moreRowsDrawn !== undefined && state.moreRows !== state.moreRowsDrawn;
     const bandItems: Array<readonly [string, TemplateResult]> = [];
     const marks: TemplateResult[] = [];
     const layers: TemplateResult[] = [];
@@ -489,14 +513,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         bandItems.push([todo.row.key, pill(day, todo, column, row)]);
       }
       const times = timed[column]!;
-      const placed = state.placed.get(day.key);
-      // Measured for these to-dos, these hours and these lanes, or nothing is drawn yet.
-      const markers = placed && placed.sig === times.sig ? placed.plan : undefined;
-      const hidden = markers ? markers.hidden.length : times.slotted.length;
-      const count = plan.left + hidden;
-      // Its overdue part where the entry has its place and no band row, drawn or held unseen.
-      const overdue = day.entryPlace && plan.entryRow === undefined;
-      if (count > 0 || overdue) marks.push(mark(day, column, count, overdue, state.head));
+      const markers = measured[column];
+      // The entry after the date where it has its place and no band row, drawn or held unseen.
+      if (day.entryPlace && plan.entryRow === undefined) marks.push(mark(day, column, state.head));
       if (times.slotted.length === 0) return;
       const byId = new Map(times.slotted.map((slot) => [slot.todo.row.key, slot] as const));
       layers.push(
@@ -529,6 +548,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       ),
       head: marks,
       plane: layers,
+      more: band.columns.map((column) => column?.more),
+      reserve: band.columns.flatMap((column, index) => (column?.reserve ? [index] : [])),
     };
   };
 
@@ -634,6 +655,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const measure = (session: Session) => {
     const state = states.get(session);
     if (!state) return;
+    state.moreRowsDrawn = state.moreRows;
     const root = session.host.root();
     const input = state.input;
     const container = root?.querySelector('.grid-container');
@@ -702,22 +724,40 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         changed = true;
       }
     });
-    // The marks right after each date share its line where every column leaves them room, else all
-    // take a second line under the dates, measured once for the whole row (spec decision 46).
+    // The overdue entry goes after today's date's line, which keeps room for it at its end: the
+    // weather, drawn in the line's flexible track, truncates rather than run under it. Only where the
+    // number and the month alone leave it no room does it take a second line under the dates.
     const marks = [...root.querySelectorAll<HTMLElement>('.todo-grid-mark')];
+    const roomed = new Set<HTMLElement>();
     if (marks.length > 0) {
-      let below = false;
-      const after: number[] = [];
-      const start: number[] = [];
-      const up: number[] = [];
+      const place: MarkPlace[] = [];
+      const inline: number[] = [];
+      const block: number[] = [];
       let under = 0;
       for (const element of marks) {
         const column = Number(element.dataset.column);
         const header = headers[column];
-        const date = header?.querySelector('.column-date-content');
+        const date = header?.querySelector<HTMLElement>('.column-date-content');
         if (!header || !date) continue;
         watched.push(header);
+        // Its width on one line: on the second line it wraps within its column, and its narrower
+        // box there must not bring it back up. Watched, since a font or a theme can widen it with
+        // nothing redrawn.
+        watched.push(element, ...element.children);
+        const pieces = [...element.children].map((part) => part.getBoundingClientRect().width);
+        const width = Math.max(
+          element.getBoundingClientRect().width,
+          element.scrollWidth,
+          pieces.reduce((sum, piece) => sum + piece, 0),
+        );
+        const room = `${Math.ceil(width + MARK_GAP)}px`;
+        if (date.style.getPropertyValue('padding-inline-end') !== room) {
+          date.style.setProperty('padding-inline-end', room);
+        }
+        roomed.add(date);
+        state.roomed.add(date);
         const cell = header.getBoundingClientRect();
+        const rtl = getComputedStyle(header).direction === 'rtl';
         // The date's line is its number, its month and its weather: a mark after the month alone
         // was drawn over the weather. A part drawn empty has no box and takes no room. Each is
         // watched, since the weather can widen in its track and leave the header's size alone.
@@ -727,55 +767,54 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           .map((part) => part.getBoundingClientRect())
           .filter((box) => box.width > 0 && box.height > 0);
         const line = parts.length ? parts : [date.getBoundingClientRect()];
-        const rtl = getComputedStyle(header).direction === 'rtl';
         const edge = rtl
           ? cell.right - Math.min(...line.map((box) => box.left))
           : Math.max(...line.map((box) => box.right)) - cell.left;
         const lead = rtl
           ? cell.right - Math.max(...line.map((box) => box.right))
           : Math.min(...line.map((box) => box.left)) - cell.left;
-        // Its width on one line, its parts and the gaps between them: a mark on the second line
-        // wraps within its column, and its narrower box there must not bring it back up. Watched,
-        // since a font or a theme can widen it with nothing redrawn.
-        watched.push(element, ...element.children);
-        const pieces = [...element.children].map((part) => part.getBoundingClientRect().width);
-        const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
-        const width = Math.max(
-          element.getBoundingClientRect().width,
-          element.scrollWidth,
-          pieces.reduce((sum, piece) => sum + piece, 0) + gap * Math.max(0, pieces.length - 1),
-        );
-        if (cell.width - edge < width + MARK_GAP) below = true;
-        after[column] = Math.round(edge + MARK_GAP);
-        start[column] = Math.max(0, Math.round(lead));
-        up[column] = Math.max(
-          0,
-          Math.round(cell.bottom - Math.max(...line.map((box) => box.bottom))),
-        );
-        under = Math.max(
-          under,
-          (header.firstElementChild ?? header).getBoundingClientRect().height,
-        );
+        if (cell.width - edge >= width + MARK_GAP) {
+          place[column] = 'date';
+          inline[column] = Math.round(edge + MARK_GAP);
+          block[column] = Math.max(
+            0,
+            Math.round(cell.bottom - Math.max(...line.map((box) => box.bottom))),
+          );
+        } else {
+          // Off the date's line, which keeps no room for it then.
+          roomed.delete(date);
+          place[column] = 'below';
+          inline[column] = Math.max(0, Math.round(lead));
+          under = Math.max(
+            under,
+            (header.firstElementChild ?? header).getBoundingClientRect().height,
+          );
+        }
       }
-      const head: Head = below
-        ? { below, block: up.map(() => Math.round(under)), inline: start }
-        : { below, block: up, inline: after };
-      const same = (a: readonly number[], b: readonly number[]) =>
+      // Every second line at one height: the tallest header's, which the row takes anyway.
+      place.forEach((each, column) => {
+        if (each === 'below') block[column] = Math.round(under);
+      });
+      const head: Head = { place, block, inline };
+      const same = <T>(a: readonly T[], b: readonly T[]) =>
         a.length === b.length && a.every((value, index) => value === b[index]);
       if (
-        head.below !== state.head.below ||
+        !same(head.place, state.head.place) ||
         !same(head.block, state.head.block) ||
         !same(head.inline, state.head.inline)
       ) {
-        if (head.below !== state.head.below) state.moved = true;
+        // A second line, come or gone, moves the band and the hours under the headers.
+        const lower = (each: Head) => each.place.some((at) => at === 'below');
+        if (lower(head) !== lower(state.head)) state.moved = true;
         state.head = head;
         changed = true;
       }
-    } else if (state.head.below) {
-      state.head = { below: false, block: [], inline: [] };
-      state.moved = true;
+    } else if (state.head.place.length > 0) {
+      if (state.head.place.some((at) => at === 'below')) state.moved = true;
+      state.head = NO_HEAD;
       changed = true;
     }
+    giveBack(state, roomed);
     observe(session, state, watched);
     for (const layer of layersIn(session)) layer.removeAttribute('data-stale');
     if (changed) session.host.requestUpdate();
@@ -820,8 +859,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     },
     moved(session) {
       const state = states.get(session);
-      if (!state?.moved) return false;
+      if (!state?.moved && !state?.moreMoved) return false;
       state.moved = false;
+      state.moreMoved = false;
       return true;
     },
     measure,

@@ -13,6 +13,7 @@ import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
@@ -158,6 +159,31 @@ export function scaleDateSize(value: string, scale: number): string {
  */
 export function maxDateScale(config: Types.Config): number {
   return Math.max(1, dateScale(config, true, false), dateScale(config, false, true));
+}
+
+// Read in UTC, from `utcCalendarDay`, so a format made before the device's zone changed names the
+// same day after it.
+const dayNameFormats = intlCache<string, Intl.DateTimeFormat>();
+
+/**
+ * A day named in full, for what "+N more" is spoken as: "Wednesday, November 18".
+ *
+ * @param date - The day
+ * @param language - Card language
+ * @returns Its name
+ */
+export function dayName(date: Date, language: string): string {
+  let format = dayNameFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlLocales(language), {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+    dayNameFormats.set(language, format);
+  }
+  return format.format(utcCalendarDay(date));
 }
 
 //-----------------------------------------------------------------------------

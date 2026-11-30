@@ -1571,6 +1571,8 @@ describe('the renderers’ and the popover’s seams', () => {
       band: [],
       head: [],
       plane: input.days.filter(Boolean).map((todos) => mark('grid', todos)),
+      more: [],
+      reserve: [],
     }),
     // The day's events in their own order, then one row marking its to-dos.
     rows: (layout, todos, rows) => [
@@ -1585,6 +1587,7 @@ describe('the renderers’ and the popover’s seams', () => {
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
+    monthKeeps: () => false,
     // The day's events, then one segment standing for its to-dos.
     narrow: (_todos, events) => ({
       name: '',

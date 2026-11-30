@@ -291,9 +291,12 @@ const markers = (card: Card) =>
       `${marker.closest<HTMLElement>('.todo-grid-day')!.dataset.column} ${text(marker)} ${topOf(marker)}`,
   );
 
-/** Each day's mark, as `column text`. */
-const marks = (card: Card) =>
-  $$(card, '.todo-grid-mark').map((mark) => `${mark.dataset.column} ${text(mark)}`);
+/** Each day's "+N more" in the band, as `column/row text`, its column counted from 0. */
+const mores = (card: Card) =>
+  $$(card, '.grid-more').map(
+    (more) =>
+      `${Number(styleOf(more, 'grid-column')) - 2}/${styleOf(more, 'grid-row')} ${text(more)}`,
+  );
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -345,24 +348,74 @@ describe('the band plan', () => {
   it('puts the entry first, then the pills, on the rows no banner holds in the column', () => {
     const plan = planGridBand(
       [
-        { todos: [todo('a'), todo('b')], entry: true },
+        { todos: [todo('a'), todo('b')], entry: true, extra: 0 },
         undefined,
-        { todos: [todo('c')], entry: false },
+        { todos: [todo('c')], entry: false, extra: 0 },
       ],
       [{ column: 0, span: 2, row: 1 }],
-      3,
+      4,
     );
-    expect(plan.columns[0]).toMatchObject({ entryRow: 2, left: 1 });
-    expect(plan.columns[0]!.pills.map((pill) => pill.row)).toEqual([3]);
+    expect(plan.columns[0]).toMatchObject({ entryRow: 2, left: 0, reserve: false });
+    expect(plan.columns[0]!.pills.map((pill) => pill.row)).toEqual([3, 4]);
+    expect(plan.columns[0]!.more).toBeUndefined();
     expect(plan.columns[1]).toBeUndefined();
     expect(plan.columns[2]!.pills.map((pill) => pill.row)).toEqual([1]);
-    expect(plan.rows).toBe(3);
+    expect(plan.rows).toBe(4);
   });
 
-  it('opens no row past allday_band_max_rows, and counts what it leaves', () => {
-    const plan = planGridBand([{ todos: [todo('a'), todo('b')], entry: false }], [], 1);
-    expect(plan.columns[0]).toMatchObject({ left: 1 });
-    expect(plan.rows).toBe(1);
+  it('gives a day’s last pill row to its "+N more" where its pills do not all fit', () => {
+    const plan = planGridBand(
+      [{ todos: [todo('a'), todo('b')], entry: true, extra: 0 }],
+      [{ column: 0, span: 1, row: 1 }],
+      3,
+    );
+    // The entry on row 2, row 3 the "+N more" counting both pills.
+    expect(plan.columns[0]).toMatchObject({
+      entryRow: 2,
+      pills: [],
+      left: 2,
+      more: { todos: 2, row: 3 },
+    });
+    expect(plan.rows).toBe(3);
+    const one = planGridBand([{ todos: [todo('a'), todo('b')], entry: false, extra: 0 }], [], 1);
+    expect(one.columns[0]).toMatchObject({ pills: [], left: 2, more: { todos: 2, row: 1 } });
+    expect(one.rows).toBe(1);
+  });
+
+  it('counts timed to-dos the plane does not draw on the lowest free row, opening one', () => {
+    const plan = planGridBand(
+      [
+        { todos: [], entry: false, extra: 2 },
+        { todos: [todo('a')], entry: false, extra: 1 },
+      ],
+      [],
+      3,
+    );
+    expect(plan.columns[0]).toMatchObject({ pills: [], more: { todos: 2, row: 1 } });
+    expect(plan.columns[1]).toMatchObject({ pills: [{ row: 1 }], more: { todos: 1, row: 2 } });
+    expect(plan.rows).toBe(2);
+  });
+
+  it('draws above a row the card keeps, and asks for one only where no pill can give it up', () => {
+    const kept = planGridBand([{ todos: [todo('a'), todo('b')], entry: false, extra: 0 }], [], 2, [
+      true,
+    ]);
+    expect(kept.columns[0]).toMatchObject({
+      pills: [{ row: 1 }],
+      left: 1,
+      more: { todos: 1, row: 2 },
+    });
+    // Every row a banner's: nothing of its own to give up, so it asks for the last.
+    const asks = planGridBand(
+      [{ todos: [], entry: false, extra: 1 }],
+      [
+        { column: 0, span: 1, row: 1 },
+        { column: 0, span: 1, row: 2 },
+      ],
+      2,
+    );
+    expect(asks.columns[0]).toMatchObject({ reserve: true });
+    expect(asks.columns[0]!.more).toBeUndefined();
   });
 });
 
@@ -596,14 +649,15 @@ describe('Grid’s to-dos', () => {
     const card = await mount();
     // Today is the grid's first day, column 2; the band opened for them, Camp keeping its row.
     expect(pills(card)).toEqual(['2/1 1 overdue', '2/2 Call the dentist', '3/1 Pack the swim bag']);
-    expect($(card, '.grid-allday-band')!.style.gridTemplateRows).toBe('repeat(2, auto)');
+    // A third row for today's "+N more", for the timed ones an unmeasured plane does not draw.
+    expect($(card, '.grid-allday-band')!.style.gridTemplateRows).toBe('repeat(3, auto)');
     expect(text($(card, '.grid-banner-title'))).toBe('Camp');
   });
 
-  it('counts every timed one in its day’s mark until the plane is measured', async () => {
+  it('counts every timed one the plane does not draw in its day’s "+N more", on its lowest free row', async () => {
     const card = await mount();
     expect($$(card, '.todo-grid-marker')).toHaveLength(0);
-    expect(marks(card)).toEqual(['0 +4', '1 +1']);
+    expect(mores(card)).toEqual(['0/3 +4 more', '1/2 +1 more']);
   });
 
   it('draws a timed one where no event is, collapses those that meet, counts the rest', async () => {
@@ -615,7 +669,7 @@ describe('Grid’s to-dos', () => {
       '1 Pick up the parcel 46.666666666666664%',
     ]);
     // Today counts the one over Football and the one after the drawn hours.
-    expect(marks(card)).toEqual(['0 +2']);
+    expect(mores(card)).toEqual(['0/3 +2 more']);
   });
 
   it('opens a marker’s details, and the Day Panel from a collapsed marker or the mark', async () => {
@@ -645,10 +699,10 @@ describe('Grid’s to-dos', () => {
     }
   });
 
-  it('names the mark by what it counts, and keeps a press on any part off the slots', async () => {
+  it('names the "+N more" by what it counts, and keeps a press on any part off the slots', async () => {
     unlayOut = layOutGrid();
     const card = await mount({ day_tap_action: { action: 'add-event' } });
-    const more = $(card, '.todo-grid-more')!;
+    const more = $(card, '.grid-more')!;
     expect(more.getAttribute('aria-label')).toBe('+2 more, 2 to-dos, Wednesday, June 17');
     const dialogs: string[] = [];
     card.addEventListener('show-dialog', (ev) =>
@@ -671,58 +725,103 @@ describe('Grid’s to-dos', () => {
     expect(text($(open, '.todo-grid-overdue'))).toContain('1');
     document.body.replaceChildren();
 
-    lists = { [CHORES]: CHORE_ITEMS.filter((item) => item.uid !== 'g1'), [SHOPPING]: [] };
-    const full = await mount({
-      time_grid: { allday_band_max_rows: 1 },
-      days_to_show: 4,
-    });
+    lists = {
+      [CHORES]: CHORE_ITEMS.filter((item) => !['g1', 'g4', 'g5'].includes(item.uid ?? '')),
+      [SHOPPING]: [],
+    };
+    unlayOut = layOutGrid();
+    const free = await mount({ time_grid: { allday_band_max_rows: 1 }, days_to_show: 4 });
     // Friday's Camp holds the one row on its days, not today's: today's entry takes it.
-    expect(pills(full)[0]).toBe('2/1 1 overdue');
+    expect(pills(free)[0]).toBe('2/1 1 overdue');
+    document.body.replaceChildren();
+
+    // With to-dos the plane does not draw, today's one row is its "+N more": the entry goes after
+    // its date, as Month's goes to its date row.
+    lists = { [CHORES]: CHORE_ITEMS.filter((item) => item.uid !== 'g1'), [SHOPPING]: [] };
+    const full = await mount({ time_grid: { allday_band_max_rows: 1 }, days_to_show: 4 });
+    expect(pills(full).some((pill) => pill.includes('overdue'))).toBe(false);
+    expect(mores(full)[0]).toBe('0/1 +2 more');
+    expect(text($(full, '.todo-grid-mark .todo-grid-overdue'))).toContain('1');
   });
 
-  it('puts a day’s mark right after its date, on the date’s line', async () => {
+  it('puts today’s overdue entry right after its date, on the date’s line, keeping its room', async () => {
     unlayOut = layOutGrid();
-    const card = await mount();
+    const card = await mount({ todos: { sidebar: 'open' } }, 1600);
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    // The date's line ends 60px into its 150px column; the mark starts 4px after it, at its bottom.
+    // The date's line ends 60px into its 150px column; the entry starts 4px after it, at its bottom.
     expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '5px']);
+    // Its line keeps the entry's 30px and the gap at its end; no other day's keeps any.
+    const room = $$(card, '.grid-day-header .column-date-content').map(
+      (date) => date.style.paddingInlineEnd,
+    );
+    expect(room[0]).toBe('34px');
+    expect(room.slice(1).every((each) => each === '')).toBe(true);
   });
 
-  it('puts a day’s mark after the day’s weather, never over it', async () => {
+  it('puts the entry after the day’s weather, never over it', async () => {
     setWeatherWidth(40);
     unlayOut = layOutGrid();
-    const card = await mount({
-      weather_entity: WEATHER,
-      time_grid: { weather: { position: 'both' } },
-    });
+    const card = await mount(
+      {
+        todos: { sidebar: 'open' },
+        weather_entity: WEATHER,
+        time_grid: { weather: { position: 'both' } },
+      },
+      1600,
+    );
     expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    // The date's line ends at 60px, the weather 6px after it and 40 wide; the mark 4px after that.
+    // The date's line ends at 60px, the weather 6px after it and 40 wide; the entry 4px after that.
     expect(mark.style.marginInlineStart).toBe('110px');
   });
 
-  it('keeps a day’s mark after its date where the day’s weather draws nothing', async () => {
+  it('keeps the entry beside the weather where it is wide, the weather giving way', async () => {
+    setWeatherWidth(70);
     unlayOut = layOutGrid();
-    const card = await mount({
-      weather_entity: WEATHER,
-      time_grid: {
-        weather: { position: 'date', date: { show_conditions: false, show_high_temp: false } },
+    const card = await mount(
+      {
+        todos: { sidebar: 'open' },
+        weather_entity: WEATHER,
+        time_grid: { weather: { position: 'date' } },
       },
-    });
+      1600,
+    );
+    // 70px after the date would reach 136px; the line keeps 34px, so the weather takes 50.
+    const mark = $(card, '.todo-grid-mark')!;
+    expect(mark.classList.contains('below')).toBe(false);
+    expect(mark.style.marginInlineStart).toBe('120px');
+  });
+
+  it('keeps the entry after its date where the day’s weather draws nothing', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount(
+      {
+        todos: { sidebar: 'open' },
+        weather_entity: WEATHER,
+        time_grid: {
+          weather: { position: 'date', date: { show_conditions: false, show_high_temp: false } },
+        },
+      },
+      1600,
+    );
     expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
     expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
   });
 
-  it('moves a day’s mark after the weather a forecast brings once it was measured', async () => {
+  it('moves the entry after the weather a forecast brings once it was measured', async () => {
     setWeatherWidth(40);
     heldForecast = [];
     unlayOut = layOutGrid();
-    const card = await mount({
-      weather_entity: WEATHER,
-      time_grid: { weather: { position: 'date' } },
-    });
+    const card = await mount(
+      {
+        todos: { sidebar: 'open' },
+        weather_entity: WEATHER,
+        time_grid: { weather: { position: 'date' } },
+      },
+      1600,
+    );
     expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
     for (const send of heldForecast) send();
     await play(card);
@@ -730,56 +829,44 @@ describe('Grid’s to-dos', () => {
     expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('110px');
   });
 
-  it('takes a second line under every date where the weather leaves its marks no room', async () => {
-    setWeatherWidth(70);
-    unlayOut = layOutGrid();
-    const card = await mount({
-      weather_entity: WEATHER,
-      time_grid: { weather: { position: 'date' } },
-    });
-    const head = $$(card, '.todo-grid-mark');
-    expect(head.length).toBeGreaterThan(0);
-    expect(head.every((mark) => mark.classList.contains('below'))).toBe(true);
-  });
-
   it('measures again when the weather’s own size is reported changed, the markers shown', async () => {
-    setWeatherWidth(40);
+    setWeatherWidth(30);
     unlayOut = layOutGrid();
-    const card = await mount({
-      weather_entity: WEATHER,
-      time_grid: { weather: { position: 'date' } },
-    });
-    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('110px');
+    const card = await mount(
+      {
+        todos: { sidebar: 'open' },
+        weather_entity: WEATHER,
+        time_grid: { weather: { position: 'date' } },
+      },
+      1600,
+    );
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('100px');
     const weather = $(card, '.grid-day-header .weather')!;
-    expect(deliverWidth(weather, 40, 20)).toBeGreaterThan(0);
+    expect(deliverWidth(weather, 30, 20)).toBeGreaterThan(0);
     await play(card, 100);
     // The weather widens in its track, as a font or a theme widens it: the header keeps its size.
-    setWeatherWidth(50);
-    deliverWidth(weather, 50, 20);
+    setWeatherWidth(40);
+    deliverWidth(weather, 40, 20);
     const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
     expect(stale().every((each) => !each)).toBe(true);
     await play(card, 100);
-    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('120px');
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('110px');
   });
 
-  it('keeps the marks on their second line, each wrapping within its own column', async () => {
-    // Today's mark holds the overdue number and "+N", 64px on one line: 60px after the date
-    // leaves it no room, while one part, as wide as the mark is wrapped, would fit there.
-    setDateWidth(90);
+  it('takes a second line under the dates where the number and the month leave it no room', async () => {
+    setDateWidth(140);
     unlayOut = layOutGrid();
-    const card = await mount({ todos: { sidebar: 'open' } });
-    const today = () => $(card, '.todo-grid-mark[data-column="0"]')!;
-    expect(today().childElementCount).toBe(2);
-    const where = () =>
-      $$(card, '.todo-grid-mark').map(
-        (mark) => `${mark.classList.contains('below')} ${styleOf(mark, 'max-inline-size')}`,
-      );
-    const first = where();
-    expect(first.every((each) => each === 'true calc(100% - 0px)')).toBe(true);
+    const card = await mount({ todos: { sidebar: 'open' } }, 1600);
+    const mark = () => $(card, '.todo-grid-mark')!;
+    expect(mark().classList.contains('below')).toBe(true);
+    expect(mark().style.marginBlockStart).toBe('50px');
+    // Off the date's line, which keeps no room for it, and within its own column.
+    expect($(card, '.grid-day-header .column-date-content')!.style.paddingInlineEnd).toBe('');
+    expect(styleOf(mark(), 'max-inline-size')).toBe('calc(100% - 0px)');
     card.requestUpdate();
     await play(card, 100);
-    expect(where()).toEqual(first);
-    // Bounded to the column, its parts wrap there, and a part too wide alone wraps its glyph.
+    expect(mark().classList.contains('below')).toBe(true);
+    // Bounded to the column, too wide for it, its glyph wraps above its number.
     const wraps = declarations(todoStyles(css).cssText)
       .filter(
         (each) =>
@@ -794,14 +881,14 @@ describe('Grid’s to-dos', () => {
     ]);
   });
 
-  it('measures again when a mark’s own size is reported changed, the markers shown', async () => {
+  it('measures again when the entry’s own size is reported changed, the markers shown', async () => {
     unlayOut = layOutGrid();
-    const card = await mount();
+    const card = await mount({ todos: { sidebar: 'open' } }, 1600);
     const mark = () => $(card, '.todo-grid-mark')!;
     expect(mark().classList.contains('below')).toBe(false);
     expect(deliverWidth(mark(), 30, 24)).toBeGreaterThan(0);
     await play(card, 100);
-    // A larger font widens its parts past the 86px the date leaves them, with nothing redrawn.
+    // A larger font widens it past the 90px the date leaves it, with nothing redrawn.
     setMarkPartWidth(90);
     deliverWidth(mark(), 90, 24);
     const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
@@ -810,7 +897,7 @@ describe('Grid’s to-dos', () => {
     expect(mark().classList.contains('below')).toBe(true);
   });
 
-  it('paints a day’s mark over its date’s box, which spans the header, so a press reaches it', () => {
+  it('paints the entry over its date’s box, which spans the header, so a press reaches it', () => {
     const zIndex = (sheet: string, selector: string) =>
       Number(
         declarations(sheet).find(
@@ -825,13 +912,52 @@ describe('Grid’s to-dos', () => {
     );
   });
 
-  it('takes a second line under every date where one column leaves its marks no room', async () => {
-    setDateWidth(140);
+  it('opens the Day Panel from the band’s "+N more" on a card without lists, and keeps it open', async () => {
+    moreEvents = [
+      {
+        calendar: ANNA,
+        summary: 'Fair',
+        start: { date: '2026-06-19' },
+        end: { date: '2026-06-20' },
+      },
+    ];
+    const card = await mount({ todo_lists: [], time_grid: { allday_band_max_rows: 1 } });
+    // Friday holds Camp and the fair in one row: "+2 more", Camp counted on each of its days.
+    expect(mores(card)).toEqual(['2/1 +2 more', '3/1 +1 more', '4/1 +1 more']);
+    expect($$(card, '.grid-banner')).toEqual([]);
+    $(card, '.grid-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector(DAY_PANEL_TAG) as HTMLElement & { open?: boolean };
+    const rows = text(panel?.shadowRoot?.querySelector('.day-panel'));
+    expect(rows).toContain('Camp');
+    expect(rows).toContain('Fair');
+    // A later update of the card leaves it open: it belongs to the "+N more" it opened from.
+    card.requestUpdate();
+    await play(card);
+    expect(text(panel.shadowRoot?.querySelector('.day-panel'))).toContain('Fair');
+  });
+
+  it('keeps a day’s band row for "+N more" where its to-dos need it and a banner holds it', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: [pushed('x1', 'Bring the bike in', { due: '2026-06-19T22:30:00Z' })],
+      [SHOPPING]: [],
+    };
+    const card = await mount({ time_grid: { allday_band_max_rows: 1 } });
+    // Friday's one row is Camp's; its to-do after the drawn hours needs a "+N more", so the row is
+    // the day's "+N more", counting both, and Camp is counted on each of its days.
+    expect(mores(card)).toEqual(['2/1 +2 more', '3/1 +1 more', '4/1 +1 more']);
+    expect($(card, '.grid-more')!.getAttribute('aria-label')).toBe(
+      '+2 more, 1 event, 1 to-do, Friday, June 19',
+    );
+    expect($$(card, '.grid-banner')).toEqual([]);
+  });
+
+  it('draws no count of to-dos in a day’s header', async () => {
     unlayOut = layOutGrid();
     const card = await mount();
-    const head = $$(card, '.todo-grid-mark');
-    expect(head.every((mark) => mark.classList.contains('below'))).toBe(true);
-    expect(head.every((mark) => mark.style.marginBlockStart === '50px')).toBe(true);
+    expect($$(card, '.todo-grid-mark')).toEqual([]);
+    expect($$(card, '.grid-head .todo-line-ring')).toEqual([]);
   });
 });
 
@@ -920,13 +1046,13 @@ describe('a press on a Grid pill or marker', () => {
       );
     const before = { band: band(), top: topOf(marker()) };
     expect(before.band.slice(1)).toEqual(['3/1 Pack the swim bag']);
-    expect(marks(card)).toEqual([]);
+    expect(mores(card)).toEqual([]);
     pressLine(marker(), 'mouse', ON_RING);
     await play(card, 100);
     expect(marker().classList.contains('todo-completed')).toBe(false);
     // Nor a count after today's date, which could take the marks to a line of their own: the
     // count comes with its place, once confirmed. The marker shows it overdue meanwhile.
-    expect(marks(card)).toEqual([]);
+    expect(mores(card)).toEqual([]);
     expect(marker().classList.contains('todo-overdue')).toBe(true);
     expect({ band: band(), top: topOf(marker()) }).toEqual(before);
     vi.advanceTimersByTime(TODO_GRACE_MS + 500);
@@ -1040,7 +1166,7 @@ describe('Grid measuring again', () => {
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     try {
       unlayOut = layOutGrid();
-      const card = await mount();
+      const card = await mount({ todos: { sidebar: 'open' } }, 1600);
       const mark = () => $(card, '.todo-grid-mark')!;
       expect(mark().style.marginInlineStart).toBe('64px');
       // The font lands and widens the date; the header, and so every size observed, stays.
@@ -1063,8 +1189,8 @@ describe('Grid measuring again', () => {
 
   it('measures a size its observer reports in the next frame, never inside the report', async () => {
     unlayOut = layOutGrid();
-    const card = await mount();
-    expect(marks(card).length).toBeGreaterThan(0);
+    const card = await mount({ todos: { sidebar: 'open' } }, 1600);
+    expect($$(card, '.todo-grid-mark').length).toBeGreaterThan(0);
     expect($$(card, '.todo-grid-mark').some((mark) => mark.classList.contains('below'))).toBe(
       false,
     );
@@ -1158,7 +1284,7 @@ describe('a new event’s block in Grid', () => {
     params!.changed!(draft(14));
     await settle([card]);
     expect(parcel()).toEqual([]);
-    expect(marks(card).find((mark) => mark.startsWith('1 '))).toContain('+1');
+    expect(mores(card).find((more) => more.startsWith('1/'))).toContain('+1');
     params!.changed!(draft(11));
     await settle([card]);
     expect(parcel()).toHaveLength(1);
@@ -1211,7 +1337,7 @@ describe('Grid’s lanes', () => {
     ]);
     // After the drawn hours: counted. Shopping names no lane: on no day, counted nowhere (spec §5,
     // amended in backlog item 493); it stays in the sidebar and the To-dos view.
-    expect(marks(card)[0]).toBe('0 +1');
+    expect(mores(card)[0]).toBe('0/3 +1 more');
     // Date-only ones stay in the band the lanes share, a list in no lane's not among them.
     expect(pills(card)).toContain('2/2 Call the dentist');
     expect(pills(card).join()).not.toContain('Post the letter');
@@ -1457,7 +1583,7 @@ describe('a timed to-do beside an event at its minute', () => {
     };
     const card = await mount();
     expect(markers(card)).toEqual(each.drawn ? ['1 Post the letter 40%'] : []);
-    expect(marks(card)).toEqual(each.drawn ? [] : ['1 +1']);
+    expect(mores(card)).toEqual(each.drawn ? [] : ['1/1 +1 more']);
   });
 
   it('is placed where the browser draws its probe, which is drawn for each timed to-do', async () => {
@@ -1544,7 +1670,8 @@ describe('Grid’s events beside its to-dos', () => {
     await push(card, CHORES, returned);
     expect($(card, '.todo-grid-entry')).toBeNull();
     expect(pills(card)).toEqual(['2/2 Call the dentist', '3/1 Pack the swim bag']);
-    expect(rows()).toBe('repeat(2, auto)');
+    // Today's third row is its "+N more", for the timed ones the plane does not draw.
+    expect(rows()).toBe('repeat(3, auto)');
     expect(struts(card)).toEqual(['2/1']);
     const strut = $(card, '.todo-grid-strut')!;
     expect(strut.getAttribute('aria-hidden')).toBe('true');
@@ -1625,7 +1752,7 @@ describe('Grid’s events beside its to-dos', () => {
     );
     await push(card, CHORES, returned);
     expect($(card, '.todo-grid-entry')).toBeNull();
-    expect(rows()).toBe('repeat(2, auto)');
+    expect(rows()).toBe('repeat(3, auto)');
     expect(struts(card)).toEqual(['2/1']);
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((full) => !full)).toBe(true);

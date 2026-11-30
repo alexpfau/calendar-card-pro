@@ -7003,6 +7003,51 @@ export const cardStyles = css`
     border-radius: 999px;
   }
 
+  /* A day's "+N more" in the all-day band: on its own row, as tall as a banner, its text in the
+     banner title's size and line height with the banner's padding around it, so a row it opens is
+     a banner's height and a day with one lines up with its neighbors. Drawn as a month's is. */
+  .grid-more {
+    box-sizing: border-box;
+    justify-self: stretch;
+    min-width: 0;
+    padding: 1px 6px;
+    overflow: hidden;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    font: inherit;
+    font-size: var(--calendar-card-font-size-event);
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .grid-more:hover {
+      background-color: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+    }
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    @media (hover: hover) {
+      .grid-more:hover {
+        background-color: rgba(128, 128, 128, 0.08);
+      }
+    }
+  }
+
+  .grid-more:focus {
+    outline: none;
+  }
+
+  .grid-more:focus-visible {
+    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline-offset: -2px;
+  }
+
   /* Squared back off where the event carries on past the window edge. Logical corners,
      so the squared end follows the text direction the same way the marks below do. */
   .grid-banner.continues-before {

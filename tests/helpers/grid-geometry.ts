@@ -7,9 +7,10 @@
  * `.grid-event` composes them: the block gap is 1 px and the rule
  * `--calendar-card-grid-rule-width`, as the container writes it;
  * day headers are 150 px wide and 50 tall, their date's line a set width (`setDateWidth`), and a
- * day's weather, where it draws one, 6 px after it and a set width (`setWeatherWidth`); a day's
- * mark is a set width a part (`setMarkPartWidth`) on the date's line, and on a second line, where
- * its column wraps it, as wide as one part. Everything else measures as happy-dom does.
+ * day's weather, where it draws one, 6 px after it and a set width (`setWeatherWidth`), giving way,
+ * as its track does, to room the date keeps at its end (`padding-inline-end`); a day's mark is a
+ * set width a part (`setMarkPartWidth`) on the date's line, and on a second line, where its column
+ * wraps it, as wide as one part. Everything else measures as happy-dom does.
  */
 
 import { vi } from 'vitest';
@@ -119,8 +120,15 @@ export function layOutGrid(): () => void {
     }
     if (header && this.matches('.weather')) {
       const cell = header.getBoundingClientRect();
+      const kept = parseFloat(
+        this.closest<HTMLElement>('.column-date-content')?.style.paddingInlineEnd ?? '',
+      );
+      const width = Math.max(
+        0,
+        Math.min(weatherWidth, cell.width - dateWidth - 6 - (Number.isFinite(kept) ? kept : 0)),
+      );
       // An empty one has no size, at its area's start, as a browser draws an empty grid item.
-      return rect(cell.left + dateWidth + 6, 25, weatherWidth, weatherWidth > 0 ? 20 : 0);
+      return rect(cell.left + dateWidth + 6, 25, width, weatherWidth > 0 ? 20 : 0);
     }
     if (this.matches('.todo-grid-mark')) {
       const parts = this.classList.contains('below') ? 1 : this.childElementCount;

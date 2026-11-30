@@ -6205,10 +6205,13 @@ class CalendarCardPro extends LitElement {
     }
     this._dayPanel?.close();
     this._dayPanelNarrow = this._drawsNarrowMonth;
-    // On a card with lists the panel opens from any layout's "+N more" and belongs to it: it
-    // closes when that layout, or the anchor, goes (spec §4.7). Month's own rule holds elsewhere.
+    // The panel opens from any layout's "+N more" on a card with lists, and from Grid's on any
+    // card, and belongs to it: it closes when that layout, or the anchor, goes (spec §4.7).
+    // Month's own rule holds elsewhere.
     this._dayPanelOrigin =
-      this._todoSetup.kind === 'none' ? null : { view: this.effectiveView, anchor, day };
+      this._todoSetup.kind === 'none' && this.effectiveView === 'month'
+        ? null
+        : { view: this.effectiveView, anchor, day };
     if (returnToAnchor) {
       anchor.focus({ preventScroll: true });
     } else {
@@ -11274,6 +11277,7 @@ class CalendarCardPro extends LitElement {
           this._bandOpenForNew,
           CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
           this._laneHeads(this._shownLanes),
+          (day, button) => this._openDayPanel(day, button, false, true),
         );
       }
 

@@ -26,10 +26,12 @@ import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
 import * as TextScale from './text-scale';
-import { todoLeavesOf } from './todo-seam';
+import { type TodoGridInput, todoLeavesOf } from './todo-seam';
+import { stopCardGesture } from './toolbar';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
@@ -1638,30 +1640,40 @@ export function renderNewBanner(
   return renderBanner(event, placement, undefined, config, language, hass);
 }
 
+/** The all-day band as laid out: the banners it draws, and what each day cannot show. */
+interface BandLayout {
+  /** The banners drawn, each on its row from 1. */
+  readonly banners: ReadonlyArray<{
+    event: Types.CalendarEventData;
+    placement: Grid.BannerPlacement;
+    row: number;
+  }>;
+  /** By column, the banners it does not draw. */
+  readonly hidden: readonly number[];
+  /** By column, whether its last row, `allday_band_max_rows`, is its "+N more". */
+  readonly reserved: readonly boolean[];
+}
+
 /**
- * Lay every all-day banner out into rows, packing non-overlapping ones together.
+ * Lay every all-day banner out into rows, packing non-overlapping ones together, and keep each
+ * day's last row for its "+N more" where it cannot show them all, as a month's week keeps a day's
+ * last line (`layoutMonthWeek`).
  *
  * Greedy first-fit on columns, which is the same shape as the timed lane packing one
- * axis over. Banners beyond `allday_band_max_rows` are dropped, so the band cannot grow
- * without bound on a week containing a long holiday. The runs and the first fit are
- * `resolveBannerRuns` and `lowestFreeRows` in `utils/grid.ts`, which Month's bars share.
- *
- * Nothing marks the ones that did not fit, which is the opposite of the timed path's
- * `+N` block, and the asymmetry is forced rather than chosen: a timed overflow marker
- * has a lane to sit in, whereas a banner that does not fit has no row to announce
- * itself from without occupying the very row the cap just refused. This counted the
- * drops for a while and threw the number away — `docs/features/grid-view.md` says
- * plainly that they are dropped, so the card was not claiming otherwise, and a total
- * nothing reads is not a lesser bug than one that lies.
+ * axis over; the runs and the first fit are `resolveBannerRuns` and `lowestFreeRows` in
+ * `utils/grid.ts`, which Month's bars share. A banner is drawn only where every day it spans has
+ * room for it, so a banner on a day that keeps its last row is counted in every day it spans.
  *
  * @param days - Days on screen, in order
  * @param maxRows - Rows the band may use
- * @returns Placed banners, in row order
+ * @param keep - Columns that keep their last row whatever their banners, for to-dos it counts
+ * @returns The layout
  */
-function layoutBanners(
+function layoutBand(
   days: Types.EventsByDay[],
   maxRows: number,
-): Array<{ event: Types.CalendarEventData; placement: Grid.BannerPlacement; row: number }> {
+  keep: ReadonlySet<number> = new Set(),
+): BandLayout {
   const banners = Grid.resolveBannerRuns(
     days.map((day) => sortDayEvents(day).allDay),
     days.map((day) => Dates.startOfDay(new Date(day.timestamp))),
@@ -1679,12 +1691,87 @@ function layoutBanners(
       start: placement.columnIndex,
       end: placement.columnIndex + placement.span,
     })),
-    maxRows,
-  );
+  ).map((row) => row + 1);
+  const last = Math.max(1, Math.floor(maxRows));
+  const covers = (placement: Grid.BannerPlacement, column: number) =>
+    column >= placement.columnIndex && column < placement.columnIndex + placement.span;
 
-  return banners.flatMap((banner, index) =>
-    rows[index] < 0 ? [] : [{ ...banner, row: rows[index] + 1 }],
+  // Each round can only add days, since a day that keeps its last row shows fewer, so the loop
+  // ends within one round per day.
+  let reserved = days.map((_, column) => keep.has(column));
+  let visible: boolean[] = [];
+  for (;;) {
+    visible = banners.map(({ placement }, index) =>
+      days.every(
+        (_, column) =>
+          !covers(placement, column) || rows[index] <= (reserved[column] ? last - 1 : last),
+      ),
+    );
+    const next = reserved.map(
+      (kept, column) =>
+        kept ||
+        banners.some(({ placement }, index) => !visible[index] && covers(placement, column)),
+    );
+    if (next.every((value, column) => value === reserved[column])) break;
+    reserved = next;
+  }
+
+  return {
+    banners: banners.flatMap((banner, index) =>
+      visible[index] ? [{ ...banner, row: rows[index] }] : [],
+    ),
+    hidden: days.map(
+      (_, column) =>
+        banners.filter(({ placement }, index) => !visible[index] && covers(placement, column))
+          .length,
+    ),
+    reserved,
+  };
+}
+
+/**
+ * A day's "+N more" in the all-day band, on its row: the all-day events the band has no row for
+ * and the to-dos the day does not draw, counted together, opening the day's panel, as a month's
+ * day's "+N more" does.
+ *
+ * @param column - The day's column, from 0
+ * @param row - Its band row, from 1
+ * @param date - The day
+ * @param count - What it counts
+ * @param parts - What its count holds, where it counts to-dos: ", 2 events, 6 to-dos"
+ * @param language - Card language
+ * @param hass - Home Assistant, which says which way the dashboard runs
+ * @param openDay - Opens the day's panel, if the card opens one
+ * @returns The button
+ */
+function renderBandMore(
+  column: number,
+  row: number,
+  date: Date,
+  count: number,
+  parts: string,
+  language: string,
+  hass?: Types.Hass | null,
+  openDay?: (date: Date, button: HTMLElement) => void,
+): TemplateResult {
+  const text = TextDirection.inLanguageDirection(
+    Localize.getTranslations(language).moreEvents.replace('{count}', () => String(count)),
+    TextDirection.languageMark(language, hass),
   );
+  return html`<button
+    class="grid-more"
+    type="button"
+    style=${styleMap({ gridColumn: String(column + 2), gridRow: String(row) })}
+    aria-label=${`${text}${parts}, ${Leaves.dayName(date, language)}`}
+    @pointerdown=${stopCardGesture}
+    @click=${(ev: MouseEvent) => {
+      stopCardGesture(ev);
+      openDay?.(date, ev.currentTarget as HTMLElement);
+    }}
+    .calendarCardDaySlot=${Activation.COVERED}
+  >
+    ${text}
+  </button>`;
 }
 
 /**
@@ -1694,8 +1781,8 @@ function layoutBanners(
  *
  * Grid view draws a subset of what its days hold, so the days alone cannot answer this.
  * It is built from the steps the renderer itself takes rather than a model of them.
- * `layoutBanners` always places the first banner it is given, because
- * `allday_band_max_rows` resolves to at least one row. And every timed event inside the
+ * `layoutBand` says which banners are drawn, a day keeping its last row for "+N more" included;
+ * it is asked without the to-dos, which never draw an event. And every timed event inside the
  * band belongs to an overlapping group whose first lane is drawn, because both lane
  * layouts cap at one lane or more; the events past the cap become the `+N` block beside it.
  *
@@ -1707,7 +1794,7 @@ export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Conf
   if (gridDays.length === 0) return false;
 
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  if (layoutBanners(gridDays, maxRows).length > 0) return true;
+  if (layoutBand(gridDays, maxRows).banners.length > 0) return true;
 
   const band = Grid.resolveBand(
     ViewConfig.resolveTimeGridOption(config, 'start_time'),
@@ -1762,6 +1849,7 @@ export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Conf
  *   fixed `height` does
  * @param lanes - The lanes each day is divided among (`lanes`), in order, or none: each takes
  *   an even slice of every day's hours
+ * @param openDay - Opens a day's panel from its "+N more" in the all-day band
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -1779,6 +1867,7 @@ export function renderGridGroupedEvents(
   bandOpenForNew = false,
   fillsCard = false,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+  openDay?: (date: Date, button: HTMLElement) => void,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -1810,18 +1899,20 @@ export function renderGridGroupedEvents(
     eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined,
   );
 
-  const banners = layoutBanners(gridDays, maxRows);
   // A card's to-dos, where its days hold any (spec §4.4): each part drawn after one of the grid's
-  // own, the band's after its banners, the marks after the day headers, the markers after the day
-  // rules, so nothing of a day without them changes.
-  const todos = todoLeavesOf(gridDays)?.grid({
+  // own, the band's after its banners, the overdue entry after the day headers, the markers after
+  // the day rules, so nothing of a day without them changes. A day whose to-dos need its band's
+  // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
+  // row only ever adds to the next, so this ends within one round per day.
+  const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
-    banners: banners.map(({ placement, row }) => ({
+    banners: layout.banners.map(({ placement, row }) => ({
       column: placement.columnIndex,
       span: placement.span,
       row,
     })),
     maxRows,
+    reserved: layout.reserved,
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
@@ -1840,6 +1931,30 @@ export function renderGridGroupedEvents(
       return placeAtMinute(minute, band, slotMinutes, lane, lanes.length, touched);
     },
   });
+  const leaves = todoLeavesOf(gridDays);
+  const keep = new Set<number>();
+  let layout = layoutBand(gridDays, maxRows, keep);
+  let todos = leaves?.grid(todoInput(layout));
+  for (let round = 0; leaves && todos && round < gridDays.length; round++) {
+    const asks = todos.reserve.filter((column) => !layout.reserved[column]);
+    if (asks.length === 0) break;
+    for (const column of asks) keep.add(column);
+    layout = layoutBand(gridDays, maxRows, keep);
+    todos = leaves.grid(todoInput(layout));
+  }
+  const banners = layout.banners;
+  // Each day's "+N more": the banners it has no row for and the to-dos it does not draw, on its
+  // last row where it keeps one, else on the row its to-dos found for it.
+  const last = Math.max(1, Math.floor(maxRows));
+  const mores = gridDays.flatMap((day, column) => {
+    const own = todos?.more[column];
+    const count = layout.hidden[column] + (own?.todos ?? 0);
+    const row = layout.reserved[column] ? last : own?.row;
+    return count > 0 && row !== undefined
+      ? [{ day, column, row, count, todos: own?.todos ?? 0 }]
+      : [];
+  });
+  const moreRows = mores.reduce((max, more) => Math.max(max, more.row), 0);
   // The all-day band below takes `grid-template-columns: subgrid` rather than repeating the
   // parent's own template. The two have to agree on where every day column starts, and
   // neither can be the authority: repeating `${axisWidth} repeat(N, 1fr)` inside the band
@@ -1862,7 +1977,7 @@ export function renderGridGroupedEvents(
   // event of their own the band opens one row for it, sized by that banner as every row here is
   // by its banners. A height written for the row instead would restate the banner's padding and
   // line height, a second copy of both for the band to drift from.
-  const bandRows = Math.max(bannerRows, todos?.bandRows ?? 0, bandOpenForNew ? 1 : 0);
+  const bandRows = Math.max(bannerRows, todos?.bandRows ?? 0, moreRows, bandOpenForNew ? 1 : 0);
   const banded = bandRows > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
@@ -2041,18 +2156,38 @@ export function renderGridGroupedEvents(
                   .calendarCardDaySlot=${Activation.COLUMNS_IN_HEAD}
                 >
                   ${withTodoPart(
-                    banners.map((banner) =>
-                      renderBanner(
-                        banner.event,
-                        banner.placement,
-                        banner.row,
-                        config,
-                        language,
-                        hass,
-                        eventsTappable,
-                        dayLabelIds[banner.placement.columnIndex],
+                    [
+                      ...banners.map((banner) =>
+                        renderBanner(
+                          banner.event,
+                          banner.placement,
+                          banner.row,
+                          config,
+                          language,
+                          hass,
+                          eventsTappable,
+                          dayLabelIds[banner.placement.columnIndex],
+                        ),
                       ),
-                    ),
+                      ...mores.map((more) =>
+                        renderBandMore(
+                          more.column,
+                          more.row,
+                          new Date(more.day.timestamp),
+                          more.count,
+                          more.todos
+                            ? (leaves?.more(
+                                more.day.todos,
+                                layout.hidden[more.column],
+                                more.todos,
+                              ) ?? '')
+                            : '',
+                          language,
+                          hass,
+                          openDay,
+                        ),
+                      ),
+                    ],
                     todos?.band,
                   )}
                 </div>
