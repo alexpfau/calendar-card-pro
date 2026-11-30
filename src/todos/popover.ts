@@ -968,8 +968,6 @@ export interface AddSeed {
   readonly listId: string;
   /** Its due, or none. */
   readonly due: Due;
-  /** A title already typed, as an add row's details button carries it. */
-  readonly title?: string;
   /** Whether the due came from the press or the destination, so a list without dates says so. */
   readonly seeded: boolean;
 }
@@ -994,7 +992,7 @@ export function addSession(
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
   let listId = seed.listId;
-  let title = seed.title ?? '';
+  let title = '';
   let notes = '';
   let due: DueDraft = draftOf(seed.due, new Date());
   let dueSet = seed.seeded;

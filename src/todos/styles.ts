@@ -386,7 +386,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-body:focus-visible,
     .todo-route:focus-visible,
     .todo-button:focus-visible,
-    .todo-icon-button:focus-visible,
     .todo-add-to:focus-visible,
     .todo-sb-more:focus-visible,
     .todo-fold:focus-visible,
@@ -826,8 +825,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    .todo-add-to,
-    .todo-icon-button {
+    .todo-add-to {
       flex: none;
       display: grid;
       place-items: center;
