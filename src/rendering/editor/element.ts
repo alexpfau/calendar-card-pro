@@ -3270,6 +3270,7 @@ export class CalendarCardProEditor extends LitElement {
               ? TodoList.listSchema(
                   buildTodoListSchema(ctx.language),
                   this._todoListEntry(owner.key),
+                  this._config,
                 )
               : [];
     for (const { node, path } of Routing.workspaceFields(schema)) {
@@ -4298,7 +4299,7 @@ export class CalendarCardProEditor extends LitElement {
       owner.kind === 'entry'
         ? Entities.toEntityFormData(this._entryOf(owner.key) ?? '', this._config!.entities ?? [])
         : owner.kind === 'todo_list'
-          ? TodoList.listFormData(this._todoListEntry(owner.key))
+          ? TodoList.listFormData(this._todoListEntry(owner.key), this._config)
           : undefined;
     const helper =
       ownData === undefined || Entities.showsHelper(parseFieldId(field.id).name, ownData)
@@ -4324,7 +4325,7 @@ export class CalendarCardProEditor extends LitElement {
       owner.kind === 'entry'
         ? Entities.toEntityFormData(this._entryOf(owner.key) ?? '', this._config!.entities ?? [])
         : owner.kind === 'todo_list'
-          ? TodoList.listFormData(this._todoListEntry(owner.key))
+          ? TodoList.listFormData(this._todoListEntry(owner.key), this._config)
           : this._formData();
     const raw =
       owner.kind === 'entry' || owner.kind === 'todo_list'
@@ -9376,11 +9377,7 @@ export class CalendarCardProEditor extends LitElement {
               : '';
       const own =
         (TodoList.listFormData(entry).color as string | undefined) ??
-        linkedColor(
-          linked.find((each) => each.entity === row.entity)?.linked,
-          config.accent_color,
-          registry,
-        );
+        linkedColor(linked.find((each) => each.entity === row.entity)?.linked, registry);
       const token = automatic.get(row.entity);
       const rowKey = `todo:${row.key}`;
       const open = this._openStrip === rowKey;
@@ -11387,7 +11384,7 @@ export class CalendarCardProEditor extends LitElement {
     const entity = String(TodoList.entityOf(entry) ?? '');
     const name = this._listName(key);
     const owner = { kind: 'todo_list', key } as const;
-    const data = this._intern(`todo_list.${key}`, TodoList.listFormData(entry));
+    const data = this._intern(`todo_list.${key}`, TodoList.listFormData(entry, this._config));
     const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
     const pctx: Plan.PlanCtx = { ...this._planCtx(ctx), present: { fields: present } };
     const pageOpen = this._openStrip === 'page';
@@ -11556,7 +11553,6 @@ export class CalendarCardProEditor extends LitElement {
     // A linked list without its own color shows the calendar's in its place (backlog item 481).
     const inherited = linkedColor(
       TodoList.linkedLists(config).find((each) => each.entity === entity)?.linked,
-      config.accent_color,
       registry,
     );
     return this._renderColor({

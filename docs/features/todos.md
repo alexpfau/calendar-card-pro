@@ -113,7 +113,8 @@ todo_lists:
 - **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`.
 - A calendar the card does not show links nothing, with a warning in the browser's console.
 - In the [visual editor](/features/editor#to-do-lists) it is **Linked Calendar** on the list's page,
-  offered once the card has a calendar.
+  offered once the card has a calendar. The page's label settings then show the calendar's label:
+  changing one gives the list a label of its own, and **None** writes `label_type: none`.
 
 ## 📅 On Calendar Days
 

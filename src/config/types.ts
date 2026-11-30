@@ -1331,7 +1331,10 @@ export interface LinkedCalendar {
   readonly label?: string | string[];
   readonly label_type?: LabelType;
   readonly label_icon_color?: string;
-  /** The calendar's own `accent_color` as written, `home-assistant` included; absent for none. */
+  /**
+   * The accent its events draw in: its own `accent_color` as written, `home-assistant` included, or
+   * `home-assistant` where it has none and the card's is that; absent otherwise.
+   */
   readonly accent_color?: string;
 }
 

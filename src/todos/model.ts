@@ -90,8 +90,6 @@ export interface ModelInput {
   readonly calendarColors: readonly string[];
   /** Whether the browser has color-mix(); a palette color is written unmixed where it has not. */
   readonly mixes?: boolean;
-  /** The card's own `accent_color`, which a linked list's color may follow (`linkedColor`). */
-  readonly cardAccent?: unknown;
   /** Each calendar's color in Home Assistant's registry, resolved for CSS. */
   readonly registry?: ReadonlyMap<string, string>;
 }
@@ -105,9 +103,7 @@ export interface ModelInput {
 export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
   const colors = listColors(
-    input.lists.map(
-      (list) => list.color ?? linkedColor(list.linked, input.cardAccent, input.registry),
-    ),
+    input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry)),
     input.calendarColors,
     input.mixes,
   );

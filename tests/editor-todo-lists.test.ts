@@ -1224,4 +1224,57 @@ describe('a list linked to a calendar (backlog item 481)', () => {
     expect(control?.textContent).toContain('Automatic');
     expect(control?.innerHTML).toContain('#e91e63');
   });
+
+  it('shows the calendar’s label as the list’s, keeps following it, and writes None as none', async () => {
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }],
+        todo_lists: [linked],
+      }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    const data = (field = 'label_type') =>
+      editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+        `[data-field="todo_list:${field}"] ha-form`,
+      )?.data;
+    // What the list draws, not None.
+    expect(data()?.label_type).toBe('icon');
+    expect(data('label')?.label).toBe('mdi:broom');
+
+    // A change elsewhere leaves the label to the calendar.
+    await changeList(editor, 'name', 'Chores');
+    expect(written(editor)).toEqual([{ ...linked, name: 'Chores' }]);
+    await press(editor, 'reset:todo_list:name');
+
+    // Its own icon color, and the calendar's label still.
+    await changeList(editor, 'label_icon_color', '#ff0000');
+    expect(written(editor)).toEqual([{ ...linked, label_icon_color: '#ff0000' }]);
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
+
+    // None is the one way to draw none, so it is written.
+    await changeList(editor, 'label_type', 'none');
+    expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
+    expect(data()?.label_type).toBe('none');
+    await press(editor, 'reset:todo_list:label_type');
+    expect(written(editor)).toEqual([linked]);
+
+    // An icon of its own keeps the icon color it was shown in.
+    await changeList(editor, 'label', 'mdi:pot-steam');
+    expect(written(editor)).toEqual([
+      { ...linked, label: 'mdi:pot-steam', label_icon_color: '#00ff00' },
+    ]);
+    await press(editor, 'reset:todo_list:label_type');
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
+
+    // A label of its own taken to None stays none, rather than showing the calendar's again.
+    await changeList(editor, 'label_type', 'text');
+    await changeList(editor, 'label', '🧹');
+    expect(written(editor)).toEqual([{ ...linked, label: '🧹' }]);
+    await changeList(editor, 'label_type', 'none');
+    expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
+  });
 });

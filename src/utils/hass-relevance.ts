@@ -26,7 +26,8 @@ const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const entityIdsByConfig = new WeakMap<object, ReadonlySet<string>>();
 
 /**
- * Every entity id a configuration names, at any depth.
+ * Every entity id a configuration names, at any depth: a card's, or anything else read as one, such
+ * as the lists an overlay's card takes from its opener.
  *
  * A string that merely looks like one (`0.5`) is harmless: it names no state, so it never
  * differs between two `hass` objects.
@@ -34,7 +35,7 @@ const entityIdsByConfig = new WeakMap<object, ReadonlySet<string>>();
  * @param config - Card configuration
  * @returns The entity ids
  */
-export function configEntityIds(config: Types.Config): ReadonlySet<string> {
+export function configEntityIds(config: object): ReadonlySet<string> {
   const cached = entityIdsByConfig.get(config);
   if (cached) return cached;
 

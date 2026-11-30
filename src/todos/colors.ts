@@ -258,34 +258,25 @@ function paletteIndices(
 
 /**
  * The color a list takes from the calendar its `link_calendar` names (backlog item 481): the color
- * that calendar's events draw in, where it is the calendar's own. That is its own `accent_color`, or
- * a `home-assistant` accent, its own or the card's, resolved to this calendar's color in Home
- * Assistant's registry. A card-wide literal accent is no calendar's own, so it is not handed over,
- * and neither is the card's fallback for a calendar the registry holds no color for: the list then
- * takes a palette color as any list does.
+ * that calendar's events draw in, where it is the calendar's own. That is the accent the link
+ * resolved (`config.ts` › `resolveLinks`), a `home-assistant` one read from this calendar's color in
+ * Home Assistant's registry. The card's fallback for a calendar the registry holds no color for is
+ * not handed over: the list then takes a palette color as any list does.
  *
  * `home-assistant` is spelled out rather than imported: `todos.js` imports nothing of the card
  * (`utils/entity-colors.ts` › `ENTITY_COLOR_SENTINEL` is the same word).
  *
  * @param linked - What the link resolved to, or undefined
- * @param cardAccent - The card's own `accent_color`
  * @param registry - Each calendar's color in Home Assistant's registry, resolved for CSS
  * @returns The color, or undefined where the list takes a palette color
  */
 export function linkedColor(
   linked: Pick<LinkedCalendar, 'entity' | 'accent_color'> | undefined,
-  cardAccent: unknown,
   registry: ReadonlyMap<string, string> | undefined,
 ): string | undefined {
   if (linked === undefined) return undefined;
   const own = linked.accent_color;
-  if (
-    own === FOLLOW_HOME_ASSISTANT ||
-    (own === undefined && cardAccent === FOLLOW_HOME_ASSISTANT)
-  ) {
-    return registry?.get(linked.entity);
-  }
-  return own;
+  return own === FOLLOW_HOME_ASSISTANT ? registry?.get(linked.entity) : own;
 }
 
 /** The accent that follows Home Assistant's registry color. */

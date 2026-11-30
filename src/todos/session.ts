@@ -89,7 +89,12 @@ export class Session {
     // the opener read them, link and all.
     const lists = (
       frame?.lists ??
-      resolveLinks(normalizeTodoLists(config.todo_lists, warn), config.entities, warn)
+      resolveLinks(
+        normalizeTodoLists(config.todo_lists, warn),
+        config.entities,
+        warn,
+        config.accent_color,
+      )
     ).filter((list) => ids.includes(list.entity));
     // The overlay's lock is its opener's, whatever its own `overlay:` writes (spec §3.9); an
     // opener that could not hand it over locks both, rather than widen it.
@@ -160,7 +165,6 @@ export class Session {
       now,
       calendarColors: calendarColors(config),
       mixes: this.kit.supportsColorMix(),
-      cardAccent: config.accent_color,
       registry,
     });
     this.built = { key, model };

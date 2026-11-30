@@ -19,6 +19,7 @@ import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import type * as PopoverModel from '../src/interaction/popover-model';
 import { OVERLAY_TAG } from '../src/rendering/overlay';
+import * as EntityColors from '../src/utils/entity-colors';
 import * as Logger from '../src/utils/logger';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
@@ -73,6 +74,9 @@ function home() {
     callApi: () => Promise.resolve([]),
     callService: () => {},
     callWS: (message: Record<string, unknown>) => {
+      if (message.type === 'config/entity_registry/list') {
+        return Promise.resolve(structuredClone(registryEntries));
+      }
       if (message.type !== 'calendar/event/create') return send(message);
       created.push(message);
       return Promise.resolve(null);
@@ -83,10 +87,28 @@ function home() {
 
 type Home = ReturnType<typeof home>;
 
+/** What Home Assistant's entity registry holds, and the card's subscription to its changes. */
+let registryEntries: unknown[] = [];
+let onRegistryUpdated: (() => void) | undefined;
+
+/** Lets a home's connection report registry changes to the card, as Home Assistant's does. */
+function withRegistry(at: Home): Home {
+  const connection = at.hass.connection as unknown as Record<string, unknown>;
+  const events = connection.subscribeEvents as (...args: unknown[]) => Promise<unknown>;
+  connection.subscribeEvents = (callback: () => void, type: string) => {
+    if (type === 'entity_registry_updated') onRegistryUpdated = callback;
+    return events(callback, type);
+  };
+  return at;
+}
+
 let recorder: Recorder;
 let requests: Array<{ dialogTag: string; dialogParams: Record<string, unknown> }>;
 
 beforeEach(() => {
+  registryEntries = [];
+  onRegistryUpdated = undefined;
+  EntityColors.resetEntityColors();
   requests = [];
   localStorage.clear();
   recorder = new Recorder();
@@ -216,6 +238,86 @@ describe('the full-size card of a card with lists', () => {
       text(each)?.includes('Chores'),
     );
     expect(text(head?.querySelector('.todo-head-label'))).toBe('🧹');
+  });
+
+  /** The ring color of the overlay's sidebar head for Chores. */
+  const choresRing = (inner: Card) =>
+    all(inner.shadowRoot, '.todo-sb-head')
+      .find((each) => text(each)?.includes('Chores'))
+      ?.querySelector<HTMLElement>('.todo-dot')
+      ?.style.getPropertyValue('--calendar-card-todo-ring');
+
+  it('keeps a linked list on its opener’s Home Assistant color, whatever the overlay’s accent', async () => {
+    registryEntries = [{ entity_id: ANNA, options: { calendar: { color: 'teal' } } }];
+    const at = withRegistry(home());
+    const card = await mount(
+      {
+        accent_color: 'home-assistant',
+        todo_lists: [{ entity: CHORES, link_calendar: ANNA }],
+        view: 'list',
+        toolbar: { show: true },
+        overlay: { accent_color: 'red' },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(choresRing(inner)).toBe('var(--teal-color)');
+  });
+
+  it('repaints a linked list as the registry changes its opener’s calendar', async () => {
+    registryEntries = [{ entity_id: ANNA, options: { calendar: { color: 'teal' } } }];
+    const at = withRegistry(home());
+    const card = await mount(
+      {
+        entities: [{ entity: ANNA, accent_color: 'home-assistant' }],
+        todo_lists: [{ entity: CHORES, link_calendar: ANNA }],
+        view: 'list',
+        toolbar: { show: true },
+        overlay: { entities: ['calendar.ben'] },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(choresRing(inner)).toBe('var(--teal-color)');
+    // Only the registry moves, with no new `hass`.
+    registryEntries = [{ entity_id: ANNA, options: { calendar: { color: 'red' } } }];
+    onRegistryUpdated?.();
+    await quiet(inner, card);
+    expect(choresRing(inner)).toBe('var(--red-color)');
+  });
+
+  it('redraws a linked list’s picture as its person changes, a person only its opener names', async () => {
+    const at = home();
+    const person = (picture: string) => ({
+      entity_id: 'person.anna',
+      state: 'home',
+      attributes: { friendly_name: 'Anna', entity_picture: picture },
+      last_changed: '2026-11-20T08:00:00Z',
+    });
+    (at.hass.states as Record<string, unknown>)['person.anna'] = person('/anna-1.png');
+    const card = await mount(
+      {
+        entities: [{ entity: ANNA, label: 'person.anna' }],
+        todo_lists: [{ entity: CHORES, link_calendar: ANNA }],
+        view: 'list',
+        toolbar: { show: true },
+        overlay: { entities: ['calendar.ben'] },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    const picture = () =>
+      all(inner.shadowRoot, '.todo-sb-head')
+        .find((each) => text(each)?.includes('Chores'))
+        ?.querySelector('img')
+        ?.getAttribute('src');
+    expect(picture()).toBe('/anna-1.png');
+    inner.hass = {
+      ...at.hass,
+      states: { ...at.hass.states, 'person.anna': person('/anna-2.png') },
+    } as Types.Hass;
+    await quiet(inner, card);
+    expect(picture()).toBe('/anna-2.png');
   });
 
   it('keeps the opener’s lock under a block that would lift it', async () => {

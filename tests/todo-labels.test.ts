@@ -634,16 +634,23 @@ describe('a list linked to a calendar', () => {
 
   it('takes the calendar’s own color, Home Assistant’s where it follows it, never the card’s', () => {
     const registry = new Map([[ANNA, 'var(--teal-color)']]);
-    expect(linkedColor({ entity: ANNA, accent_color: '#e91e63' }, 'red', registry)).toBe('#e91e63');
-    expect(linkedColor({ entity: ANNA, accent_color: 'home-assistant' }, 'red', registry)).toBe(
-      'var(--teal-color)',
-    );
-    expect(linkedColor({ entity: ANNA }, 'home-assistant', registry)).toBe('var(--teal-color)');
-    expect(linkedColor({ entity: ANNA }, 'red', registry)).toBeUndefined();
-    expect(
-      linkedColor({ entity: BEN, accent_color: 'home-assistant' }, 'red', registry),
-    ).toBeUndefined();
-    expect(linkedColor(undefined, 'red', registry)).toBeUndefined();
+    const color = (accent: string | undefined, cardAccent: string, calendar = ANNA) =>
+      linkedColor(
+        resolveLinks(
+          [{ entity: 'todo.a', show_in_calendar: true, link_calendar: calendar }],
+          [{ entity: calendar, ...(accent !== undefined && { accent_color: accent }) }],
+          undefined,
+          cardAccent,
+        )[0].linked,
+        registry,
+      );
+    expect(color('#e91e63', 'red')).toBe('#e91e63');
+    expect(color('#e91e63', 'home-assistant')).toBe('#e91e63');
+    expect(color('home-assistant', 'red')).toBe('var(--teal-color)');
+    expect(color(undefined, 'home-assistant')).toBe('var(--teal-color)');
+    expect(color(undefined, 'red')).toBeUndefined();
+    expect(color('home-assistant', 'red', BEN)).toBeUndefined();
+    expect(linkedColor(undefined, registry)).toBeUndefined();
   });
 
   const ring = (element: Element | null | undefined) =>

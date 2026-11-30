@@ -159,20 +159,24 @@ export function listLane(
 
 /**
  * Each list with what its `link_calendar` takes from the card's calendars (backlog item 481): the
- * label members and own accent color of the calendar's first entry on the card, and its lane where
- * the list names none. A list naming a calendar the card does not hold is read as naming none,
- * with a warning. Read once per configuration by the card that holds the lists; the full-size
- * overlay's card takes them as read, so an `overlay:` block's own `entities` cannot change them.
+ * label members and accent color of the calendar's first entry on the card, and its lane where
+ * the list names none. The accent is the calendar's own, or `home-assistant` where the calendar
+ * has none and the card's is that; a card-wide literal accent is no calendar's own. A list naming a
+ * calendar the card does not hold is read as naming none, with a warning. Read once per
+ * configuration by the card that holds the lists; the full-size overlay's card takes them as read,
+ * so an `overlay:` block's own `entities` or `accent_color` cannot change them.
  *
  * @param lists - The lists, normalized
  * @param entities - The card's calendar entries
  * @param warn - Where warnings go
+ * @param cardAccent - The card's own `accent_color`
  * @returns The lists, each with `linked` where it links one
  */
 export function resolveLinks(
   lists: ReadonlyArray<Types.TodoListConfig>,
   entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
   warn?: Warn,
+  cardAccent?: unknown,
 ): Types.ResolvedTodoList[] {
   return lists.map((list) => {
     const id = list.link_calendar;
@@ -195,7 +199,9 @@ export function resolveLinks(
       ...(text(entry?.label_icon_color) !== undefined && {
         label_icon_color: entry!.label_icon_color,
       }),
-      ...(text(entry?.accent_color) !== undefined && { accent_color: entry!.accent_color }),
+      ...(text(entry?.accent_color) !== undefined
+        ? { accent_color: entry!.accent_color }
+        : cardAccent === FOLLOW_HOME_ASSISTANT && { accent_color: FOLLOW_HOME_ASSISTANT }),
     };
     return { ...list, lane: list.lane ?? id, linked };
   });
@@ -271,3 +277,9 @@ export function resolveTodos(block: unknown, warn?: Warn): ResolvedTodos {
   }
   return resolved as ResolvedTodos;
 }
+
+/**
+ * The accent that follows Home Assistant's registry color, spelled out rather than imported:
+ * `todos.js` imports nothing of the card (`utils/entity-colors.ts` › `ENTITY_COLOR_SENTINEL`).
+ */
+const FOLLOW_HOME_ASSISTANT = 'home-assistant';
