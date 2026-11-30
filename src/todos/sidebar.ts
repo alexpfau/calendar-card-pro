@@ -497,18 +497,18 @@ export function createSidebar(
   const chevron = (ink = '') => svg(ICON_CHEVRON, `todo-icon todo-chevron${ink && ` ${ink}`}`);
 
   /**
-   * A header's counts, quiet chips at its inline end that open nothing of their own: the overdue
-   * count in the overdue ink, then the total; none for a zero. A route's label already says them,
-   * so they are hidden from assistive technology where the header is one.
+   * A header's counts, plain text at its inline end beside its +, opening nothing of their own:
+   * the overdue count in the overdue ink, then the total; none for a zero. A route's label already
+   * says them, so they are hidden from assistive technology where the header is one.
    *
    * @param overdue - Its overdue to-dos
    * @param count - Its open to-dos
    * @param reachable - Whether the header is a route
-   * @returns The chips
+   * @returns The counts
    */
-  const countChips = (overdue: number, count: number, reachable: boolean) =>
+  const countsOf = (overdue: number, count: number, reachable: boolean) =>
     overdue || count
-      ? html`<span class="todo-sb-counts" aria-hidden=${reachable ? 'true' : nothing}
+      ? html`<span class="todo-counts" aria-hidden=${reachable ? 'true' : nothing}
           >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}${
             count ? html`<span class="todo-count">${count}</span>` : nothing
           }</span
@@ -631,7 +631,7 @@ export function createSidebar(
                 ${inside}${chevron('todo-list-heading')}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }${countChips(list.overdueCount, count, reachable)}
+        }${countsOf(list.overdueCount, count, reachable)}
       </h3>
       ${
         list.can.add
@@ -697,7 +697,7 @@ export function createSidebar(
                 ${inside}${chevron(sectionInk(key).trim())}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }${countChips(0, count, reachable)}
+        }${countsOf(0, count, reachable)}
       </h3>
     </div>`;
   };

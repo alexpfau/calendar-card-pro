@@ -742,10 +742,21 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           ${session.mark(list)}
           <span class="todo-list-name" dir="auto">${list.name}</span>
           ${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}
-          ${list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing}
-          ${list.available ? html`<span class="todo-count">${list.openCount}</span>` : nothing}
           ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
         </button>
+        ${
+          // Its counts at the inline end beside its +, as the sidebar's headers draw them; the
+          // route's label says them, and a zero draws nothing.
+          list.overdueCount || (list.available && list.openCount)
+            ? html`<span class="todo-counts" aria-hidden="true"
+                >${list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing}${
+                  list.available && list.openCount
+                    ? html`<span class="todo-count">${list.openCount}</span>`
+                    : nothing
+                }</span
+              >`
+            : nothing
+        }
       </h3>
       ${
         list.can.add
