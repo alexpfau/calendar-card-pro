@@ -334,7 +334,7 @@ with no form to open. Press it and it opens under the title: a **Notes** line, a
 
 - It offers only what the list keeps: notes where it keeps them, the days where it keeps dates, and
   **Add Time** once a day is set where it keeps times. A list that keeps a date only with a time
-  asks for one. A shopping list that keeps titles alone shows **Add** and nothing more.
+  asks for one. A shopping list that keeps titles alone shows **Add** and its **ⓘ** alone.
 - **Return** adds it and keeps the field open, empty, for the next one; **Shift+Return** starts a
   new line in the notes. **Escape** first clears what was typed, then closes the field.
 - What you typed stays when you leave the field, until you add it or clear it.

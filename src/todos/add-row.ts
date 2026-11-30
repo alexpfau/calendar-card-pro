@@ -20,7 +20,7 @@ import type { AddOperation } from './ops';
 import { type AddSeed, type DueDraft, dateValue, draftOf, dueFrom, reasonText } from './popover';
 import { encodeId } from './row';
 import type { Session } from './session';
-import { dueText, fill, relativeDay } from './text';
+import { dayName, dueText, fill, relativeDay } from './text';
 import { addData } from './writes';
 
 /** A send from a list's add row, drawn under its field until it lands (spec §3.5). */
@@ -129,6 +129,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const { host } = session;
   const { html, nothing } = session.kit.lit;
   const drafts = new Map<string, Draft>();
+  /** Set while the row puts focus back itself after closing, which must not open it again. */
+  let quietFocus = false;
+  /**
+   * Set from a pointer's press in a row until just after its click. WebKit focuses no button
+   * pressed, so a press on a chip blurs the title with nothing named to take focus; a row closed
+   * then would draw the chip away before its click lands.
+   */
+  let pressing = false;
   const pending = new Map<string, Pending[]>();
 
   const empty = (): DueDraft => draftOf(NO_DUE, new Date());
@@ -183,10 +191,18 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param selector - The part
    * @param picker - Whether to open the field's picker too, where the browser offers one
    */
-  const focusLater = (listId: string, selector = '.todo-add-field', picker = false) => {
+  const focusLater = (
+    listId: string,
+    selector = '.todo-add-field',
+    picker = false,
+    quiet = false,
+  ) => {
     void Promise.resolve().then(() => {
       const target = rowOf(listId)?.querySelector<HTMLInputElement>(selector);
+      // A row Escape closed takes focus back without opening again.
+      quietFocus = quiet;
       target?.focus();
+      quietFocus = false;
       if (!picker) return;
       try {
         target?.showPicker?.();
@@ -299,16 +315,36 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const escape = (list: ListModel, ev: KeyboardEvent) => {
     if (ev.key !== 'Escape') return;
     const draft = draftOfList(list.id);
-    if (draft.picking) draft.picking = undefined;
-    else if (holds(draft)) {
+    let closed = false;
+    if (draft.picking) {
+      // A time field left empty goes with it, as the date's does.
+      if (draft.picking === 'time' && !draft.due.time) draft.due = { ...draft.due, timeOn: false };
+      draft.picking = undefined;
+    } else if (holds(draft)) {
       clear(draft);
       fillFields(list.id);
-    } else if (draft.open) draft.open = false;
-    else return;
+    } else if (draft.open) {
+      draft.open = false;
+      closed = true;
+    } else return;
     ev.preventDefault();
     ev.stopPropagation();
     host.requestUpdate();
-    focusLater(list.id);
+    focusLater(list.id, undefined, false, closed);
+  };
+
+  /**
+   * Closes a row focus has left, unless a pointer is still pressing in it. A draft is drawn open
+   * whatever this says, so leaving one keeps it in view.
+   *
+   * @param row - The row
+   * @param draft - Its draft
+   */
+  const leave = (row: HTMLElement, draft: Draft) => {
+    if (pressing || !draft.open) return;
+    if (row.contains((row.getRootNode() as ShadowRoot).activeElement)) return;
+    draft.open = false;
+    host.requestUpdate();
   };
 
   /** Sets a draft's date, its time kept, and returns focus to the title. */
@@ -328,7 +364,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       html`<button
         type="button"
         class="todo-chip"
-        aria-label=${session.inDirection(`${word}, ${words({ kind: 'date', y: day.getFullYear(), m: day.getMonth() + 1, d: day.getDate() }).text}`)}
+        aria-label=${session.inDirection(`${word}, ${dayName(day, language)}`)}
         @click=${() => setDate(list, draft, dateValue(day))}
       >
         ${word}
@@ -386,6 +422,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       .value=${draft.due.time}
       @change=${(ev: Event) => {
         draft.due = { ...draft.due, timeOn: true, time: (ev.target as HTMLInputElement).value };
+        draft.picking = undefined;
         draft.touched = false;
         host.requestUpdate();
       }}
@@ -482,22 +519,31 @@ export function createAddRows(parts: AddRowParts): AddRows {
         data-list=${list.id}
         @keydown=${(ev: KeyboardEvent) => escape(list, ev)}
         @focusin=${() => {
-          if (draft.open || host.inert()) return;
+          if (draft.open || quietFocus || host.inert()) return;
           draft.open = true;
           host.requestUpdate();
+        }}
+        @pointerdown=${(ev: PointerEvent) => {
+          const row = ev.currentTarget as HTMLElement;
+          pressing = true;
+          const done = () => {
+            document.removeEventListener('pointerup', done, true);
+            document.removeEventListener('pointercancel', done, true);
+            // After the click, which comes after the pointer is let go.
+            setTimeout(() => {
+              pressing = false;
+              leave(row, draft);
+            }, 0);
+          };
+          document.addEventListener('pointerup', done, true);
+          document.addEventListener('pointercancel', done, true);
         }}
         @focusout=${(ev: FocusEvent) => {
           const row = ev.currentTarget as HTMLElement;
           const next = ev.relatedTarget as Node | null;
           if (next && row.contains(next)) return;
-          // A part the row redraws away takes focus with it; the title gets it back meanwhile. A
-          // draft is drawn open whatever this says, so leaving one keeps it in view.
-          void Promise.resolve().then(() => {
-            if (row.contains((row.getRootNode() as ShadowRoot).activeElement)) return;
-            if (!draft.open) return;
-            draft.open = false;
-            host.requestUpdate();
-          });
+          // A part the row redraws away takes focus with it; the title gets it back meanwhile.
+          void Promise.resolve().then(() => leave(row, draft));
         }}
       >
         <div class="todo-add-line">
@@ -570,7 +616,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
                         parts.openAdd(
                           {
                             listId: list.id,
-                            due: due ?? NO_DUE,
+                            // A day picked on a list that needs a time goes with it; the form
+                            // asks for the time.
+                            due: due ?? shownDue(draft, list),
                             title: draft.title,
                             notes: draft.notes,
                             seeded: draft.due.on,

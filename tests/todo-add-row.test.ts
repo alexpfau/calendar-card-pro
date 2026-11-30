@@ -202,6 +202,22 @@ describe('the add row opens with what its list keeps', () => {
     expect($(card, '.todo-add-info')?.getAttribute('aria-label')).toBe('More options');
   });
 
+  it('names each day chip with its date, once', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    expect(
+      $$(card, '.todo-add-chips > button.todo-chip')
+        .slice(0, 4)
+        .map((chip) => chip.getAttribute('aria-label')),
+    ).toEqual([
+      'Today, Friday, November 20',
+      'Tomorrow, Saturday, November 21',
+      'This Weekend, Saturday, November 21',
+      // English weeks start on Sunday where nothing says otherwise.
+      'Next Week, Sunday, November 22',
+    ]);
+  });
+
   it.each([
     ['Chores', CHORES, true, true, ['Tomorrow', 'Add Time']],
     ['Tasks', TASKS, true, true, ['Tomorrow']],
@@ -410,6 +426,8 @@ describe('the days the chips name', () => {
       '11-23',
     ]);
     expect(weekendDays('en-US')).toEqual([6, 0]);
+    // Read from the browser's week data, which puts Israel's weekend on Friday and Saturday.
+    expect(weekendDays('he')).toEqual([5, 6]);
     expect(weekendDays('not a tag')).toEqual([6, 0]);
   });
 });
@@ -427,6 +445,71 @@ describe('stepping back', () => {
     expect([ev.defaultPrevented, $(card, '.todo-add-more')]).toEqual([true, null]);
     ev = await key(card, field(card), 'Escape');
     expect(ev.defaultPrevented).toBe(false);
+  });
+
+  it('closes an empty row from its notes, and keeps it closed as focus goes back', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    notes(card)!.focus();
+    const ev = await key(card, notes(card)!, 'Escape');
+    expect([ev.defaultPrevented, $(card, '.todo-add-more')]).toEqual([true, null]);
+    expect(card.shadowRoot!.activeElement).toBe(field(card));
+  });
+
+  it('closes an empty time field first, and clears a set time’s draft with one more press', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await chip(card, 'Tomorrow');
+    await chip(card, 'Add Time');
+    await key(card, $(card, '.todo-add-time')!, 'Escape');
+    expect([$(card, '.todo-add-time'), chips(card)]).toEqual([null, ['Tomorrow', 'Add Time']]);
+
+    await chip(card, 'Add Time');
+    const time = $<HTMLInputElement>(card, '.todo-add-time')!;
+    time.value = '18:30';
+    time.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([card]);
+    await key(card, field(card), 'Escape');
+    expect([field(card).value, chips(card)[0]]).toEqual(['', 'Today']);
+  });
+
+  it('keeps the row open while a press on a chip blurs the title, as WebKit’s does', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    const tomorrow = $$(card, '.todo-add-chips .todo-chip').find(
+      (each) => text(each) === 'Tomorrow',
+    )!;
+    tomorrow.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    field(card).blur();
+    field(card).dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+    );
+    await settle([card]);
+    expect(tomorrow.isConnected).toBe(true);
+    tomorrow.click();
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    expect(chips(card)[0]).toBe('Tomorrow');
+  });
+
+  it('closes a row a press left once the press is over, where nothing in it took focus', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    $(card, '.todo-add-more')!.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
+    );
+    field(card).blur();
+    field(card).dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+    );
+    await settle([card]);
+    expect($(card, '.todo-add-more')).not.toBeNull();
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    expect($(card, '.todo-add-more')).toBeNull();
   });
 
   it('closes an open date field first, and keeps the draft', async () => {
@@ -502,6 +585,20 @@ describe('the (i)', () => {
     expect(field(card).value).toBe('');
   });
 
+  it('carries a day picked on a list that needs a time, for the form to ask for the time', async () => {
+    const at = home();
+    const card = await onList(TIMED, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await chip(card, 'Tomorrow');
+    $(card, '.todo-add-info')!.click();
+    await settle([card]);
+    const root = await popover(card, at);
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')?.value).toBe(
+      '2026-11-21',
+    );
+  });
+
   it('draws a row’s (i) in the To-dos view only, out of the Tab order, opening its details', async () => {
     const at = home();
     const card = await onList(CHORES, at, { view: 'month' });
@@ -533,6 +630,17 @@ describe('the (i)', () => {
       '.todo-add-field:focus-visible, .todo-add-notes:focus-visible { outline: 2px solid Highlight; }',
     ])
       expect(forced).toContain(rule);
+  });
+
+  it('gives a finger 44 px for each chip, its × and Add', () => {
+    const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
+    const coarse = sheet.slice(sheet.indexOf('@media (pointer: coarse)'));
+    for (const rule of [
+      '.todo-chip { min-block-size: 44px;',
+      '.todo-chip-clear { inline-size: 44px; block-size: 44px; }',
+      '.todo-add-send { min-block-size: 44px;',
+    ])
+      expect(coarse).toContain(rule);
   });
 
   it('draws a row’s (i) only for a pointer that hovers, while the row is hovered or holds focus', () => {

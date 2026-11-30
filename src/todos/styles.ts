@@ -959,6 +959,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         inline-size: 44px;
         block-size: 44px;
       }
+      .todo-add-send {
+        min-block-size: 44px;
+        border-radius: 22px;
+      }
     }
 
     /* A row's (i) is for a pointer that hovers, shown while the row is hovered or holds focus; it
