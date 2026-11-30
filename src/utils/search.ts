@@ -117,6 +117,20 @@ export interface SearchRow {
   calendar: string;
   /** How a pick finds it on the card. */
   target: RingTarget;
+  /**
+   * A to-do's own (backlog item 530): its list and row, which a pick opens, whether it is checked
+   * off, past its due or dated, and the word that names a to-do. Its `start` is its due, or for a
+   * checked one when it was completed, and its `location` its list's name, which is drawn but
+   * never searched.
+   */
+  todo?: {
+    listId: string;
+    key: string;
+    done: boolean;
+    overdue: boolean;
+    dated: boolean;
+    word: string;
+  };
 }
 
 /** A row the term was found in, and where in its words, to be marked. */
@@ -483,8 +497,11 @@ export function matchIn(words: FoldedText, term: string): TextRange | undefined 
  * What a term finds among the rows: every row whose title, location or description holds it from
  * its first letter on, ignoring case and accents, a location or a description the rows leave out
  * included (`SearchRow.folded`). Upcoming first, every event that has not ended
- * yet by when it starts, then the past, the most recent first; each grouped by the month it
- * starts in. At most `limit` are drawn, and `total` counts them all. No term finds nothing.
+ * yet and every open dated to-do by when it starts, then the open undated to-dos in their lists'
+ * order, then the past, the most recent first, then the checked to-dos, the most recently
+ * completed first; each grouped by the month it starts in, but the undated and the checked to-dos,
+ * each one group headed by their row's `month`. At most `limit` are drawn, and `total` counts them
+ * all. No term finds nothing.
  *
  * @param rows - Every row the search can find
  * @param term - The term as typed
@@ -504,29 +521,46 @@ export function findRows(
   if (!query) return { term, total: 0, groups: [] };
 
   const upcoming: SearchHit[] = [];
+  const undated: SearchHit[] = [];
   const past: SearchHit[] = [];
+  const checked: SearchHit[] = [];
   for (const row of rows) {
     const title = matchIn(row.folded.title, query);
     const location = matchIn(row.folded.location, query);
     if (!title && !location && !row.folded.unmarked.includes(query)) continue;
-    (row.end > now ? upcoming : past).push({ row, title, location });
+    const hit = { row, title, location };
+    const todo = row.todo;
+    if (!todo) (row.end > now ? upcoming : past).push(hit);
+    else if (todo.done) checked.push(hit);
+    else (todo.dated ? upcoming : undated).push(hit);
   }
   upcoming.sort((a, b) => a.row.start - b.row.start || a.row.end - b.row.end);
   past.sort((a, b) => b.row.start - a.row.start || b.row.end - a.row.end);
+  checked.sort((a, b) => b.row.start - a.row.start);
 
   const groups: SearchGroup[] = [];
-  const drawn = [...upcoming, ...past].slice(0, Math.max(0, limit));
-  drawn.forEach((hit, index) => {
-    const isPast = index >= upcoming.length;
-    const last = groups[groups.length - 1];
-    if (last && last.key === hit.row.monthKey && last.past === isPast) {
-      last.hits.push(hit);
-    } else {
-      groups.push({ key: hit.row.monthKey, past: isPast, label: hit.row.month, hits: [hit] });
+  let left = Math.max(0, limit);
+  const segments: Array<[SearchHit[], boolean, string?]> = [
+    [upcoming, false],
+    [undated, false, 'undated'],
+    [past, true],
+    [checked, true, 'checked'],
+  ];
+  for (const [hits, isPast, own] of segments) {
+    for (const hit of hits.slice(0, left)) {
+      const key = own ?? hit.row.monthKey;
+      const last = groups[groups.length - 1];
+      if (last && last.key === key && last.past === isPast) last.hits.push(hit);
+      else groups.push({ key, past: isPast, label: hit.row.month, hits: [hit] });
     }
-  });
+    left -= Math.min(left, hits.length);
+  }
 
-  return { term, total: upcoming.length + past.length, groups };
+  return {
+    term,
+    total: upcoming.length + undated.length + past.length + checked.length,
+    groups,
+  };
 }
 
 //-----------------------------------------------------------------------------

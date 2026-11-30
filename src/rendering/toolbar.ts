@@ -353,8 +353,8 @@ export interface HeaderToolbar {
   todosSlot?: boolean;
   /**
    * The To-dos view's body (spec §7.10): the calendar body's controls and fold plan, unchanged, with
-   * the filter and search kept as empty slots of their width, the heading row holding the title
-   * alone, `◧` toggling the rail, and + adding a to-do.
+   * the filter kept as an empty slot of its width, the heading row holding the title alone, `◧`
+   * toggling the rail, + adding a to-do, and search finding the to-dos (backlog item 530).
    */
   body?: 'todos';
   /** `◧` for the To-dos view's rail, where the rail can show; its slot stays empty otherwise. */
@@ -1743,7 +1743,7 @@ function renderActionRow(
     <div class="toolbar-end">
       ${toolbar.reset ? renderResetButton(toolbar.reset, resetAlone) : nothing}
       ${toolbar.refresh ? renderRefreshButton(toolbar.refresh) : nothing}
-      ${toolbar.search ? (toolbar.body === 'todos' ? SLOT : renderSearchButton(toolbar.search)) : nothing}
+      ${toolbar.search ? renderSearchButton(toolbar.search) : nothing}
       ${toolbar.overlay ? renderOverlayButton(toolbar.overlay) : nothing}
       ${toolbar.close ? renderCloseButton(toolbar.close) : nothing}
     </div>
