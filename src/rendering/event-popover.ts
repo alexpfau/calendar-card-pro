@@ -111,6 +111,41 @@ type Cell = 'title' | 'time' | 'location' | 'description';
 /** What the popover is doing: editing, asking which occurrences, or waiting on a write. */
 type Phase = 'edit' | 'delete' | 'update' | 'saving';
 
+/** A line break, or a run of them, which the title holds as one space. */
+const LINE_BREAKS = /[\r\n]+/g;
+
+/**
+ * Makes the title as tall as its words, where the browser cannot size a field so itself
+ * (`field-sizing: content`). A field not laid out yet keeps its own height.
+ *
+ * @param box - The title, if it is drawn
+ */
+function fitHeight(box: HTMLTextAreaElement | null): void {
+  if (!box || globalThis.CSS?.supports?.('field-sizing', 'content')) return;
+  box.style.height = 'auto';
+  const height = box.scrollHeight;
+  box.style.height = height > 0 ? `${height}px` : '';
+}
+
+/**
+ * The title's words on one line, as Home Assistant keeps an event's summary: a line break pasted
+ * in becomes a space, in the field too, with the caret after what was put in; the field then grows
+ * to fit.
+ *
+ * @param box - The title
+ * @returns Its words
+ */
+function oneLine(box: HTMLTextAreaElement): string {
+  const flat = box.value.replace(LINE_BREAKS, ' ');
+  if (flat !== box.value) {
+    const caret = box.value.slice(0, box.selectionEnd).replace(LINE_BREAKS, ' ').length;
+    box.value = flat;
+    box.setSelectionRange(caret, caret);
+  }
+  fitHeight(box);
+  return flat;
+}
+
 //-----------------------------------------------------------------------------
 // ELEMENT
 //-----------------------------------------------------------------------------
@@ -289,6 +324,8 @@ export class EventPopover extends Shell.PopoverShell {
   protected updated(changed: PropertyValues): void {
     // Opens the modal once it is attached and drawn (`PopoverShell`).
     super.updated(changed);
+    // Once open, so the title is laid out: as tall as its words, which the panel is placed by.
+    fitHeight(this.renderRoot.querySelector('textarea.title'));
 
     // A question takes focus, so the keyboard and a screen reader land on its choices; backing
     // out of it puts focus back where the popover started.
@@ -1168,15 +1205,27 @@ export class EventPopover extends Shell.PopoverShell {
             : nothing
         }`;
     }
-    return html`<input
+    // A field of several lines, so a long title wraps and the field grows with it rather than
+    // hiding its end, as a to-do's title does; it still holds one line of words (`oneLine`).
+    return html`<textarea
       class="cell title"
+      rows="1"
       ?autofocus=${this._titleFirst}
       .value=${text}
       placeholder=${this._t('summary')}
       aria-label=${this._t('summary')}
       @focus=${() => this._enterCell('title')}
       @blur=${() => this._leaveCell('title')}
-      @input=${(ev: Event) => this._update({ summary: (ev.target as HTMLInputElement).value })}
+      @beforeinput=${(ev: InputEvent) => {
+        // A line break a keyboard sends as input rather than as a key, as a phone's may, confirms
+        // as Return does, where a one-line field would have dropped it.
+        const linebreak = ev.inputType === 'insertLineBreak' || ev.inputType === 'insertParagraph';
+        if (linebreak && !ev.isComposing) {
+          ev.preventDefault();
+          this._requestClose('save');
+        }
+      }}
+      @input=${(ev: Event) => this._update({ summary: oneLine(ev.target as HTMLTextAreaElement) })}
       @keydown=${(ev: KeyboardEvent) => {
         // Return confirms, as it does in a macOS popover; not while an input method composes.
         // Consumed, because a repeating event then asks which occurrences, which focuses the
@@ -1186,7 +1235,7 @@ export class EventPopover extends Shell.PopoverShell {
           this._requestClose('save');
         }
       }}
-    />`;
+    ></textarea>`;
   }
 
   private _renderTime(): TemplateResult {
@@ -1520,7 +1569,7 @@ export class EventPopover extends Shell.PopoverShell {
         if ((ev.target as Element)?.closest?.('a')) return;
         this._editing = 'description';
         void this.updateComplete.then(() =>
-          this._focusOnPurpose(this.renderRoot.querySelector('textarea')),
+          this._focusOnPurpose(this.renderRoot.querySelector('textarea.notes')),
         );
       };
       // The text stays text, so its links are links to every reader. A press beside them edits
@@ -1702,6 +1751,15 @@ export class EventPopover extends Shell.PopoverShell {
       font-size: 21px;
       font-weight: 500;
       padding: 12px 14px;
+    }
+    /* The title wraps and grows with its words, so a long one is never cut off; nothing to drag,
+       and nothing to scroll. Where the browser cannot size a field to its text, the popover sets
+       its height (fitHeight). */
+    textarea.title {
+      display: block;
+      resize: none;
+      overflow: hidden;
+      field-sizing: content;
     }
     .title::placeholder,
     input::placeholder,

@@ -794,9 +794,11 @@ const PRESSED_ROLES = /^(?:button|checkbox|switch|radio|tab|option|menuitem(?:ch
  * under it. A one-line field takes everything but Page Up and Page Down, which Chromium and
  * WebKit scroll the page under, and Home and End only while they can move its caret: macOS moves
  * no caret with them, and the page scrolls instead, so with the caret already at that end of the
- * field, as typing leaves it, they are stopped everywhere. A button, a switch and the like take
- * Space; a link takes nothing, and Space scrolls the page from one. A date, a time, a number, a
- * choice or text of several lines takes them all.
+ * field, as typing leaves it, they are stopped everywhere. A field of several lines that grows
+ * with its words rather than scrolling, as the popovers' titles do, has nothing of its own to
+ * scroll, so the page scrolled under it just the same; it is taken as a one-line field. A button,
+ * a switch and the like take Space; a link takes nothing, and Space scrolls the page from one. A
+ * date, a time, a number, a choice or text that scrolls takes them all.
  *
  * @param target - Where the key was pressed
  * @param key - The key
@@ -805,15 +807,13 @@ const PRESSED_ROLES = /^(?:button|checkbox|switch|radio|tab|option|menuitem(?:ch
 function controlTakes(target: EventTarget | undefined, key: string): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  if (target instanceof HTMLSelectElement) return true;
+  if (target instanceof HTMLTextAreaElement) {
+    return target.scrollHeight > target.clientHeight || lineTakes(target, key);
+  }
   if (target instanceof HTMLInputElement) {
     const type = target.type.toLowerCase();
-    if (LINE_FIELDS.has(type)) {
-      if (key === 'PageDown' || key === 'PageUp') return false;
-      if (key !== 'Home' && key !== 'End') return true;
-      const end = key === 'Home' ? 0 : target.value.length;
-      return !(target.selectionStart === end && target.selectionEnd === end);
-    }
+    if (LINE_FIELDS.has(type)) return lineTakes(target, key);
     if (PRESSED_FIELDS.has(type)) return key === ' ';
     return true;
   }
@@ -823,6 +823,21 @@ function controlTakes(target: EventTarget | undefined, key: string): boolean {
     target.localName === 'summary' ||
     PRESSED_ROLES.test(target.getAttribute('role') ?? '')
   );
+}
+
+/**
+ * Whether a one-line field, or a growing one with nothing to scroll, takes a key
+ * (`controlTakes`): all but Page Up and Page Down, and Home and End while they can move its caret.
+ *
+ * @param field - The field
+ * @param key - The key
+ * @returns True to leave the key to the field
+ */
+function lineTakes(field: HTMLInputElement | HTMLTextAreaElement, key: string): boolean {
+  if (key === 'PageDown' || key === 'PageUp') return false;
+  if (key !== 'Home' && key !== 'End') return true;
+  const end = key === 'Home' ? 0 : field.value.length;
+  return !(field.selectionStart === end && field.selectionEnd === end);
 }
 
 /**
