@@ -23,7 +23,7 @@
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-17">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " role="heading" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -163,7 +163,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class="event event-interactive event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+        <div class="event event-interactive event-middle event-run-start" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -237,7 +237,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class="event event-interactive event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+        <div class="event event-interactive event-middle event-run-end" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -300,7 +300,7 @@
         #text "\n  "
         #comment ""
         #comment ""
-        <div class="todo-cal todo-cell todo-target todo-cell-todo event-last" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc2">
+        <div class="todo-cal todo-cell todo-target todo-cell-todo event-last todo-item-last" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc2">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -356,7 +356,7 @@
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-18">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " role="heading" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -687,7 +687,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class="event event-interactive event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+        <div class="event event-interactive event-middle event-run-start" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -943,7 +943,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class="event event-interactive event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+        <div class="event event-interactive event-middle event-run-end" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -1031,7 +1031,7 @@
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-19">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " role="heading" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -1145,7 +1145,7 @@
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-20">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " role="heading" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -1185,7 +1185,7 @@
         #comment "?lit$#$"
         #comment ""
         #text "\n    "
-        <div class="event event-first event-interactive" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-20">
+        <div class="event event-first event-interactive event-run-end" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-20">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -1248,7 +1248,7 @@
         #text "\n  "
         #comment ""
         #comment ""
-        <div class="todo-cal todo-cell todo-target todo-cell-todo event-last" data-todo-day="2026-06-20" data-key="uid\ntodo.chores\nsat">
+        <div class="todo-cal todo-cell todo-target todo-cell-todo event-last todo-item-last" data-todo-day="2026-06-20" data-key="uid\ntodo.chores\nsat">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
