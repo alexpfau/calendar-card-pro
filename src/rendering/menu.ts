@@ -126,6 +126,10 @@ interface OpenMenu {
   parts: MenuParts;
   /** Why it is closing, once something asked it to. */
   reason: CloseReason | undefined;
+  /** Where closing the dialog put focus back, once something closed it. */
+  restored?: Element | null;
+  /** Whether a press, rather than a key, picked the row that closed it. */
+  pickPressed?: boolean;
   /** Where its button was when it was last placed beside it, in the viewport. */
   placedAt: { top: number; left: number };
   /** Removes every listener the open menu holds. */
@@ -215,13 +219,17 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
  *
  * @param dialog - The menu
  * @param reason - Why it closes
+ * @param pressed - For a pick, whether a press made it rather than a key
  */
-export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void {
+export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed = false): void {
   const open = openMenus.get(dialog);
   if (!open) return;
+  if (open.reason === undefined && reason === 'picked') open.pickPressed = pressed;
   open.reason ??= reason;
   if (dialog.open) {
     dialog.close();
+    // Where closing put focus back, so a pick that moves it on can be told from one that did not.
+    open.restored = activeIn(open.opener);
   } else {
     // Already closed, or removed from the page without closing: the close event will not
     // come, so finish here.
@@ -236,15 +244,19 @@ export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void 
  * Focus is the browser's to return. Closing a modal dialog puts focus back where it was before
  * the dialog opened, the button, without scrolling, however the dialog closed. Focusing the
  * button here as well, after a close someone asked for, covers a browser that does not; after
- * a scroll, a resize, a row picked or the button going away, nothing is asked of focus beyond
- * what the browser does. A row picked runs something that may move focus itself, as the dialog
- * an action opens does, and must not have it taken back once the close event arrives.
+ * a scroll, a resize or the button going away, nothing is asked of focus beyond what the browser
+ * does. A row picked runs something that may move focus itself, as the dialog an action opens
+ * does, and must not have it taken back once the close event arrives.
  *
- * A menu a press opened and a press closed is the exception, and is left to the browser too. It
- * held focus itself, and in WebKit that focus counts as the keyboard's, which carries over to
- * whatever a script focuses next, so focusing the button would ring it after nothing but
- * presses. There, where a press does not focus a button, focus goes back to where it was before
- * the menu opened. Escape still focuses the button.
+ * A menu a press opened, and a press closed or a press picked from, gives focus to its button
+ * too, saying it is not to ring (`focusVisible`); after a pick only where nothing has moved focus
+ * since the menu closed. A key's pick from a menu a press opened is left alone, so the ring it
+ * asks for stays. WebKit and Firefox on macOS do not focus a button a press lands on, so
+ * the press that opened the menu focused the card, the nearest focusable element under it, and
+ * closing the dialog put focus back there. The menu held focus itself, which in WebKit counts as
+ * the keyboard's, so the whole card rang. The button is left first where focus is on it already,
+ * as Chrome puts it back, since only a move carries the option. A browser that does not know the
+ * option, Safari before 18.4, rings the button instead. Escape still focuses the button, ringed.
  *
  * @param dialog - The menu that closed
  */
@@ -259,9 +271,31 @@ function finishClose(dialog: HTMLDialogElement): void {
 
   // Escape is the dialog's own cancel and close, so it arrives with no reason recorded.
   const reason = open.reason ?? 'escape';
-  const deliberate =
-    reason === 'escape' || (!open.pressed && (reason === 'backdrop' || reason === 'button'));
-  if (deliberate && open.opener.isConnected) open.opener.focus({ preventScroll: true });
+  const { opener } = open;
+  if (!opener.isConnected) return;
+  if (reason === 'escape' || (!open.pressed && (reason === 'backdrop' || reason === 'button'))) {
+    opener.focus({ preventScroll: true });
+    return;
+  }
+  const pressClose = reason === 'backdrop' || reason === 'button';
+  const pressPick =
+    reason === 'picked' &&
+    open.pickPressed === true &&
+    open.restored !== undefined &&
+    activeIn(opener) === open.restored;
+  if (!open.pressed || !(pressClose || pressPick)) return;
+  if (activeIn(opener) === opener) opener.blur();
+  opener.focus({ preventScroll: true, focusVisible: false });
+}
+
+/**
+ * The element focus is on in the root a button is drawn in: the card's shadow root, or the page.
+ *
+ * @param button - The button
+ * @returns The focused element there, or null
+ */
+function activeIn(button: HTMLElement): Element | null {
+  return (button.getRootNode() as Document | ShadowRoot).activeElement;
 }
 
 /**

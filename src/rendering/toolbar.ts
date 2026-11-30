@@ -771,7 +771,7 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
       const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
       const opener = dialog?.previousElementSibling;
       if (!dialog || !(opener instanceof HTMLElement)) return;
-      Menu.closeMenu(dialog, 'picked');
+      Menu.closeMenu(dialog, 'picked', ev.detail > 0);
       onActivate(opener, pressOf(ev));
     };
 
@@ -1234,7 +1234,7 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
     const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
     const opener = dialog?.previousElementSibling;
     if (!dialog) return;
-    Menu.closeMenu(dialog, 'picked');
+    Menu.closeMenu(dialog, 'picked', ev.detail > 0);
     if (ev.detail === 0 && opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     switcher.onSelect(view);
   };
