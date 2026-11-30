@@ -6,16 +6,28 @@
  * Assistant; the protocol itself is `todo-move.test.ts`'s.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import '../src/calendar-card-pro';
-import { fakeTodoHass, pushed } from './helpers/todo-fakes';
-import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
-import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
-import type * as Types from '../src/config/types';
+import { pushed } from './helpers/todo-fakes';
+import {
+  $,
+  CHORES,
+  CHORE_ITEMS,
+  DUST,
+  ERRANDS,
+  INBOX,
+  LIST_CARD,
+  MILK,
+  REPAIRS,
+  SHOPPING,
+  adds,
+  details,
+  lines,
+  removes,
+  text,
+  useMoveCard,
+} from './helpers/todo-move-card';
 import { COPY_TIMEOUT } from '../src/todos/move';
-import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -25,181 +37,7 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   };
 });
 
-const ANNA = 'calendar.anna';
-const CHORES = 'todo.chores';
-const SHOPPING = 'todo.shopping';
-const ERRANDS = 'todo.errands';
-const REPAIRS = 'todo.repairs';
-
-type Card = HTMLElement & {
-  setConfig(config: Record<string, unknown>): void;
-  hass?: Types.Hass;
-  updateComplete: Promise<unknown>;
-};
-
-/** Chores keeps everything; Shopping titles; Errands dates and notes; Repairs needs a time. */
-const LISTS = {
-  [CHORES]: { state: '3', attributes: { supported_features: 127, friendly_name: 'Chores' } },
-  [SHOPPING]: { state: '1', attributes: { supported_features: 15, friendly_name: 'Shopping' } },
-  [ERRANDS]: { state: '0', attributes: { supported_features: 95, friendly_name: 'Errands' } },
-  [REPAIRS]: { state: '0', attributes: { supported_features: 103, friendly_name: 'Repairs' } },
-};
-
-const PLANTS = pushed('w1', 'Water the plants', {
-  due: '2026-11-21T18:30:00+00:00',
-  description: 'Twice a week',
-});
-const DUST = pushed('d1', 'Dust the shelves');
-const BINS = pushed('b1', 'Bins out', { due: '2026-11-22' });
-const WINDOWS = pushed('c1', 'Clean the windows', { status: 'completed' });
-const SHELF = pushed('n1', 'Fix the shelf', { status: null });
-const CHORE_ITEMS = [PLANTS, DUST, BINS, WINDOWS, SHELF];
-const MILK = pushed('m1', 'Milk');
-
-/** Home Assistant with four lists and one calendar. */
-function home(entities: Record<string, unknown> = {}) {
-  const fake = fakeTodoHass({ lists: LISTS });
-  const hass = {
-    ...fake.hass,
-    states: {
-      ...fake.hass.states,
-      [ANNA]: {
-        entity_id: ANNA,
-        state: 'off',
-        attributes: { friendly_name: 'Anna' },
-        last_changed: '2026-11-20T08:00:00Z',
-      },
-    },
-    locale: { language: 'en', time_format: '24' },
-    language: 'en',
-    config: { time_zone: 'UTC', version: '2026.11.0' },
-    entities,
-    callApi: () => Promise.resolve([]),
-    callService: () => {},
-  } as unknown as Types.Hass;
-  return { fake, hass };
-}
-
-type Home = ReturnType<typeof home>;
-
-const LIST_CARD = {
-  todo_lists: [CHORES, SHOPPING, ERRANDS, REPAIRS],
-  view: 'month',
-  toolbar: { show: true },
-};
-
-let recorder: Recorder;
-let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
-const SHIPPED = [...TodoConfig.TODO_SURFACES];
-
-beforeEach(() => {
-  requests = [];
-  recorder = new Recorder();
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
-  recorder.install();
-  TodoConfig.TODO_SURFACES.clear();
-  TodoConfig.TODO_SURFACES.add('view');
-  TodoConfig.TODO_SURFACES.add('move');
-});
-
-afterEach(() => {
-  document.body.replaceChildren();
-  TodoConfig.TODO_SURFACES.clear();
-  for (const surface of SHIPPED) TodoConfig.TODO_SURFACES.add(surface);
-  vi.useRealTimers();
-  recorder.uninstall();
-});
-
-/** Mounts a card, `todos.js` in, every list delivered. */
-async function mount(config: Record<string, unknown>, at: Home): Promise<Card> {
-  const card = document.createElement('calendar-card-pro-dev') as Card;
-  card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
-  card.hass = at.hass;
-  card.addEventListener('show-dialog', (ev) =>
-    requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
-  );
-  document.body.appendChild(card);
-  await settle([card]);
-  deliverWidth(card, 1200);
-  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
-  await settle([card]);
-  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
-  await settle([card]);
-  at.fake.push(CHORES, CHORE_ITEMS);
-  at.fake.push(SHOPPING, [MILK]);
-  at.fake.push(ERRANDS, []);
-  at.fake.push(REPAIRS, []);
-  await settle([card]);
-  return card;
-}
-
-const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
-  card.shadowRoot!.querySelector<T>(selector);
-
-/** The text of the element, its whitespace collapsed. */
-const text = (element: Element | null | undefined) =>
-  element?.textContent?.replace(/\s+/g, ' ').trim();
-
-const key = (listId: string, uid: string) => `uid\n${listId}\n${uid}`;
-
-const service = (name: string) => (at: Home) =>
-  at.fake.calls.filter((call) => call.message.service === name);
-const adds = service('add_item');
-const removes = service('remove_item');
-
-/**
- * A card on Chores in the To-dos view, with an item's details open.
- *
- * @param uid - The item
- * @param options - The card's configuration beside its lists, and Home Assistant's registry
- * @returns The card, its Home Assistant, the popover and its root
- */
-async function details(
-  uid: string,
-  options: {
-    config?: Record<string, unknown>;
-    entities?: Record<string, unknown>;
-    destination?: string;
-  } = {},
-) {
-  const at = home(options.entities);
-  const card = await mount({ ...LIST_CARD, ...options.config }, at);
-  $(card, '[data-view="todos"]')!.click();
-  await settle([card]);
-  $(card, `.todo-rail [data-at="${options.destination ?? `list:${CHORES}`}"]`)!.click();
-  await settle([card]);
-  $(card, `[data-key="${CSS.escape(key(CHORES, uid))}"] .todo-body`)!.click();
-  await settle([card]);
-  const request = requests[requests.length - 1];
-  const element = document.createElement(request.dialogTag) as Card & {
-    showDialog(params: unknown): void;
-  };
-  element.hass = at.hass;
-  element.showDialog(request.dialogParams);
-  document.body.appendChild(element);
-  await settle([element, card]);
-  const root = element.shadowRoot!;
-  const draw = () => settle([element, card]);
-  const pick = async (listId: string) => {
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    select.value = listId;
-    select.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-    await draw();
-  };
-  const press = async (words: string) => {
-    const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
-      (each) => text(each) === words,
-    );
-    expect(button, words).toBeDefined();
-    button!.click();
-    await draw();
-  };
-  return { at, card, element, root, draw, pick, press };
-}
-
-/** The lines under the List row. */
-const lines = (root: ShadowRoot) => text(root.querySelector('.todo-move-line'));
+useMoveCard();
 
 describe('the List row', () => {
   it('is a select of every other list that can take it, its own first, where the to-do can move', async () => {
@@ -211,6 +49,7 @@ describe('the List row', () => {
       [SHOPPING, false],
       [ERRANDS, false],
       [REPAIRS, false],
+      [INBOX, false],
     ]);
     expect(root.querySelector('.todo-move-line')).toBeNull();
   });
@@ -389,6 +228,131 @@ describe('a vanished source (spec §11.3)', () => {
     expect([...root.querySelectorAll('[role="alert"]')].map((each) => text(each))).toEqual([
       "It's no longer in Chores. A copy was added to Shopping.",
     ]);
+    expect(removes(at)).toEqual([]);
+  });
+});
+
+describe('what a move draft carries', () => {
+  /** The service data of a call. */
+  const data = (call: { message: Record<string, unknown> }) =>
+    call.message.service_data as Record<string, unknown>;
+
+  it('never edits the to-do where it is once the list chosen can no longer take it', async () => {
+    const { at, root, draw, pick, type, button, listState, press } = await details('d1');
+    await type('textarea.title', 'Dust the top shelves');
+    await pick(SHOPPING);
+    await listState(SHOPPING, 'unavailable');
+    expect(button('Save')!.disabled).toBe(true);
+    const title = root.querySelector('textarea.title')!;
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await draw();
+    expect(at.fake.calls).toEqual([]);
+    // With no list left to take it, the select stays, the one chosen marked unavailable.
+    for (const list of [ERRANDS, REPAIRS, INBOX]) await listState(list, 'unavailable');
+    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    expect([...select.options].map((option) => [option.value, option.disabled])).toEqual([
+      [CHORES, false],
+      [SHOPPING, true],
+    ]);
+    expect(button('Save')!.disabled).toBe(true);
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await draw();
+    expect(at.fake.calls).toEqual([]);
+    // Its own list again, Save edits it there.
+    await pick(CHORES);
+    await press('Save');
+    expect(at.fake.calls.map((call) => [call.message.service, data(call)])).toEqual([
+      ['update_item', { item: 'd1', rename: 'Dust the top shelves' }],
+    ]);
+  });
+
+  it('carries what the list chosen keeps, though the to-do’s own list updates nothing', async () => {
+    const { at, root, pick, type, button, press } = await details('i1', { source: INBOX });
+    expect(root.querySelector('textarea.title')).toBeNull();
+    await pick(REPAIRS);
+    const time = root.querySelector<HTMLInputElement>('input[type="time"]')!;
+    expect(time.getAttribute('aria-required')).toBe('true');
+    expect(button('Save')!.disabled).toBe(true);
+    await type('input[type="time"]', '09:15');
+    expect(button('Save')!.disabled).toBe(false);
+    await press('Save');
+    expect(adds(at).map(data)).toEqual([
+      { item: 'Post the letter', due_datetime: '2026-11-25T09:15:00+00:00' },
+    ]);
+  });
+
+  it('hides the time a list of dates drops, and brings typed notes and the time back', async () => {
+    const { root, draw, pick, type } = await details('w1');
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('18:30');
+    await type('textarea.notes', 'Twice a week, more in summer');
+    await pick(ERRANDS);
+    expect(root.querySelector('input[type="time"]')).toBeNull();
+    await pick(SHOPPING);
+    expect(root.querySelector('textarea.notes')).toBeNull();
+    await pick(CHORES);
+    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('18:30');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe(
+      'Twice a week, more in summer',
+    );
+  });
+
+  it('starts one move however often Save is pressed', async () => {
+    const { at, draw, pick, button } = await details('d1');
+    await pick(SHOPPING);
+    const save = button('Save')!;
+    save.click();
+    save.click();
+    await draw();
+    expect(adds(at)).toHaveLength(1);
+  });
+
+  it('shows the due it sent once a move settles', async () => {
+    const { at, root, draw, pick, type, press } = await details('d1');
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    const on = root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!;
+    on.checked = true;
+    on.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    await draw();
+    await type('.todo-due input[type="date"]', '2026-12-09');
+    await pick(ERRANDS);
+    await press('Save');
+    expect(adds(at).map(data)).toEqual([{ item: 'Dust the shelves', due_date: '2026-12-09' }]);
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(ERRANDS, [pushed('e1', 'Dust the shelves', { due: '2026-12-09' })]);
+    await draw();
+    at.fake.reads[0].reject({ code: 'unknown_error' });
+    await draw();
+    expect(text(root.querySelector('[role="alert"]'))).toBe(
+      'A copy was added to Errands. Nothing was deleted from Chores.',
+    );
+    expect(text(root.querySelector('.todo-due-summary'))).not.toMatch(/No date/);
+    expect(text(root.querySelector('.todo-due-summary'))).toMatch(/9/);
+  });
+
+  it('keeps saying how its move went when its list leaves the card mid-move', async () => {
+    const { at, card, root, draw, pick, press } = await details('d1');
+    await pick(SHOPPING);
+    await press('Save');
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust the shelves')]);
+    await draw();
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      ...LIST_CARD,
+      todo_lists: [SHOPPING, ERRANDS, REPAIRS, INBOX],
+    });
+    await draw();
+    at.fake.reads[0]?.resolve({ items: CHORE_ITEMS });
+    await draw();
+    expect(text(root.querySelector('[role="alert"]'))).toBe(
+      'A copy was added to Shopping. Nothing was deleted from Chores.',
+    );
     expect(removes(at)).toEqual([]);
   });
 });

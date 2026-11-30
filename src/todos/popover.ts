@@ -14,7 +14,14 @@ import type { TemplateResult } from 'lit';
 import type { Intent } from './checkoff';
 import { type Due, NO_DUE } from './due';
 import type { ListModel, RowModel } from './model';
-import { type MoveOffer, type MoveOperation, moveOffer, moveText, repeats } from './move';
+import {
+  type MoveDraft,
+  type MoveOffer,
+  type MoveOperation,
+  moveOffer,
+  moveText,
+  repeats,
+} from './move';
 import type { AddOperation, Operation, Reason } from './ops';
 import type { Session } from './session';
 import type { TodoStrings } from './strings';
@@ -221,7 +228,7 @@ function dueEditor(
                   @change=${(ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value })}
                 />
                 ${
-                  draft.timeOn || needsTime
+                  (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
                         type="time"
                         aria-label=${strings.time}
@@ -307,6 +314,10 @@ export function itemSession(
   } = {};
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
+  /** What that move carries, which the popover shows while it runs and once it settled. */
+  let submitted: MoveDraft | undefined;
+  /** The item's list as last seen, drawn while a configuration that drops it is read-only. */
+  let lastList: ListModel | undefined;
   let dueOpen = false;
   let touched = false;
   let gone = false;
@@ -373,7 +384,7 @@ export function itemSession(
         close(closeIt);
         done?.(true);
       }
-      session.host.announce(session.inDirection(line));
+      session.announce(line);
       return;
     }
     const said = move.error ? `${line} ${move.error}` : line;
@@ -384,7 +395,7 @@ export function itemSession(
     if (open) {
       error = said;
       update();
-    } else session.host.announce(session.inDirection(said));
+    } else session.announce(said);
   };
 
   /**
@@ -398,23 +409,25 @@ export function itemSession(
   const move = (list: ListModel, row: RowModel, target: ListModel, closeIt: () => void) => {
     const uid = row.item.uid;
     const summary = (draft.summary ?? row.item.summary).trim();
-    const due = dueFrom(draft.due ?? draftOf(row.item.due, new Date()), target);
+    const gated = dueFrom(draft.due ?? draftOf(row.item.due, new Date()), target);
     if (!uid || !summary) return;
-    if (due === null) {
+    if (gated === null) {
       touched = true;
       dueOpen = true;
       update();
       return;
     }
+    // An untouched due goes as the instant it is, which the move shapes for the list: rebuilt from
+    // the form's wall time, a time in a clock change's repeated hour could land an hour off.
+    const due = draft.due !== undefined ? gated : row.item.due;
     const description =
       draft.description !== undefined ? draft.description || null : row.item.description;
+    submitted = { summary, due, description };
     phase = 'moving';
     error = '';
     update();
     const names = { source: list.name, target: target.name };
-    moving = session.move(listId, uid, target.id, { summary, due, description }, (each) =>
-      moved(each, names, closeIt),
-    );
+    moving = session.move(listId, uid, target.id, submitted, (each) => moved(each, names, closeIt));
     if (!moving) {
       phase = 'edit';
       error = session.strings().moveNotStarted;
@@ -427,9 +440,11 @@ export function itemSession(
     if (phase !== 'edit') return;
     const { list, row } = find();
     if (!list || !row || !row.item.uid) return;
-    const target = targetOf(offerFor(row));
-    if (target) {
-      move(list, row, target, closeIt);
+    // A list chosen means a move: to it where it can still take the to-do, otherwise nothing, and
+    // never an edit of the to-do where it is.
+    if (draft.list && draft.list !== listId) {
+      const target = targetOf(offerFor(row));
+      if (target) move(list, row, target, closeIt);
       return;
     }
     const change: { -readonly [K in keyof Change]: Change[K] } = {};
@@ -546,25 +561,36 @@ export function itemSession(
       const { html, nothing } = session.kit.lit;
       const strings = session.strings();
       const clock = session.clock();
-      const { list, row: found } = find();
+      const { list: foundList, row: found } = find();
       if (found) last = found;
-      // Its uid left the list while open: frozen, never rebound to another item (spec §11.3). A
-      // popover that moved the item is exempt: the uid leaving is its own step (spec §12.3).
+      if (foundList) lastList = foundList;
+      // Its uid left the list while open, or the list left the card: frozen, never rebound to
+      // another item (spec §11.3). A popover that moved the item is exempt: the uid leaving is its
+      // own step (spec §12.3), and it keeps saying how its move went.
       if (!found && last && !moving) gone = true;
       const row = found ?? last;
+      const list = foundList ?? lastList;
       if (!list || !row) return html``;
       const item = row.item;
       const offer = offerFor(row);
       const target = targetOf(offer);
       // The list the draft is shaped by: the one chosen, else the item's own (spec §12.2).
       const shape = target ?? list;
-      const chosenGone = offer.kind === 'move' && !!draft.list && draft.list !== listId && !target;
       const settledMove = phase === 'moving' || phase === 'settled';
+      // A list chosen that can no longer take the to-do holds Save until another is picked.
+      const moveIntent = !!draft.list && draft.list !== listId;
+      const chosenGone = moveIntent && !target && !settledMove;
       const writable =
         list.writable && item.identity && !gone && phase !== 'unknown' && !settledMove;
       const updates = writable && (list.mask & FEATURE.update) !== 0;
+      // While a move is drafted, what can be edited is what the copy can carry: the list chosen
+      // keeps it and the lock allows edits, whatever the item's own list updates (spec §12.2).
       const editable = (bit = 0) =>
-        updates && session.todos().allow_edit && (list.mask & bit) === bit;
+        target
+          ? writable &&
+            session.todos().allow_edit &&
+            (bit === FEATURE.update || (target.mask & bit) === bit)
+          : updates && session.todos().allow_edit && (list.mask & bit) === bit;
       const readOnlyTag = (bit = 0) =>
         list.writable && !gone && !(list.mask & FEATURE.update && (list.mask & bit) === bit)
           ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
@@ -617,7 +643,7 @@ export function itemSession(
                 if (open) {
                   error = said;
                   update();
-                } else session.host.announce(session.inDirection(`${item.summary}: ${said}`));
+                } else session.announce(`${item.summary}: ${said}`);
               },
             })
           : 'ignored';
@@ -634,9 +660,11 @@ export function itemSession(
             })
           : strings.completed;
       const dueWords =
-        (target
-          ? dueLong(moveDue ?? dueFrom({ ...dueDraft, timeOn: false }, target) ?? NO_DUE, clock)
-          : dueLong(item.due, clock)) || strings.noDate;
+        (settledMove && submitted
+          ? dueLong(submitted.due, clock)
+          : target
+            ? dueLong(moveDue ?? dueFrom({ ...dueDraft, timeOn: false }, target) ?? NO_DUE, clock)
+            : dueLong(item.due, clock)) || strings.noDate;
       const canDue = editable(FEATURE.update) && shape.keeps.date && !busy;
       // A time the chosen list requires and the due lacks: its field is open, and Save waits.
       if (target && moveDue === null && canDue) dueOpen = true;
@@ -739,7 +767,7 @@ export function itemSession(
         }
         ${item.noStatus ? html`<div class="sub todo-status-line">${strings.noStatus}</div>` : nothing}
         ${
-          offer.kind === 'move'
+          offer.kind === 'move' || chosenGone
             ? html`<label class="cell calendar popup">
                 <span class="dot" style="background:${shape.color}"></span>
                 <select
@@ -761,7 +789,7 @@ export function itemSession(
                         </option>`
                       : nothing
                   }
-                  ${offer.targets.map(
+                  ${(offer.kind === 'move' ? offer.targets : []).map(
                     (each) =>
                       html`<option value=${each.id} ?selected=${each.id === draft.list}>
                         ${each.name}

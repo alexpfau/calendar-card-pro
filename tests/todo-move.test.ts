@@ -590,6 +590,28 @@ describe('a copy that is not confirmed: moveNotConfirmed, nothing deleted', () =
     expect(removes(world.fake)).toEqual([]);
   });
 
+  it('when only a same-title item with other notes appears: the add stays unresolved until its copy lands', async () => {
+    const world = await setup({ chores: [FERNS, pushed('b', 'Water the ferns')] });
+    const moving = move(world);
+    await settle();
+    await confirmCopy(world, [MILK, pushed('x', 'Water the ferns', { description: 'Other' })]);
+    await vi.advanceTimersByTimeAsync(COPY_TIMEOUT);
+    expect((await ended(world, moving)).outcome).toBe('notConfirmed');
+    // A title alone settles nothing: a move of the other "Water the ferns" could take this one's
+    // late copy for its own.
+    expect(world.ops.unresolved(GROCERIES)).toBe(1);
+    expect((await move(world, { uid: 'b' }).settled).reason).toBe('unresolved');
+    // Its exact copy, landing late, does.
+    world.fake.push(GROCERIES, [
+      MILK,
+      pushed('x', 'Water the ferns', { description: 'Other' }),
+      COPY,
+    ]);
+    await settle();
+    expect(world.ops.unresolved(GROCERIES)).toBe(0);
+    expect(removes(world.fake)).toEqual([]);
+  });
+
   it('when a matching item has no uid of its own', async () => {
     const world = await setup();
     const moving = move(world);
@@ -1201,47 +1223,71 @@ describe('what it says (spec §12.4)', () => {
   });
 });
 
-describe('a move a card starts (Session.move)', () => {
-  /** A dashboard card and its overlay on one connection, both holding Chores and Groceries. */
-  async function cards(lock: { allow_edit?: boolean; allow_delete?: boolean } = {}) {
-    const fake = fakeTodoHass({ lists: { [CHORES]: '1', [GROCERIES]: '1' } });
-    const store = createTodoStore(Logger);
-    const onPage = new Map<string, TodoHost>();
-    const host = (owns: boolean) =>
-      ({
-        cardId: 'card-1',
-        ownsCheckoffs: owns,
-        hass: () => fake.hass,
-        setup: () => ({ lists: [CHORES, GROCERIES] }),
-        config: () => ({ entities: [], todo_lists: [CHORES, GROCERIES], todos: lock }),
-        frame: () => undefined,
-        inert: () => false,
-        requestUpdate() {},
-      }) as unknown as TodoHost;
-    const owner = host(true);
-    onPage.set('card-1', owner);
-    const [card, overlay] = [owner, host(false)].map((each) => {
-      const session = new Session(
-        each,
-        {} as TodoKit,
-        store,
-        () => {},
-        (id) => onPage.get(id),
-      );
-      session.sync();
-      return session;
-    });
-    await settle();
-    fake.push(CHORES, [FERNS]);
-    fake.push(GROCERIES, [MILK]);
-    const draft: MoveDraft = {
-      summary: 'Water the ferns',
-      due: { kind: 'none' },
-      description: null,
-    };
-    return { fake, store, onPage, card, overlay, draft };
-  }
+/**
+ * A dashboard card and its overlay on one connection, both holding Chores and Groceries. The
+ * overlay takes the lock it was opened with from its frame; the opener's connection, lock and
+ * editing state can change, and both say what they announce.
+ */
+async function cards(lock: { allow_edit?: boolean; allow_delete?: boolean } = {}) {
+  const fake = fakeTodoHass({ lists: { [CHORES]: '1', [GROCERIES]: '1' } });
+  const store = createTodoStore(Logger);
+  const onPage = new Map<string, TodoHost>();
+  const opener = { hass: fake.hass, lock, inert: false };
+  const overlayShown = { value: true };
+  const said = { card: [] as string[], overlay: [] as string[] };
+  const owner = {
+    cardId: 'card-1',
+    ownsCheckoffs: true,
+    hass: () => opener.hass,
+    setup: () => ({ lists: [CHORES, GROCERIES] }),
+    config: () => ({ entities: [], todo_lists: [CHORES, GROCERIES], todos: opener.lock }),
+    frame: () => undefined,
+    inert: () => opener.inert,
+    language: () => 'en',
+    root: () => ({ host: { isConnected: true } }),
+    announce: (text: string) => said.card.push(text),
+    requestUpdate() {},
+  } as unknown as TodoHost;
+  const inOverlay = {
+    cardId: 'card-1',
+    ownsCheckoffs: false,
+    hass: () => fake.hass,
+    setup: () => ({ lists: [CHORES, GROCERIES] }),
+    config: () => ({ entities: [], todo_lists: [CHORES, GROCERIES] }),
+    frame: () => ({
+      lists: [{ entity: CHORES }, { entity: GROCERIES }],
+      todos: resolveTodos(lock),
+    }),
+    inert: () => false,
+    language: () => 'en',
+    root: () => ({ host: { isConnected: overlayShown.value } }),
+    announce: (text: string) => said.overlay.push(text),
+    requestUpdate() {},
+  } as unknown as TodoHost;
+  onPage.set('card-1', owner);
+  const [card, overlay] = [owner, inOverlay].map((each) => {
+    const session = new Session(
+      each,
+      { languageMark: () => '' } as unknown as TodoKit,
+      store,
+      () => {},
+      (id) => onPage.get(id),
+    );
+    session.sync();
+    return session;
+  });
+  await settle();
+  fake.push(CHORES, [FERNS]);
+  fake.push(GROCERIES, [MILK]);
+  const draft: MoveDraft = {
+    summary: 'Water the ferns',
+    due: { kind: 'none' },
+    description: null,
+  };
+  return { fake, store, onPage, card, overlay, draft, opener, overlayShown, said };
+}
 
+describe('a move a card starts (Session.move)', () => {
   it('runs on after the overlay that started it closes', async () => {
     const { fake, store, overlay, draft } = await cards();
     const moving = overlay.move(CHORES, 'a', GROCERIES, draft)!;
@@ -1292,5 +1338,59 @@ describe('a move a card starts (Session.move)', () => {
     await vi.advanceTimersByTimeAsync(LINGER);
     expect(fake.live(CHORES)).toEqual([]);
     expect(fake.live(GROCERIES)).toEqual([]);
+  });
+});
+
+describe('a move from the full-size card, against its opener as it is now', () => {
+  it('sends nothing through a connection its opener has left', async () => {
+    const { fake, overlay, draft, opener } = await cards();
+    const elsewhere = fakeTodoHass({ lists: { [CHORES]: '1', [GROCERIES]: '1' } });
+    opener.hass = elsewhere.hass;
+    const end = await overlay.move(CHORES, 'a', GROCERIES, draft)!.settled;
+    expect([end.outcome, end.reason]).toEqual(['notStarted', 'connection']);
+    expect([fake.calls, elsewhere.calls]).toEqual([[], []]);
+  });
+
+  for (const [name, change, reason] of [
+    [
+      'its opener locks deletes',
+      (opener: { lock: object }) => (opener.lock = { allow_delete: false }),
+      'locked',
+    ],
+    [
+      'its opener locks edits',
+      (opener: { lock: object }) => (opener.lock = { allow_edit: false }),
+      'locked',
+    ],
+    ['its opener is edited', (opener: { inert: boolean }) => (opener.inert = true), 'edited'],
+  ] as const) {
+    it(`deletes nothing once ${name}, with the overlay open or closed`, async () => {
+      for (const closed of [false, true]) {
+        const { fake, overlay, draft, opener, overlayShown } = await cards();
+        const moving = overlay.move(CHORES, 'a', GROCERIES, draft)!;
+        await settle();
+        adds(fake)[0].resolve();
+        await settle();
+        fake.push(GROCERIES, [MILK, COPY]);
+        await settle();
+        overlayShown.value = !closed;
+        change(opener as never);
+        fake.reads[0].resolve({ items: [FERNS] });
+        const end = await moving.settled;
+        expect([closed, end.outcome, end.reason]).toEqual([closed, 'notDeleted', reason]);
+        expect(removes(fake)).toEqual([]);
+      }
+    });
+  }
+
+  it('says what it has to say in the opener once the overlay has closed', async () => {
+    const { overlay, overlayShown, said } = await cards();
+    overlay.announce('Moved to Groceries');
+    overlayShown.value = false;
+    overlay.announce('Groceries changed during the move.');
+    expect(said).toEqual({
+      overlay: ['Moved to Groceries'],
+      card: ['Groceries changed during the move.'],
+    });
   });
 });

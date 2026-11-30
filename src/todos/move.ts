@@ -694,6 +694,7 @@ class Move implements MoveOperation {
       bits: payload.bits,
       gate,
       claim,
+      matches: (item) => matchesPayload(item, payload),
       onChange: () => this.wake(),
     });
     if (add.outcome === 'blocked') return notStarted(add.reason ?? 'blocked');
@@ -729,7 +730,6 @@ class Move implements MoveOperation {
     const copy = this.candidate;
     if (!ops.heldBy(target, copy, this.owner)) return { outcome: 'targetConflict', reason: 'busy' };
     this.copy = copy;
-    ops.confirmCopy(add, copy);
     claim.release();
 
     // 8. Everything again, right before deleting: the gates, two agreeing reads of the source and

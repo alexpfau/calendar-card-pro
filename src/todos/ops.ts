@@ -169,9 +169,12 @@ export interface AddRequest {
   readonly gate?: () => Reason | null;
   /**
    * The held claim a move sends its copy under: the add goes past the adds waiting behind it,
-   * and a snapshot never attributes it by the single-uid fallback (spec §3.5).
+   * and a snapshot attributes it only by `matches`, never by its title or the single-uid fallback
+   * (spec §3.5, §12.3).
    */
   readonly claim?: Claim;
+  /** Whether an item is the add's own, exactly: a move's payload match. */
+  readonly matches?: (item: TodoItem) => boolean;
   /** Told each time the add moves on, or is attributed. */
   readonly onChange?: (add: AddOperation) => void;
 }
@@ -742,24 +745,6 @@ export class TodoOps {
   }
 
   /**
-   * Gives a move's copy the uid the move confirmed by its own exact match, which normalizes what
-   * the title attribution does not; one to one, as every attribution is.
-   *
-   * @param operation - The move's add
-   * @param uid - The copy's uid
-   */
-  confirmCopy(operation: AddOperation, uid: string): void {
-    const add = (this.adds.get(operation.listId) ?? []).find((each) => each === operation);
-    if (!add?.unresolved || !add.request.claim) return;
-    const given = this.attributed.get(add.listId) ?? new Set<string>();
-    if (given.has(uid)) return;
-    this.attributed.set(add.listId, given);
-    given.add(uid);
-    add.attribute(uid, false);
-    this.forgetAdd(add);
-  }
-
-  /**
    * Shows the coordinator a snapshot the store accepted, to confirm the writes it proves and to
    * attribute the adds it shows.
    *
@@ -807,9 +792,19 @@ export class TodoOps {
           !add.uidsAtSend.has(item.uid as string) &&
           !given.has(item.uid as string),
       );
-    const titles = [...new Set(pending.map((add) => folded(add.title)))];
+    // A move's copy first, and only by its exact payload: exactly one new item that is it, in this
+    // snapshot or a later one; a title alone never resolves it, since a move to the list may start
+    // once it is resolved.
+    for (const add of pending.filter((each) => each.request.claim)) {
+      const exact = fresh(add).filter((item) => add.request.matches?.(item) ?? false);
+      if (exact.length !== 1) continue;
+      given.add(exact[0].uid as string);
+      add.attribute(exact[0].uid as string, false);
+    }
+    const ordinary = pending.filter((add) => !add.request.claim);
+    const titles = [...new Set(ordinary.map((add) => folded(add.title)))];
     for (const title of titles) {
-      const same = pending.filter((add) => folded(add.title) === title);
+      const same = ordinary.filter((add) => folded(add.title) === title);
       const matches = fresh(same[0]).filter((item) => folded(item.summary) === title);
       if (matches.length === 0 || matches.length > same.length) continue;
       // An item already on the list when a later add was sent cannot be that add's.
