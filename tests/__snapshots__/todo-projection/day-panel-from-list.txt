@@ -22,7 +22,7 @@
       #text "\n            "
     #text "\n          "
   #text "\n          "
-  <div class="day-panel-rows" lang="en" style="--calendar-card-background-color: var(--ha-card-background); --calendar-card-color-description: var(--secondary-text-color); --calendar-card-color-event: var(--primary-text-color); --calendar-card-color-location: var(--secondary-text-color); --calendar-card-color-time: var(--secondary-text-color); --calendar-card-date-column-vertical-alignment: top; --calendar-card-date-column-width: 45.5px; --calendar-card-day-spacing: 10px; --calendar-card-description-max-lines: none; --calendar-card-description-overflow: visible; --calendar-card-empty-day-color: color-mix(in srgb, var(--primary-text-color) 60%, transparent); --calendar-card-event-border-radius: calc(var(--ha-card-border-radius, 10px) / 2); --calendar-card-event-icon-vertical-alignment: flex-start; --calendar-card-event-inline-room: 1.75px; --calendar-card-event-spacing: 4px; --calendar-card-font-size-day: 26px; --calendar-card-font-size-description: 12px; --calendar-card-font-size-event: 14px; --calendar-card-font-size-location: 12px; --calendar-card-font-size-month: 12px; --calendar-card-font-size-time: 12px; --calendar-card-font-size-weekday: 14px; --calendar-card-grid-text-inline-room: max(1.75px, 1.5px, 1.5px, 1.5px); --calendar-card-grid-title-lines-compact: none; --calendar-card-grid-title-lines-expanded: none; --calendar-card-grid-title-lines-medium: none; --calendar-card-height: auto; --calendar-card-icon-size-description: 14px; --calendar-card-icon-size-location: 14px; --calendar-card-icon-size-time: 14px; --calendar-card-line-color-vertical: var(--primary-color, #03a9f4); --calendar-card-line-width-vertical: 2px; --calendar-card-location-max-lines: none; --calendar-card-location-overflow: visible; --calendar-card-max-height: none; --calendar-card-month-separator-label-font-size: 12px; --calendar-card-now-color: #34d399; --calendar-card-past-event-opacity: 0.6; --calendar-card-progress-bar-color: var(--secondary-text-color); --calendar-card-progress-bar-height: 0.75em; --calendar-card-spacing-additional: 0px; --calendar-card-summary-end-margin: 0px; --calendar-card-time-display: inline; --calendar-card-time-ink-room: 0px; --calendar-card-time-inline-room: 0px; --calendar-card-time-max-lines: none; --calendar-card-time-overflow: visible; --calendar-card-title-display: inline; --calendar-card-title-end-margin: 0px; --calendar-card-title-ink-room: 0px; --calendar-card-title-inline-room: 0px; --calendar-card-title-max-lines: none; --calendar-card-title-overflow: visible; --calendar-card-today-indicator-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-size: 6px; --calendar-card-weather-condition-inline-room: 0px; --calendar-card-weather-date-color: var(--primary-text-color); --calendar-card-weather-date-font-size: 12px; --calendar-card-weather-date-icon-size: 14px; --calendar-card-weather-event-condition-display: inline; --calendar-card-weather-event-font-size: 12px; --calendar-card-weather-event-icon-size: 14px; --calendar-card-weather-event-max-lines: none; --calendar-card-week-number-font-size: 12px; --ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-hover-opacity: 0.04; --ha-ripple-pressed-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-opacity: 0.12">
+  <div class="day-panel-rows day-line" lang="en" style="--calendar-card-background-color: var(--ha-card-background); --calendar-card-color-description: var(--secondary-text-color); --calendar-card-color-event: var(--primary-text-color); --calendar-card-color-location: var(--secondary-text-color); --calendar-card-color-time: var(--secondary-text-color); --calendar-card-date-column-vertical-alignment: top; --calendar-card-date-column-width: 45.5px; --calendar-card-day-spacing: 10px; --calendar-card-description-max-lines: none; --calendar-card-description-overflow: visible; --calendar-card-empty-day-color: color-mix(in srgb, var(--primary-text-color) 60%, transparent); --calendar-card-event-border-radius: calc(var(--ha-card-border-radius, 10px) / 2); --calendar-card-event-icon-vertical-alignment: flex-start; --calendar-card-event-inline-room: 1.75px; --calendar-card-event-spacing: 4px; --calendar-card-font-size-day: 26px; --calendar-card-font-size-description: 12px; --calendar-card-font-size-event: 14px; --calendar-card-font-size-location: 12px; --calendar-card-font-size-month: 12px; --calendar-card-font-size-time: 12px; --calendar-card-font-size-weekday: 14px; --calendar-card-grid-text-inline-room: max(1.75px, 1.5px, 1.5px, 1.5px); --calendar-card-grid-title-lines-compact: none; --calendar-card-grid-title-lines-expanded: none; --calendar-card-grid-title-lines-medium: none; --calendar-card-height: auto; --calendar-card-icon-size-description: 14px; --calendar-card-icon-size-location: 14px; --calendar-card-icon-size-time: 14px; --calendar-card-line-color-vertical: var(--primary-color, #03a9f4); --calendar-card-line-width-vertical: 2px; --calendar-card-location-max-lines: none; --calendar-card-location-overflow: visible; --calendar-card-max-height: none; --calendar-card-month-separator-label-font-size: 12px; --calendar-card-now-color: #34d399; --calendar-card-past-event-opacity: 0.6; --calendar-card-progress-bar-color: var(--secondary-text-color); --calendar-card-progress-bar-height: 0.75em; --calendar-card-spacing-additional: 0px; --calendar-card-summary-end-margin: 0px; --calendar-card-time-display: inline; --calendar-card-time-ink-room: 0px; --calendar-card-time-inline-room: 0px; --calendar-card-time-max-lines: none; --calendar-card-time-overflow: visible; --calendar-card-title-display: inline; --calendar-card-title-end-margin: 0px; --calendar-card-title-ink-room: 0px; --calendar-card-title-inline-room: 0px; --calendar-card-title-max-lines: none; --calendar-card-title-overflow: visible; --calendar-card-today-indicator-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-size: 6px; --calendar-card-weather-condition-inline-room: 0px; --calendar-card-weather-date-color: var(--primary-text-color); --calendar-card-weather-date-font-size: 12px; --calendar-card-weather-date-icon-size: 14px; --calendar-card-weather-event-condition-display: inline; --calendar-card-weather-event-font-size: 12px; --calendar-card-weather-event-icon-size: 14px; --calendar-card-weather-event-max-lines: none; --calendar-card-week-number-font-size: 12px; --ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-hover-opacity: 0.04; --ha-ripple-pressed-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-opacity: 0.12">
     #text "\n            "
     #comment "?lit$#$"
     <table class="month-day-table with-event-gap">
@@ -35,7 +35,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nc5">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside event-first" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nc5">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -86,7 +86,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt0">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt0">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -134,7 +134,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt1">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt1">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -182,7 +182,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt2">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt2">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -230,7 +230,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt3">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt3">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -278,7 +278,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt4">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt4">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -326,7 +326,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt5">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt5">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -374,7 +374,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt6">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt6">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -422,7 +422,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt7">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt7">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -470,7 +470,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt8">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt8">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
@@ -518,7 +518,7 @@
         #text "\n          "
         #comment "?lit$#$"
         #text "\n          "
-        <td class="event todo-cal todo-cell todo-target todo-cell-todo" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt9">
+        <td class="event todo-cal todo-cell todo-target todo-cell-todo todo-time-beside" data-todo-day="2026-06-18" data-key="uid\ntodo.chores\nt9">
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
