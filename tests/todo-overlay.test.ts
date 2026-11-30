@@ -351,6 +351,31 @@ describe('the full-size card of a card with lists', () => {
     expect(stored().some((choice) => 'sidebarMode' in choice)).toBe(false);
   });
 
+  it('starts its sidebar over on Reset, not on the opener’s mode', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [CHORES],
+        view: 'month',
+        toolbar: { show: true, reset: true },
+        overlay: { view: 'month' },
+      },
+      at,
+    );
+    card.shadowRoot!.querySelector<HTMLElement>('.todo-sb-segment[data-mode="today"]')!.click();
+    await quiet(card);
+    const inner = await overlay(card, at, 1200);
+    const mode = () =>
+      inner.shadowRoot!.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]')?.dataset
+        .mode;
+    expect(mode()).toBe('today');
+    const reset = inner.shadowRoot!.querySelector<HTMLElement>('.reset-button');
+    expect(reset).not.toBeNull();
+    reset!.click();
+    await quiet(inner, card);
+    expect(mode()).toBe('lists');
+  });
+
   it('opens its add form on the opener’s mode, and remembers none', async () => {
     const at = home();
     const card = await mount({ todo_lists: [CHORES], view: 'list', toolbar: { show: true } }, at);
