@@ -1277,8 +1277,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-block-start: 0;
     }
 
-    /* The name keeps its group's 12px above; the row, Clear's 44px, holds it centered. */
+    /* The name keeps its group's 12px above; the row, Clear's 44px, holds it centered, and is as
+       tall where a list offers no Clear, so every list's name sits alike. */
     .todo-group-head {
+      min-block-size: 44px;
       margin-block-start: 4px;
     }
 
@@ -3037,7 +3039,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       /* The fills that show a heading's controls pressed are dropped here, so an outline does. */
       .todo-sb-head button.todo-route:active::before,
       .todo-card-head button.todo-route:active::before,
-      .todo-fold:active::before {
+      .todo-fold:active::before,
+      .todo-clear:not([disabled]):active::before {
         outline: 1px solid Highlight;
       }
       .todo-sb-head .todo-add-to:active::before,

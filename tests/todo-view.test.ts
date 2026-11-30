@@ -1584,6 +1584,13 @@ describe('Clear, at the end of a Completed heading', () => {
     expect(group.querySelector('.todo-confirm')).toBeNull();
     expect(card.shadowRoot!.activeElement).toBe(group.querySelector('.todo-clear'));
     expect(at.fake.calls).toEqual([]);
+
+    // Confirming takes the confirmation away and disables Clear while the run lasts, and the
+    // group goes once it is done: focus goes to the pane's title, never to the page.
+    await press(card, '.todo-clear');
+    await press(card, '.todo-danger');
+    expect(at.fake.calls.map((call) => call.message.service)).toEqual(['remove_item']);
+    expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
   });
 
   it('sits at the end of each list’s heading row on the Completed destination', async () => {
@@ -1625,5 +1632,19 @@ describe('Clear, at the end of a Completed heading', () => {
     // The pill is inset 4px: 8px before the chevron, 12px after the count.
     expect(at('.todo-fold', 'padding-inline').pop()).toBe('12px 16px');
     expect(at('.todo-fold::before', 'inset-inline').pop()).toBe('4px');
+    // A list that offers no Clear keeps the row's height, so every list's name sits alike.
+    expect(at('.todo-group-head', 'min-block-size')).toEqual(['44px']);
+    expect(at('.todo-group-head > .todo-group-heading', 'margin')).toEqual(['0']);
+  });
+
+  it('outlines Clear pressed where colors are forced, which drop its fill', () => {
+    const forced = declarations(todoStyles(css).cssText).filter(
+      (each) =>
+        each.at.join('|') === '@media (forced-colors: active)' &&
+        each.selectors.includes('.todo-clear:not([disabled]):active::before'),
+    );
+    expect(forced.map((each) => [each.property, each.value])).toEqual([
+      ['outline', '1px solid Highlight'],
+    ]);
   });
 });

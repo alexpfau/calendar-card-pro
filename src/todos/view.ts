@@ -405,6 +405,14 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     const ops = session.consumer.ops;
     const frozen = confirming;
     confirming = undefined;
+    // The confirmation goes, Clear is disabled while the run lasts and its group may go with the
+    // items: the pane's title is what stays, so focus goes there rather than to the page.
+    void Promise.resolve().then(() => {
+      const title = root()?.querySelector<HTMLElement>('.todo-title-menu, #todo-pane-title');
+      if (!title) return;
+      if (title.tagName === 'H2') title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    });
     if (!ops || !frozen || frozen.listId !== list.id) return;
     void clearCompleted(
       ops,
