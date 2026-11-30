@@ -243,27 +243,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: var(--ha-font-weight-bold, 700);
     }
 
-    .todo-title-menu {
+    /* The title menu is the month's button (toolbar-month-button, toolbar-month-icon): its pill,
+       hover, press, focus ring and touch target, and its caret right after the words. Its heading
+       is pulled back by the pill's start padding, as the month's holder is, so the words stay where
+       they are without the menu. On the heading rather than the button, whose max-width would
+       otherwise cut its words by as much. */
+    .todo-pane-heading.with-menu {
+      margin-inline-start: -8px;
+    }
+
+    /* The name, a list's tag and the count on one baseline, spaced as the heading sets them. */
+    .todo-title-words {
       display: flex;
       align-items: baseline;
       gap: 0.3333em;
-      min-block-size: 44px;
       min-inline-size: 0;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-    }
-
-    /* The month heading's caret: as large, and centered on the first line of the words, not on
-       the button's 44px. */
-    .todo-icon.todo-menu-caret {
-      align-self: flex-start;
-      inline-size: 24px;
-      block-size: 1.2em;
-      color: var(--secondary-text-color);
     }
 
     .todo-menu .todo-menu-choices {
@@ -376,7 +370,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-more:focus-visible,
     .todo-fold:focus-visible,
     .todo-more:focus-visible,
-    .todo-title-menu:focus-visible,
     .todo-grid-pill:focus-visible,
     .todo-grid-marker:focus-visible,
     .todo-grid-overdue:focus-visible,

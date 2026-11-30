@@ -1359,13 +1359,17 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         <section class="todo-pane" aria-labelledby="todo-pane-title">
           ${heading ?? nothing}
           <div class="todo-pane-title" ?inert=${host.inert()}>
-            <h2 class="todo-pane-heading" id="todo-pane-title" tabindex=${two ? '-1' : nothing}>
+            <h2
+              class=${two ? 'todo-pane-heading' : 'todo-pane-heading with-menu'}
+              id="todo-pane-title"
+              tabindex=${two ? '-1' : nothing}
+            >
               ${
                 two
                   ? headingName
                   : html`<button
                       type="button"
-                      class="todo-title-menu"
+                      class="todo-title-menu toolbar-month-button"
                       aria-haspopup="dialog"
                       aria-expanded="false"
                       aria-label=${session.inDirection(`${name}${count !== undefined ? `, ${count}` : ''}`)}
@@ -1376,7 +1380,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
                         if (dialog) kit.menu.press(ev, dialog, host.inert(), MENU_PARTS);
                       }}
                     >
-                      ${headingName}${svg(ICON_MENU, 'todo-icon todo-menu-caret')}
+                      <span class="todo-title-words">${headingName}</span>${svg(
+                        ICON_MENU,
+                        'toolbar-month-icon',
+                      )}
                     </button>`
               }
             </h2>

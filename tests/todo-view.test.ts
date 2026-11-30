@@ -227,6 +227,14 @@ describe('the To-dos view', () => {
     await press(card, '[aria-controls="todo-rail"]');
     await press(card, '.todo-tile[data-at="all"]');
     expect(text($(card, '.todo-title-menu'))).toContain('All');
+    // The month's button, its caret right after the words, under a heading pulled back for it.
+    const menu = $(card, '.todo-title-menu')!;
+    expect([...menu.classList]).toEqual(['todo-title-menu', 'toolbar-month-button']);
+    expect([...menu.children].map((child) => child.getAttribute('class'))).toEqual([
+      'todo-title-words',
+      'toolbar-month-icon',
+    ]);
+    expect(menu.parentElement?.className).toBe('todo-pane-heading with-menu');
     await press(card, `[data-group="board:${CHORES}"] .todo-route`);
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
   });
