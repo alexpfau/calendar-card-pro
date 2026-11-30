@@ -1293,6 +1293,27 @@ describe('the seams’ stylesheet', () => {
     expect(pane.find((decl) => decl.property === 'align-items')?.value).toBe('flex-start');
   });
 
+  it('ends every tile’s count at one edge, Today’s mark before it on its line', () => {
+    const todo = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todo
+        .filter((decl) => decl.selectors.includes(selector))
+        .map((decl) => [decl.property, decl.value]);
+    // A count too wide for its cell spills toward the disc, not past the end: a flex row packed at
+    // its end, in a column that may shrink below it. Never on two lines, and the mark's taller
+    // fallback glyph adds no height, so Today's digits sit where the others' do.
+    expect(of('.todo-tile')).toContainEqual(['grid-template-columns', 'auto minmax(0, 1fr)']);
+    expect(of('.todo-tile-count')).toEqual(
+      expect.arrayContaining([
+        ['display', 'flex'],
+        ['align-items', 'baseline'],
+        ['justify-content', 'flex-end'],
+        ['white-space', 'nowrap'],
+      ]),
+    );
+    expect(of('.todo-tile-count > .todo-overdue-mark')).toEqual([['line-height', '1']]);
+  });
+
   it('draws the title menu as the month’s button, with the toolbar’s fills it stands outside', () => {
     const card = declarations(cardStyles.cssText);
     const todo = declarations(todoStyles(css).cssText);
