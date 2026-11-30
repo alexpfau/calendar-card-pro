@@ -6955,6 +6955,14 @@ class CalendarCardPro extends LitElement {
       this._requestPage(null);
       this._loadPage();
     }
+    // Editing draws the configured layout and ending it the dashboard's, each docked by its own
+    // fit (`_syncDock`), so the dock is decided again either way.
+    if (
+      (changedProps.has('editMode') || changedProps.has('preview')) &&
+      this._todoSetup.kind !== 'none'
+    ) {
+      this._reconcileDock();
+    }
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
       this._carriedDay = null;
       if (this._monthSelection !== null || this._monthFocusDay !== null) {
@@ -13862,7 +13870,6 @@ class CalendarCardPro extends LitElement {
       // The sidebar's mode starts over with it, the author's again (spec §6.3).
       this._todoSurfaces.get('sidebar')?.dispose();
       this._todoSurfaces.delete('sidebar');
-      this._reconcileDock();
     }
 
     if (this._viewChoice !== null) {
@@ -13875,6 +13882,9 @@ class CalendarCardPro extends LitElement {
       this._effectiveView = fit.view;
       this._columnCount = fit.columns;
     }
+    // After the pick goes, so the dock is decided for the layout Reset brings back, and that
+    // layout fitted to the width the dock leaves it (spec §6.2).
+    if (this._todoSetup.kind !== 'none') this._reconcileDock();
 
     const start = this._startHiddenCalendars();
     if (!sameCalendars(this._hiddenCalendars, start)) {

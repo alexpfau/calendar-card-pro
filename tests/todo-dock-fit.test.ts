@@ -373,4 +373,44 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  /** A Columns card that keeps every day, with Grid in its switcher, and the same without lists. */
+  const KEEPS_EVERY_DAY = {
+    view: 'column',
+    days_to_show: 7,
+    column: { min_days_to_show: 7, min_day_width: '100px' },
+    toolbar: { show: true, view_switcher: true, view_switcher_layouts: ['column', 'grid'] },
+  };
+
+  it('decides the dock again when Reset brings back a layout that does not keep its form', async () => {
+    const hass = home();
+    const card = await mount({ ...KEEPS_EVERY_DAY, todo_lists: [CHORES] }, hass);
+    await widen([card], 960);
+    expect(drawn(card)).toEqual({ view: 'column', days: 7, docked: false });
+    card.shadowRoot!.querySelector<HTMLElement>('[data-view="grid"]')!.click();
+    await settle([card]);
+    expect(drawn(card)).toMatchObject({ view: 'grid', docked: true });
+    (card as unknown as { _resetToConfiguration(): void })._resetToConfiguration();
+    await settle([card]);
+    // Seven columns fit across 960 px and not beside the sidebar, so it leaves them the card.
+    expect(drawn(card)).toEqual({ view: 'column', days: 7, docked: false });
+  });
+
+  it('decides the dock again when editing starts and ends, for the layout drawn each time', async () => {
+    const hass = home();
+    const card = await mount({ ...KEEPS_EVERY_DAY, todo_lists: [CHORES] }, hass);
+    await widen([card], 960);
+    card.shadowRoot!.querySelector<HTMLElement>('[data-view="grid"]')!.click();
+    await settle([card]);
+    expect(drawn(card)).toMatchObject({ view: 'grid', docked: true });
+    const grid = drawn(card);
+    // The preview draws the configured Columns, which keep every day only across the card.
+    card.preview = true;
+    await settle([card]);
+    expect(drawn(card)).toEqual({ view: 'column', days: 7, docked: false });
+    // Editing over, the dashboard's Grid docks again with the days it drew.
+    card.preview = false;
+    await settle([card]);
+    expect(drawn(card)).toEqual(grid);
+  });
 });
