@@ -1439,7 +1439,7 @@ describe('Columns', () => {
           ).toBe(true);
         }
         if (day.querySelector(':scope > .todo-entry-date')) {
-          for (const child of own.filter((each) => !each.matches('.column-header-separator'))) {
+          for (const child of own) {
             const area = matching(rules, child)
               .map((rule) => rule.style.getPropertyValue('grid-area'))
               .filter(Boolean);

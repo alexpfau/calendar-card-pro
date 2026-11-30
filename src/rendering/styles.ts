@@ -6595,6 +6595,20 @@ export const cardStyles = css`
     display: contents;
   }
 
+  /* The header and the rule under it share the day's first row, the header's (backlog item 514).
+     Every lane's cell is placed in its own row, so an item left to auto-placement found no row
+     free past the header's and the subgrid put it in the last: the rule was drawn in the last
+     lane's row. The rule keeps the box it has in a single stack of events: as tall as nothing,
+     standing at the row's end and centered in the gap the header's padding leaves there. */
+  .column-grid.with-lanes > .day-column > .column-day-header,
+  .column-grid.with-lanes > .day-column > .column-header-separator {
+    grid-area: 1 / 1;
+  }
+
+  .column-grid.with-lanes > .day-column > .column-header-separator {
+    align-self: end;
+  }
+
   .column-grid.with-lanes > .lane-header,
   .column-grid.with-lanes .column-lanes > .lane-cell {
     border-top: 1px solid var(--divider-color);
