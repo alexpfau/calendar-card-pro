@@ -2005,7 +2005,7 @@ describe('what the to-do stylesheet keeps', () => {
       ],
     ]);
     expect(of('.todo-mark-room-month')).toEqual([
-      ['font-size: var(--calendar-card-font-size-month)', 'white-space: pre'],
+      ['font-size: var(--calendar-card-font-size-month)', 'font-weight: 700', 'white-space: pre'],
     ]);
     expect(of('.todo-mark-room-day')).toEqual([
       ['inline-size: 1.45em', 'font-size: var(--calendar-card-font-size-day)'],
