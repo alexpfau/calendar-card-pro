@@ -1901,12 +1901,16 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
 
   it('paints every hover and press in the card’s own colors, never a gray of its own', () => {
     expect(states.length).toBeGreaterThan(10);
+    // The toolbar's fills, an event's washes and a day's: each the theme's accent.
     const tokens =
-      /var\(--(calendar-card-toolbar-fill-(hover|pressed)|todo-row-wash-(hover|pressed))\)/;
+      /var\(--(calendar-card-toolbar-fill-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)\)/;
     for (const decl of states) {
       // A wash cleared where the row takes it, a dot coming on an open ring, or a card token.
+      // Without color-mix() an accent cannot be made translucent, so a gray stands in, as the
+      // card's own does.
       const allowed =
         decl.value === 'transparent' ||
+        decl.at.some((at) => at.startsWith('@supports not (color: color-mix')) ||
         decl.selectors.some((selector) => selector.includes('.todo-line-ring')) ||
         tokens.test(decl.value);
       expect(allowed, `${decl.selectors.join(', ')} { ${decl.property}: ${decl.value} }`).toBe(
