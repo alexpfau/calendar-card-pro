@@ -34,6 +34,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Config from './config/config';
 import * as Constants from './config/constants';
+import * as DayLine from './config/day-line';
 import * as OverlayConfig from './config/overlay';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
@@ -3325,6 +3326,8 @@ class CalendarCardPro extends LitElement {
       const cap = this.config.card_max_height;
       if (cap && cap !== 'none') style['--todo-cap'] = cap;
     }
+    // The day line's stylesheet, in `todos.js`, draws only under this class (`DayLine`).
+    if (this.effectiveConfig._dayLine) classes.push('day-line');
     return {
       style,
       className: classes.join(' '),
@@ -3799,7 +3802,8 @@ class CalendarCardPro extends LitElement {
   /**
    * The configuration a view draws a page with: the page's own, resolved for the view. For month
    * it is its weeks, from the page's first row (`_monthRowsStart`), so grouping holds exactly
-   * the grid's days.
+   * the grid's days. A List or Columns page of a card drawing the day line takes what the line
+   * brings where the author wrote nothing (`DayLine.withDayLine`).
    *
    * @param page - First day of the page, or null for home
    * @param view - The view drawing it
@@ -3812,7 +3816,10 @@ class CalendarCardPro extends LitElement {
     now: Date = new Date(),
   ): Types.Config {
     const config = this._configForPage(page);
-    const resolved = ViewConfig.resolveEffectiveConfig(config, view);
+    const effective = ViewConfig.resolveEffectiveConfig(config, view);
+    const resolved = DayLine.drawsDayLine(this._rawConfig, view, this._todoSetup)
+      ? DayLine.withDayLine(effective, this._rawConfig, view)
+      : effective;
     // A list too narrow for its lanes under `lanes_fallback: list` is drawn, grouped and
     // deduplicated as one without them. Grouping resolves the `list:` block again, so the lanes
     // go off there too, or a `list: { lanes: true }` would bring them back for deduplication.

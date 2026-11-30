@@ -1823,6 +1823,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'accent_color_mode.option.custom.label': 'Custom color',
   'accent_color_mode.option.home_assistant.label': 'Follow Home Assistant',
   vertical_line_width: 'Accent Bar Width',
+  day_line_mode: 'Day Line',
+  'day_line_mode.option.auto.label': 'Automatic',
+  'day_line_mode.option.on.label': 'On',
+  'day_line_mode.option.off.label': 'Off',
+  'day_line_mode.helper':
+    'A line through each day’s events and to-dos, on the accent bars. Automatic draws it while a list shows on calendar days.',
   event_background_opacity: 'Event Background Opacity',
   'event_background_opacity.helper':
     'Tints each event with its accent color. Zero leaves it untinted.',

@@ -23,6 +23,8 @@ export interface TodoSetup {
   readonly kind: TodoKind;
   /** The lists' entity ids, in the order written, each once. */
   readonly lists: ReadonlyArray<string>;
+  /** Whether a list shows on calendar days (`show_in_calendar`), which `day_line: auto` reads. */
+  readonly onCalendarDays: boolean;
   /** `view: todos` on a card with calendars: it starts on the To-dos view. */
   readonly startsOnTodos: boolean;
   /** The layout a calendar choice returns to. */
@@ -75,6 +77,7 @@ export interface OverlayTodos {
 export const NO_TODOS: TodoSetup = Object.freeze({
   kind: 'none',
   lists: [],
+  onCalendarDays: false,
   startsOnTodos: false,
   returnLayout: 'list',
   reachable: false,
@@ -98,6 +101,24 @@ export function todoListIds(value: unknown): string[] {
     if (typeof id === 'string' && TODO_ID.test(id) && !ids.includes(id)) ids.push(id);
   }
   return ids;
+}
+
+/**
+ * Whether a list `todo_lists` names shows on calendar days: its first entry's `show_in_calendar`
+ * is anything but `false`, as `todos/config.ts` › `normalizeTodoLists` reads it.
+ *
+ * @param value - `todo_lists` as written
+ * @returns `true` where one does
+ */
+export function listsOnCalendarDays(value: unknown): boolean {
+  const seen = new Set<string>();
+  for (const item of typeof value === 'string' ? [value] : Array.isArray(value) ? value : []) {
+    const id: unknown = isConfigBlock(item) ? item.entity : item;
+    if (typeof id !== 'string' || !TODO_ID.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    if (!isConfigBlock(item) || item.show_in_calendar !== false) return true;
+  }
+  return false;
 }
 
 /**
@@ -141,6 +162,7 @@ export function resolveTodoSetup(
   return {
     kind,
     lists,
+    onCalendarDays: listsOnCalendarDays(merged.todo_lists),
     startsOnTodos,
     returnLayout: (layout(view)
       ? view

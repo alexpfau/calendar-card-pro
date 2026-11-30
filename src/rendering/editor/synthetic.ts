@@ -726,6 +726,21 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
         : { changes: { allday_badge: value } },
   },
 
+  /**
+   * `day_line` as a dropdown, because its default is a third value: `auto` draws the line while a
+   * list shows on calendar days. On and Off store `true` and `false`; Automatic clears the key where
+   * `auto` is what applies anyway.
+   */
+  day_line_mode: {
+    configKeys: ['day_line'],
+    derive: (config) =>
+      config.day_line === true ? 'on' : config.day_line === false ? 'off' : 'auto',
+    apply: (value) =>
+      value === 'on' || value === 'off'
+        ? { changes: { day_line: value === 'on' } }
+        : { changes: { day_line: undefined } },
+  },
+
   week_number_mode: {
     configKeys: ['show_week_numbers'],
     derive: (config) => config.show_week_numbers ?? 'none',

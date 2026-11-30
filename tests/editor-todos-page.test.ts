@@ -636,3 +636,38 @@ describe('what each surface offers to start on and to switch to', () => {
     expect(row({ entities: ['calendar.anna'], view: 'todos' })).toBe('List');
   });
 });
+
+describe('the Day Line on Event Appearance', () => {
+  it('follows Accent Bar Width on a card with lists and a calendar, and on no other', async () => {
+    const editor = await mountEditor(mixed());
+    await goPage(editor, 'events');
+    await unfoldAll(editor);
+    const accent = drawn(group(editor, 'heading_accent'));
+    expect(accent.slice(accent.indexOf('events:vertical_line_width'), -1)).toEqual([
+      'events:vertical_line_width',
+      'events:day_line_mode',
+    ]);
+    expect(valueOf(editor, 'events:day_line_mode')).toBe('auto');
+    // Each stores itself in the layout the editor opens on, which wins over the top level's.
+    const stored = () =>
+      (lastConfig(editor)?.list as Record<string, unknown> | undefined)?.day_line;
+    await changeField(editor, 'events:day_line_mode', 'off');
+    expect(stored()).toBe(false);
+    await changeField(editor, 'events:day_line_mode', 'on');
+    expect(stored()).toBe(true);
+    await changeField(editor, 'events:day_line_mode', 'auto');
+    expect(stored()).toBe('auto');
+    expect(lastConfig(editor)).not.toHaveProperty('day_line');
+    editor.remove();
+    // Built in every scope the line applies in, on that card alone.
+    const built = (config: Record<string, unknown>) =>
+      (['shared', ...VIEWS] as const).filter((workspace) =>
+        buildFieldIndex(
+          schemaCtx({ ...Config.DEFAULT_CONFIG, ...config } as Types.Config, workspace, 'en'),
+        ).fields.has('events:day_line_mode'),
+      );
+    expect(built(mixed())).toEqual(['shared', 'list', 'column']);
+    expect(built({ entities: ['calendar.anna'] })).toEqual([]);
+    expect(built(todoOnly())).toEqual([]);
+  });
+});

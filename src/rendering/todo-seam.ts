@@ -13,12 +13,26 @@ import type { CalendarEventData } from '../config/types';
 import type { LabelType } from '../utils/helpers';
 import type { MonthWeekLayout } from '../utils/month-layout';
 
+/**
+ * Where an event row starts or ends a run of events touching it, at a row that is not a day's
+ * first or last: a to-do's row or "+N more" beside it ends the run, as a day's edge does.
+ */
+export interface EventRun {
+  /** The row before it is no event's. */
+  readonly start: boolean;
+  /** The row after it is no event's. */
+  readonly end: boolean;
+}
+
 /** What a layout hands the leaves to draw a day's rows, its events among them. */
 export interface TodoRows {
   /** The events the day draws, whose times place its to-dos among them. */
   readonly events: ReadonlyArray<CalendarEventData>;
-  /** An event's row, by its index among the day's events, at its place among `rows` rows. */
-  event(index: number, at: number, rows: number): TemplateResult;
+  /**
+   * An event's row, by its index among the day's events, at its place among `rows` rows, and where
+   * it starts or ends a run of events inside the day (List and Columns).
+   */
+  event(index: number, at: number, rows: number, run?: EventRun): TemplateResult;
   /** The date cell a list's first row holds, spanning the rows. */
   date?(rows: number): TemplateResult;
   /** Whether a gap row sets each row apart from the one before. */

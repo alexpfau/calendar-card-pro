@@ -80,6 +80,9 @@ export const COLUMN_OVERRIDE_KEYS = [
   // Each layout may draw lanes or not: List as columns, Columns as rows, Grid as slices. Month
   // draws none (`MONTH_IGNORED_SHARED_KEYS`).
   'lanes',
+  // The day line through a day's items, which List and Columns draw on a card with to-do lists;
+  // Grid ignores it (`VIEW_SCOPE`), and Month draws none (`MONTH_IGNORED_SHARED_KEYS`).
+  'day_line',
   'vertical_line_width',
   'event_spacing',
   'event_gap',
@@ -289,6 +292,7 @@ export const LIST_ONLY_KEYS = [] as const;
  * - Its day list always puts each row's time beside its title (`MonthDay.monthRowsConfig`), and
  *   draws no clock beside a time.
  * - A day a few lines tall has no room to divide among lanes (`lanes`).
+ * - It draws no day line through a day's items (`day_line`).
  * - It keeps the rest at their shipped values ({@link MONTH_PINNED}), whatever is written.
  */
 export const MONTH_IGNORED_SHARED_KEYS = [
@@ -316,6 +320,8 @@ export const MONTH_IGNORED_SHARED_KEYS = [
   'time_icon_size',
   // A day a few lines tall, with no room to divide among lanes.
   'lanes',
+  // Its days' lines are pills in a cell or rows a day at a time, with no items to run a line through.
+  'day_line',
   // Pinned (`MONTH_PINNED`): the description, the countdown, the progress bar, the all-day
   // badge, the line limits and the icons' alignment.
   'show_description',
@@ -646,6 +652,10 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   lanes: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
   min_lane_width: new Set<Types.EffectiveView>(['list', 'grid']),
   lanes_fallback: new Set<Types.EffectiveView>(['list']),
+
+  // The line through a day's items, which a List day's rows and a Columns day's stack have. A
+  // grid's events sit on its hours and a month's in its cells, with no run of items to join.
+  day_line: new Set<Types.EffectiveView>(['list', 'column']),
 
   // Grid discards _isEmptyDay rows in sortDayEvents. show_empty_days controls which columns exist;
   // only the placeholder's text and color are irrelevant there.

@@ -542,6 +542,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['events:accent_color_mode', A],
           ['events:accent_color', withMode('events:accent_color_mode')],
           ['events:vertical_line_width', A],
+          // The line through a day's items, drawn on the bars' axis at their width.
+          ['events:day_line_mode', A],
           ['events:event_background_opacity', A],
         ],
       },
