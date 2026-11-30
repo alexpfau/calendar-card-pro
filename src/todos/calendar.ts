@@ -16,7 +16,7 @@ import type { ElementPart } from 'lit/directive.js';
 
 import { deepActive, inClosedDialog } from './checkoff';
 import { createGrid } from './grid';
-import { ICON_CHEVRON, ICON_CLOCK, ICON_OVERDUE } from './icons';
+import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
 import type { Model, RowModel } from './model';
 import { checkoffText, itemSession } from './popover';
@@ -25,7 +25,6 @@ import {
   type DayTodo,
   type MonthDayRoom,
   budgetDays,
-  capTodos,
   composeDays,
   dayKey,
   mergeDay,
@@ -361,7 +360,10 @@ export function createCalendar(
    * A to-do's meta line: its time, and "Overdue" in overdue ink (spec §4.1). On a List or Columns
    * day (`time`) its time is written as the day's events write theirs: by the card's clock, not at
    * all where they show none, and under the title after the event's clock unless it is beside the
-   * title (backlog item 493).
+   * title (backlog item 493). There it is the event's own time row, `.time` around `.time-actual`
+   * around the clock and the text (`leaves.ts` › `renderEventContent`), so the card's rules set
+   * the clock against the text as they set an event's, whatever line height the page has
+   * (backlog item 520).
    */
   const meta = (
     session: Session,
@@ -385,17 +387,17 @@ export function createCalendar(
         ? session.kit.formatTime(new Date(due.at), clock.hour24, time.twoDigitHours, clock.language)
         : '';
     if (!at && !overdue) return '';
-    const icon =
-      at && !time.beside
-        ? svg`<svg class="todo-time-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_CLOCK}></path></svg>`
-        : nothing;
+    const icon = at && !time.beside ? html`<ha-icon icon="mdi:clock-outline"></ha-icon>` : nothing;
     const words = overdue
       ? html`${at ? html`<bdi>${session.inDirection(at)}</bdi>${separator(session)}` : ''}<span
             class="todo-overdue-word"
             >${session.inDirection(session.strings().overdue)}</span
           >`
       : session.inDirection(at);
-    return html`${icon}<span class="todo-time-text"><span>${words}</span></span>`;
+    // One line: whitespace between the row's boxes draws nothing in a flex row, but would join the
+    // meta's text, which is its time and that time's direction marks alone.
+    // prettier-ignore
+    return html`<div class="time"><div class="time-actual">${icon}<span>${words}</span></div></div>`;
   };
 
   /** The glyph of the overdue entry. */
@@ -660,25 +662,6 @@ export function createCalendar(
   /** Home Assistant's "To-do lists" (`panel.todo`). */
   const todoPanelName = (session: Session) => session.ha('panel.todo', 'To-do lists');
 
-  /** A "+N more" row of List and Columns at the end of its day, opening the day's panel (spec §4.1). */
-  const moreRow = (day: CalendarDay, count: number) => {
-    const { session } = day;
-    const text = moreText(session, count);
-    return html`<button
-      type="button"
-      class="todo-cal-more todo-target"
-      data-todo-day=${day.key}
-      data-todo-focus="more"
-      aria-label=${`${text}${moreParts(session, 0, count)}${separator(session)}${dayName(day.date, session.host.language())}`}
-      @click=${(ev: Event) => {
-        ev.stopPropagation();
-        if (!session.host.inert()) session.host.openDay(day.date, ev.currentTarget as HTMLElement);
-      }}
-    >
-      ${text}
-    </button>`;
-  };
-
   /** What one to-do item of a day draws, inside the cell its layout gives it. */
   const itemContent = (
     day: CalendarDay,
@@ -690,9 +673,7 @@ export function createCalendar(
   ) =>
     item.kind === 'todo'
       ? todoContent(day, item.todo, prefix, inPanel, omit, time)
-      : item.kind === 'entry'
-        ? entry(day, 'row')
-        : moreRow(day, item.count);
+      : entry(day, 'row');
 
   /** The day's items in the order a layout draws them. */
   const itemsOf = (
@@ -711,16 +692,13 @@ export function createCalendar(
       const todos = rows.todos === undefined ? day.todos : day.todos.slice(0, rows.todos);
       return mergeDay(events, todos, day.key, false, !!rows.entry && day.overdue > 0);
     }
-    // List and Columns draw the overdue entry on the date (`dated`), and "+N more" last.
+    // List and Columns draw the overdue entry on the date (`dated`), and every to-do of the day,
+    // as they draw every event: their days grow to hold them (backlog item 524).
     if (rows.lanes && rows.lane !== undefined) {
-      const split = laneSplit(day, rows.lanes);
-      if (rows.lane !== null) {
-        return mergeDay(events, split.lanes.get(rows.lane) ?? [], day.key, day.latestFirst);
-      }
-      const items = mergeDay(events, [], day.key, day.latestFirst);
-      return split.more > 0 ? [...items, { kind: 'more', count: split.more }] : items;
+      const lane = laneSplit(day, rows.lanes).get(rows.lane) ?? [];
+      return mergeDay(events, lane, day.key, day.latestFirst);
     }
-    return capTodos(mergeDay(events, day.todos, day.key, day.latestFirst));
+    return mergeDay(events, day.todos, day.key, day.latestFirst);
   };
 
   /** A laned day's kept to-dos by the lane drawing each; a list in no drawn lane's in none (spec §5). */
@@ -761,7 +739,7 @@ export function createCalendar(
         <td class="event todo-cal todo-cell todo-cell-none"></td>
       </tr>`;
     }
-    const time = layout === 'day-rows' ? undefined : day.time;
+    const time = layout === 'day-rows' ? rows.time : day.time;
     const prefix = prefixOf(layout, day, rows.staged);
     const inPanel = layout === 'day-rows' && !!rows.entry;
     // A lane's own rows leave out the label its header shows; the day's row under the lanes, which
@@ -772,8 +750,6 @@ export function createCalendar(
       >${day.session.ha('ui.components.todo.item.edit', 'Edit item')}</span
     >`;
     const firstTodo = items.findIndex((item) => item.kind !== 'event');
-    // The day's last item, "+N more" aside, where the day line ends (`styles.ts` › "The day line").
-    const lastItem = items[count - 1]?.kind === 'more' ? count - 2 : count - 1;
     const isEvent = (at: number) => items[at]?.kind === 'event';
     const status = inPanel ? (panels.get(day.session)?.status ?? '') : '';
     const key = keyOf(rows.events as readonly CalendarEventData[]);
@@ -789,8 +765,8 @@ export function createCalendar(
             <td class="todo-panel-status" role="status">${status}</td>
           </tr>`;
         }
-        // A to-do's row or "+N more" beside an event ends its run of events, as the day's edge does,
-        // so a tinted event there rounds that corner.
+        // A to-do's row beside an event ends its run of events, as the day's edge does, so a tinted
+        // event there rounds that corner.
         if (item.kind === 'event') {
           return rows.event(item.index, at, count, {
             start: at > 0 && !isEvent(at - 1),
@@ -807,7 +783,8 @@ export function createCalendar(
           'todo-time-beside': item.kind === 'todo' && !!time?.beside,
           'event-first': at === 0,
           'event-last': at === count - 1,
-          'todo-item-last': layout !== 'day-rows' && item.kind === 'todo' && at === lastItem,
+          // The day's last item, where the day line ends (`styles.ts` › "The day line").
+          'todo-item-last': item.kind === 'todo' && at === count - 1,
         };
         const className = Object.entries(classes)
           .filter(([, on]) => on)
@@ -1117,8 +1094,7 @@ export function createCalendar(
   const leaves: TodoLeaves = {
     grid: grid.leaf,
     inLane: (todos, lane, lanes) => {
-      const split = laneSplit(todos as CalendarDay, lanes);
-      return lane === null ? split.more > 0 : (split.lanes.get(lane)?.length ?? 0) > 0;
+      return (laneSplit(todos as CalendarDay, lanes).get(lane)?.length ?? 0) > 0;
     },
     rows: rowsLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,

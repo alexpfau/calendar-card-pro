@@ -29,7 +29,7 @@ writes when someone picks List. The options only List reads go in its own `list:
 
 Every other option is shared with the other layouts; see [Choose a Layout](/features/layouts).
 On a card with [to-do lists](/features/todos#on-calendar-days), a day's dated to-dos sit among its
-events, up to eight a day before **+N more**.
+events, every one of them.
 
 ## 🏊 A Column per Calendar
 

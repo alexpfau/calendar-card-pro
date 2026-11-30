@@ -338,6 +338,22 @@ async function push(card: Card, list: string, items: unknown[]): Promise<void> {
   await play(card);
 }
 
+/**
+ * A time row's shape: the `.time` under an element and everything it holds, each as its tag, its
+ * classes and an icon's name, text left out.
+ */
+function timeShape(within: Element | null | undefined): string[] {
+  const time = within?.querySelector('.time');
+  if (!time) return [];
+  const walk = (element: Element, depth: number): string[] => [
+    `${'  '.repeat(depth)}${element.tagName.toLowerCase()}${[...element.classList].map((name) => `.${name}`).join('')}${element.getAttribute('icon') ? `[${element.getAttribute('icon')}]` : ''}`,
+    ...[...element.children]
+      .filter((child) => !child.classList.contains('todo-overdue-word') && child.tagName !== 'BDI')
+      .flatMap((child) => walk(child, depth + 1)),
+  ];
+  return walk(time, 0);
+}
+
 /** The details button of the calendar to-do titled so. */
 const detailsOf = (card: Card, title: string) =>
   $$(card, '.todo-cell .todo-body').find(
@@ -346,6 +362,34 @@ const detailsOf = (card: Card, title: string) =>
 
 const dayOf = (card: Card, key: string) =>
   $(card, `#calendar-card-day-${key}`)?.closest('.day-table, .day-column') ?? null;
+
+/** A wide month's cell for a day. */
+const monthCellOf = (card: Card, key: string) =>
+  $$(card, '.month-day').find(
+    (cell) =>
+      (cell as { calendarCardMonthCell?: number }).calendarCardMonthCell ===
+      new Date(`${key}T00:00:00`).getTime(),
+  )!;
+
+/** Opens a day's panel from a wide month's cell, as Enter on it does. */
+async function openPanelOn(card: Card, key: string): Promise<HTMLElement> {
+  const cell = monthCellOf(card, key);
+  cell.focus();
+  cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+  await play(card);
+  return document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+}
+
+/** A wide month day's "+N more" of to-dos, which opens its panel. */
+const todoMoreOf = (card: Card, key: string) => $(card, `#month-todo-${key}-more`);
+
+/** Ten errands on Tuesday the 23rd, a day with no event, so a wide month counts them in a "+N more" of their own. */
+const BUSY_TUESDAY = [
+  ...CHORE_ITEMS,
+  ...Array.from({ length: 10 }, (_, at) =>
+    pushed(`e${at}`, `Errand ${at + 1}`, { due: '2026-06-23' }),
+  ),
+];
 
 /** With nothing of the lists on a day: Chores without dates, Shopping off the days. */
 function nothingOnDays(): void {
@@ -415,32 +459,21 @@ describe('List', () => {
     ]);
   });
 
-  it('draws eight to-dos a day and "+N more" at the day’s end, which opens the Day Panel', async () => {
+  it('draws every event and every to-do of a busy day, and no "+N more"', async () => {
     lists[CHORES] = BUSY;
     const card = await mount({ view: 'list', days_to_show: 3 });
     const rows = rowsOf(dayOf(card, '2026-06-18')!);
-    // After Book club at 19:00, the day's last event, not after the eighth to-do.
-    expect(rows.slice(-2)).toEqual(['Book club', '+3 more']);
-    expect(rows.filter((row) => row.startsWith('○'))).toHaveLength(8);
-    expect(rows.filter((row) => !row.startsWith('○') && !row.startsWith('+'))).toEqual([
+    // Thursday's eleven to-dos and its five events, none held back (backlog item 524).
+    expect(rows.filter((row) => row.startsWith('○'))).toHaveLength(11);
+    expect(rows.filter((row) => !row.startsWith('○'))).toEqual([
       'Review',
       'Lunch with David',
       'Swimming',
       'Piano',
       'Book club',
     ]);
-    const more = $(card, '.todo-cal-more')!;
-    expect(text(more)).toBe('+3 more');
-    expect(more.getAttribute('aria-label')).toBe('+3 more, 3 to-dos, Thursday, June 18');
-    more.click();
-    await play(card);
-    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
-    const listed = [...panel.shadowRoot!.querySelectorAll('.day-panel-rows .todo-title')];
-    expect(listed).toHaveLength(11);
-    // Every event the day has, as Month's panel lists them.
-    expect(
-      panel.shadowRoot!.querySelectorAll('.day-panel-rows .event:not(.todo-cell)'),
-    ).toHaveLength(5);
+    expect($(card, '.todo-cal-more')).toBeNull();
+    expect($$(card, '.todo-cell').every((cell) => cell.querySelector('.todo-title'))).toBe(true);
   });
 
   it('draws the date cell a to-do’s first row holds as an event’s first row draws it', async () => {
@@ -513,6 +546,23 @@ describe('List', () => {
     // A limit of 0 holds every row back until the card is unfolded, a to-do's too.
     const none = await mount({ view: 'list', days_to_show: 7, compact_events_to_show: 0 });
     expect($$(none, '.todo-cell, .todo-entry')).toEqual([]);
+  });
+
+  it('spends compact_events_to_show exactly on a busy day, past eight to-dos, and adds no "+N more"', async () => {
+    lists[CHORES] = BUSY;
+    // Today's five rows, then Thursday's first ten of its sixteen, in the order drawn: its
+    // date-only to-dos come before its events, so all ten are to-dos, two past the cap of eight
+    // to-dos a day that once stopped the count short of the budget.
+    const card = await mount({ view: 'list', days_to_show: 3, compact_events_to_show: 15 });
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toHaveLength(5);
+    const thursday = rowsOf(dayOf(card, '2026-06-18')!);
+    expect(thursday).toHaveLength(10);
+    expect(thursday.every((row) => row.startsWith('○'))).toBe(true);
+    expect($(card, '.todo-cal-more')).toBeNull();
+    // Unfolded, the whole day.
+    (card as unknown as { isExpanded: boolean }).isExpanded = true;
+    await play(card);
+    expect(rowsOf(dayOf(card, '2026-06-18')!)).toHaveLength(16);
   });
 
   it('cuts a later day holding events alone where an earlier day’s to-dos spent the budget', async () => {
@@ -593,26 +643,7 @@ describe('List', () => {
     expect(laneCell(card, '2026-06-17', ANNA)!.getAttribute('role')).toBe('group');
   });
 
-  it('caps a day’s to-dos across its lanes, its one "+N more" in the day’s own row', async () => {
-    lists = { ...lists, [CHORES]: BUSY };
-    const card = await mount(
-      {
-        view: 'list',
-        days_to_show: 4,
-        lanes: true,
-        todo_lists: [
-          { entity: CHORES, lane: BEN },
-          { entity: SHOPPING, show_in_calendar: false },
-        ],
-      },
-      900,
-    );
-    const thursday = rowsOf(laneCell(card, '2026-06-18', BEN)!);
-    expect(thursday.filter((row) => row.startsWith('○'))).toHaveLength(8);
-    expect(rowsOf(acrossOf(card, '2026-06-18')!)).toEqual(['+3 more']);
-  });
-
-  it('lists in the day’s panel only what its lanes draw and its "+N more" counts', async () => {
+  it('draws every to-do of a busy day in its lane, and no row under the lanes for them', async () => {
     lists = {
       [CHORES]: BUSY,
       [SHOPPING]: [pushed('s9', 'Buy milk', { due: '2026-06-18' })],
@@ -626,15 +657,18 @@ describe('List', () => {
       },
       900,
     );
-    expect(rowsOf(acrossOf(card, '2026-06-18')!)).toEqual(['+3 more']);
-    $(card, '.todo-cal-more')!.click();
-    await play(card);
-    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
-    const listed = [...panel.querySelectorAll('.day-panel-rows .todo-title')].map(text);
-    // Thursday's eleven of Chores, the three "+3 more" counted among them; Shopping, in no lane,
-    // stays in the sidebar and the To-dos view.
-    expect(listed).toHaveLength(11);
-    expect(listed).not.toContain('Buy milk');
+    const thursday = rowsOf(laneCell(card, '2026-06-18', BEN)!);
+    expect(thursday.filter((row) => row.startsWith('○'))).toHaveLength(11);
+    expect(thursday).toEqual(expect.arrayContaining(['Swimming', 'Piano']));
+    expect(rowsOf(laneCell(card, '2026-06-18', ANNA)!)).toEqual([
+      'Review',
+      'Lunch with David',
+      'Book club',
+    ]);
+    // Shopping, in no lane, stays in the sidebar and the To-dos view, and adds no row.
+    expect(acrossOf(card, '2026-06-18')).toBeNull();
+    expect($$(card, '.todo-cell .todo-title').map(text)).not.toContain('Buy milk');
+    expect($(card, '.todo-cal-more')).toBeNull();
   });
 
   it('takes a lane by its name, and draws a list whose lane names none on no day', async () => {
@@ -745,6 +779,61 @@ describe('List', () => {
   });
 });
 
+describe('a busy day in List and Columns (backlog item 524)', () => {
+  /** A day like a family's busiest: an all-day event, four timed ones and nine to-dos. */
+  const BUSY_DAY = [
+    ...[
+      'Sign the form',
+      'Buy stamps',
+      'Empty the dishwasher',
+      'Charge the camera',
+      'Wash the towels',
+      'Fold the laundry',
+    ].map((summary, at) => pushed(`d${at}`, summary, { due: '2026-06-18' })),
+    pushed('t1', 'Collect the parcel', { due: '2026-06-18T12:30:00Z' }),
+    pushed('t2', 'Water the plants', { due: '2026-06-18T17:00:00Z' }),
+    pushed('t3', 'Put out the bin', { due: '2026-06-18T19:00:00Z' }),
+  ];
+  const EVENTS_THURSDAY = ['Review', 'Lunch with David', 'Swimming', 'Piano', 'Book club'];
+
+  it.each([
+    ['List', { view: 'list' }, 400],
+    ['List without the day line', { view: 'list', day_line: false }, 400],
+    [
+      'List in lanes',
+      { view: 'list', lanes: true, todo_lists: [{ entity: CHORES, lane: ANNA }] },
+      900,
+    ],
+    ['Columns', COLUMNS, 900],
+    ['Columns without the day line', { ...COLUMNS, day_line: false }, 900],
+    [
+      'Columns in lanes',
+      { ...COLUMNS, lanes: true, todo_lists: [{ entity: CHORES, lane: ANNA }] },
+      1200,
+    ],
+  ])(
+    '%s draws every event and every to-do of the day, and no "+N more"',
+    async (_name, config, width) => {
+      lists = { [CHORES]: BUSY_DAY, [SHOPPING]: [] };
+      const card = await mount({ days_to_show: 3, ...config }, width);
+      const day = $(card, '#calendar-card-day-2026-06-18')!.closest(
+        '.day-table, .day-column, .lane-day',
+      )!;
+      const rows = rowsOf(day);
+      expect(rows.filter((row) => !row.startsWith('○')).sort()).toEqual(
+        [...EVENTS_THURSDAY].sort(),
+      );
+      expect(
+        rows
+          .filter((row) => row.startsWith('○'))
+          .map((row) => row.slice(2))
+          .sort(),
+      ).toEqual(BUSY_DAY.map((item) => item.summary).sort());
+      expect($$(card, '.todo-cal-more, .todo-across')).toEqual([]);
+    },
+  );
+});
+
 describe('a timed to-do’s time on a List or Columns day', () => {
   /** A to-do's time line on the calendar's days, by its title. */
   const metaOf = (card: Card, title: string) =>
@@ -763,7 +852,7 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       const card = await mount({ ...COLUMNS, view, days_to_show: 2 }, 900);
       expect(text(metaOf(card, 'Take out the recycling'))).toBe('18:00');
       expect(
-        metaOf(card, 'Take out the recycling')!.querySelector('svg.todo-time-icon'),
+        metaOf(card, 'Take out the recycling')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
       // time_two_digit_hours is off, as events write "8:00".
       expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00, Overdue');
@@ -776,12 +865,34 @@ describe('a timed to-do’s time on a List or Columns day', () => {
     expect(text(metaOf(twelve, 'Take out the recycling'))).toBe('6:00 PM');
   });
 
+  it('draws its time row as an event’s: the same elements and classes, its clock included', async () => {
+    for (const [view, extra] of [
+      ['list', {}],
+      ['column', {}],
+      ['list', { time_position: 'title' }],
+    ] as const) {
+      const card = await mount({ ...COLUMNS, view, days_to_show: 2, ...extra }, 900);
+      const football = $$(card, '.event:not(.todo-cell)').find(
+        (event) => text(event.querySelector('.event-title')) === 'Football',
+      )!;
+      // Its .time and what it holds, down to the time's text, as the event's (backlog item 520).
+      expect(timeShape(metaOf(card, 'Take out the recycling'))).toEqual(timeShape(football));
+      expect(timeShape(metaOf(card, 'Feed the cat'))).toEqual(timeShape(football));
+      // "Overdue" in its own ink, inside the event's text span.
+      const late = metaOf(card, 'Feed the cat')!;
+      expect(text(late.querySelector('.time-actual > span > .todo-overdue-word'))).toBe('Overdue');
+      // The row is the box's only child, as an event's is its time-location's first.
+      expect([...late.children].map((child) => child.className)).toEqual(['time']);
+      card.remove();
+    }
+  });
+
   it('ends the title’s line without its clock under time_position: title', async () => {
     const card = await mount({ view: 'list', days_to_show: 2, time_position: 'title' });
     const cell = detailsOf(card, 'Take out the recycling').closest('.todo-cell')!;
     expect(cell.classList.contains('todo-time-beside')).toBe(true);
     expect(text(cell.querySelector('.todo-meta'))).toBe('18:00');
-    expect(cell.querySelector('.todo-time-icon')).toBeNull();
+    expect(cell.querySelector('ha-icon')).toBeNull();
     // A to-do with no time has nothing to put there.
     expect(detailsOf(card, 'Call the dentist').querySelector('.todo-meta')).toBeNull();
   });
@@ -790,20 +901,105 @@ describe('a timed to-do’s time on a List or Columns day', () => {
     const card = await mount({ view: 'list', days_to_show: 2, show_time: false });
     expect(metaOf(card, 'Take out the recycling')).toBeNull();
     expect(text(metaOf(card, 'Feed the cat'))).toBe('Overdue');
-    expect(metaOf(card, 'Feed the cat')!.querySelector('.todo-time-icon')).toBeNull();
+    expect(metaOf(card, 'Feed the cat')!.querySelector('ha-icon')).toBeNull();
     // Its description still says when it is due.
     const about = detailsOf(card, 'Take out the recycling').getAttribute('aria-describedby')!;
     expect(text(card.shadowRoot!.getElementById(about.split(' ')[1])!)).toContain('18:00');
   });
+});
 
-  it('keeps the Day Panel’s rows as they were: no clock, its own clock', async () => {
-    lists[CHORES] = BUSY;
-    const card = await mount({ view: 'list', days_to_show: 3 });
-    $(card, '.todo-cal-more')!.click();
+describe('the Day Panel’s and the Day List’s to-do rows', () => {
+  /**
+   * The Day Panel opened from a month's first "+N more", or on Thursday through the card's own
+   * opener from List and Columns, which draw no "+N more" (backlog item 524).
+   */
+  async function panelOf(card: Card): Promise<ShadowRoot> {
+    const more = $(card, '.month-day-list-more, .month-more');
+    if (more) {
+      more.click();
+    } else {
+      const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
+      opener._openDayPanel(new Date(2026, 5, 18), $(card, 'ha-card')!);
+    }
     await play(card);
-    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
-    expect(panel.querySelector('.todo-time-icon')).toBeNull();
-    expect(panel.querySelector('.todo-time-beside')).toBeNull();
+    return document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
+  }
+
+  /** A row's cell by its to-do's title. */
+  const cellOf = (root: ParentNode, title: string) =>
+    [...root.querySelectorAll('td.todo-cell')].find(
+      (cell) => text(cell.querySelector('.todo-title')) === title,
+    )!;
+
+  beforeEach(() => {
+    // Thursday's panel; one of its to-dos has a time, after its last event.
+    lists[CHORES] = [
+      ...BUSY,
+      pushed('t-at', 'Pick up the parcel', { due: '2026-06-18T21:30:00Z' }),
+    ];
+  });
+
+  it('draws the Day Panel’s rows as List’s, the time beside the title as its events have it', async () => {
+    const card = await mount({ view: 'list', days_to_show: 3 });
+    const panel = await panelOf(card);
+    // A List row: the cell List draws in its table, here the panel's (backlog item 519).
+    const cell = cellOf(panel, 'Pick up the parcel');
+    expect(cell.closest('table')!.classList.contains('month-day-table')).toBe(true);
+    expect([...cell.classList]).toEqual(
+      expect.arrayContaining(['todo-cell', 'todo-cell-todo', 'todo-time-beside']),
+    );
+    // The panel's events have their time beside the title, without a clock, and so does it.
+    expect(timeShape(cell.querySelector('.todo-meta'))).toEqual(
+      timeShape(panel.querySelector('td.event:not(.todo-cell) .title-aside')),
+    );
+    expect(text(cell.querySelector('.todo-meta'))).toBe('21:30');
+    // The day's last to-do ends the line, as a List day's does.
+    const todos = [...panel.querySelectorAll('td.todo-cell-todo')];
+    expect(todos.filter((each) => each.classList.contains('todo-item-last'))).toEqual([
+      todos[todos.length - 1],
+    ]);
+  });
+
+  it('draws the day line through the Day Panel where the layout it opened from draws it', async () => {
+    const drawn = await mount({ view: 'list', days_to_show: 3 });
+    expect((await panelOf(drawn)).querySelector('.day-panel-rows.day-line')).not.toBeNull();
+    drawn.remove();
+    document.body.replaceChildren();
+    const off = await mount({ view: 'list', days_to_show: 3, day_line: false });
+    const panel = await panelOf(off);
+    expect(panel.querySelector('.day-panel-rows')).not.toBeNull();
+    expect(panel.querySelector('.day-line')).toBeNull();
+  });
+
+  it('draws no day line in Month’s own weeks or its Day List', async () => {
+    const card = await mount({ view: 'month', day_line: true }, 375);
+    // The Day List's rows are List's rows too, without the line.
+    const cell = cellOf($(card, '.month-day-list')!, 'Take out the recycling');
+    expect(cell.classList.contains('todo-time-beside')).toBe(true);
+    expect(card.shadowRoot!.querySelector('.day-line')).toBeNull();
+  });
+
+  it('draws the day line through the Day Panel from Month, as List resolves day_line', async () => {
+    /** Whether the panel a wide month's first "+N more" opens draws the line. */
+    const drawn = async (config: Record<string, unknown>) => {
+      const card = await mount({ view: 'month', ...config }, 1200);
+      const panel = await panelOf(card);
+      expect(panel.querySelector('td.todo-cell')).not.toBeNull();
+      // Month's own weeks never draw it.
+      expect(card.shadowRoot!.querySelector('.day-line')).toBeNull();
+      const line = panel.querySelector('.day-panel-rows.day-line') !== null;
+      card.remove();
+      document.body.replaceChildren();
+      return line;
+    };
+    // On under auto while a list shows on calendar days, as in List.
+    expect(await drawn({})).toBe(true);
+    // Off where the card turns it off: at the top level, or in list:, which List reads first.
+    expect(await drawn({ day_line: false })).toBe(false);
+    expect(await drawn({ list: { day_line: false } })).toBe(false);
+    expect(await drawn({ day_line: false, list: { day_line: true } })).toBe(true);
+    // month: is not read, as Month draws no line of its own.
+    expect(await drawn({ month: { day_line: false } })).toBe(true);
   });
 });
 
@@ -909,10 +1105,8 @@ describe('a calendar to-do that leaves', () => {
 
   it('hands focus in the Day Panel to the next row’s details, then to its Close', async () => {
     lists[CHORES] = BUSY;
-    const card = await mount({ view: 'list', days_to_show: 3 });
-    $(card, '.todo-cal-more')!.click();
-    await play(card);
-    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const card = await mount({ view: 'month' }, 1200);
+    const panel = await openPanelOn(card, '2026-06-18');
     const inPanel = () => panel.shadowRoot!.activeElement as HTMLElement | null;
     const details = (title: string) =>
       [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')].find(
@@ -968,29 +1162,25 @@ describe('a calendar to-do that leaves', () => {
     ).toBe(true);
   });
 
-  it('closes as its anchor goes, in the same update, and gives focus to its day', async () => {
-    lists[CHORES] = BUSY;
-    const card = await mount({ view: 'list', days_to_show: 3 });
-    $(card, '.todo-cal-more')!.click();
+  it('closes as its anchor goes, in the same update, and keeps focus in the card', async () => {
+    lists[CHORES] = BUSY_TUESDAY;
+    const card = await mount({ view: 'month' }, 1200);
+    todoMoreOf(card, '2026-06-23')!.click();
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
-    // Thursday down to eight to-dos: its "+N more", the panel's anchor, goes.
-    await push(
-      card,
-      CHORES,
-      BUSY.filter((item) => !/^t[0-2]$/.test((item as { uid: string }).uid)),
-    );
-    expect($(card, '.todo-cal-more')).toBeNull();
+    // Tuesday down to its one to-do: its "+N more" of to-dos, the panel's anchor, goes.
+    await push(card, CHORES, CHORE_ITEMS);
+    expect(todoMoreOf(card, '2026-06-23')).toBeNull();
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
-    const now = card.shadowRoot!.activeElement as HTMLElement | null;
-    expect(now?.classList.contains('date-column')).toBe(true);
-    expect(now?.textContent).toContain('18');
+    // Its day where the card names it by id, as List and Columns do; a wide month whose events
+    // are not tap targets names none, so the card's terminal target, never the page (spec §4.7).
+    expect(card.shadowRoot!.activeElement?.closest('.view-switcher')).not.toBeNull();
   });
 
-  it('gives focus to its day once a to-do’s details above it have played their way out', async () => {
-    lists[CHORES] = BUSY;
-    const card = await mount({ view: 'list', days_to_show: 3 });
-    $(card, '.todo-cal-more')!.click();
+  it('keeps focus in the card once a to-do’s details above it have played their way out', async () => {
+    lists[CHORES] = BUSY_TUESDAY;
+    const card = await mount({ view: 'month' }, 1200);
+    todoMoreOf(card, '2026-06-23')!.click();
     await play(card);
     const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
     [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')]
@@ -1006,18 +1196,14 @@ describe('a calendar to-do that leaves', () => {
     details._leave = () => [
       { finished: new Promise<void>((resolve) => (played = resolve)), cancel: () => {} },
     ];
-    await push(
-      card,
-      CHORES,
-      BUSY.filter((item) => !/^t[0-2]$/.test((item as { uid: string }).uid)),
-    );
+    await push(card, CHORES, CHORE_ITEMS);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
     played();
     await play(card);
     expect(details.shadowRoot!.querySelector('dialog')?.open).toBe(false);
-    const now = card.shadowRoot!.activeElement as HTMLElement | null;
-    expect(now?.classList.contains('date-column')).toBe(true);
-    expect(now?.textContent).toContain('18');
+    // Its day where the card names it by id, as List and Columns do; a wide month whose events
+    // are not tap targets names none, so the card's terminal target, never the page (spec §4.7).
+    expect(card.shadowRoot!.activeElement?.closest('.view-switcher')).not.toBeNull();
   });
 
   it('is not sent while the keyboard stays on its checkbox, with no sidebar or To-dos view', async () => {
@@ -1103,7 +1289,7 @@ describe('Columns', () => {
     ]);
   });
 
-  it('adds a row under the lanes only for a day’s "+N more", every column spanning it', async () => {
+  it('draws every to-do of a busy day in its lane, and adds no row under the lanes', async () => {
     // A list in no lane is on no day: no row under the lanes.
     const plain = await mount({ ...COLUMNS, days_to_show: 3, lanes: true }, 1200);
     expect($(plain, '.column-grid')!.style.gridTemplateRows).toBe('auto auto repeat(2, auto)');
@@ -1120,17 +1306,26 @@ describe('Columns', () => {
       },
       1200,
     );
+    expect(drewColumns(card)).toBe(true);
+    // Thursday's eleven to-dos among Ben's events, Anna's untouched, and none held back (backlog
+    // item 524).
+    const thursday = $$(card, `.lane-cell[data-lane="${BEN}"]`)[1];
+    expect(rowsOf(thursday).filter((row) => row.startsWith('○'))).toHaveLength(11);
+    expect(rowsOf(thursday).filter((row) => !row.startsWith('○'))).toEqual(['Swimming', 'Piano']);
+    expect(rowsOf($$(card, `.lane-cell[data-lane="${ANNA}"]`)[1])).toEqual([
+      'Review',
+      'Lunch with David',
+      'Book club',
+    ]);
     const grid = $(card, '.column-grid')!;
-    expect(grid.style.gridTemplateRows).toBe('auto auto repeat(3, auto)');
-    expect($$(card, '.day-column').every((column) => /span 4/.test(column.style.gridRow))).toBe(
+    expect(grid.style.gridTemplateRows).toBe('auto auto repeat(2, auto)');
+    expect($$(card, '.day-column').every((column) => /span 3/.test(column.style.gridRow))).toBe(
       true,
     );
-    const cell = $(card, '.todo-across')!;
-    expect(cell.style.gridArea).toMatch(/^4 \/ 1/);
-    expect(rowsOf(cell)).toEqual(['+3 more']);
+    expect($$(card, '.todo-across, .todo-cal-more')).toEqual([]);
   });
 
-  it('draws a list’s to-dos in its lane’s row, and adds a row under the lanes only for the rest', async () => {
+  it('draws a list’s to-dos in its lane’s row, and adds no row under the lanes', async () => {
     const card = await mount(
       {
         ...COLUMNS,
@@ -1981,12 +2176,13 @@ describe('the overdue entry', () => {
 });
 
 describe('the Day Panel', () => {
-  it('opens from a Columns day’s "+N more", and closes with the layout it came from', async () => {
-    lists[CHORES] = BUSY;
-    const card = await mount({ ...COLUMNS, days_to_show: 4, toolbar: { show: true } }, 900);
-    expect(drewColumns(card)).toBe(true);
-    const more = $(card, '.todo-cal-more')!;
-    more.click();
+  it('opens from a wide month’s "+N more" of to-dos, and closes with the layout it came from', async () => {
+    lists[CHORES] = BUSY_TUESDAY;
+    const card = await mount(
+      { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    todoMoreOf(card, '2026-06-23')!.click();
     await play(card);
     const panel = document.body.querySelector<HTMLElement & { _params?: unknown }>(DAY_PANEL_TAG)!;
     expect(panel.shadowRoot!.querySelector('.day-panel')).not.toBeNull();
@@ -2001,16 +2197,14 @@ describe('the Day Panel', () => {
       todos: { sidebar: 'closed' },
     });
     await play(card);
-    expect(drewColumns(card)).toBe(false);
+    expect(dayOf(card, '2026-06-17')).not.toBeNull();
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
   });
 
   it('checks a to-do off in place, and stacks its details above it', async () => {
     lists[CHORES] = BUSY;
-    const card = await mount({ view: 'list', days_to_show: 3 });
-    $(card, '.todo-cal-more')!.click();
-    await play(card);
-    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const card = await mount({ view: 'month' }, 1200);
+    const panel = await openPanelOn(card, '2026-06-18');
     const box = panel.shadowRoot!.querySelector<HTMLInputElement>(
       '.day-panel-rows input.todo-ring',
     )!;
@@ -2373,7 +2567,6 @@ describe('the card’s words among a day’s to-dos', () => {
     const he = { language: 'he', isRTL: true };
     const list = await mount({ ...english, view: 'list', days_to_show: 3 }, 400, he);
     expect(raw(list, '.todo-entry-words')).toBe(`${LRM}2 overdue${LRM}`);
-    expect(raw(list, '.todo-cal-more')).toBe(`${LRM}+3 more${LRM}`);
     const recycling = detailsOf(list, 'Take out the recycling');
     expect(recycling.querySelector('.todo-title')!.getAttribute('dir')).toBe('auto');
     expect(recycling.querySelector('.todo-meta')?.textContent).toBe(`${LRM}18:00${LRM}`);
@@ -2397,7 +2590,12 @@ describe('the card’s words among a day’s to-dos', () => {
     });
     const words = raw(card, '.todo-entry-words');
     expect(words.startsWith(RLM) && words.endsWith(RLM)).toBe(true);
-    expect(raw(card, '.todo-cal-more')).toBe(`${RLM}עוד +3${RLM}`);
+    card.remove();
+    const wide = await mount({ language: 'he', view: 'month' }, 1200, {
+      language: 'en',
+      isRTL: false,
+    });
+    expect(raw(wide, '.month-more.todo-cal')).toMatch(new RegExp(`^${RLM}עוד \\+\\d+${RLM}$`));
   });
 
   it('carry no mark where the dashboard runs the card’s way', async () => {
@@ -2557,20 +2755,18 @@ describe('the day line (backlog item 493)', () => {
     }
   });
 
-  it('ends before "+N more", at the day’s last to-do', async () => {
-    // Saturday: ten to-dos, two more than its rows draw.
+  it('ends at a busy day’s last to-do, every one of them drawn', async () => {
+    // Saturday: ten to-dos, all drawn (backlog item 524).
     lists[CHORES] = Array.from({ length: 10 }, (_, at) =>
       pushed(`s${at}`, `Errand ${at + 1}`, { due: '2026-06-20' }),
     );
     const card = await mount({ view: 'list', days_to_show: 4 });
     const saturday = dayOf(card, '2026-06-20')!;
     const rows = rowsOf(saturday);
-    expect(rows[rows.length - 1]).toBe('+2 more');
-    // The to-do before "+N more" ends the line, not "+N more" itself.
+    expect(rows.filter((row) => row.startsWith('○'))).toHaveLength(10);
     const ends = [...saturday.querySelectorAll('.todo-item-last')];
     expect(ends).toHaveLength(1);
-    expect(`○ ${text(ends[0].querySelector('.todo-title'))}`).toBe(rows[rows.length - 2]);
-    expect($$(card, '.todo-cell-more.todo-item-last')).toEqual([]);
+    expect(`○ ${text(ends[0].querySelector('.todo-title'))}`).toBe(rows[rows.length - 1]);
   });
 
   it('makes each List date and each Columns date a heading naming its day', async () => {
@@ -2626,15 +2822,13 @@ describe('the records of each layout', () => {
     );
   });
 
-  it('records the Day Panel opened from List', async () => {
+  it('records the Day Panel', async () => {
     lists[CHORES] = BUSY;
-    const card = await mount({ view: 'list', days_to_show: 3 });
-    $(card, '.todo-cal-more')!.click();
-    await play(card);
-    const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+    const card = await mount({ view: 'month' }, 1200);
+    const panel = await openPanelOn(card, '2026-06-18');
     await expect(
-      `# day-panel-from-list\n${declarations(serializeNodes([panel.shadowRoot!.querySelector('.day-panel')!]))}\n`,
-    ).toMatchFileSnapshot('./__snapshots__/todo-projection/day-panel-from-list.txt');
+      `# day-panel\n${declarations(serializeNodes([panel.shadowRoot!.querySelector('.day-panel')!]))}\n`,
+    ).toMatchFileSnapshot('./__snapshots__/todo-projection/day-panel.txt');
   });
 });
 
@@ -2681,12 +2875,14 @@ describe('what the to-do stylesheet keeps', () => {
       all
         .filter((rule) => rule.selector === selector && rule.at === '')
         .map((rule) => rule.declarations);
+    // List's days, the Day Panel's and the Day List's table (backlog item 519), Columns' days.
+    const tables = ['.day-line .day-table td', '.day-line .month-day-table td'];
     const segments = [
-      '.day-line .day-table td.event:not(.todo-cell):not(.event-first)::before',
+      ...tables.map((table) => `${table}.event:not(.todo-cell):not(.event-first)::before`),
       '.day-line .column-events > .event:not(.event-first)::before',
-      '.day-line .day-table td.todo-cell-todo:not(.event-first)::before',
+      ...tables.map((table) => `${table}.todo-cell-todo:not(.event-first)::before`),
       '.day-line .column-events > .todo-cell-todo:not(.event-first)::before',
-      '.day-line .day-table td.todo-cell-todo:not(.todo-item-last)::after',
+      ...tables.map((table) => `${table}.todo-cell-todo:not(.todo-item-last)::after`),
       '.day-line .column-events > .todo-cell-todo:not(.todo-item-last)::after',
     ];
     for (const selector of segments) {
@@ -2701,32 +2897,79 @@ describe('what the to-do stylesheet keeps', () => {
         'pointer-events: none',
       ]);
     }
-    // Above an event, only across the gap before it: its bar is the line on its own height.
-    expect(of(segments[0])[1]).toEqual([
-      'inset-block-start: calc(-1 * var(--day-line-gap, 0px))',
-      'block-size: var(--day-line-gap, 0px)',
-    ]);
-    // Beside a to-do, from the gap before it down to 2px above its ring, and from 2px below it.
-    expect(of(segments[2])[1]).toEqual([
-      'inset-block: calc(-1 * var(--day-line-gap, 0px)) calc(100% - var(--day-line-ring-top))',
-    ]);
-    expect(of(segments[4])[1]).toEqual(['inset-block: var(--day-line-ring-end) 0']);
+    for (const selector of segments.slice(0, 3)) {
+      // Above an event, only across the gap before it: its bar is the line on its own height.
+      expect(of(selector)[1]).toEqual([
+        'inset-block-start: calc(-1 * var(--day-line-gap, 0px))',
+        'block-size: var(--day-line-gap, 0px)',
+      ]);
+    }
+    // Beside a to-do, from the gap before it down to the ring's own top less one gap, and from
+    // its own bottom plus one gap (backlog item 521): the ring is the segments' anchor, so the two
+    // gaps are equal whatever the font. Where anchors are not read, the ring's box in the event's
+    // font stands in, the gap the same.
+    for (const selector of segments.slice(3, 6)) {
+      expect(of(selector)[1]).toEqual([
+        'position-anchor: --todo-day-ring',
+        'inset-block: calc(-1 * var(--day-line-gap, 0px)) calc(100% - var(--day-line-ring-top) + var(--day-line-ring-gap))',
+        'inset-block-end: calc( anchor(top, calc(100% - var(--day-line-ring-top))) + var(--day-line-ring-gap) )',
+      ]);
+    }
+    for (const selector of segments.slice(6)) {
+      expect(of(selector)[1]).toEqual([
+        'position-anchor: --todo-day-ring',
+        'inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap)) 0',
+        'inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap))',
+      ]);
+    }
+    // Every ring a day line passes is that anchor, a narrow Columns row's drawn ring too.
+    for (const selector of [
+      ...tables.map((table) => `${table}.todo-cell .todo-ring`),
+      '.day-line .column-events > .todo-cell .todo-ring',
+    ]) {
+      expect(of(selector)).toEqual([['anchor-name: --todo-day-ring']]);
+    }
+    expect(
+      all.find(
+        (rule) =>
+          rule.at === '@container todo-cell (width < 140px)' &&
+          rule.selector === '.day-line .todo-cell .todo-body::before' &&
+          rule.declarations.includes('anchor-name: --todo-day-ring'),
+      ),
+    ).toBeDefined();
+    // The Day Panel's overdue entry draws no line, so the item after it starts the line as a
+    // day's first does, past the gap row where there is one.
+    const afterEntry = '.day-line .month-day-table tr:has(> .todo-cell-entry) +';
+    expect(
+      [
+        `${afterEntry} tr:not(.event-gap-row) > td.event::before`,
+        `${afterEntry} tr:not(.event-gap-row) > td.todo-cell::before`,
+        `${afterEntry} .event-gap-row + tr > td.event::before`,
+        `${afterEntry} .event-gap-row + tr > td.todo-cell::before`,
+      ].map(of),
+    ).toEqual(Array.from({ length: 4 }, () => [['content: none']]));
+    // One gap, above and below; the stand-in box is the ring's: 1.15em from 0.225em down.
     expect(of('.day-line')[0]).toEqual([
       '--day-line-color: var( --calendar-card-day-line-color, color-mix(in srgb, var(--primary-text-color) 30%, transparent) )',
-      '--day-line-ring-top: calc(var(--calendar-card-event-spacing, 4px) + 0.225em - 2px)',
-      '--day-line-ring-end: calc(var(--calendar-card-event-spacing, 4px) + 1.375em + 2px)',
+      '--day-line-ring-gap: 2px',
+      '--day-line-ring-top: calc(var(--calendar-card-event-spacing, 4px) + 0.225em)',
+      '--day-line-ring-end: calc(var(--calendar-card-event-spacing, 4px) + 1.375em)',
     ]);
     // The ring's check target centered on the bar: its inset plus half its width, less half the
     // 26px target.
-    expect(of('.day-line .day-table td.todo-cell > .todo-row')).toEqual([
-      [
-        'margin-inline-start: calc( var(--calendar-card-event-accent-bar-inset, 0px) + var(--calendar-card-line-width-vertical) / 2 - 13px )',
-      ],
-    ]);
+    for (const table of tables) {
+      expect(of(`${table}.todo-cell > .todo-row`)).toEqual([
+        [
+          'margin-inline-start: calc( var(--calendar-card-event-accent-bar-inset, 0px) + var(--calendar-card-line-width-vertical) / 2 - 13px )',
+        ],
+      ]);
+    }
     // The gap a segment crosses is only ever one the day draws.
-    expect(of('.day-line .day-table.with-event-gap')).toEqual([
-      ['--day-line-gap: var(--calendar-card-event-gap, 0px)'],
-    ]);
+    for (const table of ['.day-line .day-table', '.day-line .month-day-table']) {
+      expect(of(`${table}.with-event-gap`)).toEqual([
+        ['--day-line-gap: var(--calendar-card-event-gap, 0px)'],
+      ]);
+    }
   });
 
   it('keeps the day line in logical properties, out of forced colors, and a run’s ends round', () => {
@@ -2745,7 +2988,7 @@ describe('what the to-do stylesheet keeps', () => {
       .filter((rule) => rule.at === '' && /^\.day-line .*::(before|after)$/.test(rule.selector))
       .filter((rule) => rule.declarations.includes("content: ''"))
       .map((rule) => rule.selector.replace(/:not\([^)]*\)/g, ''));
-    expect(segments).toHaveLength(6);
+    expect(segments).toHaveLength(9);
     expect(
       all.filter(
         (rule) =>
@@ -2920,7 +3163,13 @@ describe('what the to-do stylesheet keeps', () => {
       rules()
         .filter((rule) => rule.selector === selector && rule.at === '')
         .flatMap((rule) => rule.declarations);
-    for (const cell of ['.day-table td.todo-cell', '.column-events > .todo-cell']) {
+    // List's and Columns' days, and the Day Panel's and the Day List's rows, List's rows too
+    // (backlog item 519).
+    for (const cell of [
+      '.day-table td.todo-cell',
+      '.month-day-table td.todo-cell',
+      '.column-events > .todo-cell',
+    ]) {
       expect(of(`${cell} > .todo-row`)).toEqual([
         // At least 24px tall, so a check target never reaches into the next row.
         'min-block-size: 24px',
@@ -2944,23 +3193,42 @@ describe('what the to-do stylesheet keeps', () => {
       expect(of(`${cell} .todo-completed .todo-title`)).toEqual([
         'color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color))',
       ]);
+      // The time line is the event's own time row, which the card's rules lay out: the box around
+      // it is an event's .time-location, and nothing here sets the clock, its size, the text's line
+      // height or its clamp (backlog item 520).
       expect(of(`${cell} .todo-meta`)).toEqual([
         'display: flex',
-        'align-items: var(--calendar-card-event-icon-vertical-alignment, flex-start)',
+        'flex-direction: column',
         'margin-block-start: 3px',
         'overflow: visible',
         'white-space: normal',
-        'color: var(--calendar-card-color-time, var(--secondary-text-color))',
       ]);
-      expect(of(`${cell} .todo-time-icon`)).toContain(
-        'inline-size: var(--calendar-card-icon-size-time, 14px)',
-      );
-      expect(of(`${cell} .todo-time-text > span`)).toEqual([
-        'display: var(--calendar-card-time-display, inline)',
-        '-webkit-box-orient: vertical',
-        '-webkit-line-clamp: var(--calendar-card-time-max-lines, none)',
-        'overflow: hidden',
-        'overflow-wrap: anywhere',
+      expect(of(`${cell} .todo-meta > .time`)).toEqual(['margin-top: 0']);
+      expect(
+        rules().filter(
+          (rule) =>
+            rule.selector.startsWith(cell) &&
+            /\.time-actual(?![\w-])|ha-icon|line-height/.test(
+              `${rule.selector} ${rule.declarations.join(';')}`,
+            ) &&
+            !rule.selector.includes('.todo-time-beside') &&
+            !rule.selector.endsWith(' .todo-title'),
+        ),
+      ).toEqual([]);
+      // Beside the title, the card's rules for an event's time there, ending 12px short of the row.
+      expect(of(`${cell}.todo-time-beside .todo-meta > .time`)).toEqual([
+        'width: auto',
+        'margin-inline-end: 4px',
+        'padding-inline-start: 0',
+        'flex-wrap: nowrap',
+        'justify-content: flex-end',
+        'align-items: baseline',
+        'column-gap: 0',
+        'text-align: end',
+      ]);
+      expect(of(`${cell}.todo-time-beside .todo-meta > .time > .time-actual`)).toEqual([
+        'margin-inline-start: 0',
+        'justify-content: flex-end',
       ]);
       // A wrapped title hangs under its first line's text after a glyph label, as an event's.
       expect(of(`${cell} .todo-title:has(> .todo-label > .label-icon)`)).toEqual([
@@ -2968,10 +3236,32 @@ describe('what the to-do stylesheet keeps', () => {
         'padding-inline-start: calc(1em + 4px)',
       ]);
     }
-    // The Day List and the Day Panel keep their 44px rows: nothing here reaches their table.
-    expect(rules().some((rule) => rule.selector.includes('.month-day-table td.todo-cell >'))).toBe(
-      false,
-    );
+    // "Overdue" runs on in the time's line rather than as the box every span of a time row is.
+    expect(of('.todo-meta .time .todo-overdue-word')).toEqual([
+      'display: inline',
+      'vertical-align: baseline',
+    ]);
+    // The clips at the Day List's and the Day Panel's start open for the ring, which has no
+    // gutter there, so nothing inside them moves.
+    expect(
+      of('.calendar-card-pro.month-view .content-container:has(.month-day-table td.todo-cell)'),
+    ).toEqual(['margin-inline-start: -8px', 'padding-inline-start: 8px']);
+    expect(of('.day-panel-rows:has(.month-day-table td.todo-cell)')).toEqual([
+      'margin-inline-start: -12px',
+      'padding-inline-start: 12px',
+    ]);
+    expect(of('.month-day-list-rows.scrolls:has(td.todo-cell)')).toEqual([
+      'margin-inline-start: -8px',
+      'padding-inline-start: 8px',
+    ]);
+    // The Day List keeps a row to one line, as its events: the time stays on the title's line, and
+    // the title gives way; its staged copy, which the list's fit measures, the same.
+    for (const list of ['.month-day-list', '.month-day-list-probe']) {
+      const beside = `${list} td.todo-cell.todo-time-beside`;
+      expect(of(`${beside} .todo-text`)).toEqual(['flex-wrap: nowrap']);
+      expect(of(`${beside} .todo-title`)).toEqual(['flex: 1 1 auto', 'min-inline-size: 0']);
+      expect(of(`${beside} .todo-meta`)).toEqual(['flex: none']);
+    }
   });
 
   it('hides a compact entry’s words from sight only, so assistive technology still reads them', async () => {

@@ -69,7 +69,8 @@ todo_lists:
   there keeps its dot.
 - The label stands in the dot's place in the [sidebar](#the-sidebar)'s headers, on the
   [To-dos view](#the-to-dos-view)'s cards, in its rail, over a list's own page and over
-  Completed's groups, and in a to-do's details and the add form.
+  Completed's groups. A to-do's details and the add form name the list by its dot, as they name a
+  calendar.
 - It leads a to-do's title on [calendar days](#on-calendar-days) in every layout, and in the rows of
   the sidebar's Today and the To-dos view's Today and Scheduled, where several lists meet. A list's
   own rows under its header carry none.
@@ -148,9 +149,10 @@ todos:
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
   leaves it out as it leaves out an event's, keeping **Overdue**. Its circle stands where an event's
-  colored bar stands.
-- List and Columns show up to eight to-dos a day, then **+N more** at the end of the day, after its
-  last event, which opens the day's panel with all of it.
+  colored bar stands. The day's panel and a narrow month's list under its weeks draw their to-dos
+  the same way, each to-do's time at the end of its title's line, where those events put theirs.
+- List and Columns show every to-do of a day beside all of its events, as many as the day holds,
+  and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
   **+N more**, which names events and to-dos apart; a day whose events fill its lines exactly gives
   its last line to **+N more**, counting the event it held with the to-dos. While a check-off or a
@@ -232,13 +234,16 @@ column:
 | `day_line` | string or boolean | `auto`  | `auto` draws it while a list shows on calendar days, `true` on any card with lists, `false` nowhere |
 
 - The line runs from a day's first row to its last, across the gaps between them, and breaks
-  between days. It never covers an event's bar and stops short of each circle, so a transparent
-  card or a tinted event shows through. **+N more**, the overdue count on the date and a day's
-  **No events** get none.
+  between days. It never covers an event's bar and stops 2px short of each circle, above and
+  below alike, so a transparent card or a tinted event shows through. **+N more**, the overdue
+  count on the date and a day's **No events** get none.
 - It is as wide as the bars, `vertical_line_width`, so `none` hides it with them. Its color is
   `--calendar-card-day-line-color`; see [To-do Colors](/features/theming#to-do-colors).
 - Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
-  Grid and Month draw no line. A card without lists never draws it, whatever `day_line` says.
+  Grid and Month draw no line in their own days. The day's panel draws it through the day's rows
+  when it opens from List or Columns while they draw it, and from Month as List would: from the
+  `list:` block or the top level, never `month:`. A card without lists never draws it, whatever
+  `day_line` says.
 - While it is drawn, List puts each date at the top of its day and the today indicator beside the
   date's number, and a card whose top-level `event_background_opacity` tints its events sets them
   4px apart, to-dos with them. Each applies only where nothing is written: a
@@ -290,8 +295,6 @@ todo_lists:
   or whose lane is not shown, is on no day while the card draws lanes, and nothing counts it there.
   It stays in the sidebar and the To-dos view, and the overdue count on today's date still counts
   it. Give it a lane to see it on the days.
-- A day's eight-to-do limit counts across its lanes, and its **+N more** takes a row of its own
-  after the lanes.
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,
