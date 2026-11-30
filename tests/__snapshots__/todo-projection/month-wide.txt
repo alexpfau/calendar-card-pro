@@ -706,6 +706,9 @@
             #comment "?lit$#$"
             #text "1"
         #comment "?lit$#$"
+        <span class="todo-mark-room" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="todo-mark-room-day">
         #text "\n        "
       #comment ""
       #comment ""
@@ -729,6 +732,9 @@
           <span class="todo-mark-overdue-n">
             #comment "?lit$#$"
             #text "2"
+        <span class="todo-mark-room" aria-hidden="true">
+          #comment "?lit$#$"
+          <span class="todo-mark-room-day">
         #text "\n        "
       #comment ""
       #comment ""

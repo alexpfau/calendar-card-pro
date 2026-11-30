@@ -890,7 +890,7 @@ describe('the template whitespace gate', () => {
   it('holds the real stylesheets to the classes they set, and finds every editor and to-do template clean', () => {
     const real = sourceWhiteSpacePreRules();
     expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([
-      ['lines', 'month-date-month', 'when'],
+      ['lines', 'month-date-month', 'todo-mark-room-month', 'when'],
       ['listing', 'plaintext', 'pre', 'textarea', 'xmp'],
     ]);
     const files = [join('src', 'todos'), join('src', 'rendering', 'editor')].flatMap(function list(

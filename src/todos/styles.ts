@@ -1385,34 +1385,44 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* The date-row mark, opposite the numeral: its overdue part first, a 24px target of its own,
        then its count part, which lets presses through to the cell.
 
-       It stops short of the date: the date's 11.5px end padding and a today tile's 1.45em in the
-       day's size, and on a 1st about 3em in the month's size for the month's name, with the
-       mark's gap before them. Its parts take the time's size, so the mark keeps the week's own,
-       the one the date and the week number resolve their sizes against. Where its parts need more
-       room, each gives up what follows its sign: the overdue part its number, the count part all of
-       it, each wrapping onto a line of its own, out of sight. So a narrow cell or a large size shows
-       the overdue sign rather than anything drawn over the date. */
+       It spans its cell, taking no press of its own, and ends before an unseen copy of the date's
+       room (.todo-mark-room): the date's 11.5px end padding, a 1st's month name in the month's
+       size and a today tile's 1.45em in the day's, each laid out in the size the date's own part
+       takes, whatever unit the card sets it in. Its parts take the time's size. Where they need
+       more room than is left, each gives up what follows its sign: the overdue part its number,
+       the count part all of it, each wrapping onto a line of its own, out of sight. */
     .todo-month-mark {
       z-index: 1;
       display: flex;
       align-items: center;
       align-self: center;
-      justify-self: start;
+      justify-self: stretch;
       gap: 4px;
       min-inline-size: 0;
-      max-inline-size: calc(100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em));
-      margin-inline-start: 5px;
+      padding-inline: 5px 11.5px;
       line-height: 1;
       color: var(--secondary-text-color);
       white-space: nowrap;
       pointer-events: none;
     }
 
-    .todo-month-mark[data-first] {
-      max-inline-size: calc(
-        100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em) - 3 *
-          var(--calendar-card-font-size-month, 1em)
-      );
+    .todo-mark-room {
+      display: flex;
+      flex: none;
+      order: 2;
+      block-size: 0;
+      margin-inline-start: auto;
+      visibility: hidden;
+    }
+
+    .todo-mark-room-month {
+      font-size: var(--calendar-card-font-size-month);
+      white-space: pre;
+    }
+
+    .todo-mark-room-day {
+      inline-size: 1.45em;
+      font-size: var(--calendar-card-font-size-day);
     }
 
     /* In a week's first cell, after the row's week number (.month-week-number), whose text it

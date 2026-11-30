@@ -986,22 +986,34 @@ describe('a wide month’s date-row mark beside a week number', () => {
     // A Thursday's mark shares its cell with no number.
     expect(markOf(card, '2026-06-25').hasAttribute('data-week')).toBe(false);
     // Only a 1st leaves room for the month's name beside its date.
-    expect(today.hasAttribute('data-first')).toBe(false);
+    expect(today.querySelector('.todo-mark-room-month')).toBeNull();
+    expect(today.querySelector('.todo-mark-room-day')).not.toBeNull();
   });
 
-  it('leaves room for the month’s name on a 1st', async () => {
+  it('leaves room for the month’s name on a 1st, as the date draws it', async () => {
     vi.setSystemTime(new Date('2026-06-01T10:00:00Z'));
-    lists = {
-      [CHORES]: [pushed('o1', 'Return the library books', { due: '2026-05-28' })],
-      [SHOPPING]: [],
-    };
-    const card = await mount({ view: 'month', show_week_numbers: 'iso' }, 1200);
-    (card as unknown as { _monthCapacity: number })._monthCapacity = 0;
-    card.requestUpdate();
-    await play(card);
-    const mark = markOf(card, '2026-06-01');
-    expect(mark.hasAttribute('data-first')).toBe(true);
-    expect(mark.dataset.week).toBe('23');
+    for (const [config, name] of [
+      [{}, 'Jun '],
+      [{ language: 'pt' }, ' de jun.'],
+      [{ show_month: false }, null],
+    ] as const) {
+      lists = {
+        [CHORES]: [pushed('o1', 'Return the library books', { due: '2026-05-28' })],
+        [SHOPPING]: [],
+      };
+      const card = await mount({ view: 'month', show_week_numbers: 'iso', ...config }, 1200);
+      (card as unknown as { _monthCapacity: number })._monthCapacity = 0;
+      card.requestUpdate();
+      await play(card);
+      const mark = markOf(card, '2026-06-01');
+      expect(mark.dataset.week).toBe('23');
+      const room = mark.querySelector('.todo-mark-room-month');
+      expect(room?.textContent ?? null, JSON.stringify(config)).toBe(name);
+      // The date draws the same words.
+      const date = $$(card, '.month-date-month').map((each) => each.textContent);
+      if (name) expect(date).toContain(name);
+      card.remove();
+    }
   });
 
   it('holds none where the row draws no number', async () => {
@@ -1975,17 +1987,28 @@ describe('what the to-do stylesheet keeps', () => {
         'visibility: hidden',
       ],
     ]);
-    // It keeps the week's own size, the one the date and the week number resolve theirs against,
-    // so a relative size reserves what it draws; its parts take the time's.
+    // It spans its cell and ends before an unseen copy of the date's room, each part of it in the
+    // size the date's own part takes, so any unit the card sets reserves what the date draws.
     const mark = of('.todo-month-mark')[0];
-    expect(mark).toContain(
-      'max-inline-size: calc(100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em))',
+    expect(mark).toEqual(
+      expect.arrayContaining(['justify-self: stretch', 'padding-inline: 5px 11.5px']),
     );
     expect(mark.filter((declaration) => declaration.startsWith('font-size'))).toEqual([]);
-    expect(of('.todo-month-mark[data-first]')).toEqual([
+    expect(of('.todo-mark-room')).toEqual([
       [
-        'max-inline-size: calc( 100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em) - 3 * var(--calendar-card-font-size-month, 1em) )',
+        'display: flex',
+        'flex: none',
+        'order: 2',
+        'block-size: 0',
+        'margin-inline-start: auto',
+        'visibility: hidden',
       ],
+    ]);
+    expect(of('.todo-mark-room-month')).toEqual([
+      ['font-size: var(--calendar-card-font-size-month)', 'white-space: pre'],
+    ]);
+    expect(of('.todo-mark-room-day')).toEqual([
+      ['inline-size: 1.45em', 'font-size: var(--calendar-card-font-size-day)'],
     ]);
     // Short of room, the count part shrinks first and its ring wraps under a full-height first
     // line it clips; the overdue part keeps its glyph and target and wraps its number away.
