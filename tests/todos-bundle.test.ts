@@ -46,6 +46,7 @@ const kit = (): TodoKit => ({
   translations: () => ({}) as never,
   linkText: () => [],
   intlLocales,
+  formatTime: () => '',
   supportsColorMix: () => true,
   entityColors: () => new Map(),
   label: () => nothing,

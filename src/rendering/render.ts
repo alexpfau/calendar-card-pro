@@ -893,6 +893,60 @@ export function renderDay(
   `;
 }
 
+/** What a list day's date cell draws: the id it carries, its date, and what follows the date. */
+interface ListDate {
+  readonly id: string | typeof nothing;
+  readonly date: TemplateResult;
+  readonly after: unknown;
+}
+
+/**
+ * A list day's date, as its date cell or a laned day's date column draws it: the day's date,
+ * inside its add button while there is one, then its today indicator, and on today, where the day
+ * holds it, the overdue entry after that (`TodoLeaves.dated`, backlog item 493).
+ *
+ * The day's events are described by its date's id, so the entry is kept out of what carries it:
+ * on a day drawing the entry, the id moves from the cell to a box around the date alone, as it
+ * moves into the add button where there is one. On every other day, and on a card without lists,
+ * each part is the value it always was, so the cell draws what it drew.
+ *
+ * @param day - The day
+ * @param config - Card configuration
+ * @param language - Language code for translations
+ * @param isToday - Whether the day is today
+ * @param weatherForecasts - Fetched forecasts, if any
+ * @param hass - Home Assistant instance
+ * @param dayAdd - How to draw the day's add button, or undefined for none
+ * @param dayLabelId - The id the date carries
+ * @returns The cell's id, its date and what follows the date
+ */
+function listDate(
+  day: Types.EventsByDay,
+  config: Types.Config,
+  language: string,
+  isToday: boolean,
+  weatherForecasts?: Types.WeatherForecasts,
+  hass?: Types.Hass | null,
+  dayAdd?: Activation.DayAddButtons,
+  dayLabelId?: string,
+): ListDate {
+  const indicator = Leaves.renderTodayIndicator(config, isToday);
+  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
+  const after = entry === nothing ? indicator : html`${indicator}${entry}`;
+  const date = renderDayAddButton(
+    renderDateColumn(new Date(day.timestamp), config, language, isToday, weatherForecasts, hass),
+    day.timestamp,
+    dayAdd,
+    dayLabelId,
+  );
+  const apart = entry !== nothing && !dayAdd && dayLabelId !== undefined;
+  return {
+    id: dayAdd || apart ? nothing : (dayLabelId ?? nothing),
+    date: apart ? html`<div class="date-label" id=${dayLabelId}>${date}</div>` : date,
+    after,
+  };
+}
+
 /**
  * A list day's date cell, where its first row is a to-do's (spec §4.2): the cell `renderEvent`
  * draws in the first event row, spanning every row of the day, its to-dos' included. The markup
@@ -924,6 +978,7 @@ function renderListDateCell(
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const rowSpan = ViewConfig.hasEventGap(config) ? rows * 2 - 1 : rows;
+  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
   // The same text as `renderEvent`'s date cell, which its whitespace is part of.
   // prettier-ignore
   return html`
@@ -931,15 +986,10 @@ function renderListDateCell(
               class="date-column ${isWeekendDay ? 'weekend' : ''}"
               rowspan="${rowSpan}"
               style="position: relative;"
-              id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+              id=${date.id}
             >
-              ${renderDayAddButton(
-                renderDateColumn(dayDate, config, language, isToday, weatherForecasts, hass),
-                day.timestamp,
-                dayAdd,
-                dayLabelId,
-              )}
-              ${Leaves.renderTodayIndicator(config, isToday)}
+              ${date.date}
+              ${date.after}
             </td>
           `;
 }
@@ -1222,10 +1272,14 @@ function renderLaneDay(
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
+  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const over = lanes.every((events) => events.length === 0);
   const keys = heads.map((head) => head.key);
 
+  // The date's parts keep the lines their bindings always had: joined onto one, as Prettier would
+  // have them now each is short, the text between them changes on a card without lists.
+  // prettier-ignore
   return html`
     ${renderDaySeparator(config, prevDay, boundaryInfo)}
     <div
@@ -1241,15 +1295,10 @@ function renderLaneDay(
     >
       <div
         class=${isWeekendDay ? 'date-column weekend' : 'date-column'}
-        id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+        id=${date.id}
       >
-        ${renderDayAddButton(
-          renderDateColumn(dayDate, config, language, isToday, weatherForecasts, hass),
-          day.timestamp,
-          dayAdd,
-          dayLabelId,
-        )}
-        ${Leaves.renderTodayIndicator(config, isToday)}
+        ${date.date}
+        ${date.after}
       </div>
       ${heads.map((head, index) =>
         renderListLaneCell(
@@ -1587,6 +1636,11 @@ function renderEvent(
     [TextScale.TEXT_SCALED_CLASS]: presentation.textScaled,
   };
 
+  const date =
+    index === 0 && drawsDate
+      ? listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId)
+      : undefined;
+
   // Prettier 3.9 would put each multi-line `${…}` below on lines of its own, which breaks
   // the source-shape guard on the `: ''` idiom here ("preserves no-output idioms at
   // extraction seams" in tests/list-dom.test.ts).
@@ -1599,15 +1653,10 @@ function renderEvent(
               class="date-column ${isWeekendDay ? 'weekend' : ''}"
               rowspan="${rowSpan}"
               style="position: relative;"
-              id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+              id=${date!.id}
             >
-              ${renderDayAddButton(
-                renderDateColumn(dayDate, config, language, isToday, weatherForecasts, hass),
-                day.timestamp,
-                dayAdd,
-                dayLabelId,
-              )}
-              ${Leaves.renderTodayIndicator(config, isToday)}
+              ${date!.date}
+              ${date!.after}
             </td>
           `
         : ''}

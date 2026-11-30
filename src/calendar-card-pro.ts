@@ -1845,14 +1845,32 @@ class CalendarCardPro extends LitElement {
     const config = this.effectiveConfig;
     const range = this._pageRange(this._pageShown);
     const toolbar = Config.resolveToolbar(this.config);
+    // Folded by a limit as grouping reads one: an event limit of 0 holds every row back.
+    const limit = (value: unknown, least: number) =>
+      typeof value === 'number' && Number.isFinite(value) && value >= least ? value : undefined;
+    const events = limit(config.compact_events_to_show, 0);
+    const days = limit(config.compact_days_to_show, 1);
+    const collapsed =
+      !this.isExpanded &&
+      ViewConfig.viewAppliesCompactLimits(view) &&
+      (events !== undefined || days !== undefined);
+    // The lanes the layout on screen draws: List's only while it draws them at this width.
+    const lanes =
+      view === 'list' && !this._listLanes() ? [] : this._shownLanes.map((lane) => lane.key);
     return {
       view,
       first: range.start,
       days: range.days,
-      collapsed:
-        !this.isExpanded &&
-        ViewConfig.viewAppliesCompactLimits(view) &&
-        Boolean(config.compact_days_to_show || config.compact_events_to_show),
+      collapsed,
+      compact: collapsed
+        ? { events, days, completeDays: Boolean(config.compact_events_complete_days) }
+        : undefined,
+      lanes,
+      time: {
+        show: config.show_time !== false,
+        beside: Helpers.resolveTimePosition(config.time_position) === 'title',
+        twoDigitHours: Boolean(config.time_two_digit_hours),
+      },
       latestFirst: this._listsLatestFirst,
       sidebar:
         this._todoSetup.kind !== 'mixed' || !this._docked
