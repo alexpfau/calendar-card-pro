@@ -2244,8 +2244,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* A ring centered on the bar takes half its width before the column's start, its focus ring
-       4px more: Columns' body opens by that much there, so nothing inside moves. */
-    .calendar-card-pro.day-line.column-view .content-container {
+       4px more: Columns' body opens by that much there, so nothing inside moves. The :has() form
+       outranks the 8px opening a day of to-dos gets without the line, which it replaces. */
+    .calendar-card-pro.day-line.column-view .content-container,
+    .calendar-card-pro.day-line.column-view .content-container:has(.column-events > .todo-cell) {
       margin-inline-start: -12px;
       padding-inline-start: 12px;
     }

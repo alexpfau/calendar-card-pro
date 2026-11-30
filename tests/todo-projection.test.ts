@@ -2718,6 +2718,21 @@ describe('what the to-do stylesheet keeps', () => {
           ?.declarations,
       ).toContain('background-color: var(--calendar-card-day-add-wash)');
     }
+    // Columns' body opens 12px for a ring on the bar and its focus ring, outranking the 8px a day
+    // of to-dos gets without the line: the same selector and one class more.
+    const inset = ['margin-inline-start: -12px', 'padding-inline-start: 12px'];
+    const opening =
+      '.calendar-card-pro.column-view .content-container:has(.column-events > .todo-cell)';
+    expect(all.find((rule) => rule.selector === opening)?.declarations).toEqual([
+      'margin-inline-start: -8px',
+      'padding-inline-start: 8px',
+    ]);
+    expect(
+      all.find(
+        (rule) =>
+          rule.selector === opening.replace('.calendar-card-pro', '.calendar-card-pro.day-line'),
+      )?.declarations,
+    ).toEqual(inset);
     // A run of events that a to-do ends rounds its corners there, under a tint, as a day's edge.
     const of = (selector: string) =>
       all.filter((rule) => rule.selector === selector).map((rule) => rule.declarations);
