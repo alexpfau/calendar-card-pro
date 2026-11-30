@@ -60,7 +60,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       );
     }
 
-    .todo-list-heading {
+    .todo-list-heading,
+    .todo-clear {
       --todo-heading-ink: color-mix(
         in srgb,
         var(--calendar-card-todo-ring, var(--primary-color)) 30%,
@@ -87,7 +88,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-surface,
       .todo-panel,
       .todo-cal,
-      .todo-list-heading {
+      .todo-list-heading,
+      .todo-clear {
         --todo-overdue-ink: var(--primary-text-color);
         --todo-error-ink: var(--primary-text-color);
         --todo-heading-ink: var(--primary-text-color);
@@ -118,7 +120,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           var(--primary-text-color)
         );
       }
-      .todo-list-heading {
+      .todo-list-heading,
+      .todo-clear {
         --todo-heading-ink: color-mix(
           in oklab,
           var(--calendar-card-todo-ring, var(--primary-color)) 45%,
@@ -147,7 +150,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
             calc(a * 2.2) calc(b * 2.2)
         );
       }
-      .todo-list-heading {
+      .todo-list-heading,
+      .todo-clear {
         --todo-heading-ink: oklab(
           from
             color-mix(
@@ -1254,9 +1258,94 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       opacity: 0.5;
     }
 
+    /* A Completed heading's row: the fold, or a list's name on the Completed destination, at the
+       start, and Clear at the end, so the action never sits in the rows' column. */
+    .todo-fold-row,
+    .todo-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .todo-fold-row {
+      margin-block-start: 8px;
+    }
+
+    .todo-fold-row > .todo-fold {
+      align-self: center;
+      margin-block-start: 0;
+    }
+
+    /* The name keeps its group's 12px above; the row, Clear's 44px, holds it centered. */
+    .todo-group-head {
+      margin-block-start: 4px;
+    }
+
+    .todo-group-head > .todo-group-heading {
+      min-inline-size: 0;
+      margin: 0;
+    }
+
+    /* Clear: a word in the accent's ink, as a list's heading is inked from its color, with a pill
+       of its own on hover and press, and 44px tall where a finger presses it. */
     .todo-clear {
-      align-self: flex-start;
-      margin-block: 4px;
+      --calendar-card-todo-ring: var(--primary-color);
+      position: relative;
+      isolation: isolate;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 44px;
+      padding-inline: 12px;
+      border: 0;
+      background: none;
+      color: var(--todo-heading-ink);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-clear::before {
+      content: '';
+      position: absolute;
+      inset-block: 9px;
+      inset-inline: 4px;
+      z-index: -1;
+      border-radius: 13px;
+      background: transparent;
+      transition: background-color 120ms ease;
+    }
+
+    .todo-clear[disabled] {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    @media (hover: hover) {
+      .todo-clear:not([disabled]):hover::before {
+        background: var(--calendar-card-toolbar-fill-hover);
+      }
+    }
+
+    .todo-clear:not([disabled]):active::before {
+      background: var(--calendar-card-toolbar-fill-pressed);
+    }
+
+    .todo-clear:focus-visible {
+      outline: none;
+    }
+
+    .todo-clear:focus-visible::before {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+
+    /* The confirming button, in the error ink: two classes, so .todo-button's color: inherit,
+       later in the sheet, does not take it back. */
+    .todo-button.todo-danger {
+      color: var(--todo-error-ink);
     }
 
     .todo-confirm {
@@ -1596,8 +1685,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* Even room inside the pill, which is inset 4px: 8px before the chevron, whose glyph carries
+       a little of its own, and 12px after the count. */
     .todo-fold {
       align-self: flex-start;
+      padding-inline: 12px 16px;
     }
 
     .todo-sb-head button.todo-route::before,
@@ -2988,6 +3080,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
          field's underline, a shadow, becomes an outline. */
       .todo-add-row.open {
         outline: 1px solid CanvasText;
+      }
+      /* The confirmation's box and its two buttons, which their fills drew. */
+      .todo-confirm {
+        outline: 1px solid CanvasText;
+      }
+      .todo-confirm .todo-button {
+        border: 1px solid ButtonText;
       }
       .todo-chip,
       .todo-add-send {

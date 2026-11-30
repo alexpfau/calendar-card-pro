@@ -6,9 +6,11 @@
  * events. Only Home Assistant is a fake.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -17,6 +19,7 @@ import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { SEND_TIMEOUT } from '../src/todos/ops';
 import { grow, oneLine } from '../src/todos/popover';
 import { LINGER } from '../src/todos/store';
+import { todoStyles } from '../src/todos/styles';
 import { FOLD_IDLE_MS, MOVED_GUARD_MS } from '../src/todos/view';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
@@ -1530,5 +1533,97 @@ describe('a to-do-only card', () => {
     expect($(card, '.todo-view-surface')).not.toBeNull();
     expect(at.fetched).toEqual([]);
     expect($(card, 'ha-card')?.classList.contains('todo-floor')).toBe(true);
+  });
+});
+
+/**
+ * Clear (backlog item 516): Remove Completed Items as a text button at the end of the Completed
+ * fold's row, and of each list's heading row on the Completed destination, never in the rows'
+ * column where it read as one more to-do. It works while the fold is folded, opens the same
+ * confirmation, whose confirming button carries the error ink, and Cancel hands focus back to it.
+ */
+describe('Clear, at the end of a Completed heading', () => {
+  async function onChores() {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    return { at, card };
+  }
+
+  it('sits at the end of the fold’s row, folded or not, and nowhere among the rows', async () => {
+    const { card } = await onChores();
+    const group = $(card, `[data-group="fold:${CHORES}"]`)!;
+    const row = group.querySelector('.todo-fold-row')!;
+    expect([...row.children].map((child) => child.className)).toEqual(['todo-fold', 'todo-clear']);
+    const clear = row.querySelector<HTMLElement>('.todo-clear')!;
+    expect(text(clear)).toBe('Clear');
+    expect(clear.getAttribute('aria-label')).toBe('Clear, Remove completed items');
+    expect(group.querySelector('.todo-button')).toBeNull();
+
+    await press(card, '.todo-fold');
+    expect(uids(card, `fold:${CHORES}`)).toEqual(['c1']);
+    expect([...group.children].map((child) => child.className)).toEqual([
+      'todo-fold-row',
+      'todo-rows',
+    ]);
+  });
+
+  it('opens the confirmation while folded, and Cancel hands focus back to Clear', async () => {
+    const { at, card } = await onChores();
+    await press(card, '.todo-clear');
+    const group = $(card, `[data-group="fold:${CHORES}"]`)!;
+    expect([...group.children].map((child) => child.className)).toEqual([
+      'todo-fold-row',
+      'todo-confirm',
+    ]);
+    expect(text(group.querySelector('.todo-confirm .todo-danger'))).toBe('Remove completed items');
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-confirm-cancel')).toBe(true);
+
+    await press(card, '.todo-confirm-cancel');
+    expect(group.querySelector('.todo-confirm')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(group.querySelector('.todo-clear'));
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('sits at the end of each list’s heading row on the Completed destination', async () => {
+    const at = home();
+    at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('k1', 'Bread', { status: 'completed' })]);
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('k1', 'Bread', { status: 'completed' })]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="completed"]');
+    for (const [list, name] of [
+      [CHORES, 'Chores'],
+      [SHOPPING, 'Shopping'],
+    ]) {
+      const group = $(card, `[data-group="completed:${list}"]`)!;
+      const head = group.querySelector('.todo-group-head')!;
+      expect([...head.children].map((child) => child.tagName.toLowerCase())).toEqual([
+        'h3',
+        'button',
+      ]);
+      expect(head.querySelector('.todo-clear')?.getAttribute('aria-label')).toBe(
+        `Clear, Remove completed items, ${name}`,
+      );
+      expect(group.querySelector('.todo-button')).toBeNull();
+    }
+  });
+
+  it('inks the confirming button as an error, past the button’s own color, and gives the count room', () => {
+    const sheet = declarations(todoStyles(css).cssText);
+    const at = (selector: string, property: string) =>
+      sheet
+        .filter(
+          (each) =>
+            each.at.length === 0 && each.selectors.includes(selector) && each.property === property,
+        )
+        .map((each) => each.value);
+    // Two classes, so it outranks .todo-button's color: inherit wherever the sheet puts either.
+    expect(at('.todo-button.todo-danger', 'color')).toEqual(['var(--todo-error-ink)']);
+    // The pill is inset 4px: 8px before the chevron, 12px after the count.
+    expect(at('.todo-fold', 'padding-inline').pop()).toBe('12px 16px');
+    expect(at('.todo-fold::before', 'inset-inline').pop()).toBe('4px');
   });
 });

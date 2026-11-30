@@ -820,6 +820,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             @click=${() => {
               confirming = undefined;
               host.requestUpdate();
+              void Promise.resolve().then(() =>
+                root()
+                  ?.querySelector<HTMLElement>(`.todo-clear[data-list="${CSS.escape(list.id)}"]`)
+                  ?.focus(),
+              );
             }}
           >
             ${session.ha('ui.common.cancel', 'Cancel')}
@@ -830,15 +835,41 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         </span>
       </div>`;
     }
+    return progressLine;
+  };
+
+  /**
+   * Clear: Remove Completed Items as a text button at the end of a Completed heading's row, the
+   * fold's in a list's pane or a list's on the Completed destination, so it never sits in the
+   * rows' column (backlog item 516). Home Assistant's own "Clear", named with what it removes and,
+   * on the destination, the list.
+   *
+   * @param list - The list
+   * @param rows - Its completed rows, the whole group
+   * @param named - Whether its name says the list, where several lists' are drawn
+   * @returns The button, or nothing where the list cannot delete or holds none
+   */
+  const renderClearButton = (
+    list: ListModel,
+    rows: readonly RowModel[],
+    named: boolean,
+  ): TemplateResult | typeof nothing => {
+    if (!list.can.delete || !rows.length) return nothing;
+    const clear = session.ha('ui.common.clear', 'Clear');
+    const what = session.ha(
+      'ui.panel.lovelace.cards.todo-list.clear_items',
+      'Remove completed items',
+    );
     return html`<button
-        type="button"
-        class="todo-button todo-clear"
-        ?disabled=${progress?.running === true}
-        @click=${() => askClear(list, rows)}
-      >
-        ${label}
-      </button>
-      ${progressLine}`;
+      type="button"
+      class="todo-clear"
+      data-list=${list.id}
+      aria-label=${session.inDirection(`${clear}, ${what}${named ? `, ${list.name}` : ''}`)}
+      ?disabled=${clears.get(list.id)?.running === true}
+      @click=${() => askClear(list, rows)}
+    >
+      ${clear}
+    </button>`;
   };
 
   /** A completed row's line: when it was completed, where the provider says (spec §7.6). */
@@ -865,13 +896,16 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     return html`${groups.map(
       ({ list, rows }) =>
         html`<section class="todo-group" data-group=${`completed:${list.id}`}>
-          <h3
-            class="todo-group-heading todo-list-heading"
-            style="--calendar-card-todo-ring:${list.color}"
-            dir="auto"
-          >
-            ${completedName(list)}
-          </h3>
+          <div class="todo-group-head">
+            <h3
+              class="todo-group-heading todo-list-heading"
+              style="--calendar-card-todo-ring:${list.color}"
+              dir="auto"
+            >
+              ${completedName(list)}
+            </h3>
+            ${renderClearButton(list, rows, true)}
+          </div>
           ${renderClear(list, rows)}
           ${renderRows(model, rows, `completed:${list.id}`, completedMeta, 'done')}
         </section>`,
@@ -895,27 +929,26 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     ${
       done.length
         ? html`<section class="todo-group" data-group=${`fold:${list.id}`}>
-            <button
-              type="button"
-              class="todo-fold"
-              aria-expanded=${unfoldedNow ? 'true' : 'false'}
-              aria-label=${`${s.completed}, ${done.length}`}
-              @click=${() => {
-                if (unfoldedNow) unfolded.delete(list.id);
-                else unfolded.add(list.id);
-                host.requestUpdate();
-              }}
-            >
-              ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
-              <span>${s.completed}</span>
-              <span class="todo-count">${done.length}</span>
-            </button>
-            ${
-              unfoldedNow
-                ? html`${renderClear(list, done)}
-                  ${renderRows(model, done, `fold:${list.id}`, completedMeta, 'done')}`
-                : nothing
-            }
+            <div class="todo-fold-row">
+              <button
+                type="button"
+                class="todo-fold"
+                aria-expanded=${unfoldedNow ? 'true' : 'false'}
+                aria-label=${`${s.completed}, ${done.length}`}
+                @click=${() => {
+                  if (unfoldedNow) unfolded.delete(list.id);
+                  else unfolded.add(list.id);
+                  host.requestUpdate();
+                }}
+              >
+                ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+                <span>${s.completed}</span>
+                <span class="todo-count">${done.length}</span>
+              </button>
+              ${renderClearButton(list, done, false)}
+            </div>
+            ${renderClear(list, done)}
+            ${unfoldedNow ? renderRows(model, done, `fold:${list.id}`, completedMeta, 'done') : nothing}
           </section>`
         : nothing
     }`;
