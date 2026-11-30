@@ -193,6 +193,21 @@ arrives, takes the renderer's own path, untouched.
   the lanes holds only the events of calendars in no lane and the day's "+N more". A to-do row
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
   by the card's own `formatTime` (`TodoKit.formatTime`).
+- **The day line.** `config/day-line.ts` decides it per card and layout from the configuration as
+  written (`drawsDayLine`), only on a card with lists. What it brings where the top level writes
+  nothing, List's date on top and a tinted card's 4px `event_gap`, is laid over the merged
+  configuration before any layout resolves (`rootDefaults`), so a layout's block wins as over any
+  top-level value and the editor shows and strips the same values (`Value.toStoredConfig`). A
+  layout drawing it marks its configuration (`withDayLine`), the today indicator then measured
+  within the date where its position is unwritten (`_dayLine.anchorToday`, a `.day-anchor` box).
+  The card marks `ha-card` with `.day-line`, and the to-do
+  stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
+  above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
+  reach from the gap to 2px short of its ring and from its ring to the row's end
+  (`.todo-item-last` ends it, "+N more" aside). No measuring: every length is the bar's inset and
+  width, the event padding and the ring's em size. The leaves hand each event row where it starts
+  or ends a run of events (`EventRun`), which a tinted event rounds there. List and Columns dates are
+  headings while the line is drawn (`dayLineDate`, `renderSharedDayHeader`).
 - **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
   leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its

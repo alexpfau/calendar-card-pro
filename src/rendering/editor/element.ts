@@ -154,6 +154,7 @@ import * as Workspace from './workspace';
 import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
+import * as DayLine from '../../config/day-line';
 import type { TodoSetup } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -3432,6 +3433,9 @@ export class CalendarCardProEditor extends LitElement {
       ...((merged ?? this._rawConfig) as Types.Config),
     };
     if (!Array.isArray(this._config.entities)) this._config.entities = [];
+    // What the day line brings where nothing is written, shown as the card draws it; writing
+    // leaves it unwritten again (`Value.toStoredConfig`).
+    Object.assign(this._config, DayLine.rootDefaults(this._rawConfig, this._config));
   }
 
   /**

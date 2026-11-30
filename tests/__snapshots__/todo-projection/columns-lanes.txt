@@ -21,7 +21,7 @@
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-17">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " role="heading" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -246,7 +246,7 @@
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-18">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " role="heading" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -637,7 +637,7 @@
       #text "\n    "
       <div class="column-day-header" id="calendar-card-day-2026-06-19">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " role="heading" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "

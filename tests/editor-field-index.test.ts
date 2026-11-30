@@ -244,8 +244,9 @@ describe('field ids', () => {
     // Chip Size. Then Grid's Calendar Lanes and Minimum Lane Width, and a calendar's Lane. Then
     // List's When Lanes Don't Fit. Then a calendar's Hidden by Default. Then Show Time Left, and a
     // calendar's five countdown settings: Countdowns, what they do, and Time Left. Then the seven
-    // only a card with to-do lists builds: the Sidebar Button and the To-dos page's six.
-    expect(EVERY_FIELD.size).toBe(276);
+    // only a card with to-do lists builds: the Sidebar Button and the To-dos page's six. Then the
+    // Day Line, on a card with lists and a calendar.
+    expect(EVERY_FIELD.size).toBe(277);
   });
 
   it('do not depend on the editor language', () => {

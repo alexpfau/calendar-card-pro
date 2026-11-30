@@ -398,6 +398,7 @@ describe('Layout Defaults, for a setting Month does not read', CORPUS, () => {
       'events:countdown_exact_days',
       'events:countdown_max_days',
       'events:countdown_once_per_day',
+      'events:day_line_mode',
       'events:description_color',
       'events:description_font_size',
       'events:description_icon_size',

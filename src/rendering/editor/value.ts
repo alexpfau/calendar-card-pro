@@ -9,6 +9,7 @@ import { LEGEND_OFF, normalizeRootValue } from './normalize';
 import { applySyntheticChange, isSet, isSyntheticKey } from './synthetic';
 import { todosApply } from './todos';
 import * as Config from '../../config/config';
+import * as DayLine from '../../config/day-line';
 import { OVERLAY_DEFAULTS, overlayView } from '../../config/overlay';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -565,6 +566,39 @@ function retainAuthoredSharedValues(
 }
 
 /**
+ * On a card with lists, the options the day line brings a value for where unwritten
+ * (`DayLine.LINE_DEFAULT_KEYS`): a written one is kept even at the shipped default, which then
+ * says something, and the value the line brings is left unwritten, as the editor shows it
+ * (`DayLine.rootDefaults`).
+ *
+ * @param stored - Minimized configuration prepared for writing
+ * @param draft - The configuration being written
+ * @param authoredRootKeys - Root keys the YAML holds or an edit wrote
+ * @param authored - Raw configuration whose root presence records authorship
+ */
+function retainDayLineValues(
+  stored: Record<string, unknown>,
+  draft: Readonly<Record<string, unknown>>,
+  authoredRootKeys: ReadonlySet<string>,
+  authored?: Readonly<Record<string, unknown>>,
+): void {
+  // What the line brought before this edit, which the editor showed: judged from the edit's own
+  // values, a tint turned off would leave the gap it brought written.
+  const before = authored ?? {};
+  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(before, {
+    ...Config.DEFAULT_CONFIG,
+    ...before,
+  } as Types.Config);
+  for (const key of DayLine.LINE_DEFAULT_KEYS) {
+    const value = draft[key];
+    const own =
+      authoredRootKeys.has(key) || (authored !== undefined && Helpers.hasOwn(authored, key));
+    if (own && value !== undefined && value !== null) stored[key] = value;
+    else if (Helpers.hasOwn(brought, key) && deepEqual(value, brought[key])) delete stored[key];
+  }
+}
+
+/**
  * Moves authored legacy root values into the `list:` block and stamps the v5 format.
  *
  * The authored shape is separate from the minimized stored shape so a root value equal to
@@ -708,6 +742,7 @@ export function toStoredConfig(
     else if (unchangedFromAuthored(authored, key, draft[key])) stored[key] = draft[key];
   }
   retainAuthoredSharedValues(stored, draft, authoredRootKeys);
+  if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
     if (

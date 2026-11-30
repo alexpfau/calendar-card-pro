@@ -112,9 +112,16 @@ const SHOPPING_ITEMS = [
   pushed('s2', 'Bread', { due: '2026-06-23T09:00:00Z' }),
 ];
 
+/**
+ * The lists, without the day line: a card whose list shows on calendar days draws the line through
+ * every List and Columns day, whatever its lists put there (`config/day-line.ts`), which is the one
+ * thing a list changes about a day on its own. It is held in `todo-projection.test.ts` ("the day
+ * line"), so these records hold everything else.
+ */
 const LISTS = {
   todo_lists: [CHORES, { entity: SHOPPING, show_in_calendar: false }],
   todos: { sidebar: 'closed' },
+  day_line: false,
 };
 
 /** The words the card borrows from Home Assistant. */

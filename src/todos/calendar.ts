@@ -675,6 +675,9 @@ export function createCalendar(
       >${day.session.ha('ui.components.todo.item.edit', 'Edit item')}</span
     >`;
     const firstTodo = items.findIndex((item) => item.kind !== 'event');
+    // The day's last item, "+N more" aside, where the day line ends (`styles.ts` › "The day line").
+    const lastItem = items[count - 1]?.kind === 'more' ? count - 2 : count - 1;
+    const isEvent = (at: number) => items[at]?.kind === 'event';
     const status = inPanel ? (panels.get(day.session)?.status ?? '') : '';
     const key = keyOf(rows.events as readonly CalendarEventData[]);
     // The Day Panel's own region, last among the rows, which its modal leaves the only one read
@@ -689,7 +692,14 @@ export function createCalendar(
             <td class="todo-panel-status" role="status">${status}</td>
           </tr>`;
         }
-        if (item.kind === 'event') return rows.event(item.index, at, count);
+        // A to-do's row or "+N more" beside an event ends its run of events, as the day's edge does,
+        // so a tinted event there rounds that corner.
+        if (item.kind === 'event') {
+          return rows.event(item.index, at, count, {
+            start: at > 0 && !isEvent(at - 1),
+            end: at < count - 1 && !isEvent(at + 1),
+          });
+        }
         const content = html`${itemContent(day, item, prefix, inPanel, omit, time)}${at === firstTodo ? edit : nothing}`;
         const classes = {
           event: layout !== 'column',
@@ -700,6 +710,7 @@ export function createCalendar(
           'todo-time-beside': item.kind === 'todo' && !!time?.beside,
           'event-first': at === 0,
           'event-last': at === count - 1,
+          'todo-item-last': layout !== 'day-rows' && item.kind === 'todo' && at === lastItem,
         };
         const className = Object.entries(classes)
           .filter(([, on]) => on)

@@ -17,7 +17,7 @@ import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
-import { todoLeaves } from './todo-seam';
+import { type EventRun, todoLeaves } from './todo-seam';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -170,6 +170,7 @@ function renderColumnSeparator(
  * @param laneLabel - In a lane, the label its header shows alone, and how, which the event
  *   leaves out where it would draw the same
  * @param rows - The day's rows, its to-dos' included where it holds any
+ * @param run - Where it starts or ends a run of events inside a day holding to-dos
  * @returns Rendered event
  */
 function renderColumnEvent(
@@ -185,6 +186,7 @@ function renderColumnEvent(
   countdownRepeated = false,
   laneLabel?: LaneRender.LaneOfEvent['label'],
   rows = day.events.length,
+  run?: EventRun,
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = Presentation.withoutLaneLabel(
@@ -203,6 +205,8 @@ function renderColumnEvent(
     'event-first': isFirst,
     'event-middle': !isFirst && !isLast,
     'event-last': isLast,
+    'event-run-start': run?.start === true,
+    'event-run-end': run?.end === true,
     'past-event': presentation.isPastEvent,
     'event-interactive': tap !== undefined,
     'event-now': presentation.isNow,
@@ -291,7 +295,7 @@ function renderColumnLaneCells(
     const todos = lane && leaves?.inLane(day.todos, lane.head.key, keys) ? leaves : undefined;
     // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
     const grouped = ofEvent !== undefined && (events.length > 0 || todos !== undefined);
-    const event = (index: number, at = index, rows?: number) =>
+    const event = (index: number, at = index, rows?: number, run?: EventRun) =>
       renderColumnEvent(
         laneDay.events[index],
         laneDay,
@@ -305,6 +309,7 @@ function renderColumnLaneCells(
         repeated.has(index),
         ofEvent?.label,
         rows,
+        run,
       );
     return html`<div
       class=${lane ? 'lane-cell' : 'lane-cell lane-across'}
@@ -345,7 +350,7 @@ function renderColumnLaneCells(
               lane: null,
               lanes: keys,
               events: rest,
-              event: (index, at, rows) =>
+              event: (index, at, rows, run) =>
                 renderColumnEvent(
                   rest[index],
                   day,
@@ -359,6 +364,7 @@ function renderColumnLaneCells(
                   false,
                   undefined,
                   rows,
+                  run,
                 ),
             })}
           </div>
@@ -468,7 +474,7 @@ function renderDayColumn(
             : leaves
               ? leaves.rows('column', day.todos, {
                   events: day.events,
-                  event: (index, at, rows) =>
+                  event: (index, at, rows, run) =>
                     renderColumnEvent(
                       day.events[index],
                       day,
@@ -482,6 +488,7 @@ function renderDayColumn(
                       repeatedCountdowns.has(index),
                       undefined,
                       rows,
+                      run,
                     ),
                 })
               : repeat(
