@@ -1551,15 +1551,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* The shown mode raised out of the track as the view switcher's selected view is, in the
        color and shadow the seams' stylesheet hands the surface (backlog item 528): the card's
        background in a light scheme, a lighter mix in a dark one, where the card's own background
-       is darker than the track and read as pressed in. Laid over the theme's page color, as the
-       view switcher lays it where the card's background is see-through (paintSelectedView), so a
-       wallpaper never shows through it; over an opaque color the page color never shows. */
+       is darker than the track and read as pressed in. Laid over the theme's page color and that
+       over the scheme's own canvas, as the view switcher lays it where the card's background is
+       see-through (paintSelectedView), so a wallpaper never shows through it; over an opaque color
+       nothing under it shows. */
     .todo-sb-segment[aria-pressed='true'] {
-      background-color: var(--primary-background-color, var(--card-background-color, #fff));
-      background-image: linear-gradient(
-        var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)),
-        var(--calendar-card-toolbar-selected, var(--card-background-color, #fff))
-      );
+      background-color: Canvas;
+      background-image:
+        linear-gradient(
+          var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)),
+          var(--calendar-card-toolbar-selected, var(--card-background-color, #fff))
+        ),
+        linear-gradient(
+          var(--primary-background-color, transparent),
+          var(--primary-background-color, transparent)
+        );
       color: var(--primary-text-color);
       box-shadow: var(--todo-selected-shadow);
     }

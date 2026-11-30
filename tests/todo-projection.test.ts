@@ -3041,14 +3041,15 @@ describe('what the to-do stylesheet keeps', () => {
       shadow[0].replace('box-shadow:', '--todo-selected-shadow:'),
     ]);
     // The pressed segment reads both, never the card's own background, which a dark scheme draws
-    // darker than the track; laid over the page color, so a see-through card background never
-    // shows the track through it, as paintSelectedView keeps the toolbar's.
+    // darker than the track; laid over the page color and the scheme's opaque canvas, so a
+    // see-through card or page background never shows the track through it, as paintSelectedView
+    // keeps the toolbar's.
     const pressed = rules()
       .filter((rule) => rule.selector === ".todo-sb-segment[aria-pressed='true']" && !rule.at)
       .flatMap((rule) => rule.declarations);
     expect(pressed).toEqual([
-      'background-color: var(--primary-background-color, var(--card-background-color, #fff))',
-      'background-image: linear-gradient( var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)), var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)) )',
+      'background-color: Canvas',
+      'background-image: linear-gradient( var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)), var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)) ), linear-gradient( var(--primary-background-color, transparent), var(--primary-background-color, transparent) )',
       'color: var(--primary-text-color)',
       'box-shadow: var(--todo-selected-shadow)',
     ]);
