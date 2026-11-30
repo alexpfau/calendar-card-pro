@@ -61,5 +61,8 @@
   "moveNotDeleted": "เพิ่มสำเนาลงใน {target} แล้ว ไม่มีสิ่งใดถูกลบออกจาก {source}",
   "removeNotConfirmed": "เพิ่มสำเนาลงใน {target} แล้ว การนำออกจาก {source} ยังไม่ได้รับการยืนยัน",
   "reopenToMove": "เปลี่ยนกลับเป็นยังไม่เสร็จก่อน จึงจะย้ายไปยังรายการอื่นได้",
-  "mayStopRepeating": "{list} อาจหยุดทำซ้ำสิ่งที่ต้องทำนี้"
+  "mayStopRepeating": "{list} อาจหยุดทำซ้ำสิ่งที่ต้องทำนี้",
+  "reorderPosition": "{title} ตำแหน่งที่ {position} จาก {total}",
+  "reorderKeys": "ปุ่มลูกศรใช้ย้าย ปุ่ม Space ใช้วาง ปุ่ม Escape ใช้วางกลับที่เดิม",
+  "reorderPutBack": "วาง {title} กลับที่เดิมแล้ว ตำแหน่งที่ {position} จาก {total}"
 }

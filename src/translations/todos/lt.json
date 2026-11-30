@@ -67,5 +67,8 @@
   "moveNotDeleted": "Kopija pridėta į sąrašą „{target}“. Iš sąrašo „{source}“ nieko neištrinta.",
   "removeNotConfirmed": "Kopija pridėta į sąrašą „{target}“. Pašalinimas iš sąrašo „{source}“ nepatvirtintas.",
   "reopenToMove": "Pažymėkite užduotį kaip nebaigtą, kad galėtumėte ją perkelti į kitą sąrašą.",
-  "mayStopRepeating": "Sąrašas „{list}“ gali nustoti kartoti šią užduotį."
+  "mayStopRepeating": "Sąrašas „{list}“ gali nustoti kartoti šią užduotį.",
+  "reorderPosition": "{title}, padėtis {position} iš {total}.",
+  "reorderKeys": "Rodyklės perkelia užduotį, tarpas ją paleidžia, Escape grąžina ją atgal.",
+  "reorderPutBack": "{title} grąžinta atgal, padėtis {position} iš {total}."
 }

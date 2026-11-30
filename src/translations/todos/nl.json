@@ -64,5 +64,8 @@
   "moveNotDeleted": "Er is een kopie toegevoegd aan {target}. Er is niets verwijderd uit {source}.",
   "removeNotConfirmed": "Er is een kopie toegevoegd aan {target}. Het verwijderen uit {source} is niet bevestigd.",
   "reopenToMove": "Heropen de taak om deze naar een andere lijst te verplaatsen.",
-  "mayStopRepeating": "{list} herhaalt deze taak daarna mogelijk niet meer."
+  "mayStopRepeating": "{list} herhaalt deze taak daarna mogelijk niet meer.",
+  "reorderPosition": "{title}, positie {position} van {total}.",
+  "reorderKeys": "De pijltoetsen verplaatsen de taak, spatie zet hem neer, Escape legt hem terug.",
+  "reorderPutBack": "{title} teruggezet, positie {position} van {total}."
 }

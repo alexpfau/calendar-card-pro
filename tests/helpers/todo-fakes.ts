@@ -1,7 +1,8 @@
 /**
  * A fake Home Assistant for to-do tests: a connection that subscribes to `todo/item/subscribe`
- * and lets a test push snapshots, answer `todo/item/list`, and answer each `call_service` as it
- * likes, with `ready` and `disconnected` fired on demand and the listeners for them in view.
+ * and lets a test push snapshots, answer `todo/item/list`, and answer each `call_service` and
+ * `todo/item/move` as it likes, with `ready` and `disconnected` fired on demand and the listeners
+ * for them in view.
  *
  * It refuses `calendar/event/subscribe` with `unknown_command`, as every fake here must unless
  * the test is about live calendars (AGENTS.md), and resolves nothing it does not know.
@@ -18,7 +19,7 @@ export interface FakeSubscription {
   unsubscribed: boolean;
 }
 
-/** A `call_service` the fake received, with a way to answer it. */
+/** A `call_service` or a `todo/item/move` the fake received, with a way to answer it. */
 export interface FakeCall {
   readonly message: Record<string, unknown>;
   resolve(value?: unknown): void;
@@ -107,7 +108,7 @@ export function fakeTodoHass(options: FakeOptions = {}) {
         reads.push({ listId: message.entity_id as string, resolve, reject }),
       );
     }
-    if (message.type === 'call_service') {
+    if (message.type === 'call_service' || message.type === 'todo/item/move') {
       return new Promise((resolve, reject) => calls.push({ message, resolve, reject }));
     }
     return Promise.reject({ code: 'unknown_command' });

@@ -64,5 +64,8 @@
   "moveNotDeleted": "En kopi ble lagt til i {target}. Ingenting ble slettet fra {source}.",
   "removeNotConfirmed": "En kopi ble lagt til i {target}. Fjerningen fra {source} ble ikke bekreftet.",
   "reopenToMove": "Gjenåpne gjøremålet for å flytte det til en annen liste.",
-  "mayStopRepeating": "{list} kan slutte å gjenta gjøremålet."
+  "mayStopRepeating": "{list} kan slutte å gjenta gjøremålet.",
+  "reorderPosition": "{title}, plassering {position} av {total}.",
+  "reorderKeys": "Piltastene flytter gjøremålet, mellomrom slipper det, Escape legger det tilbake.",
+  "reorderPutBack": "{title} lagt tilbake, plassering {position} av {total}."
 }

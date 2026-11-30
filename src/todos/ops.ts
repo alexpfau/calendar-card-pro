@@ -86,12 +86,16 @@ export type Reason =
   | 'canceled'
   | (string & {});
 
-/** A write to one item: an `update_item` or a one-uid `remove_item`. */
+/**
+ * A write to one item: an `update_item`, a one-uid `remove_item`, or a `move_item`, which is Home
+ * Assistant's `todo/item/move` command rather than a service: it places the item right after
+ * `data.previous_uid`, or first without one, matching both by uid alone.
+ */
 export interface WriteRequest {
   readonly listId: string;
-  /** The item, by uid; the coordinator sends it as `item`. */
+  /** The item, by uid; the coordinator sends it as `item`, or as `uid` for a `move_item`. */
   readonly uid: string;
-  readonly service: 'update_item' | 'remove_item';
+  readonly service: 'update_item' | 'remove_item' | 'move_item';
   /** The service data beside `item`: only what changed. */
   readonly data?: Readonly<Record<string, unknown>>;
   /** The feature bits the write needs, all of them. */
@@ -1264,23 +1268,31 @@ export class TodoOps {
   }
 
   /**
-   * Calls a `todo` service on a list through `hass.callWS`, else the connection's
-   * `sendMessagePromise`.
+   * Calls a `todo` service on a list, or sends `todo/item/move` for a `move_item`, through
+   * `hass.callWS`, else the connection's `sendMessagePromise`.
    *
    * @param listId - The list
-   * @param service - The service
+   * @param service - The service, or `move_item`
    * @param data - Its data, `item` included
    * @returns Its result
    */
   private call(listId: string, service: string, data: Record<string, unknown>): Promise<unknown> {
     const hass = this.host.hass() as Hass;
-    const message = {
-      type: 'call_service',
-      domain: 'todo',
-      service,
-      target: { entity_id: listId },
-      service_data: data,
-    };
+    const message =
+      service === 'move_item'
+        ? {
+            type: 'todo/item/move',
+            entity_id: listId,
+            uid: data.item,
+            ...(typeof data.previous_uid === 'string' ? { previous_uid: data.previous_uid } : {}),
+          }
+        : {
+            type: 'call_service',
+            domain: 'todo',
+            service,
+            target: { entity_id: listId },
+            service_data: data,
+          };
     return typeof hass.callWS === 'function'
       ? hass.callWS(message)
       : (hass.connection?.sendMessagePromise?.(message) ?? Promise.reject(new Error()));

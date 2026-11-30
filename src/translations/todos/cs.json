@@ -67,5 +67,8 @@
   "moveNotDeleted": "Kopie byla přidána do seznamu {target}. Ze seznamu {source} nebylo nic smazáno.",
   "removeNotConfirmed": "Kopie byla přidána do seznamu {target}. Odebrání ze seznamu {source} nebylo potvrzeno.",
   "reopenToMove": "Pro přesun do jiného seznamu označte úkol jako nedokončený.",
-  "mayStopRepeating": "{list} může přestat tento úkol opakovat."
+  "mayStopRepeating": "{list} může přestat tento úkol opakovat.",
+  "reorderPosition": "{title}, pozice {position} z {total}.",
+  "reorderKeys": "Šipkami úkol přesunete, mezerníkem ho pustíte, klávesou Esc ho vrátíte zpět.",
+  "reorderPutBack": "Vráceno zpět: {title}, pozice {position} z {total}."
 }

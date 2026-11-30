@@ -64,5 +64,8 @@
   "moveNotDeleted": "S'ha afegit una còpia a {target}. No s'ha eliminat res de {source}.",
   "removeNotConfirmed": "S'ha afegit una còpia a {target}. No s'ha confirmat que s'hagi eliminat de {source}.",
   "reopenToMove": "Torna-la a obrir per moure-la a una altra llista.",
-  "mayStopRepeating": "Pot ser que {list} deixi de repetir-la."
+  "mayStopRepeating": "Pot ser que {list} deixi de repetir-la.",
+  "reorderPosition": "{title}, posició {position} de {total}.",
+  "reorderKeys": "Les fletxes la mouen, l'Espai la deixa i l'Escape la torna al seu lloc.",
+  "reorderPutBack": "{title} ha tornat al seu lloc, posició {position} de {total}."
 }
