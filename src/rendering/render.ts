@@ -13,7 +13,7 @@ import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
-import { todoLeaves } from './todo-seam';
+import { type EventRun, todoLeaves } from './todo-seam';
 import * as Toolbar from './toolbar';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -846,7 +846,7 @@ export function renderDay(
   const leaves = todoLeaves(day.todos);
   // An event's row at its place among the day's rows, which a day of events alone numbers as
   // its events; a day holding to-dos too has the leaves place its events among them.
-  const eventRow = (index: number, at = index, rows?: number) => {
+  const eventRow = (index: number, at = index, rows?: number, run?: EventRun) => {
     const row = renderEvent(
       day.events[index],
       day,
@@ -862,6 +862,7 @@ export function renderDay(
       repeatedCountdowns.has(index),
       undefined,
       rows,
+      run,
     );
 
     return eventGap && at > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
@@ -949,18 +950,63 @@ function listDate(
 ): ListDate {
   const indicator = Leaves.renderTodayIndicator(config, isToday);
   const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
-  const after = entry === nothing ? indicator : html`${indicator}${entry}`;
   const date = renderDayAddButton(
     renderDateColumn(new Date(day.timestamp), config, language, isToday, weatherForecasts, hass),
     day.timestamp,
     dayAdd,
     dayLabelId,
   );
+  if (config._dayLine) {
+    return dayLineDate(config._dayLine, date, indicator, entry, dayAdd, dayLabelId);
+  }
+  const after = entry === nothing ? indicator : html`${indicator}${entry}`;
   const apart = entry !== nothing && !dayAdd && dayLabelId !== undefined;
   return {
     id: dayAdd || apart ? nothing : (dayLabelId ?? nothing),
     date: apart ? html`<div class="date-label" id=${dayLabelId}>${date}</div>` : date,
     after,
+  };
+}
+
+/**
+ * A list day's date on a card drawing the day line (backlog item 493): a heading naming the day's
+ * group, which the line draws as one, and where the today indicator's position is unwritten, a
+ * box holding the heading and the indicator, which the to-do stylesheet measures the indicator's
+ * vertical position within, so it sits by the date rather than the cell's middle. The id moves
+ * from the cell onto the heading, so a row is described by the date alone; where the day is a
+ * button, the button carries it, as it does on any card, and names the heading.
+ *
+ * @param line - What the line brings (`Types.Config._dayLine`)
+ * @param date - The day's date, inside its add button where there is one
+ * @param indicator - The today indicator, or nothing
+ * @param entry - Today's overdue entry (`TodoLeaves.dated`), or nothing
+ * @param dayAdd - How to draw the day's add button, or undefined for none
+ * @param dayLabelId - The id the date carries
+ * @returns The cell's id, its date and what follows the date
+ */
+function dayLineDate(
+  line: NonNullable<Types.Config['_dayLine']>,
+  date: TemplateResult,
+  indicator: TemplateResult | typeof nothing,
+  entry: unknown,
+  dayAdd?: Activation.DayAddButtons,
+  dayLabelId?: string,
+): ListDate {
+  const heading = html`<div
+    class="day-heading"
+    role="heading"
+    aria-level="2"
+    id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+    aria-labelledby=${dayAdd ? (dayLabelId ?? nothing) : nothing}
+  >
+    ${date}
+  </div>`;
+  const anchored = line.anchorToday && indicator !== nothing;
+  const shown = anchored ? nothing : indicator;
+  return {
+    id: nothing,
+    date: anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading,
+    after: entry === nothing ? shown : html`${shown}${entry}`,
   };
 }
 
@@ -1122,7 +1168,7 @@ function renderListLaneCell(
   const leaves = todoLeaves(day.todos);
   const todos = leaves?.inLane(day.todos, head.key, keys) ? leaves : undefined;
   const held = events.length > 0 || todos !== undefined;
-  const row = (index: number, at = index, rows?: number) => {
+  const row = (index: number, at = index, rows?: number, run?: EventRun) => {
     const drawn = renderEvent(
       laneDay.events[index],
       laneDay,
@@ -1138,6 +1184,7 @@ function renderListLaneCell(
       repeatedCountdowns.has(index),
       lane,
       rows,
+      run,
     );
     return eventGap && at > 0 ? html`${Leaves.renderEventGapRow()}${drawn}` : drawn;
   };
@@ -1215,7 +1262,7 @@ function renderListLaneAcross(
   const leaves = all?.inLane(day.todos, null, keys) ? all : undefined;
   if (events.length === 0 && !leaves) return nothing;
   const acrossDay: Types.EventsByDay = { ...day, events: [...events] };
-  const row = (index: number, at = index, rows?: number) =>
+  const row = (index: number, at = index, rows?: number, run?: EventRun) =>
     renderEvent(
       acrossDay.events[index],
       acrossDay,
@@ -1231,6 +1278,7 @@ function renderListLaneAcross(
       false,
       { id: '' },
       rows,
+      run,
     );
 
   return html`<div
@@ -1605,6 +1653,7 @@ function renderDayAddButton(
  *   draws no date of its own, its button is described by the day's date and the lane's name, and
  *   it leaves out the label the lane's header already shows
  * @param rows - The day's rows, its to-dos' included where it holds any
+ * @param run - Where it starts or ends a run of events inside a day holding to-dos
  * @returns TemplateResult for the event
  */
 function renderEvent(
@@ -1622,6 +1671,7 @@ function renderEvent(
   countdownRepeated = false,
   lane?: LaneRender.LaneOfEvent,
   rows = day.events.length,
+  run?: EventRun,
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = lane
@@ -1646,6 +1696,8 @@ function renderEvent(
     'event-first': isFirst,
     'event-middle': isMiddle,
     'event-last': isLast,
+    'event-run-start': run?.start === true,
+    'event-run-end': run?.end === true,
     'past-event': presentation.isPastEvent,
     'event-tappable': tap !== undefined,
     'event-now': presentation.isNow,

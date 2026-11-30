@@ -76,6 +76,7 @@ import {
   SIDEBAR_BUTTON,
   isTodoField,
   needsCalendar,
+  todoFieldApplies,
   todoOnly,
   todosApply,
   todosMixed,
@@ -1045,6 +1046,8 @@ export function fieldState(id: FieldId, appearance: Appearance, ctx: PlanCtx): F
     return { kind: 'gated', gate, unmet };
   }
 
+  // Nor is a to-do field offered from another layout on a card that builds it in none.
+  if (isTodoField(id) && !todoFieldApplies(id, ctx.config)) return NONE;
   const views = otherLayouts(id, ctx);
   return views.length > 0 ? { kind: 'other-layout', views } : NONE;
 }

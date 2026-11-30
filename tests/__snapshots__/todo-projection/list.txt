@@ -22,7 +22,8 @@
       <td style="position: relative" class="date-column " rowspan="5">
         #text "\n              "
         #comment "?lit$#$"
-        <div class="date-label" id="calendar-card-day-2026-06-17">
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-17">
+          #text "\n    "
           #comment "?lit$#$"
           #text "\n    "
           <div class="weekday">
@@ -47,6 +48,7 @@
           #text "\n        "
           #text "\n    "
           #comment "?lit$#$"
+          #text "\n  "
           #text "\n  "
         #text "\n              "
         #comment "?lit$#$"
@@ -164,7 +166,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class="event event-tappable event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+      <td class="event event-tappable event-middle event-run-start" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -247,7 +249,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class="event event-tappable event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+      <td class="event event-tappable event-middle event-run-end" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -319,7 +321,7 @@
       #text "\n          "
       #comment "?lit$#$"
       #text "\n          "
-      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-last" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc2">
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-last todo-item-last" data-todo-day="2026-06-17" data-key="uid\ntodo.chores\nc2">
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
@@ -384,33 +386,37 @@
       #text "\n          "
       #comment "?lit$#$"
       #text "\n            "
-      <td style="position: relative" class="date-column " rowspan="14" id="calendar-card-day-2026-06-18">
+      <td style="position: relative" class="date-column " rowspan="14">
         #text "\n              "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Thu"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-18">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "18"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Thu"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "18"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
@@ -748,7 +754,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class="event event-tappable event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+      <td class="event event-tappable event-middle event-run-start" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -1040,7 +1046,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class="event event-tappable event-middle" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+      <td class="event event-tappable event-middle event-run-end" style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -1147,33 +1153,37 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n            "
-      <td style="position: relative" class="date-column " rowspan="1" id="calendar-card-day-2026-06-19">
+      <td style="position: relative" class="date-column " rowspan="1">
         #text "\n              "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Fri"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-19">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "19"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Fri"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "19"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
@@ -1266,39 +1276,43 @@
       #text "\n          "
       #comment "?lit$#$"
       #text "\n            "
-      <td style="position: relative" class="date-column weekend" rowspan="1" id="calendar-card-day-2026-06-20">
+      <td style="position: relative" class="date-column weekend" rowspan="1">
         #text "\n              "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Sat"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-20">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "20"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Sat"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "20"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
       #text "\n          "
       #text "\n          "
-      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first event-last" data-todo-day="2026-06-20" data-key="uid\ntodo.chores\nsat">
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first event-last todo-item-last" data-todo-day="2026-06-20" data-key="uid\ntodo.chores\nsat">
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
@@ -1357,39 +1371,43 @@
       #text "\n          "
       #comment "?lit$#$"
       #text "\n            "
-      <td style="position: relative" class="date-column " rowspan="1" id="calendar-card-day-2026-06-23">
+      <td style="position: relative" class="date-column " rowspan="1">
         #text "\n              "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Tue"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-23">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "23"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Tue"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "23"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n              "
         #comment "?lit$#$"
         #text "\n            "
       #text "\n          "
       #text "\n          "
-      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first event-last" data-todo-day="2026-06-23" data-key="uid\ntodo.chores\nc7">
+      <td class="event todo-cal todo-cell todo-target todo-cell-todo event-first event-last todo-item-last" data-todo-day="2026-06-23" data-key="uid\ntodo.chores\nc7">
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"

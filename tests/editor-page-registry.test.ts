@@ -406,6 +406,7 @@ const APPROVED_MAP: ReadonlyArray<
       'events:accent_color_mode A',
       'events:accent_color W',
       'events:vertical_line_width A',
+      'events:day_line_mode A SLC',
       'events:event_background_opacity A',
     ],
   ],
@@ -772,16 +773,16 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
-    // Then the fourteen only a card with to-do lists builds: the Sidebar Button and the To-dos
-    // page's, and a list's page's ten: its name, its Linked Calendar, its color, its label's five (as
+    // Then the fifteen only a card with to-do lists builds: the Sidebar Button, the Day Line and
+    // the To-dos page's, and a list's page's ten: its name, its Linked Calendar, its color, its label's five (as
     // a calendar's, less Image Size), Show on Calendar Days and its Lane.
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(286);
-    expect(PLACED).toHaveLength(286);
+    expect(BUILT.size).toBe(287);
+    expect(PLACED).toHaveLength(287);
   });
 
   it('has no field built but unplaced', () => {

@@ -172,7 +172,7 @@ const MONTH_ONLY = [
 
 /**
  * Offered everywhere but Grid and Month. Month's day list puts every time beside its title, so
- * the time's placement is List's and Columns' alone.
+ * the time's placement is List's and Columns' alone, as is the day line through a day's rows.
  */
 const NOT_IN_GRID_OR_MONTH = [
   'content:split_multiday_events',
@@ -181,6 +181,8 @@ const NOT_IN_GRID_OR_MONTH = [
   'layout:day_spacing',
   'calendar:split_multiday_events',
   'events:time_position',
+  // The day line, through a List or Columns day's items, on a card with lists.
+  'events:day_line_mode',
 ];
 
 /** Offered everywhere but Grid: what Month's day list draws as List's rows. */
@@ -999,11 +1001,12 @@ describe('the universe', () => {
     // calendar its five countdown settings, but for Grid, which draws no countdown on an all-day
     // event, and Month, which draws none at all. Then every workspace gained the seven settings
     // only a card with to-do lists builds (`todos.ts` › `TODO_FIELDS`): the toolbar's Sidebar
-    // Button and the To-dos page's six, from the corpus's cards with lists.
+    // Button and the To-dos page's six, from the corpus's cards with lists. Then All Layouts, List
+    // and Columns gained the Day Line, which a card with lists and a calendar builds.
     expect(sizes).toEqual({
-      shared: { card: 160, calendar: 38 },
-      list: { card: 191, calendar: 39 },
-      column: { card: 183, calendar: 38 },
+      shared: { card: 161, calendar: 38 },
+      list: { card: 192, calendar: 39 },
+      column: { card: 184, calendar: 38 },
       grid: { card: 183, calendar: 37 },
       month: { card: 127, calendar: 31 },
     });
@@ -1700,7 +1703,10 @@ describe('the universe against the gate table', () => {
       const shown = state.gate === 'toolbar';
       const mixed = state.todos === 'mixed';
       for (const [id, kind] of Object.entries(TODO_FIELDS)) {
-        const expected = (kind === 'apply' || mixed) && (id !== SIDEBAR_BUTTON || shown);
+        const expected =
+          (kind === 'apply' || mixed) &&
+          (id !== SIDEBAR_BUTTON || shown) &&
+          EXPECTED.get(state.workspace)!.has(id);
         if (present.has(id) !== expected) {
           failures.push(`${state.workspace} ${state.todos} ${state.gate ?? 'fresh'}: ${id}`);
         }

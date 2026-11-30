@@ -193,6 +193,10 @@ export function dayName(date: Date, language: string): string {
 /**
  * Render the shared column-style day header.
  *
+ * On a Columns card drawing the day line (backlog item 493) the date is a heading naming the
+ * day's column, unless the header is a button, whose content assistive technology reads as its
+ * name alone.
+ *
  * The class names are the shared day-header classes now, even though they still say
  * `column`. They predate grid view, and renaming them would be a separate mechanical
  * change that should not be bundled with a behavior fix.
@@ -230,6 +234,7 @@ export function renderSharedDayHeader(
 ): TemplateResult {
   const todayIndicator = renderTodayIndicator(config, isToday, 'inline');
   const hasInlineIndicator = todayIndicator !== nothing;
+  const heading = config._dayLine !== undefined && !dayAdd;
   const headerSeparator = separator
     ? html`<div
         class="column-header-separator"
@@ -259,6 +264,8 @@ export function renderSharedDayHeader(
           'with-today-tile': isTileIndicator(config),
         })}
         id=${dayAdd && id ? id : nothing}
+        role=${heading ? 'heading' : nothing}
+        aria-level=${heading ? '2' : nothing}
       >
         ${todayIndicator}
         ${renderDateContent(date, config, language, isToday, weatherContent, hass)}
