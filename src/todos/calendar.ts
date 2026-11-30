@@ -1038,22 +1038,22 @@ export function createCalendar(
       const day = todos as CalendarDay;
       return day.overdue > 0 ? datedEntry(day) : nothing;
     },
-    header: (todos, header) => {
+    beside: (todos) => {
       const day = todos as CalendarDay;
       const { session } = day;
       if (day.overdue > 0) {
-        return html`<div class="todo-cal todo-dl-head">${header}${entry(day, 'compact')}</div>`;
+        return html`<span class="todo-cal todo-dl-after">${entry(day, 'compact')}</span>`;
       }
-      if (day.todayOverdue <= 0) return header;
+      if (day.todayOverdue <= 0) return nothing;
       // Another day selected, today in the month: today's entry stays one press away (R2-15).
       const today = { ...day, overdue: day.todayOverdue };
-      return html`<div class="todo-cal todo-dl-head">
-        ${header}<span class="todo-dl-today"
+      return html`<span class="todo-cal todo-dl-after"
+        ><span class="todo-dl-today"
           ><span class="todo-dl-today-word"
             >${session.inDirection(relativeDay(session.host.language(), 0))} ·</span
           >${entry(today, 'compact')}</span
-        >
-      </div>`;
+        ></span
+      >`;
     },
   };
 
