@@ -197,7 +197,7 @@ allday_badge_color: accent # accent, text, or any CSS color
 ```
 
 All three are card-level, so a card shows pills for every calendar on it or for none. The pill is
-drawn in List and Columns. Grid draws an all-day event as a banner holding its title alone, and
+drawn in List and Columns. Grid draws an all-day event as a banner holding its label and title alone, and
 Month writes _All day_ in a row's time, so neither draws a pill; see
 [Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
 
