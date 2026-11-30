@@ -233,7 +233,9 @@ With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-eve
 lane's empty part of a day, or an event drawn in a grid's slice, starts the new event in that
 lane's calendar: its first calendar that takes new events and is not hidden by the calendar
 filter. A lane with none starts it in the card's first calendar, as
-a tap anywhere else would, and the event popover names it either way. In grid view, the block
+a tap anywhere else would, and the event popover names it either way. A tap in a
+[list's own lane](/features/todos#in-a-calendars-lane) adds a to-do to that list instead. In grid
+view, the block
 drawn for a new event sits in its calendar's slice, and moves to another slice when you pick
 another calendar.
 
