@@ -34,6 +34,9 @@ import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
 const COVERED = Object.freeze({ kind: 'covered' });
 
+/** What of a probe the measurement watches: its box, the marker's, and its clearance. */
+const PROBE_PARTS = '.todo-grid-probe-box, .todo-grid-probe-gap';
+
 /** The room the marks after a date need beside it: two 24px targets and the gaps around them. */
 const MARK_GAP = 4;
 
@@ -403,9 +406,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const probe = (column: number, todo: DayTodo, lane: number, input: TodoGridInput) => {
     const at = input.place(column, todo.minute!, lane);
     return at
-      ? html`<i class="todo-grid-at todo-grid-probe" data-key=${todo.row.key} style=${styleText(at)}
-          ><i class="todo-grid-probe-box"></i><i class="todo-grid-probe-gap"></i
-        ></i>`
+      ? html`<span
+          class="todo-grid-at todo-grid-probe"
+          data-key=${todo.row.key}
+          style=${styleText(at)}
+          ><span class="todo-grid-probe-box"></span><span class="todo-grid-probe-gap"></span
+        ></span>`
       : nothing;
   };
 
@@ -537,7 +543,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const size = `${entry.contentRect.width}x${entry.contentRect.height}`;
         const was = state.sizes.get(entry.target);
         if (was !== size) moved = true;
-        if (was !== undefined && was !== size) resized = true;
+        // A probe's size, which a font changes, moves the markers with it as drawn; measured again,
+        // they are not hidden for it, which would take the focus from one.
+        if (was !== undefined && was !== size && !entry.target.matches(PROBE_PARTS)) resized = true;
         state.sizes.set(entry.target, size);
       }
       // Until the measurement the markers are not shown, since their places were read at the old
@@ -627,8 +635,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const probes = new Map(boxes.map(({ key, at }) => [key, at] as const));
       // A size that changes what the browser draws them at, the font's through an em, is measured
       // again: the marker's height, and its clearance's.
-      for (const element of layer?.querySelectorAll('.todo-grid-probe-box, .todo-grid-probe-gap') ??
-        []) {
+      for (const element of layer?.querySelectorAll(PROBE_PARTS) ?? []) {
         watched.push(element);
       }
       const drawn = boxes[0];

@@ -920,23 +920,25 @@ describe('Grid measuring again', () => {
   });
 
   // A font that changes a marker's clearance through an em, an hour_line_width of 0.25em, moves
-  // every marker and resizes nothing else: its probe's clearance is observed for it.
+  // every marker and resizes nothing else: its probe's clearance is observed for it. The markers
+  // move with it as drawn, so they stay shown, and a focused one keeps the focus.
   it('measures again when a probe’s clearance or height is reported resized', async () => {
     unlayOut = layOutGrid();
     const card = await mount();
     const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
+    const frames = vi.spyOn(window, 'requestAnimationFrame');
     for (const selector of ['.todo-grid-probe-gap', '.todo-grid-probe-box']) {
       const part = $(card, selector)!;
       expect(deliverWidth(part, 150, 1), selector).toBeGreaterThan(0);
       await play(card, 100);
-      expect(stale().every((each) => !each)).toBe(true);
+      frames.mockClear();
       deliverWidth(part, 150, 3);
+      expect(frames, selector).toHaveBeenCalled();
       expect(
-        stale().every((each) => each),
+        stale().every((each) => !each),
         selector,
       ).toBe(true);
       await play(card, 100);
-      expect(stale().every((each) => !each)).toBe(true);
     }
   });
 
