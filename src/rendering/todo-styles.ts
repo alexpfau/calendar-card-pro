@@ -8,7 +8,21 @@
 
 import { type CSSResult, css } from 'lit';
 
+import { TOOLBAR_FILLS, TOOLBAR_FILLS_WITHOUT_COLOR_MIX } from './styles';
+
 export const todoSeamStyles: CSSResult = css`
+  /* The To-dos view's title menu is the month's button, drawn outside the toolbar: it takes the
+     toolbar's fills itself, which its hover and press read. */
+  .todo-title-menu {
+    ${TOOLBAR_FILLS}
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .todo-title-menu {
+      ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
+    }
+  }
+
   /* The room kept for the sidebar button where it will be drawn, so nothing moves on a switch. */
   .todos-slot {
     flex: none;

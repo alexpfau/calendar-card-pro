@@ -828,6 +828,112 @@ describe('the sidebar', () => {
     expect(choices()).toEqual([]);
   });
 
+  it('keeps the mode last chosen through the To-dos view and back', async () => {
+    localStorage.clear();
+    const card = await mount(CARD, home());
+    await measure(card);
+    const mode = () => $(card, '.todo-sb-segment[aria-pressed="true"]')?.dataset.mode;
+    expect(mode()).toBe('lists');
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    expect(mode()).toBe('today');
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card);
+    expect(mode()).toBe('today');
+  });
+
+  it('holds the mode for the card’s life where the device will not store it, until Reset', async () => {
+    localStorage.clear();
+    const refuse = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+    const card = await mount({ ...CARD, toolbar: { show: true, reset: true } }, home());
+    await measure(card);
+    const mode = () => $(card, '.todo-sb-segment[aria-pressed="true"]')?.dataset.mode;
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    // Each of these disposes the sidebar, which makes it again on the way back.
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card);
+    expect(mode()).toBe('today');
+    await press(card, '.todos-button');
+    expect($(card, '.todo-sidebar')).toBeNull();
+    await press(card, '.todos-button');
+    await measure(card);
+    expect(mode()).toBe('today');
+    card.remove();
+    await settle([card]);
+    document.body.appendChild(card);
+    await settle([card]);
+    await measure(card);
+    expect(mode()).toBe('today');
+    await press(card, '.reset-button');
+    await measure(card);
+    expect(mode()).toBe('lists');
+    refuse.mockRestore();
+  });
+
+  it('starts over on Reset where the device will not forget the mode it stored', async () => {
+    localStorage.clear();
+    const card = await mount({ ...CARD, toolbar: { show: true, reset: true } }, home());
+    await measure(card);
+    const mode = () => $(card, '.todo-sb-segment[aria-pressed="true"]')?.dataset.mode;
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    expect(choices()[0]).toMatchObject({ sidebarMode: 'today' });
+    const refuse = () => {
+      throw new DOMException('Denied', 'SecurityError');
+    };
+    const writes = vi.spyOn(localStorage, 'setItem').mockImplementation(refuse);
+    const removes = vi.spyOn(localStorage, 'removeItem').mockImplementation(refuse);
+    await press(card, '.reset-button');
+    await measure(card);
+    expect(choices()[0]).toMatchObject({ sidebarMode: 'today' });
+    expect(mode()).toBe('lists');
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card);
+    expect(mode()).toBe('lists');
+    writes.mockRestore();
+    removes.mockRestore();
+  });
+
+  it('holds the mode it restored where the device stops answering, and lets go on an edit', async () => {
+    localStorage.clear();
+    const at = home();
+    const first = await mount(CARD, at);
+    await measure(first);
+    await press(first, '.todo-sb-segment[data-mode="today"]');
+    first.remove();
+    await settle([first]);
+
+    const card = await mount(CARD, at);
+    await measure(card);
+    const mode = () => $(card, '.todo-sb-segment[aria-pressed="true"]')?.dataset.mode;
+    expect(mode()).toBe('today');
+    const reads = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('Denied', 'SecurityError');
+    });
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card);
+    expect(mode()).toBe('today');
+    reads.mockRestore();
+
+    // A new configuration has chosen nothing: the sidebar still drawn follows its author.
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      ...CARD,
+      title: 'Edited',
+    });
+    await settle([card]);
+    await measure(card);
+    expect($(card, '.todo-sidebar')).not.toBeNull();
+    expect(mode()).toBe('lists');
+  });
+
   it('leaves Reset unlit where the author’s Today draws Lists, no list offering it', async () => {
     localStorage.clear();
     const card = await mount(

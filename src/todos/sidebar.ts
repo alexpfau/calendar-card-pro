@@ -134,9 +134,9 @@ export function createSidebar(
 ): SidebarSurface {
   const { host, kit } = session;
   const { html, nothing, repeat } = kit.lit;
-  // A viewer's mode, else none, which follows the author's; the overlay's card takes its
-  // opener's (spec §6.3, §8.6).
-  let chosen: SidebarMode | undefined = host.frame()?.sidebarMode ?? session.stored().sidebarMode;
+  // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
+  // sidebar and follows a new configuration (spec §6.3, §8.6).
+  const chosen = (): SidebarMode | undefined => session.sidebarMode();
   let readings: Readings | undefined;
   let twoLine = false;
   let plan: Plan | undefined;
@@ -184,7 +184,10 @@ export function createSidebar(
 
   /** The mode drawn: the author's while the card is edited, else the viewer's, else the author's. */
   const modeOf = (model: Model): SidebarMode =>
-    drawnAs(host.inert() ? host.setup().sidebarMode : (chosen ?? host.setup().sidebarMode), model);
+    drawnAs(
+      host.inert() ? host.setup().sidebarMode : (chosen() ?? host.setup().sidebarMode),
+      model,
+    );
 
   //---------------------------------------------------------------------------
   // THE HOLD (spec §6.6)
@@ -433,8 +436,7 @@ export function createSidebar(
    * @param next - The mode
    */
   const chooseMode = (next: SidebarMode) => {
-    if (host.inert() || next === (chosen ?? host.setup().sidebarMode)) return;
-    chosen = next;
+    if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
     host.store({ sidebarMode: next });
     release();
     host.requestUpdate();
@@ -957,7 +959,6 @@ export function createSidebar(
   const showOverdue = () => {
     if (host.inert()) return;
     if (modeOf(session.model()) !== 'today') {
-      chosen = 'today';
       host.store({ sidebarMode: 'today' });
       release();
     }

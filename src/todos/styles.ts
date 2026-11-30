@@ -254,27 +254,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: var(--ha-font-weight-bold, 700);
     }
 
-    .todo-title-menu {
+    /* The title menu is the month's button (toolbar-month-button, toolbar-month-icon): its pill,
+       hover, press, focus ring and touch target, and its caret right after the words. Its heading
+       is pulled back by the pill's start padding, as the month's holder is, so the words stay where
+       they are without the menu. On the heading rather than the button, whose max-width would
+       otherwise cut its words by as much. */
+    .todo-pane-heading.with-menu {
+      margin-inline-start: -8px;
+    }
+
+    /* The name, a list's tag and the count on one baseline, spaced as the heading sets them. */
+    .todo-title-words {
       display: flex;
       align-items: baseline;
       gap: 0.3333em;
-      min-block-size: 44px;
       min-inline-size: 0;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-    }
-
-    /* The month heading's caret: as large, and centered on the first line of the words, not on
-       the button's 44px. */
-    .todo-icon.todo-menu-caret {
-      align-self: flex-start;
-      inline-size: 24px;
-      block-size: 1.2em;
-      color: var(--secondary-text-color);
     }
 
     .todo-menu .todo-menu-choices {
@@ -308,7 +302,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-tile {
       display: grid;
-      grid-template-columns: auto 1fr;
+      grid-template-columns: auto minmax(0, 1fr);
       grid-template-areas:
         'disc count'
         'name name';
@@ -336,11 +330,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--text-primary-color, #fff);
     }
 
+    /* Every count keeps the end edge: Today's overdue mark goes before its count, never after,
+       and never on a line of its own, which would move the count down. A count too wide for a
+       narrow tile spills toward the disc, not past the edge. */
     .todo-tile-count {
       grid-area: count;
-      justify-self: end;
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 0.25em;
       font-size: 20px;
       font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* The mark's glyph comes from a fallback font with a taller line, which would lift Today's
+       count off the others' line; on the count's baseline, it adds no height. */
+    .todo-tile-count > .todo-overdue-mark {
+      line-height: 1;
     }
 
     .todo-tile-name {
@@ -386,7 +393,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-more:focus-visible,
     .todo-fold:focus-visible,
     .todo-more:focus-visible,
-    .todo-title-menu:focus-visible,
     .todo-grid-pill:focus-visible,
     .todo-grid-marker:focus-visible,
     .todo-grid-overdue:focus-visible,

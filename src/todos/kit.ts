@@ -32,7 +32,7 @@ import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 10;
+export const KIT_VERSION = 11;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -137,8 +137,24 @@ export interface TodoHost {
   root(): ShadowRoot | null;
   /** What this device chose for the card's to-dos, the members asked for. */
   stored(members: ChoiceMembers): TodoChoice;
-  /** Records a viewer's choice on this device; nothing while edited or in the overlay. */
+  /**
+   * Records a viewer's choice on this device; nothing while edited or in the overlay. The card
+   * holds the sidebar's mode for its own life all the same (`heldSidebarMode`).
+   */
   store(patch: TodoChoice): void;
+  /**
+   * The sidebar's mode on this card, whether or not storage took it: the overlay's card stores
+   * nothing, and a device may refuse. It outlives the sidebar it was chosen in, which the To-dos
+   * view, a layout without one, a narrow width and a reconnect all dispose. `undefined` until it is
+   * read for the card's configuration, `null` where none was chosen; a new configuration reads it
+   * afresh, and Reset holds the author's (spec §6.3).
+   */
+  heldSidebarMode(): TodoChoice['sidebarMode'] | null;
+  /**
+   * Holds a mode on the card without storing it: the device's or the opener's, once
+   * `Session.sidebarMode` has read it for this configuration, or `null` for none.
+   */
+  holdSidebarMode(mode: TodoChoice['sidebarMode'] | null): void;
   /** Opens the card's popover on a to-do session, beside a control. */
   openPopover(session: TodoPopoverSession, anchor?: Element): void;
   /** Whether the card can add an event now, which draws the add form's switch (spec §10.1). */
