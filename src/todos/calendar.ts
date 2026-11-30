@@ -298,6 +298,9 @@ export function createCalendar(
             >${session.inDirection(session.strings().overdue)}</span
           >`
       : session.inDirection(at);
+    // One line: whitespace between the row's boxes draws nothing in a flex row, but would join the
+    // meta's text, which is its time and that time's direction marks alone.
+    // prettier-ignore
     return html`<div class="time"><div class="time-actual">${icon}<span>${words}</span></div></div>`;
   };
 
