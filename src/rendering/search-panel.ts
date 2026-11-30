@@ -998,11 +998,12 @@ export class SearchPanel extends Shell.PopoverShell {
       color: var(--dim);
     }
     /* A to-do's ring where an event's bar is, as its rows draw it on the card. The ring's
-       column is wider than the bar's, so the result starts that much further out and its words
-       line up with the events'. */
+       column is wider than the bar's, so the result starts further out and the ring stands
+       closer to its words, which then line up with the events': 6 + 14 + 5 = 10 + 5 + 10. */
     .result.todo {
       grid-template-columns: 14px minmax(0, 1fr);
-      padding-inline-start: 1px;
+      column-gap: 5px;
+      padding-inline-start: 6px;
     }
     .todo > .bar {
       position: relative;
