@@ -313,8 +313,8 @@ make it remove another to-do of that title. The card's checks make both unlikely
 
 ::: details Integrations Tested
 
-- **Local To-do**, in Home Assistant 2026.11.3: eight moves between three lists, in every
-  direction, each with the copy shown within 50 milliseconds. Dates, times and notes arrived
+- **Local To-do**, in Home Assistant 2026.11.3: ten moves between three lists, in every
+  direction, each with the copy shown within a tenth of a second. Dates, times and notes arrived
   unchanged, and titles were never rewritten.
 - Other integrations weren't tested. A list that shows new to-dos slowly ends its moves with
   **didn't confirm a copy** and the original kept; whether a repeating Todoist or Habitica to-do
