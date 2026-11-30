@@ -1696,13 +1696,26 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-event);
     }
 
-    /* Where a marker would be, unseen and taking nothing, so its box is read before it is drawn. */
-    .todo-grid-probe {
+    /* Where each marker would be, unseen and taking nothing, so its box is read before it is
+       drawn: clipped to the plane, so a probe past its end, whose to-do is counted instead, adds no
+       scroll to the card; clip, and hidden where clip is unknown, which is a scroll box. */
+    .todo-grid-probes {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      overflow: clip;
       visibility: hidden;
+      pointer-events: none;
     }
 
-    .todo-grid-probe-box {
+    .todo-grid-probe-box,
+    .todo-grid-probe-gap {
       display: block;
+    }
+
+    /* Its clearance above, as a height, which a font changes through an em. */
+    .todo-grid-probe-gap {
+      block-size: var(--calendar-card-grid-block-gap-above);
     }
 
     /* Its target, a pixel above and below its box: at least 24px tall (spec 4.4). */

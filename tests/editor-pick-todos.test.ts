@@ -375,6 +375,7 @@ describe('Pick From Preview’s to-do parts', () => {
       expect([...absorbed].sort()).toEqual([
         // A Grid marker's unseen probe, which its box is read off and no pointer meets: the grid.
         '.grid-container ⊃ i.todo-grid-probe-box',
+        '.grid-container ⊃ i.todo-grid-probe-gap',
         // A list's chip and its row in the filter's menu: that list.
         '.legend-chip.todo-list ⊃ span.legend-chip-label',
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',

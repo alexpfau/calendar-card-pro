@@ -397,17 +397,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   /**
    * Where a to-do's marker would be drawn, unseen: placed as the marker is, so the browser's box for
    * it is the marker's, read before any marker is drawn (`measure`). One for every timed to-do in
-   * the drawn hours, drawn or not; none outside them.
+   * the drawn hours, drawn or not; none outside them. Its clearance is drawn too, as a height, so a
+   * font that changes it without changing any size else is observed (`observe`).
    */
   const probe = (column: number, todo: DayTodo, lane: number, input: TodoGridInput) => {
     const at = input.place(column, todo.minute!, lane);
     return at
-      ? html`<i
-          class="todo-grid-at todo-grid-probe"
-          aria-hidden="true"
-          data-key=${todo.row.key}
-          style=${styleText(at)}
-          ><i class="todo-grid-probe-box"></i
+      ? html`<i class="todo-grid-at todo-grid-probe" data-key=${todo.row.key} style=${styleText(at)}
+          ><i class="todo-grid-probe-box"></i><i class="todo-grid-probe-gap"></i
         ></i>`
       : nothing;
   };
@@ -476,11 +473,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           data-column=${column}
           style=${`grid-column: ${column + 2}; grid-row: 4`}
         >
+          <div class="todo-grid-probes" aria-hidden="true">
+            ${repeat(
+              times.slotted,
+              ({ todo }) => todo.row.key,
+              ({ todo, lane }) => probe(column, todo, lane, input),
+            )}
+          </div>
           ${repeat(
-            times.slotted,
-            ({ todo }) => todo.row.key,
-            ({ todo, lane }) => probe(column, todo, lane, input),
-          )}${repeat(
             markers?.markers ?? [],
             (each) => each.ids[0],
             (each) => marker(day, column, each, byId, input),
@@ -625,6 +625,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         },
       );
       const probes = new Map(boxes.map(({ key, at }) => [key, at] as const));
+      // A size that changes what the browser draws them at, the font's through an em, is measured
+      // again: the marker's height, and its clearance's.
+      for (const element of layer?.querySelectorAll('.todo-grid-probe-box, .todo-grid-probe-gap') ??
+        []) {
+        watched.push(element);
+      }
       const drawn = boxes[0];
       const height = drawn ? drawn.at.bottom - drawn.at.top : 0;
       const plan = placeMarkers({

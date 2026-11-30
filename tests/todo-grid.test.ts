@@ -919,6 +919,27 @@ describe('Grid measuring again', () => {
     );
   });
 
+  // A font that changes a marker's clearance through an em, an hour_line_width of 0.25em, moves
+  // every marker and resizes nothing else: its probe's clearance is observed for it.
+  it('measures again when a probe’s clearance or height is reported resized', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount();
+    const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
+    for (const selector of ['.todo-grid-probe-gap', '.todo-grid-probe-box']) {
+      const part = $(card, selector)!;
+      expect(deliverWidth(part, 150, 1), selector).toBeGreaterThan(0);
+      await play(card, 100);
+      expect(stale().every((each) => !each)).toBe(true);
+      deliverWidth(part, 150, 3);
+      expect(
+        stale().every((each) => each),
+        selector,
+      ).toBe(true);
+      await play(card, 100);
+      expect(stale().every((each) => !each)).toBe(true);
+    }
+  });
+
   it('hides the markers from a reported resize until they are measured again', async () => {
     unlayOut = layOutGrid();
     const card = await mount();
@@ -1084,6 +1105,13 @@ describe('a timed to-do beside an event at its minute', () => {
     expect(new Map(own('.todo-grid-marker')).get('inline-size')).toBe('100%');
     expect(new Map(own('.todo-grid-at')).get('inline-size')).toBeUndefined();
     expect(new Map(own('.todo-grid-day')).get('--calendar-card-grid-block-min-height')).toBe('0px');
+    // The probes' layer is the plane, clipped: a probe past its end adds no scroll.
+    expect(Object.fromEntries(own('.todo-grid-probes'))).toMatchObject({
+      position: 'absolute',
+      inset: '0',
+      overflow: 'clip',
+      visibility: 'hidden',
+    });
     const radius = (rules: typeof card, selector: string) =>
       rules
         .filter((rule) => rule.selectors.includes(selector))
@@ -1272,7 +1300,12 @@ describe('a timed to-do beside an event at its minute', () => {
       'g4',
       'g7',
     ]);
-    expect(probes.every((probe) => probe.getAttribute('aria-hidden') === 'true')).toBe(true);
+    // Unseen and unread, in a layer of their own clipped to the plane.
+    expect(
+      probes.every(
+        (probe) => probe.closest('.todo-grid-probes')?.getAttribute('aria-hidden') === 'true',
+      ),
+    ).toBe(true);
     for (const marker of $$(card, '.todo-grid-marker')) {
       const probe = probes.find((each) => each.dataset.key === marker.dataset.key);
       if (!probe) continue;
