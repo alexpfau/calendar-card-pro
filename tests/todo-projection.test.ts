@@ -1199,6 +1199,8 @@ describe('Columns', () => {
       'quiet',
       { todo_lists: [{ entity: CHORES, lane: ANNA }, LISTS[1]] },
     ],
+    // The day line, on in every case above, and its 12px start inset, off.
+    ['an overdue count, without the day line', 'none', { day_line: false }],
   ] as const)(
     'lays every day out on the lane heads’ rows with %s',
     async (_name, shape, config) => {
@@ -1208,6 +1210,7 @@ describe('Columns', () => {
       }
       const card = await mount({ ...COLUMNS, days_to_show: 3, lanes: true, ...config }, 1200);
       expect(drewColumns(card)).toBe(true);
+      expect($(card, 'ha-card')!.classList.contains('day-line')).toBe(!('day_line' in config));
       const entry = datedEntryOf(dayOf(card, '2026-06-17'));
       expect(entry !== null).toBe(shape !== 'quiet');
       if (shape === 'lane' || shape === 'own' || shape === 'quiet') {
