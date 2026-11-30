@@ -297,9 +297,9 @@ card keeps the original, so the worst case is a copy beside it.
 - **Couldn't move it. Nothing changed.** No copy was added and nothing was deleted: the to-do was
   busy or was edited elsewhere first, Home Assistant refused the copy and says why, the new list
   was still taking an earlier to-do, or the lists or the card changed first. A list counts as
-  still taking a to-do added from a card on the page until it shows that to-do or Home Assistant
-  refuses it, so on a list that renames what it's given, that can last until the page is
-  reloaded.
+  still taking a to-do added from a card on the page until the connection that added it shows that
+  to-do or Home Assistant refuses it. On a list that renames what it's given, or once the page's
+  connection to Home Assistant has been replaced, that can last until the page is reloaded.
 - **… didn't confirm a copy.** The new list didn't show exactly one matching to-do within 15
   seconds. A copy may still appear there later, beside the original.
 - **… changed during the move.** The copy changed or went, or a second matching to-do appeared.

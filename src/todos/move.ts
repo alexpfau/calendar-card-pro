@@ -203,6 +203,17 @@ export function matchesPayload(item: TodoItem, payload: MoveDraft): boolean {
 }
 
 /**
+ * The copy's match for the coordinator, which may keep it past the move: it holds the payload and
+ * nothing of the move, its card or its session.
+ *
+ * @param payload - The payload
+ * @returns Whether an item is the copy
+ */
+function matcherFor(payload: MovePayload): (item: TodoItem) => boolean {
+  return (item) => matchesPayload(item, payload);
+}
+
+/**
  * Whether an item says what it said when the move noted it, at its start (spec §12.3 steps 4
  * and 8).
  *
@@ -701,7 +712,7 @@ class Move implements MoveOperation {
       bits: payload.bits,
       gate,
       claim,
-      matches: (item) => matchesPayload(item, payload),
+      matches: matcherFor(payload),
       onChange: () => this.wake(),
     });
     if (add.outcome === 'blocked') return notStarted(add.reason ?? 'blocked');

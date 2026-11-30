@@ -150,6 +150,11 @@ interface Entry {
   items: TodoItem[];
   seq: number;
   fresh: boolean;
+  /**
+   * Its subscription was sent again on a reconnect and has not answered: the items may predate
+   * changes made while the connection was down, so adds to it wait (`OpsHost.list`).
+   */
+  behind: boolean;
   failure: 'needsVersion' | 'notSetUp' | 'notFound' | 'failed' | null;
   /** The state object as last seen; undefined when Home Assistant has none. */
   state: HassEntity | undefined;
@@ -170,6 +175,8 @@ interface Registry {
   readonly checkoffs: Checkoffs;
   /** Its `ready` and `disconnected` listeners while it is in use, else null (`retire`). */
   listeners: { ready: () => void; disconnected: () => void } | null;
+  /** A card left it for another connection: once nothing uses it, its coordinator is detached. */
+  replaced: boolean;
 }
 
 interface Consumer {
@@ -379,6 +386,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             seq: entry.seq,
             lease: entry.sub?.lease ?? 0,
             fresh: entry.fresh,
+            behind: entry.behind,
           }
         );
       },
@@ -390,7 +398,14 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       ledger = new AddLedger();
       ledgers.set(url, ledger);
     }
-    const ops = new TodoOps(host, ledger);
+    const own = ledger;
+    // A connection with no URL may be to any Home Assistant, and one with a URL to the one a
+    // connection without could be: each counts the other's adds and claims.
+    const overlap = () =>
+      url === ''
+        ? [...ledgers.values()].filter((each) => each !== own)
+        : [ledgers.get('')].filter((each): each is AddLedger => each !== undefined);
+    const ops = new TodoOps(host, ledger, overlap);
     const registry: Registry = {
       connection,
       generation: (generations += 1),
@@ -408,6 +423,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         },
       }),
       listeners: null,
+      replaced: false,
     };
     registries.set(connection, registry);
     listen(registry);
@@ -435,6 +451,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           }
           if (!entry.sub) continue;
           entry.sub.quiet = true;
+          entry.behind = true;
           // Sent again before `ready`, its next push answers that: a baseline (`receive`).
           entry.sub.pushed = false;
           // The library sends every subscription again before `ready`; one silent 30 s later is
@@ -510,6 +527,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     registry.ops.endList(entry.listId);
     entry.failure = null;
     entry.fresh = false;
+    entry.behind = false;
     if (!entry.state) {
       notify(entry);
       return;
@@ -628,6 +646,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.watchdog = entry.reload = undefined;
     const baseline = !sub.pushed;
     sub.pushed = true;
+    entry.behind = false;
     accept(registry, entry, message, baseline);
   }
 
@@ -717,6 +736,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         items: [],
         seq: 0,
         fresh: false,
+        behind: false,
         failure: null,
         state: undefined,
         seenState: false,
@@ -781,9 +801,10 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             // (spec §3.4).
             previous?.checkoffs.abandon(api, owner?.());
             // A replaced connection: what its writes would still prove, nothing will see.
+            if (previous && registry) previous.replaced = true;
             if (previous && ![...consumers].some((other) => other.registry === previous)) {
               previous.ops.invalidate();
-              previous.ops.detach();
+              if (previous.replaced) previous.ops.detach();
               retire(previous);
             }
           }
@@ -868,6 +889,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           consumer.registry = null;
           if (consumers.delete(consumer) && !consumers.size) {
             document.removeEventListener('visibilitychange', onVisible);
+          }
+          // The last to use a connection another card left, such as a move's own lease, lets it go.
+          if (registry?.replaced && ![...consumers].some((other) => other.registry === registry)) {
+            registry.ops.invalidate();
+            registry.ops.detach();
           }
           if (registry) retire(registry);
           armBoundary();

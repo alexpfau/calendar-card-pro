@@ -44,12 +44,19 @@ export interface OpsHost {
   /** Whether the websocket is open. */
   online(): boolean;
   /**
-   * A list's latest snapshot, its sequence, its lease, and whether that lease has delivered one
-   * yet, if the store holds it.
+   * A list's latest snapshot, its sequence, its lease, whether that lease has delivered one yet,
+   * and whether the snapshot may predate a reconnect, its subscription not yet answered since,
+   * if the store holds it.
    */
-  list(
-    listId: string,
-  ): { items: readonly TodoItem[]; seq: number; lease: number; fresh: boolean } | undefined;
+  list(listId: string):
+    | {
+        items: readonly TodoItem[];
+        seq: number;
+        lease: number;
+        fresh: boolean;
+        behind?: boolean;
+      }
+    | undefined;
 }
 
 /** Where a write stands. The last seven are final. */
@@ -473,11 +480,15 @@ export class TodoOps {
 
   /**
    * @param host - The store and connection it belongs to
-   * @param ledger - The page's adds that may still land, shared by every coordinator of a store
+   * @param ledger - The adds that may still land and the claims that stand, shared by every
+   * coordinator of a connection to its Home Assistant
+   * @param overlap - The ledgers of other connections that may be to that Home Assistant too,
+   * whose adds and claims count here as well
    */
   constructor(
     private readonly host: OpsHost,
     private readonly ledger: AddLedger = new AddLedger(),
+    private readonly overlap: () => readonly AddLedger[] = () => [],
   ) {
     this.adds = ledger.adds;
     this.attributed = ledger.attributed;
@@ -607,6 +618,7 @@ export class TodoOps {
       return add;
     }
     if (line?.length) line.push(add);
+    else if (this.behind(request.listId)) this.lines.set(request.listId, [add]);
     else this.sendAdd(add);
     return add;
   }
@@ -682,7 +694,9 @@ export class TodoOps {
    */
   private sendAdd(add: Add): void {
     const { request } = add;
-    const blocked = this.addGate(add);
+    // Never against a list as it stood before a reconnect, which lacks what changed meanwhile: an
+    // ordinary add waits for it in the list's line, and a move's copy is refused.
+    const blocked = this.addGate(add) ?? (this.behind(request.listId) ? 'lease' : null);
     if (blocked) {
       add.move('blocked', blocked);
       return;
@@ -799,6 +813,8 @@ export class TodoOps {
     while (line.length && this.lines.get(listId) === line) {
       const head = line[0];
       if (head instanceof Add) {
+        // Its list may predate a reconnect: it goes once the subscription answers (`baseline`).
+        if (this.behind(listId)) return;
         line.shift();
         this.sendAdd(head);
         continue;
@@ -861,7 +877,9 @@ export class TodoOps {
    * @returns The count
    */
   unresolved(listId: string): number {
-    return (this.adds.get(listId) ?? []).filter((add) => add.unresolved).length;
+    return [this.ledger, ...this.overlap()]
+      .flatMap((ledger) => ledger.adds.get(listId) ?? [])
+      .filter((add) => add.unresolved).length;
   }
 
   /**
@@ -891,15 +909,17 @@ export class TodoOps {
 
   /**
    * Shows the coordinator a new subscription's first snapshot. It confirms no write sent before it,
-   * but an add can only be sent once its list's subscription has delivered, so one this
-   * coordinator sent before it is attributed from it: one that landed while its list was let go
-   * shows here, and nowhere later on a quiet list.
+   * but an add is only sent once its list's subscription has delivered, and waits while one sent
+   * again on a reconnect has not, so one this coordinator sent before it is attributed from it: one
+   * that landed while its list was let go shows here, and nowhere later on a quiet list.
    *
    * @param listId - The list
    * @param items - The snapshot
    */
   baseline(listId: string, items: readonly TodoItem[]): void {
     this.attribute(listId, items, (this.ledger.clock += 1));
+    // Adds that waited for it, its list current again, go now.
+    if (this.lines.has(listId)) this.pump(listId);
   }
 
   /**
@@ -1089,8 +1109,20 @@ export class TodoOps {
     const blocked = this.listGate(listId, bits, gate);
     if (blocked) return blocked;
     // A claim through another connection to this Home Assistant: its line can't hold this back.
-    const claims = this.ledger.claims.get(listId);
-    return claims && [...claims].some((claim) => claim.owner !== this) ? 'busy' : null;
+    const claims = [this.ledger, ...this.overlap()].flatMap((ledger) => [
+      ...(ledger.claims.get(listId) ?? []),
+    ]);
+    return claims.some((claim) => claim.owner !== this) ? 'busy' : null;
+  }
+
+  /**
+   * Whether a list's snapshot may predate a reconnect: an add to it waits until it is answered.
+   *
+   * @param listId - The list
+   * @returns Whether it may
+   */
+  private behind(listId: string): boolean {
+    return this.host.list(listId)?.behind === true;
   }
 
   /**
