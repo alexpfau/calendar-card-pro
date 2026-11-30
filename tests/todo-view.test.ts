@@ -1625,6 +1625,17 @@ describe('Clear, at the end of a Completed heading', () => {
     expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
   });
 
+  it('hands focus to the title menu’s button after confirming in one pane, the heading left alone', async () => {
+    const { at, card } = await onChores();
+    await press(card, '[aria-controls="todo-rail"]');
+    expect($(card, '.todo-rail')).toBeNull();
+    await press(card, '.todo-clear');
+    await press(card, '.todo-danger');
+    expect(at.fake.calls.map((call) => call.message.service)).toEqual(['remove_item']);
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+    expect($(card, '#todo-pane-title')?.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('sits at the end of each list’s heading row on the Completed destination', async () => {
     const at = home();
     at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('k1', 'Bread', { status: 'completed' })]);
