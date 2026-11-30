@@ -1415,11 +1415,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       visibility: hidden;
     }
 
-    /* Bold, whatever weight the date's month takes (today_date_font_weight among them), so the
-       copy is never narrower than the name it stands for. */
+    /* In the heaviest weight, whatever weight the date's month takes (today_date_font_weight among
+       them), so the copy is never narrower than the name it stands for. */
     .todo-mark-room-month {
       font-size: var(--calendar-card-font-size-month);
-      font-weight: 700;
+      font-weight: 1000;
       white-space: pre;
     }
 
