@@ -17,6 +17,7 @@ import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, serializeNodes, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
@@ -565,6 +566,9 @@ describe('List', () => {
     const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
     expect(heads.map((head) => head.dataset.lane)).toEqual([BEN]);
     expect(rowsOf(acrossOf(card, '2026-06-17')!)).toContain('○ Call the dentist');
+    // The width is fitted for the lanes drawn, not for Parents read as the list's own.
+    const fitted = (card as unknown as { _fitConfig: Types.Config })._fitConfig;
+    expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(1);
   });
 
   it('takes the named lane of a calendar it names by its ID', async () => {

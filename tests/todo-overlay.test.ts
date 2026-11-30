@@ -17,6 +17,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
 import type * as PopoverModel from '../src/interaction/popover-model';
 import { OVERLAY_TAG } from '../src/rendering/overlay';
 import * as EntityColors from '../src/utils/entity-colors';
@@ -328,7 +329,13 @@ describe('the full-size card of a card with lists', () => {
         view: 'list',
         lanes: true,
         toolbar: { show: true },
-        overlay: { view: 'list', todo_lists: [{ entity: SHOPPING, lane: 'Errands' }] },
+        overlay: {
+          view: 'list',
+          todo_lists: [
+            { entity: SHOPPING, lane: 'Errands' },
+            { entity: CHORES, lane: 'Garden' },
+          ],
+        },
       },
       at,
     );
@@ -337,6 +344,26 @@ describe('the full-size card of a card with lists', () => {
       ANNA,
       'Household',
     ]);
+    // Its width is fitted for the lanes it draws, the opener's.
+    const fitted = (inner as unknown as { _fitConfig: Types.Config })._fitConfig;
+    expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(2);
+  });
+
+  it('draws no lane for lists only its block writes, on an opener without lists', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        view: 'list',
+        lanes: true,
+        toolbar: { show: true },
+        overlay: { view: 'list', todo_lists: [{ entity: CHORES, lane: 'Ghost' }] },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(all(inner.shadowRoot, '.lane-header').map((head) => head.dataset.lane)).toEqual([ANNA]);
+    const fitted = (inner as unknown as { _fitConfig: Types.Config })._fitConfig;
+    expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(1);
   });
 
   it('keeps the opener’s lock under a block that would lift it', async () => {

@@ -2004,6 +2004,13 @@ class CalendarCardPro extends LitElement {
    */
   private _refreshAwaitsLoad: { ticket: number; startedAt: number } | null = null;
 
+  /** The lists that make a lane their own (`_laneLists`), and what they were read from. */
+  private _laneListsCache?: {
+    config: Types.Config;
+    source: unknown;
+    lists: NonNullable<Types.Config['todo_lists']>;
+  };
+
   /** The configuration widths are fitted against (`_fitConfig`), and what it was made from. */
   private _fitConfigCache: {
     config: Types.Config;
@@ -2767,23 +2774,57 @@ class CalendarCardPro extends LitElement {
   /**
    * The configuration a layout's width is fitted against: the card's, with only the entries its
    * visibility conditions show this viewer, so a lane hidden from someone takes no room on their
-   * card (`ViewConfig.laneFit`). The card's own configuration wherever no layout asks for lanes
-   * or no condition hides an entry, so the fit of such a card reads exactly what it always did.
+   * card (`ViewConfig.laneFit`), and its lists reduced to the lanes they make their own
+   * (`_laneLists`), so the fit counts the lanes `_shownLanes` draws. The card's own configuration
+   * wherever no layout asks for lanes, or no condition hides an entry and the card has no list, so
+   * the fit of such a card reads exactly what it always did.
    */
   private get _fitConfig(): Types.Config {
     const config = this.config;
     const visibility = this._visibility;
-    if (visibility.hidden.size === 0 || !ViewConfig.asksForLanes(config)) return config;
+    if (!ViewConfig.asksForLanes(config)) return config;
+    const lists = this._laneLists(config);
+    if (visibility.hidden.size === 0 && lists === config.todo_lists) return config;
 
     const cache = this._fitConfigCache;
     if (cache && cache.config === config && cache.visibility === visibility) return cache.fitted;
 
     const fitted = {
       ...config,
-      entities: config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
+      entities:
+        visibility.hidden.size === 0
+          ? config.entities
+          : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
+      todo_lists: lists,
     };
     this._fitConfigCache = { config, visibility, fitted };
     return fitted;
+  }
+
+  /**
+   * The lists that make a lane their own (backlog item 494), each as the lane it makes, for the
+   * fit and the lanes drawn alike: read once against every calendar on the card, those hidden
+   * from this viewer included, so a calendar's lane name is never a list's own for one viewer and
+   * a calendar's for another; from the opener's lists in the overlay, as `todos.js` reads them;
+   * and none on a card whose to-dos are off, so no lane stands empty there. The configuration's
+   * own `todo_lists` where it has none, which leaves a card without lists as it was.
+   *
+   * @param config - The card's configuration
+   * @returns `{ entity, lane }` per list, or the configuration's own `todo_lists`
+   */
+  private _laneLists(config: Types.Config): Types.Config['todo_lists'] {
+    const source =
+      this._todoSetup.kind === 'none'
+        ? undefined
+        : (this.overlayFrame?.todos?.lists ?? config.todo_lists);
+    if (source == null && config.todo_lists == null) return config.todo_lists;
+    const cache = this._laneListsCache;
+    if (cache && cache.config === config && cache.source === source) return cache.lists;
+    const lists = Lanes.listLanes(source, config.entities).flatMap((lane) =>
+      lane.lists!.map((entity) => ({ entity, lane: lane.key })),
+    );
+    this._laneListsCache = { config, source, lists };
+    return lists;
   }
 
   /**
@@ -2813,12 +2854,8 @@ class CalendarCardPro extends LitElement {
       visibility.hidden.size === 0
         ? config.entities
         : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility));
-    // A list's lane is read against every calendar on the card, those hidden from this viewer
-    // included, so it is never a lane of its own for one viewer and a calendar's for another; in
-    // the overlay, against the opener's lists as the opener read them (backlog item 494).
-    const todoLists = this.overlayFrame?.todos?.lists ?? config.todo_lists;
     const lanes = Lanes.shownLanes(
-      Lanes.laneUniverse({ ...config, entities, todo_lists: todoLists }, view, config.entities),
+      Lanes.laneUniverse({ ...config, entities, todo_lists: this._laneLists(config) }, view),
       hidden,
     );
     this._shownLanesCache = { config, view, visibility, hidden, lanes };

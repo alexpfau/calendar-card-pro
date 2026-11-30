@@ -228,10 +228,9 @@ export function entryTakesLane(
  * what the layout's width is measured against, so pressing a chip never refits the card.
  *
  * @param config - Configuration resolved for the layout, its entries already those shown to the
- *   viewer (visibility conditions applied)
+ *   viewer (visibility conditions applied); the card hands it its lists already reduced to the
+ *   lanes they make their own against every calendar (`calendar-card-pro.ts` › `_laneLists`)
  * @param view - The layout drawn
- * @param allEntities - Every entry on the card, those hidden from the viewer included, against
- *   which a list's lane is read ({@link listLanes}); the configuration's own by default
  * @returns The lanes, the calendars' and then the lists' own, or none where the layout draws none
  */
 export function laneUniverse(
@@ -239,13 +238,12 @@ export function laneUniverse(
     readonly todo_lists?: unknown;
   },
   view: Types.EffectiveView,
-  allEntities: Types.Config['entities'] = config.entities,
 ): Lane[] {
   if (!lanesOn(config, view)) return [];
   const lanes = buildLanes(config.entities, (entry) => entryTakesLane(entry, config, view));
   return config.todo_lists == null
     ? lanes
-    : [...lanes, ...listLanes(config.todo_lists, allEntities)];
+    : [...lanes, ...listLanes(config.todo_lists, config.entities)];
 }
 
 /**

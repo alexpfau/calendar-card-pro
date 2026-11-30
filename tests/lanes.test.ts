@@ -223,19 +223,6 @@ describe('a lane of a list’s own (backlog item 494)', () => {
     expect(Lanes.listLanes('todo.x', calendars)).toEqual([]);
   });
 
-  it('is read against every calendar on the card, one hidden from the viewer included', () => {
-    const all = entries({ entity: ANNA, lane: 'Parents' }, BEN);
-    const config = {
-      lanes: true,
-      event_type: 'all' as const,
-      entities: [all[1]],
-      todo_lists: [{ entity: HOME, lane: 'Parents' }],
-    };
-    expect(Lanes.laneUniverse(config, 'grid', all).map((lane) => lane.key)).toEqual([BEN]);
-    // Read against the viewer's calendars alone, Parents would be a lane of the list's own.
-    expect(Lanes.laneUniverse(config, 'grid').map((lane) => lane.key)).toEqual([BEN, 'Parents']);
-  });
-
   it('is dropped once the filter hides each of its lists', () => {
     const universe = [
       ...Lanes.buildLanes(entries(BEN)),
