@@ -14,9 +14,7 @@ import {
   type DayItem,
   type DayTodo,
   type MonthDayRoom,
-  TODO_ROWS_PER_DAY,
   budgetDays,
-  capTodos,
   composeDays,
   dayKey,
   freeTracks,
@@ -190,9 +188,7 @@ const names = (items: DayItem[], events: CalendarEventData[]) =>
       ? events[item.index].summary
       : item.kind === 'todo'
         ? `○ ${item.todo.row.item.summary}`
-        : item.kind === 'more'
-          ? `+${item.count}`
-          : '⊙',
+        : '⊙',
   );
 
 describe('a day’s order beside its events', () => {
@@ -291,24 +287,9 @@ describe('a day’s order beside its events', () => {
   });
 });
 
-describe('List’s and Columns’ cap', () => {
-  it('draws eight to-dos a day and one "+N more" at the end of the day, never capping events', () => {
-    const events = [timed('Standup', '08:00'), timed('Dentist', '23:00')];
-    const many = Array.from({ length: 11 }, (_, at) => todo(`T${at}`, '12:00', 0, at));
-    const drawn = capTodos(mergeDay(events, many, '2026-06-17', false));
-    // After the day's last event, not after its eighth to-do (backlog item 493).
-    expect(names(drawn, events)).toEqual([
-      'Standup',
-      ...many.slice(0, TODO_ROWS_PER_DAY).map((each) => `○ ${each.row.item.summary}`),
-      'Dentist',
-      '+3',
-    ]);
-    const few = mergeDay(events, many.slice(0, 8), '2026-06-17', false);
-    expect(capTodos(few)).toEqual(few);
-  });
-
-  it('caps a laned day over its lanes alone, a list in no lane drawn and counted nowhere', () => {
-    const anna = Array.from({ length: 5 }, (_, at) => todo(`A${at}`, '09:00', 0, at));
+describe('List’s and Columns’ days (backlog item 524)', () => {
+  it('splits every to-do of a laned day into its lane, a list in no lane drawn nowhere', () => {
+    const anna = Array.from({ length: 9 }, (_, at) => todo(`A${at}`, '09:00', 0, at));
     const ben = Array.from({ length: 5 }, (_, at) => todo(`B${at}`, '10:00', 1, at));
     const none = Array.from({ length: 4 }, (_, at) => todo(`N${at}`, '08:00', 2, at));
     const lane = (each: DayTodo) => {
@@ -316,11 +297,10 @@ describe('List’s and Columns’ cap', () => {
       return name.startsWith('A') ? 'anna' : name.startsWith('B') ? 'ben' : null;
     };
     const split = splitByLane([...none, ...anna, ...ben], false, lane);
-    expect([...split.lanes.keys()]).toEqual(['anna', 'ben']);
-    expect(titles(split.lanes.get('anna'))).toEqual(['A0', 'A1', 'A2', 'A3', 'A4']);
-    expect(titles(split.lanes.get('ben'))).toEqual(['B0', 'B1', 'B2']);
-    expect(split.more).toBe(2);
-    expect(splitByLane(none, false, lane)).toEqual({ lanes: new Map(), more: 0 });
+    expect([...split.keys()]).toEqual(['anna', 'ben']);
+    expect(titles(split.get('anna'))).toEqual(anna.map((each) => each.row.item.summary));
+    expect(titles(split.get('ben'))).toEqual(['B0', 'B1', 'B2', 'B3', 'B4']);
+    expect(splitByLane(none, false, lane)).toEqual(new Map());
   });
 });
 
@@ -590,29 +570,27 @@ describe('a collapsed compact List’s budget', () => {
     expect(run(DAYS, { days: 3, events: 99, completeDays: false })).toHaveLength(4);
   });
 
-  it('cuts a day past its eighth to-do before "+N more", which a cut day then draws none of', () => {
+  it('counts every to-do of a day, a day cut short drawing only the rows inside it', () => {
     const many = Array.from({ length: 10 }, (_, at) => todo(`T${at}`, '12:00', 0, at));
-    // Eight drawn rows fit: the day is whole, all ten kept for its "+2 more".
+    // Ten rows fit: the day is whole.
     expect(
       budgetDays(
         [day(17, [], many)],
-        { events: 8, completeDays: false },
+        { events: 10, completeDays: false },
         false,
         (each) => each.todos,
         cut,
       )[0].todos,
     ).toHaveLength(10);
-    // Seven: the day is cut to them, and no "+N more" counts what the expand control holds.
-    const seven = budgetDays(
+    // Nine: the day is cut to them, the tenth behind the expand control and no "+N more" for it.
+    const nine = budgetDays(
       [day(17, [], many)],
-      { events: 7, completeDays: false },
+      { events: 9, completeDays: false },
       false,
       (each) => each.todos,
       cut,
     )[0];
-    expect(
-      capTodos(mergeDay([], seven.todos, '2026-06-17', false)).map((item) => item.kind),
-    ).toEqual(Array(7).fill('todo'));
+    expect(titles(nine.todos)).toEqual(many.slice(0, 9).map((each) => each.row.item.summary));
   });
 
   it('counts in the order a latest-first list draws', () => {

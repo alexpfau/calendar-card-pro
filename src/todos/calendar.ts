@@ -25,7 +25,6 @@ import {
   type DayTodo,
   type MonthDayRoom,
   budgetDays,
-  capTodos,
   composeDays,
   dayKey,
   mergeDay,
@@ -663,25 +662,6 @@ export function createCalendar(
   /** Home Assistant's "To-do lists" (`panel.todo`). */
   const todoPanelName = (session: Session) => session.ha('panel.todo', 'To-do lists');
 
-  /** A "+N more" row of List and Columns at the end of its day, opening the day's panel (spec §4.1). */
-  const moreRow = (day: CalendarDay, count: number) => {
-    const { session } = day;
-    const text = moreText(session, count);
-    return html`<button
-      type="button"
-      class="todo-cal-more todo-target"
-      data-todo-day=${day.key}
-      data-todo-focus="more"
-      aria-label=${`${text}${moreParts(session, 0, count)}${separator(session)}${dayName(day.date, session.host.language())}`}
-      @click=${(ev: Event) => {
-        ev.stopPropagation();
-        if (!session.host.inert()) session.host.openDay(day.date, ev.currentTarget as HTMLElement);
-      }}
-    >
-      ${text}
-    </button>`;
-  };
-
   /** What one to-do item of a day draws, inside the cell its layout gives it. */
   const itemContent = (
     day: CalendarDay,
@@ -693,9 +673,7 @@ export function createCalendar(
   ) =>
     item.kind === 'todo'
       ? todoContent(day, item.todo, prefix, inPanel, omit, time)
-      : item.kind === 'entry'
-        ? entry(day, 'row')
-        : moreRow(day, item.count);
+      : entry(day, 'row');
 
   /** The day's items in the order a layout draws them. */
   const itemsOf = (
@@ -714,16 +692,13 @@ export function createCalendar(
       const todos = rows.todos === undefined ? day.todos : day.todos.slice(0, rows.todos);
       return mergeDay(events, todos, day.key, false, !!rows.entry && day.overdue > 0);
     }
-    // List and Columns draw the overdue entry on the date (`dated`), and "+N more" last.
+    // List and Columns draw the overdue entry on the date (`dated`), and every to-do of the day,
+    // as they draw every event: their days grow to hold them (backlog item 524).
     if (rows.lanes && rows.lane !== undefined) {
-      const split = laneSplit(day, rows.lanes);
-      if (rows.lane !== null) {
-        return mergeDay(events, split.lanes.get(rows.lane) ?? [], day.key, day.latestFirst);
-      }
-      const items = mergeDay(events, [], day.key, day.latestFirst);
-      return split.more > 0 ? [...items, { kind: 'more', count: split.more }] : items;
+      const lane = laneSplit(day, rows.lanes).get(rows.lane) ?? [];
+      return mergeDay(events, lane, day.key, day.latestFirst);
     }
-    return capTodos(mergeDay(events, day.todos, day.key, day.latestFirst));
+    return mergeDay(events, day.todos, day.key, day.latestFirst);
   };
 
   /** A laned day's kept to-dos by the lane drawing each; a list in no drawn lane's in none (spec §5). */
@@ -775,8 +750,6 @@ export function createCalendar(
       >${day.session.ha('ui.components.todo.item.edit', 'Edit item')}</span
     >`;
     const firstTodo = items.findIndex((item) => item.kind !== 'event');
-    // The day's last item, "+N more" aside, where the day line ends (`styles.ts` › "The day line").
-    const lastItem = items[count - 1]?.kind === 'more' ? count - 2 : count - 1;
     const isEvent = (at: number) => items[at]?.kind === 'event';
     const status = inPanel ? (panels.get(day.session)?.status ?? '') : '';
     const key = keyOf(rows.events as readonly CalendarEventData[]);
@@ -792,8 +765,8 @@ export function createCalendar(
             <td class="todo-panel-status" role="status">${status}</td>
           </tr>`;
         }
-        // A to-do's row or "+N more" beside an event ends its run of events, as the day's edge does,
-        // so a tinted event there rounds that corner.
+        // A to-do's row beside an event ends its run of events, as the day's edge does, so a tinted
+        // event there rounds that corner.
         if (item.kind === 'event') {
           return rows.event(item.index, at, count, {
             start: at > 0 && !isEvent(at - 1),
@@ -810,7 +783,8 @@ export function createCalendar(
           'todo-time-beside': item.kind === 'todo' && !!time?.beside,
           'event-first': at === 0,
           'event-last': at === count - 1,
-          'todo-item-last': item.kind === 'todo' && at === lastItem,
+          // The day's last item, where the day line ends (`styles.ts` › "The day line").
+          'todo-item-last': item.kind === 'todo' && at === count - 1,
         };
         const className = Object.entries(classes)
           .filter(([, on]) => on)
@@ -1120,8 +1094,7 @@ export function createCalendar(
   const leaves: TodoLeaves = {
     grid: grid.leaf,
     inLane: (todos, lane, lanes) => {
-      const split = laneSplit(todos as CalendarDay, lanes);
-      return lane === null ? split.more > 0 : (split.lanes.get(lane)?.length ?? 0) > 0;
+      return (laneSplit(todos as CalendarDay, lanes).get(lane)?.length ?? 0) > 0;
     },
     rows: rowsLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,

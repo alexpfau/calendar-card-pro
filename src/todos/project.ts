@@ -19,9 +19,6 @@ import { dueState } from './due';
 import type { ListModel, Model, RowModel } from './model';
 import type { CalendarEventData, TodoListConfig } from '../config/types';
 
-/** How many to-do rows List and Columns draw on a day before "+N more" (spec §4.1). */
-export const TODO_ROWS_PER_DAY = 8;
-
 /** One to-do on a calendar day. */
 export interface DayTodo {
   readonly row: RowModel;
@@ -173,8 +170,7 @@ export function settledOverdueCount(input: ProjectionInput): number {
 export type DayItem =
   | { readonly kind: 'entry' }
   | { readonly kind: 'event'; readonly index: number }
-  | { readonly kind: 'todo'; readonly todo: DayTodo }
-  | { readonly kind: 'more'; readonly count: number };
+  | { readonly kind: 'todo'; readonly todo: DayTodo };
 
 /** The all-day tier's place in time: before every minute of the day. */
 const ALL_DAY = -1;
@@ -246,46 +242,27 @@ export function drawnOrder(todos: readonly DayTodo[], latestFirst: boolean): Day
 }
 
 /**
- * A day drawn in lanes, its to-dos capped as a List or Columns day's are, the first
- * {@link TODO_ROWS_PER_DAY} in the order it draws them kept, each in its list's lane. A to-do whose
- * list is drawn in no lane is drawn nowhere on the day and counted nowhere: it shows in the
- * sidebar and the To-dos view (spec §5, amended).
+ * A day drawn in lanes, each of its to-dos in its list's lane, in the order the day draws them.
+ * List and Columns draw every to-do of a day, as they draw every event, since their days grow to
+ * hold them (backlog item 524). A to-do whose list is drawn in no lane is drawn nowhere on the day
+ * and counted nowhere: it shows in the sidebar and the To-dos view (spec §5, amended).
  *
  * @param todos - The day's to-dos, in their own order
  * @param latestFirst - Whether the day reads latest first
  * @param laneOf - The lane a to-do's list is drawn in, or null for none drawn
- * @returns The to-dos each lane draws, by key, and how many the day's one "+N more" counts
+ * @returns The to-dos each lane draws, by key
  */
 export function splitByLane(
   todos: readonly DayTodo[],
   latestFirst: boolean,
   laneOf: (todo: DayTodo) => string | null,
-): { readonly lanes: ReadonlyMap<string, readonly DayTodo[]>; readonly more: number } {
-  const laned = drawnOrder(todos, latestFirst).flatMap((todo) => {
-    const lane = laneOf(todo);
-    return lane === null ? [] : [{ todo, lane }];
-  });
+): ReadonlyMap<string, readonly DayTodo[]> {
   const lanes = new Map<string, DayTodo[]>();
-  for (const { todo, lane } of laned.slice(0, TODO_ROWS_PER_DAY)) {
-    lanes.set(lane, [...(lanes.get(lane) ?? []), todo]);
+  for (const todo of drawnOrder(todos, latestFirst)) {
+    const lane = laneOf(todo);
+    if (lane !== null) lanes.set(lane, [...(lanes.get(lane) ?? []), todo]);
   }
-  return { lanes, more: Math.max(0, laned.length - TODO_ROWS_PER_DAY) };
-}
-
-/**
- * A List or Columns day's items, its to-dos capped at {@link TODO_ROWS_PER_DAY}, the first drawn
- * kept, with one "+N more" for the rest at the end of the day, after its last event (spec §4.1,
- * amended). Events are never capped here.
- *
- * @param items - The day's items, merged
- * @returns The items drawn
- */
-export function capTodos(items: readonly DayItem[]): DayItem[] {
-  const todos = items.filter((item) => item.kind === 'todo').length;
-  if (todos <= TODO_ROWS_PER_DAY) return [...items];
-  let seen = 0;
-  const drawn = items.filter((item) => item.kind !== 'todo' || ++seen <= TODO_ROWS_PER_DAY);
-  return [...drawn, { kind: 'more', count: todos - TODO_ROWS_PER_DAY }];
+  return lanes;
 }
 
 /** A collapsed compact List's limits, as `compact_events_to_show` and its options set them. */
@@ -301,9 +278,9 @@ export interface CompactBudget {
 /**
  * A collapsed compact List's days with its budget spent on to-dos as on events (backlog item
  * 493): the rows are counted in the order they are drawn, a day's to-do rows among its events,
- * and drawing stops where the budget does. The overdue entry, on the date, and "+N more" count
- * nothing. A day the budget cuts draws only the rows inside it, and no "+N more", since what it
- * leaves is behind the card's expand control as a cut event is; under `completeDays` a day once
+ * and drawing stops where the budget does. The overdue entry, on the date, counts nothing. A day
+ * the budget cuts draws only the rows inside it, and no "+N more", since what it leaves is behind
+ * the card's expand control as a cut event is; under `completeDays` a day once
  * started is drawn whole. `days` counts the days holding a row. A day holding none, a "No events"
  * notice, is kept where it lies before the last day drawn, and dropped after it.
  *
@@ -333,9 +310,7 @@ export function budgetDays<D extends GroupedDay>(
   let pending: D[] = [];
   for (const day of days) {
     const events = day.events.filter((event) => !event._isEmptyDay);
-    const items = capTodos(
-      mergeDay(events, todosOf(day), dayKey(new Date(day.timestamp)), latestFirst),
-    ).filter((item) => item.kind !== 'more');
+    const items = mergeDay(events, todosOf(day), dayKey(new Date(day.timestamp)), latestFirst);
     if (items.length === 0) {
       pending.push(day);
       continue;
