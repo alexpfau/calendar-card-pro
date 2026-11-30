@@ -790,19 +790,24 @@ export function createCalendar(
       );
     }
     // The date-row mark opposite the numeral: its count part where no event is hidden, its
-    // overdue part on today while the entry is not drawn in the cell (spec §4.5).
+    // overdue part on today while the entry is not drawn in the cell (spec §4.5). In the week's
+    // first cell it starts after the row's week number, whose text it holds, unseen, for its width,
+    // and it ends before an unseen copy of the date's room: the month's name a 1st draws, and the
+    // number's tile.
     if (plan.markCount > 0 || plan.markOverdue) {
       const overdueId = monthId(day, 'mark');
       if (plan.markOverdue && day.route) owns.push(overdueId);
       const overdueName = session.inDirection(
         `${overdueWords(session, day.overdue)}${separator(session)}${todoPanelName(session)}`,
       );
+      const week = cell.column === 0 && cell.weekNumber !== null ? String(cell.weekNumber) : '';
       add(
         'mark',
         html`<div
           class="todo-month-mark todo-cal"
           style=${`grid-column: ${column}; grid-row: 1`}
           data-todo-day=${day.key}
+          data-week=${week || nothing}
         >
           ${
             plan.markCount > 0
@@ -835,7 +840,13 @@ export function createCalendar(
                     ></span
                   >`
               : nothing
-          }
+          }<span class="todo-mark-room" aria-hidden="true"
+            >${
+              cell.monthText
+                ? html`<span class="todo-mark-room-month">${cell.monthText}</span>`
+                : nothing
+            }<span class="todo-mark-room-day"></span
+          ></span>
         </div>`,
       );
     }

@@ -882,6 +882,14 @@ function renderWeek(
       date,
       capacity: lines,
       layout: week.layout,
+      weekNumber,
+      monthText:
+        date.getDate() === 1 && config.show_month
+          ? firstOfMonthParts(date, language, Localize.getTranslations(language))
+              .filter((part) => !part.day)
+              .map((part) => part.text)
+              .join('')
+          : '',
       more,
     });
   });

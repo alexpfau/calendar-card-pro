@@ -416,6 +416,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-line[data-key] ⊃ span.todo-line-bang',
         '.todo-line[data-key] ⊃ span.todo-line-ring',
         '.todo-month-mark ⊃ span.todo-mark-overdue-n',
+        '.todo-month-mark ⊃ span.todo-mark-room-day',
         '.todo-month-mark ⊃ svg.todo-entry-glyph',
         '.todo-narrow-row ⊃ span.todo-narrow-ring.todo-cal',
         '.todo-narrow-row ⊃ span.todo-narrow-ring.todo-cal.todo-overdue',
