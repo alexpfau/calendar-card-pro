@@ -1652,4 +1652,44 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
       '.todo-view-surface .todo-check',
     ]);
   });
+
+  it('washes and rings as a List view event does, the ring’s cell left alone', async () => {
+    const card = await mount(CARD, home());
+    const { sidebar, view } = await rowsIn(card);
+    const rules = rulesIn();
+    const reading = (selector: string) => rules.filter((rule) => rule.selector === selector);
+    for (const surface of ['.todo-sb', '.todo-view-surface']) {
+      const row = `${surface} .todo-row`;
+      // Backlog item 499: the whole row, while its details button is under a real pointer.
+      expect(reading(`${row}:has(> .todo-body:hover)`)).toEqual([
+        {
+          media: '@media (hover: hover)',
+          selector: `${row}:has(> .todo-body:hover)`,
+          body: expect.stringMatching(/^\s*background-color: var\(--todo-row-wash-hover\);\s*$/),
+        },
+      ]);
+      // Pressed everywhere, as an event is, touch included.
+      expect(reading(`${row}:has(> .todo-body:active)`)).toEqual([
+        {
+          media: '',
+          selector: `${row}:has(> .todo-body:active)`,
+          body: expect.stringMatching(/^\s*background-color: var\(--todo-row-wash-pressed\);\s*$/),
+        },
+      ]);
+      // The keyboard's ring on the row in the event's values, the button's own given up for it,
+      // both only where :has is, so a browser without it keeps the button's ring.
+      const ring = reading(`${row}:has(> .todo-body:focus-visible)`);
+      expect(ring.map(({ media }) => media)).toEqual(['@supports selector(:has(*))']);
+      expect(ring[0].body.replace(/\s+/g, ' ').trim()).toBe(
+        'outline: var(--todo-row-focus-ring); outline-offset: -2px;',
+      );
+      expect(reading(`${row} > .todo-body:focus-visible`).map(({ media }) => media)).toEqual([
+        '@supports selector(:has(*))',
+      ]);
+    }
+    // Every drawn row is one these reach: its details button its direct child, read only or not.
+    for (const row of [...sidebar, ...view.filter((each) => each.classList.contains('todo-row'))]) {
+      expect(row.querySelector(':scope > .todo-body'), row.outerHTML).not.toBeNull();
+    }
+  });
 });

@@ -576,6 +576,36 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 10px;
     }
 
+    /* In the sidebar and the To-dos view a row answers the pointer and the keyboard as a List view
+       event does (backlog item 499): washed while its details button is under a real pointer or
+       pressed, and ringed while the keyboard is on it, the whole row in the event's own values
+       (todo-styles.ts). The ring's cell checks the to-do off rather than opening it, and washes
+       nothing. Without :has the button keeps its own ring, and no row washes. */
+    @media (hover: hover) {
+      .todo-sb .todo-row:has(> .todo-body:hover),
+      .todo-view-surface .todo-row:has(> .todo-body:hover) {
+        background-color: var(--todo-row-wash-hover);
+      }
+    }
+
+    .todo-sb .todo-row:has(> .todo-body:active),
+    .todo-view-surface .todo-row:has(> .todo-body:active) {
+      background-color: var(--todo-row-wash-pressed);
+    }
+
+    @supports selector(:has(*)) {
+      .todo-sb .todo-row > .todo-body:focus-visible,
+      .todo-view-surface .todo-row > .todo-body:focus-visible {
+        outline: none;
+      }
+
+      .todo-sb .todo-row:has(> .todo-body:focus-visible),
+      .todo-view-surface .todo-row:has(> .todo-body:focus-visible) {
+        outline: var(--todo-row-focus-ring);
+        outline-offset: -2px;
+      }
+    }
+
     .todo-check {
       flex: none;
       display: grid;
