@@ -76,26 +76,37 @@ export const todoSeamStyles: CSSResult = css`
      end +, the minimal switcher and, in an overlay, Close, centered on the title's first line,
      one line of it tall. The row keeps the title's margin below it, with a title or without. The
      end is a .card-toolbar for the toolbar's fills, without the toolbar's inset.
-     Where the end does not fit beside the title's longest word, it takes a line of its own under
-     the title and wraps there, its controls at the line's end: the title's words no longer run
-     under the controls, at any width, and in an overlay narrower than about 200px Close stays
-     inside the card. Where the longest word fits, nothing moves.
-     The title's basis is what moves the end only then: beside the end the title takes the room
-     left, as it did. A browser without min-content there, Safari before 16, keeps the basis of 0,
-     which moves the end only where it does not fit at all. */
+     Where the end does not fit beside the title's longest word, it takes a line of its own above
+     the title and wraps there, its controls at the line's end: the title's words never run under
+     the controls, a long title never pushes Close down, and in an overlay narrower than about
+     200px Close stays inside the card. Lines stack from the bottom, so flex-end is the top of a
+     line, where the end sits beside a title that fits, exactly as before. The title's width is
+     its longest word, which only the wrapping reads: beside the end it grows into the room left.
+     The row takes the title's size, so 1em is one title in it, whatever unit title_font_size is
+     written in; the gap between its lines keeps 8px between the controls and the title even
+     where the end's negative margin leaves part of the controls outside it. */
   .todo-title-row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 8px;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
+    column-gap: 8px;
+    row-gap: max(8px, calc(8px + (36px - 1.33em) / 2));
     margin-block-end: 16px;
   }
 
   .todo-title-row > .card-header {
-    flex: 1 1 0;
-    flex: 1 1 min-content;
+    flex: 1 1 auto;
+    width: min-content;
     min-width: 0;
     margin-block-end: 0;
+    font-size: 1em;
+  }
+
+  /* An untitled row's placeholder draws nothing here, and as a flex item it would wrap onto an
+     empty line of its own, the row's gap with it, wherever the end only just fits. */
+  .todo-title-row > .card-header-placeholder {
+    display: none;
   }
 
   .todo-title-end {
@@ -106,10 +117,8 @@ export const todoSeamStyles: CSSResult = css`
     justify-content: flex-end;
     gap: 8px;
     max-inline-size: 100%;
-    /* The title's own size, however title_font_size writes it, so 1.33em is one line of the
-       title. The controls are 36px tall, so a line of them, wrapped or not, is centered on the
-       title's first line by the margin, and a second line of them takes room of its own. */
-    font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
+    /* 1.33em is one line of the title. The controls are 36px tall, so a line of them, wrapped or
+       not, is centered on the title's first line by the margin. */
     margin-block: calc((1.33em - 36px) / 2);
     margin-inline-start: auto;
     padding-inline-start: 0;

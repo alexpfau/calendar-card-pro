@@ -1137,6 +1137,7 @@ describe('the seams’ stylesheet', () => {
     const own = [
       '.todo-title-row',
       '.todo-title-row > .card-header',
+      '.todo-title-row > .card-header-placeholder',
       '.todo-title-end',
       '.todo-title-end > .todos-slot',
       '.toolbar-heading.todos-body',
@@ -1147,17 +1148,31 @@ describe('the seams’ stylesheet', () => {
         .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]),
     ).toEqual([
       ['.todo-title-row', 'display', 'flex'],
-      // The end takes a line of its own where it does not fit beside the title's longest word.
-      ['.todo-title-row', 'flex-wrap', 'wrap'],
-      ['.todo-title-row', 'align-items', 'flex-start'],
-      ['.todo-title-row', 'gap', '8px'],
+      // Where the end does not fit beside the title's longest word it takes a line of its own,
+      // above the title, so a long title never pushes Close down: lines stack from the bottom,
+      // and flex-end is then the top of a line, where the end sits beside a title as before.
+      ['.todo-title-row', 'flex-wrap', 'wrap-reverse'],
+      ['.todo-title-row', 'align-items', 'flex-end'],
+      // The title's own size, so 1em is the title's in the row, the title and the end alike.
+      [
+        '.todo-title-row',
+        'font-size',
+        'var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))',
+      ],
+      ['.todo-title-row', 'column-gap', '8px'],
+      // 8px between the end's 36px controls and the title, whatever of them the end's negative
+      // margin leaves outside it in a small title.
+      ['.todo-title-row', 'row-gap', 'max(8px, calc(8px + (36px - 1.33em) / 2))'],
       ['.todo-title-row', 'margin-block-end', '16px'],
-      // The title's longest word decides where the end wraps, and 0 where min-content is not
-      // known there; beside the end the title still takes the room left.
-      ['.todo-title-row > .card-header', 'flex', '1 1 0'],
-      ['.todo-title-row > .card-header', 'flex', '1 1 min-content'],
+      // The title's longest word decides where the end wraps, a width Safari 15 knows too; beside
+      // the end the title still takes the room left.
+      ['.todo-title-row > .card-header', 'flex', '1 1 auto'],
+      ['.todo-title-row > .card-header', 'width', 'min-content'],
       ['.todo-title-row > .card-header', 'min-width', '0'],
       ['.todo-title-row > .card-header', 'margin-block-end', '0'],
+      ['.todo-title-row > .card-header', 'font-size', '1em'],
+      // An untitled row's empty placeholder takes no part, so the end alone decides the wrap.
+      ['.todo-title-row > .card-header-placeholder', 'display', 'none'],
       ['.todo-title-end', 'display', 'flex'],
       ['.todo-title-end', 'flex', 'none'],
       // On a line of its own, never wider than the row: Close wraps rather than leaves the card.
@@ -1166,13 +1181,7 @@ describe('the seams’ stylesheet', () => {
       ['.todo-title-end', 'justify-content', 'flex-end'],
       ['.todo-title-end', 'gap', '8px'],
       ['.todo-title-end', 'max-inline-size', '100%'],
-      // One line of the title tall, in the title's own size, whatever unit it is written in.
-      [
-        '.todo-title-end',
-        'font-size',
-        'var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px))',
-      ],
-      // A line of 36px controls centered on that line, which a second line of them adds to.
+      // A line of 36px controls centered on one line of the title, which a second line adds to.
       ['.todo-title-end', 'margin-block', 'calc((1.33em - 36px) / 2)'],
       ['.todo-title-end', 'margin-inline-start', 'auto'],
       ['.todo-title-end', 'padding-inline-start', '0'],
@@ -1181,7 +1190,7 @@ describe('the seams’ stylesheet', () => {
       ['.toolbar-heading.todos-body', 'margin-bottom', '0'],
       ['.toolbar-heading.todos-body', 'padding-inline-start', '0'],
     ]);
-    // The title's own size and line height, which the end group's are read from.
+    // The title's own size and line height, which the row's are read from.
     const card = declarations(cardStyles.cssText).filter((decl) =>
       decl.selectors.includes('.card-header'),
     );
