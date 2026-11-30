@@ -165,3 +165,126 @@ describe('a scroll while a menu is open', () => {
     expect(dialog.open).toBe(false);
   });
 });
+
+/**
+ * Where focus goes once a menu closes. WebKit and Firefox on macOS do not focus a button a press
+ * lands on, so the press that opened a menu focused the card, the nearest focusable element under
+ * it, and closing the dialog put focus back there. In WebKit the menu's own focus counts as the
+ * keyboard's, so the whole card rang.
+ *
+ * happy-dom's dialog fires `close` inside `close()` and puts no focus back, so each dialog here
+ * closes as a browser's does: focus goes back to what had it as the menu opened, the card in
+ * WebKit or the button in Chrome, and `close` arrives as a task of its own. Each `focus` a script
+ * asks of the button is recorded with its options, and each `blur` with how many came before it.
+ */
+describe('focus after a menu closes', () => {
+  function cardMenu(restoresTo: 'card' | 'button' = 'card') {
+    const card = document.createElement('div');
+    card.tabIndex = -1;
+    document.body.append(card);
+    const menu = addMenu(card, LEGEND);
+    const back = restoresTo === 'card' ? card : menu.opener;
+    menu.dialog.close = () => {
+      if (!menu.dialog.open) return;
+      menu.dialog.removeAttribute('open');
+      HTMLElement.prototype.focus.call(back);
+      setTimeout(() => menu.dialog.dispatchEvent(new Event('close')), 0);
+    };
+    const moves: Array<FocusOptions | undefined> = [];
+    const blurs: number[] = [];
+    menu.opener.focus = (options?: FocusOptions) => {
+      moves.push(options);
+      HTMLElement.prototype.focus.call(menu.opener, options);
+    };
+    menu.opener.blur = () => {
+      blurs.push(moves.length);
+      HTMLElement.prototype.blur.call(menu.opener);
+    };
+    card.focus();
+    return { ...menu, card, moves, blurs };
+  }
+
+  const pressOpen = (opener: HTMLElement) =>
+    opener.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  const keyOpen = (opener: HTMLElement) =>
+    opener.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+  const unringed = { preventScroll: true, focusVisible: false };
+
+  it('gives the button focus without a ring after a press opened the menu and a press closed it', async () => {
+    for (const reason of ['backdrop', 'button'] as const) {
+      const { opener, dialog, moves, blurs } = cardMenu();
+      pressOpen(opener);
+      Menu.closeMenu(dialog, reason);
+      await closeEvents();
+      expect(moves, reason).toEqual([unringed]);
+      expect(blurs, reason).toEqual([]);
+      expect(document.activeElement, reason).toBe(opener);
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('leaves the button first where closing put focus back on it, so the option is carried', async () => {
+    const { opener, dialog, moves, blurs } = cardMenu('button');
+    pressOpen(opener);
+    Menu.closeMenu(dialog, 'backdrop');
+    await closeEvents();
+    expect(moves).toEqual([unringed]);
+    expect(blurs).toEqual([0]);
+  });
+
+  it('rings the button after a key opened the menu, and after Escape however it opened', async () => {
+    for (const [open, reason] of [
+      [keyOpen, 'backdrop'],
+      [keyOpen, 'button'],
+      [pressOpen, undefined],
+      [keyOpen, undefined],
+    ] as const) {
+      const { opener, dialog, moves } = cardMenu();
+      open(opener);
+      if (reason) Menu.closeMenu(dialog, reason);
+      else dialog.close();
+      await closeEvents();
+      expect(moves, `${open.name} ${reason ?? 'escape'}`).toEqual([{ preventScroll: true }]);
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('gives the button focus without a ring after a press’s pick that moved focus nowhere', async () => {
+    const { opener, dialog, moves } = cardMenu();
+    pressOpen(opener);
+    Menu.closeMenu(dialog, 'picked');
+    await closeEvents();
+    expect(moves).toEqual([unringed]);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('leaves focus where a pick moved it, and where a key opened the menu', async () => {
+    const moved = cardMenu();
+    const elsewhere = document.createElement('button');
+    moved.card.append(elsewhere);
+    pressOpen(moved.opener);
+    Menu.closeMenu(moved.dialog, 'picked');
+    elsewhere.focus();
+    await closeEvents();
+    expect(moved.moves).toEqual([]);
+    expect(document.activeElement).toBe(elsewhere);
+    document.body.innerHTML = '';
+
+    const keyed = cardMenu();
+    keyOpen(keyed.opener);
+    Menu.closeMenu(keyed.dialog, 'picked');
+    await closeEvents();
+    expect(keyed.moves).toEqual([]);
+  });
+
+  it('asks nothing of focus after a scroll, a resize or the button going', async () => {
+    for (const reason of ['scroll', 'resize', 'gone'] as const) {
+      const { opener, dialog, moves } = cardMenu();
+      pressOpen(opener);
+      Menu.closeMenu(dialog, reason);
+      await closeEvents();
+      expect(moves, reason).toEqual([]);
+      document.body.innerHTML = '';
+    }
+  });
+});

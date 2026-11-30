@@ -973,9 +973,17 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
         if (dialog) kit.menu.closeMenu(dialog, 'picked');
         choose(at);
-        void Promise.resolve().then(() =>
-          root()?.querySelector<HTMLElement>('.todo-title-menu')?.focus({ preventScroll: true }),
-        );
+        // A press's pick says the button is not to ring: in WebKit the menu's focus counts as the
+        // keyboard's and carries over to it. Only a move carries the option, so it is left first.
+        const pressed = (ev as MouseEvent).detail > 0;
+        void Promise.resolve().then(() => {
+          const button = root()?.querySelector<HTMLElement>('.todo-title-menu');
+          if (!button) return;
+          if (pressed && (button.getRootNode() as ShadowRoot).activeElement === button) {
+            button.blur();
+          }
+          button.focus({ preventScroll: true, ...(pressed ? { focusVisible: false } : {}) });
+        });
         return;
       }
       choose(at);
