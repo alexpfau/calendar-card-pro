@@ -1,9 +1,9 @@
 /**
- * The sidebar (spec §6): the glance beside the calendar. A mode control, Lists or Today; a block
- * per list or per section, each with a header that routes into the To-dos view; rows filling the
- * room the sidebar has (`fill.ts`); and a foot that opens the To-dos view. It docks at the inline
- * start; the card decides where it fits and whether it shows, and draws its region before this
- * file arrives.
+ * The sidebar (spec §6): the glance beside the calendar. A mode control, Today then Lists, as the
+ * To-dos view starts with Today top left; a block per list or per section, each with a header
+ * that routes into the To-dos view; rows filling the room the sidebar has (`fill.ts`); and a foot
+ * that opens the To-dos view. It docks at the inline start; the card decides where it fits and
+ * whether it shows, and draws its region before this file arrives.
  *
  * It never moves under a finger (spec §6.6): while a viewer works in it, every block keeps its
  * rows by key, a row that leaves its list leaves a placeholder in its slot, and anything new waits;
@@ -942,18 +942,20 @@ export function createSidebar(
                 <button
                   type="button"
                   class="todo-sb-segment"
-                  aria-pressed=${mode === 'lists' ? 'true' : 'false'}
-                  @click=${() => chooseMode('lists')}
-                >
-                  ${s.lists}
-                </button>
-                <button
-                  type="button"
-                  class="todo-sb-segment"
+                  data-mode="today"
                   aria-pressed=${mode === 'today' ? 'true' : 'false'}
                   @click=${() => chooseMode('today')}
                 >
                   ${relativeDay(language, 0)}${n ? html` <span class="todo-count">${n}</span>` : nothing}
+                </button>
+                <button
+                  type="button"
+                  class="todo-sb-segment"
+                  data-mode="lists"
+                  aria-pressed=${mode === 'lists' ? 'true' : 'false'}
+                  @click=${() => chooseMode('lists')}
+                >
+                  ${s.lists}
                 </button>
               </div>`
             : html`<h2 class="todo-sb-title">${s.lists}</h2>`

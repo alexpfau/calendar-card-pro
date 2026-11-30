@@ -252,9 +252,66 @@ describe('the sidebar', () => {
     expect(
       $(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)?.getAttribute('aria-label'),
     ).toBe('Add to Chores');
-    expect(text($(card, '.todo-sb-mode'))).toBe('Lists Today 3');
+    expect(text($(card, '.todo-sb-mode'))).toBe('Today 3 Lists');
     expect($(card, '.todo-sb-mode')?.getAttribute('aria-label')).toBe('Show');
     expect(text($(card, '.todo-sb-open'))).toBe('Open To-dos');
+  });
+
+  it('puts Today first in its mode control, as the To-dos view does, and Lists second', async () => {
+    localStorage.clear();
+    const card = await mount(CARD, home());
+    await measure(card);
+    const segments = () => $$(card, '.todo-sb-mode > .todo-sb-segment');
+    // Read, and reached by Tab, in this order: no segment takes a tabindex of its own.
+    expect(segments().map(text)).toEqual(['Today 3', 'Lists']);
+    expect(segments().map((segment) => segment.getAttribute('tabindex'))).toEqual([null, null]);
+    // The author's default is still Lists, pressed in second place.
+    expect(segments().map((segment) => segment.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+    ]);
+    await press(card, '.todo-sb-mode > .todo-sb-segment:first-child');
+    expect(blocks(card)).toEqual(['overdue', 'today', 'coming']);
+    expect(choices()[0]).toMatchObject({ sidebarMode: 'today' });
+    // The device's choice comes back on a card made after it.
+    card.remove();
+    const again = await mount(CARD, home());
+    await measure(again);
+    expect(text($(again, '.todo-sb-segment[aria-pressed="true"]'))).toBe('Today 3');
+    expect(blocks(again)).toEqual(['overdue', 'today', 'coming']);
+  });
+
+  it('draws a one-line row 36 px tall, the probe it is counted by too, and a two-line row 44 px', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+    /** What the stylesheet sets a property to on an element, by the rules that reach it. */
+    const declared = (element: Element, property: string) =>
+      styleRules()
+        .filter((rule) => element.matches(rule.selector))
+        .flatMap((rule) =>
+          [...rule.body.matchAll(new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`, 'g'))].map(
+            ([, value]) => value.trim(),
+          ),
+        );
+    const drawnRow = $(card, `[data-key="${CSS.escape(key(CHORES, 'w1'))}"]`)!;
+    const one = $(card, '[data-measure="row"]')!;
+    const two = $(card, '[data-measure="row2"]')!;
+    // The probe's row sets the height every drawn row is held at (--todo-sb-row).
+    expect(declared(one, 'min-block-size')).toContain('36px');
+    expect(declared(two, 'min-block-size')).not.toContain('36px');
+    for (const row of [drawnRow, one]) {
+      expect(declared(row.querySelector('.todo-check')!, 'block-size')).toContain('36px');
+      expect(declared(row.querySelector('.todo-body')!, 'min-block-size')).toContain('36px');
+    }
+    expect(declared(two.querySelector('.todo-check')!, 'block-size')).not.toContain('36px');
+    expect(declared(two.querySelector('.todo-body')!, 'min-block-size')).not.toContain('36px');
+    // Two lines a row, as Today mode always draws them: 44 px again.
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card);
+    const todayRow = $(card, '[data-block-key="today"] .todo-rows > .todo-row')!;
+    expect(declared(todayRow.querySelector('.todo-check')!, 'block-size')).toEqual(['44px']);
+    expect(declared(todayRow.querySelector('.todo-body')!, 'min-block-size')).toEqual(['44px']);
   });
 
   it('draws nothing visible until it is measured, then each list at its share', async () => {
@@ -467,7 +524,7 @@ describe('the sidebar', () => {
   it('draws Today mode’s three sections, its rows naming the list, Coming Up as Tomorrow', async () => {
     const at = home();
     const card = await mount(CARD, at);
-    await press(card, '.todo-sb-segment:last-child');
+    await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card, { height: 600 });
     expect(choices()[0]).toMatchObject({ sidebarMode: 'today' });
     expect(blocks(card)).toEqual(['overdue', 'today', 'coming']);
@@ -499,7 +556,7 @@ describe('the sidebar', () => {
   it('keeps Today with "Nothing due today", and leaves out an empty Overdue and Coming Up', async () => {
     const at = home();
     const card = await mount(CARD, at, 1200, { chores: [pushed('d1', 'Dust the shelves')] });
-    await press(card, '.todo-sb-segment:last-child');
+    await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card);
     expect(blocks(card)).toEqual(['today']);
     expect(text($(card, '[data-block-key="today"] .todo-sb-status'))).toBe('Nothing due today');
@@ -528,7 +585,7 @@ describe('the sidebar', () => {
     // Back to the calendar; Today mode's Coming Up opens Scheduled, its foot Today.
     await press(card, '.view-switcher-segment[data-view="month"]');
     await measure(card);
-    await press(card, '.todo-sb-segment:last-child');
+    await press(card, '.todo-sb-segment[data-mode="today"]');
     await press(card, '[data-block-key="coming"] h3 .todo-route');
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'scheduled' });
     await press(card, '.view-switcher-segment[data-view="month"]');
@@ -587,7 +644,7 @@ describe('the sidebar', () => {
     expect($(card, '.todo-sb-segment[aria-pressed="true"]')?.textContent?.trim()).toBe('Lists');
     const lit = () => !$(card, '.reset-button')!.classList.contains('unavailable');
     expect(lit()).toBe(false);
-    await press(card, '.todo-sb-segment:last-child');
+    await press(card, '.todo-sb-segment[data-mode="today"]');
     expect(lit()).toBe(true);
     await press(card, '.reset-button');
     await measure(card);
@@ -620,9 +677,9 @@ describe('the sidebar', () => {
     await measure(card);
     const lit = () => !$(card, '.reset-button')!.classList.contains('unavailable');
     expect(lit()).toBe(false);
-    await press(card, '.todo-sb-segment:first-child');
+    await press(card, '.todo-sb-segment[data-mode="lists"]');
     expect(lit()).toBe(true);
-    await press(card, '.todo-sb-segment:last-child');
+    await press(card, '.todo-sb-segment[data-mode="today"]');
     expect(lit()).toBe(false);
   });
 });
@@ -784,10 +841,10 @@ describe('the sidebar under the filter', () => {
   it('counts the shown lists alone, in the Today segment and ◧’s dot', async () => {
     const card = await mount(MENU, home());
     await measure(card);
-    expect(text($(card, '.todo-sb-segment:last-child'))).toBe('Today 3');
+    expect(text($(card, '.todo-sb-segment[data-mode="today"]'))).toBe('Today 3');
     await toggle(card, CHORES);
     // Shopping holds nothing dated: Today keeps its segment, as Chores keeps dates, at no count.
-    expect(text($(card, '.todo-sb-segment:last-child'))).toBe('Today');
+    expect(text($(card, '.todo-sb-segment[data-mode="today"]'))).toBe('Today');
     await press(card, '.todos-button');
     expect($(card, '.todos-button')!.classList.contains('overdue')).toBe(false);
     await toggle(card, CHORES);
