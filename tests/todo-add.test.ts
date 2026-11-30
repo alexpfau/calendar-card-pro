@@ -8,16 +8,19 @@
  * Friday, November 20, 2026, 10:00 UTC. Every name is invented.
  */
 
-import { html } from 'lit';
+import { css, html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type * as PopoverModel from '../src/interaction/popover-model';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { cardStyles } from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -707,5 +710,51 @@ describe('a write that finishes after its showing', () => {
     await settle([popover, card]);
     expect(root.querySelector('dialog')?.open).toBe(true);
     expect(root.querySelector('.todo-add-switch')).not.toBeNull();
+  });
+});
+
+/**
+ * The switch's shape (backlog item 522): a pill track holding pill modes, the shape the toolbar's
+ * view switcher draws, where track and segments are each rounded to half their height. The
+ * switch's height follows the pointer (28 px, 44 px for a finger), so it is rounded as a pill is
+ * at any height rather than to a half it would have to restate.
+ */
+describe('the Event | To-do switch’s shape', () => {
+  const at = (sheet: string, selector: string, property: string, media: string[] = []) =>
+    declarations(sheet)
+      .filter(
+        (each) =>
+          each.selectors.includes(selector) &&
+          each.property === property &&
+          each.at.join('|') === media.join('|'),
+      )
+      .map((each) => each.value);
+
+  it('rounds the view switcher’s track and segments to half their height', () => {
+    const sheet = cardStyles.cssText;
+    for (const selector of ['.view-switcher', '.view-switcher-segment']) {
+      const [radius] = at(sheet, selector, 'border-radius');
+      const [height] = at(sheet, selector, 'height');
+      expect(parseFloat(radius) * 2, selector).toBe(parseFloat(height));
+    }
+  });
+
+  it('draws its track and its modes as pills, whatever height the pointer gives them', () => {
+    const sheet = todoStyles(css).cssText;
+    for (const selector of ['.todo-add-switch', '.todo-add-mode']) {
+      expect(at(sheet, selector, 'border-radius'), selector).toEqual(['999px']);
+    }
+    expect(at(sheet, '.todo-add-mode', 'min-block-size', ['@media (pointer: coarse)'])).toEqual([
+      '44px',
+    ]);
+  });
+
+  it('draws its track and the shown mode where colors are forced, which drop their fills', () => {
+    const sheet = todoStyles(css).cssText;
+    const forced = ['@media (forced-colors: active)'];
+    expect(at(sheet, '.todo-add-switch', 'outline', forced)).toEqual(['1px solid CanvasText']);
+    const pressed = ".todo-add-mode[aria-pressed='true']:not(:focus-visible)";
+    expect(at(sheet, pressed, 'outline', forced)).toEqual(['2px solid Highlight']);
+    expect(at(sheet, pressed, 'outline-offset', forced)).toEqual(['-2px']);
   });
 });
