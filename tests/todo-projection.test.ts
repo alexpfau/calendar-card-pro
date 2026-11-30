@@ -1150,6 +1150,108 @@ describe('Columns', () => {
     expect($$(card, '.todo-across')).toEqual([]);
     expect(datedEntryOf(dayOf(card, '2026-06-17'))).not.toBeNull();
   });
+
+  /** Every style rule a card's shadow root holds, the kit's included, at any depth. */
+  const styleRules = (card: Card) => {
+    const rules: CSSStyleRule[] = [];
+    const walk = (list: CSSRuleList) => {
+      for (const rule of [...list]) {
+        if ('selectorText' in rule) rules.push(rule as CSSStyleRule);
+        if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of card.shadowRoot!.adoptedStyleSheets) walk(sheet.cssRules);
+    return rules;
+  };
+  const matching = (rules: CSSStyleRule[], element: Element) =>
+    rules.filter((rule) => {
+      try {
+        return element.matches(rule.selectorText);
+      } catch {
+        return false;
+      }
+    });
+  /** Containment that makes a box lay out on its own, which ends a subgrid. Chromium applies
+   * layout containment with `container-type: inline-size` and `size`. */
+  const SUBGRID_ENDING =
+    /(?:^|[;{\s])(?:container(?:-type)?\s*:[^;}]*\b(?:inline-size|size)\b|contain\s*:[^;}]*\b(?:layout|paint|strict|content|size)\b)/;
+
+  // Backlog item 508: a day column holding today's overdue count was made a size container, and
+  // in Chromium that laid its lanes out apart from every other day's.
+  it.each([
+    ['an overdue count, no list in a lane', 'none', {}],
+    [
+      'an overdue count and a list in a lane',
+      'lane',
+      { todo_lists: [{ entity: CHORES, lane: BEN }, LISTS[1]] },
+    ],
+    [
+      'a list in a lane of its own',
+      'own',
+      { todo_lists: [{ entity: CHORES, lane: 'Household' }, LISTS[1]] },
+    ],
+    [
+      'a list in a lane, no overdue count',
+      'quiet',
+      { todo_lists: [{ entity: CHORES, lane: ANNA }, LISTS[1]] },
+    ],
+  ] as const)(
+    'lays every day out on the lane heads’ rows with %s',
+    async (_name, shape, config) => {
+      if (shape === 'quiet') {
+        lists[CHORES] = CHORE_ITEMS.filter((item) => (item as { uid: string }).uid !== 'c4');
+        lists[SHOPPING] = [];
+      }
+      const card = await mount({ ...COLUMNS, days_to_show: 3, lanes: true, ...config }, 1200);
+      expect(drewColumns(card)).toBe(true);
+      const entry = datedEntryOf(dayOf(card, '2026-06-17'));
+      expect(entry !== null).toBe(shape !== 'quiet');
+      if (shape === 'lane' || shape === 'own' || shape === 'quiet') {
+        expect($$(card, '.lane-cell .todo-cell').length).toBeGreaterThan(0);
+      }
+      const heads = $$(card, '.column-grid > .lane-header');
+      if (shape === 'own') expect(heads.map((head) => head.dataset.lane)).toContain('Household');
+      const rows = Number(
+        /repeat\((\d+), auto\)/.exec($(card, '.column-grid')!.style.gridTemplateRows)![1],
+      );
+      const rules = styleRules(card);
+      expect(rules.length).toBeGreaterThan(100);
+      const days = $$(card, '.column-grid > .day-column');
+      expect(days).toHaveLength(3);
+      for (const day of days) {
+        // Each day spans the header's row and every lane's, as a subgrid of the card's rows...
+        expect(day.style.gridRow).toBe(`2 / span ${rows + 1}`);
+        // ...a lane's cell in the row its head stands in (the day starts on the card's row 2)...
+        for (const [index, head] of heads.entries()) {
+          const cell = day.querySelector<HTMLElement>(
+            `.lane-cell[data-lane="${head.dataset.lane}"]`,
+          )!;
+          expect(Number(cell.style.gridArea.split('/')[0]) + 1).toBe(Number(head.style.gridRow));
+          expect(index + 3).toBe(Number(head.style.gridRow));
+        }
+        // ...nothing else in its rows: the header, its rule and the entry share the header's...
+        const own = [...day.children].filter((child) => !child.classList.contains('column-lanes'));
+        for (const child of own) {
+          expect(
+            child.matches('.column-day-header, .column-header-separator, .todo-entry-date'),
+          ).toBe(true);
+        }
+        if (day.querySelector(':scope > .todo-entry-date')) {
+          for (const child of own.filter((each) => !each.matches('.column-header-separator'))) {
+            const area = matching(rules, child)
+              .map((rule) => rule.style.getPropertyValue('grid-area'))
+              .filter(Boolean);
+            expect(area[area.length - 1]?.replace(/\s/g, '')).toBe('1/1');
+          }
+        }
+        // ...and no containment, which would lay it out on its own rows instead of the card's.
+        const contained = matching(rules, day)
+          .filter((rule) => SUBGRID_ENDING.test(rule.style.cssText))
+          .map((rule) => rule.cssText);
+        expect(contained).toEqual([]);
+      }
+    },
+  );
 });
 
 describe('a wide month', () => {
