@@ -236,7 +236,7 @@ function leaves(root: ShadowRoot): Element[] {
 const TODO_SURFACES =
   '.todo-sidebar, .todo-view, .view-switcher[data-minimal], .todo-status, .todos-button, .todos-entry, ' +
   '.legend-chip.todo-list, .legend-menu-row.todo-list, ' +
-  '.todo-cell, .todo-line, .todo-month-mark, .todo-dl-head .todo-entry, ' +
+  '.todo-cell, .todo-line, .todo-month-mark, .todo-dl-head .todo-entry, .todo-entry-date, ' +
   '.month-more.todo-cal, .todo-grid-pill, .todo-grid-mark, .todo-grid-day';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
@@ -387,16 +387,15 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-board-card ⊃ span.todo-list-name',
         '.todo-board-card ⊃ svg.todo-icon',
         '.todo-board-card ⊃ svg.todo-icon.todo-chevron',
-        // A day's to-do cell and its overdue entry's cell: the hidden "Edit item" their details
-        // buttons are described by, once a day, which no pointer meets.
-        '.todo-cell-entry ⊃ span',
+        // A day's to-do cell: the hidden "Edit item" its details buttons are described by, once a
+        // day, which no pointer meets.
         '.todo-cell[data-key] ⊃ span',
-        // The overdue entry, its line on a wide month's free track, and its part of the date-row
-        // mark: the To-dos page, as "+N more" of to-dos is.
+        // The overdue entry, on a List day's date and beside a Day List's header, its line on a
+        // wide month's free track, and its part of the date-row mark: the To-dos page, as "+N more"
+        // of to-dos is.
         '.todo-entry ⊃ span.todo-entry-count',
         '.todo-entry ⊃ span.todo-entry-words',
         '.todo-entry ⊃ svg.todo-entry-glyph',
-        '.todo-entry ⊃ svg.todo-icon.todo-chevron',
         '.todo-entry-line ⊃ svg.todo-entry-glyph',
         // Grid's overdue entry in the band, a marker standing for several, and a day's mark: the
         // To-dos page; a pill or a marker of one to-do: its list.

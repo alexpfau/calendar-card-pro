@@ -31,8 +31,9 @@ export interface TodoRows {
   readonly entry?: boolean;
   /**
    * On a day drawn in lanes, which rows these are: a lane's, by its key, its list's to-dos among its
-   * events, or `null` for the day's own row under the lanes, holding the overdue entry, the to-dos
-   * no drawn lane takes and the day's one "+N more" (spec §5). Absent for a day without lanes.
+   * events, or `null` for the day's own row under the lanes, which holds the events of calendars
+   * in no lane and the day's one "+N more" at its end (spec §5). A to-do of a list in no drawn lane
+   * is drawn nowhere. Absent for a day without lanes.
    */
   readonly lane?: string | null;
   /** The lanes drawn, by key, in order, beside `lane`. */
@@ -127,8 +128,8 @@ export interface TodoLeaves {
   /** A day's rows, its events among them, in the day's order (spec §4.1). */
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
   /**
-   * Whether a day drawn in lanes draws any of its to-dos in a lane, by its key, or in its own row
-   * under them for `null` (spec §5).
+   * Whether a day drawn in lanes draws any of its to-dos in a lane, by its key, or its "+N more" in
+   * its own row under them for `null` (spec §5).
    */
   inLane(todos: unknown, lane: string | null, lanes: ReadonlyArray<string>): boolean;
   /** How many rows a day's to-dos take in a Day List. */
@@ -147,6 +148,12 @@ export interface TodoLeaves {
   ): { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> };
   /** A Day List's header with the overdue entry beside it (spec §4.6). */
   header(todos: unknown, header: TemplateResult): TemplateResult;
+  /**
+   * Today's overdue entry on its date (backlog item 493), as "⊙ N" whose name keeps its words, or
+   * `nothing` on any other day: drawn by the card in a part of its own after a List day's date or a
+   * Columns day's header, so its coming and going replaces nothing of the date.
+   */
+  dated(todos: unknown): unknown;
 }
 
 let leaves: TodoLeaves | undefined;

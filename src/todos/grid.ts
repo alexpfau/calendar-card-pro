@@ -59,10 +59,11 @@ export interface GridHelpers {
 
 /** A day's timed to-dos as one render found them. */
 interface Timed {
-  /** Those a marker may draw, each with its lane's place, -1 for the whole day. */
+  /**
+   * Those a marker may draw, each with its lane's place, -1 for the whole day; on a laned grid none
+   * whose list no lane drawn takes, which is drawn and counted nowhere (spec §5, amended).
+   */
   readonly slotted: ReadonlyArray<{ readonly todo: DayTodo; readonly lane: number }>;
-  /** Those no lane takes on a laned grid: counted in the day's mark. */
-  readonly laneless: number;
   /** What a measurement of them is good for: the hours, the lanes, every to-do's minute and lane. */
   readonly sig: string;
 }
@@ -157,7 +158,6 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   /** A day's timed to-dos, each in its lane where the grid draws lanes. */
   const timedOf = (session: Session, day: CalendarDay, input: TodoGridInput): Timed => {
     const slotted: Array<{ todo: DayTodo; lane: number }> = [];
-    let laneless = 0;
     for (const todo of day.todos) {
       if (todo.minute === null) continue;
       if (input.lanes.length === 0) {
@@ -166,8 +166,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }
       // On a laned grid a list draws in the lane it names, and nowhere across the others.
       const lane = input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
-      if (lane < 0) laneless += 1;
-      else slotted.push({ todo, lane });
+      if (lane >= 0) slotted.push({ todo, lane });
     }
     const sig = [
       input.startMin,
@@ -175,7 +174,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       input.lanes.join(','),
       ...slotted.map(({ todo, lane }) => `${todo.row.key}@${todo.minute}@${lane}`),
     ].join('|');
-    return { slotted, laneless, sig };
+    return { slotted, sig };
   };
 
   //---------------------------------------------------------------------------
@@ -483,7 +482,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       // Measured for these to-dos, these hours and these lanes, or nothing is drawn yet.
       const markers = placed && placed.sig === times.sig ? placed.plan : undefined;
       const hidden = markers ? markers.hidden.length : times.slotted.length;
-      const count = plan.left + times.laneless + hidden;
+      const count = plan.left + hidden;
       // Its overdue part where the entry has its place and no band row, drawn or held unseen.
       const overdue = day.entryPlace && plan.entryRow === undefined;
       if (count > 0 || overdue) marks.push(mark(day, column, count, overdue, state.head));

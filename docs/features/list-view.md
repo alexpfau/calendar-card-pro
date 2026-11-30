@@ -170,6 +170,28 @@ second would not appear at all. Complete days stretch only the card's own limit:
 still shows no more days than `compact_days_to_show`, and events a calendar's own cap held
 back stay hidden.
 
+### With To-do Lists
+
+On a card with [to-do lists](/features/todos#on-calendar-days), the compact limits count a day's
+to-dos as they count its events, so a folded card stays as short with to-dos as without.
+
+```yaml
+todo_lists:
+  - todo.chores
+list:
+  compact_events_to_show: 6 # six rows in all, events and to-dos together
+```
+
+- `compact_events_to_show` counts each to-do row in the order the day draws it, among its events,
+  and stops where the limit does. The overdue count on today's date and a day's **+N more** count
+  nothing, and a day the limit cuts off part-way draws no **+N more**: the rest is behind the card's
+  expand control, as cut events are.
+- `compact_events_complete_days` draws a started day whole, its to-dos included.
+- `compact_days_to_show` counts a day of to-dos alone as a day. A folded card adds such a day no
+  later than the last day its events reach.
+- `compact_events_to_show: 0` holds to-dos back with the events until the card is expanded.
+- `skip_first_events` skips events only: a day's to-dos stay on it, on both cards.
+
 ### Compact & Expanded Heights
 
 `compact_card_height` gives a list card a height of its own while it is compact, so it can sit

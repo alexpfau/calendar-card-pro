@@ -15,6 +15,7 @@ import {
   type DayTodo,
   type MonthDayRoom,
   TODO_ROWS_PER_DAY,
+  budgetDays,
   capTodos,
   composeDays,
   dayKey,
@@ -23,6 +24,7 @@ import {
   overdueCount,
   planMonthDay,
   projectTodos,
+  splitByLane,
 } from '../src/todos/project';
 import type { TodoItem } from '../src/todos/store';
 
@@ -290,18 +292,35 @@ describe('a day’s order beside its events', () => {
 });
 
 describe('List’s and Columns’ cap', () => {
-  it('draws eight to-dos a day and one "+N more" after the eighth, never capping events', () => {
+  it('draws eight to-dos a day and one "+N more" at the end of the day, never capping events', () => {
     const events = [timed('Standup', '08:00'), timed('Dentist', '23:00')];
     const many = Array.from({ length: 11 }, (_, at) => todo(`T${at}`, '12:00', 0, at));
     const drawn = capTodos(mergeDay(events, many, '2026-06-17', false));
+    // After the day's last event, not after its eighth to-do (backlog item 493).
     expect(names(drawn, events)).toEqual([
       'Standup',
       ...many.slice(0, TODO_ROWS_PER_DAY).map((each) => `○ ${each.row.item.summary}`),
-      '+3',
       'Dentist',
+      '+3',
     ]);
     const few = mergeDay(events, many.slice(0, 8), '2026-06-17', false);
     expect(capTodos(few)).toEqual(few);
+  });
+
+  it('caps a laned day over its lanes alone, a list in no lane drawn and counted nowhere', () => {
+    const anna = Array.from({ length: 5 }, (_, at) => todo(`A${at}`, '09:00', 0, at));
+    const ben = Array.from({ length: 5 }, (_, at) => todo(`B${at}`, '10:00', 1, at));
+    const none = Array.from({ length: 4 }, (_, at) => todo(`N${at}`, '08:00', 2, at));
+    const lane = (each: DayTodo) => {
+      const name = each.row.item.summary;
+      return name.startsWith('A') ? 'anna' : name.startsWith('B') ? 'ben' : null;
+    };
+    const split = splitByLane([...none, ...anna, ...ben], false, lane);
+    expect([...split.lanes.keys()]).toEqual(['anna', 'ben']);
+    expect(titles(split.lanes.get('anna'))).toEqual(['A0', 'A1', 'A2', 'A3', 'A4']);
+    expect(titles(split.lanes.get('ben'))).toEqual(['B0', 'B1', 'B2']);
+    expect(split.more).toBe(2);
+    expect(splitByLane(none, false, lane)).toEqual({ lanes: new Map(), more: 0 });
   });
 });
 
@@ -450,7 +469,20 @@ describe('the days a layout draws', () => {
     expect(composed[2]).toBe(days[2]);
   });
 
-  it('adds a day of to-dos alone inside the page only, and none while collapsed', () => {
+  it('keeps a day’s "No events" where what it gains does not take its place', () => {
+    const composed = composeDays(
+      days,
+      new Map([['2026-06-18', 'entry']]),
+      bounds,
+      false,
+      made,
+      (todos) => todos !== 'entry',
+    );
+    expect(composed[1].events).toBe(days[1].events);
+    expect(composed[1].todos).toBe('entry');
+  });
+
+  it('adds a day of to-dos alone inside the bounds only, and none without bounds', () => {
     const attached = new Map([
       ['2026-06-19', 'c'],
       ['2026-06-24', 'out'],
@@ -468,5 +500,118 @@ describe('the days a layout draws', () => {
         dayKey(new Date(day.timestamp)),
       ),
     ).toEqual(['2026-06-20', '2026-06-19', '2026-06-18', '2026-06-17']);
+  });
+});
+
+describe('a collapsed compact List’s budget', () => {
+  interface Day {
+    timestamp: number;
+    events: CalendarEventData[];
+    todos: DayTodo[];
+  }
+  const day = (date: number, events: CalendarEventData[], todos: DayTodo[] = []): Day => ({
+    timestamp: new Date(2026, 5, date).getTime(),
+    events,
+    todos,
+  });
+  const empty = (date: number): Day =>
+    day(date, [
+      {
+        summary: 'No events',
+        start: { date: `2026-06-${date}` },
+        end: { date: `2026-06-${date}` },
+        _isEmptyDay: true,
+      },
+    ]);
+  const cut = (each: Day, events: CalendarEventData[], todos: DayTodo[]): Day => ({
+    ...each,
+    events,
+    todos,
+  });
+  const run = (days: Day[], budget: Parameters<typeof budgetDays>[1], latestFirst = false) =>
+    budgetDays(days, budget, latestFirst, (each) => each.todos, cut).map(
+      (each) =>
+        `${new Date(each.timestamp).getDate()}: ${[
+          ...each.events.map((event) => event.summary),
+          ...titles(each.todos).map((title) => `○ ${title}`),
+        ].join(', ')}`,
+    );
+  const DAYS = [
+    day(17, [timed('Standup', '08:00'), timed('Dentist', '15:00')], [todo('Call', '09:00')]),
+    empty(18),
+    day(
+      19,
+      [{ ...timed('Swim', '09:00'), start: { dateTime: '2026-06-19T09:00:00Z' } }],
+      [todo('Bins', '07:00'), todo('Plants', '12:00')],
+    ),
+    day(20, [], [todo('Bake', '10:00')]),
+  ];
+
+  it('counts to-do rows with events in the order drawn, and cuts the day it runs out in', () => {
+    expect(run(DAYS, { events: 4, completeDays: false })).toEqual([
+      '17: Standup, Dentist, ○ Call',
+      '18: No events',
+      '19: ○ Bins',
+    ]);
+    // Enough for everything: every day as it was, the empty one included.
+    expect(run(DAYS, { events: 20, completeDays: false })).toEqual([
+      '17: Standup, Dentist, ○ Call',
+      '18: No events',
+      '19: Swim, ○ Bins, ○ Plants',
+      '20: ○ Bake',
+    ]);
+  });
+
+  it('draws a started day whole under compact_events_complete_days', () => {
+    expect(run(DAYS, { events: 4, completeDays: true })).toEqual([
+      '17: Standup, Dentist, ○ Call',
+      '18: No events',
+      '19: Swim, ○ Bins, ○ Plants',
+    ]);
+    expect(run(DAYS, { events: 3, completeDays: true })).toEqual(['17: Standup, Dentist, ○ Call']);
+  });
+
+  it('counts a day of to-dos alone among compact_days_to_show, and an empty day not at all', () => {
+    expect(run(DAYS, { days: 2, completeDays: false })).toEqual([
+      '17: Standup, Dentist, ○ Call',
+      '18: No events',
+      '19: Swim, ○ Bins, ○ Plants',
+    ]);
+    expect(run(DAYS, { days: 3, events: 99, completeDays: false })).toHaveLength(4);
+  });
+
+  it('cuts a day past its eighth to-do before "+N more", which a cut day then draws none of', () => {
+    const many = Array.from({ length: 10 }, (_, at) => todo(`T${at}`, '12:00', 0, at));
+    // Eight drawn rows fit: the day is whole, all ten kept for its "+2 more".
+    expect(
+      budgetDays(
+        [day(17, [], many)],
+        { events: 8, completeDays: false },
+        false,
+        (each) => each.todos,
+        cut,
+      )[0].todos,
+    ).toHaveLength(10);
+    // Seven: the day is cut to them, and no "+N more" counts what the expand control holds.
+    const seven = budgetDays(
+      [day(17, [], many)],
+      { events: 7, completeDays: false },
+      false,
+      (each) => each.todos,
+      cut,
+    )[0];
+    expect(
+      capTodos(mergeDay([], seven.todos, '2026-06-17', false)).map((item) => item.kind),
+    ).toEqual(Array(7).fill('todo'));
+  });
+
+  it('counts in the order a latest-first list draws', () => {
+    const reversed = [...DAYS]
+      .reverse()
+      .map((each) => ({ ...each, events: [...each.events].reverse() }));
+    expect(run(reversed, { events: 3, completeDays: false }, true)).toEqual([
+      '20: ○ Bake',
+      '19: Swim, ○ Plants',
+    ]);
   });
 });
