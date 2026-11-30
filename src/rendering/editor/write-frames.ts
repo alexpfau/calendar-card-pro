@@ -299,9 +299,9 @@ export function withValue(
 }
 
 /**
- * Keys for a list the editor did not change itself, such as one edited in YAML: each place keeps
- * the key it had, and a place the list did not have before takes a new one. What a change from
- * outside did to the entries cannot be known, so their places are all there is to go by.
+ * Keys for a list whose length moved where nothing moved its keys with it, a fallback no write or
+ * adopted configuration takes (`entryKeysFromOutside` serves a change from outside): each place keeps
+ * the key it had, and a place the list did not have before takes a new one.
  *
  * @param keys - The keys as they were
  * @param length - How many the list holds now
@@ -341,8 +341,48 @@ export function carryEntryKeys(
 ): number[] {
   const queues = new Map<string, number[]>();
   before.forEach((entry, at) => {
-    const id = entityIdOf(entry);
+    const id = calendarOf(entry);
     if (at < keys.length) queues.set(id, [...(queues.get(id) ?? []), keys[at]]);
   });
-  return after.map((entry) => queues.get(entityIdOf(entry))?.shift() ?? mint());
+  return after.map((entry) => queues.get(calendarOf(entry))?.shift() ?? mint());
+}
+
+/**
+ * The calendar an entry names, to group entries by: its id, or `''` for an entry naming none, as
+ * one whose `entity` is not a string does. Such entries share one group, whose keys are carried in
+ * order as any calendar's are, never by the identity of an object a copy of the configuration
+ * replaces.
+ *
+ * @param entry - The entry as stored
+ * @returns The id, or `''`
+ */
+function calendarOf(entry: string | Types.EntityConfig): string {
+  const id: unknown = entityIdOf(entry);
+  return typeof id === 'string' ? id : '';
+}
+
+/**
+ * Keys for an entry list after a configuration from outside the editor, as YAML edited elsewhere,
+ * another tab or Home Assistant's own Undo hands it over. Such a change says nothing of which entry
+ * is which: an entry moved cannot be told from two edited in place, an entry edited from one
+ * replaced, nor one entry from another holding the same, and a revert can hand an entry back what
+ * another held a moment before. So a list left exactly as it was, written the same way, keeps every
+ * key, and any other takes a new key for every entry: each key retires, closing its page, and a
+ * late edit from that page writes nothing. Closing a page is always safe; writing onto an entry
+ * the page was not opened for is not.
+ *
+ * @param before - The list as it was
+ * @param keys - A key per entry of `before`
+ * @param after - The list as it is now
+ * @param mint - Makes a new key
+ * @returns A key per entry of `after`, in order
+ */
+export function entryKeysFromOutside(
+  before: ReadonlyArray<string | Types.EntityConfig>,
+  keys: ReadonlyArray<number>,
+  after: ReadonlyArray<string | Types.EntityConfig>,
+  mint: () => number,
+): number[] {
+  if (keys.length === before.length && deepEqual(before, after)) return [...keys];
+  return after.map(() => mint());
 }

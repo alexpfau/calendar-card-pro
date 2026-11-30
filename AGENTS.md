@@ -2301,6 +2301,17 @@ above it or an undo. `_writeList` stores the keys **before** `_report`, because 
 can arrive before it returns. Quick Setup still rebuilds the list a calendar at a time and carries
 the keys through `write-frames.ts` › `carryEntryKeys`, which relies on the same rule: each
 calendar's entries keep their order, so the n-th entry of a calendar keeps the n-th key it had.
+A configuration from outside the editor, such as YAML edited elsewhere, another tab or Home
+Assistant's own Undo, keeps to no such rule and says nothing of which entry is which: an entry moved
+cannot be told from two edited in place, nor one entry from another holding the same, and a revert
+can hand an entry what another held a moment before. So `entryKeysFromOutside` keeps every key only
+for a list left exactly as it was, written the same way; any other change to `entities` gives every
+entry a new key, closing an open entry page, and a late edit from it writes nothing. Closing a page
+is always safe; writing onto an entry the page was not opened for is not, so do not match entries by
+place, calendar or content there. A configuration matching an earlier write rather than the last is
+a change from outside too, never passed over: it cannot be told from a genuine revert, and passing
+a revert over would leave the editor holding what Home Assistant does not, for its next write to
+put back.
 
 **A calendar's page belongs to no layout.** Its options are stored once and apply wherever a
 layout reads them, so its fields are built for every layout the card can show, plus the one a
