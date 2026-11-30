@@ -3054,6 +3054,21 @@ describe('what the to-do stylesheet keeps', () => {
       'box-shadow: var(--todo-selected-shadow)',
     ]);
 
+    // Under both, white or black by the text's luminance, as opaqueSurface picks the toolbar's,
+    // where relative colors are safe (relative-color-gate.test.ts); Canvas elsewhere.
+    const channel = 'clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)';
+    expect(
+      rules()
+        .filter(
+          (rule) =>
+            rule.selector === ".todo-sb-segment[aria-pressed='true']" &&
+            rule.at.startsWith('@supports (color: oklch(from red l c h))'),
+        )
+        .flatMap((rule) => rule.declarations),
+    ).toEqual([
+      `background-color: rgb( from var(--primary-text-color) ${channel} ${channel} ${channel} / 1 )`,
+    ]);
+
     function toolbar(sheet: string) {
       return declared(sheet, lightDark, '.card-toolbar', '--calendar-card-toolbar-selected')[0];
     }

@@ -1570,6 +1570,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-shadow: var(--todo-selected-shadow);
     }
 
+    /* Under both, the backing the view switcher's own reads from the text rather than the scheme:
+       black under light text, white under dark, the luminance split at its midpoint as
+       opaqueSurface does, so a theme whose text contradicts its scheme still reads. */
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-sb-segment[aria-pressed='true'] {
+        background-color: rgb(
+          from var(--primary-text-color)
+            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)
+            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)
+            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255) / 1
+        );
+      }
+    }
+
     .todo-sb-segment:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: -2px;
