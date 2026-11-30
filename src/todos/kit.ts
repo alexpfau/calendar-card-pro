@@ -24,7 +24,7 @@ import type { TodoLeaves } from '../rendering/todo-seam';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 6;
+export const KIT_VERSION = 7;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already

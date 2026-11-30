@@ -100,6 +100,12 @@ export interface TodoGridParts {
   readonly plane: unknown;
 }
 
+/**
+ * One segment of a narrow month day's capsule: an event, by its index among the day's events, or a
+ * to-do, in its list's color, as though the list were a calendar.
+ */
+export type TodoNarrowMark = { readonly event: number } | { readonly color: string };
+
 /** What the layouts draw a day holding to-dos with. */
 export interface TodoLeaves {
   /** Grid's to-dos, placed where its events leave room (spec §4.4). */
@@ -117,8 +123,14 @@ export interface TodoLeaves {
   more(todos: unknown, events: number, hidden: number): string;
   /** A wide month day's to-dos, placed on the tracks its events leave free (spec §4.5). */
   month(todos: unknown, day: TodoMonthDay): TodoMonthCell;
-  /** A narrow month day's to-do mark, where it draws one, and its name's to-dos (spec §4.6). */
-  narrow(todos: unknown): { readonly name: string; readonly ring?: TemplateResult };
+  /**
+   * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its
+   * name's to-dos (spec §4.6).
+   */
+  narrow(
+    todos: unknown,
+    events: ReadonlyArray<CalendarEventData>,
+  ): { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> };
   /** A Day List's header with the overdue entry beside it (spec §4.6). */
   header(todos: unknown, header: TemplateResult): TemplateResult;
 }

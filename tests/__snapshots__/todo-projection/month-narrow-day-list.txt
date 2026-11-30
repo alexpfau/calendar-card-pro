@@ -291,24 +291,23 @@
             #text "16"
         #text "\n    "
         #comment "?lit$#$"
-        <span class="todo-narrow-row" aria-hidden="true">
+        <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
-          <span class="month-narrow-marks" aria-hidden="true">
-            #comment "?lit$#$"
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-          #comment "?lit$#$"
-          <span class="todo-narrow-ring todo-cal">
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
         #text "\n  "
       #comment ""
       #comment ""
@@ -320,21 +319,26 @@
             #text "17"
         #text "\n    "
         #comment "?lit$#$"
-        <span class="todo-narrow-row" aria-hidden="true">
+        <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
-          <span class="month-narrow-marks" aria-hidden="true">
-            #comment "?lit$#$"
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-          #comment "?lit$#$"
-          <span class="todo-narrow-ring todo-cal todo-overdue">
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
         #text "\n  "
       #comment ""
       #comment ""
@@ -346,27 +350,56 @@
             #text "18"
         #text "\n    "
         #comment "?lit$#$"
-        <span class="todo-narrow-row" aria-hidden="true">
+        <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
-          <span class="month-narrow-marks" aria-hidden="true">
-            #comment "?lit$#$"
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-          #comment "?lit$#$"
-          <span class="todo-narrow-ring todo-cal">
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
         #text "\n  "
       #comment ""
       #comment ""
@@ -394,15 +427,14 @@
             #text "20"
         #text "\n    "
         #comment "?lit$#$"
-        <span class="todo-narrow-row" aria-hidden="true">
+        <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
-          <span class="month-narrow-marks" aria-hidden="true">
-            #comment "?lit$#$"
-            #comment ""
-            <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
-            #comment ""
-          #comment "?lit$#$"
-          <span class="todo-narrow-ring todo-cal">
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
         #text "\n  "
       #comment ""
       #comment ""
@@ -451,12 +483,11 @@
             #text "23"
         #text "\n    "
         #comment "?lit$#$"
-        <span class="todo-narrow-row" aria-hidden="true">
+        <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
-          <span class="month-narrow-marks" aria-hidden="true">
-            #comment "?lit$#$"
-          #comment "?lit$#$"
-          <span class="todo-narrow-ring todo-cal">
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          #comment ""
         #text "\n  "
       #comment ""
       #comment ""

@@ -326,6 +326,9 @@ export function itemSession(
   const watch = () => update();
   session.watchers.add(watch);
 
+  /** Whether the title was cleared, which is never written: Save waits for a title again. */
+  const blank = () => draft.summary !== undefined && !draft.summary.trim();
+
   const find = () => {
     const list = session.model().lists.find((each) => each.id === listId);
     return { list, row: list?.rows.find((row) => row.key === key) };
@@ -436,8 +439,9 @@ export function itemSession(
   };
 
   const save = (closeIt: () => void) => {
-    // Only from the form as edited: never twice, and never from a phase that sent already.
-    if (phase !== 'edit') return;
+    // Only from the form as edited: never twice, never from a phase that sent already, and never
+    // with the title cleared.
+    if (phase !== 'edit' || blank()) return;
     const { list, row } = find();
     if (!list || !row || !row.item.uid) return;
     // A list chosen means a move: to it where it can still take the to-do, otherwise nothing, and
@@ -608,6 +612,8 @@ export function itemSession(
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;
+      // Save waits for a title, as the add form's Add does; Cancel takes back a cleared one.
+      const saves = dirty && !blank();
       // What the chosen list cannot keep, then what a move is, and a repeating list's warning.
       const moveLines: string[] = [];
       if (target || chosenGone) {
@@ -913,15 +919,18 @@ export function itemSession(
                           ${
                             dirty && !gone
                               ? html`<button class="btn end" @click=${() => close(closeIt)}>
-                                    ${session.ha('ui.common.cancel', 'Cancel')}
-                                  </button>
-                                  <button
-                                    class="btn primary"
-                                    ?disabled=${chosenGone || (!!target && moveDue === null)}
-                                    @click=${() => save(closeIt)}
-                                  >
-                                    ${session.ha('ui.common.save', 'Save')}
-                                  </button>`
+                                  ${session.ha('ui.common.cancel', 'Cancel')}
+                                </button>`
+                              : nothing
+                          }${
+                            saves && !gone
+                              ? html`<button
+                                  class="btn primary"
+                                  ?disabled=${chosenGone || (!!target && moveDue === null)}
+                                  @click=${() => save(closeIt)}
+                                >
+                                  ${session.ha('ui.common.save', 'Save')}
+                                </button>`
                               : nothing
                           }
                         </div>`
@@ -1091,6 +1100,9 @@ export function addSession(
         <h2 id="popover-title" class="visually-hidden" tabindex="-1">
           ${session.ha('ui.components.todo.item.add', 'Add item')}
         </h2>
+        <button class="btn reveal" @click=${() => closeIt()}>
+          ${session.ha('ui.common.close', 'Close')}
+        </button>
         <div class="group todo-pop-head">
           <span class="bar"></span>
           <div class="stack">
@@ -1195,15 +1207,18 @@ export function addSession(
                   ${session.ha('ui.common.close', 'Close')}
                 </button>
               </div>`
-            : html`<div class="foot">
-                ${busy ? html`<span class="spinner" role="progressbar"></span>` : nothing}
-                <button class="btn end" @click=${() => closeIt()}>
-                  ${session.ha('ui.common.cancel', 'Cancel')}
-                </button>
-                <button class="btn primary" ?disabled=${!ready} @click=${() => submit(closeIt)}>
-                  ${session.ha('ui.common.add', 'Add')}
-                </button>
-              </div>`
+            : // Cancel and Add wait for a title, as the event's form waits for a change.
+              busy || title.trim()
+              ? html`<div class="foot">
+                  ${busy ? html`<span class="spinner" role="progressbar"></span>` : nothing}
+                  <button class="btn end" @click=${() => closeIt()}>
+                    ${session.ha('ui.common.cancel', 'Cancel')}
+                  </button>
+                  <button class="btn primary" ?disabled=${!ready} @click=${() => submit(closeIt)}>
+                    ${session.ha('ui.common.add', 'Add')}
+                  </button>
+                </div>`
+              : nothing
         }
       `;
     },
