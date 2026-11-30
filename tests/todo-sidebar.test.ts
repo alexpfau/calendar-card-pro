@@ -1613,3 +1613,43 @@ describe('the filter’s list rows', () => {
     expect(row.style.getPropertyValue('--calendar-card-legend-color')).toBe(ring);
   });
 });
+
+describe('a to-do’s row in the sidebar and the To-dos view', () => {
+  /** Every row's check cell and its details button, the add row's cell with them. */
+  async function rowsIn(card: Card): Promise<{ sidebar: HTMLElement[]; view: HTMLElement[] }> {
+    await measure(card, { height: 600 });
+    const sidebar = $$(card, '.todo-sb .todo-rows .todo-row:not(.todo-sb-placeholder)');
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    return { sidebar, view: $$(card, '.todo-pane-body .todo-row, .todo-add-row') };
+  }
+
+  it('starts its text 4px nearer its ring, the ring where it was, still a 40px target', async () => {
+    const card = await mount(CARD, home());
+    const { sidebar, view } = await rowsIn(card);
+    expect(sidebar.length).toBeGreaterThan(0);
+    expect(view.length).toBeGreaterThan(1);
+    // Backlog item 498: the cell gives up 4px at its end and keeps as much at its start, so its
+    // ring stays where the 44px cell centered it and the title starts 4px sooner.
+    for (const row of [...sidebar, ...view]) {
+      const check = row.querySelector('.todo-check')!;
+      expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
+        '36px',
+        '4px',
+      ]);
+    }
+  });
+
+  it('keeps the List and Columns days’ check cell, whose rows line up with the events’', () => {
+    const rules = rulesIn().filter((rule) => /\.todo-check$/.test(rule.selector));
+    const sizes = rules
+      .filter((rule) => /inline-size/.test(rule.body))
+      .map((rule) => rule.selector)
+      .sort();
+    expect(sizes).toEqual([
+      '.todo-check',
+      '.todo-sb .todo-check',
+      '.todo-view-surface .todo-check',
+    ]);
+  });
+});

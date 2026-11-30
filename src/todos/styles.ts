@@ -589,6 +589,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
+    /* In the sidebar and the To-dos view, a to-do's text starts 4px closer to its ring, about as
+       far from it as a reminders list sets its titles (backlog item 498): the cell gives up 4px at
+       its end, and keeps the ring where it was with as much at its start. Still a 40px target.
+       The List and Columns days keep their cell, whose rows line up with the events'. */
+    .todo-sb .todo-check,
+    .todo-view-surface .todo-check {
+      inline-size: 36px;
+      padding-inline-start: 4px;
+    }
+
     .todo-ring {
       box-sizing: border-box;
       display: grid;
