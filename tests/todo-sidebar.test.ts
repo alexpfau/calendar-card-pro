@@ -303,6 +303,8 @@ describe('the sidebar', () => {
     for (const row of [drawnRow, one]) {
       expect(declared(row.querySelector('.todo-check')!, 'block-size')).toContain('36px');
       expect(declared(row.querySelector('.todo-body')!, 'min-block-size')).toContain('36px');
+      // No block padding: a read-only row's check cell sits inside it, and a status line fits.
+      expect(declared(row.querySelector('.todo-body')!, 'padding-block')).toContain('0');
     }
     expect(declared(two.querySelector('.todo-check')!, 'block-size')).not.toContain('36px');
     expect(declared(two.querySelector('.todo-body')!, 'min-block-size')).not.toContain('36px');

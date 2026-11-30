@@ -1097,7 +1097,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       A one-line row is 36px tall, not 44px: a ring of 1.25em with as much again between rings,
       as a reminders list spaces its rows, and still a tap target well past 24px. The probe's row
       takes it, so --todo-sb-row and the fill count it; its check cell and details button shrink
-      with it. Two-line rows, Today mode's always, keep the 44px their two lines need.
+      with it. Its button drops its 4px block padding: a read-only row holds its check cell inside
+      the button, and a failed save's status line under the title still fits in 36px, so a row
+      never grows while the sidebar is held. Two-line rows, Today mode's always, keep the 44px
+      their two lines need.
     */
     .todo-row.todo-sb-one {
       min-block-size: 36px;
@@ -1111,6 +1114,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb.one-line .todo-rows .todo-body,
     .todo-sb-one .todo-body {
       min-block-size: 36px;
+      padding-block: 0;
     }
 
     /*
