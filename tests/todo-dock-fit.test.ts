@@ -434,4 +434,27 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     await settle([card]);
     expect(drawn(card)).toEqual({ view: 'grid', days: 7, docked: false });
   });
+
+  it('decides the dock again for an edit that starts and ends before the first render', async () => {
+    const hass = home();
+    const layout = { ...KEEPS_EVERY_DAY, view: 'grid', todo_lists: [CHORES] };
+    // This device picked Columns; the preview draws the configured Grid.
+    writeViewChoice(
+      configFingerprint({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }),
+      'column',
+    );
+    const card = document.createElement('calendar-card-pro-dev') as Card & {
+      fitToWidth(width: number): void;
+    };
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout });
+    card.hass = hass;
+    // Docked for the preview's Grid, then the preview ends before anything is drawn.
+    card.preview = true;
+    card.fitToWidth(960);
+    card.preview = false;
+    document.body.appendChild(card);
+    await settle([card]);
+    expect(card.requestedView).toBe('column');
+    expect(drawn(card)).toEqual({ view: 'column', days: 7, docked: false });
+  });
 });

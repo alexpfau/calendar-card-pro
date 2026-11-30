@@ -1927,6 +1927,9 @@ class CalendarCardPro extends LitElement {
   /** The card's own width, where `_measuredWidthPx` is its layout's beside a docked sidebar. */
   private _cardWidthPx: number | null = null;
 
+  /** Whether the card was being edited when the dock was last decided, null before then. */
+  private _dockDecidedEditing: boolean | null = null;
+
   /** Whether the sidebar's open state was decided for this configuration yet (spec §6.3). */
   private _sidebarDecided = false;
 
@@ -3485,6 +3488,7 @@ class CalendarCardPro extends LitElement {
    */
   private _syncDock(widthPx: number): boolean {
     const setup = this._todoSetup;
+    this._dockDecidedEditing = this._isBeingEdited;
     const before = `${this._docked}${this._sidebarShown}`;
     // The left column is the sidebar beside the calendar and the rail beside the To-dos view, one
     // state for both, so a switch moves neither it nor the title over the pane (spec §6.3, §7.2).
@@ -6956,12 +6960,13 @@ class CalendarCardPro extends LitElement {
       this._loadPage();
     }
     // Editing draws the configured layout and ending it the dashboard's, each docked by its own
-    // fit (`_syncDock`), so the dock is decided again either way: on a change of whether it is
-    // edited, which the first update's flags, false from the start, are not.
-    if (this._todoSetup.kind !== 'none') {
-      const was = (key: 'editMode' | 'preview') =>
-        changedProps.has(key) ? !!changedProps.get(key) : this[key];
-      if ((was('editMode') || was('preview')) !== this._isBeingEdited) this._reconcileDock();
+    // fit (`_syncDock`), so the dock is decided again where it was last decided for the other.
+    if (
+      this._todoSetup.kind !== 'none' &&
+      this._dockDecidedEditing !== null &&
+      this._dockDecidedEditing !== this._isBeingEdited
+    ) {
+      this._reconcileDock();
     }
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
       this._carriedDay = null;
