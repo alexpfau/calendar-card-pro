@@ -1916,6 +1916,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-ring {
         border-color: CanvasText;
       }
+      /* A heading's word takes the system's text color here, so its chevron gives up its ink. */
+      .todo-sb-head .todo-chevron.todo-list-heading,
+      .todo-sb-head .todo-chevron.todo-sb-section-overdue {
+        color: inherit;
+      }
       .todo-ring::before {
         background: Highlight;
       }

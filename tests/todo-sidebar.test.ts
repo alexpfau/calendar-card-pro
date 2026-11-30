@@ -230,8 +230,20 @@ function choices(): Record<string, unknown>[] {
  * The to-do stylesheet's rules, one per selector, with what each declares; rules inside an
  * at-rule are read as though they stood alone, which is all these tests ask of them.
  */
-function styleRules(): Array<{ selector: string; body: string }> {
-  const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+function styleRules(
+  media: 'screen' | 'forced' = 'screen',
+): Array<{ selector: string; body: string }> {
+  const sheet = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  // The forced-colors block, read apart: by default left out, so a rule for forced colors never
+  // reads as winning in the default rendering; with 'forced', alone.
+  const start = sheet.indexOf('@media (forced-colors: active)');
+  let end = sheet.indexOf('{', start) + 1;
+  for (let depth = 1; depth > 0; end += 1)
+    depth += sheet[end] === '{' ? 1 : sheet[end] === '}' ? -1 : 0;
+  const source =
+    media === 'forced'
+      ? sheet.slice(sheet.indexOf('{', start) + 1, end - 1)
+      : sheet.slice(0, start) + sheet.slice(end);
   return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) =>
     selectors.split(',').map((selector) => ({ selector: selector.trim(), body })),
   );
@@ -1229,6 +1241,15 @@ describe('the sidebar’s slots and geometry', () => {
         ),
         part,
       ).toBe(true);
+    }
+    // In forced colors a word takes the system's text color, so its chevron gives up its ink too.
+    for (const section of ['overdue', 'today']) {
+      const chevron = $(card, `[data-block-key="${section}"] .todo-sb-head .todo-chevron`)!;
+      const forced = styleRules('forced').filter((rule) => chevron.matches(rule.selector));
+      expect(
+        forced.map((rule) => /color:\s*inherit/.test(rule.body)),
+        section,
+      ).toContain(true);
     }
     const coming = '[data-block-key="coming"] .todo-sb-head';
     expect($(card, `${coming} .todo-list-name`)?.classList.contains('todo-list-heading')).toBe(
