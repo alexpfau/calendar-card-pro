@@ -603,6 +603,34 @@ export function renderLabel(
 }
 
 /**
+ * An event's label run on a line one line of text high, a Month line's or a banner's: every
+ * contributing calendar's label for a merged duplicate, and a label written as a list, as a row
+ * draws them (`renderEventTitle`), else its calendar's one label; `nothing` where none draws.
+ * `mergedLabels` is set only where there are two to draw.
+ *
+ * @param parts - The event's shared content
+ * @param matched - Its calendar's entry, for the label's icon color and shape
+ * @returns The run, an array where it is several labels
+ */
+export function renderLabelRun(
+  parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
+  matched: Types.EntityConfig | undefined,
+): TemplateResult | TemplateResult[] | typeof nothing {
+  if (parts.mergedLabels) {
+    const drawn = parts.mergedLabels
+      .map((entry) => renderLabel(entry.value, entry.iconColor, entry.type, entry.alt))
+      .filter((label): label is TemplateResult => label !== nothing);
+    return drawn.length > 0 ? drawn : nothing;
+  }
+  return renderLabel(
+    parts.entityLabel,
+    matched?.label_icon_color,
+    matched?.label_type,
+    parts.entityLabelAlt,
+  );
+}
+
+/**
  * A calendar's label inside an all-day title pill, every part in the order it is written, ahead
  * of the title: an icon cut out of a circle in the pill's ink, a picture cropped to the same
  * circle, and an emoji or words as text of the pill. `label_icon_color` and `label_image_size`

@@ -1395,23 +1395,36 @@ export function renderBanner(
               duration,
             )
           : lasts
-            ? html`<span class="grid-banner-title">${bannerTitle(event)}</span>${duration}`
-            : html`<span class="grid-banner-title">${bannerTitle(event)}</span>`
+            ? html`<span class="grid-banner-title"
+                  >${bannerTitle(event, presentation.contentParts)}</span
+                >${duration}`
+            : html`<span class="grid-banner-title"
+                >${bannerTitle(event, presentation.contentParts)}</span
+              >`
       }
     </div>
   `;
 }
 
 /**
- * A banner's title: the event's, after a lock where it is a private event's Private.
+ * A banner's title: the event's, after a lock where it is a private event's Private, and before
+ * both its calendar's label, as a Month line and a timed block draw it (backlog item 486). The
+ * label goes inside the title, so a continuation mark still leads the banner and the title is cut
+ * before the label is. Banners are not drawn in lanes, so a lane's header never takes it.
  *
  * @param event - The banner's event
+ * @param parts - Its shared content, for its label
  * @returns The title
  */
-function bannerTitle(event: Types.CalendarEventData): TemplateResult | string {
-  return event._privateTitle
+function bannerTitle(
+  event: Types.CalendarEventData,
+  parts: Leaves.EventContentParts,
+): TemplateResult | string {
+  const label = Leaves.renderLabelRun(parts, event._matchedConfig);
+  const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
+  return label === nothing ? title : html`<span class="grid-banner-label">${label}</span>${title}`;
 }
 
 /**
@@ -1526,7 +1539,7 @@ function renderTimedBannerContent(
       aria-hidden="true"
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class="grid-banner-title">${bannerTitle(event)}</span>${duration}
+      <span class="grid-banner-title">${bannerTitle(event, parts)}</span>${duration}
       ${
         times.end === null
           ? nothing

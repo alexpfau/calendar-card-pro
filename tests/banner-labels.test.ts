@@ -1,0 +1,167 @@
+/**
+ * A calendar's label on Grid's banners (backlog item 486): ahead of the title, inside it, as a
+ * Month line and a timed block draw it, every kind of label and a merged duplicate's several.
+ * Month's bars are these banners; `month-dom.test.ts` checks a bar draws one in a card.
+ */
+import { render } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FROZEN_NOW, buildConfig } from './fixtures';
+import type * as Types from '../src/config/types';
+import { resolveEffectiveConfig } from '../src/config/view';
+import { renderGridGroupedEvents } from '../src/rendering/grid';
+import { cardStyles } from '../src/rendering/styles';
+import { groupEventsByDay } from '../src/utils/events';
+
+const hass = {
+  states: {
+    'calendar.anna': { attributes: { friendly_name: 'Anna' } },
+    'calendar.ben': { attributes: { friendly_name: 'Ben' } },
+    'person.anna': { attributes: { friendly_name: 'Anna', entity_picture: '/anna.png' } },
+  },
+} as unknown as Types.Hass;
+
+/** An all-day event over the first two days the card shows. */
+const holiday: Types.CalendarEventData = {
+  _entityId: 'calendar.anna',
+  summary: 'Holiday',
+  start: { date: '2026-06-17' },
+  end: { date: '2026-06-19' },
+};
+
+/** A timed event over two days, which multiday_banners draws as a banner. */
+const conference: Types.CalendarEventData = {
+  _entityId: 'calendar.anna',
+  summary: 'Conference',
+  start: { dateTime: '2026-06-17T09:00:00Z' },
+  end: { dateTime: '2026-06-18T17:00:00Z' },
+};
+
+/** Grid's banners for the events, the first calendar entry given. */
+function banners(
+  anna: Partial<Types.EntityConfig>,
+  events: Types.CalendarEventData[] = [holiday],
+  options: Partial<Types.Config> = {},
+): HTMLElement[] {
+  const config = buildConfig({
+    entities: [
+      { entity: 'calendar.anna', ...anna },
+      { entity: 'calendar.ben', label: '🚲' },
+    ],
+    view: 'grid',
+    days_to_show: 3,
+    time_24h: true,
+    ...options,
+  });
+  const prepared = events.map((event) => ({
+    ...event,
+    _matchedConfig: config.entities.find(
+      (entry): entry is Types.EntityConfig =>
+        typeof entry === 'object' && entry.entity === event._entityId,
+    ),
+  }));
+  const container = document.createElement('div');
+  render(
+    renderGridGroupedEvents(
+      groupEventsByDay(prepared, config, false, 'en', 'grid'),
+      resolveEffectiveConfig(config, 'grid'),
+      'en',
+      undefined,
+      hass,
+      FROZEN_NOW,
+    ),
+    container,
+  );
+  return [...container.querySelectorAll<HTMLElement>('.grid-banner')];
+}
+
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/g, ' ').trim();
+
+/** The label run leading a banner's title, as its parts' tags and classes. */
+function lead(banner: HTMLElement): string[] {
+  const title = banner.querySelector('.grid-banner-title')!;
+  const label = title.firstElementChild;
+  expect(label?.className).toBe('grid-banner-label');
+  return [...label!.children].map((part) => `${part.localName}.${part.className}`);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(FROZEN_NOW);
+});
+afterEach(() => vi.useRealTimers());
+
+describe('a banner’s label (backlog item 486)', () => {
+  it('leads the title with each kind of label, inside it', () => {
+    const [emoji] = banners({ label: '🏖️' });
+    expect(lead(emoji)).toEqual(['span.calendar-label label-emoji']);
+    expect(emoji.textContent?.trim()).toBe('🏖️Holiday');
+
+    const [words] = banners({ label: 'Anna' });
+    expect(lead(words)).toEqual(['span.calendar-label']);
+
+    const [icon] = banners({ label: 'mdi:beach', label_icon_color: 'red' });
+    expect(lead(icon)).toEqual(['ha-icon.label-icon']);
+    const glyph = icon.querySelector('ha-icon')!;
+    expect(glyph.getAttribute('icon')).toBe('mdi:beach');
+    expect(glyph.getAttribute('style')).toBe('color: red;');
+
+    const [picture] = banners({ label: 'person.anna' });
+    expect(lead(picture)).toEqual(['img.label-image']);
+    expect(picture.querySelector('img')!.getAttribute('src')).toBe('/anna.png');
+    expect(picture.querySelector('img')!.getAttribute('alt')).toBe('Anna');
+  });
+
+  it('draws none where the calendar has no label, or its shape is none', () => {
+    for (const anna of [{}, { label: 'Anna', label_type: 'none' as const }]) {
+      const [banner] = banners(anna);
+      expect(banner.querySelector('.grid-banner-label')).toBeNull();
+      expect(text(banner.querySelector('.grid-banner-title'))).toBe('Holiday');
+    }
+  });
+
+  it('leads a timed banner’s title, between its times', () => {
+    const [banner] = banners({ label: '🎤' }, [conference], {
+      time_grid: { multiday_banners: true },
+    } as Partial<Types.Config>);
+    expect(banner.classList.contains('grid-banner-timed')).toBe(true);
+    expect(lead(banner)).toEqual(['span.calendar-label label-emoji']);
+    const content = banner.querySelector('.grid-banner-content')!;
+    expect([...content.children].map((part) => part.className.replace('grid-banner-', ''))).toEqual(
+      ['time', 'title', 'time grid-banner-time-end'],
+    );
+  });
+
+  it('puts a private event’s lock between the label and Private', () => {
+    const [banner] = banners({ label: '🏖️', private: true });
+    const title = banner.querySelector('.grid-banner-title')!;
+    expect([...title.children].map((part) => part.className)).toEqual([
+      'grid-banner-label',
+      'label-icon private-lock',
+    ]);
+    expect(text(title)).toBe('🏖️Private');
+  });
+
+  it('draws every calendar’s label on a merged duplicate', () => {
+    const [banner] = banners({ label: '🏖️' }, [
+      {
+        ...holiday,
+        _mergedFrom: [
+          { entityId: 'calendar.anna', config: { entity: 'calendar.anna', label: '🏖️' } },
+          { entityId: 'calendar.ben', config: { entity: 'calendar.ben', label: '🚲' } },
+        ],
+      } as Types.CalendarEventData,
+    ]);
+    expect(text(banner.querySelector('.grid-banner-label'))).toBe('🏖️🚲');
+  });
+
+  it('holds a picture to the line, in a box that reads as a word of its own', () => {
+    const sheet = cardStyles.cssText;
+    const rule = /\.grid-banner-label \{([^}]*)\}/.exec(sheet)?.[1].replace(/\s+/g, ' ').trim();
+    expect(rule).toBe(
+      'display: inline-flex; align-items: center; vertical-align: top; height: 1.2em; ' +
+        '--calendar-card-label-image-size: 1em;',
+    );
+  });
+});

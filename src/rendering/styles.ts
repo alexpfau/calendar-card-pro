@@ -7027,6 +7027,19 @@ export const cardStyles = css`
     }
   }
 
+  /* A banner's label leads its title inside it (bannerTitle in grid.ts). A box of its own, as a
+     Month line's label is, which is also what makes a banner named by its text read the label and
+     the title as two words rather than one, "AnnaVacation". Centered on the line's middle, and
+     one line of text high, so its picture stays the text's height whatever label_image_size says;
+     the day's panel and the List rows draw rows, which take it. */
+  .grid-banner-label {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: top;
+    height: 1.2em;
+    --calendar-card-label-image-size: 1em;
+  }
+
   /* The event runs past the window edge. Drawn as content rather than as a border so
      it travels with the text direction. The marks are read from custom properties, with these
      marks as their fallbacks, so a right-to-left banner can point them the other way. */
