@@ -74,6 +74,18 @@ export interface Config {
   min_lane_width: number;
   /** What list view does once its lanes no longer fit at `min_lane_width`. */
   lanes_fallback: LanesFallback;
+  /**
+   * The day line (`config/day-line.ts`): a neutral line through each List and Columns day's items
+   * on a card with to-do lists. `auto` draws it where a list shows on calendar days, `true` on any
+   * card with lists, `false` nowhere. A card without lists never draws it.
+   */
+  day_line: DayLine;
+  /**
+   * Set by the card on the configuration a List or Columns page is drawn with while it draws the
+   * day line, never written (`DayLine.withDayLine`): `anchorToday` while the today indicator's
+   * vertical position is measured within the date rather than the whole date cell.
+   */
+  readonly _dayLine?: { readonly anchorToday: boolean };
   event_type: EventType;
   language?: string;
 
@@ -433,6 +445,9 @@ export type ColumnMinDaysFallback = 'list' | 'cramp';
  */
 export type LanesFallback = 'scroll' | 'list';
 
+/** Whether a card with to-do lists draws the day line: `auto` where a list shows on days. */
+export type DayLine = 'auto' | boolean;
+
 /**
  * Per-view configuration overrides applied when the card renders in column view.
  *
@@ -474,6 +489,10 @@ export interface SharedViewOverrides {
   // A fixed place in every day for each lane: a column in list view, a row in column view, a
   // slice of the hours in grid view. Month view ignores it.
   lanes?: boolean;
+
+  // The day line through a List or Columns day's items, on a card with to-do lists. Grid and
+  // Month ignore it.
+  day_line?: DayLine;
 
   // Layout and spacing
   vertical_line_width?: string;
@@ -822,8 +841,8 @@ export interface TimeGridOverrides extends SharedViewOverrides {
  * days itself and lists one day at a time, so it has no space or rule between days, weeks or
  * months; it sets its dates at one scale on every day, with today's indicator only as the tile,
  * and its week numbers as plain text; its day list puts each row's time beside its title; it
- * draws no clock beside a time; and a day a few lines tall has no room to divide among lanes.
- * With them, the ones it keeps at their shipped values ({@link MonthPinnedKeys}).
+ * draws no clock beside a time; a day a few lines tall has no room to divide among lanes; and it
+ * draws no day line through a day's items. With them, the ones it keeps at their shipped values ({@link MonthPinnedKeys}).
  */
 export type MonthIgnoredSharedKeys =
   | 'height'
@@ -849,6 +868,7 @@ export type MonthIgnoredSharedKeys =
   | 'time_position'
   | 'time_icon_size'
   | 'lanes'
+  | 'day_line'
   | MonthPinnedKeys;
 
 /**

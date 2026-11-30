@@ -209,6 +209,50 @@ one such integration, which means they may overlap, and offers **Hide From Calen
 that line.
 :::
 
+### The Day Line
+
+On a card with to-do lists, List and Columns draw a light line through each day's events and
+to-dos, on the events' accent bars, so a day reads as one piece and its to-dos' circles sit on the
+same line as its events' bars. `day_line` is `auto` by default, which draws it wherever a list
+shows on calendar days.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+view: list
+column:
+  day_line: false
+```
+
+| Option     | Type              | Default | Description                                                                                         |
+| ---------- | ----------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `day_line` | string or boolean | `auto`  | `auto` draws it while a list shows on calendar days, `true` on any card with lists, `false` nowhere |
+
+- The line runs from a day's first row to its last, across the gaps between them, and breaks
+  between days. It never covers an event's bar and stops short of each circle, so a transparent
+  card or a tinted event shows through. **+N more**, the overdue count on the date and a day's
+  **No events** get none.
+- It is as wide as the bars, `vertical_line_width`, so `none` hides it with them. Its color is
+  `--calendar-card-day-line-color`; see [To-do Colors](/features/theming#to-do-colors).
+- Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
+  Grid and Month draw no line. A card without lists never draws it, whatever `day_line` says.
+- While it is drawn, List puts each date at the top of its day and the today indicator beside the
+  date's number, and a card whose top-level `event_background_opacity` tints its events sets them
+  4px apart, to-dos with them. Each applies only where nothing is written: a
+  `date_vertical_alignment`, `today_indicator_position` or `event_gap` you set, at the top level or
+  in a layout's block, wins, `event_gap: 0px` included. The visual editor shows these values as
+  the card draws them.
+
+::: details The Day Line and Assistive Technology
+The line is decoration, which screen readers never announce. While it is drawn, each List date
+and each Columns date is a heading, so a screen reader can move from day to day; a Columns date
+that is itself the day's add button stays a button. In forced-colors mode, such as Windows' contrast
+themes, the line is left out and the circles keep their outlines.
+:::
+
 ### In a Calendar's Lane
 
 On a card with [calendar lanes](/features/lanes), `lane` puts a list's to-dos in one lane, so

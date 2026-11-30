@@ -2151,6 +2151,175 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 0;
     }
 
+    /* ===== The day line (backlog item 493) =====
+
+       A neutral line through a List or Columns day's items on a card drawing it (the card's
+       day-line class, config/day-line.ts): on the events' accent bars' axis, at their width,
+       drawn as segments so it never paints over a bar and stops 2px short of each to-do's ring,
+       with nothing painted behind a ring, so a transparent card or a tint shows through it. It
+       runs from the day's first item to its last, "+N more" and the overdue count on the date
+       aside, across the gaps between items, and breaks between days. Decorative: generated
+       content with no text, which ignores the pointer and which assistive technology never
+       reads.
+
+       Each item draws the segment above it, over the gap before it where there is one: an
+       event's ::before spans the gap alone, since its bar takes its own height; a to-do's spans
+       the gap and its row down to its ring, and its ::after from its ring to its row's end,
+       unless it is the day's last item. The ring stands on the bar's axis, at the bar's inset
+       (4px inside a tinted event, 0 untinted) plus half its width, in its 26px check target;
+       its top is the event's padding plus 0.225em of the event's font, its size 1.15em. */
+    .day-line {
+      --day-line-color: var(
+        --calendar-card-day-line-color,
+        color-mix(in srgb, var(--primary-text-color) 30%, transparent)
+      );
+      --day-line-ring-top: calc(var(--calendar-card-event-spacing, 4px) + 0.225em - 2px);
+      --day-line-ring-end: calc(var(--calendar-card-event-spacing, 4px) + 1.375em + 2px);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .day-line {
+        --day-line-color: var(--calendar-card-day-line-color, rgba(128, 128, 128, 0.5));
+      }
+    }
+
+    /* Only where events stand apart: a gap row in List, a row gap in Columns. */
+    .day-line .day-table.with-event-gap,
+    .day-line .column-events.with-event-gap {
+      --day-line-gap: var(--calendar-card-event-gap, 0px);
+    }
+
+    .day-line .column-events > .todo-cell {
+      position: relative;
+    }
+
+    .day-line .day-table td.event:not(.todo-cell):not(.event-first)::before,
+    .day-line .column-events > .event:not(.event-first)::before,
+    .day-line .day-table td.todo-cell-todo:not(.event-first)::before,
+    .day-line .column-events > .todo-cell-todo:not(.event-first)::before,
+    .day-line .day-table td.todo-cell-todo:not(.todo-item-last)::after,
+    .day-line .column-events > .todo-cell-todo:not(.todo-item-last)::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: var(--calendar-card-event-accent-bar-inset, 0px);
+      inline-size: 0;
+      border-inline-start: var(--calendar-card-line-width-vertical) solid var(--day-line-color);
+      font-size: var(--calendar-card-font-size-event, inherit);
+      pointer-events: none;
+    }
+
+    .day-line .day-table td.event:not(.todo-cell):not(.event-first)::before,
+    .day-line .column-events > .event:not(.event-first)::before {
+      inset-block-start: calc(-1 * var(--day-line-gap, 0px));
+      block-size: var(--day-line-gap, 0px);
+    }
+
+    .day-line .day-table td.todo-cell-todo:not(.event-first)::before,
+    .day-line .column-events > .todo-cell-todo:not(.event-first)::before {
+      inset-block: calc(-1 * var(--day-line-gap, 0px)) calc(100% - var(--day-line-ring-top));
+    }
+
+    .day-line .day-table td.todo-cell-todo:not(.todo-item-last)::after,
+    .day-line .column-events > .todo-cell-todo:not(.todo-item-last)::after {
+      inset-block: var(--day-line-ring-end) 0;
+    }
+
+    /* The ring on the line: its check target centered on the bar's axis. */
+    .day-line .day-table td.todo-cell > .todo-row,
+    .day-line .column-events > .todo-cell > .todo-row {
+      margin-inline-start: calc(
+        var(--calendar-card-event-accent-bar-inset, 0px) +
+          var(--calendar-card-line-width-vertical) / 2 - 13px
+      );
+    }
+
+    /* A Columns row too narrow for its check draws its ring before its title: there, the same
+       ring's center, in the event's font. */
+    @container todo-cell (width < 140px) {
+      .day-line .todo-cell .todo-body::before {
+        font-size: var(--calendar-card-font-size-event, inherit);
+        margin-block-start: 0.375em;
+        margin-inline-start: calc(13px - 0.425em);
+      }
+    }
+
+    /* A ring centered on the bar takes half its width before the column's start, its focus ring
+       4px more: Columns' body opens by that much there, so nothing inside moves. The :has() form
+       outranks the 8px opening a day of to-dos gets without the line, which it replaces. */
+    .calendar-card-pro.day-line.column-view .content-container,
+    .calendar-card-pro.day-line.column-view .content-container:has(.column-events > .todo-cell) {
+      margin-inline-start: -12px;
+      padding-inline-start: 12px;
+    }
+
+    /* The today indicator, where its position is unwritten, within the date (day-line.ts): a box
+       over the cell's width and the date's height, which its percentages read. */
+    .day-line .day-anchor {
+      position: relative;
+      margin-inline: calc(-1 * var(--day-anchor-start, 8px)) calc(-1 * var(--day-anchor-end, 12px));
+      padding-inline: var(--day-anchor-start, 8px) var(--day-anchor-end, 12px);
+    }
+
+    .day-line .lane-matrix > .lane-day > .date-column {
+      --day-anchor-end: calc(12px - var(--calendar-card-lane-gap));
+    }
+
+    /* A date that is the day's button, inside its heading: the cell takes the pointer and the
+       hover wash the card gives a date cell holding its button directly (DAYS THAT ADD AN EVENT). */
+    .day-line .date-column:has(> .day-heading > .day-add-button),
+    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+      cursor: pointer;
+    }
+
+    @media (hover: hover) {
+      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
+      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
+        --calendar-card-day-add-wash: color-mix(
+          in srgb,
+          var(--ha-ripple-hover-color) 8%,
+          transparent
+        );
+        background-color: var(--calendar-card-day-add-wash);
+      }
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .day-line .date-column:has(> .day-heading > .day-add-button):hover,
+        .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
+          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+          background-color: rgba(128, 128, 128, 0.08);
+        }
+      }
+    }
+
+    /* A to-do's row or "+N more" between events ends their run, as the day's edge does: a tinted
+       event beside it rounds that side's corners, its bar kept clear of the curve. Untinted, the
+       bar stays flush with the row, as a joined day's bars are. */
+    .event-run-start {
+      border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+      border-start-end-radius: var(--calendar-card-event-border-radius);
+    }
+
+    .event-run-end {
+      border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+      border-end-end-radius: var(--calendar-card-event-border-radius);
+    }
+
+    .event-run-start > .event-accent-bar {
+      inset-block-start: max(
+        var(--calendar-card-event-accent-bar-inset, 0px),
+        calc(var(--calendar-card-event-accent-side-radius, 0px) - 4px)
+      );
+    }
+
+    .event-run-end > .event-accent-bar {
+      inset-block-end: max(
+        var(--calendar-card-event-accent-bar-inset, 0px),
+        calc(var(--calendar-card-event-accent-side-radius, 0px) - 4px)
+      );
+    }
+
     /* A wide month's to-do line: the event line's own box, a ring where its bar would be. */
     .todo-line {
       gap: 0.3em;
@@ -2738,6 +2907,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-add-field:focus-visible,
       .todo-add-notes:focus-visible {
         outline: 2px solid Highlight;
+      }
+      /* The day line is decoration, which the system's colors would draw as a rule. */
+      .day-line .day-table td.event::before,
+      .day-line .column-events > .event::before,
+      .day-line .day-table td.todo-cell-todo::before,
+      .day-line .column-events > .todo-cell-todo::before,
+      .day-line .day-table td.todo-cell-todo::after,
+      .day-line .column-events > .todo-cell-todo::after {
+        display: none;
       }
     }
   `;

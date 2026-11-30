@@ -105,6 +105,8 @@ export const TODO_FIELDS: Readonly<Record<FieldId, 'apply' | 'mixed'>> = {
   'card:todos.show_completed': 'mixed',
   'card:todos.allow_edit': 'apply',
   'card:todos.allow_delete': 'apply',
+  // The day line, through the days of a calendar's layouts, which a card with lists draws.
+  'events:day_line_mode': 'mixed',
 };
 
 /**
@@ -115,6 +117,18 @@ export const TODO_FIELDS: Readonly<Record<FieldId, 'apply' | 'mixed'>> = {
  */
 export function isTodoField(id: FieldId): boolean {
   return Helpers.hasOwn(TODO_FIELDS, id);
+}
+
+/**
+ * Whether a to-do field's kind of card is this one: every card with a list for `apply`, one with a
+ * calendar too for `mixed`. A card of another kind builds the field in no layout.
+ *
+ * @param id - A to-do field's id
+ * @param config - Merged configuration
+ * @returns `true` where the card builds it
+ */
+export function todoFieldApplies(id: FieldId, config: Readonly<Types.Config>): boolean {
+  return TODO_FIELDS[id] === 'mixed' ? todosMixed(config) : todosApply(config);
 }
 
 /**

@@ -112,7 +112,7 @@ card_mod:
 ## ☑️ To-do Colors
 
 [To-dos](/features/todos) take their colors from the theme too, so a card with lists matches the
-dashboard without a line of styling. Three custom properties let a theme or card-mod change them:
+dashboard without a line of styling. Four custom properties let a theme or card-mod change them:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -127,11 +127,12 @@ card_mod:
     }
 ```
 
-| Custom Property                      | Default                                                   | Affects                                                                |
-| ------------------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `--calendar-card-todo-overdue`       | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, and the sidebar button's dot     |
-| `--calendar-card-todo-completed-ink` | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view |
-| `--calendar-card-todo-marker`        | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view          |
+| Custom Property                      | Default                                                   | Affects                                                                    |
+| ------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `--calendar-card-todo-overdue`       | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, and the sidebar button's dot         |
+| `--calendar-card-todo-completed-ink` | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view     |
+| `--calendar-card-todo-marker`        | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view              |
+| `--calendar-card-day-line-color`     | `--primary-text-color` at 30%                             | The [day line](/features/todos#the-day-line) through List and Columns days |
 
 - A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
   card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
@@ -139,7 +140,10 @@ card_mod:
 - The overdue color is mixed toward the theme's text color, so it stays readable on light and dark
   themes alike. A color you set is used as written.
 - In a browser without `color-mix()`, the overdue words and list headings fall back to the text
-  color.
+  color, and the day line to a half-transparent gray.
+- The day line's default is light on purpose, about 1.9:1 against the light card and 2.4:1 against
+  the dark one: it groups a day without claiming a meaning. The date on top, the gap and the line's
+  break carry the day; the bars and circles carry what each row is.
 
 ## 🕒 Past Event Opacity
 
@@ -499,23 +503,29 @@ card_mod:
 A card with [to-do lists](/features/todos) draws them with classes of its own. Its sidebar and its
 To-dos view are drawn inside the card, so card-mod reaches them as it reaches the events:
 
-| Class                | Element                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                                          |
-| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                   |
-| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                                   |
-| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue                |
-| `.todo-ring`         | a to-do's circle                                                                                                               |
-| `.todo-title`        | a to-do's title in a row                                                                                                       |
-| `.todo-list-heading` | a list's name, in its color                                                                                                    |
-| `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones |
-| `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                      |
-| `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                     |
-| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                           |
-| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                          |
-| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                               |
-| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot                          |
-| `.todos-entry`       | the view switcher's To-dos segment                                                                                             |
+| Class                | Element                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                                             |
+| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                      |
+| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                                      |
+| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue                   |
+| `.todo-ring`         | a to-do's circle                                                                                                                  |
+| `.todo-title`        | a to-do's title in a row                                                                                                          |
+| `.todo-list-heading` | a list's name, in its color                                                                                                       |
+| `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones    |
+| `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                         |
+| `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                        |
+| `.day-line`          | `ha-card` while it draws the [day line](/features/todos#the-day-line), as `::before` and `::after` on each `.event` and to-do row |
+| `.day-heading`       | a List day's date while the day line is drawn, a heading; Columns' is its `.column-date-content`                                  |
+| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                              |
+| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                             |
+| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                                  |
+| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot                             |
+| `.todos-entry`       | the view switcher's To-dos segment                                                                                                |
+
+On a day with to-dos, an event a to-do or **+N more** follows carries `event-run-end`, and one a
+to-do precedes `event-run-start`: a tinted event rounds that end, as the first and last of a day
+do.
 
 ### Custom Title Styling
 

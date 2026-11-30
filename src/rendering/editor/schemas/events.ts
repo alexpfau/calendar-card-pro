@@ -8,6 +8,7 @@ import * as Helpers from '../../../utils/helpers';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
+import { todosMixed } from '../todos';
 import { resolveWorkspaceOption } from '../workspace';
 import { bool, color, number, select, text } from './common';
 
@@ -55,6 +56,9 @@ export const ALLDAY_BADGE_COLOR_MODES: ReadonlyArray<string> = ['accent', 'text'
 
 /** Card-wide accent modes. No "inherit": nothing sits above the card to inherit from. */
 const ACCENT_COLOR_MODES = ['custom', 'home_assistant'] as const;
+
+/** The day line's three choices (`day_line`), Automatic its default. */
+export const DAY_LINE_MODES: ReadonlyArray<string> = ['auto', 'on', 'off'];
 
 /**
  * The all-day badge controls: where the pill goes, and -- once it goes anywhere -- which of
@@ -222,6 +226,8 @@ function progressFields(
  * @param badgePosition - Resolved all-day badge position, or null when off
  * @param badgeColorMode - Derived all-day badge color mode
  * @param repeatsApply - Whether leaving out repeated countdowns applies in the workspace
+ * @param multidayOwn - Whether the multi-day all-day time row applies in the workspace
+ * @param dayLine - Whether the card has lists and a calendar, whose days the day line runs through
  * @returns The panel's schema
  */
 const eventsSchema = Helpers.memoizeLast(
@@ -238,6 +244,7 @@ const eventsSchema = Helpers.memoizeLast(
     badgeColorMode: string,
     repeatsApply: boolean,
     multidayOwn: boolean,
+    dayLine: boolean,
   ): HaFormSchema[] => [
     bool('show_time'),
     // Not gated on `show_time`: with times off a countdown still sits beside the title when
@@ -261,6 +268,7 @@ const eventsSchema = Helpers.memoizeLast(
     select(language, 'accent_color_mode', ACCENT_COLOR_MODES),
     ...(accentMode === 'custom' ? [color('accent_color')] : []),
     text('vertical_line_width'),
+    ...(dayLine ? [select(language, 'day_line_mode', DAY_LINE_MODES)] : []),
     number('event_background_opacity', 0, 100, '%'),
     text('event_font_size'),
     color('event_color'),
@@ -301,6 +309,7 @@ export function buildEventsSchema(ctx: SchemaCtx): HaFormSchema[] {
     Synthetic.alldayBadgeColorMode(ctx.config.allday_badge_color),
     workspace !== 'grid',
     workspace === 'shared' || appliesIn('show_multiday_allday_time', workspace),
+    todosMixed(ctx.config),
   );
 }
 

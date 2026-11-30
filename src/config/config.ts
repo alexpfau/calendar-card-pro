@@ -48,6 +48,8 @@ export const DEFAULT_CONFIG: Types.Config = {
   // (`TIME_GRID_DEFAULT_OVERRIDES`).
   min_lane_width: 96,
   lanes_fallback: 'scroll',
+  // Drawn only on a card with to-do lists, where a list shows on calendar days.
+  day_line: 'auto',
   event_type: 'all',
   language: undefined,
 

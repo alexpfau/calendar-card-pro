@@ -1,7 +1,7 @@
 # list-lanes
 <div class="content-container">
   #comment "?lit$#$"
-  <div class="lane-matrix" style="--calendar-card-lane-date-justify: center; --calendar-card-lane-gap: 6px; grid-template-columns: max-content repeat(2, minmax(0, 1fr))">
+  <div class="lane-matrix" style="--calendar-card-lane-date-justify: flex-start; --calendar-card-lane-gap: 6px; grid-template-columns: max-content repeat(2, minmax(0, 1fr))">
     #text "\n    "
     <div class="lane-heads">
       #text "\n      "
@@ -52,7 +52,8 @@
       <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        <div class="date-label" id="calendar-card-day-2026-06-17">
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-17">
+          #text "\n    "
           #comment "?lit$#$"
           #text "\n    "
           <div class="weekday">
@@ -77,6 +78,7 @@
           #text "\n        "
           #text "\n    "
           #comment "?lit$#$"
+          #text "\n  "
           #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
@@ -291,33 +293,37 @@
     #text "\n    "
     <div class=" lane-day tomorrow future-day ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-18">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Thu"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-18">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "18"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Thu"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "18"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -724,33 +730,37 @@
     #text "\n    "
     <div class=" lane-day future-day ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-19">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Fri"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-19">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "19"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Fri"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "19"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
