@@ -16,7 +16,7 @@
  */
 
 import type { ListsBefore } from './todo-yaml';
-import { TODO_SURFACES, todoListIds } from '../../config/todo-config';
+import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { calendarColors, listColorTokens } from '../../todos/colors';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
@@ -371,9 +371,8 @@ export function unavailable(entity: string, hass?: Types.Hass): boolean {
 /**
  * What a list can do, as the facts under What This List Can Do name it (spec §18.2), each a string
  * key: what ships, in order. A list that only takes new to-dos says so in one word, and one that
- * takes nothing reads as read-only. Move is named only once the card can move a to-do
- * (`TODO_SURFACES` holds `move`), and then where the list can delete and another list on the card
- * can add, as the card's own move needs.
+ * takes nothing reads as read-only. Move is named where the list can delete and another list on
+ * the card can add, as the card's own move needs.
  *
  * @param entity - The list
  * @param lists - Every list on the card
@@ -399,7 +398,7 @@ export function factKeys(
   const addsElsewhere = lists.some(
     (other) => other !== entity && ((maskOf(other, hass) ?? 0) & LIST_FEATURE.create) !== 0,
   );
-  if (TODO_SURFACES.has('move') && has(LIST_FEATURE.delete) && addsElsewhere) {
+  if (has(LIST_FEATURE.delete) && addsElsewhere) {
     facts.push('todo_list.fact.move');
   }
   return facts.length === 0 ? ['todo_list.fact.read_only'] : facts;

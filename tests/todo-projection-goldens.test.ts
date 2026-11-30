@@ -6,8 +6,8 @@
  * and the Day Panel where a case opens one, one node to a line with Lit's marker numbers masked:
  * once with no to-do list, and once with two lists that put nothing on a day. Chores holds only
  * to-dos without a date, and Shopping, whose dated to-dos are all in the future, does not show on
- * calendar days. The second card loads the real `todos.js` with every surface on, the calendar's
- * days included, so it draws the days through the to-do seams.
+ * calendar days. The second card loads the real `todos.js`, so it draws the days through the
+ * to-do seams.
  *
  * The records were written on the tree before the projection landed. A card without lists, and a
  * card whose lists project nothing, must draw its days exactly as recorded: a record that differs
@@ -23,7 +23,6 @@ import { layOutMonthList } from './helpers/month-geometry';
 import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, serializeNodes, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import * as EventUtils from '../src/utils/events';
@@ -330,7 +329,6 @@ async function record(entry: Case, lists: boolean): Promise<string> {
   recorder = new Recorder();
   recorder.install();
   const stopDialogs = dialogManager();
-  if (lists) TodoConfig.TODO_SURFACES.add('calendar');
   try {
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
     card.setConfig({
@@ -377,7 +375,6 @@ async function record(entry: Case, lists: boolean): Promise<string> {
     document.body.replaceChildren();
     recorder.uninstall();
     vi.useRealTimers();
-    TodoConfig.TODO_SURFACES.delete('calendar');
   }
 }
 

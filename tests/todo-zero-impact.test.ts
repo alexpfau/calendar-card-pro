@@ -10,10 +10,9 @@
  * activity, from what was read from `hass` to every storage call and its bytes. A variant whose
  * record equals another's is written once and named beside it.
  *
- * Every card case runs twice against the same records: with no to-do surface on, as a release
- * before they all are ships, and with every one on. In the second pass a case that mounts a card
- * with lists first really loads `todos.js`, through the real loader, before its own configuration
- * drops them.
+ * A case that mounts a card with lists first really loads `todos.js`, through the real loader,
+ * before its own configuration drops them. While the to-do surfaces landed one at a time, each case
+ * also ran with none of them on, against the same records.
  *
  * A record that differs is a stop, not something to update: the change has altered a card that
  * has no lists. Never run `vitest -u` on this file, and never delete a record to make it pass.
@@ -40,7 +39,6 @@ import {
   settle,
 } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import { LINGER } from '../src/todos/store';
@@ -68,17 +66,6 @@ vi.mock('../src/utils/logger', () => ({
   initializeLogger: vi.fn(),
   printVersionInfo: vi.fn(),
 }));
-
-type TodoSurface = typeof TodoConfig.TODO_SURFACES extends Set<infer S> ? S : never;
-
-/** Every to-do surface, each named, so a new one fails to compile until it is listed. */
-const EVERY_SURFACE = Object.keys({
-  view: true,
-  sidebar: true,
-  calendar: true,
-  filter: true,
-  move: true,
-} satisfies Record<TodoSurface, true>) as TodoSurface[];
 
 const NOW = new Date('2026-06-17T10:00:00Z');
 const ANNA = 'calendar.anna';
@@ -558,9 +545,7 @@ interface CaseRecord {
 async function record(
   entry: Case,
   variant: (config: Record<string, unknown>) => Record<string, unknown>,
-  surfaces = false,
 ): Promise<CaseRecord> {
-  if (surfaces) for (const surface of EVERY_SURFACE) TodoConfig.TODO_SURFACES.add(surface);
   const recorder = new Recorder();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
@@ -625,7 +610,6 @@ async function record(
     document.body.replaceChildren();
     recorder.uninstall();
     vi.useRealTimers();
-    TodoConfig.TODO_SURFACES.clear();
   }
 }
 
@@ -633,7 +617,7 @@ async function record(
  * Every variant's record for a case. Each distinct document and each distinct activity is
  * written once, and every variant names the two it produced.
  */
-async function recordAll(entry: Case, surfaces = false): Promise<string> {
+async function recordAll(entry: Case): Promise<string> {
   const doms: string[] = [];
   const activities: string[] = [];
   const index: string[] = [];
@@ -644,7 +628,7 @@ async function recordAll(entry: Case, surfaces = false): Promise<string> {
     return list.length;
   };
   for (const [name, variant] of VARIANTS) {
-    const { dom, activity } = await record(entry, variant, surfaces);
+    const { dom, activity } = await record(entry, variant);
     // The case itself must reach what it acts on; only another layout may miss it.
     if (name === 'no key') expect(dom).not.toMatch(/^#act (nothing matched|no event)/m);
     index.push(`${name}: dom ${intern(doms, dom)}, activity ${intern(activities, activity)}`);
@@ -673,19 +657,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('a card without a to-do list', () => {
-  for (const entry of CASES) {
-    // Thirteen mounts each, so a machine busy with other runs needs more than the default.
-    it(`records the same: ${entry.name}`, { timeout: 120_000 }, async () => {
-      await expect(await recordAll(entry)).toMatchFileSnapshot(
-        `./__snapshots__/todo-zero-impact/${entry.name}.txt`,
-      );
-    });
-  }
-});
-
 /**
- * The one case allowed to differ with every surface on: `reconfigured-from-a-list`, a card whose
+ * The one case allowed to differ: `reconfigured-from-a-list`, a card whose
  * lists really loaded before its configuration dropped them. A card with lists draws them in a
  * template of its own, so dropping the last list rebuilds the card's DOM once. That is approved,
  * and reversible should a later landing draw lists inside the plain template; every card that
@@ -914,7 +887,7 @@ function declarations(css: string): Map<string, string> {
 /**
  * How a rebuilt record differs from its record beyond the rebuild, as the rule above reads it.
  *
- * @param rebuilt - The record taken with every surface on
+ * @param rebuilt - The record taken of the card that had lists
  * @param recorded - The record as written
  * @returns Where it differs beyond the rule, or null where it does not
  */
@@ -960,13 +933,14 @@ function beyondRebuild(rebuilt: string, recorded: string): string | null {
   return used.every((count) => count === 1) ? null : `happy-dom differences used ${used}`;
 }
 
-describe('a card without a to-do list, with every to-do surface on', () => {
+describe('a card without a to-do list', () => {
   for (const entry of CASES) {
+    // Thirteen mounts each, so a machine busy with other runs needs more than the default.
     it(`records the same: ${entry.name}`, { timeout: 120_000 }, async () => {
       const load = vi.mocked(Loader.loadTodos);
       const before = load.mock.results.length;
       const path = `./__snapshots__/todo-zero-impact/${entry.name}.txt`;
-      const text = await recordAll(entry, true);
+      const text = await recordAll(entry);
       if (entry.name === REBUILT_ONCE) {
         const recorded = readFileSync(new URL(path, import.meta.url), 'utf8');
         expect(text, 'the rebuild is gone: compare this case strictly').not.toBe(recorded);
@@ -1138,7 +1112,6 @@ function watchTodos() {
 describe('a card that dropped its lists', () => {
   it('lets go of every one once the linger ends', { timeout: 60_000 }, async () => {
     const entry = CASES.find((each) => each.name === REBUILT_ONCE)!;
-    for (const surface of EVERY_SURFACE) TodoConfig.TODO_SURFACES.add(surface);
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     EventUtils.clearPageStore();
@@ -1233,7 +1206,6 @@ describe('a card that dropped its lists', () => {
       watch.stop();
       document.body.replaceChildren();
       vi.useRealTimers();
-      TodoConfig.TODO_SURFACES.clear();
     }
   });
 });

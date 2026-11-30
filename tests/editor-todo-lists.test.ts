@@ -19,7 +19,6 @@ import {
 } from './helpers/editor-host';
 import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
-import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
@@ -566,18 +565,11 @@ describe('a list’s page', () => {
     ];
     expect(TodoList.factKeys('todo.groceries', ['todo.groceries'], h)).toEqual(groceries);
     // The card moves a to-do (spec §18.2): a list that can delete says so beside one that adds.
-    expect(TodoConfig.TODO_SURFACES.has('move')).toBe(true);
     const beside = ['todo.groceries', 'todo.inbox'];
     expect(TodoList.factKeys('todo.groceries', beside, h)).toEqual([
       ...groceries,
       'todo_list.fact.move',
     ]);
-    TodoConfig.TODO_SURFACES.delete('move');
-    try {
-      expect(TodoList.factKeys('todo.groceries', beside, h)).toEqual(groceries);
-    } finally {
-      TodoConfig.TODO_SURFACES.add('move');
-    }
     const none = { states: { 'todo.x': list('X', 0) } } as unknown as Types.Hass;
     expect(TodoList.factKeys('todo.x', ['todo.x'], none)).toEqual(['todo_list.fact.read_only']);
     expect(TodoList.factKeys('todo.gone', ['todo.gone'], none)).toEqual([]);

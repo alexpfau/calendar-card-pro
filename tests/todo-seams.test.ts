@@ -1,11 +1,8 @@
 /**
- * The eager to-do seams (spec §6.2, §6.3, §8.1–8.3, §9.1–9.2, §8.6), each behind an empty
- * `TODO_SURFACES` until a landing widens it, which these tests do: the switcher's entries, the
+ * The eager to-do seams (spec §6.2, §6.3, §8.1–8.3, §9.1–9.2, §8.6): the switcher's entries, the
  * fold planner's pinning and its guard, the dock's fit and starting state, `◧`, the split
  * switcher, the minimal switcher and the title row, the body switch and what the device keeps of
- * it, and the overlay's
- * share. A card without lists is the zero-impact suite's; here a card with lists draws nothing new
- * while no surface is on.
+ * it, and the overlay's share. A card without lists is the zero-impact suite's.
  */
 
 import { css, html } from 'lit';
@@ -93,7 +90,6 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
-  TodoConfig.TODO_SURFACES.clear();
   vi.useRealTimers();
   recorder.uninstall();
 });
@@ -147,8 +143,7 @@ describe('the switcher entries', () => {
     ),
   );
 
-  it('equal switcherOffers on every card without lists, whatever surfaces are on', () => {
-    TodoConfig.TODO_SURFACES.add('view');
+  it('equal switcherOffers on every card without lists', () => {
     for (const config of corpus) {
       const merged = { ...config, entities: [ANNA] } as unknown as Types.Config;
       const setup = TodoConfig.resolveTodoSetup(merged as never, merged);
@@ -166,7 +161,6 @@ describe('the switcher entries', () => {
     [['list', 'grid', 'month'], 'todos', ['list', 'grid', 'month', 'todos']],
     [['month', 'todos'], 'month', ['month', 'todos']],
   ])('offer To-dos per §8.1 for view_switcher_layouts %j and view %s', (layouts, view, entries) => {
-    TodoConfig.TODO_SURFACES.add('view');
     const raw = {
       entities: [ANNA],
       todo_lists: [CHORES],
@@ -180,7 +174,6 @@ describe('the switcher entries', () => {
   });
 
   it('offer nothing on a to-do-only card, whose body is the To-dos view alone', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const raw = {
       entities: [],
       todo_lists: [CHORES],
@@ -197,14 +190,6 @@ describe('the switcher entries', () => {
     await settle([card]);
     expect(card.requestedView).toBe('list');
     expect(stored()).toEqual([]);
-  });
-
-  it('offer no To-dos while the view is not on', () => {
-    const raw = { entities: [ANNA], todo_lists: [CHORES], view: 'list', toolbar: { show: true } };
-    const merged = raw as unknown as Types.Config;
-    expect(Config.switcherEntries(merged, TodoConfig.resolveTodoSetup(raw, merged))).toEqual(
-      Config.switcherOffers(merged),
-    );
   });
 });
 
@@ -365,15 +350,7 @@ function queueDialogCloseEvents(): void {
 }
 
 describe('a card with lists', () => {
-  it('draws nothing new while no surface is on', async () => {
-    const card = await mount({ ...LIST_CARD, view: 'month' });
-    expect($$(card, '[data-view="todos"], .todos-button, .todo-dock, .todo-title-row')).toEqual([]);
-    expect($$(card, '.view-switcher-segment')).toHaveLength(4);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
-  });
-
   it('offers To-dos last, apart from the layouts, and switches the body and back', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'month' });
     const segments = $$(card, '.view-switcher-segment');
     expect(segments.map((segment) => segment.dataset.view)).toEqual([...LAYOUTS, 'todos']);
@@ -396,7 +373,6 @@ describe('a card with lists', () => {
   });
 
   it('starts on To-dos where the device chose it, or the card starts there', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const first = await mount({ ...LIST_CARD });
     $(first, '[data-view="todos"]')!.click();
     await settle([first]);
@@ -413,7 +389,6 @@ describe('a card with lists', () => {
   });
 
   it('keeps To-dos beside the collapsed pill, which always names the layout', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'month' }, 300);
     const split = $(card, '.view-switcher.split');
     expect(split?.getAttribute('role')).toBe('group');
@@ -429,7 +404,6 @@ describe('a card with lists', () => {
   });
 
   it('returns from To-dos on the pill’s first press, and opens its menu on the next', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
     const card = await mount({ ...LIST_CARD, view: 'month' }, 300);
     $(card, '.view-switcher.split > [data-view="todos"]')!.click();
@@ -468,7 +442,6 @@ describe('a card with lists', () => {
   });
 
   it('closes the pill’s open menu when the pill turns to returning, and never says it expanded', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     queueDialogCloseEvents();
     const card = await mount({ ...LIST_CARD, view: 'month' }, 200);
     const pill = () => $(card, '.view-switcher-pill')!;
@@ -494,7 +467,6 @@ describe('a card with lists', () => {
   });
 
   it('closes the pill’s open menu when editing turns it to returning', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     queueDialogCloseEvents();
     const card = await mount({ ...LIST_CARD, view: 'todos' }, 200);
     const pill = () => $(card, '.view-switcher-pill')!;
@@ -518,7 +490,6 @@ describe('a card with lists', () => {
   });
 
   it('keeps the pill on To-dos while the card is edited', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'todos', toolbar: { show: true } }, 300);
     Object.assign(card, { editMode: true });
     await settle([card]);
@@ -529,7 +500,6 @@ describe('a card with lists', () => {
   });
 
   it('draws the minimal switcher in the title row without a toolbar, and switches both ways', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ todo_lists: [CHORES], view: 'month', title: 'Family' });
     const segments = () => $$(card, '.todo-title-row > .todo-title-end .view-switcher-segment');
     expect($(card, '.todo-title-row > .card-header')?.textContent).toBe('Family');
@@ -568,7 +538,6 @@ describe('a card with lists', () => {
   });
 
   it('shows the configured body while edited, the return layout beside To-dos, and keeps it', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({
       todo_lists: [CHORES],
       view: 'todos',
@@ -587,7 +556,6 @@ describe('a card with lists', () => {
   });
 
   it('keeps the title row without a title, and drops + where the toolbar drops it', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ todo_lists: [CHORES], toolbar: { add_event: false } });
     expect($(card, '.todo-title-row > .card-header-placeholder')).not.toBeNull();
     expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
@@ -599,7 +567,6 @@ describe('a card with lists', () => {
   });
 
   it('puts the minimal switcher in the switcher’s slot where the toolbar draws none, never collapsed', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount(
       { todo_lists: [CHORES], view: 'month', toolbar: { show: true, view_switcher: false } },
       200,
@@ -620,7 +587,6 @@ describe('a card with lists', () => {
   });
 
   it('keeps the action row for the minimal switcher alone, and Reset beside it is not alone', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const toolbar = {
       show: true,
       legend: false,
@@ -638,7 +604,6 @@ describe('a card with lists', () => {
   });
 
   it('draws no switcher on a card without the To-dos view, and + alone on a card of lists', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const calendarOnly = await mount({
       todo_lists: [CHORES],
       toolbar: { view_switcher_layouts: ['month', 'list'] },
@@ -659,7 +624,6 @@ describe('a card with lists', () => {
   });
 
   it('keeps +’s room where no calendar can be written, for the To-dos view’s +', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'month' }, 600);
     const readOnly = hass();
     (readOnly.states[ANNA].attributes as { supported_features: number }).supported_features = 0;
@@ -680,7 +644,6 @@ describe('a card with lists', () => {
 
 describe('◧ and the sidebar', () => {
   it('is drawn first, docked, and open on a wide Month', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, view: 'month' }, 1200);
     const button = $(card, '.toolbar-start > :first-child')!;
     expect(button.classList.contains('todos-button')).toBe(true);
@@ -692,7 +655,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('is remembered on the device, as the viewer leaves it', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, view: 'month' }, 1200);
     $(card, '.todos-button')!.click();
     await settle([card]);
@@ -704,7 +666,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('starts closed on a Month under 1,000 px, and is neither drawn nor stored below 720', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const month = await mount({ ...LIST_CARD, view: 'month' }, 900);
     expect($(month, '.todos-button')!.getAttribute('aria-expanded')).toBe('false');
     expect($(month, '.todo-sidebar')).toBeNull();
@@ -714,13 +675,11 @@ describe('◧ and the sidebar', () => {
   });
 
   it('opens on a Month of exactly 1,000 px, the policy’s own line, at the first decision', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, view: 'month' }, 1000);
     expect($(card, '.todos-button')!.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('fits the layout to the calendar column beside the sidebar, and the card again without it', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
     const measured = () => (card as unknown as { _measuredWidthPx: number })._measuredWidthPx;
     expect(measured()).toBe(TodoConfig.calendarWidth(1200));
@@ -733,7 +692,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('plans the toolbar for the calendar column it sits in beside the sidebar', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
     const toolbar = () => (card as unknown as { _toolbarWidthPx: number })._toolbarWidthPx;
     expect(toolbar()).toBe(TodoConfig.calendarWidth(1200));
@@ -742,7 +700,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('decides the dock again for a layout the viewer switches to', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount(
       {
         ...LIST_CARD,
@@ -764,8 +721,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('draws nothing of the lists once the configuration drops them', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount({
       ...LIST_CARD,
       view: 'list',
@@ -795,7 +750,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('starts afresh on Reset, as on a first visit, inside the hysteresis too', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount(
       { ...LIST_CARD, view: 'month', toolbar: { show: true, reset: true } },
       1002,
@@ -811,7 +765,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('lights Reset for the viewer’s choice alone, never for the hysteresis', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount(
       { ...LIST_CARD, view: 'month', toolbar: { show: true, reset: true } },
       999,
@@ -826,8 +779,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('keeps its place, undrawn, while the To-dos view shows', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
@@ -838,7 +789,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('shows the configured body while the card is edited, whatever the device chose', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const first = await mount({ ...LIST_CARD, view: 'list' });
     $(first, '[data-view="todos"]')!.click();
     await settle([first]);
@@ -855,7 +805,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('creates no surface for a render queued before the card was removed, and again once back', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'list' });
     const created: string[] = [];
     const disposed: string[] = [];
@@ -888,7 +837,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('measures a to-do-only card’s chrome before todos.js is here, so its floor holds from the start', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ entities: undefined, todo_lists: [CHORES] }, 800);
     vi.spyOn($(card, 'ha-card.todo-floor')!, 'getBoundingClientRect').mockReturnValue({
       height: 360,
@@ -902,7 +850,6 @@ describe('◧ and the sidebar', () => {
   });
 
   it('starts as the policy says without a toolbar, and stores nothing', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ todo_lists: [CHORES], view: 'list' }, 1200);
     expect($(card, '.todo-sidebar')).not.toBeNull();
     expect($(card, '.todos-button')).toBeNull();
@@ -926,7 +873,6 @@ describe('the measured guards with lists', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('end the toolbar row’s folds with ◧ in it, where the row never fits', async () => {
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({
       ...LIST_CARD,
       view: 'list',
@@ -951,8 +897,6 @@ describe('the measured guards with lists', () => {
   });
 
   it('judge the legend’s chips again once the sidebar leaves the heading row wider', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
-    TodoConfig.TODO_SURFACES.add('sidebar');
     const card = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1000);
     const sidebarOpen = () => card.shadowRoot!.querySelector('.todo-sidebar') !== null;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -981,7 +925,6 @@ describe('the measured guards with lists', () => {
   });
 
   it('fold the legend’s chips with the lists in them, once', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1000);
     expect($(card, '.legend-chips')).not.toBeNull();
     boxes({
@@ -1009,7 +952,6 @@ describe('the measured guards with lists', () => {
 
 describe('the overlay', () => {
   it('takes the opener’s setup and body, and remembers nothing', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'month' });
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
@@ -1044,7 +986,6 @@ describe('the overlay', () => {
   });
 
   it('offers To-dos as an authored overlay switcher says, else where the opener does', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const open = async (overlay?: unknown) => {
       document.body.replaceChildren();
       const card = await mount({ ...LIST_CARD, view: 'month', ...(overlay ? { overlay } : {}) });
@@ -1084,7 +1025,6 @@ describe('the overlay', () => {
   });
 
   it('lends the overlay the opener’s card id, so its check-offs are the opener’s', async () => {
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({ ...LIST_CARD, view: 'month' });
     const id = (element: Card) =>
       (element as unknown as { _todoHost: { cardId: string } })._todoHost.cardId;
@@ -1364,7 +1304,6 @@ describe('the seams’ stylesheet', () => {
   });
 
   it('is adopted once by a card with lists, after the card’s own sheets', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount({ ...LIST_CARD });
     card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...LIST_CARD });
     await settle([card]);
@@ -1386,14 +1325,7 @@ describe('the filter with lists', () => {
   };
   const legacy = () => localStorage.getItem(VIEW_CHOICE_STORAGE_KEY) ?? '';
 
-  it('lists nothing new while the filter is not on', async () => {
-    const card = await mount(MENU);
-    expect($$(card, '.legend-menu-section, .legend-chip.todo-list')).toEqual([]);
-    expect($(card, `[data-calendar="${CHORES}"]`)).toBeNull();
-  });
-
   it('draws two named sections in the menu, and a ringed chip for each list', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount(MENU);
     const sections = $$(card, '.legend-menu-list > .legend-menu-section');
     expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual([
@@ -1415,7 +1347,6 @@ describe('the filter with lists', () => {
   });
 
   it('keeps a hidden list in the to-do choice, never in the calendars’ key, across a reload', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount(MENU);
     await toggle(card, CHORES);
     expect(checked(card, CHORES)).toBe(false);
@@ -1436,7 +1367,6 @@ describe('the filter with lists', () => {
   });
 
   it('takes up a list another card on the page hides', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const [first, second] = [await mount(MENU), await mount(MENU)];
     await toggle(first, CHORES);
     await settle([second]);
@@ -1444,7 +1374,6 @@ describe('the filter with lists', () => {
   });
 
   it('takes up another tab’s write to either key, keeping what the other key holds', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount(MENU);
     const writer = await mount(MENU);
     await toggle(writer, CHORES);
@@ -1473,7 +1402,6 @@ describe('the filter with lists', () => {
   });
 
   it('keeps a hidden list storage would not take, as it keeps such a calendar', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const [card, other] = [await mount(MENU), await mount(MENU)];
     // A device that takes the calendars' key and refuses the to-do one, as a full one can.
     const real = localStorage;
@@ -1502,7 +1430,6 @@ describe('the filter with lists', () => {
   });
 
   it('shows every list again once another tab clears storage', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount(MENU);
     await toggle(card, CHORES);
     await toggle(card, ANNA);
@@ -1513,7 +1440,6 @@ describe('the filter with lists', () => {
   });
 
   it('shows and hides the lists with Show all and Hide all', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount(MENU);
     $(card, '[data-action="hide-all"]')!.click();
     await settle([card]);
@@ -1524,7 +1450,6 @@ describe('the filter with lists', () => {
   });
 
   it('hands the overlay the lists it hides', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
     const card = await mount(MENU);
     await toggle(card, CHORES);
     let detail: { dialogParams?: { hidden: string[]; todos?: TodoConfig.OverlayTodos } } = {};
@@ -1544,8 +1469,6 @@ describe('the filter with lists', () => {
   });
 
   it('forgets every to-do choice on Reset', async () => {
-    TodoConfig.TODO_SURFACES.add('filter');
-    TodoConfig.TODO_SURFACES.add('view');
     const card = await mount({
       ...LIST_CARD,
       toolbar: { show: true, legend: 'menu', reset: true },
@@ -1613,8 +1536,7 @@ describe('the renderers’ and the popover’s seams', () => {
   });
 
   /** A card in a layout, with a runtime that puts one to-do on every day. */
-  async function projected(view: string, width: number, surface = true, extra = {}) {
-    if (surface) TodoConfig.TODO_SURFACES.add('calendar');
+  async function projected(view: string, width: number, extra = {}) {
     const card = await mount({ todo_lists: [CHORES], view, days_to_show: 3, ...extra }, width);
     const runtime = {
       composeTodoDays: (days: Types.EventsByDay[]) =>
@@ -1633,8 +1555,7 @@ describe('the renderers’ and the popover’s seams', () => {
   }
 
   it('draws a lane day through the list leaf', async () => {
-    TodoConfig.TODO_SURFACES.add('calendar');
-    const card = await projected('list', 1200, true, {
+    const card = await projected('list', 1200, {
       entities: [ANNA, 'calendar.ben'],
       lanes: true,
     });
@@ -1704,7 +1625,6 @@ describe('the renderers’ and the popover’s seams', () => {
   });
 
   it('hand the Day List and the Day Panel their day’s to-dos', async () => {
-    TodoConfig.TODO_SURFACES.add('calendar');
     const raw = { entities: [ANNA], todo_lists: [CHORES], view: 'month' };
     const setup = TodoConfig.resolveTodoSetup(raw, raw as unknown as Types.Config);
     // In the overlay the Day List scrolls, so it draws every row without a measured fit.
@@ -1749,15 +1669,9 @@ describe('the renderers’ and the popover’s seams', () => {
     expect(text(panel)).toContain(today);
   });
 
-  it('compose nothing while the calendar’s days take no to-dos', async () => {
-    const card = await projected('list', 1200, false);
-    expect($$(card, '.todo-day')).toEqual([]);
-  });
-
   it('host controls from the first paint on a card with lists, so the card is no button', async () => {
     const plain = await mount({ entities: ['calendar.ben'], tap_action: { action: 'more-info' } });
     expect($(plain, 'ha-card')?.getAttribute('role')).toBe('button');
-    TodoConfig.TODO_SURFACES.add('calendar');
     const listed = await mount({
       entities: ['calendar.ben'],
       todo_lists: [CHORES],
