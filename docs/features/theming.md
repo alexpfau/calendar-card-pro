@@ -109,6 +109,38 @@ card_mod:
     }
 ```
 
+## ☑️ To-do Colors
+
+[To-dos](/features/todos) take their colors from the theme too, so a card with lists matches the
+dashboard without a line of styling. Three custom properties let a theme or card-mod change them:
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+card_mod:
+  style: |
+    ha-card {
+      --calendar-card-todo-overdue: var(--error-color);
+    }
+```
+
+| Custom Property                      | Default                                                   | Affects                                                                |
+| ------------------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `--calendar-card-todo-overdue`       | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, and the sidebar button's dot     |
+| `--calendar-card-todo-completed-ink` | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view |
+| `--calendar-card-todo-marker`        | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view          |
+
+- A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
+  card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
+  in `todo_lists`.
+- The overdue color is mixed toward the theme's text color, so it stays readable on light and dark
+  themes alike. A color you set is used as written.
+- In a browser without `color-mix()`, the overdue words and list headings fall back to the text
+  color.
+
 ## 🕒 Past Event Opacity
 
 [`past_event_opacity`](/features/event-content#past-events-display) dims a finished event's
@@ -460,6 +492,26 @@ card_mod:
       color: var(--text-primary-color);
     }
 ```
+
+### To-do Classes
+
+A card with [to-do lists](/features/todos) draws them with classes of its own. Its sidebar and its
+To-dos view are drawn inside the card, so card-mod reaches them as it reaches the events:
+
+| Class                | Element                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                           |
+| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`    |
+| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                    |
+| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue |
+| `.todo-ring`         | a to-do's circle                                                                                                |
+| `.todo-title`        | a to-do's title in a row                                                                                        |
+| `.todo-list-heading` | a list's name, in its color                                                                                     |
+| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                            |
+| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                           |
+| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                |
+| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot           |
+| `.todos-entry`       | the view switcher's To-dos segment                                                                              |
 
 ### Custom Title Styling
 

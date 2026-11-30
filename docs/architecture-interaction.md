@@ -5,9 +5,9 @@ title: Interaction & Event Writes
 # Interaction & Event Writes
 
 This page is for contributors changing what a press does, the actions the card runs, the event
-popover, calendar writes or search. The short form of the gesture rules is on the overview
-([Gesture Model](/architecture#gesture-model)); this page holds the detail. For the map of the
-whole card, start at the [architecture overview](/architecture).
+popover, calendar writes, search, or how to-do lists are checked off and written. The short form of
+the gesture rules is on the overview ([Gesture Model](/architecture#gesture-model)); this page holds
+the detail. For the map of the whole card, start at the [architecture overview](/architecture).
 
 ## 👆 Gesture Model in Detail
 
@@ -233,3 +233,111 @@ owned by the card's `SearchSession`.
   gone, with the row rung and focused. A ring whose row a later fit leaves out of the list goes to
   the panel the same way.
 - **Closing.** The panel closes before anything takes its magnifier away.
+
+## ☑️ To-do Writes
+
+Every to-do write from every card on the page, the overlay's included, goes through one coordinator
+per connection (`todos/ops.ts` › `TodoOps`), held in the store beside the lists it writes to.
+`writes.ts` builds the edits, deletes and adds the surfaces send, and `checkoff.ts` holds each
+check-off for its cancel window first.
+
+- **Reservations.** A write gets an operation id and a reservation on its item when it starts,
+  before any wait. A competing write on a reserved item ends `busy` at once and is never queued. An
+  add has no uid until a snapshot shows one, so it reserves nothing; a later snapshot attributes
+  the new item to it by title, in send order.
+- **Gates.** They run when a write starts, again after its wait, and immediately before it is
+  sent: the connection open, the list available, writes allowed (`canWrite`), the list's current
+  lease having a snapshot, pushed or read, the uid present exactly once and no item titled with it,
+  since Home Assistant finds an item by uid or by title, and every feature bit the write needs. The
+  starting session adds its own (`Session.gate`): the same connection as at the start, the card not
+  being edited, the list still configured, and the lock. A failed gate sends nothing and says why.
+- **Only what changed.** A write calls `todo.update_item`, `todo.remove_item` or `todo.add_item`
+  with only the changed fields, a due through the one key its shape takes, and a delete names one
+  uid (`editWrite`, `deleteWrite`, `addData`).
+- **Expected values.** A sent write is `acknowledged` once Home Assistant's result arrives, and
+  `confirmed` only once a snapshot received after the send, under the same lease, shows the values
+  it expects (`WriteRequest.confirms`), in either order of arrival. An error is `rejected`; no
+  result within `SEND_TIMEOUT` is `unknown`; an acknowledged write no snapshot confirms within
+  `CONFIRM_TIMEOUT` is `unconfirmed`, the latest snapshot wins, and the surface says it is not
+  confirmed yet.
+- **Nothing is retried**, an unknown outcome least of all. A connection change or a list's new
+  lease ends every reservation it touches: a waiting write is canceled, one in flight ends unknown
+  and an acknowledged one unconfirmed.
+- **Remove Completed Items** (`clearCompleted`) freezes its candidates when the confirmation opens,
+  keeps on confirm only those the latest snapshot still shows completed, holds them all
+  (`TodoOps.reserve`) and checks each again right before its own call. A refusal is recorded and
+  the run goes on; an unknown outcome stops it.
+
+### Check-Off
+
+A press on a to-do's ring shows the new state at once and holds the write for a cancel window
+(`checkoff.ts` › `Checkoffs`, the ledger). There is one intent per item and connection, shared by
+every surface and card that draws the item, so a press in the overlay and one on its opener act on
+the same intent.
+
+- **The window.** `TODO_GRACE_MS` after the press, held open while its checkbox keeps keyboard
+  focus, up to `TODO_GRACE_MAX_MS`. Keyboard focus means the checkbox is the focused element and
+  the last input was a key (`trackModality`, which listens to `keydown` and `pointerdown` in the
+  capture phase); `:focus-visible` is not used, since it can stay true after programmatic focus. A
+  tap's focus holds nothing.
+- **Cancel.** A second press within the window takes it back and sends nothing. The write itself
+  starts at the press, with the window as its wait, so its reservation blocks every competing write
+  meanwhile; a snapshot showing the item gone, or already as the press would leave it, ends it
+  quietly.
+- **Flush.** A held intent belongs to the card that made it. When that card goes, its runtime
+  release sends its held check-offs at once (`TodoStore.flush`), and `pagehide` or a hidden tab
+  sends every one. Closing the overlay, the Day Panel or a popover, or switching the card's body,
+  sends nothing. The overlay's card owns no check-offs (`TodoHost.ownsCheckoffs`): its presses are
+  its opener's. A card that moves to another connection drops its held ones unsent.
+- **Rows stay put.** A row shows the intent's target at once, in its counts too (`buildModel`). The
+  To-dos view keeps a checked row in place, dimmed, until its write has settled and the pane has
+  been quiet for `FOLD_IDLE_MS`; the sidebar holds its rows still while a viewer works in it; and a
+  press on a row that moved within the last `MOVED_GUARD_MS` is ignored. When a focused to-do
+  leaves, focus goes to the nearest to-do control drawn beside it, else down a chain that ends at
+  the card (`Session.focusTarget`).
+- **Rings on dense lines.** A Month line, a Grid pill or a Grid marker is one target for a finger,
+  so a press there opens the to-do's details; a mouse click on its ring checks it off instead
+  (`ring.ts` › `ringClicked`), on a hit area clipped to the line (`ringBox`), so it never reaches a
+  neighbor. A marker standing for several to-dos opens the Day Panel.
+
+### The Lock
+
+`todos.allow_edit` and `todos.allow_delete` lock editing and deleting on every list of the card;
+checking off and adding are never locked. The model reads the lock for what it draws
+(`ListModel.can`), and `Session.gate` reads it again before every send, so a rename typed before
+the lock closed, a delete confirmed before it, or a Remove Completed Items run under way is refused.
+The overlay's lock is its opener's, whatever its own `overlay:` writes, and an opener that cannot
+hand it over locks both.
+
+## 📝 The To-do Popover
+
+A to-do's details and the to-do add form are sessions of the card's own popover, never a dialog of
+their own. `todos/popover.ts` makes them (`itemSession`, `addSession`) as `TodoPopoverSession`s
+(`interaction/popover-model.ts`). `rendering/event-popover.ts` frames, places and closes them as it
+does an event, draws a session's content in place of an event's (`_renderTodo`) and disposes it on
+close; the session draws with the popover's own cells and buttons, adopts the to-do stylesheet into
+the popover's root (`attach`), keeps its draft and talks to the coordinator. Nothing on the event
+path changes.
+
+- **Gated fields.** Every input follows the list's live feature bits and the lock: a field the lock
+  withholds is plain text, one the list cannot write says "Read only", and an item that vanishes
+  while its details are open says so.
+- **Above the Day Panel.** Details opened from the Day Panel stack above it and close with it
+  (`TodoRuntime.panelClosed`).
+
+### The Shared Add Form
+
+Where a card can add both, its + and a pressed day open one form for an event or a to-do
+(`todos/add.ts` › `sharedAdd`, drawn by the popover's `_renderShared`). The card decides where a
+press opens it (`_addEventAt`): Grid's own presses and the `add-event` action add events only, and
+where the card can add to-dos alone, the to-do form opens by itself.
+
+- **The list.** A press on the calendar adds to the first list that can take a to-do, is shown by
+  the filter and keeps dates, else the first that can take one (`calendarList`). A pressed day
+  seeds that day; + seeds today.
+- **The switch.** Event | To-do switches between two halves of one dialog. The title and notes go
+  across, and the day only where the viewer changed it (`TodoPopoverSession.carry`).
+- **The mode.** Event the first time; after that, the mode of this device's last successful Add
+  (the to-do choice's `add`), remembered only where the form opened in the remembered mode with the
+  switch drawn. The To-dos view's + opens in To-do mode and remembers nothing, and the overlay opens
+  in its opener's mode and remembers nothing.

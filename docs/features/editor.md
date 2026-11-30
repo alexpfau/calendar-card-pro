@@ -759,6 +759,19 @@ Card & Header gains a **Sidebar Button** chip, first among the toolbar's control
 switcher written without To-dos leaves the card no To-dos view, the To-dos page and the To-do
 Lists block say so and offer **Add To-dos to Switcher**.
 
+::: details What the Editor Points Out
+
+- A `todo.*` list among the calendars, where the card cannot read it, with **Move to To-do
+  Lists**.
+- A list and a calendar from one integration that puts its tasks on calendars too, with **Hide
+  From Calendar**; see [On Calendar Days](/features/todos#on-calendar-days).
+- A list named twice, which the card reads from its first entry, and entries that name no to-do
+  list, which it skips.
+- A lock written as something other than on or off, which reads as on.
+- A Home Assistant too old to show to-do lists, before 2023.12, or to change them, before 2024.1.
+
+:::
+
 ### The First List & the Last
 
 Adding the card's first list also adds To-dos to a layout switcher written out under **Layouts in

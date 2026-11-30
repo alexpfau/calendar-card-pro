@@ -367,10 +367,24 @@ describe('theming.md card-mod selectors', () => {
     return [...found].sort();
   }
 
+  /**
+   * The page without its To-do Classes section, whose classes only a card with to-do lists draws,
+   * once `todos.js` has arrived. No render here reaches them; `editor-pick-todos.test.ts` holds
+   * that section against the cards with lists it draws.
+   *
+   * @param markdown - Page source
+   * @returns The page, that section left out
+   */
+  function withoutTodoClasses(markdown: string): string {
+    const section = /^### To-do Classes\n[\s\S]*?(?=^#{2,3} )/m;
+    expect(markdown).toMatch(section);
+    return markdown.replace(section, '');
+  }
+
   function documentedClasses(): string[] {
     // `process.cwd()` matches `editor-schema.test.ts`; vitest runs from the repo root.
     return extractDocumentedClasses(
-      readFileSync(join(process.cwd(), 'docs/features/theming.md'), 'utf8'),
+      withoutTodoClasses(readFileSync(join(process.cwd(), 'docs/features/theming.md'), 'utf8')),
     );
   }
 

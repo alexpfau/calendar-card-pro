@@ -75,31 +75,59 @@ export const todoSeamStyles: CSSResult = css`
   /* The title row without a toolbar: the title, wrapping within its own block, and at the row's
      end +, the minimal switcher and, in an overlay, Close, centered on the title's first line,
      one line of it tall. The row keeps the title's margin below it, with a title or without. The
-     end is a .card-toolbar for the toolbar's fills, without the toolbar's inset. */
+     end is a .card-toolbar for the toolbar's fills, without the toolbar's inset.
+     Where the end does not fit beside the title's longest word, it takes a line of its own above
+     the title and wraps there, its controls at the line's end: the title's words never run under
+     the controls, a long title never pushes Close down, and in an overlay narrower than about
+     200px Close stays inside the card. Lines stack from the bottom, so flex-end is the top of a
+     line, where the end sits beside a title that fits, exactly as before. The title's width is
+     its longest word, which only the wrapping reads: beside the end it grows into the room left.
+     The row takes the title's size, so 1em is one title in it, whatever unit title_font_size is
+     written in; the gap between its lines keeps 8px between the controls and the title even
+     where the end's negative margin leaves part of the controls outside it. */
   .todo-title-row {
     display: flex;
-    align-items: flex-start;
-    gap: 8px;
+    flex-wrap: wrap-reverse;
+    align-items: flex-end;
+    font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
+    column-gap: 8px;
+    row-gap: max(8px, calc(8px + (36px - 1.33em) / 2));
     margin-block-end: 16px;
   }
 
   .todo-title-row > .card-header {
     flex: 1 1 auto;
+    width: min-content;
     min-width: 0;
     margin-block-end: 0;
+    font-size: 1em;
+  }
+
+  /* An untitled row's placeholder draws nothing here, and as a flex item it would wrap onto an
+     empty line of its own, the row's gap with it, wherever the end only just fits. */
+  .todo-title-row > .card-header-placeholder {
+    display: none;
   }
 
   .todo-title-end {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 8px;
-    /* The title's own size, however title_font_size writes it, so 1.33em is one line of the
-       title; the buttons inside set sizes of their own. */
-    font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
-    block-size: 1.33em;
+    max-inline-size: 100%;
+    /* 1.33em is one line of the title. The controls are 36px tall, so a line of them, wrapped or
+       not, is centered on the title's first line by the margin. */
+    margin-block: calc((1.33em - 36px) / 2);
     margin-inline-start: auto;
     padding-inline-start: 0;
+  }
+
+  /* The room kept for + is as tall as +, so a line it holds alone, in an overlay too narrow for
+     the controls on one line, does not grow, moving the switcher and Close, when + arrives. */
+  .todo-title-end > .todos-slot {
+    block-size: 36px;
   }
 
   /* The To-dos view's heading row: the title as the small label it is over the month, drawn in
@@ -232,6 +260,24 @@ export const todoSeamStyles: CSSResult = css`
     font-size: 12px;
     font-weight: 500;
     color: var(--secondary-text-color);
+  }
+
+  /* Forced colors drop the fills that say the sidebar button and the To-dos entry are pressed, so
+     an outline in the system's selection color says it instead, except while the keyboard focus
+     ring is drawn there (spec 16). The overdue dot, a fill too, is drawn in the Mark color with a
+     text-colored edge, so it shows on any system background. */
+  @media (forced-colors: active) {
+    .todos-button.pressed:not(:focus-visible),
+    .view-switcher-segment.todos-entry.selected:not(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .todos-button.overdue::after {
+      forced-color-adjust: none;
+      background: Mark;
+      box-shadow: 0 0 0 1px CanvasText;
+    }
   }
 `;
 

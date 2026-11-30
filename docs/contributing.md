@@ -162,21 +162,24 @@ To add a new language:
 2. **Copy the structure** from `en.json` and translate all values (never change the keys).
    The file must contain **every top-level** key present in `en.json`, and nothing else:
    the editor's strings go in [their own file](#translating-the-editor).
-3. **Register it in `src/translations/localize.ts` and `language-codes.ts`** — three edits:
+3. **Create its to-do strings** in `src/translations/todos/[lang-code].json`, with every key of
+   `todos/en.json`, and register them in `src/todos/strings.ts`: an `import` and an entry in
+   `TODO_STRINGS`, under the same lowercase key. See [Translating the To-dos](#translating-the-to-dos).
+4. **Register it in `src/translations/localize.ts` and `language-codes.ts`** — three edits:
    - add the `import` for your JSON file
    - add an entry to the `TRANSLATIONS` map. **The key must be lowercase**
      (e.g. `'en-gb'`, `'zh-cn'`).
    - add the same lowercase code to `CARD_LANGUAGES` in
      `src/translations/language-codes.ts`. `npm run check:i18n` fails if the list and the
      files disagree.
-4. **Register it in `src/translations/dayjs.ts`** — this is **two** edits, and both
+5. **Register it in `src/translations/dayjs.ts`** — this is **two** edits, and both
    are required. Without the second, the language works everywhere except relative times,
    which quietly fall back to English.
    - add `import 'dayjs/locale/[lang-code]';`
    - add the base language code to the `supportedLocales` array
-5. **Add your language to the supported list above** on this page, in alphabetical order.
-6. **Verify** with `npm run lint`, `npm run check:i18n` and `npm run build`
-7. **Submit a Pull Request** with your changes
+6. **Add your language to the supported list above** on this page, in alphabetical order.
+7. **Verify** with `npm run lint`, `npm run check:i18n` and `npm run build`
+8. **Submit a Pull Request** with your changes
 
 ::: details Regional & Script Variants
 
@@ -289,10 +292,12 @@ and `saat`, which reads "bitiş: yarın saat 0:30".
 
 1. Create `src/translations/languages/de.json`
 2. Copy the structure from `en.json` and translate all values (not keys)
-3. Add `import deTranslations from './languages/de.json';` and `de: deTranslations,` in `localize.ts`,
+3. Create `src/translations/todos/de.json` the same way from `todos/en.json`, and add
+   `import de from '../translations/todos/de.json';` and `de: de,` in `src/todos/strings.ts`
+4. Add `import deTranslations from './languages/de.json';` and `de: deTranslations,` in `localize.ts`,
    and `'de',` to `CARD_LANGUAGES` in `language-codes.ts`
-4. Add `import 'dayjs/locale/de';` **and** `'de',` to `supportedLocales` in `dayjs.ts`
-5. Add a ``- **German** (`de`)`` entry to the list above
+5. Add `import 'dayjs/locale/de';` **and** `'de',` to `supportedLocales` in `dayjs.ts`
+6. Add a ``- **German** (`de`)`` entry to the list above
 
 :::
 
@@ -319,6 +324,23 @@ A key ending in `.aliases` is never shown. It lists, separated by commas, the wo
 into the editor's search when looking for that setting, such as `12h` for Time Format. Write the
 words your language's users would type rather than translating the English list, and leave the
 key out where they would be the same, so the English words are searched instead.
+
+### Translating the To-dos
+
+The strings of [to-do lists](/features/todos) live in `src/translations/todos/[lang-code].json`,
+apart from the card's, because only a card with lists needs them: they ship in `todos.js`, every
+language in that one file. Every card language has one, holding every key of `todos/en.json`.
+`viewTodos`, the To-dos view's name in the view switcher, is the one to-do string in the card's own
+file, since the switcher draws it before `todos.js` arrives.
+
+A string that counts, such as `{count} overdue`, holds a form for each plural category your
+language reaches for the counts 0 to 999, as `Intl.PluralRules` names them, and `other` always: Polish
+has `one`, `few`, `many` and `other`, Japanese `other` alone. `npm run check:i18n` names any form
+missing or extra.
+
+Use Home Assistant's own words where its frontend has them, such as its words for a to-do list, a
+due date and completed items, so the card reads like the rest of the dashboard, and the card's own
+words for an event and for to-dos.
 
 ## 🏆 Acknowledgments
 

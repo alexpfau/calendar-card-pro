@@ -1756,6 +1756,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row.selected {
         outline: 2px solid Highlight;
       }
+      /* The sidebar's mode, which its fill says pressed; the keyboard's ring takes its place there. */
+      .todo-sb-segment[aria-pressed='true']:not(:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
       /* The overdue entry, wherever it is drawn; a to-do's own line is drawn as an event's, its ring
          telling it apart (spec 16). */
       .todo-entry,
