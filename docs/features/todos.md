@@ -225,7 +225,11 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
 - Rows fill the room the sidebar has, with no fixed number: each list keeps at least
   `sidebar_min_rows` of them, a short list takes only what it holds, and the longer lists share the
-  rest. A list's header says how many to-dos it holds, so nothing is lost when it shows fewer.
+  rest. A list that shows fewer than it holds says **+N more** under its rows, which opens the
+  list, and its header counts its overdue and open to-dos.
+- Its text keeps the card's own `event_font_size` and `time_font_size` in every layout, as the
+  To-dos view's does: a size set for one layout, such as Grid's smaller titles, stays in that
+  layout's calendar.
 - A list's header, a Today heading and **Open To-dos** open the [To-dos view](#the-to-dos-view) on
   that list, on Today or on Scheduled; the **+** beside a list's header adds to it.
 - While you check something off, keep a finger on the sidebar, use the keyboard in it or have a

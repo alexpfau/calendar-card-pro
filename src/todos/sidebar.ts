@@ -17,7 +17,7 @@ import type { TemplateResult } from 'lit';
 
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { NO_DUE } from './due';
-import { fillLists, fillToday, room } from './fill';
+import { fillLists, fillToday, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
@@ -73,6 +73,8 @@ interface Readings {
   readonly row: number;
   readonly row2: number;
   readonly status: number;
+  /** A "+N more" line under a block cut short. */
+  readonly more: number;
   /** A one-line row's room for its title with no due word beside it. */
   readonly room: number;
   /** The widest due word Lists mode would draw. */
@@ -88,6 +90,8 @@ interface PlannedBlock {
   readonly status?: BlockStatus;
   readonly list?: ListModel;
   readonly tomorrow?: boolean;
+  /** Whether it draws a "+N more" line, held with the plan so the line never comes or goes. */
+  readonly more: boolean;
 }
 
 /** The plan the sidebar last drew. */
@@ -156,6 +160,8 @@ export function createSidebar(
   /** Cancels the reading asked for in the next frame, by the API that asked for it. */
   let cancelFrame: (() => void) | undefined;
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
+  /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
+  let moreFocus: string | undefined;
   let dues: string[] = [];
   let disposed = false;
   /** Whether focus goes to the Overdue heading once it is drawn. */
@@ -266,39 +272,36 @@ export function createSidebar(
   const share = (blocks: readonly SidebarBlock[], mode: SidebarMode): number[] => {
     const minimum = session.todos().sidebar_min_rows;
     if (!readings) return blocks.map((block) => Math.min(minimum, block.rows.length));
-    const space = room(
-      readings.height,
-      blocks.map(() => readings!.header),
-      blocks.filter((block) => block.status).length,
-      mode === 'today' || twoLine ? readings.row2 : readings.row,
-      readings.status,
-    );
-    if (mode === 'lists') {
-      return [
-        ...fillLists(
-          blocks.map((block) => block.rows.length),
-          minimum,
-          space.rows,
-          space.over,
-        ).rows,
-      ];
-    }
-    const held = (key: string) => blocks.find((block) => block.key === key)?.rows.length ?? 0;
-    const today = fillToday(
-      held('overdue'),
-      held('today'),
-      held('coming'),
-      minimum,
-      space.rows,
-      space.over,
-    );
-    return blocks.map((block) =>
-      block.key === 'overdue'
-        ? today.overdue
-        : block.key === 'today'
-          ? today.today
-          : today.comingUp,
-    );
+    const measured = readings;
+    const counts = blocks.map((block) => block.rows.length);
+    const fit = (taken: number): number[] => {
+      const space = room(
+        measured.height - taken,
+        blocks.map(() => measured.header),
+        blocks.filter((block) => block.status).length,
+        mode === 'today' || twoLine ? measured.row2 : measured.row,
+        measured.status,
+      );
+      if (mode === 'lists') return [...fillLists(counts, minimum, space.rows, space.over).rows];
+      const held = (key: string) => blocks.find((block) => block.key === key)?.rows.length ?? 0;
+      const today = fillToday(
+        held('overdue'),
+        held('today'),
+        held('coming'),
+        minimum,
+        space.rows,
+        space.over,
+      );
+      return blocks.map((block) =>
+        block.key === 'overdue'
+          ? today.overdue
+          : block.key === 'today'
+            ? today.today
+            : today.comingUp,
+      );
+    };
+    // Every block cut short draws "+N more" under its rows, which the room has to hold too.
+    return fillWithMore(counts, fit, measured.more);
   };
 
   /**
@@ -330,6 +333,7 @@ export function createSidebar(
           status: block.status,
           list: block.list,
           tomorrow: block.tomorrow,
+          more: counts[at] < block.rows.length,
         })),
       };
     }
@@ -343,6 +347,10 @@ export function createSidebar(
         list: now?.list ?? planned.list,
         status: planned.status,
         tomorrow: now ? now.tomorrow : planned.tomorrow,
+        more: planned.more,
+        // What its "+N more" counts: the block's rows now that no slot draws, so a row checked
+        // here, one that left or one rescheduled into another section never reads as hidden.
+        hidden: now ? now.rows.filter((row) => !planned.slots.includes(row.key)).length : 0,
         // A row checked here keeps its slot; one completed elsewhere leaves it, as a deleted one
         // does (spec §6.6).
         slots: planned.slots.map((key) => {
@@ -433,6 +441,29 @@ export function createSidebar(
   };
 
   /**
+   * A Today-mode section's word: Overdue, Today, and Coming Up, or Tomorrow when every to-do in
+   * it is due tomorrow.
+   *
+   * @param key - The section
+   * @param tomorrow - Whether every to-do in Coming Up is due tomorrow
+   * @returns The word
+   */
+  const sectionWord = (key: string, tomorrow: boolean) => {
+    const s = strings();
+    const language = host.language();
+    return key === 'overdue'
+      ? s.overdue
+      : key === 'today'
+        ? relativeDay(language, 0)
+        : tomorrow
+          ? relativeDay(language, 1)
+          : s.comingUp;
+  };
+
+  /** Where a Today-mode section's heading and its "+N more" open: Coming Up to Scheduled. */
+  const sectionRoute = (key: string) => (key === 'coming' ? 'scheduled' : 'today');
+
+  /**
    * A route into the To-dos view (spec §8.7).
    *
    * @param destination - Where it opens
@@ -450,9 +481,53 @@ export function createSidebar(
       <path d=${path}></path>
     </svg>`;
 
-  /** The chevron of a route: in the primary ink while its block hides rows (spec §6.4). */
-  const chevron = (hiding: boolean) =>
-    svg(ICON_CHEVRON, hiding ? 'todo-icon todo-chevron todo-sb-hiding' : 'todo-icon todo-chevron');
+  /** A route's chevron: in a header the ink of the title it follows, at the foot the secondary. */
+  const chevron = (ink = '') => svg(ICON_CHEVRON, `todo-icon todo-chevron${ink && ` ${ink}`}`);
+
+  /**
+   * A header's counts, quiet chips at its inline end that open nothing of their own: the overdue
+   * count in the overdue ink, then the total; none for a zero. A route's label already says them,
+   * so they are hidden from assistive technology where the header is one.
+   *
+   * @param overdue - Its overdue to-dos
+   * @param count - Its open to-dos
+   * @param reachable - Whether the header is a route
+   * @returns The chips
+   */
+  const countChips = (overdue: number, count: number, reachable: boolean) =>
+    overdue || count
+      ? html`<span class="todo-sb-counts" aria-hidden=${reachable ? 'true' : nothing}
+          >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}${
+            count ? html`<span class="todo-count">${count}</span>` : nothing
+          }</span
+        >`
+      : nothing;
+
+  /**
+   * The line under a block cut short (spec §6.4): how many more it holds, a route to them where
+   * the To-dos view is reachable. While the sidebar is held a block keeps its line, empty if
+   * nothing is left hidden, so nothing under it moves.
+   *
+   * @param more - The rows it holds and does not draw
+   * @param title - Its list's name or its section's word, which names the route
+   * @param destination - Where the route opens
+   * @param reachable - Whether the To-dos view is reachable
+   * @returns The line
+   */
+  const moreLine = (more: number, title: string, destination: string, reachable: boolean) => {
+    if (more <= 0) return html`<div class="todo-sb-more" aria-hidden="true"></div>`;
+    const text = session.inDirection(fill(session.t().moreEvents, { count: more }));
+    return reachable
+      ? html`<button
+          type="button"
+          class="todo-sb-more"
+          aria-label=${session.inDirection(`${title}: ${text}`)}
+          @click=${() => route(destination)}
+        >
+          ${text}
+        </button>`
+      : html`<div class="todo-sb-more">${text}</div>`;
+  };
 
   /** A list's tag after its name: Unavailable, Read only, or Add only (R1-10). */
   const listTag = (list: ListModel) => {
@@ -514,6 +589,7 @@ export function createSidebar(
     const tag = listTag(list);
     const hiding = drawn < total;
     const count = list.available ? list.openCount : 0;
+    const ring = `--calendar-card-todo-ring:${list.color}`;
     const name = [
       list.name,
       countText(s.todoCount, language, count),
@@ -525,12 +601,10 @@ export function createSidebar(
       .join(', ');
     const inside = html`${session.mark(list)}<span
         class="todo-list-name todo-list-heading"
-        style="--calendar-card-todo-ring:${list.color}"
+        style=${ring}
         dir="auto"
         >${list.name}</span
-      >${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}${
-        list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing
-      }${count ? html`<span class="todo-count">${count}</span>` : nothing}`;
+      >${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}`;
     return html`<div class="todo-sb-head">
       <h3 class="todo-sb-heading">
         ${
@@ -538,13 +612,14 @@ export function createSidebar(
             ? html`<button
                 type="button"
                 class="todo-route"
+                style=${ring}
                 aria-label=${session.inDirection(name)}
                 @click=${() => route(`list:${list.id}`)}
               >
-                ${inside}${chevron(hiding)}
+                ${inside}${chevron('todo-list-heading')}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }
+        }${countChips(list.overdueCount, count, reachable)}
       </h3>
       ${
         list.can.add
@@ -585,14 +660,7 @@ export function createSidebar(
   ): TemplateResult => {
     const s = strings();
     const language = host.language();
-    const word =
-      key === 'overdue'
-        ? s.overdue
-        : key === 'today'
-          ? relativeDay(language, 0)
-          : tomorrow
-            ? relativeDay(language, 1)
-            : s.comingUp;
+    const word = sectionWord(key, tomorrow);
     const hiding = drawn < count;
     const name = [
       word,
@@ -601,8 +669,7 @@ export function createSidebar(
     ]
       .filter(Boolean)
       .join(', ');
-    const inside = html`<span class=${`todo-list-name todo-sb-section-${key}`}>${word}</span
-      >${count ? html`<span class="todo-count">${count}</span>` : nothing}`;
+    const inside = html`<span class=${`todo-list-name todo-sb-section-${key}`}>${word}</span>`;
     return html`<div class="todo-sb-head">
       <h3 class="todo-sb-heading">
         ${
@@ -611,12 +678,12 @@ export function createSidebar(
                 type="button"
                 class="todo-route"
                 aria-label=${session.inDirection(name)}
-                @click=${() => route(key === 'coming' ? 'scheduled' : 'today')}
+                @click=${() => route(sectionRoute(key))}
               >
-                ${inside}${chevron(hiding)}
+                ${inside}${chevron()}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }
+        }${countChips(0, count, reachable)}
       </h3>
     </div>`;
   };
@@ -761,7 +828,9 @@ export function createSidebar(
 
   /**
    * The hidden probes the sidebar is measured by: a header, each kind of row, and every due word
-   * Lists mode would draw, laid out as the real ones are and never planned. Each is built of the
+   * Lists mode would draw, laid out as the real ones are and never planned. A one-line row is
+   * measured with a due word beside its title, which a large time size makes the taller, and its
+   * title's room on a row of its own, with none. Each is built of the
    * elements the real one is, buttons included: a button is drawn border-box, so a span in its
    * place would add its padding to its least height.
    *
@@ -785,6 +854,14 @@ export function createSidebar(
         <div class="todo-row todo-sb-one" data-measure="row">
           <span class="todo-check"></span
           ><button type="button" class="todo-body">
+            <span class="todo-text"
+              ><span class="todo-title">M</span><span class="todo-meta">M</span></span
+            >
+          </button>
+        </div>
+        <div class="todo-row todo-sb-one">
+          <span class="todo-check"></span
+          ><button type="button" class="todo-body">
             <span class="todo-text"><span class="todo-title" data-measure="room">M</span></span>
           </button>
         </div>
@@ -797,6 +874,7 @@ export function createSidebar(
           </button>
         </div>
         <div class="todo-sb-status" data-measure="status">M</div>
+        <button type="button" class="todo-sb-more" data-measure="more">M</button>
       </div>
       ${repeat(
         dues,
@@ -822,18 +900,19 @@ export function createSidebar(
       size('[data-measure="row"]', 'block'),
       size('[data-measure="row2"]', 'block'),
       size('[data-measure="status"]', 'block'),
+      size('[data-measure="more"]', 'block'),
       size('[data-measure="room"]', 'inline'),
       sizes.get(surface)?.inline,
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [height, header, row, row2, status, roomPx, width] = values as number[];
+    const [height, header, row, row2, status, more, roomPx, width] = values as number[];
     const due = Math.max(
       0,
       ...[...surface.querySelectorAll('.todo-sb-due')].map(
         (element) => sizes.get(element)?.inline ?? 0,
       ),
     );
-    const next: Readings = { height, header, row, row2, status, room: roomPx, due, width };
+    const next: Readings = { height, header, row, row2, status, more, room: roomPx, due, width };
     if (
       readings &&
       (Object.keys(next) as Array<keyof Readings>).every((key) => next[key] === readings![key])
@@ -926,6 +1005,9 @@ export function createSidebar(
         @focusout=${touch}
         @focusin=${(ev: FocusEvent) => {
           const target = ev.target as HTMLElement;
+          moreFocus = target.classList.contains('todo-sb-more')
+            ? target.closest<HTMLElement>('[data-block-key]')?.dataset.blockKey
+            : undefined;
           const row = target.closest<HTMLElement>('[data-key]');
           const block = target.closest<HTMLElement>('[data-block-key]');
           focusMemo =
@@ -1005,6 +1087,18 @@ export function createSidebar(
                             )
                           : nothing
                       }
+                      ${
+                        block.more
+                          ? moreLine(
+                              block.hidden,
+                              mode === 'lists'
+                                ? block.list!.name
+                                : sectionWord(block.key, !!block.tomorrow),
+                              mode === 'lists' ? `list:${block.list!.id}` : sectionRoute(block.key),
+                              reachable,
+                            )
+                          : nothing
+                      }
                     </section>`;
                   },
                 )
@@ -1025,7 +1119,7 @@ export function createSidebar(
                   class="todo-route todo-sb-open"
                   @click=${() => route(mode === 'today' ? 'today' : 'all')}
                 >
-                  <span class="todo-list-name">${s.openTodos}</span>${chevron(false)}
+                  <span class="todo-list-name">${s.openTodos}</span>${chevron()}
                 </button>
               </div>`
             : nothing
@@ -1075,6 +1169,26 @@ export function createSidebar(
         if (observed.has(element)) continue;
         observed.add(element);
         observer?.observe(element);
+      }
+      // A "+N more" that had focus and is a route no more hands it to its block's route, else
+      // its heading, as a row's leaving does.
+      if (moreFocus) {
+        const block = surface.querySelector<HTMLElement>(
+          `[data-block-key="${CSS.escape(moreFocus)}"]`,
+        );
+        if (!block?.querySelector(':scope > button.todo-sb-more')) {
+          const active = deepActive();
+          if (!active || active === document.body || active === session.focusTarget()) {
+            const target =
+              block?.querySelector<HTMLElement>('h3 button') ??
+              block?.querySelector<HTMLElement>('h3') ??
+              surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
+              session.focusTarget();
+            if (target.tagName === 'H3') target.tabIndex = -1;
+            target.focus({ preventScroll: true });
+          }
+          moreFocus = undefined;
+        }
       }
       // Focus after a row leaves (spec §13.3): the next row's details in its block, the
       // previous one's, the block's route, the pressed mode, then the card's. A row that left
