@@ -169,11 +169,11 @@ opens it, except on a Month card under about 1,000 px; authors can choose Open o
 toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
 
-- **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
-  ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
 - **Today** shows what is **Overdue**, what is due **Today**, and what is **Coming Up** in the week
   ahead, or **Tomorrow** when that is all it holds. It is offered once a list keeps due dates or
   holds a dated to-do.
+- **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
+  ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
 - Rows fill the room the sidebar has, with no fixed number: each list keeps at least
   `sidebar_min_rows` of them, a short list takes only what it holds, and the longer lists share the
   rest. A list's header says how many to-dos it holds, so nothing is lost when it shows fewer.
