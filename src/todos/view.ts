@@ -13,6 +13,7 @@
 import type { TemplateResult } from 'lit';
 
 import { sharedAdd } from './add';
+import { createAddRows } from './add-row';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import {
   ICON_ALL,
@@ -40,7 +41,8 @@ import {
   settled,
   todayRows,
 } from './model';
-import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
+import type { AddOperation } from './ops';
+import { type AddSeed, addSession, checkoffText, itemSession } from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import {
@@ -75,15 +77,6 @@ const MENU_PARTS: MenuParts = {
   surface: 'layout-menu-surface',
   page: 'layout-menu-page',
 };
-
-/** A send from a list's add row, drawn under its field until it lands (spec §3.5). */
-interface Pending {
-  readonly title: string;
-  /** Set once it was refused: its row says why and stays until pressed. */
-  failed?: string;
-  /** Set once its outcome was left uncertain: the row goes once the list next changes. */
-  uncertainAt?: number;
-}
 
 /** The To-dos view's handle, with what `◧` and the toolbar's + reach. */
 export interface ViewSurface extends TodoSurfaceHandle {
@@ -141,22 +134,22 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const kept = new Map<string, KeptRow>();
   const unfolded = new Set<string>();
   const pages = new Map<string, number>();
-  const drafts = new Map<string, string>();
-  const pending = new Map<string, Pending[]>();
   const clears = new Map<string, ClearProgress>();
   const positions = new Map<string, string>();
   const movedAt = new Map<string, number>();
   const scroll = new Map<string, number>();
   const stopModality = session.trackModality();
+  // Its sends reach the add form, which `openAdd` below opens.
+  const addRows = createAddRows({
+    session,
+    openAdd: (seed, anchor, added) => openAdd(seed, anchor, added),
+    changes: () => changes,
+  });
+
   const watch = () => {
     changes += 1;
     // A pending row left uncertain goes once the list next changes (spec §3.5).
-    for (const [listId, rows] of pending) {
-      const left = rows.filter(
-        (row) => row.uncertainAt === undefined || row.uncertainAt >= changes,
-      );
-      if (left.length !== rows.length) pending.set(listId, left);
-    }
+    addRows.prune(changes);
   };
   session.watchers.add(watch);
 
@@ -332,13 +325,14 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   /**
    * Opens the add form, seeded.
    *
-   * @param seed - Its list and due
+   * @param seed - Its list, due and title
    * @param anchor - What opened it
+   * @param added - Told once Home Assistant took the add
    */
-  const openAdd = (seed: AddSeed, anchor?: Element) => {
+  const openAdd = (seed: AddSeed, anchor?: Element, added?: (add: AddOperation) => void) => {
     if (host.inert()) return;
     popoverOpen = true;
-    host.openPopover(ended(addSession(session, seed)), anchor);
+    host.openPopover(ended(addSession(session, seed, added)), anchor);
   };
 
   /**
@@ -388,49 +382,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       return;
     }
     openAdd({ listId: list.id, due, seeded: due.kind !== 'none' }, anchor);
-  };
-
-  /**
-   * Sends an add row's text (spec §7.6): undated, nothing but the title, the field cleared and
-   * kept focused, a pending row under it until the item lands.
-   *
-   * @param list - The list
-   * @param field - Its field
-   */
-  const quickAdd = (list: ListModel, field: HTMLInputElement) => {
-    const title = field.value.trim();
-    const ops = session.consumer.ops;
-    if (!title || !ops || host.inert()) return;
-    // The row first: the coordinator tells of the add before `add` returns, a refusal included.
-    const entry: Pending = { title };
-    pending.set(list.id, [...(pending.get(list.id) ?? []), entry]);
-    ops.add({
-      listId: list.id,
-      title,
-      bits: 1,
-      gate: session.gate(list.id),
-      onChange: (add) => {
-        const left = (pending.get(list.id) ?? []).filter((each) => each !== entry);
-        if (add.uid !== undefined || add.outcome === 'confirmed') {
-          pending.set(list.id, left);
-        } else if (add.outcome === 'rejected' || add.outcome === 'blocked') {
-          entry.failed = reasonText(add.reason, strings());
-          host.announce(
-            session.inDirection(
-              `${title}: ${fill(strings().saveFailed, { reason: entry.failed })}`,
-            ),
-          );
-        } else if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') {
-          entry.uncertainAt = changes + 1;
-          host.announce(session.inDirection(`${title}: ${strings().notConfirmed}`));
-        }
-        host.requestUpdate();
-      },
-    });
-    drafts.set(list.id, '');
-    field.value = '';
-    field.focus();
-    host.requestUpdate();
   };
 
   /**
@@ -558,6 +509,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         press: (ev) => press(ev, row, side),
         open: (anchor) => openItem(row, anchor),
         prefix: 'todo',
+        info: true,
         // Today and Scheduled gather every list's rows, so each names its list as an event names its
         // calendar; a list's own page, a card on the board and Completed's groups are one list's.
         label:
@@ -926,112 +878,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     )}`;
   };
 
-  /** A list's add row (spec §7.6), with its pending rows under it. */
-  const renderAddRow = (list: ListModel): TemplateResult => {
-    const s = strings();
-    const draft = drafts.get(list.id) ?? '';
-    const describe = `todo-add-${encodeId(list.id)}`;
-    const placeholder = session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item');
-    return html`<div class="todo-add-row">
-        <span class="todo-check"
-          ><span
-            class="todo-ring dotted"
-            aria-hidden="true"
-            style="--calendar-card-todo-ring:${list.color}"
-          ></span
-        ></span>
-        <input
-          type="text"
-          class="todo-add-field"
-          enterkeyhint="done"
-          dir="auto"
-          .value=${draft}
-          placeholder=${placeholder}
-          aria-label=${placeholder}
-          aria-describedby=${describe}
-          @input=${(ev: Event) => {
-            drafts.set(list.id, (ev.target as HTMLInputElement).value);
-            host.requestUpdate();
-          }}
-          @keydown=${(ev: KeyboardEvent) => {
-            if (ev.key === 'Enter' && !ev.isComposing) {
-              ev.preventDefault();
-              quickAdd(list, ev.target as HTMLInputElement);
-            } else if (ev.key === 'Escape' && (ev.target as HTMLInputElement).value) {
-              ev.preventDefault();
-              ev.stopPropagation();
-              (ev.target as HTMLInputElement).value = '';
-              drafts.set(list.id, '');
-              host.requestUpdate();
-            }
-          }}
-        />
-        <span class="todo-visually-hidden" id=${describe}
-          >${session.inDirection(`${placeholder}, ${list.name}`)}</span
-        >
-        ${
-          draft.trim()
-            ? html`<button
-                type="button"
-                class="todo-button"
-                @click=${(ev: Event) => {
-                  const field = (ev.currentTarget as HTMLElement)
-                    .closest('.todo-add-row')
-                    ?.querySelector<HTMLInputElement>('.todo-add-field');
-                  if (field) quickAdd(list, field);
-                }}
-              >
-                ${session.ha('ui.common.add', 'Add')}
-              </button>`
-            : nothing
-        }
-      </div>
-      <div class="todo-pending">
-        ${(pending.get(list.id) ?? []).map((entry) =>
-          entry.failed !== undefined
-            ? html`<button
-                type="button"
-                class="todo-row todo-pending-row todo-failed"
-                @click=${() => {
-                  pending.set(
-                    list.id,
-                    (pending.get(list.id) ?? []).filter((each) => each !== entry),
-                  );
-                  if (!(drafts.get(list.id) ?? '')) drafts.set(list.id, entry.title);
-                  host.requestUpdate();
-                }}
-              >
-                <span class="todo-check"
-                  ><span
-                    class="todo-ring pending"
-                    style="--calendar-card-todo-ring:${list.color}"
-                  ></span
-                ></span>
-                <span class="todo-text">
-                  <span class="todo-title" dir="auto">${entry.title}</span>
-                  <span class="todo-line-status"
-                    >${fill(s.saveFailed, { reason: entry.failed })}</span
-                  >
-                </span>
-              </button>`
-            : html`<div class="todo-row todo-pending-row">
-                <span class="todo-check"
-                  ><span
-                    class="todo-ring pending"
-                    style="--calendar-card-todo-ring:${list.color}"
-                  ></span
-                ></span>
-                <span class="todo-text">
-                  <span class="todo-title" dir="auto">${entry.title}</span>
-                  <span class="todo-meta"
-                    >${entry.uncertainAt !== undefined ? s.notConfirmed : s.adding}</span
-                  >
-                </span>
-              </div>`,
-        )}
-      </div>`;
-  };
-
   /** A list (spec §7.6): its add row, its open items, and its Completed fold. */
   const renderList = (model: Model, list: ListModel): TemplateResult => {
     const s = strings();
@@ -1039,7 +885,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     const open = openRows(list, kept);
     const done = completedRows(list, kept);
     const unfoldedNow = unfolded.has(list.id);
-    return html`${list.can.add ? renderAddRow(list) : nothing}
+    return html`${list.can.add ? addRows.render(list) : nothing}
     ${
       state ??
       (open.length

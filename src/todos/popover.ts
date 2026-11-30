@@ -30,7 +30,7 @@ import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from '
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
 /** A due as the form edits it: a switch for the date, its value, and the time's. */
-interface DueDraft {
+export interface DueDraft {
   readonly on: boolean;
   readonly date: string;
   readonly timeOn: boolean;
@@ -45,7 +45,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * @param at - A moment
  * @returns `YYYY-MM-DD`
  */
-const dateValue = (at: Date) =>
+export const dateValue = (at: Date) =>
   `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 
 /**
@@ -55,7 +55,7 @@ const dateValue = (at: Date) =>
  * @param fallback - The day a switched-on date starts at
  * @returns The draft
  */
-function draftOf(due: Due, fallback: Date): DueDraft {
+export function draftOf(due: Due, fallback: Date): DueDraft {
   if (due.kind === 'date') {
     return { on: true, date: `${due.y}-${pad(due.m)}-${pad(due.d)}`, timeOn: false, time: '' };
   }
@@ -79,7 +79,7 @@ function draftOf(due: Due, fallback: Date): DueDraft {
  * @param list - The list it goes to
  * @returns The due, or null where a time is required and missing
  */
-function dueFrom(draft: DueDraft, list: ListModel): Due | null {
+export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
   if (!draft.on || !list.keeps.date) return NO_DUE;
   const [y, m, d] = draft.date.split('-').map(Number);
   if (!y || !m || !d) return NO_DUE;
@@ -845,8 +845,8 @@ export function itemSession(
                   class="cell notes todo-grow"
                   dir="auto"
                   .value=${shown.description ?? ''}
-                  placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
-                  aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
+                  placeholder=${session.strings().notes}
+                  aria-label=${session.strings().notes}
                   @input=${(ev: Event) => {
                     draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
                     grow(ev.target as HTMLTextAreaElement);
@@ -968,6 +968,10 @@ export interface AddSeed {
   readonly listId: string;
   /** Its due, or none. */
   readonly due: Due;
+  /** A title already typed, as an add row's draft carries it. */
+  readonly title?: string;
+  /** Notes already typed, as an add row's draft carries them. */
+  readonly notes?: string;
   /** Whether the due came from the press or the destination, so a list without dates says so. */
   readonly seeded: boolean;
   /**
@@ -997,8 +1001,8 @@ export function addSession(
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
   let listId = seed.listId;
-  let title = '';
-  let notes = '';
+  let title = seed.title ?? '';
+  let notes = seed.notes ?? '';
   let due: DueDraft = draftOf(seed.due, new Date());
   let dueSet = seed.seeded;
   // The time pressed follows the list chosen until the viewer sets a time of their own.
@@ -1218,8 +1222,8 @@ export function addSession(
                 dir="auto"
                 .value=${notes}
                 ?disabled=${!editing}
-                placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
-                aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
+                placeholder=${session.strings().notes}
+                aria-label=${session.strings().notes}
                 @input=${(ev: Event) => {
                   notes = (ev.target as HTMLTextAreaElement).value;
                   grow(ev.target as HTMLTextAreaElement);

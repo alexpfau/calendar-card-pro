@@ -33,7 +33,7 @@ import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 15;
+export const KIT_VERSION = 17;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -177,6 +177,8 @@ export interface TodoHost {
   requestUpdate(): void;
   /** Says something in the card's status region. */
   announce(text: string): void;
+  /** The day the card's weeks start on, 0 for Sunday, as its calendar draws them. */
+  firstDayOfWeek(): number;
   /** The card itself, where focus goes when nothing of it nearer is left (`Session.focusTarget`). */
   focusTarget(): HTMLElement;
   /**

@@ -523,9 +523,9 @@ describe('the To-dos view', () => {
     expect($$(card, '.todo-pending-row')).toEqual([]);
   });
 
-  it('draws an add row as its field and, once typed, Add: Enter adds, Escape clears', async () => {
-    // Backlog item 501: Chores keeps dates and notes, where the row also drew Add with details;
-    // the list's + and the toolbar's + open that form.
+  it('draws an add row as its field, which opens on typing: Enter adds, Escape clears', async () => {
+    // Backlog item 501 took the row's Add with details away; backlog item 502 opens the row into
+    // notes and date chips, ending in Add and the draft's (i), which opens the full form.
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
@@ -533,7 +533,7 @@ describe('the To-dos view', () => {
     const row = $(card, '.todo-add-row')!;
     /** The row's controls in focus order. */
     const controls = () =>
-      [...row.querySelectorAll<HTMLElement>('button, input, [tabindex]')].map(
+      [...row.querySelectorAll<HTMLElement>('button, input, textarea, [tabindex]')].map(
         (each) => each.className,
       );
     expect(controls()).toEqual(['todo-add-field']);
@@ -543,11 +543,22 @@ describe('the To-dos view', () => {
       field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       await settle([card]);
     };
+    const open = [
+      'todo-add-field',
+      'todo-add-notes',
+      'todo-chip',
+      'todo-chip',
+      'todo-chip',
+      'todo-chip',
+      'todo-chip',
+      'todo-button todo-add-send',
+      'todo-add-info',
+    ];
     await type('Bins in');
-    expect(controls()).toEqual(['todo-add-field', 'todo-button']);
+    expect(controls()).toEqual(open);
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle([card]);
-    expect([field.value, controls()]).toEqual(['', ['todo-add-field']]);
+    expect([field.value, controls()]).toEqual(['', open]);
     await type('Bins in');
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await settle([card]);
@@ -1458,6 +1469,26 @@ describe('the to-do popover', () => {
     expect(root.activeElement).toBe(select);
     expect(text(select.selectedOptions[0])).toBe('Shopping');
     expect(button(root, 'Add')!.disabled).toBe(false);
+  });
+
+  it('adds from the add row’s (i), its title carried and no day seeded', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    field.value = 'Bins in';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    await press(card, '.todo-add-info');
+    const root = await popover(card, at);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.cell.title')?.value).toBe('Bins in');
+    button(root, 'Add')!.click();
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message)).toEqual([
+      expect.objectContaining({ service: 'add_item', service_data: { item: 'Bins in' } }),
+    ]);
   });
 });
 
