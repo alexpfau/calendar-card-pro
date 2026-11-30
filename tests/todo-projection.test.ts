@@ -634,8 +634,8 @@ describe('List', () => {
       900,
     );
     expect(rowsOf(laneCell(card, '2026-06-17', 'Family')!)).toContain('○ Call the dentist');
-    // Shopping's Saturday Bread names a lane no calendar draws in: on no day, and Saturday, which
-    // holds nothing else, is not drawn for it.
+    // Shopping's lane names a calendar the card does not show, so no lane: its Saturday Bread is
+    // on no day (backlog item 493), and Saturday, which holds nothing else, is not drawn for it.
     expect($$(card, '.todo-cell .todo-title').map(text)).not.toContain('Bread');
     expect($(card, '#calendar-card-day-2026-06-20')).toBeNull();
   });
@@ -698,7 +698,11 @@ describe('List', () => {
     );
     const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
     expect(heads.map((head) => head.dataset.lane)).toEqual([BEN]);
-    expect(rowsOf(acrossOf(card, '2026-06-17')!)).toContain('○ Call the dentist');
+    // Parents is not drawn, so Chores is in no lane drawn: on no day (backlog item 493), not in a
+    // row under the lanes; the overdue count on today's date still counts it.
+    expect(acrossOf(card, '2026-06-17')).toBeNull();
+    expect($$(card, '.todo-cell')).toEqual([]);
+    expect(datedEntryOf(laneDay(card, '2026-06-17'))).not.toBeNull();
     // The width is fitted for the lanes drawn, not for Parents read as the list's own.
     const fitted = (card as unknown as { _fitConfig: Types.Config })._fitConfig;
     expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(1);
