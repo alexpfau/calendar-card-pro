@@ -32,7 +32,7 @@ import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 9;
+export const KIT_VERSION = 10;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
