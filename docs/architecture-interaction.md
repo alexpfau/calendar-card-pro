@@ -232,6 +232,14 @@ owned by the card's `SearchSession`.
   draws one (`monthDrawsRing`), and otherwise opens the day's panel, once the search panel has
   gone, with the row rung and focused. A ring whose row a later fit leaves out of the list goes to
   the panel the same way.
+- **To-dos** come from `todos.js` as finished rows (`TodoRuntime.searchTodos`), folded and headed
+  through the kit's `search` functions, so the card only matches them with its events
+  (`findRows` › `SearchRow.todo`): open dated ones among the upcoming events, then the undated and
+  the checked ones in groups of their own. `todos.js` keeps the same rows while what the panel would
+  draw of them is unchanged, so the card tells a change from a redraw by identity
+  (`todosChanged`). A pick opens the to-do's details beside the magnifier once the panel has gone
+  (`_searchTodoPick`, `TodoRuntime.openTodo`). In the To-dos view the session loads no events
+  (`SearchHost.todosOnly`).
 - **Closing.** The panel closes before anything takes its magnifier away.
 
 ## ☑️ To-do Writes

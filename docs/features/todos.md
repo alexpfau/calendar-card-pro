@@ -650,6 +650,40 @@ make it remove another to-do of that title. The card's checks make both unlikely
   keeps repeating after its original is deleted wasn't checked.
   :::
 
+## 🔎 Searching To-dos
+
+The toolbar's [search](/features/header-toolbar#searching-the-card) finds to-dos as well as events,
+by their title and their notes, so a household can check whether milk is already on a list before
+adding it. A pick opens the to-do's details, where it can be checked off, edited or moved.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+  - todo.groceries
+toolbar:
+  show: true
+```
+
+| Option             | Type    | Default | Description                                                                         |
+| ------------------ | ------- | ------- | ----------------------------------------------------------------------------------- |
+| `toolbar → search` | boolean | `true`  | The magnifier, which finds events and to-dos; `navigation: false` takes it away too |
+
+- **Open to-dos with a due date** are listed among the upcoming events by when they are due, the
+  overdue ones first with their due in red. Undated ones follow under **No date**, in each list's
+  order, and checked ones come last under **Completed**, dimmed, the most recently checked first.
+  Each shows its list's name and a ring in its color.
+- **In a layout**, a list the [filter](#hiding-lists-with-the-filter) hides is not searched. **In
+  the To-dos view** the magnifier finds to-dos alone, on every list, and loads no events.
+- **Checked to-dos are found where the card shows them:** in its To-dos view's **Completed**, or on
+  their days with `show_completed`. A card with neither finds open to-dos only.
+- A pick opens the to-do's details beside the magnifier and pages nothing, since an undated to-do
+  has no day to page to. Closing them puts focus back on the magnifier.
+- A list's name is shown, never searched: "groceries" finds a to-do that says groceries, not
+  every to-do on the Groceries list.
+
 ## 🙈 Hiding Lists With the Filter
 
 The toolbar's [calendar filter](/features/header-toolbar#showing-hiding-calendars) lists the to-do
@@ -710,6 +744,7 @@ todo_lists:
     name: Groceries
 ```
 
-Without a toolbar, **+** at the end of the title's line adds an item.
+Without a toolbar, **+** at the end of the title's line adds an item. With one, its magnifier
+[searches the lists](#searching-to-dos).
 
 **→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — every to-do option.

@@ -605,7 +605,8 @@ they would be on the dashboard, and do nothing.
 ## 🔎 Searching the Card
 
 The search button finds the card's events a year back and a year ahead, by what they are called,
-where they are and what they say. It is on whenever the toolbar is, beside the
+where they are and what they say, and on a card with to-do lists [its to-dos](/features/todos#searching-to-dos)
+too. It is on whenever the toolbar is, beside the
 [date navigation](#paging-through-dates) it needs to open a result's day.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_search.mp4#t=0.001" width="740" height="794" loop muted playsinline controls preload="auto" aria-label="A tap on the magnifier opens the search field; zoo is typed, the matching events are listed by month, and a tap on the January result turns the card to that week and rings the event"></video><br>
@@ -632,6 +633,10 @@ toolbar:
 - **Picking a result,** with a press, or with the arrow keys and Enter, pages the card to that day
   in the layout on screen and rings the event in the theme's primary color for two seconds. The
   [home button](#paging-through-dates) brings the card back, as after any page.
+- **To-dos** are found by their title and their notes, among the upcoming events by due date,
+  then those without one and those checked off, and a pick opens the to-do's details. In the
+  To-dos view the magnifier finds to-dos alone. See
+  [Searching To-dos](/features/todos#searching-to-dos).
 - **A search finds only what the card would show** on some page, in the words the card or the
   [event's popover](/features/actions#event-details) would show: a calendar's own filters apply,
   and a calendar hidden with the [calendar filter](#showing-hiding-calendars) stays hidden.
