@@ -3305,7 +3305,12 @@ describe('what the to-do stylesheet keeps', () => {
       expect(+(0.2 - (lineHeight - ring)).toFixed(3)).toBe(0.15);
       // Beside the title, the time leaves the room a line of its own; under it, the time row
       // ends with the room it needs, so the room is not drawn.
-      expect(of(`${cell}.todo-time-beside .todo-text::after`)).toEqual(['flex-basis: 100%']);
+      expect(of(`${cell}.todo-time-beside .todo-text::after`)).toEqual([
+        'flex-basis: 100%',
+        'margin-block-start: -2px',
+      ]);
+      // ...without the row gap the lines there keep, which it cancels.
+      expect(of(`${cell}.todo-time-beside .todo-text`)).toContain('gap: 2px 12px');
       expect(
         of(`${cell}:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after`),
       ).toEqual(['display: none']);

@@ -2054,6 +2054,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .month-day-table td.todo-cell.todo-time-beside .todo-text::after,
     .column-events > .todo-cell.todo-time-beside .todo-text::after {
       flex-basis: 100%;
+      /* Less the 2px the lines of a time beside the title keep between them, which it is none. */
+      margin-block-start: -2px;
     }
 
     /* A time line under the title, the event's own time row, ends with the room it needs, unless a
