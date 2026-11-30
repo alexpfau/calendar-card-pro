@@ -340,7 +340,7 @@ todos:
 - Checking off, reopening and adding stay available either way.
 - With `allow_edit: false`, a to-do's details show its title, due date and notes as plain text.
   With `allow_delete: false`, they offer no **Delete**, and a list offers no **Remove completed
-  items**.
+  items**. Either keeps a to-do from [moving to another list](#moving-a-to-do).
 - The lock is read when a change is sent, so changing it applies at once, even to details already
   open.
 - The [full-size card](#opening-the-card-full-size) keeps the card's lock, and nothing under
@@ -400,6 +400,57 @@ it, which for some cloud services is every few minutes or less often. Until then
 list as Home Assistant last had it, and a change made on the card may read
 [**Not confirmed yet**](#checking-off-editing).
 :::
+
+## 🔀 Moving a To-do
+
+To move a to-do to another list, pick that list under **To-do list** in its details, then
+**Save**. The card adds the to-do to the new list, and deletes it from the old one only once the
+new list shows the copy. It works between any two lists whose integrations can add and delete.
+
+- The copy keeps the title, the due date and time, and the notes, as far as the new list keeps
+  them: a list without times keeps the day, and one without dates or notes drops them. Before
+  **Save**, the details say what the new list won't keep. Other changes made at the same time go
+  to the copy.
+- Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.
+- Only open to-dos move; a checked one says to reopen it first. Moving needs both `allow_edit` and
+  `allow_delete`, and with either off a to-do's list is plain text.
+- Closing the details doesn't stop a move, and the card says how it ended.
+- On Todoist and Habitica, the details warn that the list may stop repeating the to-do.
+
+::: details When a Move Stops Partway
+Each step is checked before the next, and nothing is retried. Where a step can't be confirmed, the
+card keeps the original, so the worst case is a copy beside it.
+
+- **Couldn't move it. Nothing changed.** No copy was added and nothing was deleted: the to-do was
+  busy or was edited elsewhere first, Home Assistant refused the copy and says why, the new list
+  was still taking an earlier to-do, or the lists or the card changed first. A list counts as
+  still taking a to-do added from a card on the page until the connection that added it shows that
+  to-do or Home Assistant refuses it. On a list that renames what it's given, or once the page's
+  connection to Home Assistant has been replaced, that can last until the page is reloaded.
+- **… didn't confirm a copy.** The new list didn't show exactly one matching to-do within 15
+  seconds. A copy may still appear there later, beside the original.
+- **… changed during the move.** The copy changed or went, or a second matching to-do appeared.
+- **It changed in … during the move.** The original was edited meanwhile, so the card kept it.
+- **It's no longer in ….** The original went before the card deleted it.
+- **A copy was added to … Nothing was deleted from ….** The card stopped before deleting.
+- **Removing it from … wasn't confirmed.** The delete was sent, and the old list hasn't shown it
+  gone.
+
+Home Assistant gives an added to-do no ID the card can match, and removes a to-do by its ID or by
+its title. So a to-do with the same title, date and notes added elsewhere at the same moment can be
+taken for the copy, and a change at the list's own service in the instant before the delete can
+make it remove another to-do of that title. The card's checks make both unlikely, not impossible.
+:::
+
+::: details Integrations Tested
+
+- **Local To-do**, in Home Assistant 2026.11.3: ten moves between three lists, in every
+  direction, each with the copy shown within a tenth of a second. Dates, times and notes arrived
+  unchanged, and titles were never rewritten.
+- Other integrations weren't tested. A list that shows new to-dos slowly ends its moves with
+  **didn't confirm a copy** and the original kept; whether a repeating Todoist or Habitica to-do
+  keeps repeating after its original is deleted wasn't checked.
+  :::
 
 ## 🙈 Hiding Lists With the Filter
 

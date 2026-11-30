@@ -14,6 +14,14 @@ import type { TemplateResult } from 'lit';
 import type { Intent } from './checkoff';
 import { type Due, NO_DUE } from './due';
 import type { ListModel, RowModel } from './model';
+import {
+  type MoveDraft,
+  type MoveOffer,
+  type MoveOperation,
+  moveOffer,
+  moveText,
+  repeats,
+} from './move';
 import type { AddOperation, Operation, Reason } from './ops';
 import type { Session } from './session';
 import type { TodoStrings } from './strings';
@@ -220,7 +228,7 @@ function dueEditor(
                   @change=${(ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value })}
                 />
                 ${
-                  draft.timeOn || needsTime
+                  (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
                         type="time"
                         aria-label=${strings.time}
@@ -267,12 +275,17 @@ function dueEditor(
 // AN ITEM
 //-----------------------------------------------------------------------------
 
-/** Where the details popover stands (spec §11.1). */
-type Phase = 'edit' | 'sending' | 'delete' | 'unknown';
+/**
+ * Where the details popover stands (spec §11.1, §12.3): a move under way is read-only with Close
+ * alone, and once it ends without moving, `settled` stays read-only, except where nothing was sent.
+ */
+type Phase = 'edit' | 'sending' | 'delete' | 'unknown' | 'moving' | 'settled';
 
 /**
  * The details popover of one item (spec §11): its ring, title, notes, completion, due, list and
- * Delete, edited in place, Cancel and Save once something changed.
+ * Delete, edited in place, Cancel and Save once something changed. Where the item can move (spec
+ * §12.1), its list is a select: choosing another re-gates the draft by that list, and Save moves
+ * the to-do there, through the card's session (`Session.move`).
  *
  * @param session - The host's session
  * @param listId - The item's list
@@ -292,7 +305,19 @@ export function itemSession(
   let drawnIn: ShadowRoot | undefined;
   let phase: Phase = 'edit';
   let error = '';
-  let draft: { summary?: string; description?: string | null; due?: DueDraft } = {};
+  let draft: {
+    summary?: string;
+    description?: string | null;
+    due?: DueDraft;
+    /** The list chosen in the List row, which Save moves the to-do to. */
+    list?: string;
+  } = {};
+  /** The move this popover started, while it runs and after it moved the item. */
+  let moving: MoveOperation | undefined;
+  /** What that move carries, which the popover shows while it runs and once it settled. */
+  let submitted: MoveDraft | undefined;
+  /** The item's list as last seen, drawn while a configuration that drops it is read-only. */
+  let lastList: ListModel | undefined;
   let dueOpen = false;
   let touched = false;
   let gone = false;
@@ -311,11 +336,117 @@ export function itemSession(
     closeIt();
   };
 
+  /**
+   * What the List row offers now (spec §12.1).
+   *
+   * @param row - The item's row
+   * @returns The offer
+   */
+  const offerFor = (row: RowModel): MoveOffer =>
+    phase !== 'edit' || gone || !row.item.uid
+      ? { kind: 'none' }
+      : moveOffer(session.model(), row, session.todos(), {
+          busy: !!session.consumer.ops?.busy(listId, row.item.uid),
+          inert: session.host.inert(),
+        });
+
+  /**
+   * The list the draft moves to, where one other than the item's is chosen and still offered.
+   *
+   * @param offer - What the List row offers
+   * @returns The list
+   */
+  const targetOf = (offer: MoveOffer): ListModel | undefined =>
+    offer.kind === 'move' && draft.list && draft.list !== listId
+      ? offer.targets.find((each) => each.id === draft.list)
+      : undefined;
+
+  /**
+   * Says how a move ended (spec §12.4, §12.3 step 10): in the popover while it is open, otherwise
+   * in the card's status region. A move closes the popover and says so in the card; one that sent
+   * nothing leaves the form editable again, and any other end leaves it read-only with Close.
+   *
+   * @param move - The move
+   * @param names - The lists' names
+   * @param closeIt - Closes the popover
+   */
+  const moved = (
+    move: MoveOperation,
+    names: { source: string; target: string },
+    closeIt: () => void,
+  ) => {
+    if (move.step !== 'done') return;
+    const strings = session.strings();
+    const line = moveText(move.outcome, strings, names);
+    if (move.outcome === 'moved') {
+      if (open) {
+        phase = 'edit';
+        close(closeIt);
+        done?.(true);
+      }
+      session.announce(line);
+      return;
+    }
+    const said = move.error ? `${line} ${move.error}` : line;
+    if (move.outcome === 'notStarted') {
+      phase = 'edit';
+      moving = undefined;
+    } else phase = 'settled';
+    if (open) {
+      error = said;
+      update();
+    } else session.announce(said);
+  };
+
+  /**
+   * Moves the to-do to the list chosen, with the draft's edits (spec §12.2, decision 27).
+   *
+   * @param list - Its list
+   * @param row - Its row
+   * @param target - The list chosen
+   * @param closeIt - Closes the popover
+   */
+  const move = (list: ListModel, row: RowModel, target: ListModel, closeIt: () => void) => {
+    const uid = row.item.uid;
+    const summary = (draft.summary ?? row.item.summary).trim();
+    const gated = dueFrom(draft.due ?? draftOf(row.item.due, new Date()), target);
+    if (!uid || !summary) return;
+    if (gated === null) {
+      touched = true;
+      dueOpen = true;
+      update();
+      return;
+    }
+    // An untouched due goes as the instant it is, which the move shapes for the list: rebuilt from
+    // the form's wall time, a time in a clock change's repeated hour could land an hour off.
+    const due = draft.due !== undefined ? gated : row.item.due;
+    const description =
+      draft.description !== undefined ? draft.description || null : row.item.description;
+    submitted = { summary, due, description };
+    phase = 'moving';
+    error = '';
+    update();
+    const names = { source: list.name, target: target.name };
+    moving = session.move(listId, uid, target.id, submitted, (each) => moved(each, names, closeIt));
+    if (!moving) {
+      phase = 'edit';
+      error = session.strings().moveNotStarted;
+      update();
+    }
+  };
+
   const save = (closeIt: () => void) => {
     // Only from the form as edited: never twice, and never from a phase that sent already.
     if (phase !== 'edit') return;
     const { list, row } = find();
     if (!list || !row || !row.item.uid) return;
+    // A list chosen means a move: to it where it can still take the to-do, otherwise nothing, and
+    // never an edit of the to-do where it is.
+    if (draft.list && draft.list !== listId) {
+      const target = targetOf(offerFor(row));
+      if (target) move(list, row, target, closeIt);
+      return;
+    }
     const change: { -readonly [K in keyof Change]: Change[K] } = {};
     if (
       draft.summary !== undefined &&
@@ -419,7 +550,7 @@ export function itemSession(
       return find().list?.color;
     },
     get busy() {
-      return phase === 'sending';
+      return phase === 'sending' || phase === 'moving';
     },
     dispose() {
       session.watchers.delete(watch);
@@ -430,17 +561,36 @@ export function itemSession(
       const { html, nothing } = session.kit.lit;
       const strings = session.strings();
       const clock = session.clock();
-      const { list, row: found } = find();
+      const { list: foundList, row: found } = find();
       if (found) last = found;
-      // Its uid left the list while open: frozen, never rebound to another item (spec §11.3).
-      if (!found && last) gone = true;
+      if (foundList) lastList = foundList;
+      // Its uid left the list while open, or the list left the card: frozen, never rebound to
+      // another item (spec §11.3). A popover that moved the item is exempt: the uid leaving is its
+      // own step (spec §12.3), and it keeps saying how its move went.
+      if (!found && last && !moving) gone = true;
       const row = found ?? last;
+      const list = foundList ?? lastList;
       if (!list || !row) return html``;
       const item = row.item;
-      const writable = list.writable && item.identity && !gone && phase !== 'unknown';
+      const offer = offerFor(row);
+      const target = targetOf(offer);
+      // The list the draft is shaped by: the one chosen, else the item's own (spec §12.2).
+      const shape = target ?? list;
+      const settledMove = phase === 'moving' || phase === 'settled';
+      // A list chosen that can no longer take the to-do holds Save until another is picked.
+      const moveIntent = !!draft.list && draft.list !== listId;
+      const chosenGone = moveIntent && !target && !settledMove;
+      const writable =
+        list.writable && item.identity && !gone && phase !== 'unknown' && !settledMove;
       const updates = writable && (list.mask & FEATURE.update) !== 0;
+      // While a move is drafted, what can be edited is what the copy can carry: the list chosen
+      // keeps it and the lock allows edits, whatever the item's own list updates (spec §12.2).
       const editable = (bit = 0) =>
-        updates && session.todos().allow_edit && (list.mask & bit) === bit;
+        target
+          ? writable &&
+            session.todos().allow_edit &&
+            (bit === FEATURE.update || (target.mask & bit) === bit)
+          : updates && session.todos().allow_edit && (list.mask & bit) === bit;
       const readOnlyTag = (bit = 0) =>
         list.writable && !gone && !(list.mask & FEATURE.update && (list.mask & bit) === bit)
           ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
@@ -450,10 +600,31 @@ export function itemSession(
         summary: draft.summary ?? item.summary,
         description: draft.description !== undefined ? draft.description : item.description,
       };
+      const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
+      const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
         (draft.description !== undefined && (draft.description || null) !== item.description) ||
-        (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due));
+        (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
+        !!target ||
+        chosenGone;
+      // What the chosen list cannot keep, then what a move is, and a repeating list's warning.
+      const moveLines: string[] = [];
+      if (target || chosenGone) {
+        const notes = draft.description !== undefined ? draft.description : item.description;
+        if (target && notes && !target.keeps.notes) {
+          moveLines.push(fill(strings.descriptionNotKept, { list: target.name }));
+        }
+        if (target && dueDraft.on && !target.keeps.date) {
+          moveLines.push(fill(strings.dateNotKept, { list: target.name }));
+        } else if (target && dueDraft.on && dueDraft.timeOn && !target.keeps.time) {
+          moveLines.push(fill(strings.timeNotKept, { list: target.name }));
+        }
+        moveLines.push(strings.moveDisclosure);
+        if (repeats(session.host.hass(), listId)) {
+          moveLines.push(fill(strings.mayStopRepeating, { list: list.name }));
+        }
+      }
       const intent = row.intent;
       const check = (ev: Event) => {
         const box = ev.target as HTMLInputElement;
@@ -472,7 +643,7 @@ export function itemSession(
                 if (open) {
                   error = said;
                   update();
-                } else session.host.announce(session.inDirection(`${item.summary}: ${said}`));
+                } else session.announce(`${item.summary}: ${said}`);
               },
             })
           : 'ignored';
@@ -488,8 +659,15 @@ export function itemSession(
               datetime: completedText(item.completedAt, clock),
             })
           : strings.completed;
-      const dueWords = dueLong(item.due, clock) || strings.noDate;
-      const canDue = editable(FEATURE.update) && list.keeps.date && !busy;
+      const dueWords =
+        (settledMove && submitted
+          ? dueLong(submitted.due, clock)
+          : target
+            ? dueLong(moveDue ?? dueFrom({ ...dueDraft, timeOn: false }, target) ?? NO_DUE, clock)
+            : dueLong(item.due, clock)) || strings.noDate;
+      const canDue = editable(FEATURE.update) && shape.keeps.date && !busy;
+      // A time the chosen list requires and the due lacks: its field is open, and Save waits.
+      if (target && moveDue === null && canDue) dueOpen = true;
 
       // Each growing field as tall as its text once drawn, where the browser cannot size it.
       queueMicrotask(() => growAll(drawnIn));
@@ -523,47 +701,49 @@ export function itemSession(
                 : html`<div class="cell title" dir="auto">${shown.summary}${readOnlyTag()}</div>`
             }
             ${
-              canDue && dueOpen
-                ? dueEditor(
-                    { session, update },
-                    list,
-                    draft.due ?? draftOf(item.due, new Date(clock.now)),
-                    (next) => {
-                      draft = { ...draft, due: next };
-                      update();
-                    },
-                    () => {
-                      touched = true;
-                      update();
-                    },
-                    touched,
-                  )
-                : canDue
-                  ? html`<button
-                      class="cell todo-due-summary"
-                      aria-expanded="false"
-                      aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
-                      @click=${() => {
-                        dueOpen = true;
+              target && !target.keeps.date
+                ? nothing
+                : canDue && dueOpen
+                  ? dueEditor(
+                      { session, update },
+                      shape,
+                      dueDraft,
+                      (next) => {
+                        draft = { ...draft, due: next };
                         update();
-                      }}
-                    >
-                      <span class="key"
-                        >${session.ha('ui.components.todo.item.due', 'Due date')}</span
+                      },
+                      () => {
+                        touched = true;
+                        update();
+                      },
+                      touched,
+                    )
+                  : canDue
+                    ? html`<button
+                        class="cell todo-due-summary"
+                        aria-expanded="false"
+                        aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
+                        @click=${() => {
+                          dueOpen = true;
+                          update();
+                        }}
                       >
-                      <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
-                    </button>`
-                  : html`<div class="cell todo-due-summary">
-                      <span class="key"
-                        >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
-                      >
-                      <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
-                    </div>`
+                        <span class="key"
+                          >${session.ha('ui.components.todo.item.due', 'Due date')}</span
+                        >
+                        <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                      </button>`
+                    : html`<div class="cell todo-due-summary">
+                        <span class="key"
+                          >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
+                        >
+                        <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                      </div>`
             }
           </div>
         </div>
         ${
-          row.checkable && !gone
+          row.checkable && !gone && !settledMove
             ? html`<label class="cell todo-done-row">
                 <span>${doneWords}</span>
                 <input
@@ -586,29 +766,75 @@ export function itemSession(
               : nothing
         }
         ${item.noStatus ? html`<div class="sub todo-status-line">${strings.noStatus}</div>` : nothing}
-        <div class="cell calendar">
-          <span class="dot" style="background:${list.color}"></span>
-          <span dir="auto">${list.name}</span>
-        </div>
         ${
-          editable(FEATURE.notes) && !busy
-            ? html`<textarea
-                class="cell notes todo-grow"
-                dir="auto"
-                .value=${shown.description ?? ''}
-                placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
-                aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
-                @input=${(ev: Event) => {
-                  draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
-                  grow(ev.target as HTMLTextAreaElement);
-                  update();
-                }}
-              ></textarea>`
-            : shown.description
-              ? html`<div class="cell notes" dir="auto">
-                  <span class="lines">${links(session, shown.description)}</span>
-                </div>`
-              : nothing
+          offer.kind === 'move' || chosenGone
+            ? html`<label class="cell calendar popup">
+                <span class="dot" style="background:${shape.color}"></span>
+                <select
+                  aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
+                  aria-describedby=${moveLines.length ? 'todo-move-lines' : nothing}
+                  @change=${(ev: Event) => {
+                    draft = { ...draft, list: (ev.target as HTMLSelectElement).value };
+                    update();
+                  }}
+                >
+                  <option value=${listId} ?selected=${!draft.list || draft.list === listId}>
+                    ${list.name}
+                  </option>
+                  ${
+                    chosenGone
+                      ? html`<option value=${draft.list} disabled selected>
+                          ${session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list}
+                          · ${strings.unavailable}
+                        </option>`
+                      : nothing
+                  }
+                  ${(offer.kind === 'move' ? offer.targets : []).map(
+                    (each) =>
+                      html`<option value=${each.id} ?selected=${each.id === draft.list}>
+                        ${each.name}
+                      </option>`,
+                  )}
+                </select>
+              </label>`
+            : html`<div class="cell calendar">
+                <span class="dot" style="background:${list.color}"></span>
+                <span dir="auto">${list.name}</span>
+              </div>`
+        }
+        ${
+          offer.kind === 'reopen'
+            ? html`<div class="sub todo-move-line">${strings.reopenToMove}</div>`
+            : nothing
+        }
+        ${
+          moveLines.length
+            ? html`<div class="sub todo-move-line" id="todo-move-lines">
+                ${moveLines.join(' ')}
+              </div>`
+            : nothing
+        }
+        ${
+          target && !target.keeps.notes
+            ? nothing
+            : editable(FEATURE.notes) && !busy
+              ? html`<textarea
+                  class="cell notes todo-grow"
+                  dir="auto"
+                  .value=${shown.description ?? ''}
+                  placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
+                  aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
+                  @input=${(ev: Event) => {
+                    draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
+                    grow(ev.target as HTMLTextAreaElement);
+                    update();
+                  }}
+                ></textarea>`
+              : shown.description
+                ? html`<div class="cell notes" dir="auto">
+                    <span class="lines">${links(session, shown.description)}</span>
+                  </div>`
+                : nothing
         }
         ${!list.available ? html`<div class="sub">${list.name} · ${strings.unavailable}</div>` : nothing}
         ${
@@ -642,47 +868,64 @@ export function itemSession(
                   ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
                 </button>
               </div>`
-            : phase === 'unknown'
+            : phase === 'moving'
               ? html`<div class="foot">
-                  <span class="sub">${strings.notConfirmed}</span>
+                  <span class="sub" role="status">${strings.moving}</span>
                   <button class="btn end" @click=${() => close(closeIt)}>
                     ${session.ha('ui.common.close', 'Close')}
                   </button>
                 </div>`
-              : busy
+              : phase === 'settled'
                 ? html`<div class="foot">
-                    <span class="spinner" role="progressbar"></span>
                     <button class="btn end" @click=${() => close(closeIt)}>
                       ${session.ha('ui.common.close', 'Close')}
                     </button>
                   </div>`
-                : (list.can.delete && item.identity && !gone) || dirty
+                : phase === 'unknown'
                   ? html`<div class="foot">
-                      ${
-                        list.can.delete && item.identity && !gone
-                          ? html`<button
-                              class="btn"
-                              @click=${() => {
-                                phase = 'delete';
-                                update();
-                              }}
-                            >
-                              ${session.ha('ui.common.delete', 'Delete')}
-                            </button>`
-                          : nothing
-                      }
-                      ${
-                        dirty && !gone
-                          ? html`<button class="btn end" @click=${() => close(closeIt)}>
-                                ${session.ha('ui.common.cancel', 'Cancel')}
-                              </button>
-                              <button class="btn primary" @click=${() => save(closeIt)}>
-                                ${session.ha('ui.common.save', 'Save')}
-                              </button>`
-                          : nothing
-                      }
+                      <span class="sub">${strings.notConfirmed}</span>
+                      <button class="btn end" @click=${() => close(closeIt)}>
+                        ${session.ha('ui.common.close', 'Close')}
+                      </button>
                     </div>`
-                  : nothing
+                  : busy
+                    ? html`<div class="foot">
+                        <span class="spinner" role="progressbar"></span>
+                        <button class="btn end" @click=${() => close(closeIt)}>
+                          ${session.ha('ui.common.close', 'Close')}
+                        </button>
+                      </div>`
+                    : (list.can.delete && item.identity && !gone) || dirty
+                      ? html`<div class="foot">
+                          ${
+                            list.can.delete && item.identity && !gone
+                              ? html`<button
+                                  class="btn"
+                                  @click=${() => {
+                                    phase = 'delete';
+                                    update();
+                                  }}
+                                >
+                                  ${session.ha('ui.common.delete', 'Delete')}
+                                </button>`
+                              : nothing
+                          }
+                          ${
+                            dirty && !gone
+                              ? html`<button class="btn end" @click=${() => close(closeIt)}>
+                                    ${session.ha('ui.common.cancel', 'Cancel')}
+                                  </button>
+                                  <button
+                                    class="btn primary"
+                                    ?disabled=${chosenGone || (!!target && moveDue === null)}
+                                    @click=${() => save(closeIt)}
+                                  >
+                                    ${session.ha('ui.common.save', 'Save')}
+                                  </button>`
+                              : nothing
+                          }
+                        </div>`
+                      : nothing
         }
       `;
     },

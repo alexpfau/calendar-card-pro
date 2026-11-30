@@ -119,6 +119,8 @@ function baseHass(states = houseStates()): Types.Hass {
     },
     devices: {},
     areas: {},
+    // As Home Assistant sends it: the to-do lists tell its connections apart by the URL.
+    auth: { data: { hassUrl: 'http://homeassistant.local:8123' } },
     connection: {
       // Answers calendar subscriptions as Home Assistant before 2026.5 does, so the card polls,
       // and a list's with its dated to-dos.

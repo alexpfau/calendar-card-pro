@@ -1162,9 +1162,10 @@ describe('the to-do popover', () => {
     ).toEqual(['TEXTAREA cell title todo-grow', 'BUTTON cell todo-due-summary']);
     expect(head.querySelector('input, .todo-check')).toBeNull();
     // Then completion, the list and the notes, in the event's order of calendar and description.
+    // The list is a picker, as an event's calendar is, since this to-do can move (spec §12.1).
     expect(following(head).slice(0, 3)).toEqual([
       'cell todo-done-row',
-      'cell calendar',
+      'cell calendar popup',
       'cell notes todo-grow',
     ]);
   });

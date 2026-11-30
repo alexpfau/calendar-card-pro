@@ -47,5 +47,17 @@
   "shownCount": {
     "one": "{count} visas",
     "other": "{count} visas"
-  }
+  },
+  "moving": "Moving…",
+  "movedToList": "Moved to {list}",
+  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
+  "moveNotStarted": "Couldn't move it. Nothing changed.",
+  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
+  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
+  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
+  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
+  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
+  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
+  "reopenToMove": "Reopen it to move it to another list.",
+  "mayStopRepeating": "{list} may stop repeating it."
 }

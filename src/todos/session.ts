@@ -13,6 +13,7 @@ import { calendarColors } from './colors';
 import { type ResolvedTodos, listLane, normalizeTodoLists, resolveTodos } from './config';
 import type { TodoHost, TodoKit } from './kit';
 import { type Model, buildModel } from './model';
+import { type MoveDraft, type MoveOperation, startMove } from './move';
 import type { Reason } from './ops';
 import type { TodoConsumer, TodoStore } from './store';
 import { type TodoStrings, todoStrings } from './strings';
@@ -45,7 +46,7 @@ export class Session {
   constructor(
     readonly host: TodoHost,
     readonly kit: TodoKit,
-    store: TodoStore,
+    private readonly store: TodoStore,
     readonly attach: (root: ShadowRoot | Document) => void,
     private readonly owners: (cardId: string) => TodoHost | undefined = () => undefined,
   ) {
@@ -237,12 +238,13 @@ export class Session {
 
   /**
    * The gates a write from this host adds to the coordinator's (spec §3.4), read again before every
-   * send: neither the card nor the card that owns the write (the overlay's opener) moved to another
-   * connection than the one it started on, the card not being edited, its list still on both, and
-   * the lock still allowing what the write does (spec §3.9). Checking off and adding are never
-   * locked. A card that let go of its connection by going away has not moved: its flushed
-   * check-offs go out through the connection they started on (D4). A closed overlay's are read
-   * against its opener, which may have moved or dropped the list since.
+   * send: the card, the card that owns the write (the overlay's opener) and the coordinator all on
+   * the one connection the write started on, neither card being edited, its list still on both, and
+   * the lock still allowing what the write does (spec §3.9), the opener's own as it is now as well
+   * as the one the overlay was opened with. Checking off and adding are never locked. A card that
+   * let go of its connection by going away has not moved: its flushed check-offs go out through the
+   * connection they started on (D4). A closed overlay's are read against its opener, which may have
+   * moved or dropped the list since.
    *
    * @param listId - The list
    * @param lock - The lock the write needs open, for an edit or a delete
@@ -252,18 +254,91 @@ export class Session {
     const ops = this.consumer.ops;
     const owner = this.owner();
     const connection = owner.hass()?.connection;
+    // An overlay still on a connection its opener has left writes through neither.
+    const here = this.host.hass()?.connection;
     return () => {
       const now = this.consumer.ops;
-      return (now !== undefined && now !== ops) || owner.hass()?.connection !== connection
+      return (now !== undefined && now !== ops) ||
+        here !== connection ||
+        this.host.hass()?.connection !== connection ||
+        owner.hass()?.connection !== connection
         ? 'connection'
-        : this.host.inert()
+        : this.host.inert() || owner.inert()
           ? 'edited'
           : !this.host.setup().lists.includes(listId) || !owner.setup().lists.includes(listId)
             ? 'unconfigured'
-            : lock && !this.todos()[lock]
+            : lock &&
+                (!this.todos()[lock] ||
+                  (owner !== this.host && !resolveTodos(owner.config().todos)[lock]))
               ? 'locked'
               : null;
     };
+  }
+
+  /**
+   * Starts moving a to-do from this host (spec §12.3): the copy to `target`, then the original
+   * deleted from `source`, through the coordinator. The move holds a lease of its own on both lists
+   * while it runs, so closing the popover or the overlay that started it neither aborts it nor lets
+   * the lists go. Its gate, read before every send, closes once the dashboard card that owns the
+   * write leaves the page, once either list leaves this host or that card, once the lock withholds
+   * an edit or a delete (spec §3.9), or while the card is edited.
+   *
+   * @param source - The item's list
+   * @param uid - The item
+   * @param target - The list it moves to
+   * @param draft - What the copy carries
+   * @param onChange - Told as the move moves on
+   * @returns The move, or undefined where this host has no connection
+   */
+  move(
+    source: string,
+    uid: string,
+    target: string,
+    draft: MoveDraft,
+    onChange?: (move: MoveOperation) => void,
+  ): MoveOperation | undefined {
+    const ops = this.consumer.ops;
+    const hass = this.host.hass();
+    if (!ops || !hass) return undefined;
+    const lease = this.store.consume(() => {});
+    lease.update(hass, [source, target]);
+    if (lease.ops !== ops) {
+      lease.release();
+      return undefined;
+    }
+    const gates = [
+      this.gate(source, 'allow_edit'),
+      this.gate(source, 'allow_delete'),
+      this.gate(target),
+    ];
+    const cardId = this.host.cardId;
+    const move = startMove({
+      ops,
+      source,
+      uid,
+      target,
+      draft,
+      readFresh: (listId) => lease.readFresh(listId),
+      gate: () =>
+        this.owners(cardId) === undefined
+          ? 'released'
+          : gates.reduce<Reason | null>((reason, gate) => reason ?? gate(), null),
+      onChange,
+    });
+    void move.settled.then(() => lease.release());
+    return move;
+  }
+
+  /**
+   * Says something in a status region: this host's while it is on the page, else the one of the
+   * card that owns its writes, as the overlay's opener once the overlay has closed (spec §12.3
+   * step 10).
+   *
+   * @param text - The words
+   */
+  announce(text: string): void {
+    const here = this.host.root()?.host.isConnected !== false;
+    (here ? this.host : this.owner()).announce(this.inDirection(text));
   }
 
   /**
