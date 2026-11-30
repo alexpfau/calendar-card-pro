@@ -765,7 +765,8 @@ export function createCalendar(
     }
     // The date-row mark opposite the numeral: its count part where no event is hidden, its
     // overdue part on today while the entry is not drawn in the cell (spec §4.5). In the week's
-    // first cell it starts after the row's week number, whose text it holds, unseen, for its width.
+    // first cell it starts after the row's week number, whose text it holds, unseen, for its width,
+    // and on a 1st it leaves room for the month's name beside the date.
     if (plan.markCount > 0 || plan.markOverdue) {
       const overdueId = monthId(day, 'mark');
       if (plan.markOverdue && day.route) owns.push(overdueId);
@@ -780,6 +781,7 @@ export function createCalendar(
           style=${`grid-column: ${column}; grid-row: 1`}
           data-todo-day=${day.key}
           data-week=${week || nothing}
+          data-first=${cell.date.getDate() === 1 ? '' : nothing}
         >
           ${
             plan.markCount > 0

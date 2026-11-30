@@ -1382,13 +1382,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: 500;
     }
 
-    /* The date-row mark, opposite the numeral: its count part lets presses through to the cell,
-       its overdue part is a 24px target of its own.
+    /* The date-row mark, opposite the numeral: its overdue part first, a 24px target of its own,
+       then its count part, which lets presses through to the cell.
 
        It stops short of the date: the date's 11.5px end padding and a today tile's 1.45em in the
-       day's size, with the mark's gap before them. Where its parts need more, each gives up its
-       number before its ring or glyph, the number wrapping onto a line of its own, out of sight,
-       so a narrow cell or a large size shows the mark's sign rather than digits over the date. */
+       day's size, and on a 1st about 3em in the month's size for the month's name, with the
+       mark's gap before them. Its parts take the time's size, so the mark keeps the week's own,
+       the one the date and the week number resolve their sizes against. Where its parts need more
+       room, each gives up what follows its sign: the overdue part its number, the count part all of
+       it, each wrapping onto a line of its own, out of sight. So a narrow cell or a large size shows
+       the overdue sign rather than anything drawn over the date. */
     .todo-month-mark {
       z-index: 1;
       display: flex;
@@ -1399,11 +1402,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: 0;
       max-inline-size: calc(100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em));
       margin-inline-start: 5px;
-      font-size: var(--calendar-card-font-size-time, 0.8em);
       line-height: 1;
       color: var(--secondary-text-color);
       white-space: nowrap;
       pointer-events: none;
+    }
+
+    .todo-month-mark[data-first] {
+      max-inline-size: calc(
+        100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em) - 3 *
+          var(--calendar-card-font-size-month, 1em)
+      );
     }
 
     /* In a week's first cell, after the row's week number (.month-week-number), whose text it
@@ -1424,14 +1433,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       justify-content: flex-start;
     }
 
+    /* A line that is empty unless its ring fits: an item of no width and the line's full height
+       leads it, so a ring with no room wraps onto the next line, out of sight, rather than holding
+       the first. */
     .todo-mark-count {
       display: inline-flex;
+      flex: 0 1 auto;
       flex-wrap: wrap;
+      align-content: flex-start;
       align-items: center;
+      order: 1;
       gap: 2px;
-      min-inline-size: 0.85em;
+      min-inline-size: 0;
       block-size: 1em;
       overflow: hidden;
+      font-size: var(--calendar-card-font-size-time, 0.8em);
+    }
+
+    .todo-mark-count::before {
+      content: '';
+      block-size: 100%;
+      margin-inline-end: -2px;
     }
 
     .todo-mark-count > .todo-line-ring {
@@ -1448,9 +1470,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       align-items: center;
       justify-content: center;
       gap: 0 2px;
-      min-inline-size: 24px;
+      min-inline-size: max(24px, 1.1em);
       block-size: max(24px, 1.1em);
       overflow: hidden;
+      font-size: var(--calendar-card-font-size-time, 0.8em);
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 

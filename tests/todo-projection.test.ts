@@ -985,6 +985,23 @@ describe('a wide month’s date-row mark beside a week number', () => {
     expect(weekNumberOf(nextMonday)).toBe('26');
     // A Thursday's mark shares its cell with no number.
     expect(markOf(card, '2026-06-25').hasAttribute('data-week')).toBe(false);
+    // Only a 1st leaves room for the month's name beside its date.
+    expect(today.hasAttribute('data-first')).toBe(false);
+  });
+
+  it('leaves room for the month’s name on a 1st', async () => {
+    vi.setSystemTime(new Date('2026-06-01T10:00:00Z'));
+    lists = {
+      [CHORES]: [pushed('o1', 'Return the library books', { due: '2026-05-28' })],
+      [SHOPPING]: [],
+    };
+    const card = await mount({ view: 'month', show_week_numbers: 'iso' }, 1200);
+    (card as unknown as { _monthCapacity: number })._monthCapacity = 0;
+    card.requestUpdate();
+    await play(card);
+    const mark = markOf(card, '2026-06-01');
+    expect(mark.hasAttribute('data-first')).toBe(true);
+    expect(mark.dataset.week).toBe('23');
   });
 
   it('holds none where the row draws no number', async () => {
@@ -1958,19 +1975,42 @@ describe('what the to-do stylesheet keeps', () => {
         'visibility: hidden',
       ],
     ]);
-    expect(of('.todo-month-mark')[0]).toContain(
+    // It keeps the week's own size, the one the date and the week number resolve theirs against,
+    // so a relative size reserves what it draws; its parts take the time's.
+    const mark = of('.todo-month-mark')[0];
+    expect(mark).toContain(
       'max-inline-size: calc(100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em))',
     );
-    // Short of room, each part's number wraps onto a line its part clips: its sign stays.
+    expect(mark.filter((declaration) => declaration.startsWith('font-size'))).toEqual([]);
+    expect(of('.todo-month-mark[data-first]')).toEqual([
+      [
+        'max-inline-size: calc( 100% - 20.5px - 1.45 * var(--calendar-card-font-size-day, 1em) - 3 * var(--calendar-card-font-size-month, 1em) )',
+      ],
+    ]);
+    // Short of room, the count part shrinks first and its ring wraps under a full-height first
+    // line it clips; the overdue part keeps its glyph and target and wraps its number away.
     expect(of('.todo-mark-count')[0]).toEqual(
-      expect.arrayContaining(['flex-wrap: wrap', 'block-size: 1em', 'overflow: hidden']),
+      expect.arrayContaining([
+        'flex: 0 1 auto',
+        'flex-wrap: wrap',
+        'align-content: flex-start',
+        'order: 1',
+        'min-inline-size: 0',
+        'block-size: 1em',
+        'overflow: hidden',
+        'font-size: var(--calendar-card-font-size-time, 0.8em)',
+      ]),
     );
+    expect(of('.todo-mark-count::before')).toEqual([
+      ["content: ''", 'block-size: 100%', 'margin-inline-end: -2px'],
+    ]);
     expect(of('.todo-mark-overdue')[0]).toEqual(
       expect.arrayContaining([
         'flex-wrap: wrap',
-        'min-inline-size: 24px',
+        'min-inline-size: max(24px, 1.1em)',
         'block-size: max(24px, 1.1em)',
         'overflow: hidden',
+        'font-size: var(--calendar-card-font-size-time, 0.8em)',
       ]),
     );
     expect(of('.todo-mark-overdue-n')).toEqual([['line-height: max(24px, 1.1em)']]);
