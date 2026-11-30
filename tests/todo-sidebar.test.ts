@@ -1157,13 +1157,18 @@ describe('the sidebar’s slots and geometry', () => {
     await press(card, '.view-switcher-segment[data-view="todos"]');
     expect(size('.todo-view', 'event')).toBe('16px');
     expect(size('.todo-view', 'time')).toBe('13px');
-    // A CSS-wide keyword is left to inherit, as it does everywhere else.
+    // A CSS-wide keyword reaches for what the host inherits, as ha-card's does in List, rather
+    // than for Grid's value on ha-card.
     const keyword = await mount({ ...CARD, view: 'grid', event_font_size: 'inherit' }, home());
     expect(
       keyword
         .shadowRoot!.querySelector<HTMLElement>('.todo-sidebar')!
         .style.getPropertyValue('--calendar-card-font-size-event'),
-    ).toBe('');
+    ).toBe('var(--todo-host-font-size-event)');
+    const host = styleRules().filter((rule) => rule.selector === ':host');
+    expect(host.map((rule) => rule.body).join(';')).toMatch(
+      /--todo-host-font-size-event:\s*var\(--calendar-card-font-size-event\)/,
+    );
   });
 
   it('draws a header’s chevron in its title’s ink, and its counts as chips nothing presses', async () => {

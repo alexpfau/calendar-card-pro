@@ -28,6 +28,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: 0;
     }
 
+    /* The event and time sizes as the card's host inherits them, before a layout writes its own
+       on ha-card: what a CSS-wide keyword in event_font_size or time_font_size reaches for on
+       the to-do regions, as it does on ha-card in a layout that keeps the top-level value. */
+    :host {
+      --todo-host-font-size-event: var(--calendar-card-font-size-event);
+      --todo-host-font-size-time: var(--calendar-card-font-size-time);
+    }
+
     /* The inks of spec 17.1, each a recipe over a source as the card's accent ink is: an sRGB
        floor, an Oklab mix that keeps the hue, and a relative-color tier that puts the chroma back.
        A theme overrides them through the public tokens, read with these as fallbacks. */
@@ -1083,19 +1091,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 10px;
     }
 
+    /* A plain wash where color-mix() is not understood: a declaration holding var() that fails
+       once substituted does not fall back to the one before it, so the mixes sit in @supports. */
     .todo-sb-counts > .todo-badge {
       background: rgba(255, 166, 0, 0.16);
-      background: color-mix(
-        in srgb,
-        var(--calendar-card-todo-overdue, var(--todo-overdue-ink)) 14%,
-        transparent
-      );
     }
 
     .todo-sb-counts > .todo-count {
       background: rgba(127, 127, 127, 0.14);
-      background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
       color: var(--primary-text-color);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-sb-counts > .todo-badge {
+        background: color-mix(
+          in srgb,
+          var(--calendar-card-todo-overdue, var(--todo-overdue-ink)) 14%,
+          transparent
+        );
+      }
+
+      .todo-sb-counts > .todo-count {
+        background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
+      }
     }
 
     /* "+N more" under a block cut short, in the time's size, starting under the rings: one line,

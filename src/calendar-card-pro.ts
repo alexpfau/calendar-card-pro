@@ -60,6 +60,7 @@ import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
 import * as LaneRender from './rendering/lanes';
+import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
@@ -69,7 +70,6 @@ import * as Render from './rendering/render';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import * as TextScale from './rendering/text-scale';
-import { isCssWideKeyword } from './rendering/leaves';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
@@ -3258,14 +3258,20 @@ class CalendarCardPro extends LitElement {
     const name = this._haString('panel.todo') ?? 'To-do lists';
     const showing = this._showsTodos;
     // The to-do surfaces' type: the card's own event and time sizes in every layout, never a
-    // layout's, written on their regions. A CSS-wide keyword is left to inherit as it would.
+    // layout's, written on their regions. A CSS-wide keyword other than initial reaches for the
+    // value the host inherits (todos/styles.ts), as it does on ha-card where no layout's applies.
     const surfaceType: Record<string, string> = {};
-    for (const [key, property] of [
-      ['event_font_size', '--calendar-card-font-size-event'],
-      ['time_font_size', '--calendar-card-font-size-time'],
+    for (const [key, property, host] of [
+      ['event_font_size', '--calendar-card-font-size-event', '--todo-host-font-size-event'],
+      ['time_font_size', '--calendar-card-font-size-time', '--todo-host-font-size-time'],
     ] as const) {
       const value = this.config[key];
-      if (value && !isCssWideKeyword(value)) surfaceType[property] = value;
+      if (!value) continue;
+      surfaceType[property] = !isCssWideKeyword(value)
+        ? value
+        : value.trim().toLowerCase() === 'initial'
+          ? 'initial'
+          : `var(${host})`;
     }
     const style: Record<string, string> = {};
     const classes: string[] = [];
