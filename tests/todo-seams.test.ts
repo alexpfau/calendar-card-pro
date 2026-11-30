@@ -1111,7 +1111,7 @@ describe('the seams’ stylesheet', () => {
       seams
         .filter(
           (decl) =>
-            decl.selectors.includes('.todo-surface') &&
+            decl.selectors.includes('ha-card') &&
             decl.property === property &&
             decl.at.join(' ') === at.join(' '),
         )
@@ -1886,5 +1886,93 @@ describe('the renderers’ and the popover’s seams', () => {
     popover._closeNow();
     popover.remove();
     expect([first.dispose.mock.calls.length, second.dispose.mock.calls.length]).toEqual([1, 1]);
+  });
+});
+
+describe('a to-do control’s hover and press (backlog item 511)', () => {
+  const todo = declarations(todoStyles(css).cssText);
+  /** Every paint the to-do sheet gives a selector under the pointer or pressed, outside forced colors. */
+  const states = todo.filter(
+    (decl) =>
+      !decl.at.some((at) => at.includes('forced-colors')) &&
+      decl.selectors.some((selector) => /:(hover|active)\b/.test(selector)) &&
+      /^(background|background-color|box-shadow)$/.test(decl.property),
+  );
+
+  it('paints every hover and press in the card’s own colors, never a gray of its own', () => {
+    expect(states.length).toBeGreaterThan(10);
+    const tokens =
+      /var\(--(calendar-card-toolbar-fill-(hover|pressed)|todo-row-wash-(hover|pressed))\)/;
+    for (const decl of states) {
+      // A wash cleared where the row takes it, a dot coming on an open ring, or a card token.
+      const allowed =
+        decl.value === 'transparent' ||
+        decl.selectors.some((selector) => selector.includes('.todo-line-ring')) ||
+        tokens.test(decl.value);
+      expect(allowed, `${decl.selectors.join(', ')} { ${decl.property}: ${decl.value} }`).toBe(
+        true,
+      );
+    }
+    expect(todo.filter((decl) => /--todo-(hover|press)-fill/.test(decl.property))).toEqual([]);
+  });
+
+  it('answers in every to-do control that opens, adds or presses something', () => {
+    const hovered = new Set(
+      states
+        .filter((decl) => decl.at.includes('@media (hover: hover)'))
+        .flatMap((decl) => decl.selectors.map((selector) => selector.replace(/:hover.*$/, ''))),
+    );
+    for (const control of [
+      '.todo-sb-head button.todo-route',
+      '.todo-sb-head .todo-add-to',
+      ".todo-sb-segment:not([aria-pressed='true'])",
+      'button.todo-sb-more',
+      '.todo-sb-foot .todo-route',
+      '.todo-tile:not(.selected)',
+      '.todo-rail-row:not(.selected)',
+      '.todo-card-head button.todo-route',
+      '.todo-card-head .todo-add-to',
+      '.todo-fold',
+      '.todo-more',
+      '.todo-button:not([disabled])',
+      '.todo-info',
+      '.todo-add-info',
+      '.todo-row > .todo-body',
+      '.todo-cal-more',
+      '.todo-line',
+      '.todo-grid-pill',
+      '.todo-grid-marker',
+      '.todo-grid-more',
+      '.todo-target.todo-entry',
+      '.todo-grid-overdue',
+    ]) {
+      expect(hovered, control).toContain(control);
+    }
+  });
+
+  it('gives the sidebar and the To-dos view the toolbar’s fills, and the card the event’s washes', () => {
+    const seams = declarations(todoSeamStyles.cssText);
+    const on = (selector: string, property: string) =>
+      seams
+        .filter(
+          (decl) =>
+            decl.at.length === 0 && decl.selectors.includes(selector) && decl.property === property,
+        )
+        .map((decl) => decl.value);
+    const toolbar = declarations(cardStyles.cssText).filter((decl) =>
+      decl.selectors.includes('.card-toolbar'),
+    );
+    for (const fill of [
+      '--calendar-card-toolbar-fill-hover',
+      '--calendar-card-toolbar-fill-pressed',
+    ]) {
+      expect(on('.todo-surface', fill)).toEqual(
+        toolbar
+          .filter((decl) => decl.at.length === 0 && decl.property === fill)
+          .map((decl) => decl.value),
+      );
+    }
+    expect(on('ha-card', '--todo-row-wash-hover')).toHaveLength(1);
+    expect(on('ha-card', '--todo-row-wash-pressed')).toHaveLength(1);
   });
 });

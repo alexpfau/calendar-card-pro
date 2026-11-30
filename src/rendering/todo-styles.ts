@@ -19,28 +19,33 @@ import {
 } from './styles';
 
 export const todoSeamStyles: CSSResult = css`
-  /* The To-dos view's title menu is the month's button, drawn outside the toolbar: it takes the
-     toolbar's fills itself, which its hover and press read. */
+  /* The sidebar and the To-dos view are drawn outside the toolbar, and their controls are the
+     toolbar's kind: they take the toolbar's fills themselves, which their rest, hover and press
+     read, the theme's accent over its gray (backlog item 511). The view's title menu is the
+     month's button. */
+  .todo-surface,
   .todo-title-menu {
     ${TOOLBAR_FILLS}
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
+    .todo-surface,
     .todo-title-menu {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
 
-  /* A to-do's row in the sidebar and the To-dos view washes and rings as a List view event does,
-     in the event's own values, which todos.js reads from these (backlog item 499). */
-  .todo-surface {
+  /* A to-do's row, line, pill, marker and "+N more" wash and ring as an event and the card's own
+     "+N more" do, in the event's own values, which todos.js reads from these (backlog items 499
+     and 511). On the card, which sets the accent they mix. */
+  ha-card {
     --todo-row-wash-hover: ${EVENT_WASH_HOVER};
     --todo-row-wash-pressed: ${EVENT_WASH_PRESSED};
     --todo-row-focus-ring: ${EVENT_FOCUS_RING};
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .todo-surface {
+    ha-card {
       --todo-row-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       --todo-row-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }

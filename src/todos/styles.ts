@@ -613,15 +613,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        in the field, and answers the same. Without :has the details button washes alone and keeps
        its own ring; with it the row takes both, and the button's wash gives way, so none doubles. */
     @media (hover: hover) {
-      .todo-sb .todo-row > .todo-body:hover,
-      .todo-view-surface .todo-row > .todo-body:hover,
+      .todo-row > .todo-body:hover,
       .todo-view-surface button.todo-row.todo-failed:hover {
         background-color: var(--todo-row-wash-hover);
       }
     }
 
-    .todo-sb .todo-row > .todo-body:active,
-    .todo-view-surface .todo-row > .todo-body:active,
+    .todo-row > .todo-body:active,
     .todo-view-surface button.todo-row.todo-failed:active {
       background-color: var(--todo-row-wash-pressed);
     }
@@ -633,21 +631,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @supports selector(:has(*)) {
       @media (hover: hover) {
-        .todo-sb .todo-row:has(> .todo-body:hover),
-        .todo-view-surface .todo-row:has(> .todo-body:hover) {
+        .todo-row:has(> .todo-body:hover) {
           background-color: var(--todo-row-wash-hover);
         }
       }
 
-      .todo-sb .todo-row:has(> .todo-body:active),
-      .todo-view-surface .todo-row:has(> .todo-body:active) {
+      .todo-row:has(> .todo-body:active) {
         background-color: var(--todo-row-wash-pressed);
       }
 
-      .todo-sb .todo-row > .todo-body:hover,
-      .todo-view-surface .todo-row > .todo-body:hover,
-      .todo-sb .todo-row > .todo-body:active,
-      .todo-view-surface .todo-row > .todo-body:active {
+      .todo-row > .todo-body:hover,
+      .todo-row > .todo-body:active {
         background-color: transparent;
       }
 
@@ -1562,19 +1556,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       ::before, so its focus ring can sit just outside it), and the + a 24px circle inside a 36px by
       44px target, the toolbar's width, which leaves 6px between the last count and the circle
       without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
-      which with the title's color and chevron is what tells a touch that they are pressable.
+      which with the title's color and chevron is what tells a touch that they are pressable. Both in
+      the toolbar's own fills, the theme's accent over its gray (todo-styles.ts).
     */
-    .todo-surface {
-      --todo-hover-fill: rgba(127, 127, 127, 0.18);
-      --todo-press-fill: rgba(127, 127, 127, 0.3);
-    }
-
-    @supports (color: color-mix(in srgb, red, blue)) {
-      .todo-surface {
-        --todo-hover-fill: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
-        --todo-press-fill: color-mix(in srgb, var(--primary-text-color) 20%, transparent);
-      }
-    }
 
     .todo-sb-head .todo-route,
     .todo-card-head .todo-route {
@@ -1636,24 +1620,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head button.todo-route:hover::before,
       .todo-card-head button.todo-route:hover::before,
       .todo-fold:hover::before {
-        background: var(--todo-hover-fill);
+        background: var(--calendar-card-toolbar-fill-hover);
       }
 
       .todo-sb-head .todo-add-to:hover::before,
       .todo-card-head .todo-add-to:hover::before {
-        background: var(--todo-hover-fill);
+        background: var(--calendar-card-toolbar-fill-hover);
       }
     }
 
     .todo-sb-head button.todo-route:active::before,
     .todo-card-head button.todo-route:active::before,
     .todo-fold:active::before {
-      background: var(--todo-press-fill);
+      background: var(--calendar-card-toolbar-fill-pressed);
     }
 
     .todo-sb-head .todo-add-to:active::before,
     .todo-card-head .todo-add-to:active::before {
-      background: var(--todo-press-fill);
+      background: var(--calendar-card-toolbar-fill-pressed);
     }
 
     .todo-sb-head button.todo-route:focus-visible,
@@ -2691,6 +2675,65 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .month-day-list[data-add-pressed] > .todo-dl-head > .month-day-list-header {
         background-color: rgba(128, 128, 128, 0.16);
       }
+    }
+
+    /* ===== Hover & Press (backlog item 511) =====
+       Every to-do control answers the pointer and a press in the card's own colors, the theme's
+       accent, never a gray of its own. A control of the toolbar's kind, a tile, a list's row in the
+       rail, the sidebar's Today and Lists, a button and an (i), takes the toolbar's fills; a link,
+       "+N more" and Open To-dos, washes as the card's own "+N more" does; a Month line, a Grid pill
+       or marker and an overdue entry wash over their own tint as an event does. Hover only where
+       there is a real pointer; pressed everywhere. */
+    @media (hover: hover) {
+      .todo-tile:not(.selected):hover,
+      .todo-rail-row:not(.selected):hover,
+      .todo-sb-segment:not([aria-pressed='true']):hover,
+      .todo-button:not([disabled]):hover,
+      .todo-info:hover,
+      .todo-add-info:hover {
+        background: var(--calendar-card-toolbar-fill-hover);
+      }
+
+      button.todo-sb-more:hover,
+      .todo-more:hover,
+      .todo-sb-foot .todo-route:hover,
+      .todo-cal-more:hover,
+      .todo-grid-more:hover {
+        background-color: var(--todo-row-wash-hover);
+      }
+
+      .todo-line:hover,
+      .todo-grid-pill:hover,
+      .todo-grid-marker:hover,
+      .todo-target.todo-entry:hover,
+      .todo-grid-overdue:hover {
+        box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-hover);
+      }
+    }
+
+    .todo-tile:not(.selected):active,
+    .todo-rail-row:not(.selected):active,
+    .todo-sb-segment:not([aria-pressed='true']):active,
+    .todo-button:not([disabled]):active,
+    .todo-info:active,
+    .todo-add-info:active {
+      background: var(--calendar-card-toolbar-fill-pressed);
+    }
+
+    button.todo-sb-more:active,
+    .todo-more:active,
+    .todo-sb-foot .todo-route:active,
+    .todo-cal-more:active,
+    .todo-grid-more:active {
+      background-color: var(--todo-row-wash-pressed);
+    }
+
+    .todo-line:active,
+    .todo-grid-pill:active,
+    .todo-grid-marker:active,
+    .todo-target.todo-entry:active,
+    .todo-grid-overdue:active {
+      box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-pressed);
     }
 
     @media (prefers-reduced-motion: reduce) {
