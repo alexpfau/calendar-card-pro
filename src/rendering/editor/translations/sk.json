@@ -1313,7 +1313,7 @@
   "todo_list.show_in_calendar.helper": "Úlohy s dátumom sa zobrazia v dňoch kalendára. Nemení to bočný panel ani zobrazenie „Úlohy“.",
   "todo_list.show_in_calendar.no_dates": "{list} tu nemôže nastavovať dátumy splatnosti. Dátumy, ktoré posiela jeho integrácia, sa v dňoch kalendára zobrazia aj tak.",
   "todo_list.lane": "Pruh",
-  "todo_list.lane.helper": "Názov pruhu alebo kalendár, ktorého pruh preberie úlohy s dátumom z tohto zoznamu. Ak pole ostane prázdne, zobrazia sa pod pruhmi.",
+  "todo_list.lane.helper": "Názov pruhu alebo kalendár, ktorého pruh preberie úlohy s dátumom z tohto zoznamu. Názov, ktorý nepoužíva žiadny kalendár, dá zoznamu vlastný pruh. Ak pole ostane prázdne, zobrazia sa pod pruhmi.",
   "heading.where_it_appears": "Kde sa zobrazuje",
   "heading.what_list_can_do": "Čo tento zoznam dokáže",
   "todo_list.fact.move": "Presunúť",

@@ -811,7 +811,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
   'todo_list.lane': 'Lane',
   'todo_list.lane.helper':
-    'A lane’s name, or a calendar whose lane takes this list’s dated to-dos. Left empty, they go under the lanes.',
+    'A lane’s name, or a calendar whose lane takes this list’s dated to-dos. A name no calendar uses gives the list a lane of its own. Left empty, they go under the lanes.',
   // What a list can do, read from Home Assistant: only what the card uses.
   'todo_list.fact.add': 'Add',
   'todo_list.fact.check_off': 'Check off',

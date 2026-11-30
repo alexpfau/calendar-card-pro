@@ -280,9 +280,16 @@ export interface TodoChrome {
   sidebarDiffers?: boolean;
   /**
    * Every list on the card as its surfaces name and color it, the automatic palette included,
-   * which the filter's list rows take (spec §9.4).
+   * which the filter's list rows take (spec §9.4), and its label as it draws it: its members and
+   * the entity `home-assistant` reads its icon from, the list or its linked calendar. A lane of a
+   * list's own heads itself with them (`rendering/lanes.ts` › `laneHeads`, backlog item 494).
    */
-  lists?: ReadonlyArray<{ readonly id: string; readonly name: string; readonly color: string }>;
+  lists?: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly color: string;
+    readonly label?: { readonly members: TodoListLabel; readonly entity: string };
+  }>;
 }
 
 /** A press on the calendar that opens the add form (spec §10.3). */

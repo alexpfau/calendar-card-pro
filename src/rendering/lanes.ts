@@ -12,11 +12,19 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Leaves from './leaves';
 import type * as Types from '../config/types';
+import type { TodoChrome } from '../todos/kit';
 import { calendarName } from '../utils/calendar-names';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
+import { todoListLabelParts } from '../utils/todos-loader';
+
+/** The lists as `todos.js` names, colors and labels them, by id (`TodoChrome.lists`). */
+export type LaneLists = ReadonlyMap<string, NonNullable<TodoChrome['lists']>[number]>;
+
+/** A list lane's ring before `todos.js` has colored its lists. */
+const LIST_LANE_ACCENT = 'var(--secondary-text-color)';
 
 /** A lane as a layout draws it. */
 export interface LaneHead {
@@ -51,22 +59,41 @@ function admittedBy(entry: Types.EntityConfig): Types.CalendarEventData {
 }
 
 /**
- * Resolves the name, label and color of each lane.
+ * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
+ * named as its lists name it, and takes the label of its first list with one and the color of its
+ * first, as `todos.js` draws them; until it has, the lane draws its initial in a neutral ring.
  *
  * @param lanes - The lanes drawn, in order
  * @param config - Configuration resolved for the layout
  * @param hass - Home Assistant, for calendar names, person pictures and entity icons
+ * @param lists - The lists as `todos.js` draws them, by id; none before it is here
  * @returns One head per lane
  */
 export function laneHeads(
   lanes: ReadonlyArray<Lanes.Lane>,
   config: Types.Config,
   hass?: Types.Hass | null,
+  lists?: LaneLists,
 ): LaneHead[] {
   if (lanes.length === 0) return [];
   const registryColors = EntityColors.entityColors();
 
   return lanes.map((lane) => {
+    if (lane.lists) {
+      const drawn = lane.lists.map((id) => lists?.get(id));
+      let labels: Types.ResolvedLabel[] = [];
+      for (const list of drawn) {
+        if (list?.label) labels = todoListLabelParts(list.label.members, list.label.entity, hass);
+        if (labels.length > 0) break;
+      }
+      return {
+        key: lane.key,
+        entityIds: lane.entityIds,
+        name: lane.key,
+        labels,
+        accent: drawn[0]?.color ?? LIST_LANE_ACCENT,
+      };
+    }
     const first = lane.entries[0];
     const named = typeof first.lane === 'string' && first.lane.trim() !== '';
     let labels: Types.ResolvedLabel[] = [];

@@ -20,6 +20,7 @@ import * as Constants from '../src/config/constants';
 import * as DayLine from '../src/config/day-line';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
@@ -655,6 +656,56 @@ describe('List', () => {
     );
     expect(rowsOf(laneCell(card, '2026-06-17', BEN)!)).toContain('○ Call the dentist');
     expect($$(card, `.lane-cell[data-lane="${ANNA}"] .todo-cell`)).toEqual([]);
+  });
+
+  it('gives a list a lane of its own by a name no calendar draws in (backlog item 494)', async () => {
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 4,
+        lanes: true,
+        entities: [ANNA, BEN],
+        todo_lists: [
+          { entity: CHORES, lane: 'Household', label: '🧹', color: '#8d6e63' },
+          { entity: SHOPPING, lane: 'Household', show_in_calendar: true },
+        ],
+      },
+      1200,
+    );
+    const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
+    expect(heads.map((head) => head.dataset.lane)).toEqual([ANNA, BEN, 'Household']);
+    // Headed by its name, the label of its first list with one and the color of its first.
+    const own = heads[2];
+    expect(text(own.querySelector('.lane-name'))).toBe('Household');
+    expect(text(own.querySelector('.lane-label'))).toBe('🧹');
+    expect(own.style.getPropertyValue('--calendar-card-lane-accent')).toBe('#8d6e63');
+    // Both lists' to-dos in it, the label its header draws left off their rows.
+    expect(rowsOf(laneCell(card, '2026-06-17', 'Household')!)).toContain('○ Call the dentist');
+    expect(laneCell(card, '2026-06-17', 'Household')!.querySelector('.todo-label')).toBeNull();
+    expect(rowsOf(laneCell(card, '2026-06-20', 'Household')!)).toEqual(['○ Bread']);
+    expect(acrossOf(card, '2026-06-20')).toBeNull();
+  });
+
+  it('makes no lane of its own of a calendar’s lane hidden from this viewer', async () => {
+    const card = await mount(
+      {
+        view: 'list',
+        days_to_show: 4,
+        lanes: true,
+        entities: [
+          { entity: ANNA, lane: 'Parents', visibility: [{ condition: 'user', users: ['u-ben'] }] },
+          BEN,
+        ],
+        todo_lists: [{ entity: CHORES, lane: 'Parents' }],
+      },
+      1200,
+    );
+    const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
+    expect(heads.map((head) => head.dataset.lane)).toEqual([BEN]);
+    expect(rowsOf(acrossOf(card, '2026-06-17')!)).toContain('○ Call the dentist');
+    // The width is fitted for the lanes drawn, not for Parents read as the list's own.
+    const fitted = (card as unknown as { _fitConfig: Types.Config })._fitConfig;
+    expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(1);
   });
 
   it('takes the named lane of a calendar it names by its ID', async () => {
