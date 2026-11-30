@@ -58,7 +58,7 @@ export interface TodoKit {
   readonly menu: {
     press(ev: MouseEvent, dialog: HTMLDialogElement, inert: boolean, parts: MenuParts): void;
     closeOnPressOutside(ev: MouseEvent): void;
-    closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void;
+    closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed?: boolean): void;
     closeMenus(root: ParentNode, kind?: MenuKind): void;
   };
   /**

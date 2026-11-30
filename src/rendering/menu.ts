@@ -128,6 +128,8 @@ interface OpenMenu {
   reason: CloseReason | undefined;
   /** Where closing the dialog put focus back, once something closed it. */
   restored?: Element | null;
+  /** Whether a press, rather than a key, picked the row that closed it. */
+  pickPressed?: boolean;
   /** Where its button was when it was last placed beside it, in the viewport. */
   placedAt: { top: number; left: number };
   /** Removes every listener the open menu holds. */
@@ -217,10 +219,12 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
  *
  * @param dialog - The menu
  * @param reason - Why it closes
+ * @param pressed - For a pick, whether a press made it rather than a key
  */
-export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void {
+export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed = false): void {
   const open = openMenus.get(dialog);
   if (!open) return;
+  if (open.reason === undefined && reason === 'picked') open.pickPressed = pressed;
   open.reason ??= reason;
   if (dialog.open) {
     dialog.close();
@@ -246,7 +250,8 @@ export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void 
  *
  * A menu a press opened, and a press closed or a press picked from, gives focus to its button
  * too, saying it is not to ring (`focusVisible`); after a pick only where nothing has moved focus
- * since the menu closed. WebKit and Firefox on macOS do not focus a button a press lands on, so
+ * since the menu closed. A key's pick from a menu a press opened is left alone, so the ring it
+ * asks for stays. WebKit and Firefox on macOS do not focus a button a press lands on, so
  * the press that opened the menu focused the card, the nearest focusable element under it, and
  * closing the dialog put focus back there. The menu held focus itself, which in WebKit counts as
  * the keyboard's, so the whole card rang. The button is left first where focus is on it already,
@@ -274,7 +279,10 @@ function finishClose(dialog: HTMLDialogElement): void {
   }
   const pressClose = reason === 'backdrop' || reason === 'button';
   const pressPick =
-    reason === 'picked' && open.restored !== undefined && activeIn(opener) === open.restored;
+    reason === 'picked' &&
+    open.pickPressed === true &&
+    open.restored !== undefined &&
+    activeIn(opener) === open.restored;
   if (!open.pressed || !(pressClose || pressPick)) return;
   if (activeIn(opener) === opener) opener.blur();
   opener.focus({ preventScroll: true, focusVisible: false });

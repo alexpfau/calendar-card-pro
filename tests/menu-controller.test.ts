@@ -252,7 +252,7 @@ describe('focus after a menu closes', () => {
   it('gives the button focus without a ring after a press’s pick that moved focus nowhere', async () => {
     const { opener, dialog, moves } = cardMenu();
     pressOpen(opener);
-    Menu.closeMenu(dialog, 'picked');
+    Menu.closeMenu(dialog, 'picked', true);
     await closeEvents();
     expect(moves).toEqual([unringed]);
     expect(document.activeElement).toBe(opener);
@@ -263,7 +263,7 @@ describe('focus after a menu closes', () => {
     const elsewhere = document.createElement('button');
     moved.card.append(elsewhere);
     pressOpen(moved.opener);
-    Menu.closeMenu(moved.dialog, 'picked');
+    Menu.closeMenu(moved.dialog, 'picked', true);
     elsewhere.focus();
     await closeEvents();
     expect(moved.moves).toEqual([]);
@@ -272,9 +272,24 @@ describe('focus after a menu closes', () => {
 
     const keyed = cardMenu();
     keyOpen(keyed.opener);
-    Menu.closeMenu(keyed.dialog, 'picked');
+    Menu.closeMenu(keyed.dialog, 'picked', true);
     await closeEvents();
     expect(keyed.moves).toEqual([]);
+  });
+
+  it('leaves the ring a key’s pick asked for, in a menu a press opened', async () => {
+    // Tab reaches the rows of a menu a press opened, and Enter picks one: the picker rings the
+    // button, as a key's pick does, and the close that follows must not take the ring back.
+    for (const restoresTo of ['card', 'button'] as const) {
+      const { opener, dialog, moves, blurs } = cardMenu(restoresTo);
+      pressOpen(opener);
+      Menu.closeMenu(dialog, 'picked', false);
+      opener.focus({ preventScroll: true });
+      await closeEvents();
+      expect(moves, restoresTo).toEqual([{ preventScroll: true }]);
+      expect(blurs, restoresTo).toEqual([]);
+      document.body.innerHTML = '';
+    }
   });
 
   it('asks nothing of focus after a scroll, a resize or the button going', async () => {
