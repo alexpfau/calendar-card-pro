@@ -5,8 +5,8 @@ title: Rendering & Views
 # Rendering & Views
 
 This page is for contributors changing how events look, how one of the four layouts arranges them,
-or how grid view measures and fits its blocks. The rule that matters most is on the overview: the
-views share one pipeline and differ only in arrangement
+how grid view measures and fits its blocks, or where a card's to-dos are drawn among them. The rule
+that matters most is on the overview: the views share one pipeline and differ only in arrangement
 ([Four Views, One Agenda](/architecture#four-views-one-agenda)). For the map of the whole card,
 start at the [architecture overview](/architecture).
 
@@ -157,3 +157,91 @@ a whole-timeline `linear()` curve per moving span with one shared `CSSAnimation.
 there is no per-frame JavaScript. A changed trajectory is admitted at a surviving member's native
 iteration boundary, read from the engine's progress, since rounded clocks disagree at exact
 rollovers. Reduced motion, disabled scrolling and disconnecting retire the effects.
+
+## ☑️ To-dos on Calendar Days
+
+A card with calendars and lists draws its lists' dated to-dos on the calendar's days, in every
+layout, without moving an event. `todos.js` composes them into the drawn days after grouping and
+draws them through leaves the layouts call; a day without to-dos, and every day before `todos.js`
+arrives, takes the renderer's own path, untouched.
+
+- **Which to-dos.** `todos/project.ts` › `projectTodos` takes a to-do whose list shows on calendar
+  days (`show_in_calendar`), is available and is not hidden by the filter, with a dated due, and
+  that is open, or completed while `todos.show_completed` is on, or held in its cancel window. It
+  stands on its due's local calendar day.
+- **Composing.** `composeTodoDays` (`composeDays`) adds a `todos` member to each day holding
+  to-dos, and a day of to-dos alone inside the page drawn, none while a compact card is collapsed.
+  It never removes, reorders or changes an event day, and drops only the synthesized empty-day row,
+  so "No events" never stands beside a to-do.
+- **The merge.** `mergeDay` keeps the events in their sequence and places each to-do by time: a
+  date-only to-do with the day's all-day events and after them, a timed one at its minute and after
+  any event of the same minute. `event_order: latest_first` reverses the time order and not the
+  ties, so an event still comes first on one.
+- **The seam.** The layouts reach the leaves through `rendering/todo-seam.ts` (`TodoLeaves`): each
+  renderer asks `todoLeaves` or `todoLeavesOf` at a binding it already has and hands over its own
+  event rows, which the leaves place among the to-dos and never draw themselves.
+- **List & Columns.** At most `TODO_ROWS_PER_DAY` to-do rows a day, then one "+N more" that opens
+  the Day Panel (`capTodos`); events are never capped there. In lanes, a list's to-dos go in its
+  lane (`todos/config.ts` › `listLane`) and the cap counts across the day (`splitByLane`); the rest,
+  and lists in no drawn lane, take the day's own row under the lanes.
+- **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
+  leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
+  hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
+  date row. A narrow day draws one ring after its events' capsule, and the Day List fits events
+  first, then to-dos, under one "+N more", with today's overdue entry beside its header
+  (`TodoLeaves.header`). The Day Panel lists every to-do of its day (`todosOn`).
+- **Grid.** `grid-plan.ts` places, pure, and `grid.ts` measures. Date-only to-dos are pills in the
+  all-day band, in rows no banner holds in their column, opening rows up to `allday_band_max_rows`
+  as one more all-day event would (`planGridBand`). A pill keeps a banner's height, shorter than a
+  marker's 24 px target, so the band never grows for to-dos; a mouse click on its ring checks it
+  off, and a tap opens its details. Timed ones are one-line markers at their due
+  minute (`markerHeight`), drawn only where a marker's box, `HIT_EXTRA` above and below included,
+  meets no event box the browser drew, read off the page (`placeMarkers`). Markers whose hit areas
+  meet collapse into one that opens the Day Panel. Whatever is not drawn, every timed to-do before
+  the plane is measured included, is counted in the day's mark after its date.
+- **Grid's refits.** Every to-do part is drawn after one of the grid's own, in a layer of its own,
+  and the grid refits its events for its to-dos only when what it draws of them moved
+  (`TodoRuntime.gridMoved`): an item added, removed or moved, or the day headers' second line. A
+  check-off or a pending state is a class and refits nothing.
+- **The overdue entry.** Today leads with one entry while a shown list holds an overdue to-do,
+  counted whether or not its list shows on calendar days (`overdueCount`). It routes to the
+  sidebar's Overdue heading in Today mode where the sidebar fits and a viewer may open it, else to
+  the To-dos view on Today where that is reachable, else it is a status line. Its line keeps its
+  place while a check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a
+  line under the pointer.
+
+## 🗂️ The Sidebar & the To-dos View
+
+`todos.js` draws both into regions the card lays out before it arrives (`Render.TodoStructure`):
+the sidebar in a dock at the card's inline start, the To-dos view in the events area's place, as
+the card's whole body.
+
+- **Docking.** The sidebar docks on a card with calendars from `DOCK_MIN_WIDTH`, and only where the
+  layout the card asks for keeps its form at the calendar column's width (`todo-config.ts` ›
+  `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. Every width rule
+  of the layouts then applies to the calendar column unchanged. Whether it shows is the device's
+  choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
+  closed (`sidebarOpens`).
+- **Blocks.** `sidebar-model.ts` builds a block per shown list in Lists mode, each list's open
+  to-dos overdue first, then by due date, then undated in the list's own order, or Overdue, Today and Coming Up through a week ahead in Today mode, with
+  a status row where a block has nothing to draw.
+- **Fill.** No fixed cap: `sidebar.ts` measures the scroller and a hidden probe of each kind of
+  header and row with a `ResizeObserver`, never the rows it plans, and `fill.ts` shares the room.
+  Lists mode shares it max-min fairly, each list keeping at least `todos.sidebar_min_rows`
+  (`fillLists`); Today mode fills by priority, Overdue and Today never cut and Coming Up taking what
+  is left (`fillToday`). Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
+- **Held still.** While a viewer works in it (a press, keyboard focus, an open popover or a
+  check-off in flight), every block keeps its rows by key, a row that leaves keeps a placeholder of
+  its height, and anything new waits; `HOLD_IDLE_MS` after the last, the room is shared out again,
+  once.
+- **The To-dos view** (`view.ts`) draws a rail of Today, Scheduled, All and Completed above My
+  Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,
+  or with the rail closed, one pane whose title opens the same choices through the card's menu
+  controller. Destinations and lists mount `PAGE_ROWS` rows at a time, and each list card on the
+  All board holds `BOARD_ROWS` and a **+N more**, or every row where one more would show them all
+  (`boardRows`). A card with calendars holds its height across a switch between the
+  bodies (`_todoHold`).
+- **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
+  the ring in a 44 px check cell, then a details button over the rest; a read-only item is one
+  button. A list's ring takes its own color, or the next of an automatic palette of theme colors
+  kept clear of the card's calendars (`colors.ts` › `listColors`).

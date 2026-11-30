@@ -8,8 +8,12 @@
  * selector matches somewhere, every element the to-do surfaces draw reaches a part of its own rather
  * than a catch-all, and what each part takes in from inside it is pinned by value. A part that
  * belongs to one list names that list, and every target names a page, heading and setting the
- * registry has. Friday, November 20, 2026, 10:00 UTC.
+ * registry has. The same renders hold the theming page's To-do Classes, which a card without lists,
+ * all `day-container-classes.test.ts` draws, never reaches. Friday, November 20, 2026, 10:00 UTC.
  */
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -305,6 +309,22 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
 }
 
 /**
+ * Every class the theming page's To-do Classes section names, dotted in a table cell or prose, each
+ * class of a compound selector apart.
+ *
+ * @returns The class names, sorted
+ */
+function themingTodoClasses(): string[] {
+  const page = readFileSync(join(process.cwd(), 'docs/features/theming.md'), 'utf8');
+  const section = /^### To-do Classes\n([\s\S]*?)(?=^#{2,3} )/m.exec(page)?.[1] ?? '';
+  const found = new Set<string>();
+  for (const span of section.matchAll(/`(\.[a-z0-9.-]+)`/g)) {
+    for (const each of span[1].split('.').filter(Boolean)) found.add(each);
+  }
+  return [...found].sort();
+}
+
+/**
  * Twelve cards drawn, several pressed into place: about 1 s alone, and over 5 s on a loaded CI runner,
  * so the two tests that draw them all take longer than the default.
  */
@@ -312,16 +332,20 @@ const RENDERS_TIMEOUT = 30_000;
 
 describe('Pick From Preview’s to-do parts', () => {
   it(
-    'match every selector, and leave no drawn to-do part to a catch-all',
+    'match every selector, leave no drawn to-do part to a catch-all, and draw every class the theming page names',
     { timeout: RENDERS_TIMEOUT },
     async () => {
       const at = home();
+      const classes = new Set<string>();
       const matched = new Set<string>();
       const unmapped: string[] = [];
       const absorbed = new Set<string>();
       let elements = 0;
       for (const { name, card } of await renders(at)) {
         const root = card.shadowRoot!;
+        for (const element of root.querySelectorAll('*')) {
+          for (const each of element.classList) classes.add(each);
+        }
         for (const [selectors] of TODO_PICK_PARTS) {
           for (const selector of selectors.split(', ')) {
             if (root.querySelector(selector)) matched.add(selector);
@@ -348,6 +372,10 @@ describe('Pick From Preview’s to-do parts', () => {
         ),
       ).toEqual([]);
       expect([...new Set(unmapped)]).toEqual([]);
+      // A card-mod hook the docs name for to-dos is one these renders draw; the denominator first.
+      const documented = themingTodoClasses();
+      expect(documented.length).toBeGreaterThan(15);
+      expect(documented.filter((each) => !classes.has(each))).toEqual([]);
       // What each to-do part takes in from inside it, pinned whole, as the card's own are.
       expect([...absorbed].sort()).toEqual([
         // A list's chip and its row in the filter's menu: that list.

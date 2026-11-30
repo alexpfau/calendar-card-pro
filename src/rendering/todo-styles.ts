@@ -261,6 +261,24 @@ export const todoSeamStyles: CSSResult = css`
     font-weight: 500;
     color: var(--secondary-text-color);
   }
+
+  /* Forced colors drop the fills that say the sidebar button and the To-dos entry are pressed, so
+     an outline in the system's selection color says it instead, except while the keyboard focus
+     ring is drawn there (spec 16). The overdue dot, a fill too, is drawn in the Mark color with a
+     text-colored edge, so it shows on any system background. */
+  @media (forced-colors: active) {
+    .todos-button.pressed:not(:focus-visible),
+    .view-switcher-segment.todos-entry.selected:not(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .todos-button.overdue::after {
+      forced-color-adjust: none;
+      background: Mark;
+      box-shadow: 0 0 0 1px CanvasText;
+    }
+  }
 `;
 
 const adopted = new WeakSet<ShadowRoot>();

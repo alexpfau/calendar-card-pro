@@ -417,6 +417,8 @@ time_grid:
 - Banners beyond `allday_band_max_rows` are dropped, so a week of long events cannot push the
   hours off the bottom of the card. Positive fractional caps round down to whole rows, with a
   minimum of one.
+- A [to-do](/features/todos#on-calendar-days) with a date alone takes a row of the band its
+  day's all-day events leave free, and one with a time is a marker at its time.
 
 ::: details Filters & Duplicate Calendars
 

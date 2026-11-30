@@ -1116,6 +1116,36 @@ describe('the seams’ stylesheet', () => {
     seams.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
       ?.value;
 
+  it('says a pressed to-do control and the overdue dot in forced colors, where fills are dropped', () => {
+    // The controls whose pressed state is a fill alone, and the dot that is one, in either sheet.
+    const pressed = /todos-button|todos-entry|todo-sb-segment/;
+    const forced = [...seams, ...declarations(todoStyles(css).cssText)]
+      .filter((decl) => decl.at.includes('@media (forced-colors: active)'))
+      .filter((decl) => decl.selectors.some((selector) => pressed.test(selector)))
+      .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]);
+    expect(forced).toEqual([
+      [
+        '.todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible)',
+        'outline',
+        '2px solid Highlight',
+      ],
+      [
+        '.todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible)',
+        'outline-offset',
+        '-2px',
+      ],
+      ['.todos-button.overdue::after', 'forced-color-adjust', 'none'],
+      ['.todos-button.overdue::after', 'background', 'Mark'],
+      ['.todos-button.overdue::after', 'box-shadow', '0 0 0 1px CanvasText'],
+      [
+        ".todo-sb-segment[aria-pressed='true']:not(:focus-visible)",
+        'outline',
+        '2px solid Highlight',
+      ],
+      [".todo-sb-segment[aria-pressed='true']:not(:focus-visible)", 'outline-offset', '-2px'],
+    ]);
+  });
+
   it('never hides the collapsed pill’s caret, in either body', () => {
     expect(seams.filter((decl) => decl.selectors.some((at) => at.includes('caret')))).toEqual([]);
   });
