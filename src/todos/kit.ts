@@ -33,7 +33,7 @@ import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 13;
+export const KIT_VERSION = 15;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -283,11 +283,14 @@ export interface TodoChrome {
    * which the filter's list rows take (spec §9.4), and its label as it draws it: its members and
    * the entity `home-assistant` reads its icon from, the list or its linked calendar. A lane of a
    * list's own heads itself with them (`rendering/lanes.ts` › `laneHeads`, backlog item 494).
+   * Whether it can take a new to-do, which decides whether a press in a lane of its own adds one
+   * (`calendar-card-pro.ts` › `_tapsAddTodoIn`, backlog item 503).
    */
   lists?: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
     readonly color: string;
+    readonly canAdd?: boolean;
     readonly label?: { readonly members: TodoListLabel; readonly entity: string };
   }>;
 }
@@ -302,6 +305,14 @@ export interface AddPress {
   readonly events: boolean;
   /** The mode it opens in for this press alone, which it then never remembers. */
   readonly mode?: AddMode;
+  /**
+   * The lists of the list's own lane the press was in (backlog item 503), in the lane's order: the
+   * to-do goes on the first of them that can take one, the filter's shown lists first, and the
+   * form opens nowhere where none can.
+   */
+  readonly lists?: ReadonlyArray<string>;
+  /** Whether `day` holds the time pressed, Grid's quarter hour, which a list keeping times takes. */
+  readonly timed?: boolean;
 }
 
 /** What `install` hands back: everything a card with lists draws and keeps through. */
@@ -337,8 +348,9 @@ export interface TodoRuntime {
   add?(host: TodoHost, anchor?: Element): void;
   /**
    * The add form's to-do half for a press on the calendar (spec §10.1, §10.3): undefined where no
-   * list can take a to-do now; else a session on the default list, due on the day, and where the
-   * card can add an event too, the Event | To-do switch and the mode it opens in.
+   * list can take a to-do now; else a session on the default list, or on the lane's where the press
+   * names its lists, due on the day, and where the card can add an event too, the Event | To-do
+   * switch and the mode it opens in.
    */
   sharedAdd?(host: TodoHost, press: AddPress): SharedAdd | undefined;
   /** Refresh: every list the host holds subscribed afresh (spec §3.1, §7.10). */

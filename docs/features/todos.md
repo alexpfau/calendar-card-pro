@@ -249,6 +249,20 @@ todo_lists:
 - A day's eight-to-do limit counts across its lanes, and its **+N more** takes a row of its own
   after the lanes.
 
+With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
+list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,
+on the lane's first list, due on the day tapped. In Grid it is due at the quarter hour tapped on any
+list you pick that keeps times, and it adds a to-do there even where no calendar takes new events.
+`add-event` in `tap_action` or `hold_action` does the same in the lane, where a calendar takes new
+events.
+
+- Where several lists share the lane, the form starts on the first one the
+  [filter](#hiding-lists-with-the-filter) shows, and its list picker offers the others.
+- **Event | To-do** is there where the card can add events too, and switching to **Event** adds
+  the event where a tap outside the lanes would. A tap in the lane remembers no mode.
+- A calendar's lane still adds an event, even one that holds a list's to-dos.
+- Where none of the lane's lists can take a new to-do, a tap there adds as it would anywhere else.
+
 ## 🗂️ The Sidebar
 
 The sidebar sits beside the calendar and shows each list's next to-dos at a glance, so a family
@@ -409,8 +423,9 @@ day_tap_action:
 
 ::: details Where Only Events Are Added
 In Grid, a press in the time area or the all-day band and drawing an event add events only, as do
-`add-event` in `tap_action`, `hold_action` or a toolbar button of your own. While the card is
-edited, nothing adds. In the
+`add-event` in `tap_action`, `hold_action` or a toolbar button of your own. A press in a
+[list's own lane](#in-a-calendars-lane) adds a to-do instead, but drawing there still adds an
+event. While the card is edited, nothing adds. In the
 [full-size card](/features/header-toolbar#opening-the-card-full-size), the form opens on the mode
 the card it came from would open on, and what you add with there is not remembered.
 :::

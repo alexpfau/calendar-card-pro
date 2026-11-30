@@ -1680,10 +1680,12 @@ class CalendarCardPro extends LitElement {
       return { path, lifts: true };
     }
     const own = under ? Activation.composedPathOf(under) : [];
-    const targetUnder =
-      this._dayTapsActive &&
-      (Activation.findEventTap(own, ev.currentTarget) ??
-        Activation.findDayHit(own, ev.currentTarget, point));
+    const targetUnder = this._dayTapsActive
+      ? (Activation.findEventTap(own, ev.currentTarget) ??
+        Activation.findDayHit(own, ev.currentTarget, point))
+      : // Where Grid's days add nothing, a list's own lane still adds a to-do (`_tapsAddTodoIn`).
+        this._hasListLanes &&
+        this._tapsAddTodoIn(Activation.findDayHit(own, ev.currentTarget, point));
     Logger.debug(
       `A touch reached an event it is not on; ${targetUnder ? 'reading it from under the finger' : 'it lifts nothing'}`,
     );
@@ -2245,7 +2247,11 @@ class CalendarCardPro extends LitElement {
     return {
       expand: () => this.toggleExpanded(),
       refresh: () => this._requestRefresh(),
-      addEvent: () => this._addEventAt(context ?? undefined, origin),
+      addEvent: () => {
+        if (!this._addTodoInLane(context ?? undefined, origin)) {
+          this._addEventAt(context ?? undefined, origin);
+        }
+      },
       reset: () => this._resetFromAction(),
       overlay: () => this._openOverlay(origin),
       back: (action) => this._goBack(action),
@@ -9361,8 +9367,39 @@ class CalendarCardPro extends LitElement {
     ev: PointerEvent,
     path: ReadonlyArray<EventTarget> | undefined,
   ): Activation.DayHit | undefined {
-    if (!this._dayTapsActive || !path) return undefined;
-    return Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY });
+    if (!path) return undefined;
+    if (this._dayTapsActive) {
+      return Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY });
+    }
+    // Grid adds on its days only where a calendar takes a new event; a list's own lane adds a
+    // to-do even where none does (`_tapsAddTodoIn`).
+    if (!this._hasListLanes) return undefined;
+    const hit = Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY });
+    return this._tapsAddTodoIn(hit) ? hit : undefined;
+  }
+
+  /**
+   * Whether a lane a to-do list has of its own is drawn (backlog item 494). False on a card
+   * without lists, which never reads its lanes for it.
+   */
+  private get _hasListLanes(): boolean {
+    return this._todoSetup.kind !== 'none' && this._shownLanes.some((lane) => lane.lists);
+  }
+
+  /**
+   * Whether a tap on a day there adds a to-do (`_addTodoInLane`): `day_tap_action` adds, and the
+   * press is in a list's own lane, one of whose lists can take a to-do now.
+   *
+   * @param hit - Where the press landed
+   * @returns Whether it does
+   */
+  private _tapsAddTodoIn(hit: Activation.DayHit | undefined): boolean {
+    if (hit?.lane === undefined || this._isBeingEdited) return false;
+    if (DayActions.dayActionKind(this.config.day_tap_action) !== 'add') return false;
+    const lists = this._shownLanes.find((candidate) => candidate.key === hit.lane)?.lists;
+    if (!lists) return false;
+    const chrome = this._todos?.chrome?.(this._todoHost).lists ?? [];
+    return chrome.some((list) => list.canAdd === true && lists.includes(list.id));
   }
 
   /**
@@ -9616,7 +9653,7 @@ class CalendarCardPro extends LitElement {
       } else if (this._pointerMonthPick) {
         this._selectMonthDay(this._pointerMonthPick.timestamp);
         ranOffEvents = true;
-      } else if (dayHit && this._dayTapsActive) {
+      } else if (dayHit && (this._dayTapsActive || this._tapsAddTodoIn(dayHit))) {
         Logger.debug('Executing day tap action');
         this._releasePressFocus();
         this._runDayTap(dayHit, origin);
@@ -10037,6 +10074,7 @@ class CalendarCardPro extends LitElement {
     const action = this.config.day_tap_action;
     const kind = DayActions.dayActionKind(action);
     if (kind === 'add') {
+      if (this._addTodoInLane(hit, origin)) return;
       this._addEventAt(hit, origin, dayTimestamp, panel || this.effectiveView !== 'grid');
       return;
     }
@@ -11849,7 +11887,8 @@ class CalendarCardPro extends LitElement {
    * On a card with lists, + and a pressed day outside Grid open the form shared with a to-do
    * (spec §10.3): the to-do half due on the event's day, on the list the press adds to, and the
    * Event | To-do switch where the card can add both; where it can add to-dos alone, the to-do
-   * form. Grid's own presses and the card's `add-event` actions add events only.
+   * form. Grid's own presses and the card's `add-event` actions add events only, but for a press
+   * in a list's own lane, which adds a to-do there (`_addTodoInLane`).
    *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for the popover to open beside
@@ -11887,6 +11926,42 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add);
+  }
+
+  /**
+   * Opens the add form in To-do mode for a press in a list's own lane (backlog item 503), by
+   * `day_tap_action` or the card's own `add-event` action: on the lane's first list that can take a
+   * to-do, the others in its list picker, due on the day pressed, and in Grid at the quarter hour
+   * pressed on each list chosen that keeps times. With the Event | To-do
+   * switch where the card can add an event too, whose mode this press never remembers. Nothing
+   * where the press was in no such lane, or no list of the lane can take a to-do now, which leaves
+   * the press to add as it would on a card whose to-dos take none (`_addEventAt`).
+   *
+   * @param hit - The day the press landed on, if any
+   * @param origin - Where the press was, for the popover to open beside
+   * @returns Whether it opened the form
+   */
+  private _addTodoInLane(
+    hit: Activation.DayHit | undefined,
+    origin?: Feedback.PressOrigin,
+  ): boolean {
+    const lane = hit?.lane;
+    if (lane === undefined || this._isBeingEdited) return false;
+    const lists = this._shownLanes.find((candidate) => candidate.key === lane)?.lists;
+    if (!lists || !this._listsTakeTodos) return false;
+    const times = AddEvent.newEventTimesOn(hit!.timestamp, hit!.allDay ? 'all-day' : hit!.minute);
+    const add = this._todos?.sharedAdd?.(this._todoHost, {
+      day: times.start,
+      seeded: true,
+      events: this._canAddEvents,
+      mode: 'todo',
+      lists,
+      timed: hit!.minute !== undefined,
+    });
+    if (!add) return false;
+    if (add.renderSwitch) this._openCreateEventDialog(times, origin, false, undefined, add);
+    else this._openTodoPopover(add.todo, undefined, origin);
+    return true;
   }
 
   /**
