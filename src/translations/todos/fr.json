@@ -48,16 +48,16 @@
     "one": "{count} affichée",
     "other": "{count} affichées"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Déplacement en cours…",
+  "movedToList": "Déplacée vers {list}",
+  "moveDisclosure": "Le déplacement crée une nouvelle tâche. Les détails que Home Assistant n'affiche pas, comme les sous-tâches ou la priorité, peuvent ne pas être conservés.",
+  "moveNotStarted": "Impossible de la déplacer. Rien n'a changé.",
+  "moveNotConfirmed": "{target} n'a pas confirmé la copie. Rien n'a été supprimé dans {source}.",
+  "moveTargetConflict": "{target} a changé pendant le déplacement. Rien n'a été supprimé dans {source}.",
+  "moveSourceChanged": "La tâche a été modifiée dans {source} pendant le déplacement, elle n'y a donc pas été supprimée. Une copie a été ajoutée à {target}.",
+  "moveSourceMissing": "La tâche n'est plus dans {source}. Une copie a été ajoutée à {target}.",
+  "moveNotDeleted": "Une copie a été ajoutée à {target}. Rien n'a été supprimé dans {source}.",
+  "removeNotConfirmed": "Une copie a été ajoutée à {target}. La suppression dans {source} n'a pas été confirmée.",
+  "reopenToMove": "Rouvrez-la pour la déplacer vers une autre liste.",
+  "mayStopRepeating": "{list} risque de ne plus la répéter."
 }

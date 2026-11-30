@@ -48,16 +48,16 @@
     "one": "{count} εμφανίζεται",
     "other": "{count} εμφανίζονται"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Μετακίνηση…",
+  "movedToList": "Μετακινήθηκε στη λίστα «{list}»",
+  "moveDisclosure": "Η εργασία μετακινείται ως νέα. Λεπτομέρειες που δεν εμφανίζει το Home Assistant, όπως υποεργασίες ή προτεραιότητα, ενδέχεται να μη μεταφερθούν.",
+  "moveNotStarted": "Δεν ήταν δυνατή η μετακίνηση. Δεν άλλαξε τίποτα.",
+  "moveNotConfirmed": "Η λίστα «{target}» δεν επιβεβαίωσε το αντίγραφο. Δεν διαγράφηκε τίποτα από τη λίστα «{source}».",
+  "moveTargetConflict": "Η λίστα «{target}» άλλαξε κατά τη μετακίνηση. Δεν διαγράφηκε τίποτα από τη λίστα «{source}».",
+  "moveSourceChanged": "Η εργασία άλλαξε στη λίστα «{source}» κατά τη μετακίνηση, οπότε δεν διαγράφηκε από εκεί. Προστέθηκε αντίγραφο στη λίστα «{target}».",
+  "moveSourceMissing": "Η εργασία δεν υπάρχει πλέον στη λίστα «{source}». Προστέθηκε αντίγραφο στη λίστα «{target}».",
+  "moveNotDeleted": "Προστέθηκε αντίγραφο στη λίστα «{target}». Δεν διαγράφηκε τίποτα από τη λίστα «{source}».",
+  "removeNotConfirmed": "Προστέθηκε αντίγραφο στη λίστα «{target}». Η αφαίρεση από τη λίστα «{source}» δεν επιβεβαιώθηκε.",
+  "reopenToMove": "Επαναφέρετε την εργασία σε εκκρεμότητα για να τη μετακινήσετε σε άλλη λίστα.",
+  "mayStopRepeating": "Η λίστα «{list}» ενδέχεται να σταματήσει να επαναλαμβάνει την εργασία."
 }

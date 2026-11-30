@@ -48,16 +48,16 @@
     "one": "{count} vist",
     "other": "{count} vist"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Flytter…",
+  "movedToList": "Flyttet til {list}",
+  "moveDisclosure": "Flyttes som et nytt gjøremål. Detaljer som Home Assistant ikke viser, for eksempel deloppgaver eller prioritet, blir kanskje ikke overført.",
+  "moveNotStarted": "Gjøremålet kunne ikke flyttes. Ingenting ble endret.",
+  "moveNotConfirmed": "{target} bekreftet ingen kopi. Ingenting ble slettet fra {source}.",
+  "moveTargetConflict": "{target} ble endret under flyttingen. Ingenting ble slettet fra {source}.",
+  "moveSourceChanged": "Gjøremålet ble endret i {source} under flyttingen, så det ble ikke slettet der. En kopi ble lagt til i {target}.",
+  "moveSourceMissing": "Gjøremålet finnes ikke lenger i {source}. En kopi ble lagt til i {target}.",
+  "moveNotDeleted": "En kopi ble lagt til i {target}. Ingenting ble slettet fra {source}.",
+  "removeNotConfirmed": "En kopi ble lagt til i {target}. Fjerningen fra {source} ble ikke bekreftet.",
+  "reopenToMove": "Gjenåpne gjøremålet for å flytte det til en annen liste.",
+  "mayStopRepeating": "{list} kan slutte å gjenta gjøremålet."
 }

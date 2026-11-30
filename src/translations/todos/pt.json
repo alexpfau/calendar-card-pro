@@ -48,16 +48,16 @@
     "one": "{count} mostrada",
     "other": "{count} mostradas"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Movendo…",
+  "movedToList": "Movida para {list}",
+  "moveDisclosure": "Ela é movida como uma nova tarefa. Detalhes que o Home Assistant não mostra, como subtarefas ou prioridade, podem não ser transferidos.",
+  "moveNotStarted": "Não foi possível movê-la. Nada mudou.",
+  "moveNotConfirmed": "{target} não confirmou a cópia. Nada foi excluído de {source}.",
+  "moveTargetConflict": "{target} mudou durante a transferência. Nada foi excluído de {source}.",
+  "moveSourceChanged": "A tarefa foi alterada em {source} durante a transferência, então não foi excluída de lá. Uma cópia foi adicionada a {target}.",
+  "moveSourceMissing": "A tarefa não está mais em {source}. Uma cópia foi adicionada a {target}.",
+  "moveNotDeleted": "Uma cópia foi adicionada a {target}. Nada foi excluído de {source}.",
+  "removeNotConfirmed": "Uma cópia foi adicionada a {target}. A remoção de {source} não foi confirmada.",
+  "reopenToMove": "Reabra a tarefa para movê-la para outra lista.",
+  "mayStopRepeating": "{list} pode deixar de repetir esta tarefa."
 }

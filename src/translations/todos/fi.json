@@ -48,16 +48,16 @@
     "one": "{count} näkyvissä",
     "other": "{count} näkyvissä"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Siirretään…",
+  "movedToList": "Siirretty listaan {list}",
+  "moveDisclosure": "Tehtävä siirretään uutena tehtävänä. Tiedot, joita Home Assistant ei näytä, kuten alitehtävät tai prioriteetti, eivät välttämättä siirry.",
+  "moveNotStarted": "Siirto epäonnistui. Mikään ei muuttunut.",
+  "moveNotConfirmed": "Lista {target} ei vahvistanut kopiota. Listalta {source} ei poistettu mitään.",
+  "moveTargetConflict": "Lista {target} muuttui siirron aikana. Listalta {source} ei poistettu mitään.",
+  "moveSourceChanged": "Tehtävä muuttui listalla {source} siirron aikana, joten sitä ei poistettu sieltä. Kopio lisättiin listaan {target}.",
+  "moveSourceMissing": "Tehtävä ei ole enää listalla {source}. Kopio lisättiin listaan {target}.",
+  "moveNotDeleted": "Kopio lisättiin listaan {target}. Listalta {source} ei poistettu mitään.",
+  "removeNotConfirmed": "Kopio lisättiin listaan {target}. Poistoa listalta {source} ei vahvistettu.",
+  "reopenToMove": "Merkitse tehtävä keskeneräiseksi, jotta voit siirtää sen toiseen listaan.",
+  "mayStopRepeating": "Lista {list} saattaa lakata toistamasta tehtävää."
 }

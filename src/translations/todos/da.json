@@ -48,16 +48,16 @@
     "one": "{count} vist",
     "other": "{count} vist"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Flytter…",
+  "movedToList": "Flyttet til {list}",
+  "moveDisclosure": "Flyttes som en ny opgave. Detaljer, som Home Assistant ikke viser, f.eks. underopgaver eller prioritet, kommer muligvis ikke med.",
+  "moveNotStarted": "Opgaven kunne ikke flyttes. Intet blev ændret.",
+  "moveNotConfirmed": "{target} bekræftede ikke en kopi. Intet blev slettet fra {source}.",
+  "moveTargetConflict": "{target} blev ændret under flytningen. Intet blev slettet fra {source}.",
+  "moveSourceChanged": "Opgaven blev ændret i {source} under flytningen, så den blev ikke slettet der. En kopi blev tilføjet til {target}.",
+  "moveSourceMissing": "Opgaven er ikke længere i {source}. En kopi blev tilføjet til {target}.",
+  "moveNotDeleted": "En kopi blev tilføjet til {target}. Intet blev slettet fra {source}.",
+  "removeNotConfirmed": "En kopi blev tilføjet til {target}. Fjernelsen fra {source} blev ikke bekræftet.",
+  "reopenToMove": "Genåbn opgaven for at flytte den til en anden liste.",
+  "mayStopRepeating": "{list} holder muligvis op med at gentage opgaven."
 }

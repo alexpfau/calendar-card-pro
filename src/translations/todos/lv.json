@@ -51,16 +51,16 @@
     "one": "{count} parādīts",
     "other": "{count} parādīti"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Pārvieto…",
+  "movedToList": "Pārvietots uz sarakstu „{list}“",
+  "moveDisclosure": "Uzdevums tiek pārvietots kā jauns. Detaļas, ko Home Assistant nerāda, piemēram, apakšuzdevumi vai prioritāte, var netikt pārnestas.",
+  "moveNotStarted": "Neizdevās pārvietot. Nekas netika mainīts.",
+  "moveNotConfirmed": "Saraksts „{target}“ neapstiprināja kopiju. No saraksta „{source}“ nekas netika dzēsts.",
+  "moveTargetConflict": "Saraksts „{target}“ mainījās pārvietošanas laikā. No saraksta „{source}“ nekas netika dzēsts.",
+  "moveSourceChanged": "Uzdevums mainījās sarakstā „{source}“ pārvietošanas laikā, tāpēc tur tas netika dzēsts. Kopija tika pievienota sarakstam „{target}“.",
+  "moveSourceMissing": "Uzdevuma vairs nav sarakstā „{source}“. Kopija tika pievienota sarakstam „{target}“.",
+  "moveNotDeleted": "Kopija tika pievienota sarakstam „{target}“. No saraksta „{source}“ nekas netika dzēsts.",
+  "removeNotConfirmed": "Kopija tika pievienota sarakstam „{target}“. Noņemšana no saraksta „{source}“ netika apstiprināta.",
+  "reopenToMove": "Atzīmējiet uzdevumu kā nepabeigtu, lai to pārvietotu uz citu sarakstu.",
+  "mayStopRepeating": "Saraksts „{list}“ var pārstāt atkārtot šo uzdevumu."
 }

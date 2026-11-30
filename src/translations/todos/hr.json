@@ -51,16 +51,16 @@
     "few": "{count} prikazana",
     "other": "{count} prikazanih"
   },
-  "moving": "Moving…",
-  "movedToList": "Moved to {list}",
-  "moveDisclosure": "Moves it as a new to-do. Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
-  "moveNotStarted": "Couldn't move it. Nothing changed.",
-  "moveNotConfirmed": "{target} didn't confirm a copy. Nothing was deleted from {source}.",
-  "moveTargetConflict": "{target} changed during the move. Nothing was deleted from {source}.",
-  "moveSourceChanged": "It changed in {source} during the move, so it wasn't deleted there. A copy was added to {target}.",
-  "moveSourceMissing": "It's no longer in {source}. A copy was added to {target}.",
-  "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
-  "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
-  "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "moving": "Premještanje…",
+  "movedToList": "Premješteno na popis {list}",
+  "moveDisclosure": "Zadatak se premješta kao novi. Detalji koje Home Assistant ne prikazuje, poput podzadataka ili prioriteta, možda se neće prenijeti.",
+  "moveNotStarted": "Premještanje zadatka nije uspjelo. Ništa se nije promijenilo.",
+  "moveNotConfirmed": "Popis {target} nije potvrdio kopiju. S popisa {source} ništa nije izbrisano.",
+  "moveTargetConflict": "Popis {target} promijenio se tijekom premještanja. S popisa {source} ništa nije izbrisano.",
+  "moveSourceChanged": "Zadatak se promijenio na popisu {source} tijekom premještanja pa ondje nije izbrisan. Kopija je dodana na popis {target}.",
+  "moveSourceMissing": "Zadatak više nije na popisu {source}. Kopija je dodana na popis {target}.",
+  "moveNotDeleted": "Kopija je dodana na popis {target}. S popisa {source} ništa nije izbrisano.",
+  "removeNotConfirmed": "Kopija je dodana na popis {target}. Uklanjanje s popisa {source} nije potvrđeno.",
+  "reopenToMove": "Označite zadatak kao nezavršen da biste ga premjestili na drugi popis.",
+  "mayStopRepeating": "{list} možda više neće ponavljati ovaj zadatak."
 }
