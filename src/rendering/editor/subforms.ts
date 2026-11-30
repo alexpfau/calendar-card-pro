@@ -101,7 +101,7 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
     { path: [...ADD_TODO_LIST_PATH], schema: addTodoList },
     // A to-do list's page, which only a card with a list has (spec §18.2).
     ...(config !== undefined && todosApply(config)
-      ? [{ path: [...TODO_LIST_PATH], schema: buildTodoListSchema() }]
+      ? [{ path: [...TODO_LIST_PATH], schema: buildTodoListSchema(language) }]
       : []),
     // Quick Setup, which takes the place of the panels while it is open.
     ...[QUICK_SETUP_CALENDARS_SCHEMA, QUICK_SETUP_WEATHER_SCHEMA, QUICK_SETUP_TAPS_SCHEMA].map(

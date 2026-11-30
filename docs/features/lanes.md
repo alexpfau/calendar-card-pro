@@ -257,7 +257,9 @@ todo_lists:
 ```
 
 A list without one keeps its to-dos in the day's own row under the lanes in List and Columns; in
-Grid, its to-dos with a time are counted after the date. A to-do with a date alone stays in Grid's
+Grid, its to-dos with a time are counted after the date. A list's
+[label](/features/todos#showing-whose-list-it-is) follows an event's there: left out under a header
+that shows the same one, kept in Grid. A to-do with a date alone stays in Grid's
 all-day band, which the lanes share.
 
 ## 📋 Shared Events

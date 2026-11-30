@@ -47,6 +47,7 @@ const kit = (): TodoKit => ({
   linkText: () => [],
   intlLocales,
   supportsColorMix: () => true,
+  label: () => nothing,
 });
 
 /** A module as `todos.js` exports one, with its install counted. */

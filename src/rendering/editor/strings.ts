@@ -787,7 +787,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A to-do list's page (spec §18.2). Its title is the list's name; this names the page in search.
   'todo_list.page': 'To-do List',
   'todo_list.page.aliases': 'shopping list, groceries',
-  'heading.name_and_color': 'Name & Color',
   'heading.where_it_appears': 'Where It Appears',
   'heading.what_list_can_do': 'What This List Can Do',
   'todo_list.name': 'Name',
@@ -796,6 +795,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.color': 'Color',
   'todo_list.color.helper':
     'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',
+  // The list's own icon, as a calendar's follows its own; a calendar's other label strings serve
+  // a list's fields as they are (`schemas/todo-list.ts` › `LABEL_TITLE_KEYS`).
+  'todo_list.label_icon_source': 'Icon Source',
+  'todo_list.label_icon_source.helper':
+    'Follows the icon under Settings, Devices & Services, Entities. Lists without one keep their dot.',
   'todo_list.show_in_calendar': 'Show on Calendar Days',
   'todo_list.show_in_calendar.helper':
     'Dated to-dos appear on calendar days. This doesn’t change the sidebar or the To-dos view.',

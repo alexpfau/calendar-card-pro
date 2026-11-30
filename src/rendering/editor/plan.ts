@@ -1213,15 +1213,21 @@ function drawsLanes(config: Readonly<Types.Config>): boolean {
  * lanes. What This List Can Do holds no field.
  *
  * @param config - The card's configuration
+ * @param present - The list's own fields (`todoListFieldIndex` for its label's shape); absent, all
  * @returns A plan per heading
  */
-export function planTodoList(config: Readonly<Types.Config>): HeadingPlan[] {
+export function planTodoList(
+  config: Readonly<Types.Config>,
+  present?: ReadonlyMap<FieldId, unknown>,
+): HeadingPlan[] {
   const mixed = todosMixed(config);
   const laned = mixed && drawsLanes(config);
   return TODO_LIST_GROUPS.map((heading): HeadingPlan => {
     const live: Array<HeadingPlan['live'][number]> = [];
     const gated: Array<HeadingPlan['gated'][number]> = [];
     for (const [id, appearance] of heading.fields) {
+      // A label field the list's shape does not call for is not built, as on a calendar's page.
+      if (present !== undefined && !present.has(id)) continue;
       if (id === SHOW_IN_CALENDAR && !mixed) {
         gated.push({ id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR });
       } else if (id === LANE && !laned) {
