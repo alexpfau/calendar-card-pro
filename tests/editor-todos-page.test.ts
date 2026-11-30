@@ -28,6 +28,7 @@ import { VIEWS } from '../src/config/views';
 import { buildFieldIndex, schemaCtx } from '../src/rendering/editor/field-index';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { chassisSchemas } from '../src/rendering/editor/subforms';
+import * as Value from '../src/rendering/editor/value';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
@@ -669,5 +670,41 @@ describe('the Day Line on Event Appearance', () => {
     expect(built(mixed())).toEqual(['shared', 'list', 'column']);
     expect(built({ entities: ['calendar.anna'] })).toEqual([]);
     expect(built(todoOnly())).toEqual([]);
+  });
+});
+
+describe('what the Day Line brings, in the editor', () => {
+  const tinted = (extra: Record<string, unknown> = {}) =>
+    mixed({ view: 'column', event_background_opacity: 20, ...extra });
+
+  it('shows the 4px gap and the date on top it brings, and leaves them unwritten', async () => {
+    const editor = await mountEditor(tinted());
+    await goPage(editor, 'size_spacing');
+    await unfoldAll(editor);
+    expect(valueOf(editor, 'layout:event_gap')).toBe('4px');
+    // An unrelated edit writes neither.
+    await changeField(editor, 'layout:day_spacing', '12px');
+    const written = lastConfig(editor)!;
+    expect(written).not.toHaveProperty('event_gap');
+    expect(written).not.toHaveProperty('date_vertical_alignment');
+    editor.remove();
+    // Without lists, the shipped defaults, as ever.
+    const plain = await mountEditor({ ...tinted(), todo_lists: undefined });
+    await goPage(plain, 'size_spacing');
+    await unfoldAll(plain);
+    expect(valueOf(plain, 'layout:event_gap')).toBe('0px');
+  });
+
+  it('keeps a value written for them, the shipped default included', () => {
+    const raw = tinted({ event_gap: '0px', date_vertical_alignment: 'middle' });
+    const config = { ...Config.DEFAULT_CONFIG, ...raw } as Types.Config;
+    const stored = Value.toStoredConfig(config, new Set(Object.keys(raw)), raw);
+    expect(stored.event_gap).toBe('0px');
+    expect(stored.date_vertical_alignment).toBe('middle');
+    // The same values unwritten are the line's to bring, and stay unwritten.
+    const bare = tinted();
+    const brought = { ...Config.DEFAULT_CONFIG, ...bare, event_gap: '4px' } as Types.Config;
+    const minimal = Value.toStoredConfig(brought, new Set(Object.keys(bare)), bare);
+    expect(minimal).not.toHaveProperty('event_gap');
   });
 });

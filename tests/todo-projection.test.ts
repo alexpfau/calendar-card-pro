@@ -2577,6 +2577,16 @@ describe('what the to-do stylesheet keeps', () => {
         declarations: ['display: none'],
       })),
     );
+    // A date that is the day's button keeps the cell's pointer and hover wash inside its heading.
+    for (const selector of [
+      '.day-line .date-column:has(> .day-heading > .day-add-button):hover',
+      '.day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover',
+    ]) {
+      expect(
+        all.find((rule) => rule.at === '@media (hover: hover)' && rule.selector === selector)
+          ?.declarations,
+      ).toContain('background-color: var(--calendar-card-day-add-wash)');
+    }
     // A run of events that a to-do ends rounds its corners there, under a tint, as a day's edge.
     const of = (selector: string) =>
       all.filter((rule) => rule.selector === selector).map((rule) => rule.declarations);
