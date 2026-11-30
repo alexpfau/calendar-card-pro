@@ -653,7 +653,8 @@ describe('the (i)', () => {
     expect(sheet).toContain(
       '.todo-add-info, .todo-info { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; border: 0; border-radius: 50%; background: none;',
     );
-    expect(sheet).toContain('.todo-row > .todo-info { display: none; }');
+    // Centered in the row, as the row's text and ring stand on their baseline (backlog item 512).
+    expect(sheet).toContain('.todo-row > .todo-info { display: none; align-self: center; }');
     expect(sheet).toContain(
       '@media (hover: hover) { .todo-row > .todo-info { display: grid; visibility: hidden; } .todo-row:hover > .todo-info, .todo-row:focus-within > .todo-info { visibility: visible; } }',
     );
