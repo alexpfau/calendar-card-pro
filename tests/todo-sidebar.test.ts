@@ -230,8 +230,20 @@ function choices(): Record<string, unknown>[] {
  * The to-do stylesheet's rules, one per selector, with what each declares; rules inside an
  * at-rule are read as though they stood alone, which is all these tests ask of them.
  */
-function styleRules(): Array<{ selector: string; body: string }> {
-  const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+function styleRules(
+  media: 'screen' | 'forced' = 'screen',
+): Array<{ selector: string; body: string }> {
+  const sheet = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  // The forced-colors block, read apart: by default left out, so a rule for forced colors never
+  // reads as winning in the default rendering; with 'forced', alone.
+  const start = sheet.indexOf('@media (forced-colors: active)');
+  let end = sheet.indexOf('{', start) + 1;
+  for (let depth = 1; depth > 0; end += 1)
+    depth += sheet[end] === '{' ? 1 : sheet[end] === '}' ? -1 : 0;
+  const source =
+    media === 'forced'
+      ? sheet.slice(sheet.indexOf('{', start) + 1, end - 1)
+      : sheet.slice(0, start) + sheet.slice(end);
   return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) =>
     selectors.split(',').map((selector) => ({ selector: selector.trim(), body })),
   );
@@ -445,6 +457,23 @@ describe('the sidebar', () => {
     expect(drawn(card, 'coming')).toEqual(['c1', 'c2']);
     expect(text(line())).toBe('+4 more');
     document.dispatchEvent(new PointerEvent('pointerup'));
+  });
+
+  it('hands focus from a list’s last row that leaves to its route button, not its heading', async () => {
+    const at = home();
+    const card = await mount(CARD, at, 1200, { shopping: [pushed('milk', 'Milk')] });
+    await measure(card, { height: 600 });
+    modality.keyboard = true;
+    const body = $(card, `[data-key="${CSS.escape(key(SHOPPING, 'milk'))}"] .todo-body`)!;
+    body.focus();
+    await settle([card]);
+    // Deleted elsewhere while held by keyboard focus: a placeholder, nothing left to focus in it.
+    at.fake.push(SHOPPING, []);
+    await settle([card]);
+    expect(drawn(card, `list:${SHOPPING}`)).toEqual(['(gone milk)']);
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, `[data-block-key="list:${SHOPPING}"] h3 .todo-route`),
+    );
   });
 
   it('hands focus from a "+N more" that goes to its list’s route', async () => {
@@ -1191,16 +1220,42 @@ describe('the sidebar’s slots and geometry', () => {
         );
     expect(winning(chevron, 'color')).toBe('var(--todo-heading-ink)');
     expect(winning(chevron, 'color')).toBe(winning($(card, `${head} .todo-list-name`)!, 'color'));
-    // A Today heading's chevron reads in the ink its word does.
+    // A Today heading's word takes its section's ink, Overdue the overdue ink and Today a
+    // heading ink of the primary color, and its chevron the same; Coming Up reads in the text's.
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card, { height: 600 });
-    for (const section of ['overdue', 'today', 'coming']) {
+    const inks = {
+      overdue: 'var(--calendar-card-todo-overdue, var(--todo-overdue-ink))',
+      today: 'var(--todo-heading-ink)',
+    };
+    for (const [section, ink] of Object.entries(inks)) {
       const at = `[data-block-key="${section}"] .todo-sb-head`;
-      expect(winning($(card, `${at} .todo-chevron`)!, 'color'), section).toBe('inherit');
-      expect(winning($(card, `${at} .todo-list-name`)!, 'color'), section).toBe(
-        'var(--todo-heading-ink)',
-      );
+      expect(winning($(card, `${at} .todo-list-name`)!, 'color'), section).toBe(ink);
+      expect(winning($(card, `${at} .todo-chevron`)!, 'color'), section).toBe(ink);
     }
+    // Today's heading ink is defined where it is read: both carry .todo-list-heading.
+    for (const part of ['.todo-list-name', '.todo-chevron']) {
+      expect(
+        $(card, `[data-block-key="today"] .todo-sb-head ${part}`)?.classList.contains(
+          'todo-list-heading',
+        ),
+        part,
+      ).toBe(true);
+    }
+    // In forced colors a word takes the system's text color, so its chevron gives up its ink too.
+    for (const section of ['overdue', 'today']) {
+      const chevron = $(card, `[data-block-key="${section}"] .todo-sb-head .todo-chevron`)!;
+      const forced = styleRules('forced').filter((rule) => chevron.matches(rule.selector));
+      expect(
+        forced.map((rule) => /color:\s*inherit/.test(rule.body)),
+        section,
+      ).toContain(true);
+    }
+    const coming = '[data-block-key="coming"] .todo-sb-head';
+    expect($(card, `${coming} .todo-list-name`)?.classList.contains('todo-list-heading')).toBe(
+      false,
+    );
+    expect(winning($(card, `${coming} .todo-chevron`)!, 'color')).toBe('inherit');
     await press(card, '.todo-sb-segment[data-mode="lists"]');
     await measure(card, { height: 600 });
     // Shopping holds nothing overdue: one chip, never an empty one.
