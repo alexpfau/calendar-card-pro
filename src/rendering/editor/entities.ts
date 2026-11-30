@@ -793,6 +793,37 @@ export function fromEntityFormData(
   return Object.keys(entry).length === 1 ? entityId : (entry as unknown as Types.EntityConfig);
 }
 
+/** The members a label stores, on a calendar's entry and a to-do list's alike. */
+export const LABEL_MEMBERS = ['label', LABEL_TYPE, 'label_icon_color'] as const;
+
+/**
+ * What a label's form data stores, written exactly as a calendar's label is
+ * ({@link fromEntityFormData}): a to-do list's page edits the same fields, so the same moves
+ * between shapes and sources keep and drop the same values, and seed the same icon and person.
+ *
+ * @param entityId - The entity labeled, whose icon a custom icon starts from
+ * @param data - The label's form data: its shape, sources, value and icon color
+ * @param previous - The label as stored before this edit
+ * @param hass - Home Assistant state, read only for those seeds
+ * @returns The three members to store, each undefined where none is stored
+ */
+export function storedLabel(
+  entityId: string,
+  data: Readonly<Record<string, unknown>>,
+  previous: Readonly<Record<string, unknown>>,
+  hass?: Types.Hass,
+): Partial<Record<(typeof LABEL_MEMBERS)[number], unknown>> {
+  const fields = [...LABEL_MEMBERS, LABEL_ICON_SOURCE, LABEL_IMAGE_SOURCE];
+  const pick = (from: Readonly<Record<string, unknown>>, keys: ReadonlyArray<string>) =>
+    Object.fromEntries(
+      keys.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]),
+    );
+  const before = { entity: entityId, ...pick(previous, LABEL_MEMBERS) } as Types.EntityConfig;
+  const written = fromEntityFormData(entityId, pick(data, fields), before, undefined, hass);
+  const entry = typeof written === 'string' ? {} : (written as unknown as Record<string, unknown>);
+  return pick(entry, LABEL_MEMBERS);
+}
+
 /**
  * The `accent_color` one calendar should store for the mode it is in.
  *

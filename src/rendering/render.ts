@@ -1093,6 +1093,7 @@ function renderListLaneCell(
                     gap: eventGap,
                     lane: head.key,
                     lanes: keys,
+                    laneLabel: lane.label,
                   })
                 : repeat(
                     laneDay.events,

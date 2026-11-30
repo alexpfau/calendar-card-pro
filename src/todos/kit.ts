@@ -17,10 +17,18 @@ import type { styleMap } from 'lit/directives/style-map.js';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
-import type { Config, EffectiveView, EventsByDay, Hass, Translations } from '../config/types';
+import type {
+  Config,
+  EffectiveView,
+  EventsByDay,
+  Hass,
+  TodoListConfig,
+  Translations,
+} from '../config/types';
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
+import type { LabelType } from '../utils/helpers';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
@@ -71,6 +79,27 @@ export interface TodoKit {
   intlLocales(language: string): string[];
   /** Whether the browser has color-mix(), as the card measures it (`utils/color-mix.ts`). */
   supportsColorMix(): boolean;
+  /**
+   * A list's label, drawn as the card draws a calendar's before an event's title
+   * (`utils/todos-loader.ts` › `todoListLabel`): each part resolved as `resolveLabelParts` resolves
+   * a calendar's, `home-assistant` to the icon Home Assistant holds for the list. `nothing` where
+   * no part draws, and where the only part is the one a lane's header already shows (`omit`).
+   */
+  label(
+    list: TodoListLabel,
+    entityId: string,
+    hass: Hass | undefined,
+    omit?: LaneLabel,
+  ): TemplateResult | typeof nothing;
+}
+
+/** What a list's label is read from: its entry's three label members. */
+export type TodoListLabel = Pick<TodoListConfig, 'label' | 'label_type' | 'label_icon_color'>;
+
+/** A label as a lane's header draws it alone, which an item in the lane then leaves out. */
+export interface LaneLabel {
+  readonly value: string;
+  readonly type: LabelType;
 }
 
 /**

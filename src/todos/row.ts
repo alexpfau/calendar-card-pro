@@ -24,6 +24,11 @@ export interface RowOptions {
    * described by the element `<prefix>-edit` holds ("Edit item").
    */
   readonly prefix: string;
+  /**
+   * The list's label before the title, where rows of several lists or a list among events meet
+   * (`Session.label`); absent where one list's rows sit under its own header.
+   */
+  readonly label?: unknown;
 }
 
 /**
@@ -69,7 +74,12 @@ export function rowTemplate(
   ]
     .filter(Boolean)
     .join(' ');
-  const body = html`<span class="todo-title" dir="auto">${item.summary}</span>
+  // The label joins the title's one binding rather than taking one of its own, so a row without one
+  // keeps the markup it always had.
+  const label = options.label ?? nothing;
+  const body = html`<span class="todo-title" dir="auto"
+      >${label === nothing ? item.summary : html`${label}${item.summary}`}</span
+    >
     ${meta ? html`<span class="todo-meta">${meta}</span>` : nothing}
     ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
   if (!row.checkable) {

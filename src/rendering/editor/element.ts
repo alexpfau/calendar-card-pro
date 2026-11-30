@@ -3265,7 +3265,10 @@ export class CalendarCardProEditor extends LitElement {
           : owner.kind === 'button' && scope === 'button'
             ? buildToolbarButtonSchema()
             : owner.kind === 'todo_list' && scope === 'todo_list'
-              ? buildTodoListSchema()
+              ? TodoList.listSchema(
+                  buildTodoListSchema(ctx.language),
+                  this._todoListEntry(owner.key),
+                )
               : [];
     for (const { node, path } of Routing.workspaceFields(schema)) {
       if (`${scope}:${[...path, node.name].join('.')}` === id) {
@@ -4284,13 +4287,16 @@ export class CalendarCardProEditor extends LitElement {
         this._added = new Set([...this._added, key]);
       },
     }));
-    // A calendar's setting whose helper explains one value of a setting shows it only for that value.
+    // A calendar's or a list's setting whose helper explains one value of a setting shows it only
+    // for that value.
+    const ownData =
+      owner.kind === 'entry'
+        ? Entities.toEntityFormData(this._entryOf(owner.key) ?? '', this._config!.entities ?? [])
+        : owner.kind === 'todo_list'
+          ? TodoList.listFormData(this._todoListEntry(owner.key))
+          : undefined;
     const helper =
-      owner.kind !== 'entry' ||
-      Entities.showsHelper(
-        parseFieldId(field.id).name,
-        Entities.toEntityFormData(this._entryOf(owner.key) ?? '', this._config!.entities ?? []),
-      )
+      ownData === undefined || Entities.showsHelper(parseFieldId(field.id).name, ownData)
         ? fieldHelper(field, ctx)
         : undefined;
     const helpId = `help-${key.replace(/[^\w-]/g, '_')}`;
@@ -8378,6 +8384,31 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * What a to-do list's row is labeled with, resolved as the card resolves the list's label: its
+   * own entry read as a calendar's is (`Entities.resolvedLabel`), the list's icon for
+   * `home-assistant`.
+   *
+   * @param entry - The list's entry as written
+   * @returns The label, or `undefined` where the card would draw none
+   */
+  private _listRowLabel(entry: unknown): CalendarView.RowLabel | undefined {
+    const own: Record<string, unknown> = Helpers.isConfigBlock(entry) ? entry : {};
+    const data = TodoList.listFormData(entry);
+    if (data.label === undefined || typeof own.entity !== 'string') return undefined;
+    const calendarLike = {
+      entity: own.entity,
+      label: data.label,
+      ...(Helpers.isLabelType(own.label_type) ? { label_type: own.label_type } : {}),
+    } as Types.EntityConfig;
+    return this._rowLabel({
+      ...calendarLike,
+      ...(typeof data.label_icon_color === 'string'
+        ? { label_icon_color: data.label_icon_color }
+        : {}),
+    });
+  }
+
+  /**
    * The actions a row's strip offers, on the overview or in an entry page's menu.
    *
    * @param rowKey - The strip's key
@@ -9301,6 +9332,8 @@ export class CalendarCardProEditor extends LitElement {
     const mixed = Todos.todosMixed(config);
     const automatic = TodoList.automaticColors(config);
     const grab = this._grabbed('todo_list');
+    const labels = rows.map((row) => this._listRowLabel(state.todo_lists[row.index]));
+    const labelSlot = labels.some((label) => label !== undefined);
     const preview =
       grab === undefined
         ? undefined
@@ -9308,7 +9341,7 @@ export class CalendarCardProEditor extends LitElement {
             rows.map((row) => row.key),
             grab,
           );
-    return rows.map((row) => {
+    return rows.map((row, at) => {
       const entry = state.todo_lists[row.index];
       const name = TodoList.listName(entry, hass);
       const missing = hass?.states?.[row.entity] === undefined;
@@ -9338,6 +9371,8 @@ export class CalendarCardProEditor extends LitElement {
           row: summary === '' ? name : `${name}, ${summary}`,
         }),
         color: own ?? (token === undefined ? undefined : Colors.swatchValue(token)),
+        label: labels[at],
+        labelSlot,
         handle: this._handle('todo_list', row.entity, row.key, name, ctx),
         grabbed: grab?.key === row.key,
         place: preview?.indexOf(row.key),
@@ -11328,8 +11363,8 @@ export class CalendarCardProEditor extends LitElement {
     const entity = String(TodoList.entityOf(entry) ?? '');
     const name = this._listName(key);
     const owner = { kind: 'todo_list', key } as const;
-    const present = todoListFieldIndex().fields;
     const data = this._intern(`todo_list.${key}`, TodoList.listFormData(entry));
+    const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
     const pctx: Plan.PlanCtx = { ...this._planCtx(ctx), present: { fields: present } };
     const pageOpen = this._openStrip === 'page';
     const actionsName = this._string(ctx, 'calendars.actions', { name });
@@ -11341,7 +11376,7 @@ export class CalendarCardProEditor extends LitElement {
     });
     const missing = hass?.states?.[entity] === undefined;
     const groups = this._renderHeadings(
-      Plan.planTodoList(config),
+      Plan.planTodoList(config, present),
       pctx,
       ctx,
       owner,
@@ -11424,7 +11459,14 @@ export class CalendarCardProEditor extends LitElement {
       </div>`;
     }
     const slot = `todo_list.${key}.${field.id}`;
-    const text = this._fieldText(slot, field, ctx, show?.words, show?.describedBy === undefined);
+    // Behind the setting's ⓘ where its head draws one; a label field's only for the value it explains.
+    const text = this._fieldText(
+      slot,
+      field,
+      ctx,
+      show?.words,
+      show?.describedBy === undefined && Entities.showsHelper(parseFieldId(field.id).name, data),
+    );
     const schema = this._intern(slot, field.lifted);
     const own = this._intern(`${slot}.data`, Routing.formDataFor(data, schema));
     const [hass, feed] = this._feed(schema, ctx.language);

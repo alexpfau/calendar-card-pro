@@ -1,0 +1,550 @@
+/**
+ * A to-do list's label (backlog item 481): `todo_lists → label`, `label_type` and
+ * `label_icon_color`, read as a calendar's are and drawn by the card's own label renderer. It takes
+ * the list's dot's place wherever the list is named (the sidebar's headers, the To-dos view's cards
+ * and rail, Completed's groups, a popover's list line) and leads a to-do's title wherever to-dos of
+ * several lists, or a list among events, meet: rows of List, Columns and the Day Panel, a wide
+ * month's lines, Grid's pills and markers, and the rows of Today and Scheduled. A lane's rows leave
+ * out the label its header shows, as an event's do. The real `todos.js` behind the card's own loader;
+ * only Home Assistant and the layout's sizes are fakes.
+ *
+ * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
+ */
+
+import { css, html, render } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
+import { pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { normalizeTodoLists } from '../src/todos/config';
+import { todoStyles } from '../src/todos/styles';
+import * as EventUtils from '../src/utils/events';
+import * as Loader from '../src/utils/todos-loader';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const NOW = new Date('2026-06-17T10:00:00Z');
+const ANNA = 'calendar.anna';
+const BEN = 'calendar.ben';
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+const PERSON_ANNA = 'person.anna';
+const ANNA_PICTURE = '/api/image/serve/anna/512x512';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass: Types.Hass;
+  requestUpdate(): void;
+  readonly updateComplete: Promise<boolean>;
+};
+
+const timed = (calendar: string, summary: string, date: string, from: string, to: string) => ({
+  calendar,
+  summary,
+  start: { dateTime: `${date}T${from}:00Z` },
+  end: { dateTime: `${date}T${to}:00Z` },
+});
+
+const EVENTS = [
+  timed(ANNA, 'Standup', '2026-06-17', '08:00', '08:15'),
+  timed(BEN, 'Football', '2026-06-17', '18:00', '19:30'),
+];
+
+/** Chores: a date-only one, two timed ones that meet, one alone, and one overdue. */
+const CHORE_ITEMS = [
+  pushed('c1', 'Call the dentist', { due: '2026-06-17' }),
+  pushed('c2', 'Feed the cat', { due: '2026-06-17T10:30:00Z' }),
+  pushed('c3', 'Water the plants', { due: '2026-06-17T10:40:00Z' }),
+  pushed('c4', 'Pick up the parcel', { due: '2026-06-18T14:00:00Z' }),
+  pushed('c5', 'Return the library books', { due: '2026-06-15' }),
+  pushed('c6', 'Clean the windows', { status: 'completed' }),
+];
+const SHOPPING_ITEMS = [pushed('s1', 'Buy stamps', { due: '2026-06-17' })];
+
+let lists: Record<string, unknown[]> = {};
+let subscribers = new Map<string, (message: unknown) => void>();
+let choresIcon: string | undefined = 'mdi:broom';
+
+function fakeHass(): Types.Hass {
+  const state = (id: string, name: string, value = 'off', extra: Record<string, unknown> = {}) => ({
+    entity_id: id,
+    state: value,
+    attributes: { friendly_name: name, supported_features: 127, ...extra },
+    last_changed: '2026-06-17T08:00:00Z',
+    last_updated: '2026-06-17T08:00:00Z',
+  });
+  return {
+    states: {
+      [ANNA]: state(ANNA, 'Anna'),
+      [BEN]: state(BEN, 'Ben'),
+      [CHORES]: state(CHORES, 'Chores', '5', choresIcon ? { icon: choresIcon } : {}),
+      [SHOPPING]: state(SHOPPING, 'Shopping', '1'),
+      [PERSON_ANNA]: state(PERSON_ANNA, 'Anna', 'home', { entity_picture: ANNA_PICTURE }),
+    },
+    locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+    language: 'en',
+    config: { country: 'DE', time_zone: 'UTC', version: '2026.6.0' },
+    themes: { darkMode: false },
+    user: { id: 'u-anna', is_admin: true },
+    entities: {},
+    devices: {},
+    areas: {},
+    connection: {
+      subscribeMessage: (
+        callback: (message: unknown) => void,
+        message: Record<string, unknown>,
+      ) => {
+        if (message.type !== 'todo/item/subscribe') {
+          return Promise.reject({ code: 'unknown_command' });
+        }
+        subscribers.set(message.entity_id as string, callback);
+        const items = lists[message.entity_id as string] ?? [];
+        setTimeout(() => callback({ items: structuredClone(items) }), 0);
+        return Promise.resolve(() => {});
+      },
+      subscribeEvents: () => Promise.resolve(() => {}),
+      sendMessagePromise: () => new Promise(() => {}),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+    callWS: () => new Promise(() => {}),
+    callService: () => Promise.resolve({}),
+    callApi: (_method: string, path: string) => {
+      const [, id, query] = /^calendars\/([^?]+)\?(.*)$/.exec(path) ?? [];
+      if (!id) return Promise.resolve([]);
+      const params = new URLSearchParams(query);
+      const from = Date.parse(params.get('start')!);
+      const to = Date.parse(params.get('end')!);
+      const at = (when: { dateTime?: string; date?: string }) =>
+        Date.parse(when.dateTime ?? `${when.date}T00:00:00Z`);
+      return Promise.resolve(
+        EVENTS.filter(
+          (event) => event.calendar === id && at(event.start) < to && at(event.end) > from,
+        ).map(({ calendar: _calendar, ...event }) => structuredClone(event)),
+      );
+    },
+    localize: (key: string) =>
+      ({
+        'ui.common.close': 'Close',
+        'panel.todo': 'To-do lists',
+        'ui.components.todo.item.edit': 'Edit item',
+      })[key] ?? '',
+    formatEntityState: (_state: unknown, value?: string) => String(value ?? ''),
+  } as unknown as Types.Hass;
+}
+
+let recorder: Recorder;
+let unlayOut: () => void = () => {};
+
+/** Opens the event popover Home Assistant's dialog manager would. */
+function dialogManager(): () => void {
+  const made = new Map<string, HTMLElement & { hass?: unknown; showDialog(p: unknown): void }>();
+  const listener = (event: Event) => {
+    const detail = (event as CustomEvent<{ dialogTag: string; dialogParams: unknown }>).detail;
+    if (!customElements.get(detail.dialogTag)) return;
+    let dialog = made.get(detail.dialogTag);
+    if (!dialog) {
+      dialog = document.createElement(detail.dialogTag) as never;
+      made.set(detail.dialogTag, dialog!);
+    }
+    dialog!.hass = (event.target as Card).hass;
+    dialog!.showDialog(detail.dialogParams);
+    if (!dialog!.isConnected) document.body.appendChild(dialog!);
+  };
+  document.addEventListener('show-dialog', listener);
+  return () => document.removeEventListener('show-dialog', listener);
+}
+let stopDialogs: () => void = () => {};
+
+async function play(card: Card | null, ms = 1000): Promise<void> {
+  const elements = () => [
+    card,
+    ...document.body.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>('*'),
+  ];
+  await settle(elements());
+  for (let step = 0; step < ms; step += 50) {
+    vi.advanceTimersByTime(50);
+    await settle(elements(), 1);
+  }
+  await settle(elements());
+}
+
+/** Chores labeled with Anna's picture, Shopping without a label. */
+const LABELED = [{ entity: CHORES, label: PERSON_ANNA }, SHOPPING];
+
+async function mount(config: Record<string, unknown> = {}, width = 1400): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA, BEN],
+    todo_lists: LABELED,
+    view: 'list',
+    days_to_show: 3,
+    todos: { sidebar: 'closed' },
+    ...config,
+  });
+  card.hass = fakeHass();
+  document.body.appendChild(card);
+  await play(card, 0);
+  deliverWidth(card, width);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await play(card);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await play(card);
+  return card;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, selector: string) =>
+  root.querySelector<T>(selector);
+const $$ = <T extends HTMLElement = HTMLElement>(root: ParentNode, selector: string) => [
+  ...root.querySelectorAll<T>(selector),
+];
+const text = (element: Element | null | undefined) =>
+  (element?.textContent ?? '')
+    .replace(/[\u200e\u200f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** What a label draws, part by part: `img:<src>`, `icon:<name>` or the text. */
+const parts = (label: Element | null | undefined) =>
+  label
+    ? [...label.querySelectorAll('.label-image, .label-icon, .calendar-label')].map((part) =>
+        part.classList.contains('label-image')
+          ? `img:${part.getAttribute('src')}`
+          : part.classList.contains('label-icon')
+            ? `icon:${part.getAttribute('icon')}`
+            : text(part),
+      )
+    : [];
+
+/** A row's title by its text, the element holding the title (and any label before it). */
+function titleOf(root: ParentNode, title: string, selector = '.todo-title'): HTMLElement {
+  const found = $$(root, selector).find((element) => text(element).endsWith(title));
+  if (!found) throw new Error(`no ${selector} for ${title}`);
+  return found;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  EventUtils.clearPageStore();
+  recorder = new Recorder();
+  recorder.install();
+  stopDialogs = dialogManager();
+  lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
+  subscribers = new Map();
+  choresIcon = 'mdi:broom';
+  setDateWidth(60);
+  setPlaneHeight(900);
+  document.body.replaceChildren();
+});
+
+afterEach(() => {
+  unlayOut();
+  unlayOut = () => {};
+  stopDialogs();
+  document.body.replaceChildren();
+  recorder.uninstall();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+//-----------------------------------------------------------------------------
+// THE CONFIGURATION
+//-----------------------------------------------------------------------------
+
+describe('a list’s label members', () => {
+  it('reads them as a calendar’s, each wrong one as unset with a warning', () => {
+    const warn = vi.fn();
+    const read = normalizeTodoLists(
+      [
+        { entity: 'todo.a', label: 'person.anna', label_type: 'image', label_icon_color: 'red' },
+        { entity: 'todo.b', label: ['🧹', 3, '', 'mdi:broom'] },
+        { entity: 'todo.c', label: '' },
+        { entity: 'todo.d', label: 7, label_type: 'emoji', label_icon_color: '' },
+        'todo.e',
+      ],
+      warn,
+    );
+    expect(
+      read.map(({ entity, label, label_type, label_icon_color }) => ({
+        entity,
+        label,
+        label_type,
+        label_icon_color,
+      })),
+    ).toEqual([
+      { entity: 'todo.a', label: 'person.anna', label_type: 'image', label_icon_color: 'red' },
+      {
+        entity: 'todo.b',
+        label: ['🧹', 'mdi:broom'],
+        label_type: undefined,
+        label_icon_color: undefined,
+      },
+      { entity: 'todo.c', label: undefined, label_type: undefined, label_icon_color: undefined },
+      { entity: 'todo.d', label: undefined, label_type: undefined, label_icon_color: undefined },
+      { entity: 'todo.e', label: undefined, label_type: undefined, label_icon_color: undefined },
+    ]);
+    expect(warn.mock.calls.map(([, about]) => (about as { entity?: string }).entity)).toEqual([
+      'todo.d',
+    ]);
+  });
+});
+
+describe('the label the card draws for a list', () => {
+  const drawn = (
+    list: Parameters<typeof Loader.todoListLabel>[0],
+    omit?: never | { value: string; type: 'image' | 'icon' | 'text' },
+  ) => {
+    const host = document.createElement('div');
+    render(html`${Loader.todoListLabel(list, CHORES, fakeHass(), omit)}`, host);
+    return host;
+  };
+
+  it('draws a person’s picture, named after them, and the list’s own icon for home-assistant', () => {
+    const picture = drawn({ label: PERSON_ANNA });
+    expect(parts($(picture, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect($(picture, '.label-image')!.getAttribute('alt')).toBe('Anna');
+    expect(parts($(drawn({ label: 'home-assistant' }), '.todo-label'))).toEqual(['icon:mdi:broom']);
+  });
+
+  it('draws every part in order, an icon in its color', () => {
+    const host = drawn({ label: [PERSON_ANNA, 'mdi:soccer', '🧹'], label_icon_color: 'red' });
+    expect(parts($(host, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`, 'icon:mdi:soccer', '🧹']);
+    expect($(host, '.label-icon')!.getAttribute('style')).toBe('color: red;');
+  });
+
+  it('draws nothing where nothing resolves, or label_type says none', () => {
+    choresIcon = undefined;
+    expect($(drawn({ label: 'home-assistant' }), '.todo-label')).toBeNull();
+    choresIcon = 'mdi:broom';
+    expect($(drawn({ label: 'mdi:broom', label_type: 'none' }), '.todo-label')).toBeNull();
+    expect($(drawn({}), '.todo-label')).toBeNull();
+  });
+
+  it('reads home-assistant as words under label_type: text', () => {
+    expect(parts($(drawn({ label: 'home-assistant', label_type: 'text' }), '.todo-label'))).toEqual(
+      ['home-assistant'],
+    );
+  });
+
+  it('leaves out only the one label a lane’s header draws the same way', () => {
+    const picture = { value: ANNA_PICTURE, type: 'image' } as const;
+    expect($(drawn({ label: PERSON_ANNA }, picture), '.todo-label')).toBeNull();
+    expect(
+      $(drawn({ label: PERSON_ANNA }, { ...picture, type: 'text' }), '.todo-label'),
+    ).not.toBeNull();
+    expect($(drawn({ label: [PERSON_ANNA, '🧹'] }, picture), '.todo-label')).not.toBeNull();
+  });
+});
+
+//-----------------------------------------------------------------------------
+// WHERE THE LIST IS NAMED
+//-----------------------------------------------------------------------------
+
+describe('a labeled list where it is named', () => {
+  const head = (card: Card, list: string) =>
+    $$(card.shadowRoot!, '.todo-sb-head').find((each) => text(each).includes(list))!;
+
+  it('draws its label in the sidebar header’s dot, and keeps the dot without one', async () => {
+    const card = await mount({ view: 'grid', todos: { sidebar: 'open' } });
+    const chores = head(card, 'Chores');
+    expect(parts($(chores, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect($(chores, '.todo-dot')).toBeNull();
+    expect($(head(card, 'Shopping'), '.todo-dot')).not.toBeNull();
+    expect($(head(card, 'Shopping'), '.todo-label')).toBeNull();
+    // Under its own header a list's rows carry no label.
+    const block = chores.closest('.todo-sb-block')!;
+    expect($$(block, '.todo-row .todo-label')).toHaveLength(0);
+  });
+
+  it('keeps the dot for a list whose label draws nothing', async () => {
+    choresIcon = undefined;
+    const card = await mount({
+      view: 'grid',
+      todos: { sidebar: 'open' },
+      todo_lists: [{ entity: CHORES, label: 'home-assistant' }, SHOPPING],
+    });
+    expect($(head(card, 'Chores'), '.todo-dot')).not.toBeNull();
+    expect($(head(card, 'Chores'), '.todo-head-label')).toBeNull();
+  });
+
+  it('labels each row in the sidebar’s Today, keeping the list’s name beside its due', async () => {
+    const card = await mount({ view: 'grid', todos: { sidebar: 'open', sidebar_mode: 'today' } });
+    const row = titleOf(card.shadowRoot!, 'Call the dentist').closest('.todo-row')!;
+    expect(parts($(row, '.todo-title .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect(text($(row, '.todo-meta'))).toContain('Chores');
+    const stamps = titleOf(card.shadowRoot!, 'Buy stamps');
+    expect($(stamps, '.todo-label')).toBeNull();
+  });
+
+  it('names it in the To-dos view’s cards, rail, Today, Scheduled and Completed', async () => {
+    const card = await mount({ view: 'todos', todos: { sidebar: 'open' } });
+    const root = card.shadowRoot!;
+    const board = $$(root, '.todo-card-head').find((each) => text(each).includes('Chores'))!;
+    expect(parts($(board, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    const rail = $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!;
+    expect(parts($(rail, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect($(root, `.todo-rail-row[data-at="list:${SHOPPING}"] .todo-dot`)).not.toBeNull();
+    // A card on the board is one list's: its rows carry none.
+    expect($$(board.closest('.todo-board-card')!, '.todo-row .todo-label')).toHaveLength(0);
+
+    for (const destination of ['today', 'scheduled']) {
+      $(root, `.todo-tile[data-at="${destination}"]`)!.click();
+      await play(card);
+      const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
+      expect(parts($(row, '.todo-title .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      expect($(titleOf(root, 'Buy stamps'), '.todo-label')).toBeNull();
+    }
+
+    $(root, '.todo-tile[data-at="completed"]')!.click();
+    await play(card);
+    const heading = $$(root, '.todo-group-heading').find((each) => text(each) === 'Chores')!;
+    expect(parts($(heading, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect($$(root, '.todo-group .todo-row .todo-label')).toHaveLength(0);
+
+    $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!.click();
+    await play(card);
+    expect($$(root, '.todo-row .todo-label')).toHaveLength(0);
+  });
+
+  it('draws it in a to-do’s details in the dot’s place', async () => {
+    const card = await mount();
+    titleOf(card.shadowRoot!, 'Call the dentist')
+      .closest('.todo-row')!
+      .querySelector<HTMLElement>('.todo-body')!
+      .click();
+    await play(card);
+    const popover = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
+    const line = $(popover, '.cell.calendar')!;
+    expect(parts($(line, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect($(line, '.dot')).toBeNull();
+  });
+});
+
+//-----------------------------------------------------------------------------
+// ON CALENDAR DAYS
+//-----------------------------------------------------------------------------
+
+describe('a labeled list’s to-dos on calendar days', () => {
+  it('lead a List and a Columns row’s title, a list without one drawing none', async () => {
+    for (const view of ['list', 'column']) {
+      const card = await mount({ view });
+      const title = titleOf(card.shadowRoot!, 'Call the dentist');
+      expect(parts($(title, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      // Before the words, inside the title.
+      expect(title.firstElementChild?.classList.contains('todo-label')).toBe(true);
+      expect($(titleOf(card.shadowRoot!, 'Buy stamps'), '.todo-label')).toBeNull();
+      card.remove();
+    }
+  });
+
+  it('leave out the label a lane’s header shows, and keep a different one', async () => {
+    for (const view of ['list', 'column']) {
+      const card = await mount({
+        view,
+        lanes: true,
+        entities: [{ entity: ANNA, label: PERSON_ANNA }, BEN],
+        todo_lists: [
+          { entity: CHORES, label: PERSON_ANNA, lane: ANNA },
+          { entity: SHOPPING, label: '🛒', lane: ANNA },
+        ],
+      });
+      const root = card.shadowRoot!;
+      expect($(root, '.lane-label .label-image')!.getAttribute('src')).toBe(ANNA_PICTURE);
+      expect($(titleOf(root, 'Call the dentist'), '.todo-label')).toBeNull();
+      expect(parts($(titleOf(root, 'Buy stamps'), '.todo-label'))).toEqual(['🛒']);
+      card.remove();
+    }
+  });
+
+  it('keep it in the day’s own row under the lanes, which no header names', async () => {
+    const card = await mount({
+      lanes: true,
+      entities: [{ entity: ANNA, label: PERSON_ANNA }, BEN],
+      todo_lists: [{ entity: CHORES, label: PERSON_ANNA }, SHOPPING],
+    });
+    expect(parts($(titleOf(card.shadowRoot!, 'Call the dentist'), '.todo-label'))).toEqual([
+      `img:${ANNA_PICTURE}`,
+    ]);
+  });
+
+  it('lead a wide month’s line, in the run a calendar’s label takes', async () => {
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: [pushed('s3', 'Buy bread', { due: '2026-06-19' })],
+    };
+    const card = await mount({ view: 'month' }, 1400);
+    const line = (title: string) =>
+      $$(card.shadowRoot!, '.month-line.todo-line').find((each) => text(each).includes(title))!;
+    expect(parts($(line('Pick up the parcel'), '.month-line-label'))).toEqual([
+      `img:${ANNA_PICTURE}`,
+    ]);
+    // After the overdue mark, before the title.
+    expect([...line('Return the library books').children].map((child) => child.className)).toEqual([
+      'todo-line-ring',
+      'todo-line-bang',
+      'month-line-label',
+      'month-line-title',
+    ]);
+    expect($(line('Buy bread'), '.month-line-label')).toBeNull();
+    expect($(line('1 overdue'), '.month-line-label')).toBeNull();
+  });
+
+  it('lead a Grid pill and marker, and a collapsed marker only of one list', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: [...SHOPPING_ITEMS, pushed('s2', 'Buy milk', { due: '2026-06-18T14:05:00Z' })],
+    };
+    const card = await mount({ view: 'grid', days_to_show: 7 });
+    const root = card.shadowRoot!;
+    const pill = $$(root, '.todo-grid-pill').find((each) =>
+      text(each).includes('Call the dentist'),
+    )!;
+    expect(parts($(pill, '.todo-grid-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    const stamps = $$(root, '.todo-grid-pill').find((each) => text(each).includes('Buy stamps'))!;
+    expect($(stamps, '.todo-grid-label')).toBeNull();
+    // 10:30 and 10:40 are both Chores': the collapsed marker keeps the label.
+    const same = $$(root, '.todo-grid-group').find((each) => text(each).includes('Feed the cat'))!;
+    expect(parts($(same, '.todo-grid-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    // 14:00 is Chores', 14:05 Shopping's: a collapsed marker of two lists names neither.
+    const mixed = $$(root, '.todo-grid-group').find((each) => text(each).includes('Pick up'))!;
+    expect($(mixed, '.todo-grid-label')).toBeNull();
+  });
+
+  it('keep the labels in Grid’s lanes, which draw no header', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({
+      view: 'grid',
+      lanes: true,
+      entities: [{ entity: ANNA, label: PERSON_ANNA }, BEN],
+      todo_lists: [{ entity: CHORES, label: PERSON_ANNA, lane: ANNA }, SHOPPING],
+    });
+    const marker = $$(card.shadowRoot!, '.todo-grid-marker').find((each) =>
+      text(each).includes('Feed the cat'),
+    )!;
+    expect(parts($(marker, '.todo-grid-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+  });
+});
+
+describe('the label’s styles', () => {
+  it('keep a row’s picture at the text’s height and ring a header’s in the list’s color', () => {
+    const sheet = todoStyles(css).cssText;
+    expect(sheet).toMatch(/\.todo-label\s*\{\s*--calendar-card-label-image-size:\s*1em;/);
+    expect(sheet).toMatch(
+      /\.todo-head-label \.label-image\s*\{[^}]*box-shadow:\s*0 0 0 1\.5px var\(--calendar-card-todo-ring\)/,
+    );
+  });
+});

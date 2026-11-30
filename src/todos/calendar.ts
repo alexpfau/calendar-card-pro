@@ -16,7 +16,7 @@ import type { TemplateResult } from 'lit';
 import { deepActive, inClosedDialog } from './checkoff';
 import { createGrid } from './grid';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
-import type { TodoCalendar, TodoHost, TodoKit } from './kit';
+import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
 import type { Model, RowModel } from './model';
 import { checkoffText, itemSession } from './popover';
 import {
@@ -433,12 +433,22 @@ export function createCalendar(
   const prefixOf = (layout: string, day: CalendarDay, staged?: boolean) =>
     `todo-${staged ? 'staged' : layout}-${day.key}`;
 
-  /** A to-do row's content: the check cell and the details button (spec §4.1, §16). */
-  const todoContent = (day: CalendarDay, todo: DayTodo, prefix: string, inPanel: boolean) =>
+  /**
+   * A to-do row's content: the check cell and the details button (spec §4.1, §16), its list's label
+   * before its title as an event's calendar label is, left out where its lane's header shows it.
+   */
+  const todoContent = (
+    day: CalendarDay,
+    todo: DayTodo,
+    prefix: string,
+    inPanel: boolean,
+    omit?: LaneLabel,
+  ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo), {
       press: (ev) => press(day.session, ev, todo.row, inPanel),
       open: (anchor) => open(day.session, todo, anchor, inPanel),
       prefix,
+      label: day.session.label(todo.list, omit),
     });
 
   /** The overdue entry, a button where it routes and a status line where not (spec §4.1). */
@@ -498,9 +508,10 @@ export function createCalendar(
     item: Exclude<DayItem, { kind: 'event' }>,
     prefix: string,
     inPanel: boolean,
+    omit?: LaneLabel,
   ) =>
     item.kind === 'todo'
-      ? todoContent(day, item.todo, prefix, inPanel)
+      ? todoContent(day, item.todo, prefix, inPanel, omit)
       : item.kind === 'entry'
         ? entry(day, 'row')
         : moreRow(day, item.count);
@@ -564,6 +575,9 @@ export function createCalendar(
     const count = items.length;
     const prefix = prefixOf(layout, day, rows.staged);
     const inPanel = layout === 'day-rows' && !!rows.entry;
+    // A lane's own rows leave out the label its header shows; the day's row under the lanes, which
+    // no header names, keeps every list's.
+    const omit = rows.lane ? rows.laneLabel : undefined;
     // The details buttons are described by Home Assistant's "Edit item" (spec §16), once a day.
     const edit = html`<span hidden id=${`${prefix}-edit`}
       >${day.session.ha('ui.components.todo.item.edit', 'Edit item')}</span
@@ -584,7 +598,7 @@ export function createCalendar(
           </tr>`;
         }
         if (item.kind === 'event') return rows.event(item.index, at, count);
-        const content = html`${itemContent(day, item, prefix, inPanel)}${at === firstTodo ? edit : nothing}`;
+        const content = html`${itemContent(day, item, prefix, inPanel, omit)}${at === firstTodo ? edit : nothing}`;
         const classes = {
           event: layout !== 'column',
           'todo-cal': true,
@@ -640,6 +654,16 @@ export function createCalendar(
   //---------------------------------------------------------------------------
   // WIDE MONTH
   //---------------------------------------------------------------------------
+
+  /**
+   * What leads a wide month's line after its ring: the overdue mark, then its list's label in the
+   * run an event's calendar label takes. One binding, so a line without a label keeps its markup.
+   */
+  const leadOf = (session: Session, todo: DayTodo, overdue: boolean) => {
+    const bang = overdue ? html`<span class="todo-line-bang" aria-hidden="true">!</span>` : nothing;
+    const label = session.label(todo.list);
+    return label === nothing ? bang : html`${bang}<span class="month-line-label">${label}</span>`;
+  };
 
   /** The tracks a day's events hold, a line set larger holding each of its own. */
   const room = (cell: TodoMonthDay): MonthDayRoom => {
@@ -763,9 +787,11 @@ export function createCalendar(
           }}
           .calendarCardDaySlot=${COVERED}
         >
-          <span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
-            overdue ? html`<span class="todo-line-bang" aria-hidden="true">!</span>` : nothing
-          }<span class="month-line-title" dir="auto">${todo.row.item.summary}</span>${
+          <span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${leadOf(
+            session,
+            todo,
+            overdue,
+          )}<span class="month-line-title" dir="auto">${todo.row.item.summary}</span>${
             time ? html`<span class="month-line-time">${session.inDirection(time)}</span>` : nothing
           }
         </div>`,

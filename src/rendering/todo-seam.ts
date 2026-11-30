@@ -10,6 +10,7 @@
 import type { TemplateResult } from 'lit';
 
 import type { CalendarEventData } from '../config/types';
+import type { LabelType } from '../utils/helpers';
 import type { MonthWeekLayout } from '../utils/month-layout';
 
 /** What a layout hands the leaves to draw a day's rows, its events among them. */
@@ -36,6 +37,11 @@ export interface TodoRows {
   readonly lane?: string | null;
   /** The lanes drawn, by key, in order, beside `lane`. */
   readonly lanes?: ReadonlyArray<string>;
+  /**
+   * The label a lane's header shows alone, and how, which a list's label leaves out in that lane's
+   * rows as an event's does (`Presentation.withoutLaneLabel`); absent where it shows none or several.
+   */
+  readonly laneLabel?: { readonly value: string; readonly type: LabelType };
 }
 
 /** What a wide month's week tells the leaves about a day holding to-dos. */

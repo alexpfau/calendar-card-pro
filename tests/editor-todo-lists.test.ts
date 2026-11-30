@@ -400,17 +400,22 @@ describe('a list’s page', () => {
       (heading) => heading.textContent?.trim() ?? '',
     );
 
-  it('holds Name & Color, Where It Appears and What This List Can Do, then Remove', async () => {
+  it('holds Name & Look, Where It Appears and What This List Can Do, then Remove', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
     await press(editor, 'todo-row:0');
     expect(editor.shadowRoot!.querySelector('.page-sub, .page-head')?.textContent).toContain(
       'todo.chores',
     );
-    expect(headings(editor)).toEqual(['Name & Color', 'Where It Appears', 'What This List Can Do']);
+    expect(headings(editor)).toEqual(['Name & Look', 'Where It Appears', 'What This List Can Do']);
     const settings = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
       (each) => each.dataset.setting,
     );
-    expect(settings).toEqual(['todo_list:name', 'todo_list:color', 'todo_list:show_in_calendar']);
+    expect(settings).toEqual([
+      'todo_list:name',
+      'todo_list:color',
+      'todo_list:label_type',
+      'todo_list:show_in_calendar',
+    ]);
     // The color the card picks, named until one is chosen.
     expect(
       editor.shadowRoot!.querySelector('[data-field="todo_list:color"]')?.textContent,
@@ -512,7 +517,7 @@ describe('a list’s page', () => {
       { hass: hass() },
     );
     await press(editor, 'todo-row:0');
-    expect(headings(editor)).toEqual(['Name & Color', 'What This List Can Do']);
+    expect(headings(editor)).toEqual(['Name & Look', 'What This List Can Do']);
     expect(
       editor.shadowRoot!.querySelector('.withheld-group')?.textContent?.replace(/\s+/g, ' '),
     ).toContain('Appears once the card has a calendar.');
@@ -534,6 +539,7 @@ describe('a list’s page', () => {
     expect(settings).toEqual([
       'todo_list:name',
       'todo_list:color',
+      'todo_list:label_type',
       'todo_list:show_in_calendar',
       'todo_list:lane',
     ]);
@@ -1046,5 +1052,99 @@ describe('a change the YAML makes to the lists from outside', () => {
     expect(reportsOf(editor)).toHaveLength(0);
     await press(editor, 'todo-row:2');
     expect(openList(editor)).toEqual(['todo_list:2', 'Inbox']);
+  });
+});
+
+describe('a list’s label (backlog item 481)', () => {
+  /** Home Assistant with a person, and Chores holding an icon of its own. */
+  const labeledHass = () =>
+    hass({
+      states: {
+        'calendar.anna': { state: 'off', attributes: { friendly_name: 'Anna' } },
+        'todo.chores': {
+          state: '2',
+          attributes: { friendly_name: 'Chores', supported_features: 127, icon: 'mdi:broom' },
+        },
+        'todo.groceries': list('Groceries', 1 | 2 | 4),
+        'person.anna': {
+          state: 'home',
+          attributes: { friendly_name: 'Anna', entity_picture: '/api/image/anna' },
+        },
+      },
+    });
+
+  /** The settings a list's page draws, by id. */
+  const settings = (editor: Editor) =>
+    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
+      (each) => each.dataset.setting,
+    );
+
+  it('offers what the label’s shape calls for, as a calendar’s page does', async () => {
+    const editor = await mountEditor(
+      card({ todo_lists: [{ entity: 'todo.chores', label: 'home-assistant' }] }),
+      { hass: labeledHass() },
+    );
+    await press(editor, 'todo-row:0');
+    // Following Home Assistant there is no icon to pick, only its color.
+    expect(settings(editor)).toEqual([
+      'todo_list:name',
+      'todo_list:color',
+      'todo_list:label_type',
+      'todo_list:label_icon_source',
+      'todo_list:label_icon_color',
+      'todo_list:show_in_calendar',
+    ]);
+    const help = editor.shadowRoot!.querySelector(
+      '[data-setting="todo_list:label_icon_source"] .setting-help',
+    );
+    expect(help?.textContent).toContain('Lists without one keep their dot.');
+  });
+
+  it('writes a person’s picture, Home Assistant’s icon and a custom one, as a calendar’s', async () => {
+    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), {
+      hass: labeledHass(),
+    });
+    await press(editor, 'todo-row:0');
+    await changeList(editor, 'label_type', 'image');
+    await changeList(editor, 'label_image_source', 'person');
+    // The person picked first, as a calendar's picture starts from the first person there is.
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', label: 'person.anna' }]);
+
+    // An icon starts empty, as a calendar's does where the picture cannot be one.
+    await changeList(editor, 'label_type', 'icon');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', label_type: 'icon' }]);
+    await changeList(editor, 'label_icon_source', 'home_assistant');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', label: 'home-assistant' }]);
+    await changeList(editor, 'label_icon_source', 'custom');
+    // Custom starts from the icon that was on screen: the list's own.
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', label: 'mdi:broom' }]);
+    await changeList(editor, 'label_icon_color', '#ff0000');
+    expect(written(editor)).toEqual([
+      { entity: 'todo.chores', label: 'mdi:broom', label_icon_color: '#ff0000' },
+    ]);
+    // None takes the label off, as a calendar's moving to None does.
+    await changeList(editor, 'label_type', 'none');
+    expect(written(editor)).toEqual(['todo.chores']);
+  });
+
+  it('resets the label', async () => {
+    const editor = await mountEditor(
+      card({ todo_lists: [{ entity: 'todo.chores', label: '🧹', name: 'House' }] }),
+      { hass: labeledHass() },
+    );
+    await press(editor, 'todo-row:0');
+    await press(editor, 'reset:todo_list:label');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', name: 'House' }]);
+  });
+
+  it('draws the label in its overview row, in a slot every row keeps', async () => {
+    const editor = await mountEditor(
+      card({ todo_lists: [{ entity: 'todo.chores', label: 'person.anna' }, 'todo.groceries'] }),
+      { hass: labeledHass() },
+    );
+    const slots = [...editor.shadowRoot!.querySelectorAll('[data-todo-row] .cal-badge')];
+    expect(slots).toHaveLength(2);
+    expect(slots[0].querySelector('img')?.getAttribute('src')).toBe('/api/image/anna');
+    expect(slots[1].childElementCount).toBe(0);
   });
 });

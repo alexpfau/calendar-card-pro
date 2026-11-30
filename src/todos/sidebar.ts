@@ -523,11 +523,7 @@ export function createSidebar(
     ]
       .filter(Boolean)
       .join(', ');
-    const inside = html`<span
-        class="todo-dot"
-        style="--calendar-card-todo-ring:${list.color}"
-      ></span
-      ><span
+    const inside = html`${session.mark(list)}<span
         class="todo-list-name todo-list-heading"
         style="--calendar-card-todo-ring:${list.color}"
         dir="auto"
@@ -719,6 +715,7 @@ export function createSidebar(
     slots: ReadonlyArray<RowModel | string>,
     meta: (row: RowModel) => TemplateResult | string,
     rowPx: number | undefined,
+    labeled = false,
   ): TemplateResult => {
     const now = Date.now();
     slots.forEach((slot, index) => {
@@ -746,6 +743,9 @@ export function createSidebar(
                 slot,
                 meta(slot),
                 {
+                  label: labeled
+                    ? session.label(model.lists.find((list) => list.id === slot.listId)!)
+                    : undefined,
                   press: (ev) => press(ev, slot),
                   open: (anchor) =>
                     openPopover(
@@ -767,11 +767,18 @@ export function createSidebar(
    *
    * @returns The probes
    */
-  const probes = () =>
-    html`<div class="todo-sb-probes" aria-hidden="true" inert>
+  const probes = (model: Model) => {
+    // A list with a label draws it in its header and, in Today's two-line rows, before each title,
+    // so those probes carry one where any list has one: a picture may stand taller than its text.
+    const labeled = model.lists.find((list) => session.label(list) !== nothing);
+    const head = labeled ? session.mark(labeled) : nothing;
+    const lead = labeled ? session.label(labeled) : nothing;
+    return html`<div class="todo-sb-probes" aria-hidden="true" inert>
       <section class="todo-sb-block" data-measure="head">
         <div class="todo-sb-head">
-          <h3 class="todo-sb-heading"><button type="button" class="todo-route">M</button></h3>
+          <h3 class="todo-sb-heading">
+            <button type="button" class="todo-route">${head}M</button>
+          </h3>
         </div>
       </section>
       <div class="todo-sb-block">
@@ -785,7 +792,7 @@ export function createSidebar(
           <span class="todo-check"></span
           ><button type="button" class="todo-body">
             <span class="todo-text"
-              ><span class="todo-title">M</span><span class="todo-meta">M</span></span
+              ><span class="todo-title">${lead}M</span><span class="todo-meta">M</span></span
             >
           </button>
         </div>
@@ -797,6 +804,7 @@ export function createSidebar(
         (word) => html`<span class="todo-meta todo-sb-due" data-measure="due">${word}</span>`,
       )}
     </div>`;
+  };
 
   /** Reads what the observer reported, together, and commits a changed reading once. */
   const commit = () => {
@@ -961,7 +969,7 @@ export function createSidebar(
             : html`<h2 class="todo-sb-title">${s.lists}</h2>`
         }
         <div class="todo-sb-scroll">
-          ${probes()}
+          ${probes(model)}
           ${
             lists.length
               ? repeat(
@@ -993,6 +1001,7 @@ export function createSidebar(
                                   ? listDue(row)
                                   : todayMeta(model, row, block.key, !!block.tomorrow),
                               rowPx,
+                              mode !== 'lists',
                             )
                           : nothing
                       }
