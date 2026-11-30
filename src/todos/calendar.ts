@@ -16,7 +16,7 @@ import type { ElementPart } from 'lit/directive.js';
 
 import { deepActive, inClosedDialog } from './checkoff';
 import { createGrid } from './grid';
-import { ICON_CHEVRON, ICON_CLOCK, ICON_OVERDUE } from './icons';
+import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
 import type { Model, RowModel } from './model';
 import { checkoffText, itemSession } from './popover';
@@ -370,7 +370,10 @@ export function createCalendar(
    * A to-do's meta line: its time, and "Overdue" in overdue ink (spec §4.1). On a List or Columns
    * day (`time`) its time is written as the day's events write theirs: by the card's clock, not at
    * all where they show none, and under the title after the event's clock unless it is beside the
-   * title (backlog item 493).
+   * title (backlog item 493). There it is the event's own time row, `.time` around `.time-actual`
+   * around the clock and the text (`leaves.ts` › `renderEventContent`), so the card's rules set
+   * the clock against the text as they set an event's, whatever line height the page has
+   * (backlog item 520).
    */
   const meta = (
     session: Session,
@@ -394,17 +397,17 @@ export function createCalendar(
         ? session.kit.formatTime(new Date(due.at), clock.hour24, time.twoDigitHours, clock.language)
         : '';
     if (!at && !overdue) return '';
-    const icon =
-      at && !time.beside
-        ? svg`<svg class="todo-time-icon" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_CLOCK}></path></svg>`
-        : nothing;
+    const icon = at && !time.beside ? html`<ha-icon icon="mdi:clock-outline"></ha-icon>` : nothing;
     const words = overdue
       ? html`${at ? html`<bdi>${session.inDirection(at)}</bdi>${separator(session)}` : ''}<span
             class="todo-overdue-word"
             >${session.inDirection(session.strings().overdue)}</span
           >`
       : session.inDirection(at);
-    return html`${icon}<span class="todo-time-text"><span>${words}</span></span>`;
+    // One line: whitespace between the row's boxes draws nothing in a flex row, but would join the
+    // meta's text, which is its time and that time's direction marks alone.
+    // prettier-ignore
+    return html`<div class="time"><div class="time-actual">${icon}<span>${words}</span></div></div>`;
   };
 
   /** The glyph of the overdue entry. */
@@ -770,7 +773,7 @@ export function createCalendar(
         <td class="event todo-cal todo-cell todo-cell-none"></td>
       </tr>`;
     }
-    const time = layout === 'day-rows' ? undefined : day.time;
+    const time = layout === 'day-rows' ? rows.time : day.time;
     const prefix = prefixOf(layout, day, rows.staged);
     const inPanel = layout === 'day-rows' && !!rows.entry;
     // A lane's own rows leave out the label its header shows; the day's row under the lanes, which
@@ -816,7 +819,7 @@ export function createCalendar(
           'todo-time-beside': item.kind === 'todo' && !!time?.beside,
           'event-first': at === 0,
           'event-last': at === count - 1,
-          'todo-item-last': layout !== 'day-rows' && item.kind === 'todo' && at === lastItem,
+          'todo-item-last': item.kind === 'todo' && at === lastItem,
         };
         const className = Object.entries(classes)
           .filter(([, on]) => on)

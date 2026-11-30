@@ -78,6 +78,12 @@ export interface DayPanelSource {
   /** The card's language as it is now, which the title and the rows are marked with. */
   language?(): string;
   /**
+   * Whether the panel's rows draw the day line (`config/day-line.ts`) through their items: where the
+   * List or Columns it opened from draws it, and from Month as List would draw it, on a card with
+   * lists.
+   */
+  dayLine?(): boolean;
+  /**
    * The color the card sets for its day names (`weekday_color`), which the panel's title takes as
    * the narrow list's does; `undefined` while the card leaves it at its default, and the title
    * keeps the panel's own text color.
@@ -648,7 +654,7 @@ export class DayPanel extends Shell.PopoverShell {
             </button>
           </div>
           <div
-            class="day-panel-rows"
+            class=${params.source.dayLine?.() ? 'day-panel-rows day-line' : 'day-panel-rows'}
             lang=${language}
             style=${styleMap(params.source.styles())}
             @click=${this._onRowClick}

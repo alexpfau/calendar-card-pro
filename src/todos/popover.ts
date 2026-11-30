@@ -92,16 +92,9 @@ export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
 }
 
 /**
- * Why a write was not made, in words where the card has them; otherwise Home Assistant's message
- * or the reason itself.
- *
- * @param reason - The reason
- * @param strings - The to-do strings
- * @returns The words
- */
-/**
- * A list's mark beside its name in a popover: its label, as the sidebar's header draws it, else its
- * dot in its color.
+ * A list's mark beside its name in a popover, its List row and the add form's list picker among
+ * them: its dot in its color, never its label, as a calendar's row and picker draw a calendar's
+ * dot (backlog item 523).
  *
  * @param session - The host's session
  * @param list - The list, or undefined while none is chosen
@@ -109,13 +102,18 @@ export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
  * @returns The mark
  */
 function listDot(session: Session, list: ListModel | undefined, blank?: string): unknown {
-  const { html, nothing } = session.kit.lit;
-  const label = list === undefined ? nothing : session.label(list);
-  return label === nothing
-    ? html`<span class="dot" style="background:${list?.color ?? blank}"></span>`
-    : label;
+  const { html } = session.kit.lit;
+  return html`<span class="dot" style="background:${list?.color ?? blank}"></span>`;
 }
 
+/**
+ * Why a write was not made, in words where the card has them; otherwise Home Assistant's message
+ * or the reason itself.
+ *
+ * @param reason - The reason
+ * @param strings - The to-do strings
+ * @returns The words
+ */
 export function reasonText(reason: Reason | undefined, strings: TodoStrings): string {
   switch (reason) {
     case 'unavailable':
