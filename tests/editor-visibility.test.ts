@@ -360,13 +360,17 @@ describe("which editor a calendar entry's page shows", () => {
   it('draws a fresh editor where another calendar takes the entry, so it asks again', async () => {
     const editor = await render([ANNA]);
     const before = drawn(await editor.editorOn(0));
+    const [key] = keysOf(editor.element, 'entry');
 
-    editor.element.setConfig({ config_version: Config.CURRENT_CONFIG_VERSION, entities: [BEN] });
+    // The entry's page re-points it, as its Calendar picker does: the page stays the entry's.
+    editor.element
+      .shadowRoot!.querySelector('.entry-page .entry-calendar-form')!
+      .dispatchEvent(new CustomEvent('value-changed', { detail: { value: { calendar: BEN } } }));
     await editor.element.updateComplete;
 
-    // The same entry's page, still open: only the calendar it holds moved.
+    expect(editor.emitted[editor.emitted.length - 1]?.entities).toEqual([BEN]);
     const page = editor.element.shadowRoot!.querySelector('.entry-page');
-    expect(page?.getAttribute('data-entry-key')).toBe(String(keysOf(editor.element, 'entry')[0]));
+    expect(page?.getAttribute('data-entry-key')).toBe(String(key));
     const after = drawn(page!.querySelector('ha-card-conditions-editor'));
     expect(after).not.toBe(before);
   });
