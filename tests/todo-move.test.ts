@@ -558,6 +558,74 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
       expect([mine.uid, theirs.uid, theirs.unresolved]).toEqual(['t1', undefined, true]);
     });
 
+    it('gives an item to one add only, even as an attribution’s callback shows it elsewhere', async () => {
+      const world = await setup({ url: null });
+      const next = home({}, HA);
+      const other = world.store.consume(() => {});
+      other.update(next.hass, [CHORES, GROCERIES]);
+      await settle();
+      next.push(CHORES, [FERNS]);
+      next.push(GROCERIES, [MILK]);
+      await settle();
+      const SHOWN = [MILK, pushed('b1', 'Bread'), pushed('bt', 'Task')];
+      let told = false;
+      world.ops.add({
+        listId: GROCERIES,
+        title: 'Bread',
+        bits: 1,
+        onChange: (add) => {
+          if (add.uid === undefined || told) return;
+          told = true;
+          // Shown, as it is told, to the other connection too.
+          next.push(GROCERIES, SHOWN);
+        },
+      });
+      const mine = world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      const theirs = other.ops!.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      for (const call of [...adds(world.fake), ...adds(next)]) call.resolve();
+      await settle();
+      world.fake.push(GROCERIES, SHOWN);
+      await settle();
+      expect(told).toBe(true);
+      expect([theirs.uid, mine.uid, mine.unresolved]).toEqual(['bt', undefined, true]);
+    });
+
+    it('gives an item to one add only, even as a callback within one title shows it elsewhere', async () => {
+      const world = await setup({ url: null });
+      const next = home({}, HA);
+      const other = world.store.consume(() => {});
+      other.update(next.hass, [CHORES, GROCERIES]);
+      await settle();
+      next.push(CHORES, [FERNS]);
+      next.push(GROCERIES, [MILK]);
+      await settle();
+      const SHOWN = [MILK, pushed('t1', 'Task'), pushed('t2', 'Task')];
+      let told = false;
+      const first = world.ops.add({
+        listId: GROCERIES,
+        title: 'Task',
+        bits: 1,
+        onChange: (add) => {
+          if (add.uid === undefined || told) return;
+          told = true;
+          next.push(GROCERIES, SHOWN);
+        },
+      });
+      const second = world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      const theirs = other.ops!.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      for (const call of [...adds(world.fake), ...adds(next)]) call.resolve();
+      await settle();
+      world.fake.push(GROCERIES, SHOWN);
+      await settle();
+      expect(told).toBe(true);
+      expect([first.uid, theirs.uid, second.uid, second.unresolved]).toEqual([
+        't1',
+        't2',
+        undefined,
+        true,
+      ]);
+    });
+
     it('lets a replaced connection go once the last to use it does, such as a move’s own lease', async () => {
       const world = await setup({ chores: [TASK], url: HA });
       const lease = world.store.consume(() => {});
@@ -613,6 +681,33 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
       expect(adds(world.fake).map((call) => data(call).item)).toEqual(['Task']);
     });
 
+    it('keeps a reconnect that something told of a push starts', async () => {
+      const world = await setup();
+      world.fake.emit('disconnected');
+      world.fake.emit('ready');
+      let again = false;
+      world.ops.add({
+        listId: GROCERIES,
+        title: 'Bread',
+        bits: 1,
+        onChange: (add) => {
+          if (add.outcome !== 'sending' || again) return;
+          again = true;
+          world.fake.emit('disconnected');
+          world.fake.emit('ready');
+        },
+      });
+      // Answering the first reconnect lets Bread go, and its going starts a second one.
+      world.fake.push(GROCERIES, [MILK]);
+      await settle();
+      expect(again).toBe(true);
+      const task = world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      expect(task.outcome).toBe('waiting');
+      world.fake.push(GROCERIES, [MILK]);
+      await settle();
+      expect(adds(world.fake).map((call) => data(call).item)).toEqual(['Task']);
+    });
+
     it('holds back an add a callback starts as a reconnect ends the waits', async () => {
       const world = await setup();
       let second: AddOperation | undefined;
@@ -638,9 +733,13 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
       world.fake.emit('disconnected');
       world.fake.emit('ready');
       const task = world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+      const bread = world.ops.add({ listId: GROCERIES, title: 'Bread', bits: 1 });
       world.fake.refuse[GROCERIES] = 'unknown_error';
       await vi.advanceTimersByTimeAsync(RECONNECT_TIMEOUT);
-      expect([task.outcome, task.reason]).toEqual(['blocked', 'unavailable']);
+      expect([task, bread].map((add) => [add.outcome, add.reason])).toEqual([
+        ['blocked', 'unavailable'],
+        ['blocked', 'unavailable'],
+      ]);
       expect(adds(world.fake)).toEqual([]);
     });
 

@@ -860,13 +860,15 @@ export class TodoOps {
   private clearLine(listId: string, reason: Reason): void {
     const line = this.lines.get(listId);
     if (!line) return;
+    // Every add out of the line before any is ended, so none goes out as another's end moves the
+    // line on, and each ends for the same reason.
+    const adds = line.filter((entry): entry is Add => entry instanceof Add);
+    for (const add of adds) line.splice(line.indexOf(add), 1);
     for (const entry of [...line]) {
-      if (entry instanceof Add) {
-        line.splice(line.indexOf(entry), 1);
-        entry.move('blocked', reason);
-      } else if (!entry.held) this.dropClaim(entry);
+      if (entry instanceof ClaimEntry && !entry.held) this.dropClaim(entry);
     }
-    if (!line.length) this.lines.delete(listId);
+    if (!line.length && this.lines.get(listId) === line) this.lines.delete(listId);
+    for (const add of adds) add.move('blocked', reason);
   }
 
   /**
@@ -943,9 +945,17 @@ export class TodoOps {
     if (!pending.length) return;
     const given = this.attributed.get(listId) ?? new Set<string>();
     this.attributed.set(listId, given);
-    // Given in a ledger this one overlaps counts as given here too.
-    const elsewhere = this.overlap().flatMap((ledger) => ledger.attributed.get(listId) ?? []);
-    const taken = (uid: string) => given.has(uid) || elsewhere.some((each) => each.has(uid));
+    // Given in a ledger this one overlaps counts as given here too, read as it is now: a callback
+    // of an attribution may show another connection the same item.
+    const taken = (uid: string) =>
+      given.has(uid) ||
+      this.overlap().some((ledger) => ledger.attributed.get(listId)?.has(uid) ?? false);
+    // Each uid given only where no ledger has given it since the pass began, to an add still open.
+    const give = (add: Add, uid: string, fallback: boolean) => {
+      if (!add.unresolved || (taken(uid) && !(add.fallback && add.uid === uid))) return;
+      given.add(uid);
+      add.attribute(uid, fallback);
+    };
     // New to the first add, and given to none, unless only by the fallback to one of `adds`.
     const fresh = (adds: readonly Add[]) =>
       items.filter(
@@ -960,8 +970,7 @@ export class TodoOps {
     for (const add of pending.filter((each) => each.request.claim)) {
       const exact = fresh([add]).filter((item) => add.request.matches?.(item) ?? false);
       if (exact.length !== 1) continue;
-      given.add(exact[0].uid as string);
-      add.attribute(exact[0].uid as string, false);
+      give(add, exact[0].uid as string, false);
     }
     const ordinary = pending.filter((add) => !add.request.claim);
     const titles = [...new Set(ordinary.map((add) => folded(add.title)))];
@@ -971,10 +980,7 @@ export class TodoOps {
       if (matches.length === 0 || matches.length > same.length) continue;
       // An item already on the list when a later add was sent cannot be that add's.
       if (matches.some((item, index) => same[index].uidsAtSend.has(item.uid as string))) continue;
-      matches.forEach((item, index) => {
-        given.add(item.uid as string);
-        same[index].attribute(item.uid as string, false);
-      });
+      matches.forEach((item, index) => give(same[index], item.uid as string, false));
     }
     // An add the fallback already showed an item for is matched for this rule, and keeps the item
     // it showed.
@@ -982,10 +988,7 @@ export class TodoOps {
     // A move's copy is never taken by the fallback: only its own exact match confirms it.
     if (left.length === 1 && !left[0].request.claim) {
       const candidates = fresh(left);
-      if (candidates.length === 1) {
-        given.add(candidates[0].uid as string);
-        left[0].attribute(candidates[0].uid as string, true);
-      }
+      if (candidates.length === 1) give(left[0], candidates[0].uid as string, true);
     }
     for (const add of pending) if (!add.unresolved) this.forgetAdd(add);
   }

@@ -605,14 +605,22 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
    * @param entry - The list
    * @param payload - `{ items }`
    * @param baseline - Whether it is a baseline
+   * @param taken - Runs once it is known to be valid, before anything is told of it
    * @returns Whether it was taken
    */
-  function accept(registry: Registry, entry: Entry, payload: unknown, baseline: boolean): boolean {
+  function accept(
+    registry: Registry,
+    entry: Entry,
+    payload: unknown,
+    baseline: boolean,
+    taken?: () => void,
+  ): boolean {
     const items = normalizeItems(entry.listId, payload, entry.seq + 1);
     if (!items) {
       Logger.warn(`Ignored a malformed snapshot of ${entry.listId}`, payload);
       return false;
     }
+    taken?.();
     const change = diffItems(entry.items, items);
     entry.seq += 1;
     entry.items = items;
@@ -645,19 +653,16 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       return;
     }
     sub.quiet = false;
-    const baseline = !sub.pushed;
     // A malformed push answers nothing: the list stays behind a reconnect, its timers run on, and
-    // the next push is still the baseline that sends what waited for it.
-    const behind = entry.behind;
-    entry.behind = false;
-    if (!accept(registry, entry, message, baseline)) {
-      entry.behind = behind;
-      return;
-    }
-    sub.pushed = true;
-    clearTimeout(entry.watchdog);
-    clearTimeout(entry.reload);
-    entry.watchdog = entry.reload = undefined;
+    // the next push is still the baseline that sends what waited for it. A valid one answers before
+    // anything is told of it, so a reconnect something it tells starts is not undone here.
+    accept(registry, entry, message, !sub.pushed, () => {
+      sub.pushed = true;
+      entry.behind = false;
+      clearTimeout(entry.watchdog);
+      clearTimeout(entry.reload);
+      entry.watchdog = entry.reload = undefined;
+    });
   }
 
   /**
