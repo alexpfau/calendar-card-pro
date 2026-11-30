@@ -9,12 +9,16 @@
  * Friday, November 20, 2026, 10:00 UTC. Every name is invented.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { pushed } from './helpers/todo-fakes';
 import { ANNA, CHORES, type Card, type Home, home, useMoveCard } from './helpers/todo-move-card';
 import { deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import { cardStyles } from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -67,7 +71,7 @@ const entryWatch = (card: Card) => {
 };
 
 /** The sizes a browser computes, for the list, its header and the entry. */
-function sized(sizes: { line: number; font: number; entry: number }) {
+function sized(sizes: { line: number; font: number; entry: number; padding?: number }) {
   const real = window.getComputedStyle.bind(window);
   return vi.spyOn(window, 'getComputedStyle').mockImplementation((element: Element) => {
     const of = (values: Record<string, string>) =>
@@ -85,7 +89,14 @@ function sized(sizes: { line: number; font: number; entry: number }) {
         fontSize: `${sizes.font}px`,
       });
     }
-    if (element.matches('.month-day-list-header')) return of({ fontSize: `${sizes.font}px` });
+    if (element.matches('.month-day-list-header')) {
+      const padding = `${sizes.padding ?? 0}px`;
+      return of({
+        fontSize: `${sizes.font}px`,
+        paddingInlineStart: padding,
+        paddingInlineEnd: padding,
+      });
+    }
     if (element.matches('.todo-dl-after')) {
       return of({ width: `${sizes.entry}px`, '--todo-dl-gap': '8px' });
     }
@@ -156,6 +167,18 @@ describe('today’s overdue entry beside a narrow month’s Day List header', ()
     vi.advanceTimersToNextFrame();
     expect(after!.hasAttribute('data-under')).toBe(false);
     widened.mockRestore();
+    // A header that adds an event keeps 6px inside at either end for its ring (backlog item 532),
+    // which the name's least does not give up: 98 + 12 + 8 + 177.58 > 290 >= 98 + 8 + 177.58.
+    const padded = sized({ line: 290, font: 14, entry: 177.58, padding: 6 });
+    watch!.callback([{ target: after! }]);
+    vi.advanceTimersToNextFrame();
+    expect(after!.hasAttribute('data-under')).toBe(true);
+    padded.mockRestore();
+    const unpadded = sized({ line: 290, font: 14, entry: 177.58 });
+    watch!.callback([{ target: after! }]);
+    vi.advanceTimersToNextFrame();
+    expect(after!.hasAttribute('data-under')).toBe(false);
+    unpadded.mockRestore();
     // Where the line is less than the name's least, the name takes it all and the entry goes under.
     const tiny = sized({ line: 90, font: 16, entry: 40 });
     watch!.callback([{ target: after! }]);
@@ -199,5 +222,34 @@ describe('today’s overdue entry beside a narrow month’s Day List header', ()
     expect(
       of('.month-day-list:has(> .todo-dl-after[data-under]) > .month-day-list-header'),
     ).toContain('grid-column: 1 / -1');
+  });
+});
+
+/**
+ * The thresholds at which the entry gives up its words are English's, measured with the name at
+ * its least, 7em. A header that adds an event keeps padding inside for its ring (backlog item 532),
+ * so its list asks the same questions of a container 2 × that padding wider.
+ */
+describe('the entry’s thresholds beside a header that adds an event', () => {
+  it('are the others’ widened by the header’s padding at both ends', () => {
+    const [padding] = declarations(cardStyles.cssText)
+      .filter(
+        (each) =>
+          each.at.length === 0 &&
+          each.selectors.includes('.month-day-list-header.day-add-button') &&
+          each.property === 'padding-inline',
+      )
+      .map((each) => parseFloat(each.value));
+    expect(padding).toBe(6);
+    const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
+    expect(sheet).toContain(
+      '.month-day-list:has(> .todo-dl-after):has(> .month-day-list-header.day-add-button) { container-name: todo-dl-head-add; }',
+    );
+    for (const width of ['15em', '19em']) {
+      expect(sheet).toContain(`@container todo-dl-head (width < ${width})`);
+      expect(sheet).toContain(
+        `@container todo-dl-head-add (width < calc(${width} + ${padding * 2}px))`,
+      );
+    }
   });
 });
