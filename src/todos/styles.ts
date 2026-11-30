@@ -579,20 +579,48 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        event does (backlog item 499): washed while its details button is under a real pointer or
        pressed, and ringed while the keyboard is on it, the whole row in the event's own values
        (todo-styles.ts). The ring's cell checks the to-do off rather than opening it, and washes
-       nothing. Without :has the button keeps its own ring, and no row washes. */
+       nothing. A quick add that failed is a button the width of the row, which puts its words back
+       in the field, and answers the same. Without :has the details button washes alone and keeps
+       its own ring; with it the row takes both, and the button's wash gives way, so none doubles. */
     @media (hover: hover) {
-      .todo-sb .todo-row:has(> .todo-body:hover),
-      .todo-view-surface .todo-row:has(> .todo-body:hover) {
+      .todo-sb .todo-row > .todo-body:hover,
+      .todo-view-surface .todo-row > .todo-body:hover,
+      .todo-view-surface button.todo-row.todo-failed:hover {
         background-color: var(--todo-row-wash-hover);
       }
     }
 
-    .todo-sb .todo-row:has(> .todo-body:active),
-    .todo-view-surface .todo-row:has(> .todo-body:active) {
+    .todo-sb .todo-row > .todo-body:active,
+    .todo-view-surface .todo-row > .todo-body:active,
+    .todo-view-surface button.todo-row.todo-failed:active {
       background-color: var(--todo-row-wash-pressed);
     }
 
+    .todo-view-surface button.todo-row.todo-failed:focus-visible {
+      outline: var(--todo-row-focus-ring);
+      outline-offset: -2px;
+    }
+
     @supports selector(:has(*)) {
+      @media (hover: hover) {
+        .todo-sb .todo-row:has(> .todo-body:hover),
+        .todo-view-surface .todo-row:has(> .todo-body:hover) {
+          background-color: var(--todo-row-wash-hover);
+        }
+      }
+
+      .todo-sb .todo-row:has(> .todo-body:active),
+      .todo-view-surface .todo-row:has(> .todo-body:active) {
+        background-color: var(--todo-row-wash-pressed);
+      }
+
+      .todo-sb .todo-row > .todo-body:hover,
+      .todo-view-surface .todo-row > .todo-body:hover,
+      .todo-sb .todo-row > .todo-body:active,
+      .todo-view-surface .todo-row > .todo-body:active {
+        background-color: transparent;
+      }
+
       .todo-sb .todo-row > .todo-body:focus-visible,
       .todo-view-surface .todo-row > .todo-body:focus-visible {
         outline: none;

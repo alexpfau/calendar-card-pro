@@ -1658,35 +1658,40 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     const { sidebar, view } = await rowsIn(card);
     const rules = rulesIn();
     const reading = (selector: string) => rules.filter((rule) => rule.selector === selector);
+    const has = '@supports selector(:has(*))';
+    const fill = (rule: { body: string }) => rule.body.replace(/\s+/g, ' ').trim();
+    const at = (selector: string) =>
+      reading(selector).map((rule) => [rule.media, fill(rule)].join(' | '));
+    const hover = 'background-color: var(--todo-row-wash-hover);';
+    const pressed = 'background-color: var(--todo-row-wash-pressed);';
+    const ring = 'outline: var(--todo-row-focus-ring); outline-offset: -2px;';
     for (const surface of ['.todo-sb', '.todo-view-surface']) {
       const row = `${surface} .todo-row`;
-      // Backlog item 499: the whole row, while its details button is under a real pointer.
-      expect(reading(`${row}:has(> .todo-body:hover)`)).toEqual([
-        {
-          media: '@media (hover: hover)',
-          selector: `${row}:has(> .todo-body:hover)`,
-          body: expect.stringMatching(/^\s*background-color: var\(--todo-row-wash-hover\);\s*$/),
-        },
+      // Backlog item 499: the whole row, while its details button is under a real pointer, and
+      // pressed everywhere, as an event is, touch included; where :has is.
+      expect(at(`${row}:has(> .todo-body:hover)`)).toEqual([
+        `${has} @media (hover: hover) | ${hover}`,
       ]);
-      // Pressed everywhere, as an event is, touch included.
-      expect(reading(`${row}:has(> .todo-body:active)`)).toEqual([
-        {
-          media: '',
-          selector: `${row}:has(> .todo-body:active)`,
-          body: expect.stringMatching(/^\s*background-color: var\(--todo-row-wash-pressed\);\s*$/),
-        },
+      expect(at(`${row}:has(> .todo-body:active)`)).toEqual([`${has} | ${pressed}`]);
+      // Without it, the button alone; with it, the button gives way, so no wash doubles.
+      expect(at(`${row} > .todo-body:hover`)).toEqual([
+        `@media (hover: hover) | ${hover}`,
+        `${has} | background-color: transparent;`,
+      ]);
+      expect(at(`${row} > .todo-body:active`)).toEqual([
+        ` | ${pressed}`,
+        `${has} | background-color: transparent;`,
       ]);
       // The keyboard's ring on the row in the event's values, the button's own given up for it,
       // both only where :has is, so a browser without it keeps the button's ring.
-      const ring = reading(`${row}:has(> .todo-body:focus-visible)`);
-      expect(ring.map(({ media }) => media)).toEqual(['@supports selector(:has(*))']);
-      expect(ring[0].body.replace(/\s+/g, ' ').trim()).toBe(
-        'outline: var(--todo-row-focus-ring); outline-offset: -2px;',
-      );
-      expect(reading(`${row} > .todo-body:focus-visible`).map(({ media }) => media)).toEqual([
-        '@supports selector(:has(*))',
-      ]);
+      expect(at(`${row}:has(> .todo-body:focus-visible)`)).toEqual([`${has} | ${ring}`]);
+      expect(at(`${row} > .todo-body:focus-visible`)).toEqual([`${has} | outline: none;`]);
     }
+    // A failed quick add, a button the width of the row, answers the same.
+    const failed = '.todo-view-surface button.todo-row.todo-failed';
+    expect(at(`${failed}:hover`)).toEqual([`@media (hover: hover) | ${hover}`]);
+    expect(at(`${failed}:active`)).toEqual([` | ${pressed}`]);
+    expect(at(`${failed}:focus-visible`)).toEqual([` | ${ring}`]);
     // Every drawn row is one these reach: its details button its direct child, read only or not.
     for (const row of [...sidebar, ...view.filter((each) => each.classList.contains('todo-row'))]) {
       expect(row.querySelector(':scope > .todo-body'), row.outerHTML).not.toBeNull();
