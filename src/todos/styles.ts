@@ -1186,9 +1186,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /*
       A heading's controls paint nothing at rest and show their shape under the pointer and while
       pressed: the title and its chevron, one button, a 26px pill inside its 44px target (on
-      ::before, so its focus ring can sit just outside it), and the + a 24px circle inside its own.
-      The +'s target overlaps the end of the counts unseen, leaving 6px between the last count and
-      its circle. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
+      ::before, so its focus ring can sit just outside it), and the + a 24px circle inside a 36px by
+      44px target, the toolbar's width, which leaves 6px between the last count and the circle
+      without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
       which with the title's color and chevron is what tells a touch that they are pressable.
     */
     .todo-surface {
@@ -1242,12 +1242,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-head .todo-add-to,
     .todo-card-head .todo-add-to {
       position: relative;
-      margin-inline-start: -4px;
-      padding: 10px;
-      background-color: transparent;
-      background-clip: content-box;
-      transition: background-color 120ms ease;
+      isolation: isolate;
+      inline-size: 36px;
       -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-sb-head .todo-add-to::before,
+    .todo-card-head .todo-add-to::before {
+      content: '';
+      position: absolute;
+      inset-block: 10px;
+      inset-inline: 6px;
+      z-index: -1;
+      border-radius: 50%;
+      background: transparent;
+      transition: background-color 120ms ease;
     }
 
     @media (hover: hover) {
@@ -1257,9 +1266,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         background: var(--todo-hover-fill);
       }
 
-      .todo-sb-head .todo-add-to:hover,
-      .todo-card-head .todo-add-to:hover {
-        background-color: var(--todo-hover-fill);
+      .todo-sb-head .todo-add-to:hover::before,
+      .todo-card-head .todo-add-to:hover::before {
+        background: var(--todo-hover-fill);
       }
     }
 
@@ -1269,27 +1278,26 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       background: var(--todo-press-fill);
     }
 
-    .todo-sb-head .todo-add-to:active,
-    .todo-card-head .todo-add-to:active {
-      background-color: var(--todo-press-fill);
+    .todo-sb-head .todo-add-to:active::before,
+    .todo-card-head .todo-add-to:active::before {
+      background: var(--todo-press-fill);
     }
 
     .todo-sb-head button.todo-route:focus-visible,
     .todo-card-head button.todo-route:focus-visible,
-    .todo-fold:focus-visible {
+    .todo-fold:focus-visible,
+    .todo-sb-head .todo-add-to:focus-visible,
+    .todo-card-head .todo-add-to:focus-visible {
       outline: none;
     }
 
     .todo-sb-head button.todo-route:focus-visible::before,
     .todo-card-head button.todo-route:focus-visible::before,
-    .todo-fold:focus-visible::before {
+    .todo-fold:focus-visible::before,
+    .todo-sb-head .todo-add-to:focus-visible::before,
+    .todo-card-head .todo-add-to:focus-visible::before {
       outline: 2px solid var(--primary-color);
       outline-offset: 2px;
-    }
-
-    .todo-sb-head .todo-add-to:focus-visible,
-    .todo-card-head .todo-add-to:focus-visible {
-      outline-offset: -8px;
     }
 
     /* "+N more" under a block cut short, in the time's size, starting under the rings: one line,
@@ -2133,10 +2141,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-fold:active::before {
         outline: 1px solid Highlight;
       }
-      .todo-sb-head .todo-add-to:active,
-      .todo-card-head .todo-add-to:active {
+      .todo-sb-head .todo-add-to:active::before,
+      .todo-card-head .todo-add-to:active::before {
         outline: 1px solid Highlight;
-        outline-offset: -10px;
       }
       /* A heading's word takes the system's text color here, so its chevron gives up its ink. */
       .todo-sb-head .todo-chevron.todo-list-heading,

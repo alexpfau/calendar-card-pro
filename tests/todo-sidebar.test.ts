@@ -1324,6 +1324,8 @@ describe('the sidebar’s slots and geometry', () => {
       after: ['todo-counts'],
       add: 'todo-add-to',
     });
+    expect(winning(head.querySelector('h3 > .todo-counts')!, 'margin-inline-start')).toBe('auto');
+    expect(winning(head.querySelector('h3 > .todo-route')!, 'flex')).toBe('0 1 auto');
     // The board's cards draw the same header, a zero count drawing nothing.
     await press(card, '.view-switcher-segment[data-view="todos"]');
     await press(card, '.todo-tile[data-at="all"]');
@@ -1339,6 +1341,9 @@ describe('the sidebar’s slots and geometry', () => {
       'todo-count',
     ]);
     expect(board.lastElementChild?.className).toBe('todo-add-to');
+    // The counts sit at the inline end, the title shrinking to its words, here and in the sidebar.
+    expect(winning(counts, 'margin-inline-start')).toBe('auto');
+    expect(winning(route, 'flex')).toBe('0 1 auto');
     const empty = await mount(CARD, home(), 1200, { shopping: [] });
     await press(empty, '.view-switcher-segment[data-view="todos"]');
     await press(empty, '.todo-tile[data-at="all"]');
@@ -1354,8 +1359,8 @@ describe('the sidebar’s slots and geometry', () => {
       'sidebar title': { element: '.todo-sb-head button.todo-route', paint: '::before' },
       'board title': { element: '.todo-card-head button.todo-route', paint: '::before' },
       'Completed fold': { element: '.todo-fold', paint: '::before' },
-      'sidebar +': { element: '.todo-sb-head .todo-add-to', paint: '' },
-      'board +': { element: '.todo-card-head .todo-add-to', paint: '' },
+      'sidebar +': { element: '.todo-sb-head .todo-add-to', paint: '::before' },
+      'board +': { element: '.todo-card-head .todo-add-to', paint: '::before' },
     };
     const fills = (selector: string) =>
       rules.filter(
@@ -1387,6 +1392,14 @@ describe('the sidebar’s slots and geometry', () => {
       );
       expect(ring.length, name).toBeGreaterThan(0);
     }
+    // The +'s 36 px target leaves the counts uncovered: no rule pulls it over them.
+    for (const element of ['.todo-sb-head .todo-add-to', '.todo-card-head .todo-add-to']) {
+      const own = rules.filter((rule) => rule.selector === element);
+      expect(own.map((rule) => rule.body).join(';'), element).toMatch(/inline-size:\s*36px/);
+      expect(own.map((rule) => rule.body).join(';'), element).not.toMatch(
+        /margin-inline-start:\s*-/,
+      );
+    }
     // The pill paints under the title and the fold, 26 px tall, the fold no wider than its words.
     const pill = rules.find((rule) => rule.selector === '.todo-sb-head button.todo-route::before');
     expect(pill?.body).toMatch(/inset-block:\s*9px/);
@@ -1397,13 +1410,13 @@ describe('the sidebar’s slots and geometry', () => {
     ).toBe(true);
     // The fold starts at its pane's edge: its pill sits 4 px in, so the ring outside it shows.
     const fold = rules.filter((rule) => rule.selector === '.todo-fold::before');
-    expect(fold.at(-1)?.body).toMatch(/inset-inline:\s*4px/);
+    expect(fold[fold.length - 1]?.body).toMatch(/inset-inline:\s*4px/);
     // Forced colors keep a pressed state, which the fills lose there.
     expect(
       rules.some(
         (rule) =>
           rule.media.includes('forced-colors') &&
-          rule.selector === '.todo-sb-head button.todo-route:active::before' &&
+          rule.selector === '.todo-sb-head .todo-add-to:active::before' &&
           /outline/.test(rule.body),
       ),
     ).toBe(true);
