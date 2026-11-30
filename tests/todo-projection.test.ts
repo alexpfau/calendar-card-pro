@@ -1851,10 +1851,11 @@ describe('a narrow month’s Day List', () => {
       'Football',
       '○ Take out the recycling',
     ]);
-    const head = $(card, '.todo-dl-head')!;
-    expect(head.querySelector('.month-day-list-header')).not.toBeNull();
-    expect(head.querySelector('.month-day-list-header .todo-entry')).toBeNull();
-    expect(text(head.querySelector('.todo-entry .todo-entry-words'))).toBe('2 overdue');
+    // Beside the header, after it and outside it, the header the list's own child.
+    const beside = $(card, '.month-day-list > .todo-dl-after')!;
+    expect(beside.previousElementSibling?.matches('.month-day-list-header')).toBe(true);
+    expect($(card, '.month-day-list-header .todo-entry')).toBeNull();
+    expect(text(beside.querySelector('.todo-entry .todo-entry-words'))).toBe('2 overdue');
     // The to-dos in each day's name, its overdue among them.
     expect($(card, '.month-day.today')!.getAttribute('aria-label')).toBe(
       'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue',
@@ -2135,6 +2136,55 @@ describe('what stays drawn as a day’s to-dos come and go', () => {
     expect(datedEntryOf(before.closest('.day-column'))).toBeNull();
     expect(header()).toBe(before);
   });
+
+  // Backlog item 507: the Day List's header was wrapped beside the count while there was one, so
+  // its coming and going replaced the header, a focused add button with it.
+  it.each([
+    ['today', undefined],
+    ['another day, today’s count beside it', 'Friday, June 19'],
+  ])(
+    'keeps a narrow month’s focused Day List header as the overdue count comes and goes (%s)',
+    async (_name, selected) => {
+      lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
+      const card = await mount({ view: 'month', day_tap_action: { action: 'add-event' } }, 375);
+      if (selected) {
+        $$(card, '.month-day')
+          .find((each) => each.getAttribute('aria-label')?.startsWith(selected))!
+          .click();
+        await play(card);
+      }
+      const header = () => $(card, '.month-day-list-header.day-add-button')!;
+      const count = () => $(card, '.month-day-list .todo-entry');
+      const add = header();
+      const name = add.querySelector('.month-day-list-date');
+      expect(count()).toBeNull();
+      add.focus();
+      expect(card.shadowRoot!.activeElement).toBe(add);
+      // Water the plants, due yesterday, is the first overdue to-do: the count comes beside the day.
+      await push(card, CHORES, [CHORE_ITEMS[4], CHORE_ITEMS[3]]);
+      expect(text(count()?.querySelector('.todo-entry-words'))).toBe('1 overdue');
+      expect(header()).toBe(add);
+      expect(add.querySelector('.month-day-list-date')).toBe(name);
+      expect(card.shadowRoot!.activeElement).toBe(add);
+      // After the header, outside it, before the rows, and read in that order.
+      expect(add.contains(count())).toBe(false);
+      expect(add.compareDocumentPosition(count()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(
+        count()!.compareDocumentPosition($(card, '.month-day-list-rows')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // Checked off, it goes, and the header stays.
+      await push(card, CHORES, [CHORE_ITEMS[4], { ...CHORE_ITEMS[3], status: 'completed' }]);
+      expect(count()).toBeNull();
+      expect(header()).toBe(add);
+      expect(card.shadowRoot!.activeElement).toBe(add);
+      // And it comes back, the header still the one focused.
+      await push(card, CHORES, [CHORE_ITEMS[4], CHORE_ITEMS[3]]);
+      expect(count()).not.toBeNull();
+      expect(header()).toBe(add);
+      expect(card.shadowRoot!.activeElement).toBe(add);
+    },
+  );
 
   const without = (...uids: string[]) =>
     CHORE_ITEMS.filter((item) => !uids.includes((item as { uid: string }).uid));
@@ -2947,10 +2997,10 @@ describe('what the to-do stylesheet keeps', () => {
       // On a List or Columns date, always its count alone.
       ['', '.todo-entry-date .todo-entry-words', hidden],
       ['', '.todo-entry-date .todo-entry-count', ['display: inline']],
-      ['@container todo-dl-head (width < 15em)', '.todo-dl-head .todo-entry-words', hidden],
+      ['@container todo-dl-head (width < 15em)', '.todo-dl-after .todo-entry-words', hidden],
       [
         '@container todo-dl-head (width < 15em)',
-        '.todo-dl-head .todo-entry-count',
+        '.todo-dl-after .todo-entry-count',
         ['display: inline'],
       ],
       ['@container todo-dl-head (width < 19em)', '.todo-dl-today .todo-entry-words', hidden],

@@ -12,6 +12,7 @@
  */
 
 import type { TemplateResult } from 'lit';
+import type { ElementPart } from 'lit/directive.js';
 
 import { deepActive, inClosedDialog } from './checkoff';
 import { createGrid } from './grid';
@@ -119,7 +120,103 @@ export function createCalendar(
   sessionOf: (host: TodoHost) => Session | undefined,
   route: (host: TodoHost, to: 'sidebar' | 'view') => void,
 ): CalendarParts {
-  const { html, svg, nothing, repeat } = kit.lit;
+  const { html, svg, nothing, repeat, directive, Directive } = kit.lit;
+
+  //---------------------------------------------------------------------------
+  // BESIDE THE DAY LIST'S HEADER
+  //---------------------------------------------------------------------------
+
+  /**
+   * Whether the overdue entry beside a Day List's header goes under the day's name: where the
+   * name, at its least, the gap and the entry as wide as it draws do not share the list's line
+   * (spec §4.6). The least is 7em of the header's font, or the whole line where that is less. The
+   * header and the entry are the list's own children, the header in a part the card keeps so that
+   * the entry's coming and going replaces nothing of it (backlog item 507), and no box holds the
+   * two that could wrap them; so the entry is measured, its words and count as they are in the
+   * language drawn, and marked `data-under`, which the stylesheet places. Its width is its own
+   * wherever it stands, so the mark never moves what decides it.
+   */
+  const placeBeside = (after: Element) => {
+    const list = after.parentElement;
+    if (!after.isConnected || !list) return;
+    const header = list.querySelector(':scope > .month-day-list-header');
+    const style = getComputedStyle(list);
+    const line =
+      parseFloat(style.width) -
+      parseFloat(style.paddingInlineStart) -
+      parseFloat(style.paddingInlineEnd) -
+      parseFloat(style.borderInlineStartWidth) -
+      parseFloat(style.borderInlineEndWidth);
+    const least = Math.min(line, 7 * parseFloat(getComputedStyle(header ?? list).fontSize));
+    const entry = getComputedStyle(after);
+    const gap = parseFloat(entry.getPropertyValue('--todo-dl-gap')) || 0;
+    const under = least + gap + parseFloat(entry.width) > line + 0.5;
+    if (after.hasAttribute('data-under') !== under) after.toggleAttribute('data-under', under);
+  };
+
+  /**
+   * Each entry it watches, and the list the entry is in, so a list that narrows places it again
+   * as an entry that widens does. An entry gone from the page is let go, and its list.
+   *
+   * An entry is placed as it is drawn, a microtask later, once Lit has put it in its list and
+   * before the browser paints it, so it never shows on the wrong line. A change of size places it
+   * again on the next frame, as the card fits its titles: placing it from the observer's own
+   * callback can change the size of a box the card watches no deeper than one already reported,
+   * which the browser holds to the next frame with a "ResizeObserver loop" error.
+   */
+  let besideWatch: ResizeObserver | undefined;
+  const besideOf = new WeakMap<Element, Element>();
+  const besideDue = new Set<Element>();
+  let besideFrame: number | undefined;
+  const placeSoon = (after: Element) => {
+    besideDue.add(after);
+    if (besideFrame !== undefined) return;
+    besideFrame = requestAnimationFrame(() => {
+      besideFrame = undefined;
+      for (const due of besideDue) placeBeside(due);
+      besideDue.clear();
+    });
+  };
+  const watchBeside = (after: Element) => {
+    if (typeof ResizeObserver === 'undefined' || typeof requestAnimationFrame === 'undefined') {
+      return;
+    }
+    besideWatch ??= new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const watched = besideOf.get(target) ?? target;
+        if (!watched.isConnected || watched.parentElement === null) {
+          besideWatch?.unobserve(watched);
+          besideWatch?.unobserve(target);
+          continue;
+        }
+        placeSoon(watched);
+      }
+    });
+    besideWatch.observe(after);
+    queueMicrotask(() => {
+      const list = after.parentElement;
+      if (!list) return;
+      if (besideOf.get(list) !== after) {
+        besideOf.set(list, after);
+        besideWatch?.observe(list);
+      }
+      placeBeside(after);
+    });
+  };
+
+  /** Watches the element it is on as the entry beside a Day List's header (`placeBeside`). */
+  const besideFit = directive(
+    class extends Directive {
+      render(): typeof nothing {
+        return nothing;
+      }
+
+      update(part: ElementPart): typeof nothing {
+        watchBeside(part.element);
+        return nothing;
+      }
+    },
+  );
   const projected = new WeakMap<
     Model,
     { readonly hidden: string; readonly today: string; readonly value: Projection }
@@ -1049,22 +1146,24 @@ export function createCalendar(
       const day = todos as CalendarDay;
       return day.overdue > 0 ? datedEntry(day) : nothing;
     },
-    header: (todos, header) => {
+    beside: (todos) => {
       const day = todos as CalendarDay;
       const { session } = day;
       if (day.overdue > 0) {
-        return html`<div class="todo-cal todo-dl-head">${header}${entry(day, 'compact')}</div>`;
+        return html`<span class="todo-cal todo-dl-after" ${besideFit()}
+          >${entry(day, 'compact')}</span
+        >`;
       }
-      if (day.todayOverdue <= 0) return header;
+      if (day.todayOverdue <= 0) return nothing;
       // Another day selected, today in the month: today's entry stays one press away (R2-15).
       const today = { ...day, overdue: day.todayOverdue };
-      return html`<div class="todo-cal todo-dl-head">
-        ${header}<span class="todo-dl-today"
+      return html`<span class="todo-cal todo-dl-after" ${besideFit()}
+        ><span class="todo-dl-today"
           ><span class="todo-dl-today-word"
             >${session.inDirection(relativeDay(session.host.language(), 0))} ·</span
           >${entry(today, 'compact')}</span
-        >
-      </div>`;
+        ></span
+      >`;
     },
   };
 

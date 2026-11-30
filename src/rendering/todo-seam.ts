@@ -177,8 +177,12 @@ export interface TodoLeaves {
     todos: unknown,
     events: ReadonlyArray<CalendarEventData>,
   ): { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> };
-  /** A Day List's header with the overdue entry beside it (spec §4.6). */
-  header(todos: unknown, header: TemplateResult): TemplateResult;
+  /**
+   * What a Day List draws beside its header (spec §4.6): today's overdue entry, today's after its
+   * word where another day is selected, or `nothing`. Drawn by the card after the header, not
+   * around it, so its coming and going replaces nothing of the header (backlog item 507).
+   */
+  beside(todos: unknown): unknown;
   /**
    * Today's overdue entry on its date (backlog item 493), as "⊙ N" whose name keeps its words, or
    * `nothing` on any other day: drawn by the card in a part of its own after a List day's date or a

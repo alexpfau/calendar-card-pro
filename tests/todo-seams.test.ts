@@ -5,7 +5,7 @@
  * it, and the overlay's share. A card without lists is the zero-impact suite's.
  */
 
-import { css, html } from 'lit';
+import { css, html, nothing } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
@@ -1641,7 +1641,7 @@ describe('the renderers’ and the popover’s seams', () => {
       name: '',
       marks: [...events.map((_event, event) => ({ event })), { color: 'rgb(1, 2, 3)' }],
     }),
-    header: (_todos, header) => header,
+    beside: () => nothing,
     dated: () => undefined,
   };
   /** A template's text, its nested templates' included. */
