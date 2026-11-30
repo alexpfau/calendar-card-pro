@@ -3262,12 +3262,16 @@ describe('what the to-do stylesheet keeps', () => {
     for (const list of ['.month-day-list', '.month-day-list-probe']) {
       const beside = `${list} td.todo-cell.todo-time-beside`;
       expect(of(`${beside} .todo-text`)).toEqual(['flex-wrap: nowrap']);
-      expect(of(`${beside} .todo-title`)).toEqual(['flex: 1 1 auto', 'min-inline-size: 0']);
+      expect(of(`${beside} .todo-title`)).toEqual([
+        'flex: 1 1 auto',
+        'min-inline-size: 0',
+        'margin-block-end: -0.05em',
+      ]);
       expect(of(`${beside} .todo-meta`)).toEqual(['flex: none']);
     }
   });
 
-  it('centers a List or Columns to-do row’s wash on its content, a one-line row 0.15em farther apart (525, 526)', () => {
+  it('centers a List, Columns or Month to-do row’s wash on its content, a one-line row 0.15em farther apart (525, 526)', () => {
     const all = rules();
     const of = (selector: string) =>
       all
@@ -3277,7 +3281,11 @@ describe('what the to-do stylesheet keeps', () => {
       declarations
         .filter((declaration) => declaration.startsWith(`${property}:`))
         .flatMap((declaration) => [...declaration.matchAll(/(-?[\d.]+)em/g)].map((m) => +m[1]));
-    for (const cell of ['.day-table td.todo-cell', '.column-events > .todo-cell']) {
+    for (const cell of [
+      '.day-table td.todo-cell',
+      '.month-day-table td.todo-cell',
+      '.column-events > .todo-cell',
+    ]) {
       // The title keeps 0.2em above its first line, the room above an event's title...
       const title = [...of('.todo-cell .todo-title'), ...of(`${cell} .todo-title`)];
       const [paddingTop] = ems(title, 'padding-block');
@@ -3298,12 +3306,16 @@ describe('what the to-do stylesheet keeps', () => {
       // Beside the title, the time leaves the room a line of its own; under it, the time row
       // ends with the room it needs, so the room is not drawn.
       expect(of(`${cell}.todo-time-beside .todo-text::after`)).toEqual(['flex-basis: 100%']);
-      expect(of(`${cell}:not(.todo-time-beside) .todo-text:has(> .todo-meta)::after`)).toEqual([
-        'display: none',
-      ]);
+      expect(
+        of(`${cell}:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after`),
+      ).toEqual(['display: none']);
     }
-    // Nothing of it reaches the Day List's or the Day Panel's rows.
-    expect(all.some((rule) => /month-day-table.*todo-text::after/.test(rule.selector))).toBe(false);
+    // The Day List's one-line row, which cannot wrap the room to a line of its own, takes it at
+    // the title's foot instead: its -0.2em margin, which keeps the clamp's marks, less 0.15em.
+    for (const list of ['.month-day-list', '.month-day-list-probe']) {
+      const beside = `${list} td.todo-cell.todo-time-beside`;
+      expect(of(`${beside} .todo-text::after`)).toEqual(['display: none']);
+    }
   });
 
   it('raises the sidebar’s shown mode as the view switcher raises the selected view (528)', () => {

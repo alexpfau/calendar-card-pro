@@ -2042,6 +2042,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        one-line to-do sits as far from the next as a timed one does. Beside the title, the time
        leaves it a line of its own. */
     .day-table td.todo-cell .todo-text::after,
+    .month-day-table td.todo-cell .todo-text::after,
     .column-events > .todo-cell .todo-text::after {
       content: '';
       flex: none;
@@ -2050,13 +2051,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .day-table td.todo-cell.todo-time-beside .todo-text::after,
+    .month-day-table td.todo-cell.todo-time-beside .todo-text::after,
     .column-events > .todo-cell.todo-time-beside .todo-text::after {
       flex-basis: 100%;
     }
 
-    /* A time line under the title, the event's own time row, ends with the room it needs. */
-    .day-table td.todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta)::after,
-    .column-events > .todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta)::after {
+    /* A time line under the title, the event's own time row, ends with the room it needs, unless a
+       check-off's status follows it. */
+    .day-table td.todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after,
+    .month-day-table
+      td.todo-cell:not(.todo-time-beside)
+      .todo-text:has(> .todo-meta:last-child)::after,
+    .column-events
+      > .todo-cell:not(.todo-time-beside)
+      .todo-text:has(> .todo-meta:last-child)::after {
+      display: none;
+    }
+
+    /* The Day List keeps its row to one line, where a line of its own cannot be had: the title's
+       foot gives the same room there instead (below). */
+    .month-day-list td.todo-cell.todo-time-beside .todo-text::after,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-text::after {
       display: none;
     }
 
@@ -2149,6 +2164,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .month-day-list-probe td.todo-cell.todo-time-beside .todo-title {
       flex: 1 1 auto;
       min-inline-size: 0;
+      /* The room under the title's line (backlog item 525), 0.15em off the clamp's -0.2em. */
+      margin-block-end: -0.05em;
     }
 
     .month-day-list td.todo-cell.todo-time-beside .todo-meta,
