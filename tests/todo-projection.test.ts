@@ -3267,7 +3267,7 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('centers a List or Columns to-do row’s wash on its content, each row 0.15em apart (525, 526)', () => {
+  it('centers a List or Columns to-do row’s wash on its content, a one-line row 0.15em farther apart (525, 526)', () => {
     const all = rules();
     const of = (selector: string) =>
       all
@@ -3295,8 +3295,12 @@ describe('what the to-do stylesheet keeps', () => {
         'font-size: var(--calendar-card-font-size-event, inherit)',
       ]);
       expect(+(0.2 - (lineHeight - ring)).toFixed(3)).toBe(0.15);
-      // Beside the title, the time leaves the room a line of its own.
+      // Beside the title, the time leaves the room a line of its own; under it, the time row
+      // ends with the room it needs, so the room is not drawn.
       expect(of(`${cell}.todo-time-beside .todo-text::after`)).toEqual(['flex-basis: 100%']);
+      expect(of(`${cell}:not(.todo-time-beside) .todo-text:has(> .todo-meta)::after`)).toEqual([
+        'display: none',
+      ]);
     }
     // Nothing of it reaches the Day List's or the Day Panel's rows.
     expect(all.some((rule) => /month-day-table.*todo-text::after/.test(rule.selector))).toBe(false);

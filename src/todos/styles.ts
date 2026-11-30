@@ -2036,10 +2036,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-color-event, var(--primary-text-color));
     }
 
-    /* And 0.15em of the title's size under its last line, whichever line that is (backlog items
-       525 and 526): the ring, 1.15em on the title's 1.2em line, stands 0.05em short of the line's
-       foot, so the row's wash then holds as much above its content as below, and to-dos sit that
-       much farther apart than they did. Beside the title, the time leaves it a line of its own. */
+    /* And 0.15em of the title's size under the title's line where that line is the row's last
+       (backlog items 525 and 526): the ring, 1.15em on the title's 1.2em line, stands 0.05em short
+       of the line's foot, so the row's wash then holds as much above its content as below, and a
+       one-line to-do sits as far from the next as a timed one does. Beside the title, the time
+       leaves it a line of its own. */
     .day-table td.todo-cell .todo-text::after,
     .column-events > .todo-cell .todo-text::after {
       content: '';
@@ -2051,6 +2052,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .day-table td.todo-cell.todo-time-beside .todo-text::after,
     .column-events > .todo-cell.todo-time-beside .todo-text::after {
       flex-basis: 100%;
+    }
+
+    /* A time line under the title, the event's own time row, ends with the room it needs. */
+    .day-table td.todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta)::after,
+    .column-events > .todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta)::after {
+      display: none;
     }
 
     .day-table td.todo-cell .todo-completed .todo-title,
