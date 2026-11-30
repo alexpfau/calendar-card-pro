@@ -845,8 +845,8 @@ export function itemSession(
                   class="cell notes todo-grow"
                   dir="auto"
                   .value=${shown.description ?? ''}
-                  placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
-                  aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
+                  placeholder=${session.strings().notes}
+                  aria-label=${session.strings().notes}
                   @input=${(ev: Event) => {
                     draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
                     grow(ev.target as HTMLTextAreaElement);
@@ -1207,8 +1207,8 @@ export function addSession(
                 dir="auto"
                 .value=${notes}
                 ?disabled=${!editing}
-                placeholder=${session.ha('ui.components.todo.item.description', 'Description')}
-                aria-label=${session.ha('ui.components.todo.item.description', 'Description')}
+                placeholder=${session.strings().notes}
+                aria-label=${session.strings().notes}
                 @input=${(ev: Event) => {
                   notes = (ev.target as HTMLTextAreaElement).value;
                   grow(ev.target as HTMLTextAreaElement);
