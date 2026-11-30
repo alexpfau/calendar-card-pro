@@ -347,6 +347,60 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
     expect(adds(world.fake).map((call) => data(call).item)).toEqual(['Bread', 'Water the ferns']);
   });
 
+  it('when an earlier add to the target was given an item only by the single-uid fallback', async () => {
+    const world = await setup({ chores: [pushed('t', 'Task')] });
+    const earlier = world.ops.add({ listId: GROCERIES, title: 'Task', bits: 1 });
+    adds(world.fake)[0].resolve();
+    await settle();
+    // An unrelated to-do lands: the fallback shows it as the add's, which proves nothing about
+    // where the add's own "Task" is, so a "Task" landing later could be taken for a move's copy.
+    world.fake.push(GROCERIES, [MILK, pushed('x1', 'Paper towels')]);
+    await settle();
+    expect([earlier.outcome, earlier.uid, earlier.fallback, earlier.unresolved]).toEqual([
+      'confirmed',
+      'x1',
+      true,
+      true,
+    ]);
+    const blocked = await ended(world, move(world, { uid: 't' }));
+    expect([blocked.outcome, blocked.reason]).toEqual(['notStarted', 'unresolved']);
+    expect(adds(world.fake)).toHaveLength(1);
+    // Its own "Task" lands, matched by its title: resolved, and the next move goes.
+    world.fake.push(GROCERIES, [MILK, pushed('x1', 'Paper towels'), pushed('t1', 'Task')]);
+    await settle();
+    expect([earlier.uid, earlier.fallback, earlier.unresolved]).toEqual(['t1', false, false]);
+    move(world, { uid: 't' });
+    await settle();
+    expect(adds(world.fake)).toHaveLength(2);
+    expect(removes(world.fake)).toEqual([]);
+  });
+
+  it('when the to-do changes while the claim waits, by title, notes or due: the draft is never sent', async () => {
+    for (const edited of [
+      pushed('a', 'Water the palms'),
+      pushed('a', 'Water the ferns', { description: 'Rain' }),
+      pushed('a', 'Water the ferns', { due: '2026-11-22' }),
+    ]) {
+      const world = await setup();
+      // An earlier add to Groceries keeps the claim waiting.
+      world.ops.add({ listId: GROCERIES, title: 'Bread', bits: 1 });
+      const moving = move(world);
+      await settle();
+      expect(moving.step).toBe('claiming');
+      // Edited elsewhere meanwhile: the draft is the to-do as Save saw it.
+      world.fake.push(CHORES, [edited]);
+      await settle();
+      adds(world.fake)[0].resolve();
+      await settle();
+      world.fake.push(GROCERIES, [MILK, pushed('b1', 'Bread')]);
+      await settle();
+      expect(adds(world.fake).map((call) => data(call).item)).toEqual(['Bread']);
+      const end = await ended(world, moving);
+      expect([end.outcome, end.reason]).toEqual(['notStarted', 'changed']);
+      expect(removes(world.fake)).toEqual([]);
+    }
+  });
+
   it('when an add to the target is still in flight and never resolves', async () => {
     const world = await setup();
     world.ops.add({ listId: GROCERIES, title: 'Bread', bits: 1 });

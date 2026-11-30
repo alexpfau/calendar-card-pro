@@ -175,6 +175,42 @@ describe('an add', () => {
     expect([add.uid, add.fallback]).toEqual(['x', true]);
   });
 
+  it('stays unresolved once the fallback attributes it, until an item of its title lands', async () => {
+    const { fake, ops } = await setup([]);
+    const add = ops.add({ listId: CHORES, title: 'Milk', bits: 1 });
+    fake.calls[0].resolve();
+    await settle();
+    fake.push(CHORES, [pushed('x', 'Paper towels')]);
+    await settle();
+    // Shown as the add's, so the pending row goes; but its own may still land.
+    expect([add.outcome, add.uid, add.fallback, add.unresolved]).toEqual([
+      'confirmed',
+      'x',
+      true,
+      true,
+    ]);
+    expect(ops.unresolved(CHORES)).toBe(1);
+    // Another unrelated item: the fallback never moves what it showed.
+    fake.push(CHORES, [pushed('x', 'Paper towels'), pushed('y', 'Soap')]);
+    await settle();
+    expect([add.uid, add.fallback, ops.unresolved(CHORES)]).toEqual(['x', true, 1]);
+    // A later add takes a lone new item by the fallback as before.
+    const second = ops.add({ listId: CHORES, title: 'Eggs', bits: 1 });
+    fake.push(CHORES, [pushed('x', 'Paper towels'), pushed('y', 'Soap'), pushed('z', 'Eggs!')]);
+    await settle();
+    expect([second.uid, second.fallback]).toEqual(['z', true]);
+    // Its own title lands: resolved.
+    fake.push(CHORES, [
+      pushed('x', 'Paper towels'),
+      pushed('y', 'Soap'),
+      pushed('z', 'Eggs!'),
+      pushed('m', 'Milk'),
+    ]);
+    await settle();
+    expect([add.uid, add.fallback, add.unresolved]).toEqual(['m', false, false]);
+    expect(ops.unresolved(CHORES)).toBe(1);
+  });
+
   it('stays unresolved after its deadline, and until a snapshot attributes it', async () => {
     const { fake, ops } = await setup([]);
     const changes: AddOperation['outcome'][] = [];

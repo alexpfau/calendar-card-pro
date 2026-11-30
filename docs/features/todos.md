@@ -294,8 +294,11 @@ new list shows the copy. It works between any two lists whose integrations can a
 Each step is checked before the next, and nothing is retried. Where a step can't be confirmed, the
 card keeps the original, so the worst case is a copy beside it.
 
-- **Couldn't move it. Nothing changed.** Nothing was sent: the to-do was busy, the new list was
-  still taking an earlier to-do, or the lists or the card changed first.
+- **Couldn't move it. Nothing changed.** Nothing was sent: the to-do was busy or was edited
+  elsewhere first, the new list was still taking an earlier to-do, or the lists or the card
+  changed first. A list counts as still taking a to-do added from a card on the page until it
+  shows a to-do of that title, so on a list that renames what it's given, that can last until the
+  page is reloaded.
 - **… didn't confirm a copy.** The new list didn't show exactly one matching to-do within 15
   seconds. A copy may still appear there later, beside the original.
 - **… changed during the move.** The copy changed or went, or a second matching to-do appeared.

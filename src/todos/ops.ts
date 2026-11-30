@@ -191,12 +191,15 @@ export interface AddOperation {
   readonly uid?: string;
   /**
    * Attributed only because it was the one new item while this was the list's one unmatched add.
-   * It may stop showing as pending and show the item, but it confirms nothing that writes again.
+   * It may stop showing as pending and show the item, but it confirms nothing that writes again,
+   * and leaves the add unresolved.
    */
   readonly fallback: boolean;
   /**
-   * Whether it may still land: sent, not refused and not attributed. A move to its list cannot
-   * start while one is (spec §3.4).
+   * Whether it may still land: sent, not refused, and not attributed by its title or its exact
+   * payload. One the fallback attributed stays unresolved until an item of its title lands, since
+   * the item it shows may be another's and its own still to come. A move to its list cannot start
+   * while one is (spec §3.4).
    */
   readonly unresolved: boolean;
   readonly settled: Promise<AddOperation>;
@@ -323,7 +326,8 @@ class Add implements AddOperation {
   }
 
   /**
-   * Gives it the uid a snapshot showed: it is resolved, confirmed once its result has arrived.
+   * Gives it the uid a snapshot showed, confirmed once its result has arrived. It is resolved
+   * unless only the fallback matched it: shown, that proves nothing about where its own item is.
    *
    * @param uid - The new item's uid
    * @param fallback - Whether only the single-uid rule matched it
@@ -331,7 +335,7 @@ class Add implements AddOperation {
   attribute(uid: string, fallback: boolean): void {
     this.uid = uid;
     this.fallback = fallback;
-    this.unresolved = false;
+    if (!fallback) this.unresolved = false;
     if (this.outcome === 'sending') this.seen = true;
     else if (this.outcome === 'acknowledged') this.move('confirmed');
     else this.request.onChange?.(this);
@@ -772,7 +776,8 @@ export class TodoOps {
    * send order take the new items of that title in provider order, as many as landed, and only
    * where no more landed than were sent and each item is new to the add it would go to, against
    * that add's own list at send; otherwise the title stays unresolved. Failing that, the one new
-   * item goes to the list's one unmatched add, as a fallback.
+   * item goes to the list's one unmatched add, as a fallback: shown as its, and never resolving
+   * it, so an item of its title landing later still does.
    *
    * @param listId - The list
    * @param items - The snapshot
@@ -814,7 +819,9 @@ export class TodoOps {
         same[index].attribute(item.uid as string, false);
       });
     }
-    const left = pending.filter((add) => add.unresolved);
+    // An add the fallback already showed an item for is matched for this rule, and keeps the item
+    // it showed.
+    const left = pending.filter((add) => add.uid === undefined);
     // A move's copy is never taken by the fallback: only its own exact match confirms it.
     if (left.length === 1 && !left[0].request.claim) {
       const candidates = fresh(left[0]);

@@ -7,18 +7,21 @@
  *
  * The ten steps of spec §12.3, every wait bounded:
  *
- * 1. reserve the source item, or end with nothing sent;
+ * 1. reserve the source item, and note it as it is: the item the draft was made from, since nothing
+ *    has waited yet; or end with nothing sent;
  * 2. claim the target, and once the claim is held, end with nothing sent while any add to the
  *    target is unresolved, whatever its title, timed out or not;
  * 3. freeze the payload from the draft and the target's current feature bits;
- * 4. run every gate again for both lists;
+ * 4. run every gate again for both lists, and end with nothing sent where the source item is no
+ *    longer as step 1 noted it;
  * 5. take the target's baseline (its sequence and uids) immediately before sending;
  * 6. send `add_item`;
  * 7. confirm the copy: the result succeeded, and a snapshot after the baseline, received after the
  *    send in either order, holds exactly one new item equal to the payload; two ever, and nothing
  *    is deleted;
  * 8. check again before deleting: every gate, a fresh `todo/item/list` and the subscription's
- *    snapshot agreeing on the source, and the copy still there, alone, unchanged and reserved;
+ *    snapshot agreeing on the source as step 1 noted it, and the copy still there, alone,
+ *    unchanged and reserved;
  * 9. send `remove_item` with the one uid;
  * 10. confirm the removal.
  *
@@ -200,7 +203,8 @@ export function matchesPayload(item: TodoItem, payload: MoveDraft): boolean {
 }
 
 /**
- * Whether an item says what it said, as the move saw it before the add (spec §12.3 step 8).
+ * Whether an item says what it said when the move noted it, at its start (spec §12.3 steps 4
+ * and 8).
  *
  * @param a - The item then
  * @param b - The item now
@@ -545,13 +549,13 @@ class Move implements MoveOperation {
 
   /**
    * Step 8's evidence, short of the fresh read's arrival (spec §12.3): every gate, both reads of
-   * the source agreeing with what the move saw before the add, and the copy still there, alone,
+   * the source agreeing with what the move noted at its start, and the copy still there, alone,
    * unchanged and held by this move. Run once after the read, and again by the delete's own gate
    * right before it is sent.
    *
    * @param epoch - The generation the move began in
    * @param leases - The leases the add went under
-   * @param before - The source item as the move saw it before the add
+   * @param before - The source item as the move noted it at its start
    * @param read - The fresh read's items
    * @returns How the move ends where the evidence fails, or null
    */
@@ -645,14 +649,15 @@ class Move implements MoveOperation {
       error,
     });
 
-    // 1. The source item, reserved before any wait.
+    // 1. The source item, reserved and noted before any wait: what the draft was made from.
     if (!uid || source === target) return notStarted('missing');
     const hold = ops.reserve(source, [uid], this.owner);
     this.releases.push(hold.release);
     if (hold.held.length !== 1) return notStarted('busy');
     const early = this.listGates(epoch) ?? ops.itemGate(source, uid, FEATURE.delete, gate);
     if (early) return notStarted(early);
-    if (!this.open()) return notStarted('status');
+    const before = this.open();
+    if (!before) return notStarted('status');
 
     // 2. The target, claimed; then any add to it still unresolved ends the move, once.
     this.at('claiming');
@@ -669,20 +674,22 @@ class Move implements MoveOperation {
     if (!payload) return notStarted('unsupported');
     this.payload = payload;
 
-    // 4. Every gate, after every wait.
+    // 4. Every gate, after every wait, and the source item still as the draft was made from: an
+    // edit made elsewhere while the claim waited would be lost to a copy of the draft.
     const blocked = this.listGates(epoch) ?? ops.itemGate(source, uid, FEATURE.delete, gate);
     if (blocked) return notStarted(blocked);
-    const before = this.open();
-    if (!before) return notStarted('status');
+    const now = this.open();
+    if (!now) return notStarted('status');
+    if (!unchanged(before, now)) return notStarted('changed');
     const leases = { source: ops.list(source)!.lease, target: ops.list(target)!.lease };
 
     // 5. The target's baseline, immediately before the send.
-    const now = ops.list(target)!;
+    const list = ops.list(target)!;
     this.base = {
-      seq: now.seq,
-      lease: now.lease,
-      uids: new Set(now.items.flatMap((item) => (item.uid === null ? [] : [item.uid]))),
-      unnamed: now.items.filter((item) => item.uid === null && matchesPayload(item, payload))
+      seq: list.seq,
+      lease: list.lease,
+      uids: new Set(list.items.flatMap((item) => (item.uid === null ? [] : [item.uid]))),
+      unnamed: list.items.filter((item) => item.uid === null && matchesPayload(item, payload))
         .length,
     };
 
