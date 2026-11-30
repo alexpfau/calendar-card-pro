@@ -14,12 +14,14 @@
 import { css, html, render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
 import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { cardStyles } from '../src/rendering/styles';
 import { linkedColor } from '../src/todos/colors';
 import { listLabel, normalizeTodoLists, resolveLinks } from '../src/todos/config';
 import { todoStyles } from '../src/todos/styles';
@@ -559,16 +561,46 @@ describe('a labeled list’s to-dos on calendar days', () => {
 });
 
 describe('the label’s styles', () => {
-  it('keep a row’s picture at the text’s height and ring a header’s in the list’s color', () => {
+  it('keep a row’s picture at the text’s height, and draw a header’s round without a ring', () => {
     const sheet = todoStyles(css).cssText;
     expect(sheet).toMatch(/\.todo-label\s*\{\s*--calendar-card-label-image-size:\s*1em;/);
-    expect(sheet).toMatch(
-      /\.todo-head-label \.label-image\s*\{[^}]*box-shadow:\s*0 0 0 1\.5px var\(--calendar-card-todo-ring\)/,
+    // Backlog item 497: no ring around a list's picture where it is named, in the sidebar's
+    // headers, the board's, the rail's and a pane's title; a lane's header keeps its own.
+    const pictures = declarations(sheet).filter(({ selectors }) =>
+      selectors.some((selector) => /\.todo-head-label .*\.label-image$/.test(selector)),
     );
+    expect(pictures.map(({ property }) => property)).toContain('border-radius');
+    expect(pictures.filter(({ property }) => /box-shadow|outline|border$/.test(property))).toEqual(
+      [],
+    );
+    expect(
+      declarations(cardStyles.cssText).filter(
+        ({ selectors, property }) =>
+          selectors.includes('.lane-label > .label-image') && property === 'box-shadow',
+      ),
+    ).toHaveLength(1);
     // In a marker too narrow for both, the title gives way first and the label is cut, never drawn
     // past the marker's end.
     expect(sheet).toMatch(/\.todo-grid-label\s*\{[^}]*min-inline-size:\s*0;\s*overflow:\s*hidden;/);
     expect(sheet).toMatch(/\.todo-grid-label ~ \.todo-grid-title\s*\{\s*flex-shrink:\s*1000;/);
+  });
+
+  it('size a pane title’s label to the title’s type, centered on its line', () => {
+    // Backlog item 500: half as big again as the title drew a face taller than its line, set on
+    // the baseline above the words. At the title's 1em, as an event's label is beside its title,
+    // and centered on the name's line, with nothing else to move it.
+    const rules = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      rules
+        .filter(({ selectors }) =>
+          selectors.includes(`.todo-pane-heading .todo-head-label${selector}`),
+        )
+        .map(({ property, value }) => `${property}: ${value}`);
+    expect(of('')).toEqual(['align-self: center']);
+    expect(of(' .todo-label')).toEqual(['--calendar-card-label-image-size: 1em']);
+    expect(of(' .label-image')).toEqual(['inline-size: 1em']);
+    expect(of(' .label-icon')).toEqual(['--mdc-icon-size: 1em']);
+    expect(of(' .calendar-label')).toEqual(['font-size: 1em']);
   });
 });
 

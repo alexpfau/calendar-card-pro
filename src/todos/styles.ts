@@ -455,7 +455,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* In a list's dot's place where the list is named, drawn as a lane's header draws its label:
-       a picture round and ringed in the list's color, an icon in that color. */
+       a picture round, an icon in the list's color. A lane's picture is ringed in its color, which
+       tells lanes apart at a glance; beside a list's name, which is in that color, a ring only
+       framed the face (backlog item 497). */
     .todo-head-label {
       display: inline-flex;
       flex: none;
@@ -475,7 +477,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       object-fit: cover;
       margin: 0;
       border-radius: 50%;
-      box-shadow: 0 0 0 1.5px var(--calendar-card-todo-ring);
     }
 
     .todo-head-label .label-icon {
@@ -520,9 +521,28 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-shrink: 1000;
     }
 
+    /* In a pane's title, the label is as big as the title's type, as a calendar's label is beside
+       an event's title (renderLabel), not half as big again as a header's: at the title's size that
+       drew a face taller than the line (backlog item 500). Centered on the title's line rather
+       than set on its baseline, which sat it above the words. */
     .todo-pane-heading .todo-head-label {
-      margin-inline-end: 8px;
-      vertical-align: middle;
+      align-self: center;
+    }
+
+    .todo-pane-heading .todo-head-label .todo-label {
+      --calendar-card-label-image-size: 1em;
+    }
+
+    .todo-pane-heading .todo-head-label .label-image {
+      inline-size: 1em;
+    }
+
+    .todo-pane-heading .todo-head-label .label-icon {
+      --mdc-icon-size: 1em;
+    }
+
+    .todo-pane-heading .todo-head-label .calendar-label {
+      font-size: 1em;
     }
 
     .todo-grid-label .label-image,
