@@ -192,7 +192,11 @@ arrives, takes the renderer's own path, untouched.
   `splitByLane`); a list in no drawn lane is drawn and counted nowhere, and the day's own row under
   the lanes holds only the events of calendars in no lane. A to-do row
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
-  by the card's own `formatTime` (`TodoKit.formatTime`).
+  by the card's own `formatTime` (`TodoKit.formatTime`) into the event's own time row, `.time` and
+  `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. The Day
+  Panel's and the Day List's rows (`renderMonthDayRows`, the leaves' `day-rows`) are the same rows in
+  `.month-day-table`, their time options those rows' own (`TodoRows.time`), the time beside the
+  title.
 - **The day line.** `config/day-line.ts` decides it per card and layout from the configuration as
   written (`drawsDayLine`), only on a card with lists. What it brings where the top level writes
   nothing, List's date on top and a tinted card's 4px `event_gap`, is laid over the merged
@@ -200,12 +204,15 @@ arrives, takes the renderer's own path, untouched.
   top-level value and the editor shows and strips the same values (`Value.toStoredConfig`). A
   layout drawing it marks its configuration (`withDayLine`), the today indicator then measured
   within the date where its position is unwritten (`_dayLine.anchorToday`, a `.day-anchor` box).
-  The card marks `ha-card` with `.day-line`, and the to-do
+  The card marks `ha-card` with `.day-line`, and the Day Panel its rows where the layout it opened
+  from draws the line, or from Month where List would (`DayPanelSource.dayLine`). The to-do
   stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
   above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
-  reach from the gap to 2px short of its ring and from its ring to the row's end
-  (`.todo-item-last` ends it). No measuring: every length is the bar's inset and
-  width, the event padding and the ring's em size. The leaves hand each event row where it starts
+  reach from the gap to one gap short of its ring and from one gap past it to the row's end
+  (`.todo-item-last` ends it). No measuring: the ring is the segments' CSS anchor
+  (`--todo-day-ring`), so both gaps are `--day-line-ring-gap` whatever the font's metrics, and where
+  anchors are not read the ring's em box stands in; every other length is the bar's inset and
+  width. The leaves hand each event row where it starts
   or ends a run of events (`EventRun`), which a tinted event rounds there. List and Columns dates are
   headings while the line is drawn (`dayLineDate`, `renderSharedDayHeader`).
 - **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events

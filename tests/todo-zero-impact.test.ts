@@ -40,6 +40,7 @@ import {
 } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { DAY_PANEL_TAG, type DayPanelSource } from '../src/rendering/day-panel';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import { LINGER } from '../src/todos/store';
 import * as EventUtils from '../src/utils/events';
@@ -1108,6 +1109,59 @@ function watchTodos() {
     stop: () => restores.reverse().forEach((restore) => restore()),
   };
 }
+
+/**
+ * The Day Panel's day line (`DayPanelSource.dayLine`) on a card without lists: none, and nothing of
+ * Home Assistant read to say so. A card without lists opens the panel from Grid's "+N more", which
+ * these cards' events never fill, so it is opened as that "+N more" opens it, through the card's
+ * own opener; List and Columns, which draw no "+N more" (backlog item 524), the same way. Month's
+ * is the record `day-panel-open`.
+ */
+describe('the Day Panel’s day line on a card without lists', () => {
+  it.each([
+    // With the toolbar's layouts, Month among them, so the card's own configuration reads the
+    // first weekday each time it is asked for (`effectiveConfig`), as the records' cards do.
+    ['grid', { view: 'grid', days_to_show: 3, toolbar: TOOLBAR }, 900],
+    ['list', { view: 'list', days_to_show: 3, toolbar: TOOLBAR }, 800],
+    ['column', { view: 'column', days_to_show: 3, toolbar: TOOLBAR }, 900],
+  ])('draws none, and reads nothing to say so, opened from %s', async (_view, config, width) => {
+    const recorder = new Recorder();
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    EventUtils.clearPageStore();
+    recorder.install(seededStorage());
+    const stopDialogs = dialogManager(recorder);
+    try {
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA, BEN], ...config });
+      card.hass = fakeHass(recorder);
+      document.body.appendChild(card);
+      await play(card, 0);
+      deliverWidth(card, width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await play(card);
+      const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
+      opener._openDayPanel(new Date(2026, 5, 18), card.shadowRoot!.querySelector('ha-card')!);
+      await play(card);
+      const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+      expect(panel.shadowRoot!.querySelector('.day-panel-rows')).not.toBeNull();
+      expect(panel.shadowRoot!.querySelector('.day-line')).toBeNull();
+      // The panel asks each time it draws; the answer reads nothing, so it adds no read to those
+      // the card made before it had a day line to answer for.
+      const source = (panel as unknown as { _params: { source: DayPanelSource } })._params.source;
+      recorder.hassReads.clear();
+      expect(source.dayLine?.()).toBe(false);
+      expect(Object.fromEntries(recorder.hassReads)).toEqual({});
+      card.remove();
+      await play(null);
+    } finally {
+      stopDialogs();
+      document.body.replaceChildren();
+      recorder.uninstall();
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('a card that dropped its lists', () => {
   it('lets go of every one once the linger ends', { timeout: 60_000 }, async () => {

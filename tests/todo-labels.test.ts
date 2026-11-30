@@ -2,10 +2,11 @@
  * A to-do list's label (backlog item 481): `todo_lists → label`, `label_type` and
  * `label_icon_color`, read as a calendar's are and drawn by the card's own label renderer. It takes
  * the list's dot's place wherever the list is named (the sidebar's headers, the To-dos view's cards
- * and rail, Completed's groups, a popover's list line) and leads a to-do's title wherever to-dos of
- * several lists, or a list among events, meet: rows of List, Columns and the Day Panel, a wide
- * month's lines, Grid's pills and markers, and the rows of Today and Scheduled. A lane's rows leave
- * out the label its header shows, as an event's do. The real `todos.js` behind the card's own loader;
+ * and rail, Completed's groups) and leads a to-do's title wherever to-dos of several lists, or a
+ * list among events, meet: rows of List, Columns and the Day Panel, a wide month's lines, Grid's
+ * pills and markers, and the rows of Today and Scheduled. A lane's rows leave out the label its
+ * header shows, as an event's do. A popover's list line and its pickers draw the list's dot alone,
+ * as they draw a calendar's (backlog item 523). The real `todos.js` behind the card's own loader;
  * only Home Assistant and the layout's sizes are fakes.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
@@ -440,17 +441,35 @@ describe('a labeled list where it is named', () => {
     expect($(root, '.todo-pane-heading .todo-head-label')).toBeNull();
   });
 
-  it('draws it in a to-do’s details in the dot’s place', async () => {
-    const card = await mount();
+  it('draws only its dot in a popover’s list line and picker, as a calendar is drawn there', async () => {
+    const card = await mount({ view: 'grid', todos: { sidebar: 'open' } });
+    // The sidebar still names it by its label.
+    expect(parts($(head(card, 'Chores'), '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    /** The popover's list line: one dot, in a color, and no label (backlog item 523). */
+    const dotOnly = (popover: ShadowRoot) => {
+      const line = $(popover, '.cell.calendar')!;
+      expect($(line, '.todo-label')).toBeNull();
+      const dots = $$(line, '.dot');
+      expect(dots).toHaveLength(1);
+      expect(dots[0].style.background).not.toBe('');
+      return line;
+    };
+    // A to-do's details, whose List row is the move picker where another list can take it.
     titleOf(card.shadowRoot!, 'Call the dentist')
       .closest('.todo-row')!
       .querySelector<HTMLElement>('.todo-body')!
       .click();
     await play(card);
-    const popover = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
-    const line = $(popover, '.cell.calendar')!;
-    expect(parts($(line, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    expect($(line, '.dot')).toBeNull();
+    const details = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
+    expect($(dotOnly(details), 'select')).not.toBeNull();
+    details.querySelector<HTMLButtonElement>('.close, [aria-label="Close"]')?.click();
+    await play(card);
+    document.body.querySelector(EVENT_POPOVER_TAG)?.remove();
+    // The add form's list picker, in To-do mode, on the list a sidebar header's + adds to.
+    $(head(card, 'Chores'), '.todo-add-to')!.click();
+    await play(card);
+    const form = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
+    expect($(dotOnly(form), 'select')).not.toBeNull();
   });
 });
 

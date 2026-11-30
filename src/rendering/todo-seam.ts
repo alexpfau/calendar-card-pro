@@ -44,6 +44,17 @@ export interface TodoRows {
   /** Whether the overdue entry leads the rows, as in the Day Panel; a Day List's is its header's. */
   readonly entry?: boolean;
   /**
+   * How the Day Panel's and the Day List's events write their time, which their timed to-dos
+   * follow as a List day's do (`TodoCalendar.time`): beside the title, by the configuration those
+   * rows are drawn with (`MonthDay.monthRowsConfig`). Absent in List and Columns, whose days read
+   * the layout's own.
+   */
+  readonly time?: {
+    readonly show: boolean;
+    readonly beside: boolean;
+    readonly twoDigitHours: boolean;
+  };
+  /**
    * On a day drawn in lanes, the lane these rows are, by its key: its list's to-dos among its events
    * (spec §5). A to-do of a list in no drawn lane is drawn nowhere. Absent for a day without lanes.
    */

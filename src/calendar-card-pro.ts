@@ -6284,6 +6284,14 @@ class CalendarCardPro extends LitElement {
         styles: () => this._customProperties(),
         title: () => MonthRender.monthDayTitle(day, this.effectiveLanguage),
         language: () => this.effectiveLanguage,
+        // A card without lists draws no line, and reads nothing to say so. From Month, which draws
+        // none of its own, the line as List resolves it, list: before the top level, since the
+        // panel's rows are List's; month: is never read for it.
+        dayLine: () =>
+          this._todoSetup.kind !== 'none' &&
+          (this.effectiveView === 'month'
+            ? DayLine.drawsDayLine(this._rawConfig, 'list', this._todoSetup)
+            : this.effectiveConfig._dayLine !== undefined),
         titleColor: () => {
           const color = this.effectiveConfig.weekday_color;
           return color === Config.DEFAULT_CONFIG.weekday_color ? undefined : color;
