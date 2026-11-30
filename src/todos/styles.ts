@@ -2282,9 +2282,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* A day's mark right after its date: today's overdue number and "+N" for what the day does
        not draw, each a 24px target. On the date's line where every column leaves it room, else on a
-       second line under the dates; where, the card's measurement says for the whole row. */
+       second line under the dates; where, the card's measurement says for the whole row. Above
+       the date's own box, which spans its header at z-index 2 and would take every press on the
+       mark's line; the mark takes none but its buttons'. */
     .todo-grid-mark {
-      z-index: 1;
+      z-index: 3;
       display: flex;
       align-items: center;
       align-self: end;

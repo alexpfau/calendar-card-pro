@@ -698,9 +698,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         if (!header || !date) continue;
         watched.push(header);
         const cell = header.getBoundingClientRect();
-        const parts = [...date.querySelectorAll('.day, .month')].map((part) =>
-          part.getBoundingClientRect(),
-        );
+        // The date's line is its number, its month and its weather: a mark after the month alone
+        // was drawn over the weather. A part drawn empty has no box and takes no room.
+        const parts = [
+          ...date.querySelectorAll(':scope > .day, :scope > .month, :scope > .weather'),
+        ]
+          .map((part) => part.getBoundingClientRect())
+          .filter((box) => box.width > 0 && box.height > 0);
         const line = parts.length ? parts : [date.getBoundingClientRect()];
         const rtl = getComputedStyle(header).direction === 'rtl';
         const edge = rtl
