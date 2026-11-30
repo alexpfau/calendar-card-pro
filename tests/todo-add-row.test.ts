@@ -225,6 +225,23 @@ describe('the add row opens with what its list keeps', () => {
   );
 });
 
+describe('the add row’s direction', () => {
+  it('takes the card’s direction while a field is empty, and its text’s once typed', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    expect([field(card).getAttribute('dir'), notes(card)!.getAttribute('dir')]).toEqual([
+      null,
+      null,
+    ]);
+    await type(card, field(card), 'לקנות נורות');
+    await type(card, notes(card)!, 'Blue');
+    expect([field(card).getAttribute('dir'), notes(card)!.getAttribute('dir')]).toEqual([
+      'auto',
+      'auto',
+    ]);
+  });
+});
+
 describe('sending', () => {
   it('sends the title, notes and date, and stays open, emptied, for the next', async () => {
     const at = home();

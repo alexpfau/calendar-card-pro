@@ -468,6 +468,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
     };
   };
 
+  // An empty field reads left to right under `dir="auto"`, its placeholder included, so each of
+  // the row's fields takes the card's direction until it holds text, then the text's own.
   const render = (list: ListModel): TemplateResult => {
     const s = session.strings();
     const draft = draftOfList(list.id);
@@ -510,7 +512,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             type="text"
             class="todo-add-field"
             enterkeyhint="enter"
-            dir="auto"
+            dir=${draft.title ? 'auto' : nothing}
             .value=${draft.title}
             placeholder=${placeholder}
             aria-label=${placeholder}
@@ -534,13 +536,15 @@ export function createAddRows(parts: AddRowParts): AddRows {
                     ? html`<textarea
                         class="todo-add-notes"
                         rows="1"
-                        dir="auto"
+                        dir=${draft.notes ? 'auto' : nothing}
                         enterkeyhint="enter"
                         .value=${draft.notes}
                         placeholder=${s.notes}
                         aria-label=${s.notes}
                         @input=${(ev: Event) => {
+                          const had = !!draft.notes;
                           draft.notes = (ev.target as HTMLTextAreaElement).value;
+                          if (had !== !!draft.notes) host.requestUpdate();
                         }}
                         @keydown=${(ev: KeyboardEvent) => sendOnReturn(list, ev)}
                       ></textarea>`
