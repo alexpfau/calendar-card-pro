@@ -457,4 +457,28 @@ describe('focus once the details of a moved to-do close', () => {
     await draw();
     expect(focused(card)).toBe(card.shadowRoot!.querySelector(opener));
   });
+
+  it('never gives focus to an inert copy drawn to be measured, as the Day List’s', async () => {
+    const opened = await details('w1', { within: '.content-container', config: { view: 'list' } });
+    const { card, element, draw } = opened;
+    const cell = card
+      .shadowRoot!.querySelector(
+        `.content-container [data-key="${CSS.escape(key(CHORES, 'w1'))}"]`,
+      )!
+      .closest<HTMLElement>('[data-todo-day]')!;
+    // A narrow month measures its Day List from such a copy (`renderListStaging`); here the row
+    // folds away behind "+N more" while its details are open, and only the copy is left.
+    const copy = document.createElement('div');
+    copy.setAttribute('inert', '');
+    copy.setAttribute('aria-hidden', 'true');
+    copy.append(cell.cloneNode(true));
+    card.shadowRoot!.querySelector('.content-container')!.append(copy);
+    cell.remove();
+    (element as unknown as { closeDialog(): boolean }).closeDialog();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await draw();
+    const active = focused(card);
+    expect(active?.classList.contains('todo-body')).toBe(true);
+    expect(active.closest('[inert]')).toBeNull();
+  });
 });

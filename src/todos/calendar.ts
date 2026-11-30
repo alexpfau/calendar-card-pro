@@ -1021,9 +1021,11 @@ export function createCalendar(
   /** The calendar to-do controls whose leaving moves focus: the targets and the checkboxes. */
   const TRACKED = `${TARGETS}, [data-todo-day] input.todo-ring`;
 
-  const targets = (root: ParentNode | null): HTMLElement[] => [
-    ...(root?.querySelectorAll<HTMLElement>(TARGETS) ?? []),
-  ];
+  const targets = (root: ParentNode | null): HTMLElement[] =>
+    // Never a copy drawn to be measured, such as the Day List's (`renderListStaging`): it is inert.
+    [...(root?.querySelectorAll<HTMLElement>(TARGETS) ?? [])].filter(
+      (element) => !element.closest('[inert]'),
+    );
 
   /** The day a calendar to-do control is on. */
   const dayOf = (element: HTMLElement) =>
