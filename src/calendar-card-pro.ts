@@ -7625,7 +7625,13 @@ class CalendarCardPro extends LitElement {
    * day panel's rows read, which size to their day rather than to the card.
    */
   private _customProperties(): Record<string, string> {
-    return Styles.generateCustomPropertiesObject(this.effectiveConfig);
+    const props = Styles.generateCustomPropertiesObject(this.effectiveConfig);
+    // The to-do surfaces' type: the card's own sizes, never a layout's (todos/styles.ts).
+    if (this._todoSetup.kind !== 'none') {
+      props['--todo-font-size-event'] = this.config.event_font_size;
+      props['--todo-font-size-time'] = this.config.time_font_size;
+    }
+    return props;
   }
 
   /**

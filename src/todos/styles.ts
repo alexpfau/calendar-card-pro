@@ -22,10 +22,15 @@ import type { TodoKit } from './kit';
  */
 export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
   return css`
-    /* Every to-do surface sizes from its own box, so a long title never widens its column. */
+    /* Every to-do surface sizes from its own box, so a long title never widens its column. Its
+       type is the card's own event and time size, which the card writes as --todo-font-size-event
+       and --todo-font-size-time, never a layout's: Grid's smaller blocks would otherwise shrink
+       the sidebar beside them, and the To-dos view opened from them. */
     .todo-surface {
       box-sizing: border-box;
       min-inline-size: 0;
+      --calendar-card-font-size-event: var(--todo-font-size-event);
+      --calendar-card-font-size-time: var(--todo-font-size-time);
     }
 
     /* The inks of spec 17.1, each a recipe over a source as the card's accent ink is: an sRGB
@@ -364,6 +369,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-button:focus-visible,
     .todo-icon-button:focus-visible,
     .todo-add-to:focus-visible,
+    .todo-sb-more:focus-visible,
     .todo-fold:focus-visible,
     .todo-more:focus-visible,
     .todo-title-menu:focus-visible,
@@ -1042,12 +1048,87 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: default;
     }
 
+    /* A header's chevron takes its title's ink, a list's or a section's; the foot's is quiet. */
     .todo-sb .todo-chevron {
       color: var(--secondary-text-color);
     }
 
-    .todo-sb .todo-chevron.todo-sb-hiding {
+    .todo-sb-head .todo-chevron {
+      color: inherit;
+    }
+
+    .todo-sb-head .todo-chevron.todo-list-heading {
+      color: var(--todo-heading-ink);
+    }
+
+    .todo-sb-head .todo-chevron.todo-sb-section-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-sb-head .todo-chevron.todo-sb-section-today {
       color: var(--primary-color);
+    }
+
+    /* The name, its tag and its chevron keep together at the start; the counts sit at the end. */
+    .todo-sb-head .todo-list-name {
+      flex: 0 1 auto;
+    }
+
+    /* A header's counts: quiet chips, flat and borderless, that open nothing of their own. The
+       overdue count's chip is a wash of its ink, the total's a wash of the text's, whose own ink
+       it takes, since the secondary ink on that wash falls short of 4.5:1. */
+    .todo-sb-counts {
+      display: flex;
+      flex: none;
+      gap: 4px;
+      align-items: center;
+      margin-inline-start: 4px;
+      font-size: 0.75em;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      cursor: default;
+    }
+
+    .todo-sb-counts > span {
+      padding: 2px 7px;
+      border-radius: 10px;
+    }
+
+    .todo-sb-counts > .todo-badge {
+      background: color-mix(
+        in srgb,
+        var(--calendar-card-todo-overdue, var(--todo-overdue-ink)) 14%,
+        transparent
+      );
+    }
+
+    .todo-sb-counts > .todo-count {
+      background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
+      color: var(--primary-text-color);
+    }
+
+    /* "+N more" under a block cut short, in the time's size, starting under the rings. */
+    .todo-sb-more {
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-block-size: 28px;
+      margin: 0;
+      padding-block: 0;
+      padding-inline: 12px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-size: var(--calendar-card-font-size-time, 12px);
+      text-align: start;
+    }
+
+    button.todo-sb-more {
+      cursor: pointer;
     }
 
     .todo-sb-section-overdue {

@@ -122,3 +122,32 @@ export function fillToday(
     scrolls: over || overdue + today > fits,
   };
 }
+
+/**
+ * A fill that leaves room for a "+N more" line under every block it cuts short (spec §6.4): fill,
+ * take one line's height out of the room for each block left showing fewer rows than it holds,
+ * and fill again, until a pass cuts no block the one before had not. Less room never gives a block
+ * more rows, so the cut blocks only grow, and it settles within a pass per block.
+ *
+ * @param held - Each block's item rows, in order
+ * @param fill - Each block's rows with this many pixels taken from the room
+ * @param line - A "+N more" line's height
+ * @returns Each block's rows
+ */
+export function fillWithMore(
+  held: ReadonlyArray<number>,
+  fill: (taken: number) => ReadonlyArray<number>,
+  line: number,
+): number[] {
+  const cutBy = (rows: ReadonlyArray<number>) =>
+    rows.filter((count, at) => count < held[at]).length;
+  let cut = 0;
+  let rows = fill(0);
+  for (let pass = 0; pass < held.length; pass += 1) {
+    const next = cutBy(rows);
+    if (next <= cut) break;
+    cut = next;
+    rows = fill(cut * line);
+  }
+  return [...rows];
+}
