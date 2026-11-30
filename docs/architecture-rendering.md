@@ -186,11 +186,11 @@ arrives, takes the renderer's own path, untouched.
 - **The seam.** The layouts reach the leaves through `rendering/todo-seam.ts` (`TodoLeaves`): each
   renderer asks `todoLeaves` or `todoLeavesOf` at a binding it already has and hands over its own
   event rows, which the leaves place among the to-dos and never draw themselves.
-- **List & Columns.** At most `TODO_ROWS_PER_DAY` to-do rows a day, then one "+N more" at the end of
-  the day that opens the Day Panel (`capTodos`); events are never capped there. In lanes, a list's
-  to-dos go in its lane (`todos/config.ts` › `listLane`) and the cap counts across the day's lanes
-  (`splitByLane`); a list in no drawn lane is drawn and counted nowhere, and the day's own row under
-  the lanes holds only the events of calendars in no lane and the day's "+N more". A to-do row
+- **List & Columns.** Every to-do of a day is drawn, as every event is, and no "+N more": their days
+  grow to hold them (backlog item 524), and a folded compact List's budget is the only limit
+  (`budgetDays`). In lanes, a list's to-dos go in its lane (`todos/config.ts` › `listLane`,
+  `splitByLane`); a list in no drawn lane is drawn and counted nowhere, and the day's own row under
+  the lanes holds only the events of calendars in no lane. A to-do row
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
   by the card's own `formatTime` (`TodoKit.formatTime`).
 - **The day line.** `config/day-line.ts` decides it per card and layout from the configuration as
@@ -204,7 +204,7 @@ arrives, takes the renderer's own path, untouched.
   stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
   above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
   reach from the gap to 2px short of its ring and from its ring to the row's end
-  (`.todo-item-last` ends it, "+N more" aside). No measuring: every length is the bar's inset and
+  (`.todo-item-last` ends it). No measuring: every length is the bar's inset and
   width, the event padding and the ring's em size. The leaves hand each event row where it starts
   or ends a run of events (`EventRun`), which a tinted event rounds there. List and Columns dates are
   headings while the line is drawn (`dayLineDate`, `renderSharedDayHeader`).

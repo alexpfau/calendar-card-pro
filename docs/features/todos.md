@@ -149,8 +149,8 @@ todos:
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
   leaves it out as it leaves out an event's, keeping **Overdue**. Its circle stands where an event's
   colored bar stands.
-- List and Columns show up to eight to-dos a day, then **+N more** at the end of the day, after its
-  last event, which opens the day's panel with all of it.
+- List and Columns show every to-do of a day beside all of its events, as many as the day holds,
+  and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
   **+N more**, which names events and to-dos apart; a day whose events fill its lines exactly gives
   its last line to **+N more**, counting the event it held with the to-dos. While a check-off or a
@@ -290,8 +290,6 @@ todo_lists:
   or whose lane is not shown, is on no day while the card draws lanes, and nothing counts it there.
   It stays in the sidebar and the To-dos view, and the overdue count on today's date still counts
   it. Give it a lane to see it on the days.
-- A day's eight-to-do limit counts across its lanes, and its **+N more** takes a row of its own
-  after the lanes.
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,

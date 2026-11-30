@@ -340,38 +340,7 @@ function renderColumnLaneCells(
   };
 
   return html`${heads.map((head, index) => cell(lanes[index], { head, index }))}${
-    leaves?.inLane(day.todos, null, keys)
-      ? html`<div
-          class="lane-cell todo-across"
-          style=${styleMap({ gridArea: `${heads.length + 2} / 1` })}
-        >
-          <div class=${eventsClass}>
-            ${leaves.rows('column', day.todos, {
-              lane: null,
-              lanes: keys,
-              events: rest,
-              event: (index, at, rows, run) =>
-                renderColumnEvent(
-                  rest[index],
-                  day,
-                  at,
-                  config,
-                  language,
-                  weatherForecasts,
-                  hass,
-                  eventsTappable,
-                  dayLabelId,
-                  false,
-                  undefined,
-                  rows,
-                  run,
-                ),
-            })}
-          </div>
-        </div>`
-      : rest.length > 0
-        ? cell(rest)
-        : nothing
+    rest.length > 0 ? cell(rest) : nothing
   }`;
 }
 
@@ -391,8 +360,6 @@ function renderColumnLaneCells(
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
  * @param heads - The lanes drawn, a row each, or none for a single stack of events
- * @param laneRows - The rows under the header a column drawing lanes spans: a lane's each, and
- *   one more under them where a day of the grid holds to-dos
  * @returns Rendered day column
  */
 function renderDayColumn(
@@ -405,7 +372,6 @@ function renderDayColumn(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
-  laneRows = heads.length,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -442,7 +408,7 @@ function renderDayColumn(
       })}
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
-        gridRow: lanes ? `2 / span ${laneRows + 1}` : '2',
+        gridRow: lanes ? `2 / span ${heads.length + 1}` : '2',
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
@@ -601,12 +567,6 @@ export function renderColumnGroupedEvents(
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
-  // A day's to-dos no drawn lane takes, its overdue entry and its "+N more": where one holds any,
-  // every column spans one row more, under the lanes, which holds them (spec §5).
-  const keys = heads.map((head) => head.key);
-  const laneRows =
-    heads.length +
-    (lanes && days.some((day) => todoLeaves(day.todos)?.inLane(day.todos, null, keys)) ? 1 : 0);
   // The lane track comes first, so every day moves one track along.
   const offset = lanes ? 1 : 0;
   const weekRows = buildWeekRows(days, boundaries, config, offset);
@@ -625,7 +585,7 @@ export function renderColumnGroupedEvents(
         gridTemplateColumns: lanes
           ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, minmax(0, 1fr))`
           : `repeat(${days.length}, minmax(0, 1fr))`,
-        gridTemplateRows: lanes ? `auto auto repeat(${laneRows}, auto)` : undefined,
+        gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
         columnGap: gutter,
         '--calendar-card-column-header-gap': headerGap,
       })}
@@ -643,7 +603,6 @@ export function renderColumnGroupedEvents(
           eventsTappable,
           dayAdd,
           heads,
-          laneRows,
         ),
       )}
       ${separators}${heads.map((head, index) => LaneRender.renderLaneHeader(head, index, 3 + index))}
