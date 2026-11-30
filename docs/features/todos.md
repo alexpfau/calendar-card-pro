@@ -510,9 +510,9 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   the [lock](#locking-a-wall-tablet) narrows it further.
 - In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
   to take that back, and says when it was completed where the list records that.
-- In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**, where
-  **Remove completed items** deletes them all, after asking. It counts them as it goes, such as
-  **Removed 3 of 7**.
+- In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**.
+  **Clear**, at the end of that row and of each list's name on the Completed page, deletes them
+  all, folded or not, after asking. It counts them as it goes, such as **Removed 3 of 7**.
 - A check-off still waiting when the card goes away, such as on a switch of dashboard view, is sent
   at once.
 
@@ -542,8 +542,8 @@ todos:
 
 - Checking off, reopening and adding stay available either way.
 - With `allow_edit: false`, a to-do's details show its title, due date and notes as plain text.
-  With `allow_delete: false`, they offer no **Delete**, and a list offers no **Remove completed
-  items**. Either keeps a to-do from [moving to another list](#moving-a-to-do).
+  With `allow_delete: false`, they offer no **Delete**, and a list offers no **Clear** for its
+  completed to-dos. Either keeps a to-do from [moving to another list](#moving-a-to-do).
 - The lock is read when a change is sent, so changing it applies at once, even to details already
   open.
 - The [full-size card](#opening-the-card-full-size) keeps the card's lock, and nothing under
@@ -572,7 +572,7 @@ todo_lists:
 | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
 | New items                     | **+**, a list's add row and the add form; a list that takes new items but no changes says **Add only** |
 | Changes                       | The circle, and renaming in a to-do's details                                                          |
-| Deleting                      | **Delete** in a to-do's details, and **Remove completed items**                                        |
+| Deleting                      | **Delete** in a to-do's details, and **Clear** for completed to-dos                                    |
 | Due dates, or dates and times | A due date in the add row, the add form and the details, and a time where the list keeps one           |
 | Notes                         | **Notes** in the add row, the add form and the details                                                 |
 
