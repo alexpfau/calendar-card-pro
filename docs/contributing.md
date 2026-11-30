@@ -334,7 +334,7 @@ language in that one file. Every card language has one, holding every key of `to
 file, since the switcher draws it before `todos.js` arrives.
 
 A string that counts, such as `{count} overdue`, holds a form for each plural category your
-language reaches for whole numbers, as `Intl.PluralRules` names them, and `other` always: Polish
+language reaches for the counts 0 to 999, as `Intl.PluralRules` names them, and `other` always: Polish
 has `one`, `few`, `many` and `other`, Japanese `other` alone. `npm run check:i18n` names any form
 missing or extra.
 

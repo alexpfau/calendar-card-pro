@@ -764,7 +764,7 @@ Lists block say so and offer **Add To-dos to Switcher**.
 - A `todo.*` list among the calendars, where the card cannot read it, with **Move to To-do
   Lists**.
 - A list and a calendar from one integration that puts its tasks on calendars too, with **Hide
-  From Calendar**; see [To-dos That Show Twice](/features/todos#to-dos-that-show-twice).
+  From Calendar**; see [On Calendar Days](/features/todos#on-calendar-days).
 - A list named twice, which the card reads from its first entry, and entries that name no to-do
   list, which it skips.
 - A lock written as something other than on or off, which reads as on.

@@ -247,7 +247,7 @@ check-off for its cancel window first.
   the new item to it by title, in send order.
 - **Gates.** They run when a write starts, again after its wait, and immediately before it is
   sent: the connection open, the list available, writes allowed (`canWrite`), the list's current
-  lease having delivered a snapshot, the uid present exactly once and no item titled with it,
+  lease having a snapshot, pushed or read, the uid present exactly once and no item titled with it,
   since Home Assistant finds an item by uid or by title, and every feature bit the write needs. The
   starting session adds its own (`Session.gate`): the same connection as at the start, the card not
   being edited, the list still configured, and the lock. A failed gate sends nothing and says why.

@@ -204,7 +204,8 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 - **To-dos joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
   opens the [To-dos view](/features/todos#the-to-dos-view) in the card's place. A
   `view_switcher_layouts` you write offers it where it names `todos`; one without `todos` leaves
-  the card [without a To-dos view](/features/todos#without-a-to-dos-view).
+  the card [without a To-dos view](/features/todos#without-a-to-dos-view), unless `view: todos`
+  starts the card there.
 - **In the visual editor** the View Switcher chip on Card & Header turns it on and off, and while
   it is pressed, **View Switcher offers**, under the controls, has a checkbox per layout.
 

@@ -31,8 +31,8 @@ todo_lists:
   writes these entries, and each list's page sets its name, color, calendar days and lane.
 
 ::: details Home Assistant Versions
-To-do lists show from Home Assistant 2023.12 and can be changed from 2024.1. Before 2023.12 each
-list says **Needs Home Assistant 2023.12 or later**; from 2023.12 until 2024.1 the lists show
+To-do lists show from Home Assistant 2023.12 and can be changed from 2024.1. Before 2023.12 a list
+says **Needs Home Assistant 2023.12 or later** in place of its to-dos; from 2023.12 until 2024.1 the lists show
 read only, and the sidebar and the To-dos view say once that changing them needs 2024.1. Where the
 card cannot read Home Assistant's version, it shows the lists read only.
 :::
@@ -95,6 +95,16 @@ then leaves. The overdue count on today covers every list, including those kept 
 In Grid, a to-do with a time is counted after its date rather than drawn when its time is outside
 the hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do
 with a date alone. Its time decides where it goes; Grid never moves it, and never moves an event.
+:::
+
+::: details When a To-do Shows Twice
+Some integrations, such as Todoist and Habitica, put their tasks on a calendar as well as in a
+to-do list, so a card with both may show such a to-do twice on its day: once as an event, once as
+a to-do. `show_in_calendar: false` on the list leaves those days to the calendar's events, while
+the sidebar and the To-dos view still hold the list. The
+[visual editor](/features/editor#to-do-lists) says when a list and a calendar on the card come from
+one such integration, which means they may overlap, and offers **Hide From Calendar**, which writes
+that line.
 :::
 
 ### In a Calendar's Lane
@@ -176,9 +186,7 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 ::: details Where the Sidebar Does Not Show
 It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too
 narrow for its wide form, or Columns that would lose a day, leaves it out, and its button with it.
-A card whose `view_switcher_layouts` leaves out `todos` has no To-dos view, so the sidebar's headers
-open nothing and it has no **Open To-dos**. In the editor's preview it starts as configured and does
-nothing when pressed.
+In the editor's preview it starts as configured and does nothing when pressed.
 :::
 
 ## 📋 The To-dos View
@@ -234,6 +242,10 @@ toolbar:
     - list
     - month
 ```
+
+| Option                            | Type | Default                               | Description                                                                                  |
+| --------------------------------- | ---- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `toolbar → view_switcher_layouts` | list | `['list', 'column', 'grid', 'month']` | The layouts the switcher offers; on a card with lists, To-dos too, unless written without it |
 
 - The view switcher offers the layouts alone, and without a toolbar the card draws no small
   switcher.
@@ -301,8 +313,9 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   at once.
 
 ::: details When a Change Does Not Save
-**Not saved** says why Home Assistant refused a change, and **Not confirmed yet** means it took the
-change but the list has not shown it since. Neither is retried. While the keyboard stays on a
+**Not saved** says why Home Assistant refused a change, and **Not confirmed yet** means it did not
+confirm the change within 15 seconds: it took the change and the list has not shown it since, or it
+has not answered. Neither is retried. While the keyboard stays on a
 checked circle, it can be taken back for up to 30 seconds.
 :::
 
@@ -367,9 +380,10 @@ todo_lists:
   **What This List Can Do**.
 
 ::: details When a List Is Unavailable
-A list Home Assistant reports as unavailable leaves the calendar days and every count. Its place in
-the sidebar and the To-dos view keeps what it last showed, read only and marked **Unavailable**,
-and the add form leaves it out. It comes back as it is once Home Assistant has it again.
+A list Home Assistant reports as unavailable leaves the calendar days, Today, Scheduled and every
+count, and the add form leaves it out. The sidebar's Lists mode, All and the list's own page keep
+what it last showed, read only, its name marked **Unavailable**. It comes back as it is once Home
+Assistant has it again.
 :::
 
 ::: details Checking What a List Declares
@@ -382,28 +396,9 @@ without the attribute declares none of them.
 ::: details When a Change Arrives Late
 A change made in another app reaches Home Assistant as often as the list's integration asks for
 it, which for some cloud services is every few minutes or less often. Until then the card shows the
-list as Home Assistant last had it. A change made on the card that the list has not shown back
-within 15 seconds reads **Not confirmed yet**.
+list as Home Assistant last had it, and a change made on the card may read
+[**Not confirmed yet**](#checking-off-editing).
 :::
-
-## 🔁 To-dos That Show Twice
-
-Some integrations, such as Todoist, Habitica and Grocy, put their tasks on a calendar as well as
-in a to-do list. A card with both shows such a to-do twice on its day: once as an event, once as a
-to-do.
-
-```yaml
-todo_lists:
-  - entity: todo.household
-    show_in_calendar: false
-```
-
-- `show_in_calendar: false` keeps the list's to-dos off the days, so its calendar's events show
-  them there alone, while the sidebar and the To-dos view still hold the list.
-- The [visual editor](/features/editor#to-do-lists) says when a list and a calendar on the card
-  come from one such integration, and offers **Hide From Calendar**, which writes that line.
-- A list the card names under both `entities` and `todo_lists` is offered once in the
-  [filter](#hiding-lists-with-the-filter), as a list.
 
 ## 🙈 Hiding Lists With the Filter
 

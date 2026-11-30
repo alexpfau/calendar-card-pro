@@ -221,7 +221,7 @@ the card's whole body.
   choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
   closed (`sidebarOpens`).
 - **Blocks.** `sidebar-model.ts` builds a block per shown list in Lists mode, each list's open
-  to-dos in its own order, or Overdue, Today and Coming Up through a week ahead in Today mode, with
+  to-dos overdue first, then by due date, then undated in the list's own order, or Overdue, Today and Coming Up through a week ahead in Today mode, with
   a status row where a block has nothing to draw.
 - **Fill.** No fixed cap: `sidebar.ts` measures the scroller and a hidden probe of each kind of
   header and row with a `ResizeObserver`, never the rows it plans, and `fill.ts` shares the room.
@@ -236,7 +236,8 @@ the card's whole body.
   Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,
   or with the rail closed, one pane whose title opens the same choices through the card's menu
   controller. Destinations and lists mount `PAGE_ROWS` rows at a time, and each list card on the
-  All board holds `BOARD_ROWS`. A card with calendars holds its height across a switch between the
+  All board holds `BOARD_ROWS` and a **+N more**, or every row where one more would show them all
+  (`boardRows`). A card with calendars holds its height across a switch between the
   bodies (`_todoHold`).
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a 44 px check cell, then a details button over the rest; a read-only item is one

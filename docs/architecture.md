@@ -376,7 +376,7 @@ Everything a card with to-do lists draws and keeps its lists with, beyond what i
 once, is `todos.js`, built from `src/todos/index.ts`. Only a card with a valid list asks for it, in
 parallel with its calendars' first load, by a URL computed beside its own with its query copied on
 (`utils/todos-loader.ts` › `todosModuleUrl`), as the editor's is. HACS stores it like any release
-asset; a browser fetches it once per page, however many cards ask (`loadTodos`).
+asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
 
 - **Nothing of the card at run time.** The card hands the file a kit (`todos/kit.ts` ›
   `TodoKit`): its own Lit, its logger and menu controller, and a few of its helpers, `intlLocales`
@@ -389,9 +389,10 @@ asset; a browser fetches it once per page, however many cards ask (`loadTodos`).
   from the card's, rather than warn, since a mismatched kit would draw with another build's Lit. A
   failed or refused load is forgotten, so the next card to ask tries again, and the card says in
   its body that the lists could not be loaded (`_todoSurface`).
-- **One runtime per page.** `install` runs once per module, and every card with lists on the page
-  shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the layouts draw a
-  day's to-dos with, and the stylesheet, adopted into each root that draws them.
+- **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists
+  that loaded it shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the
+  layouts draw a day's to-dos with, and the stylesheet, adopted into each root that draws them. A
+  dev card and a production card on one page load two modules and share none of it.
 - **The eager seams.** What a card decides before the file arrives stays in the card and holds
   nothing more: `config/todo-config.ts` (`resolveTodoSetup`: the card's kind, its list ids, whether
   To-dos is reachable, the layout under it and how the sidebar starts, plus the dock's fit),
@@ -511,7 +512,7 @@ at runtime in a released build, so a bug report can carry the output that explai
 
 `todos.js` is layered like the card, from what the page shares to what one card draws.
 
-- **The store** (`todos/store.ts`) is one per page, holding what every card shares by connection,
+- **The store** (`todos/store.ts`) is one per runtime, holding what its cards share by connection,
   list and item: raw snapshots in provider order, availability, freshness, and each connection's
   write coordinator (`ops.ts`) and check-off ledger (`checkoff.ts`). See
   [To-do Lists](/architecture-data#to-do-lists) and

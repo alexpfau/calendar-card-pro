@@ -159,7 +159,8 @@ fingerprint, so an edit starts afresh.
 - **Written on a choice only.** `writeTodoChoice` patches every member a choice changes in one read
   and one write, and only on a viewer's explicit choice: never while the card is edited or in the
   overlay (`_storeTodoChoice`). Reset forgets the card's entry. Where storage refuses a write, the
-  card keeps the choice for the session.
+  card keeps the choice for the session, all but the add form's mode, which the form reads from
+  storage each time it opens (`sharedAdd`).
 - **Never over another build's.** An entry this build cannot parse, or of another version, is left
   as it is, and members it does not know are kept.
 - **Two halves of one filter.** The filter's hidden set holds calendars and lists together, but
@@ -219,8 +220,8 @@ state changed (`observeStates`), because one stays bound to an entity its integr
 
 To-do lists never enter the event pipeline. `todos/store.ts` subscribes to each list a card shows
 and keeps what Home Assistant pushes, with no cache, no REST read and no refresh timer, and a card
-of lists alone loads no events and arms no refresh timer either. One store serves the page
-(`createTodoStore`, made once by `install`), with a registry per connection holding each list's
+of lists alone loads no events and arms no refresh timer either. One store serves every card that
+loaded the same `todos.js` (`createTodoStore`, made once by `install`), with a registry per connection holding each list's
 last snapshot, that connection's write coordinator and its check-off ledger.
 
 - **Leases.** Each host holds a `TodoConsumer` and calls `update` with its `hass` and list ids on
@@ -233,7 +234,8 @@ last snapshot, that connection's write coordinator and its check-off ledger.
   appears once in its list (`identity`); one without is drawn read-only, keyed by its place. A
   due keeps its shape (`due.ts` › `parseDue`): a date-only due is a civil date, never parsed as UTC
   midnight.
-- **Freshness.** A list is `fresh` once its current subscription has delivered. Four generations
+- **Freshness.** A list is `fresh` once its current lease has a snapshot: its subscription's
+  delivery, or the fallback read below. Four generations
   decide what a snapshot or a result may prove: the connection's, the list's lease, the snapshot's
   sequence and each write's operation id. A lease's first snapshot is a baseline, answering a
   request sent before any write, so it confirms none (see
@@ -247,7 +249,7 @@ last snapshot, that connection's write coordinator and its check-off ledger.
   failed is subscribed again at once. An integration reload silences a subscription with no error,
   so a `last_changed` that moves with no push within `RELOAD_WINDOW` resubscribes the list, once.
   Refresh subscribes every list the card holds afresh (`TodoConsumer.refresh`).
-- **Day boundaries.** One timer for the page, at the next local midnight or open due instant
+- **Day boundaries.** One timer per store, at the next local midnight or open due instant
   (`armBoundary`, `due.ts` › `nextBoundary`), tells every consumer, so overdue and due-today flags
   move with no snapshot; a tab coming back tells them at once.
 
@@ -262,7 +264,7 @@ Each list a card reads carries a status (`TodoListStatus`), which every surface 
 | Status         | When                                                                            |
 | -------------- | ------------------------------------------------------------------------------- |
 | `loading`      | subscribed, no snapshot yet                                                     |
-| `ready`        | the current subscription has delivered                                          |
+| `ready`        | the current lease has a snapshot, pushed or read                                |
 | `unavailable`  | its state is `unavailable` or `unknown`; it counts nowhere until it comes back  |
 | `notFound`     | it has no state, or was refused as `invalid_entity_id` or `not_found`           |
 | `needsVersion` | refused as `unknown_command` on a Home Assistant known to be older than 2023.12 |
