@@ -270,6 +270,43 @@ function winning(element: Element, property: string): string | undefined {
   return best?.value;
 }
 
+/**
+ * The to-do stylesheet's rules with the at-rule each sits in ('' for none), one per selector: what
+ * the J header's states are checked by, since a hover rule must sit inside (hover: hover).
+ */
+function rulesIn(): Array<{ media: string; selector: string; body: string }> {
+  const source = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out: Array<{ media: string; selector: string; body: string }> = [];
+  const stack: string[] = [];
+  let at = 0;
+  while (at < source.length) {
+    const open = source.indexOf('{', at);
+    const close = source.indexOf('}', at);
+    if (close === -1) break;
+    if (open !== -1 && open < close) {
+      const prelude = source.slice(at, open).trim();
+      if (prelude.startsWith('@')) {
+        stack.push(prelude);
+        at = open + 1;
+        continue;
+      }
+      const end = source.indexOf('}', open);
+      for (const selector of prelude.split(',')) {
+        out.push({
+          media: stack.join(' '),
+          selector: selector.trim(),
+          body: source.slice(open + 1, end),
+        });
+      }
+      at = end + 1;
+    } else {
+      stack.pop();
+      at = close + 1;
+    }
+  }
+  return out;
+}
+
 describe('the sidebar', () => {
   it('draws a block per list in Lists mode, each list’s open to-dos in due order', async () => {
     const card = await mount(CARD, home());
@@ -284,10 +321,10 @@ describe('the sidebar', () => {
     expect(route.getAttribute('aria-label')).toBe('Chores, 6 to-dos, 1 overdue');
     expect(text(route.querySelector('.todo-list-name'))).toBe('Chores');
     // The counts are chips after the route, not in it: the route's label already says them.
-    const chips = $(card, `[data-block-key="list:${CHORES}"] h3 > .todo-sb-counts`)!;
+    const chips = $(card, `[data-block-key="list:${CHORES}"] h3 > .todo-counts`)!;
     expect([...chips.children].map(text)).toEqual(['⊙ 1', '6']);
     expect(chips.getAttribute('aria-hidden')).toBe('true');
-    expect(route.querySelector('.todo-sb-counts, .todo-badge, .todo-count')).toBeNull();
+    expect(route.querySelector('.todo-counts, .todo-badge, .todo-count')).toBeNull();
     expect(
       $(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)?.getAttribute('aria-label'),
     ).toBe('Add to Chores');
@@ -507,7 +544,7 @@ describe('the sidebar', () => {
     expect(text(line)).toBe('+3 more');
     // Its chips are read with its heading here, where no route's label says them.
     expect(
-      $(card, `[data-block-key="list:${CHORES}"] .todo-sb-counts`)?.hasAttribute('aria-hidden'),
+      $(card, `[data-block-key="list:${CHORES}"] .todo-counts`)?.hasAttribute('aria-hidden'),
     ).toBe(false);
   });
 
@@ -1258,12 +1295,131 @@ describe('the sidebar’s slots and geometry', () => {
     // All's list cards.
     await press(card, '.view-switcher-segment[data-view="todos"]');
     await press(card, '.todo-tile[data-at="all"]');
+    // There the counts take their size from .todo-counts, as the sidebar headers' do, and set
+    // none of their own, which would compound to 0.56em.
     const head = `.todo-card-head`;
-    expect(look($(card, `${head} .todo-count`))).toEqual(secondary);
-    expect(look($(card, `${head} .todo-badge`))).toEqual(overdue);
+    expect(winning($(card, `${head} .todo-counts`)!, 'font-size')).toBe('0.75em');
+    expect(winning($(card, `${head} .todo-counts`)!, 'font-weight')).toBe('400');
+    expect(look($(card, `${head} .todo-count`))).toEqual([undefined, ...secondary.slice(1)]);
+    expect(look($(card, `${head} .todo-badge`))).toEqual([undefined, undefined, overdue[2]]);
     // A list's Completed fold.
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
     expect(look($(card, '.todo-fold .todo-count'))).toEqual(secondary);
+  });
+
+  it('draws a list header as J: the title and chevron one button, then its counts and +', async () => {
+    const card = await mount(CARD, home());
+    await measure(card, { height: 600 });
+    const shape = (head: Element) => {
+      const route = head.querySelector('h3 > .todo-route')!;
+      return {
+        route: [...route.children].map((child) => child.classList[child.classList.length - 1]),
+        after: [...head.querySelector('h3')!.children].slice(1).map((child) => child.className),
+        add: head.lastElementChild?.className,
+      };
+    };
+    const head = $(card, `[data-block-key="list:${CHORES}"] .todo-sb-head`)!;
+    expect(shape(head)).toEqual({
+      route: ['todo-dot', 'todo-list-heading', 'todo-list-heading'],
+      after: ['todo-counts'],
+      add: 'todo-add-to',
+    });
+    expect(winning(head.querySelector('h3 > .todo-counts')!, 'margin-inline-start')).toBe('auto');
+    expect(winning(head.querySelector('h3 > .todo-route')!, 'flex')).toBe('0 1 auto');
+    // The board's cards draw the same header, a zero count drawing nothing.
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    const board = $(card, `.todo-board-card .todo-card-head`)!;
+    const route = board.querySelector('h3 > .todo-route')!;
+    expect(route.querySelector('.todo-badge, .todo-count')).toBeNull();
+    expect(route.lastElementChild?.classList.contains('todo-chevron')).toBe(true);
+    const counts = board.querySelector('h3 > .todo-counts')!;
+    expect(counts.previousElementSibling).toBe(route);
+    expect(counts.getAttribute('aria-hidden')).toBe('true');
+    expect([...counts.children].map((child) => child.className)).toEqual([
+      'todo-badge',
+      'todo-count',
+    ]);
+    expect(board.lastElementChild?.className).toBe('todo-add-to');
+    // The counts sit at the inline end, the title shrinking to its words, here and in the sidebar.
+    expect(winning(counts, 'margin-inline-start')).toBe('auto');
+    expect(winning(route, 'flex')).toBe('0 1 auto');
+    const empty = await mount(CARD, home(), 1200, { shopping: [] });
+    await press(empty, '.view-switcher-segment[data-view="todos"]');
+    await press(empty, '.todo-tile[data-at="all"]');
+    const cards = [
+      ...empty.shadowRoot!.querySelectorAll<HTMLElement>('.todo-board-card .todo-card-head'),
+    ];
+    expect(cards.map((each) => !!each.querySelector('.todo-counts'))).toEqual([true, false]);
+  });
+
+  it('paints J’s controls nothing at rest, a fill on hover where there is hover and on press', () => {
+    const rules = rulesIn();
+    const controls = {
+      'sidebar title': { element: '.todo-sb-head button.todo-route', paint: '::before' },
+      'board title': { element: '.todo-card-head button.todo-route', paint: '::before' },
+      'Completed fold': { element: '.todo-fold', paint: '::before' },
+      'sidebar +': { element: '.todo-sb-head .todo-add-to', paint: '::before' },
+      'board +': { element: '.todo-card-head .todo-add-to', paint: '::before' },
+    };
+    const fills = (selector: string) =>
+      rules.filter(
+        (rule) => rule.selector === selector && /(^|;)\s*background(-color)?:/.test(rule.body),
+      );
+    for (const [name, { element, paint }] of Object.entries(controls)) {
+      // Nothing at rest.
+      expect(
+        fills(`${element}${paint}`).filter((rule) => !/transparent|none/.test(rule.body)),
+        name,
+      ).toEqual([]);
+      // Hover only where the pointer can hover; pressed everywhere.
+      const hover = fills(`${element}:hover${paint}`);
+      expect(hover.length, name).toBeGreaterThan(0);
+      expect(
+        hover.every((rule) => rule.media.includes('(hover: hover)')),
+        name,
+      ).toBe(true);
+      const pressed = fills(`${element}:active${paint}`);
+      expect(pressed.length, name).toBeGreaterThan(0);
+      expect(
+        pressed.some((rule) => !rule.media.includes('(hover')),
+        name,
+      ).toBe(true);
+      // A focus ring that hugs the painted shape.
+      const ring = rules.filter(
+        (rule) =>
+          rule.selector === `${element}:focus-visible${paint}` && /outline-offset/.test(rule.body),
+      );
+      expect(ring.length, name).toBeGreaterThan(0);
+    }
+    // The +'s 36 px target leaves the counts uncovered: no rule pulls it over them.
+    for (const element of ['.todo-sb-head .todo-add-to', '.todo-card-head .todo-add-to']) {
+      const own = rules.filter((rule) => rule.selector === element);
+      expect(own.map((rule) => rule.body).join(';'), element).toMatch(/inline-size:\s*36px/);
+      expect(own.map((rule) => rule.body).join(';'), element).not.toMatch(
+        /margin-inline-start:\s*-/,
+      );
+    }
+    // The pill paints under the title and the fold, 26 px tall, the fold no wider than its words.
+    const pill = rules.find((rule) => rule.selector === '.todo-sb-head button.todo-route::before');
+    expect(pill?.body).toMatch(/inset-block:\s*9px/);
+    expect(
+      rules.some(
+        (rule) => rule.selector === '.todo-fold' && /align-self:\s*flex-start/.test(rule.body),
+      ),
+    ).toBe(true);
+    // The fold starts at its pane's edge: its pill sits 4 px in, so the ring outside it shows.
+    const fold = rules.filter((rule) => rule.selector === '.todo-fold::before');
+    expect(fold[fold.length - 1]?.body).toMatch(/inset-inline:\s*4px/);
+    // Forced colors keep a pressed state, which the fills lose there.
+    expect(
+      rules.some(
+        (rule) =>
+          rule.media.includes('forced-colors') &&
+          rule.selector === '.todo-sb-head .todo-add-to:active::before' &&
+          /outline/.test(rule.body),
+      ),
+    ).toBe(true);
   });
 
   it('keeps a header’s overdue badge and tag whole beside a long name, here and on the board', async () => {
@@ -1289,7 +1445,7 @@ describe('the sidebar’s slots and geometry', () => {
       expect(found.map((part) => part.className).sort(), head).toEqual(['todo-badge', 'todo-tag']);
       for (const part of found) {
         // The sidebar's counts keep together as one run of chips.
-        const kept = part.closest('.todo-sb-counts') ?? part;
+        const kept = part.closest('.todo-counts') ?? part;
         expect(whole(kept), `${head} ${part.className}`).toEqual({ flex: true, nowrap: true });
       }
     }
@@ -1389,19 +1545,18 @@ describe('the sidebar’s slots and geometry', () => {
     await measure(card, { height: 600 });
     // Shopping holds nothing overdue: one chip, never an empty one.
     const chips = (block: string) =>
-      $$(card, `[data-block-key="${block}"] .todo-sb-counts > *`).map((chip) => chip.className);
+      $$(card, `[data-block-key="${block}"] .todo-counts > *`).map((chip) => chip.className);
     expect(chips(`list:${CHORES}`)).toEqual(['todo-badge', 'todo-count']);
     expect(chips(`list:${SHOPPING}`)).toEqual(['todo-count']);
     // No chip is a button or sits in one, and none takes a pointer.
-    const counts = $(card, `${head} .todo-sb-counts`)!;
+    const counts = $(card, `${head} .todo-counts`)!;
     expect(counts.closest('button')).toBeNull();
     expect(counts.querySelector('button')).toBeNull();
     expect(declared(counts, 'cursor')).toEqual(['default']);
     expect(
       styleRules().filter(
         (rule) =>
-          /:hover/.test(rule.selector) &&
-          /todo-sb-counts|todo-badge|todo-count/.test(rule.selector),
+          /:hover/.test(rule.selector) && /todo-counts|todo-badge|todo-count/.test(rule.selector),
       ),
     ).toEqual([]);
     // A list with nothing open draws no chips at all.
@@ -1409,7 +1564,7 @@ describe('the sidebar’s slots and geometry', () => {
       chores: [pushed('c1', 'Clean the windows', { status: 'completed' })],
     });
     await measure(empty, { height: 600 });
-    expect($(empty, `[data-block-key="list:${CHORES}"] .todo-sb-counts`)).toBeNull();
+    expect($(empty, `[data-block-key="list:${CHORES}"] .todo-counts`)).toBeNull();
   });
 
   it('measures its row probes inside a block’s padding, as its rows sit', async () => {

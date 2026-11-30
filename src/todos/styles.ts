@@ -232,11 +232,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Every other count beside a heading or a label reads smaller than it, in regular weight, as
-       the pane's and the sidebar headers' do: the sidebar's Today segment, All's list cards and a
-       list's Completed fold. An overdue count keeps its ink. */
+       the pane's and the list headers' do (.todo-counts): the sidebar's Today segment and a list's
+       Completed fold. An overdue count keeps its ink. */
     .todo-sb-segment > .todo-count,
-    .todo-card-heading .todo-count,
-    .todo-card-heading .todo-badge,
     .todo-fold > .todo-count {
       font-size: 0.75em;
       font-weight: 400;
@@ -739,7 +737,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-card-head {
       display: flex;
       align-items: center;
-      gap: 8px;
       min-block-size: 44px;
     }
 
@@ -1135,7 +1132,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-head {
       display: flex;
       align-items: center;
-      gap: 8px;
       min-block-size: 44px;
     }
 
@@ -1171,15 +1167,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 0 1 auto;
     }
 
-    /* A header's counts: quiet chips, flat and borderless, that open nothing of their own. The
-       overdue count's chip is a wash of its ink, the total's a wash of the text's, whose own ink
-       it takes, since the secondary ink on that wash falls short of 4.5:1. */
-    .todo-sb-counts {
+    /* A list header's counts, the sidebar's and the board's: plain text at its inline end, right
+       before its +, opening nothing of their own; the overdue count in its ink, the total in the
+       secondary. */
+    .todo-counts {
       display: flex;
       flex: none;
-      gap: 4px;
+      gap: 8px;
       align-items: center;
-      margin-inline-start: 4px;
+      margin-inline-start: auto;
       font-size: 0.75em;
       font-weight: 400;
       font-variant-numeric: tabular-nums;
@@ -1187,34 +1183,121 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: default;
     }
 
-    .todo-sb-counts > span {
-      padding: 2px 7px;
-      border-radius: 10px;
-    }
-
-    /* A plain wash where color-mix() is not understood: a declaration holding var() that fails
-       once substituted does not fall back to the one before it, so the mixes sit in @supports. */
-    .todo-sb-counts > .todo-badge {
-      background: rgba(255, 166, 0, 0.16);
-    }
-
-    .todo-sb-counts > .todo-count {
-      background: rgba(127, 127, 127, 0.14);
-      color: var(--primary-text-color);
+    /*
+      A heading's controls paint nothing at rest and show their shape under the pointer and while
+      pressed: the title and its chevron, one button, a 26px pill inside its 44px target (on
+      ::before, so its focus ring can sit just outside it), and the + a 24px circle inside a 36px by
+      44px target, the toolbar's width, which leaves 6px between the last count and the circle
+      without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
+      which with the title's color and chevron is what tells a touch that they are pressable.
+    */
+    .todo-surface {
+      --todo-hover-fill: rgba(127, 127, 127, 0.18);
+      --todo-press-fill: rgba(127, 127, 127, 0.3);
     }
 
     @supports (color: color-mix(in srgb, red, blue)) {
-      .todo-sb-counts > .todo-badge {
-        background: color-mix(
-          in srgb,
-          var(--calendar-card-todo-overdue, var(--todo-overdue-ink)) 14%,
-          transparent
-        );
+      .todo-surface {
+        --todo-hover-fill: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
+        --todo-press-fill: color-mix(in srgb, var(--primary-text-color) 20%, transparent);
+      }
+    }
+
+    .todo-sb-head .todo-route,
+    .todo-card-head .todo-route {
+      flex: 0 1 auto;
+    }
+
+    .todo-sb-head button.todo-route,
+    .todo-card-head button.todo-route,
+    .todo-fold {
+      position: relative;
+      isolation: isolate;
+      padding-inline: 8px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-fold {
+      align-self: flex-start;
+    }
+
+    .todo-sb-head button.todo-route::before,
+    .todo-card-head button.todo-route::before,
+    .todo-fold::before {
+      content: '';
+      position: absolute;
+      inset-block: 9px;
+      inset-inline: 0;
+      z-index: -1;
+      border-radius: 13px;
+      background: transparent;
+      transition: background-color 120ms ease;
+    }
+
+    /* The fold starts at its pane's edge, which would clip a ring drawn outside a full-width pill. */
+    .todo-fold::before {
+      inset-inline: 4px;
+    }
+
+    .todo-sb-head .todo-add-to,
+    .todo-card-head .todo-add-to {
+      position: relative;
+      isolation: isolate;
+      inline-size: 36px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-sb-head .todo-add-to::before,
+    .todo-card-head .todo-add-to::before {
+      content: '';
+      position: absolute;
+      inset-block: 10px;
+      inset-inline: 6px;
+      z-index: -1;
+      border-radius: 50%;
+      background: transparent;
+      transition: background-color 120ms ease;
+    }
+
+    @media (hover: hover) {
+      .todo-sb-head button.todo-route:hover::before,
+      .todo-card-head button.todo-route:hover::before,
+      .todo-fold:hover::before {
+        background: var(--todo-hover-fill);
       }
 
-      .todo-sb-counts > .todo-count {
-        background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
+      .todo-sb-head .todo-add-to:hover::before,
+      .todo-card-head .todo-add-to:hover::before {
+        background: var(--todo-hover-fill);
       }
+    }
+
+    .todo-sb-head button.todo-route:active::before,
+    .todo-card-head button.todo-route:active::before,
+    .todo-fold:active::before {
+      background: var(--todo-press-fill);
+    }
+
+    .todo-sb-head .todo-add-to:active::before,
+    .todo-card-head .todo-add-to:active::before {
+      background: var(--todo-press-fill);
+    }
+
+    .todo-sb-head button.todo-route:focus-visible,
+    .todo-card-head button.todo-route:focus-visible,
+    .todo-fold:focus-visible,
+    .todo-sb-head .todo-add-to:focus-visible,
+    .todo-card-head .todo-add-to:focus-visible {
+      outline: none;
+    }
+
+    .todo-sb-head button.todo-route:focus-visible::before,
+    .todo-card-head button.todo-route:focus-visible::before,
+    .todo-fold:focus-visible::before,
+    .todo-sb-head .todo-add-to:focus-visible::before,
+    .todo-card-head .todo-add-to:focus-visible::before {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
     }
 
     /* "+N more" under a block cut short, in the time's size, starting under the rings: one line,
@@ -2051,6 +2134,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     @media (forced-colors: active) {
       .todo-ring {
         border-color: CanvasText;
+      }
+      /* The fills that show a heading's controls pressed are dropped here, so an outline does. */
+      .todo-sb-head button.todo-route:active::before,
+      .todo-card-head button.todo-route:active::before,
+      .todo-fold:active::before {
+        outline: 1px solid Highlight;
+      }
+      .todo-sb-head .todo-add-to:active::before,
+      .todo-card-head .todo-add-to:active::before {
+        outline: 1px solid Highlight;
       }
       /* A heading's word takes the system's text color here, so its chevron gives up its ink. */
       .todo-sb-head .todo-chevron.todo-list-heading,

@@ -498,22 +498,22 @@ card_mod:
 A card with [to-do lists](/features/todos) draws them with classes of its own. Its sidebar and its
 To-dos view are drawn inside the card, so card-mod reaches them as it reaches the events:
 
-| Class                | Element                                                                                                         |
-| -------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                           |
-| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`    |
-| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                    |
-| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue |
-| `.todo-ring`         | a to-do's circle                                                                                                |
-| `.todo-title`        | a to-do's title in a row                                                                                        |
-| `.todo-list-heading` | a list's name, in its color                                                                                     |
-| `.todo-sb-counts`    | a sidebar header's counts: `.todo-badge` for the overdue ones, `.todo-count` for the open ones                  |
-| `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                       |
-| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                            |
-| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                           |
-| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                |
-| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot           |
-| `.todos-entry`       | the view switcher's To-dos segment                                                                              |
+| Class                | Element                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                                          |
+| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                   |
+| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                                   |
+| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue                |
+| `.todo-ring`         | a to-do's circle                                                                                                               |
+| `.todo-title`        | a to-do's title in a row                                                                                                       |
+| `.todo-list-heading` | a list's name, in its color                                                                                                    |
+| `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones |
+| `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                      |
+| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                           |
+| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                          |
+| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                               |
+| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot                          |
+| `.todos-entry`       | the view switcher's To-dos segment                                                                                             |
 
 ### Custom Title Styling
 
