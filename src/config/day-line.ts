@@ -104,14 +104,16 @@ export function drawsDayLine(
 }
 
 /**
- * The configuration a layout drawing the line draws with: what it brings where the author wrote
- * nothing, and the mark the renderers read (`_dayLine`). A new object; the one handed in is never
- * changed.
+ * The configuration a layout drawing the line draws with: the mark the renderers read
+ * (`_dayLine`), anchoring the today indicator within the date where its position is unwritten, in
+ * the layout's block or at the top level. A new object; the one handed in is never changed. The
+ * values the line brings are laid over the top level before any layout resolves
+ * ({@link rootDefaults}).
  *
  * @param config - The configuration resolved for the layout
  * @param raw - The configuration as written
  * @param view - The layout, List or Columns
- * @returns The configuration with the line's defaults
+ * @returns The configuration with the mark
  */
 export function withDayLine(
   config: Types.Config,
@@ -121,12 +123,6 @@ export function withDayLine(
   const list = view === 'list';
   return {
     ...config,
-    ...(list && !written(raw, view, 'date_vertical_alignment')
-      ? { date_vertical_alignment: 'top' as const }
-      : {}),
-    ...(config.event_background_opacity > 0 && !written(raw, view, 'event_gap')
-      ? { event_gap: TINTED_LINE_GAP }
-      : {}),
     _dayLine: { anchorToday: list && !written(raw, view, 'today_indicator_position') },
   };
 }
@@ -139,27 +135,29 @@ export const LINE_DEFAULT_KEYS = [
 ] as const;
 
 /**
- * What the line brings at the top level, as the editor shows a card's options: List's date on top
- * where List draws the line, and a tinted card's 4px gap where List or Columns draws it, each only
- * where the top level writes nothing. The card reads a layout's block as well (`withDayLine`);
- * the editor resolves a block over these as it resolves one over any top-level value.
+ * What the line brings, as top-level values where the top level writes nothing, which the card
+ * lays over its configuration before any layout resolves and the editor shows as it shows any
+ * top-level value; a layout's block resolves over them as over any other. List's date on top where
+ * List draws the line, and on a card whose top level tints its events, a 4px gap where List or
+ * Columns draws it.
  *
  * @param raw - The configuration as written
  * @param merged - The configuration merged over the defaults
+ * @param setup - The card's to-do setup, its overlay frame's on the full-size card
  * @returns The values, none on a card that draws no line
  */
 export function rootDefaults(
   raw: Readonly<Record<string, unknown>>,
   merged: Readonly<Types.Config>,
+  setup: TodoSetup = resolveTodoSetup(raw, merged),
 ): Partial<Pick<Types.Config, 'date_vertical_alignment' | 'event_gap'>> {
-  const setup = resolveTodoSetup(raw, merged);
   if (setup.kind === 'none') return {};
   const unwritten = (key: string) => raw[key] === undefined || raw[key] === null;
   const list = drawsDayLine(raw, 'list', setup);
   return {
     ...(list && unwritten('date_vertical_alignment') ? { date_vertical_alignment: 'top' } : {}),
     ...((list || drawsDayLine(raw, 'column', setup)) &&
-    merged.event_background_opacity > 0 &&
+    Number(merged.event_background_opacity) > 0 &&
     unwritten('event_gap')
       ? { event_gap: TINTED_LINE_GAP }
       : {}),

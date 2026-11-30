@@ -194,10 +194,13 @@ arrives, takes the renderer's own path, untouched.
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
   by the card's own `formatTime` (`TodoKit.formatTime`).
 - **The day line.** `config/day-line.ts` decides it per card and layout from the configuration as
-  written (`drawsDayLine`), only on a card with lists, and lays what it brings over the layout's
-  configuration where the author wrote nothing (`withDayLine`): List's date on top, the today
-  indicator measured within the date (`_dayLine.anchorToday`, drawn in a `.day-anchor` box), and a
-  tinted card's 4px `event_gap`. The card marks `ha-card` with `.day-line`, and the to-do
+  written (`drawsDayLine`), only on a card with lists. What it brings where the top level writes
+  nothing, List's date on top and a tinted card's 4px `event_gap`, is laid over the merged
+  configuration before any layout resolves (`rootDefaults`), so a layout's block wins as over any
+  top-level value and the editor shows and strips the same values (`Value.toStoredConfig`). A
+  layout drawing it marks its configuration (`withDayLine`), the today indicator then measured
+  within the date where its position is unwritten (`_dayLine.anchorToday`, a `.day-anchor` box).
+  The card marks `ha-card` with `.day-line`, and the to-do
   stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
   above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
   reach from the gap to 2px short of its ring and from its ring to the row's end

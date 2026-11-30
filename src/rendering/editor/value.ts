@@ -573,18 +573,22 @@ function retainAuthoredSharedValues(
  *
  * @param stored - Minimized configuration prepared for writing
  * @param draft - The configuration being written
- * @param config - Merged configuration
  * @param authoredRootKeys - Root keys the YAML holds or an edit wrote
  * @param authored - Raw configuration whose root presence records authorship
  */
 function retainDayLineValues(
   stored: Record<string, unknown>,
   draft: Readonly<Record<string, unknown>>,
-  config: Readonly<Types.Config>,
   authoredRootKeys: ReadonlySet<string>,
   authored?: Readonly<Record<string, unknown>>,
 ): void {
-  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(authored ?? {}, config);
+  // What the line brought before this edit, which the editor showed: judged from the edit's own
+  // values, a tint turned off would leave the gap it brought written.
+  const before = authored ?? {};
+  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(before, {
+    ...Config.DEFAULT_CONFIG,
+    ...before,
+  } as Types.Config);
   for (const key of DayLine.LINE_DEFAULT_KEYS) {
     const value = draft[key];
     const own =
@@ -738,7 +742,7 @@ export function toStoredConfig(
     else if (unchangedFromAuthored(authored, key, draft[key])) stored[key] = draft[key];
   }
   retainAuthoredSharedValues(stored, draft, authoredRootKeys);
-  if (lists) retainDayLineValues(stored, draft, config, authoredRootKeys, authored);
+  if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
     if (

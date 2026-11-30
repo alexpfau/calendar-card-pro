@@ -235,9 +235,11 @@ column:
 - Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
   Grid and Month draw no line. A card without lists never draws it, whatever `day_line` says.
 - While it is drawn, List puts each date at the top of its day and the today indicator beside the
-  date's number, and tinted events (`event_background_opacity`) stand 4px apart, to-dos with them.
-  Each applies only where nothing is written: a `date_vertical_alignment`,
-  `today_indicator_position` or `event_gap` you set wins, `event_gap: 0px` included.
+  date's number, and a card whose top-level `event_background_opacity` tints its events sets them
+  4px apart, to-dos with them. Each applies only where nothing is written: a
+  `date_vertical_alignment`, `today_indicator_position` or `event_gap` you set, at the top level or
+  in a layout's block, wins, `event_gap: 0px` included. The visual editor shows these values as
+  the card draws them.
 
 ::: details The Day Line and Assistive Technology
 The line is decoration, which screen readers never announce. While it is drawn, each List date

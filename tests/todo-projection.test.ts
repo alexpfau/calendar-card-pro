@@ -2313,6 +2313,9 @@ describe('the day line (backlog item 493)', () => {
     expect(anchor(written)).toBeNull();
     expect($(written, '.date-column > .today-indicator-container')).not.toBeNull();
     written.remove();
+    const top = await mount({ view: 'list', days_to_show: 3, date_vertical_alignment: 'middle' });
+    expect(style(top)).toBe('middle');
+    top.remove();
     const without = await mount({
       view: 'list',
       days_to_show: 3,

@@ -706,5 +706,9 @@ describe('what the Day Line brings, in the editor', () => {
     const brought = { ...Config.DEFAULT_CONFIG, ...bare, event_gap: '4px' } as Types.Config;
     const minimal = Value.toStoredConfig(brought, new Set(Object.keys(bare)), bare);
     expect(minimal).not.toHaveProperty('event_gap');
+    // A tint turned off leaves no gap written: the one shown was the line's.
+    const untinted = { ...brought, event_background_opacity: 0 } as Types.Config;
+    const keys = new Set([...Object.keys(bare), 'event_background_opacity']);
+    expect(Value.toStoredConfig(untinted, keys, bare)).not.toHaveProperty('event_gap');
   });
 });

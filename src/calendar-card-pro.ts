@@ -10252,6 +10252,8 @@ class CalendarCardPro extends LitElement {
       );
     }
     Config.normalizeNumericOptions(this.config);
+    // What the day line brings where nothing is written, as the editor shows it (`DayLine`).
+    Object.assign(this.config, DayLine.rootDefaults(config, this.config, todos));
     // Reported here, on the value as written, because normalizing is what replaces it.
     Config.validateFoldedLengths(this.config);
     Config.validateWeekMarkColors(this.config);
