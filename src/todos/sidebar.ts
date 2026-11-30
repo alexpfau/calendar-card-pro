@@ -134,9 +134,9 @@ export function createSidebar(
 ): SidebarSurface {
   const { host, kit } = session;
   const { html, nothing, repeat } = kit.lit;
-  // A viewer's mode, else none, which follows the author's; the overlay's card takes its
-  // opener's (spec §6.3, §8.6).
-  let chosen: SidebarMode | undefined = host.frame()?.sidebarMode ?? session.stored().sidebarMode;
+  // A viewer's mode, else none, which follows the author's: the one chosen on the card last, then
+  // the device's, or in the overlay the opener's (spec §6.3, §8.6).
+  let chosen: SidebarMode | undefined = session.stored().sidebarMode;
   let readings: Readings | undefined;
   let twoLine = false;
   let plan: Plan | undefined;

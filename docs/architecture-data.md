@@ -160,7 +160,11 @@ fingerprint, so an edit starts afresh.
   and one write, and only on a viewer's explicit choice: never while the card is edited or in the
   overlay (`_storeTodoChoice`). Reset forgets the card's entry. Where storage refuses a write, the
   card keeps the choice for the session, all but the add form's mode, which the form reads from
-  storage each time it opens (`sharedAdd`).
+  storage each time it opens (`sharedAdd`). The sidebar's mode is held on the card itself
+  (`_heldSidebarMode`, read through `Session.stored`), because the sidebar that chose it is
+  disposed whenever it is not drawn: the To-dos view, a layout or width without one, ◧, a
+  reconnect. That holds it in the overlay too, which stores nothing; Reset and a new configuration
+  let it go.
 - **Never over another build's.** An entry this build cannot parse, or of another version, is left
   as it is, and members it does not know are kept.
 - **Two halves of one filter.** The filter's hidden set holds calendars and lists together, but

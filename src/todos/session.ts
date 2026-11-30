@@ -232,11 +232,12 @@ export class Session {
 
   /**
    * What this device chose for the card's to-dos, every member `todos.js` reads. The overlay's
-   * card takes its opener's choices, and reads nothing (spec §8.6).
+   * card takes its opener's choices, and reads nothing (spec §8.6). A sidebar mode chosen on the
+   * card since goes over either.
    */
   stored(): TodoChoice {
     const frame = this.host.frame();
-    return frame
+    const choice: TodoChoice = frame
       ? {
           destination: frame.destination,
           sidebarMode: frame.sidebarMode,
@@ -244,6 +245,8 @@ export class Session {
           hiddenLists: [...frame.hiddenLists],
         }
       : this.host.stored(TODO_CHOICE_MEMBERS);
+    const held = this.host.heldSidebarMode();
+    return held ? { ...choice, sidebarMode: held } : choice;
   }
 
   /**

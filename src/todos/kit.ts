@@ -131,8 +131,18 @@ export interface TodoHost {
   root(): ShadowRoot | null;
   /** What this device chose for the card's to-dos, the members asked for. */
   stored(members: ChoiceMembers): TodoChoice;
-  /** Records a viewer's choice on this device; nothing while edited or in the overlay. */
+  /**
+   * Records a viewer's choice on this device; nothing while edited or in the overlay. The card
+   * holds the sidebar's mode for its own life all the same (`heldSidebarMode`).
+   */
   store(patch: TodoChoice): void;
+  /**
+   * The sidebar's mode a viewer last chose on this card, whether or not storage took it: the
+   * overlay's card stores nothing, and a device may refuse. It outlives the sidebar it was chosen
+   * in, which the To-dos view, a layout without one, a narrow width and a reconnect all dispose,
+   * and goes with Reset and a new configuration (spec §6.3).
+   */
+  heldSidebarMode(): TodoChoice['sidebarMode'];
   /** Opens the card's popover on a to-do session, beside a control. */
   openPopover(session: TodoPopoverSession, anchor?: Element): void;
   /** Whether the card can add an event now, which draws the add form's switch (spec §10.1). */

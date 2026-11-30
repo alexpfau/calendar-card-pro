@@ -1786,8 +1786,10 @@ class CalendarCardPro extends LitElement {
           ? {}
           : TodoChoice.readTodoChoice(this._configFingerprint, undefined, members),
       store: (patch) => {
+        if (patch.sidebarMode && !this._isBeingEdited) this._heldSidebarMode = patch.sidebarMode;
         this._storeTodoChoice(patch);
       },
+      heldSidebarMode: () => this._heldSidebarMode,
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
       addsEvents: () => this._canAddEvents,
       openShared: (add, day, anchor) =>
@@ -1913,6 +1915,12 @@ class CalendarCardPro extends LitElement {
 
   /** The device's own sidebar choice, read only while `◧` is drawn (spec §6.3). */
   private _storedSidebar?: boolean;
+
+  /**
+   * The sidebar's mode a viewer chose on this card, held here because the sidebar is disposed
+   * whenever it is not drawn and the overlay stores nothing (spec §6.3).
+   */
+  private _heldSidebarMode?: Types.TodoSidebarMode;
 
   /** The to-do surfaces this card draws, made once `todos.js` is here, disposed on disconnect. */
   private readonly _todoSurfaces = new Map<'sidebar' | 'view', TodoSurfaceHandle>();
@@ -3648,6 +3656,7 @@ class CalendarCardPro extends LitElement {
   private _deactivateTodos(): void {
     this._todosShown = false;
     this._storedSidebar = undefined;
+    this._heldSidebarMode = undefined;
     this._sidebarDecided = false;
     this._listsMatchStorage = true;
     for (const surface of this._todoSurfaces.values()) surface.dispose();
@@ -10308,6 +10317,7 @@ class CalendarCardPro extends LitElement {
     this._todoHold = null;
     this._todoCold = this._todosShown && setup.kind === 'mixed';
     this._storedSidebar = todo.sidebarOpen;
+    this._heldSidebarMode = undefined;
     this._sidebarDecided = false;
     this._listsMatchStorage = true;
 
@@ -10346,6 +10356,7 @@ class CalendarCardPro extends LitElement {
     // sidebar; shown, never stored.
     this._todosShown = frame.todos?.surface === 'todos' && frame.todos.setup.reachable;
     this._storedSidebar = frame.todos?.sidebarOpen;
+    this._heldSidebarMode = undefined;
     const calendars = new Set(this._filterIds);
     const hidden = frame.hidden.filter((id) => calendars.has(id));
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
@@ -13893,6 +13904,7 @@ class CalendarCardPro extends LitElement {
       }
       this._todosShown = shows;
       this._storedSidebar = undefined;
+      this._heldSidebarMode = undefined;
       this._sidebarDecided = false;
       // The sidebar's mode starts over with it, the author's again (spec §6.3).
       this._todoSurfaces.get('sidebar')?.dispose();
