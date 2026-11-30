@@ -2122,7 +2122,7 @@ describe('Save and Add', () => {
   });
 
   it('grows the title to its words where the browser cannot size a field so itself', async () => {
-    const { el, root, type } = await open({});
+    const { root, type } = await open({});
     const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
     Object.defineProperty(title, 'scrollHeight', { configurable: true, get: () => 96 });
     vi.stubGlobal('CSS', { supports: () => false });
@@ -2132,8 +2132,6 @@ describe('Save and Add', () => {
     title.style.height = '';
     vi.stubGlobal('CSS', { supports: (property: string) => property === 'field-sizing' });
     await type('textarea.title', 'Swim');
-    el.requestUpdate();
-    await el.updateComplete;
     expect(title.style.height).toBe('');
   });
 

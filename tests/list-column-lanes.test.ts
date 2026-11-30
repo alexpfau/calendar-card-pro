@@ -516,7 +516,7 @@ describe('columns drawing lanes', () => {
         .filter((each) => element.matches(each.selectorText))
         .map((each) => each.style.getPropertyValue(property).replace(/\s/g, ''))
         .filter(Boolean)
-        .at(-1);
+        .pop();
     const days = $$(card, '.column-grid.with-lanes > .day-column');
     expect(days).toHaveLength(2);
     for (const day of days) {
