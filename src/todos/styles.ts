@@ -2097,20 +2097,33 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-inline: auto;
     }
 
+    /* A Columns day narrower than 140px has no room beside its date, so the entry goes under it,
+       in room the header keeps below its date. The width is read by percentages, which every
+       rule here resolves against the day's own width, each a step clamped from a slope so steep
+       that all three turn over between 139.999px and 140px, less than a layout unit apart. No
+       container query: the day column would have to be the container, and container-type brings
+       layout containment with it in Chromium, which ends a subgrid. A laned day column is one,
+       so today's lanes took rows of their own and fell out of line with every other day's
+       (backlog item 508). */
     .day-column > .todo-entry-date {
       box-sizing: border-box;
-      align-self: flex-end;
+      align-self: flex-start;
       block-size: 24px;
       margin-block: calc(-24px - var(--calendar-card-column-header-gap, 8px))
         var(--calendar-card-column-header-gap, 8px);
-    }
-
-    .day-column:has(> .todo-entry-date) {
-      container: todo-day / inline-size;
+      /* At the end where the day is 140px wide or more; at the start under it, its end margin
+         then wider than the room, which leaves the auto start margin none. */
+      margin-inline: auto clamp(0px, (140px - 100%) * 1000000, 100%);
     }
 
     .day-column:has(> .todo-entry-date) .column-date-content {
-      padding-inline-end: 56px;
+      padding-inline-end: clamp(0px, (100% - 139.999px) * 56000, 56px);
+    }
+
+    .day-column:has(> .todo-entry-date) > .column-day-header {
+      padding-block-end: calc(
+        var(--calendar-card-column-header-gap, 8px) + clamp(0px, (140px - 100%) * 28000, 28px)
+      );
     }
 
     /* A date that keeps room for the overdue entry holds its weather to the weather's own track, so
@@ -2137,30 +2150,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset-inline-start: -8px;
     }
 
-    /* Too narrow to stand beside the date: under it, in room the header keeps below its date. */
-    @container todo-day (width < 140px) {
-      .day-column > .todo-entry-date {
-        align-self: flex-start;
-        justify-self: start;
-      }
-      .day-column .column-date-content {
-        padding-inline-end: 0;
-      }
-      .day-column > .column-day-header {
-        padding-block-end: calc(var(--calendar-card-column-header-gap, 8px) + 28px);
-      }
-    }
-
     /* A laned Columns grid lays each day out on its rows: the entry shares the header's. */
     .column-grid.with-lanes > .day-column:has(> .todo-entry-date) > .column-day-header,
     .column-grid.with-lanes > .day-column > .todo-entry-date {
       grid-area: 1 / 1;
     }
 
+    /* As a grid item it takes no auto margin, which WebKit leaves negative where there is less
+       than no room, drawing the entry outside its day. At the end, safely: its end margin wider
+       than the room below 140px overflows the end, and safe alignment then puts it at the start. */
     .column-grid.with-lanes > .day-column > .todo-entry-date {
-      justify-self: end;
+      justify-self: safe end;
       align-self: end;
       margin-block: 0 var(--calendar-card-column-header-gap, 8px);
+      margin-inline-start: 0;
     }
 
     /* "+N more" at the end of a List or Columns day, plain secondary text as Month's. */
