@@ -511,6 +511,23 @@ describe('List', () => {
     expect($$(none, '.todo-cell, .todo-entry')).toEqual([]);
   });
 
+  it('cuts a later day holding events alone where an earlier day’s to-dos spent the budget', async () => {
+    lists = { [CHORES]: [pushed('c1', 'Call the dentist', { due: '2026-06-17' })], [SHOPPING]: [] };
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const card = await mount({ view: 'list', days_to_show: 3, compact_events_to_show: 4 });
+    // Today draws the to-do and both its events left; Thursday, no to-do on it, gets the one row
+    // the budget leaves, and draws it as a day of events.
+    expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
+      '○ Call the dentist',
+      'Dentist',
+      'Football',
+    ]);
+    const thursday = dayOf(card, '2026-06-18')!;
+    expect(rowsOf(thursday)).toEqual(['Review']);
+    expect(thursday.querySelector('.todo-cell, [data-todo-day]')).toBeNull();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('skips events alone under skip_first_events, a day’s to-dos staying on it', async () => {
     const card = await mount({ view: 'list', days_to_show: 7, skip_first_events: 1 });
     // Dentist, today's first event List draws, is skipped; today's to-dos stay.
