@@ -78,7 +78,8 @@ export const todoSeamStyles: CSSResult = css`
      end is a .card-toolbar for the toolbar's fills, without the toolbar's inset.
      Where the end does not fit beside the title's longest word, it takes a line of its own under
      the title and wraps there, its controls at the line's end: the title's words no longer run
-     under the controls, and in an overlay narrower than about 200px Close stays inside the card.
+     under the controls, at any width, and in an overlay narrower than about 200px Close stays
+     inside the card. Where the longest word fits, nothing moves.
      The title's basis is what moves the end only then: beside the end the title takes the room
      left, as it did. A browser without min-content there, Safari before 16, keeps the basis of 0,
      which moves the end only where it does not fit at all. */
@@ -112,6 +113,12 @@ export const todoSeamStyles: CSSResult = css`
     margin-block: calc((1.33em - 36px) / 2);
     margin-inline-start: auto;
     padding-inline-start: 0;
+  }
+
+  /* The room kept for + is as tall as +, so a line it holds alone, in an overlay too narrow for
+     the controls on one line, does not grow, moving the switcher and Close, when + arrives. */
+  .todo-title-end > .todos-slot {
+    block-size: 36px;
   }
 
   /* The To-dos view's heading row: the title as the small label it is over the month, drawn in

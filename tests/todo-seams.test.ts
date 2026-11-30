@@ -1138,6 +1138,7 @@ describe('the seams’ stylesheet', () => {
       '.todo-title-row',
       '.todo-title-row > .card-header',
       '.todo-title-end',
+      '.todo-title-end > .todos-slot',
       '.toolbar-heading.todos-body',
     ];
     expect(
@@ -1175,6 +1176,8 @@ describe('the seams’ stylesheet', () => {
       ['.todo-title-end', 'margin-block', 'calc((1.33em - 36px) / 2)'],
       ['.todo-title-end', 'margin-inline-start', 'auto'],
       ['.todo-title-end', 'padding-inline-start', '0'],
+      // The room kept for + as tall as +, so a line it holds alone does not grow when + arrives.
+      ['.todo-title-end > .todos-slot', 'block-size', '36px'],
       ['.toolbar-heading.todos-body', 'margin-bottom', '0'],
       ['.toolbar-heading.todos-body', 'padding-inline-start', '0'],
     ]);
