@@ -2922,20 +2922,14 @@ describe('what the to-do stylesheet keeps', () => {
         .flatMap((rule) => rule.declarations);
     for (const cell of ['.day-table td.todo-cell', '.column-events > .todo-cell']) {
       expect(of(`${cell} > .todo-row`)).toEqual([
-        'align-items: stretch',
-        'min-block-size: 0',
+        // At least 24px tall, so a check target never reaches into the next row.
+        'min-block-size: 24px',
         'margin-inline-start: -8px',
         'border-radius: 0',
       ]);
-      expect(of(`${cell} .todo-check`)).toEqual([
-        'box-sizing: border-box',
-        'inline-size: 26px',
-        'block-size: auto',
-        'min-block-size: 24px',
-        'place-items: start center',
-        'padding-block-start: calc(var(--calendar-card-event-spacing, 4px) + 0.225em)',
-        'font-size: var(--calendar-card-font-size-event, inherit)',
-      ]);
+      // Its ring set on its title's first line by the shared rule, its target 24px tall from it
+      // (backlog item 512, tests/todo-sidebar.test.ts).
+      expect(of(`${cell} .todo-check`)).toEqual(['--todo-ring-size: 1.15em', 'inline-size: 26px']);
       expect(of(`${cell} .todo-body`)).toEqual([
         'align-items: flex-start',
         'min-block-size: 0',

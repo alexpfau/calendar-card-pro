@@ -10,6 +10,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -377,19 +378,23 @@ describe('the sidebar', () => {
     expect(declared(one, 'min-block-size')).toContain('36px');
     expect(declared(two, 'min-block-size')).not.toContain('36px');
     for (const row of [drawnRow, one]) {
-      expect(declared(row.querySelector('.todo-check')!, 'block-size')).toContain('36px');
+      // The check cell is one line of its title, whatever the row's height (backlog item 512).
+      expect(declared(row.querySelector('.todo-check')!, 'block-size')).toEqual([]);
       expect(declared(row.querySelector('.todo-body')!, 'min-block-size')).toContain('36px');
       // No block padding: a read-only row's check cell sits inside it, and a status line fits.
       expect(declared(row.querySelector('.todo-body')!, 'padding-block')).toContain('0');
     }
-    expect(declared(two.querySelector('.todo-check')!, 'block-size')).not.toContain('36px');
     expect(declared(two.querySelector('.todo-body')!, 'min-block-size')).not.toContain('36px');
     // Two lines a row, as Today mode always draws them: 44 px again.
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card);
     const todayRow = $(card, '[data-block-key="today"] .todo-rows > .todo-row')!;
-    expect(declared(todayRow.querySelector('.todo-check')!, 'block-size')).toEqual(['44px']);
-    expect(declared(todayRow.querySelector('.todo-body')!, 'min-block-size')).toEqual(['44px']);
+    expect(declared(todayRow.querySelector('.todo-check')!, 'block-size')).toEqual([]);
+    // 100% of the row, which is held at 44 px, wins over the button's own 44 px.
+    expect(declared(todayRow.querySelector('.todo-body')!, 'min-block-size')).toEqual([
+      '100%',
+      '44px',
+    ]);
   });
 
   it('draws nothing visible until it is measured, then each list at its share', async () => {
@@ -1668,27 +1673,30 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     const hover = 'background-color: var(--todo-row-wash-hover);';
     const pressed = 'background-color: var(--todo-row-wash-pressed);';
     const ring = 'outline: var(--todo-row-focus-ring); outline-offset: -2px;';
+    // Backlog item 499: the whole row, while its details button is under a real pointer, and
+    // pressed everywhere, as an event is, touch included; where :has is. Every row the card draws,
+    // the List and Columns days', the Day List's and the Day Panel's too (backlog item 511).
+    const row = '.todo-row';
+    expect(at(`${row}:has(> .todo-body:hover)`)).toEqual([
+      `${has} @media (hover: hover) | ${hover}`,
+    ]);
+    expect(at(`${row}:has(> .todo-body:active)`)).toEqual([`${has} | ${pressed}`]);
+    // Without it, the button alone; with it, the button gives way, so no wash doubles.
+    expect(at(`${row} > .todo-body:hover`)).toEqual([
+      `@media (hover: hover) | ${hover}`,
+      `${has} | background-color: transparent;`,
+    ]);
+    expect(at(`${row} > .todo-body:active`)).toEqual([
+      ` | ${pressed}`,
+      `${has} | background-color: transparent;`,
+    ]);
     for (const surface of ['.todo-sb', '.todo-view-surface']) {
-      const row = `${surface} .todo-row`;
-      // Backlog item 499: the whole row, while its details button is under a real pointer, and
-      // pressed everywhere, as an event is, touch included; where :has is.
-      expect(at(`${row}:has(> .todo-body:hover)`)).toEqual([
-        `${has} @media (hover: hover) | ${hover}`,
-      ]);
-      expect(at(`${row}:has(> .todo-body:active)`)).toEqual([`${has} | ${pressed}`]);
-      // Without it, the button alone; with it, the button gives way, so no wash doubles.
-      expect(at(`${row} > .todo-body:hover`)).toEqual([
-        `@media (hover: hover) | ${hover}`,
-        `${has} | background-color: transparent;`,
-      ]);
-      expect(at(`${row} > .todo-body:active`)).toEqual([
-        ` | ${pressed}`,
-        `${has} | background-color: transparent;`,
-      ]);
       // The keyboard's ring on the row in the event's values, the button's own given up for it,
       // both only where :has is, so a browser without it keeps the button's ring.
-      expect(at(`${row}:has(> .todo-body:focus-visible)`)).toEqual([`${has} | ${ring}`]);
-      expect(at(`${row} > .todo-body:focus-visible`)).toEqual([`${has} | outline: none;`]);
+      expect(at(`${surface} ${row}:has(> .todo-body:focus-visible)`)).toEqual([`${has} | ${ring}`]);
+      expect(at(`${surface} ${row} > .todo-body:focus-visible`)).toEqual([
+        `${has} | outline: none;`,
+      ]);
     }
     // A failed quick add, a button the width of the row, answers the same.
     const failed = '.todo-view-surface button.todo-row.todo-failed';
@@ -1699,5 +1707,111 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     for (const row of [...sidebar, ...view.filter((each) => each.classList.contains('todo-row'))]) {
       expect(row.querySelector(':scope > .todo-body'), row.outerHTML).not.toBeNull();
     }
+  });
+});
+
+describe('a to-do ring beside words (backlog items 510 and 512)', () => {
+  /** Every declaration the to-do sheet makes for a selector, outside every at-rule, in order. */
+  const of = (selector: string) =>
+    declarations(todoStyles(css).cssText)
+      .filter((decl) => decl.at.length === 0 && decl.selectors.includes(selector))
+      .map(({ property, value }) => `${property}: ${value}`);
+  const lowered = (size: string) => [`calc(${size} / 2 - 0.35em)`, `calc(${size} / 2 - 0.5cap)`];
+
+  it('centers every ring on its text’s capitals by one rule, pinned by value', () => {
+    const all = declarations(todoStyles(css).cssText);
+    const at = (selector: string, rule: string) =>
+      all
+        .filter((decl) => decl.at.join(' ') === rule && decl.selectors.includes(selector))
+        .map(({ property, value }) => `${property}: ${value}`);
+    const capped = '@supports (height: 1cap)';
+    // A ring in a check cell: a line of the cell, which shares its title's baseline, lowered by
+    // half its size less half the cap height; 0.35em where the cap unit is unknown, the cap form
+    // behind @supports, since a value holding var() is not checked until it is used.
+    expect(at('.todo-check > .todo-ring', '')).toEqual([
+      'display: inline-block',
+      'vertical-align: calc(0.35em - var(--todo-ring-size, 1.25em) / 2)',
+    ]);
+    expect(at('.todo-check > .todo-ring', capped)).toEqual([
+      'vertical-align: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2)',
+    ]);
+    // A ring standing among its words' boxes, a narrow Columns row's drawn ring among them: on
+    // their baseline, its bottom edge its own, moved down by the same amount.
+    for (const ring of [
+      '.todo-done-row > .todo-ring',
+      '.todo-line-ring',
+      '.todo-cell .todo-body::before',
+    ]) {
+      expect(at(ring, '').slice(0, 3), ring).toEqual([
+        'align-self: baseline',
+        'position: relative',
+        `inset-block-start: ${lowered('var(--todo-ring-size, 1.25em)')[0]}`,
+      ]);
+      expect(at(ring, capped), ring).toEqual([
+        `inset-block-start: ${lowered('var(--todo-ring-size, 1.25em)')[1]}`,
+      ]);
+    }
+    // The words they stand beside.
+    for (const words of [
+      '.todo-cell .todo-body > .todo-text',
+      '.todo-add-line > .todo-check',
+      '.todo-add-field',
+      '.todo-done-row > span:not(.todo-ring)',
+      '.todo-line > .month-line-title',
+      '.todo-grid-pill > .todo-grid-title',
+      '.todo-grid-marker > .todo-grid-title',
+      '.todo-body-whole > .todo-check',
+      '.todo-body-whole > .todo-text',
+    ]) {
+      expect(of(words), words).toContain('align-self: baseline');
+    }
+    // A row: the cell and the text on one baseline, the text filling the row.
+    expect(of('.todo-row')).toEqual([
+      'position: relative',
+      'display: grid',
+      'grid-template-columns: auto minmax(0, 1fr)',
+      'grid-auto-columns: auto',
+      'grid-auto-flow: column',
+      'align-items: baseline',
+      'min-block-size: 44px',
+      'border-radius: 10px',
+    ]);
+    // The text in its own column, even where a narrow row hides the check cell.
+    expect(of('.todo-row > .todo-body')).toEqual(['grid-column: 2', 'min-block-size: 100%']);
+    // The dot lies over the ring, so the ring holds nothing to take a baseline from.
+    expect(of('.todo-ring::before').slice(0, 4)).toEqual([
+      "content: ''",
+      'position: absolute',
+      'inset: 0',
+      'margin: auto',
+    ]);
+  });
+
+  it('draws a ring in its title’s font, the same size in every engine, its target 24px+', () => {
+    // An input ring took the browser's control font, 13.33px in Chromium and 11px in WebKit.
+    expect(of('.todo-ring')).toContain('font-size: inherit');
+    expect(of('.todo-ring')).toContain('inline-size: var(--todo-ring-size, 1.25em)');
+    expect(of('.todo-check')).toEqual([
+      '--todo-ring-size: 1.25em',
+      'display: block',
+      'inline-size: 44px',
+      'font-size: var(--calendar-card-font-size-event, inherit)',
+      'text-align: center',
+    ]);
+    // Its target as tall as its row, which is at least 24px, from the row's top to its end, so no
+    // two rows' targets overlap.
+    expect(of('label.todo-check::before')).toEqual([
+      "content: ''",
+      'position: absolute',
+      'inset-block: 0',
+      'inset-inline-start: 0',
+      'inline-size: inherit',
+    ]);
+    expect(of('.todo-row')).toContain('position: relative');
+    expect(of('.todo-add-line > .todo-check')).toContain('font-size: inherit');
+    expect(of('.todo-line > .todo-line-ring')).toEqual([
+      '--todo-ring-size: 1.1em',
+      'font-size: var(--calendar-card-font-size-event)',
+    ]);
   });
 });

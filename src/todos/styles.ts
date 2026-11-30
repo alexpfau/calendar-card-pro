@@ -567,11 +567,44 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: column;
     }
 
+    /* A row is its check cell and its text, on one baseline (Rings Beside Words, below). Its text
+       fills the row's height and centers its lines in it, so the cell follows the first line
+       wherever that falls; what follows the text, as its (i), takes a column of its own. A read-only
+       row is one button, which holds both. */
     .todo-row {
-      display: flex;
-      align-items: center;
+      position: relative;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-auto-columns: auto;
+      grid-auto-flow: column;
+      align-items: baseline;
       min-block-size: 44px;
       border-radius: 10px;
+    }
+
+    .todo-row > .todo-body,
+    .todo-row > .todo-text {
+      grid-column: 2;
+      min-block-size: 100%;
+    }
+
+    .todo-row > .todo-text {
+      justify-content: center;
+    }
+
+    .todo-row > .todo-body-whole {
+      grid-column: 1 / -1;
+    }
+
+    .todo-body.todo-body-whole {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+    }
+
+    .todo-body-whole > .todo-check,
+    .todo-body-whole > .todo-text {
+      align-self: baseline;
     }
 
     /* In the sidebar and the To-dos view a row answers the pointer and the keyboard as a List view
@@ -582,15 +615,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        in the field, and answers the same. Without :has the details button washes alone and keeps
        its own ring; with it the row takes both, and the button's wash gives way, so none doubles. */
     @media (hover: hover) {
-      .todo-sb .todo-row > .todo-body:hover,
-      .todo-view-surface .todo-row > .todo-body:hover,
+      .todo-row > .todo-body:hover,
       .todo-view-surface button.todo-row.todo-failed:hover {
         background-color: var(--todo-row-wash-hover);
       }
     }
 
-    .todo-sb .todo-row > .todo-body:active,
-    .todo-view-surface .todo-row > .todo-body:active,
+    .todo-row > .todo-body:active,
     .todo-view-surface button.todo-row.todo-failed:active {
       background-color: var(--todo-row-wash-pressed);
     }
@@ -602,21 +633,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @supports selector(:has(*)) {
       @media (hover: hover) {
-        .todo-sb .todo-row:has(> .todo-body:hover),
-        .todo-view-surface .todo-row:has(> .todo-body:hover) {
+        .todo-row:has(> .todo-body:hover) {
           background-color: var(--todo-row-wash-hover);
         }
       }
 
-      .todo-sb .todo-row:has(> .todo-body:active),
-      .todo-view-surface .todo-row:has(> .todo-body:active) {
+      .todo-row:has(> .todo-body:active) {
         background-color: var(--todo-row-wash-pressed);
       }
 
-      .todo-sb .todo-row > .todo-body:hover,
-      .todo-view-surface .todo-row > .todo-body:hover,
-      .todo-sb .todo-row > .todo-body:active,
-      .todo-view-surface .todo-row > .todo-body:active {
+      .todo-row > .todo-body:hover,
+      .todo-row > .todo-body:active {
         background-color: transparent;
       }
 
@@ -632,17 +659,92 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    .todo-check {
-      flex: none;
-      display: grid;
-      place-items: center;
-      inline-size: 44px;
-      block-size: 44px;
+    /* ===== Rings Beside Words (backlog item 512) =====
+       Every to-do ring that stands beside text is centered on the middle of that text's capitals,
+       by one rule: the ring stands on the text's baseline and is lowered by half its size less
+       half the cap height, so its center sits half a cap height above the baseline, whatever the
+       font, size, line height or number of lines. Centering the two boxes on each other put a
+       ring between a two-line row's lines, and below or above a title whose line height was not
+       the ring's. A ring in a check cell is set in a line of the cell, which shares the text's
+       baseline (vertical-align, lowered by the same amount); a ring beside its words in a line of
+       boxes is a box on their baseline, its bottom edge taken as its own (moved down by the same
+       amount). Its size is --todo-ring-size, set by its cell or itself, and it is drawn in its
+       text's font: an input ring inherits it rather than the browser's control font, which made
+       it 16.7px in Chromium and 13.75px in WebKit (backlog item 510). The cap unit's stand-in is
+       0.35em, written apart, behind @supports: a value holding var() is not checked until it is
+       used, so an engine without the unit would take the cap form and lose both. A Columns row too
+       narrow for its check cell draws its ring before its title, by the second form. */
+    .todo-check > .todo-ring {
+      display: inline-block;
+      vertical-align: calc(0.35em - var(--todo-ring-size, 1.25em) / 2);
     }
 
-    /* The whole 44 px cell checks its box, not the ring alone (spec 4.1). */
+    .todo-done-row > .todo-ring,
+    .todo-line-ring,
+    .todo-cell .todo-body::before {
+      align-self: baseline;
+      position: relative;
+      inset-block-start: calc(var(--todo-ring-size, 1.25em) / 2 - 0.35em);
+    }
+
+    @supports (height: 1cap) {
+      .todo-check > .todo-ring {
+        vertical-align: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2);
+      }
+
+      .todo-done-row > .todo-ring,
+      .todo-line-ring,
+      .todo-cell .todo-body::before {
+        inset-block-start: calc(var(--todo-ring-size, 1.25em) / 2 - 0.5cap);
+      }
+    }
+
+    /* The words a ring stands beside, and a check cell beside a field, on one baseline. */
+    .todo-cell .todo-body > .todo-text,
+    .todo-add-line > .todo-check,
+    .todo-add-field,
+    .todo-done-row > span:not(.todo-ring),
+    .todo-line > .month-line-title,
+    .todo-grid-pill > .todo-grid-title,
+    .todo-grid-marker > .todo-grid-title {
+      align-self: baseline;
+    }
+
+    /* A wide month's line is set in the day's font and its title in the events'; its ring is drawn
+       in the title's, at about the size it had in the day's. */
+    .todo-line > .todo-line-ring {
+      --todo-ring-size: 1.1em;
+      font-size: var(--calendar-card-font-size-event);
+    }
+
+    /* The check cell is one line in the title's font, as wide as its target, so the row keeps its
+       text's height. Its target is as tall as the row (at least 24px, spec 4.1), drawn over it from
+       the row's top to its end and from the row's start, where the cell stands, as wide as the
+       cell, so two rows' targets never overlap and none reaches the title. */
+    .todo-check {
+      --todo-ring-size: 1.25em;
+      display: block;
+      inline-size: 44px;
+      font-size: var(--calendar-card-font-size-event, inherit);
+      text-align: center;
+    }
+
+    label.todo-check::before {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: inherit;
+    }
+
+    /* The whole cell checks its box, not the ring alone (spec 4.1). */
     label.todo-check {
       cursor: pointer;
+    }
+
+    /* An add row's ring is drawn in its field's font. */
+    .todo-add-line > .todo-check {
+      font-size: inherit;
     }
 
     /* In the sidebar and the To-dos view, a to-do's text starts 4px closer to its ring, about as
@@ -656,12 +758,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-ring {
+      position: relative;
       box-sizing: border-box;
-      display: grid;
-      place-items: center;
-      inline-size: 1.25em;
-      block-size: 1.25em;
+      display: block;
+      inline-size: var(--todo-ring-size, 1.25em);
+      block-size: var(--todo-ring-size, 1.25em);
       margin: 0;
+      font-size: inherit;
       border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
       border-radius: 50%;
       background: transparent;
@@ -673,8 +776,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
+    /* The dot is laid over the ring rather than in it, so the ring holds nothing to take a baseline
+       from and stands on its bottom edge (Rings Beside Words). */
     .todo-ring::before {
       content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
       inline-size: 0.6em;
       block-size: 0.6em;
       border-radius: 50%;
@@ -702,8 +810,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-ring.thin {
-      inline-size: 16px;
-      block-size: 16px;
+      --todo-ring-size: 16px;
       border-width: 1px;
     }
 
@@ -1077,6 +1184,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        is the way in, and the (i) is not drawn. */
     .todo-row > .todo-info {
       display: none;
+      align-self: center;
     }
 
     @media (hover: hover) {
@@ -1226,19 +1334,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* Completed: a whole row, its ring at the end, that checks the to-do off or reopens it, and
        says when it was completed where that is known (spec 11.1, 13.1). */
     .todo-done-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      align-content: center;
+      column-gap: 12px;
       min-block-size: 44px;
     }
 
     label.todo-done-row {
       cursor: pointer;
-    }
-
-    .todo-done-row > .todo-ring {
-      flex: none;
     }
 
     /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
@@ -1473,19 +1578,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       ::before, so its focus ring can sit just outside it), and the + a 24px circle inside a 36px by
       44px target, the toolbar's width, which leaves 6px between the last count and the circle
       without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
-      which with the title's color and chevron is what tells a touch that they are pressable.
+      which with the title's color and chevron is what tells a touch that they are pressable. Both in
+      the toolbar's own fills, the theme's accent over its gray (todo-styles.ts).
     */
-    .todo-surface {
-      --todo-hover-fill: rgba(127, 127, 127, 0.18);
-      --todo-press-fill: rgba(127, 127, 127, 0.3);
-    }
-
-    @supports (color: color-mix(in srgb, red, blue)) {
-      .todo-surface {
-        --todo-hover-fill: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
-        --todo-press-fill: color-mix(in srgb, var(--primary-text-color) 20%, transparent);
-      }
-    }
 
     .todo-sb-head .todo-route,
     .todo-card-head .todo-route {
@@ -1547,24 +1642,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head button.todo-route:hover::before,
       .todo-card-head button.todo-route:hover::before,
       .todo-fold:hover::before {
-        background: var(--todo-hover-fill);
+        background: var(--calendar-card-toolbar-fill-hover);
       }
 
       .todo-sb-head .todo-add-to:hover::before,
       .todo-card-head .todo-add-to:hover::before {
-        background: var(--todo-hover-fill);
+        background: var(--calendar-card-toolbar-fill-hover);
       }
     }
 
     .todo-sb-head button.todo-route:active::before,
     .todo-card-head button.todo-route:active::before,
     .todo-fold:active::before {
-      background: var(--todo-press-fill);
+      background: var(--calendar-card-toolbar-fill-pressed);
     }
 
     .todo-sb-head .todo-add-to:active::before,
     .todo-card-head .todo-add-to:active::before {
-      background: var(--todo-press-fill);
+      background: var(--calendar-card-toolbar-fill-pressed);
     }
 
     .todo-sb-head button.todo-route:focus-visible,
@@ -1671,11 +1766,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: 36px;
     }
 
-    .todo-sb.one-line .todo-rows .todo-check,
-    .todo-sb-one .todo-check {
-      block-size: 36px;
-    }
-
     .todo-sb.one-line .todo-rows .todo-body,
     .todo-sb-one .todo-body {
       min-block-size: 36px;
@@ -1688,10 +1778,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     */
     .todo-sb .todo-rows > .todo-row {
       min-block-size: var(--todo-sb-row, 44px);
-    }
-
-    .todo-sb .todo-rows > .todo-row > .todo-body {
-      align-self: stretch;
     }
 
     .todo-sb-placeholder {
@@ -1742,7 +1828,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-cell > .todo-row {
-      align-items: flex-start;
       margin-inline-start: -12px;
     }
 
@@ -1754,8 +1839,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        4px past an event's. The Day List and the Day Panel keep their 44px rows. */
     .day-table td.todo-cell > .todo-row,
     .column-events > .todo-cell > .todo-row {
-      align-items: stretch;
-      min-block-size: 0;
+      min-block-size: 24px;
       margin-inline-start: -8px;
       border-radius: 0;
     }
@@ -1770,25 +1854,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .day-table td.todo-cell .todo-check,
     .column-events > .todo-cell .todo-check {
-      box-sizing: border-box;
+      --todo-ring-size: 1.15em;
       inline-size: 26px;
-      block-size: auto;
-      min-block-size: 24px;
-      place-items: start center;
-      padding-block-start: calc(var(--calendar-card-event-spacing, 4px) + 0.225em);
-      font-size: var(--calendar-card-font-size-event, inherit);
-    }
-
-    /* A read-only row's check sits inside its whole-row button, whose padding it shares. */
-    .day-table td.todo-cell .todo-body-whole > .todo-check,
-    .column-events > .todo-cell .todo-body-whole > .todo-check {
-      padding-block-start: 0.225em;
-    }
-
-    .day-table td.todo-cell .todo-ring:not(.thin),
-    .column-events > .todo-cell .todo-ring:not(.thin) {
-      inline-size: 1.15em;
-      block-size: 1.15em;
     }
 
     .day-table td.todo-cell .todo-body,
@@ -1900,10 +1967,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       overflow-wrap: anywhere;
     }
 
-    .todo-cell .todo-body {
-      align-self: stretch;
-    }
-
     /* The Day List's and the Day Panel's rows put the time at the line's end. */
     .month-day-table .todo-cell .todo-text {
       flex: 1 1 auto;
@@ -1927,13 +1990,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         display: none;
       }
       .todo-cell .todo-body::before {
+        --todo-ring-size: 0.85em;
         content: '';
         flex: none;
         box-sizing: border-box;
-        inline-size: 0.85em;
-        block-size: 0.85em;
-        margin-block-start: 0.175em;
+        inline-size: var(--todo-ring-size);
+        block-size: var(--todo-ring-size);
         margin-inline: 8px 6px;
+        font-size: var(--calendar-card-font-size-event, inherit);
         border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
         border-radius: 50%;
       }
@@ -2237,8 +2301,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        ring's center, in the event's font. */
     @container todo-cell (width < 140px) {
       .day-line .todo-cell .todo-body::before {
-        font-size: var(--calendar-card-font-size-event, inherit);
-        margin-block-start: 0.375em;
         margin-inline-start: calc(13px - 0.425em);
       }
     }
@@ -2328,10 +2390,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-line-ring {
+      --todo-ring-size: 0.85em;
       flex: none;
       box-sizing: border-box;
-      inline-size: 0.85em;
-      block-size: 0.85em;
+      inline-size: var(--todo-ring-size);
+      block-size: var(--todo-ring-size);
       border: 1.5px solid var(--calendar-card-todo-ring, var(--secondary-text-color));
       border-radius: 50%;
     }
@@ -2825,6 +2888,64 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-marker:not(.todo-completed) {
         background: var(--calendar-card-todo-marker, rgba(128, 128, 128, 0.14));
       }
+    }
+
+    /* ===== Hover & Press (backlog item 511) =====
+       Every to-do control answers the pointer and a press in the card's own colors, the theme's
+       accent, never a gray of its own. A control of the toolbar's kind, a tile, a list's row in the
+       rail, the sidebar's Today and Lists, a button and an (i), takes the toolbar's fills; a link,
+       "+N more" and Open To-dos, washes as the card's own "+N more" does; a Month line, a Grid pill
+       or marker and an overdue entry that open something wash over their own tint as an event does.
+       Grid's and Month's "+N more" are the card's own, and answer as they do on every card. Hover only where
+       there is a real pointer; pressed everywhere. */
+    @media (hover: hover) {
+      .todo-tile:not(.selected):hover,
+      .todo-rail-row:not(.selected):hover,
+      .todo-sb-segment:not([aria-pressed='true']):hover,
+      .todo-button:not([disabled]):hover,
+      .todo-info:hover,
+      .todo-add-info:hover {
+        background: var(--calendar-card-toolbar-fill-hover);
+      }
+
+      button.todo-sb-more:hover,
+      .todo-more:hover,
+      .todo-sb-foot .todo-route:hover,
+      .todo-cal-more:hover {
+        background-color: var(--todo-row-wash-hover);
+      }
+
+      .todo-line[role='button']:hover,
+      button.todo-grid-pill:hover,
+      button.todo-grid-marker:hover,
+      button.todo-entry:hover,
+      button.todo-grid-overdue:hover {
+        box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-hover);
+      }
+    }
+
+    .todo-tile:not(.selected):active,
+    .todo-rail-row:not(.selected):active,
+    .todo-sb-segment:not([aria-pressed='true']):active,
+    .todo-button:not([disabled]):active,
+    .todo-info:active,
+    .todo-add-info:active {
+      background: var(--calendar-card-toolbar-fill-pressed);
+    }
+
+    button.todo-sb-more:active,
+    .todo-more:active,
+    .todo-sb-foot .todo-route:active,
+    .todo-cal-more:active {
+      background-color: var(--todo-row-wash-pressed);
+    }
+
+    .todo-line[role='button']:active,
+    button.todo-grid-pill:active,
+    button.todo-grid-marker:active,
+    button.todo-entry:active,
+    button.todo-grid-overdue:active {
+      box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-pressed);
     }
 
     @media (prefers-reduced-motion: reduce) {
