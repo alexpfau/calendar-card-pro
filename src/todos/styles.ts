@@ -1147,12 +1147,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    .todo-sb-section-overdue {
+    /* A Today heading's Overdue word, and its chevron, in the overdue ink; as specific as
+       .todo-route .todo-list-name, which would otherwise win. Today's word and chevron take the
+       heading ink, of the primary color: the primary color itself falls short of 4.5:1 as text. */
+    .todo-route .todo-list-name.todo-sb-section-overdue,
+    .todo-sb-head .todo-chevron.todo-sb-section-overdue {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
-    }
-
-    .todo-sb-section-today {
-      color: var(--primary-color);
     }
 
     .todo-sb-status {

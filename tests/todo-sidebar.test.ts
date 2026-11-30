@@ -447,6 +447,23 @@ describe('the sidebar', () => {
     document.dispatchEvent(new PointerEvent('pointerup'));
   });
 
+  it('hands focus from a list’s last row that leaves to its route button, not its heading', async () => {
+    const at = home();
+    const card = await mount(CARD, at, 1200, { shopping: [pushed('milk', 'Milk')] });
+    await measure(card, { height: 600 });
+    modality.keyboard = true;
+    const body = $(card, `[data-key="${CSS.escape(key(SHOPPING, 'milk'))}"] .todo-body`)!;
+    body.focus();
+    await settle([card]);
+    // Deleted elsewhere while held by keyboard focus: a placeholder, nothing left to focus in it.
+    at.fake.push(SHOPPING, []);
+    await settle([card]);
+    expect(drawn(card, `list:${SHOPPING}`)).toEqual(['(gone milk)']);
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, `[data-block-key="list:${SHOPPING}"] h3 .todo-route`),
+    );
+  });
+
   it('hands focus from a "+N more" that goes to its list’s route', async () => {
     const at = home();
     const card = await mount(CARD, at);
@@ -1191,16 +1208,33 @@ describe('the sidebar’s slots and geometry', () => {
         );
     expect(winning(chevron, 'color')).toBe('var(--todo-heading-ink)');
     expect(winning(chevron, 'color')).toBe(winning($(card, `${head} .todo-list-name`)!, 'color'));
-    // A Today heading's chevron reads in the ink its word does.
+    // A Today heading's word takes its section's ink, Overdue the overdue ink and Today a
+    // heading ink of the primary color, and its chevron the same; Coming Up reads in the text's.
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card, { height: 600 });
-    for (const section of ['overdue', 'today', 'coming']) {
+    const inks = {
+      overdue: 'var(--calendar-card-todo-overdue, var(--todo-overdue-ink))',
+      today: 'var(--todo-heading-ink)',
+    };
+    for (const [section, ink] of Object.entries(inks)) {
       const at = `[data-block-key="${section}"] .todo-sb-head`;
-      expect(winning($(card, `${at} .todo-chevron`)!, 'color'), section).toBe('inherit');
-      expect(winning($(card, `${at} .todo-list-name`)!, 'color'), section).toBe(
-        'var(--todo-heading-ink)',
-      );
+      expect(winning($(card, `${at} .todo-list-name`)!, 'color'), section).toBe(ink);
+      expect(winning($(card, `${at} .todo-chevron`)!, 'color'), section).toBe(ink);
     }
+    // Today's heading ink is defined where it is read: both carry .todo-list-heading.
+    for (const part of ['.todo-list-name', '.todo-chevron']) {
+      expect(
+        $(card, `[data-block-key="today"] .todo-sb-head ${part}`)?.classList.contains(
+          'todo-list-heading',
+        ),
+        part,
+      ).toBe(true);
+    }
+    const coming = '[data-block-key="coming"] .todo-sb-head';
+    expect($(card, `${coming} .todo-list-name`)?.classList.contains('todo-list-heading')).toBe(
+      false,
+    );
+    expect(winning($(card, `${coming} .todo-chevron`)!, 'color')).toBe('inherit');
     await press(card, '.todo-sb-segment[data-mode="lists"]');
     await measure(card, { height: 600 });
     // Shopping holds nothing overdue: one chip, never an empty one.

@@ -460,6 +460,16 @@ export function createSidebar(
           : s.comingUp;
   };
 
+  /**
+   * The ink class a Today-mode section's word and chevron share: Overdue's own, Today's a
+   * heading ink of the primary color (`.todo-list-heading` with no list color), Coming Up none.
+   *
+   * @param key - The section
+   * @returns The class, with its leading space, or none
+   */
+  const sectionInk = (key: string) =>
+    key === 'overdue' ? ' todo-sb-section-overdue' : key === 'today' ? ' todo-list-heading' : '';
+
   /** Where a Today-mode section's heading and its "+N more" open: Coming Up to Scheduled. */
   const sectionRoute = (key: string) => (key === 'coming' ? 'scheduled' : 'today');
 
@@ -666,7 +676,9 @@ export function createSidebar(
     ]
       .filter(Boolean)
       .join(', ');
-    const inside = html`<span class=${`todo-list-name todo-sb-section-${key}`}>${word}</span>`;
+    const inside = html`<span class=${`todo-list-name todo-sb-section-${key}${sectionInk(key)}`}
+      >${word}</span
+    >`;
     return html`<div class="todo-sb-head">
       <h3 class="todo-sb-heading">
         ${
@@ -677,7 +689,7 @@ export function createSidebar(
                 aria-label=${session.inDirection(name)}
                 @click=${() => route(sectionRoute(key))}
               >
-                ${inside}${chevron()}
+                ${inside}${chevron(sectionInk(key).trim())}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
         }${countChips(0, count, reachable)}
@@ -1197,7 +1209,8 @@ export function createSidebar(
           const target =
             button(memo.order.slice(at + 1).find((key) => button(key))) ??
             button([...memo.order.slice(0, at)].reverse().find((key) => button(key))) ??
-            block?.querySelector<HTMLElement>('h3 button, h3') ??
+            block?.querySelector<HTMLElement>('h3 button') ??
+            block?.querySelector<HTMLElement>('h3') ??
             surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
             host.root()?.querySelector<HTMLElement>('.todos-button') ??
             session.focusTarget();
