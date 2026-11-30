@@ -195,7 +195,7 @@ that line.
 ### In a Calendar's Lane
 
 On a card with [calendar lanes](/features/lanes), `lane` puts a list's to-dos in one lane, so
-Anna's chores stand beside Anna's events.
+Anna's chores stand beside Anna's events, and a household list can have a lane of its own.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -206,15 +206,22 @@ lanes: true
 todo_lists:
   - entity: todo.anna_chores
     lane: calendar.anna
-  - todo.household
+  - entity: todo.household
+    lane: Household
 ```
 
-| Option              | Type   | Default | Description                                                                |
-| ------------------- | ------ | ------- | -------------------------------------------------------------------------- |
-| `todo_lists → lane` | string | -       | The lane the list's to-dos are drawn in: a lane's name, or a calendar's ID |
+| Option              | Type   | Default | Description                                                                                   |
+| ------------------- | ------ | ------- | --------------------------------------------------------------------------------------------- |
+| `todo_lists → lane` | string | -       | The lane the list's to-dos are drawn in: a lane's name, a calendar's ID, or a lane of its own |
 
 - `lane` takes a lane's name, as a calendar's own `lane` writes it, or a calendar's entity ID,
   which means the lane that calendar is drawn in.
+- A name no calendar's lane carries, such as `Household`, gives the list a lane of its own, after
+  the calendars' lanes, so to-dos that belong to no one person need no calendar to stand in for
+  them. Its header shows that name, the [label](#showing-whose-list-it-is) of its first list with
+  one, and the color of its first list. Lists naming the same name share the lane, and the
+  [filter](#hiding-lists-with-the-filter) drops it once it hides each of them.
+- A calendar's ID the card does not show names no lane, with a warning in the browser's console.
 - In List and Columns the list's to-dos sit among that lane's events, by time. In Grid, a to-do
   with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
   band, which the lanes share.

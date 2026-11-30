@@ -1312,7 +1312,7 @@
   "todo_list.show_in_calendar.helper": "Zadania z datą pojawiają się w dniach kalendarza. Nie zmienia to paska bocznego ani widoku „Zadania”.",
   "todo_list.show_in_calendar.no_dates": "{list} nie pozwala tu ustawiać terminów. Daty przesyłane przez jej integrację nadal pojawiają się w dniach kalendarza.",
   "todo_list.lane": "Pas",
-  "todo_list.lane.helper": "Nazwa pasa albo kalendarz, którego pas przejmie zadania z tej listy mające datę. Gdy pole jest puste, trafiają one pod pasy.",
+  "todo_list.lane.helper": "Nazwa pasa albo kalendarz, którego pas przejmie zadania z tej listy mające datę. Nazwa, której nie używa żaden kalendarz, daje liście własny pas. Gdy pole jest puste, trafiają one pod pasy.",
   "heading.where_it_appears": "Gdzie się pojawia",
   "heading.what_list_can_do": "Co umożliwia ta lista",
   "todo_list.fact.move": "Przenieś",

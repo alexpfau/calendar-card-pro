@@ -1313,7 +1313,7 @@
   "todo_list.show_in_calendar.helper": "Kuupäevaga ülesanded ilmuvad kalendri päevadele. See ei muuda külgriba ega vaadet „Ülesanded“.",
   "todo_list.show_in_calendar.no_dates": "Loendile {list} ei saa siin tähtaegu määrata. Kuupäevad, mida selle sidumine saadab, ilmuvad siiski kalendri päevadele.",
   "todo_list.lane": "Rada",
-  "todo_list.lane.helper": "Raja nimi või kalender, mille rajale lähevad selle loendi kuupäevaga ülesanded. Kui väli on tühi, lähevad need radade alla.",
+  "todo_list.lane.helper": "Raja nimi või kalender, mille rajale lähevad selle loendi kuupäevaga ülesanded. Nimi, mida ükski kalender ei kasuta, annab loendile oma raja. Kui väli on tühi, lähevad need radade alla.",
   "heading.where_it_appears": "Kus see ilmub",
   "heading.what_list_can_do": "Mida see loend võimaldab",
   "todo_list.fact.delete": "Kustuta",

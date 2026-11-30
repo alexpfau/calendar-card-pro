@@ -1311,7 +1311,7 @@
   "todo_list.show_in_calendar.helper": "날짜가 있는 할 일이 캘린더 날짜에 표시됩니다. 사이드바나 할 일 보기는 바뀌지 않습니다.",
   "todo_list.show_in_calendar.no_dates": "{list}에서는 여기서 마감일을 설정할 수 없습니다. 통합에서 보내는 날짜는 여전히 캘린더 날짜에 표시됩니다.",
   "todo_list.lane": "레인",
-  "todo_list.lane.helper": "이 목록의 날짜가 있는 할 일을 넣을 레인의 이름, 또는 그 레인을 가진 캘린더입니다. 비워 두면 레인 아래에 표시됩니다.",
+  "todo_list.lane.helper": "이 목록의 날짜가 있는 할 일을 넣을 레인의 이름, 또는 그 레인을 가진 캘린더입니다. 어느 캘린더도 쓰지 않는 이름이면 이 목록만의 레인이 됩니다. 비워 두면 레인 아래에 표시됩니다.",
   "todo_list.fact.add": "추가",
   "todo_list.fact.check_off": "완료로 표시",
   "heading.where_it_appears": "표시 위치",
