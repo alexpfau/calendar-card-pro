@@ -37,6 +37,37 @@ export function calendarList(model: Model, hidden: ReadonlySet<string>): string 
 }
 
 /**
+ * The list a press in a list's own lane adds to (backlog item 503): the first of the lane's lists
+ * that can take a to-do and the filter shows, else the first that can take one. Never a list
+ * outside the lane, so a lane none of whose lists can take a to-do adds none.
+ *
+ * @param model - The host's lists
+ * @param lane - The lane's lists, in its order
+ * @param hidden - The lists the filter hides
+ * @returns The list's id, or undefined where none of the lane's lists can take a to-do
+ */
+export function laneList(
+  model: Model,
+  lane: ReadonlyArray<string>,
+  hidden: ReadonlySet<string>,
+): string | undefined {
+  const adds = lane.filter((id) => model.lists.some((list) => list.id === id && list.can.add));
+  return adds.find((id) => !hidden.has(id)) ?? adds[0];
+}
+
+/**
+ * The time a press holds, as the form's time field takes it, where it holds one.
+ *
+ * @param press - The press
+ * @returns `HH:MM`, or undefined for a press on a day alone
+ */
+function pressedTime(press: AddPress): string | undefined {
+  if (!press.timed) return undefined;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(press.day.getHours())}:${pad(press.day.getMinutes())}`;
+}
+
+/**
  * The add form's to-do half for a press, and where the card can add an event too, the switch and
  * the mode it opens in: Event the first time, then the mode of this device's last successful Add.
  * That mode is remembered only where the form opened in the remembered one with the switch drawn,
@@ -54,7 +85,11 @@ export function sharedAdd(
   wrap: (todo: SharedAdd['todo']) => SharedAdd['todo'] = (todo) => todo,
 ): SharedAdd | undefined {
   const host = session.host;
-  const listId = press.list ?? calendarList(session.model(), new Set(host.hiddenLists()));
+  const model = session.model();
+  const hidden = new Set(host.hiddenLists());
+  const listId =
+    press.list ??
+    (press.lists ? laneList(model, press.lists, hidden) : calendarList(model, hidden));
   if (!listId) return undefined;
   const frame = host.frame();
   const given = press.mode ?? (frame ? (frame.addMode ?? 'event') : undefined);
@@ -73,11 +108,14 @@ export function sharedAdd(
     m: press.day.getMonth() + 1,
     d: press.day.getDate(),
   };
+  const time = pressedTime(press);
   return {
     mode,
     todo: wrap(
       whenEnded(
-        addSession(session, { listId, due, seeded: press.seeded }, () => added('todo')),
+        addSession(session, { listId, due, seeded: press.seeded, ...(time && { time }) }, () =>
+          added('todo'),
+        ),
         () => (ended = true),
       ),
     ),

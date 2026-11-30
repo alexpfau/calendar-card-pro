@@ -696,6 +696,20 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   /**
+   * Puts focus where the panel starts, on purpose (`_focusOnPurpose`): `_ghostFocus` never takes
+   * it for a derived event's. A to-do's add form starts in its title field however it opened, and
+   * opened by a finger, that guard blurred the title only to focus it again, over and over.
+   */
+  protected _focusStart(): void {
+    this._focusing = true;
+    try {
+      super._focusStart();
+    } finally {
+      this._focusing = false;
+    }
+  }
+
+  /**
    * A click: the derived one of the opening touch, swallowed (`_ghostGuard`), or one on the
    * backdrop, which closes the popover as Cancel does, throwing away what changed. In the capture
    * phase, so the guard runs before any field's own click.
