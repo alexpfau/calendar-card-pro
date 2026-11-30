@@ -649,9 +649,13 @@ describe('the (i)', () => {
 
   it('draws a row’s (i) only for a pointer that hovers, while the row is hovered or holds focus', () => {
     const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
-    expect(sheet).toContain('.todo-icon-button.todo-info { display: none; }');
+    // Their own 44 px round button, which no other rule of the sheet draws for them.
     expect(sheet).toContain(
-      '@media (hover: hover) { .todo-icon-button.todo-info { display: grid; visibility: hidden; } .todo-row:hover > .todo-info, .todo-row:focus-within > .todo-info { visibility: visible; } }',
+      '.todo-add-info, .todo-info { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; border: 0; border-radius: 50%; background: none;',
+    );
+    expect(sheet).toContain('.todo-row > .todo-info { display: none; }');
+    expect(sheet).toContain(
+      '@media (hover: hover) { .todo-row > .todo-info { display: grid; visibility: hidden; } .todo-row:hover > .todo-info, .todo-row:focus-within > .todo-info { visibility: visible; } }',
     );
   });
 });

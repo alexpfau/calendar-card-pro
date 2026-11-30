@@ -608,7 +608,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       ${session.ha('ui.common.add', 'Add')}</button
                     ><button
                       type="button"
-                      class="todo-icon-button todo-add-info"
+                      class="todo-add-info"
                       aria-label=${more}
                       title=${more}
                       @click=${(ev: Event) => {

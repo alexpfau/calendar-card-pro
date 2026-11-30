@@ -87,7 +87,7 @@ export function rowTemplate(
   const info = options.info
     ? html`<button
         type="button"
-        class="todo-icon-button todo-info"
+        class="todo-info"
         tabindex="-1"
         aria-label=${s.moreOptions}
         aria-describedby=${described}

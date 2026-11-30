@@ -523,6 +523,48 @@ describe('the To-dos view', () => {
     expect($$(card, '.todo-pending-row')).toEqual([]);
   });
 
+  it('draws an add row as its field, which opens on typing: Enter adds, Escape clears', async () => {
+    // Backlog item 501 took the row's Add with details away; backlog item 502 opens the row into
+    // notes and date chips, ending in Add and the draft's (i), which opens the full form.
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const row = $(card, '.todo-add-row')!;
+    /** The row's controls in focus order. */
+    const controls = () =>
+      [...row.querySelectorAll<HTMLElement>('button, input, textarea, [tabindex]')].map(
+        (each) => each.className,
+      );
+    expect(controls()).toEqual(['todo-add-field']);
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    const type = async (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await settle([card]);
+    };
+    const open = [
+      'todo-add-field',
+      'todo-add-notes',
+      'todo-chip',
+      'todo-chip',
+      'todo-chip',
+      'todo-chip',
+      'todo-chip',
+      'todo-button todo-add-send',
+      'todo-add-info',
+    ];
+    await type('Bins in');
+    expect(controls()).toEqual(open);
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle([card]);
+    expect([field.value, controls()]).toEqual(['', open]);
+    await type('Bins in');
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([{ item: 'Bins in' }]);
+  });
+
   it('keeps a quick add refused at once as a row that says why', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
@@ -1349,16 +1391,12 @@ describe('the to-do popover', () => {
     expect(button(root, 'Delete')).toBeUndefined();
   });
 
-  /** The add form from Chores' add row, a title typed into it. */
+  /** The add form from Chores' + on the board, a title typed into it. */
   async function addForm(at: Home, typed: string) {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
-    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
-    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
-    await settle([card]);
-    await press(card, '.todo-add-chips .todo-chip');
-    await press(card, '.todo-add-info');
+    await press(card, '.todo-tile[data-at="all"]');
+    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
     const root = await popover(card, at);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = typed;
@@ -1409,7 +1447,7 @@ describe('the to-do popover', () => {
       expect.objectContaining({
         service: 'add_item',
         target: { entity_id: CHORES },
-        service_data: { item: 'Bins in', due_date: '2026-11-20' },
+        service_data: { item: 'Bins in' },
       }),
     ]);
   });
