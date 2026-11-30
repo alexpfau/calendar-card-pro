@@ -62,7 +62,10 @@ const LISTS = {
   [NOTES]: { state: '0', attributes: { supported_features: 0, friendly_name: 'Notes' } },
 };
 
-/** Home Assistant with the lists and Anna's and Ben's calendars, which take new events. */
+/**
+ * Home Assistant with the lists and Anna's and Ben's calendars, which take new events where
+ * `writable`. Ben has Football on Saturday from 10:00 to 11:00.
+ */
 function home(writable = true) {
   const fake = fakeTodoHass({ lists: LISTS });
   const calendar = (id: string, name: string) => ({
@@ -78,7 +81,19 @@ function home(writable = true) {
     language: 'en',
     config: { time_zone: 'UTC', version: '2026.11.0' },
     entities: {},
-    callApi: () => Promise.resolve([]),
+    callApi: (_method: string, path: string) =>
+      Promise.resolve(
+        path.includes(`${BEN}?`)
+          ? [
+              {
+                summary: 'Football',
+                start: { dateTime: '2026-11-21T10:00:00Z' },
+                end: { dateTime: '2026-11-21T11:00:00Z' },
+                uid: 'football',
+              },
+            ]
+          : [],
+      ),
     callService: () => {},
   } as unknown as Types.Hass;
   return { fake, hass };
@@ -459,6 +474,31 @@ describe('a tap in a list’s own slice of Grid', () => {
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe(CHORES);
     expect(due(root, 'time')).toBe('10:15');
+  });
+
+  it('leaves a lane whose lists take no to-do to the card’s tap, where no calendar takes an event', async () => {
+    const at = home(false);
+    const { card, plane } = await grid(at, {
+      todo_lists: [{ entity: NOTES, lane: 'Household' }, CHORES],
+      tap_action: { action: 'more-info', entity: ANNA },
+    });
+    const infos: unknown[] = [];
+    card.addEventListener('hass-action', (ev) => infos.push(ev));
+    await tap(card, plane, X[ANNA], Y(12));
+    await tap(card, plane, X.Household, Y(12));
+    expect(infos).toHaveLength(2);
+    expect(requests).toEqual([]);
+  });
+
+  it('adds a to-do where a finger in the lane was handed the event beside it', async () => {
+    const at = home(false);
+    const { card, plane } = await grid(at);
+    const football = plane.querySelector<HTMLElement>('.grid-event[data-lane]')!;
+    expect(football.dataset.lane).toBe(BEN);
+    // Chromium hands a finger beside an event to the event, at the finger's own position.
+    Object.assign(card.shadowRoot!, { elementFromPoint: () => plane });
+    await tap(card, football, X.Household, Y(10, 20), 'touch');
+    expect(last().dialogParams.todo).toBeDefined();
   });
 
   it('adds an event in a calendar’s slice, as it always did', async () => {

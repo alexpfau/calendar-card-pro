@@ -257,11 +257,14 @@ export interface TodoChrome {
    * which the filter's list rows take (spec §9.4), and its label as it draws it: its members and
    * the entity `home-assistant` reads its icon from, the list or its linked calendar. A lane of a
    * list's own heads itself with them (`rendering/lanes.ts` › `laneHeads`, backlog item 494).
+   * Whether it can take a new to-do, which decides whether a press in a lane of its own adds one
+   * (`calendar-card-pro.ts` › `_tapsAddTodoIn`, backlog item 503).
    */
   lists?: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
     readonly color: string;
+    readonly canAdd?: boolean;
     readonly label?: { readonly members: TodoListLabel; readonly entity: string };
   }>;
 }
