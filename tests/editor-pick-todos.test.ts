@@ -198,6 +198,7 @@ async function mount(
   tell('[data-measure="row"]', 304, 44);
   tell('[data-measure="row2"]', 304, 60);
   tell('[data-measure="status"]', 304, 44);
+  tell('[data-measure="more"]', 304, 28);
   tell('[data-measure="room"]', 200, 20);
   tell('.todo-sb-due', 50, 18);
   await vi.advanceTimersByTimeAsync(20);
@@ -444,12 +445,13 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-dot',
         '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ span.todo-list-name.todo-list-heading',
         '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon',
-        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon.todo-chevron',
+        '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon.todo-chevron.todo-list-heading',
         '.todo-sb-foot ⊃ span.todo-list-name',
         '.todo-sb-foot ⊃ svg.todo-icon.todo-chevron',
         '.todo-sb-mode ⊃ button.todo-sb-segment',
         '.todo-sb-mode ⊃ span.todo-count',
         // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
+        '.todo-sidebar ⊃ button.todo-sb-more',
         '.todo-sidebar ⊃ div.todo-sb-status',
         '.todo-sidebar ⊃ span',
         '.todo-sidebar ⊃ span.todo-check',

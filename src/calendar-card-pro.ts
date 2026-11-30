@@ -30,6 +30,7 @@ import {
   nothing,
 } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Config from './config/config';
 import * as Constants from './config/constants';
@@ -59,6 +60,7 @@ import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
 import * as LaneRender from './rendering/lanes';
+import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
@@ -3255,6 +3257,22 @@ class CalendarCardPro extends LitElement {
     if (this._todoSetup.kind === 'none') return undefined;
     const name = this._haString('panel.todo') ?? 'To-do lists';
     const showing = this._showsTodos;
+    // The to-do surfaces' type: the card's own event and time sizes in every layout, never a
+    // layout's, written on their regions. A CSS-wide keyword other than initial reaches for the
+    // value the host inherits (todos/styles.ts), as it does on ha-card where no layout's applies.
+    const surfaceType: Record<string, string> = {};
+    for (const [key, property, host] of [
+      ['event_font_size', '--calendar-card-font-size-event', '--todo-host-font-size-event'],
+      ['time_font_size', '--calendar-card-font-size-time', '--todo-host-font-size-time'],
+    ] as const) {
+      const value = this.config[key];
+      if (!value) continue;
+      surfaceType[property] = !isCssWideKeyword(value)
+        ? value
+        : value.trim().toLowerCase() === 'initial'
+          ? 'initial'
+          : `var(${host})`;
+    }
     const style: Record<string, string> = {};
     const classes: string[] = [];
     let fills = this._definiteTodoHeight;
@@ -3287,7 +3305,10 @@ class CalendarCardPro extends LitElement {
             role="region"
             aria-label=${name}
             aria-busy=${this._todos ? 'false' : 'true'}
-            style=${`inline-size:${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`}
+            style=${styleMap({
+              'inline-size': `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`,
+              ...surfaceType,
+            })}
           >
             ${this._todoSurface('sidebar')}
           </aside>`
@@ -3295,6 +3316,7 @@ class CalendarCardPro extends LitElement {
       // The toolbar's heading row, the title over the pane's heading, is drawn in the pane, as the
       // dock draws it over the calendar, so it sits beside the rail and moves when the rail does.
       view: this._showsTodos ? (heading) => this._todoSurface('view', heading) : undefined,
+      surfaceType,
       titleRow: Config.resolveToolbar(this.config).show ? undefined : this._titleRow(),
       status: this._todoStatus,
     };

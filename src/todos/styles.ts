@@ -28,6 +28,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: 0;
     }
 
+    /* The event and time sizes as the card's host inherits them, before a layout writes its own
+       on ha-card: what a CSS-wide keyword in event_font_size or time_font_size reaches for on
+       the to-do regions, as it does on ha-card in a layout that keeps the top-level value. */
+    :host {
+      --todo-host-font-size-event: var(--calendar-card-font-size-event);
+      --todo-host-font-size-time: var(--calendar-card-font-size-time);
+    }
+
     /* The inks of spec 17.1, each a recipe over a source as the card's accent ink is: an sRGB
        floor, an Oklab mix that keeps the hue, and a relative-color tier that puts the chroma back.
        A theme overrides them through the public tokens, read with these as fallbacks. */
@@ -364,6 +372,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-button:focus-visible,
     .todo-icon-button:focus-visible,
     .todo-add-to:focus-visible,
+    .todo-sb-more:focus-visible,
     .todo-fold:focus-visible,
     .todo-more:focus-visible,
     .todo-title-menu:focus-visible,
@@ -1042,12 +1051,100 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: default;
     }
 
+    /* A header's chevron takes its title's ink: a list's, or a section's word, which reads in the
+       route's own; the foot's is quiet. */
     .todo-sb .todo-chevron {
       color: var(--secondary-text-color);
     }
 
-    .todo-sb .todo-chevron.todo-sb-hiding {
-      color: var(--primary-color);
+    .todo-sb-head .todo-chevron {
+      color: inherit;
+    }
+
+    .todo-sb-head .todo-chevron.todo-list-heading {
+      color: var(--todo-heading-ink);
+    }
+
+    /* The name, its tag and its chevron keep together at the start; the counts sit at the end. */
+    .todo-sb-head .todo-list-name {
+      flex: 0 1 auto;
+    }
+
+    /* A header's counts: quiet chips, flat and borderless, that open nothing of their own. The
+       overdue count's chip is a wash of its ink, the total's a wash of the text's, whose own ink
+       it takes, since the secondary ink on that wash falls short of 4.5:1. */
+    .todo-sb-counts {
+      display: flex;
+      flex: none;
+      gap: 4px;
+      align-items: center;
+      margin-inline-start: 4px;
+      font-size: 0.75em;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      cursor: default;
+    }
+
+    .todo-sb-counts > span {
+      padding: 2px 7px;
+      border-radius: 10px;
+    }
+
+    /* A plain wash where color-mix() is not understood: a declaration holding var() that fails
+       once substituted does not fall back to the one before it, so the mixes sit in @supports. */
+    .todo-sb-counts > .todo-badge {
+      background: rgba(255, 166, 0, 0.16);
+    }
+
+    .todo-sb-counts > .todo-count {
+      background: rgba(127, 127, 127, 0.14);
+      color: var(--primary-text-color);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-sb-counts > .todo-badge {
+        background: color-mix(
+          in srgb,
+          var(--calendar-card-todo-overdue, var(--todo-overdue-ink)) 14%,
+          transparent
+        );
+      }
+
+      .todo-sb-counts > .todo-count {
+        background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
+      }
+    }
+
+    /* "+N more" under a block cut short, in the time's size, starting under the rings: one line,
+       as its probe measures it, and an emptied one held keeps that line's height (::before). */
+    .todo-sb-more {
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-block-size: 28px;
+      margin: 0;
+      padding-block: 0;
+      padding-inline: 12px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-size: var(--calendar-card-font-size-time, 12px);
+      text-align: start;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .todo-sb-more:empty::before {
+      content: 'M';
+      visibility: hidden;
+    }
+
+    button.todo-sb-more {
+      cursor: pointer;
     }
 
     .todo-sb-section-overdue {
