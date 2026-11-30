@@ -192,7 +192,9 @@ arrives, takes the renderer's own path, untouched.
   (`TodoLeaves.header`). The Day Panel lists every to-do of its day (`todosOn`).
 - **Grid.** `grid-plan.ts` places, pure, and `grid.ts` measures. Date-only to-dos are pills in the
   all-day band, in rows no banner holds in their column, opening rows up to `allday_band_max_rows`
-  as one more all-day event would (`planGridBand`). Timed ones are one-line markers at their due
+  as one more all-day event would (`planGridBand`). A pill keeps a banner's height, shorter than a
+  marker's 24 px target, so the band never grows for to-dos; a mouse click on its ring checks it
+  off, and a tap opens its details. Timed ones are one-line markers at their due
   minute (`markerHeight`), drawn only where a marker's box, `HIT_EXTRA` above and below included,
   meets no event box the browser drew, read off the page (`placeMarkers`). Markers whose hit areas
   meet collapse into one that opens the Day Panel. Whatever is not drawn, every timed to-do before

@@ -71,7 +71,8 @@ todos:
   the change. Narrower, a small ring under a day's date marks its to-dos, and the day's list below
   the month holds them after its events.
 - Grid puts a to-do with a date alone in the all-day band, in a row its all-day events leave free,
-  and one with a time at that time, wherever no event is drawn. To-dos that would touch are drawn
+  as tall as the band's banners so the band keeps its height, and one with a time at that time,
+  wherever no event is drawn. To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted after the day's date,
   as **+2**, which opens the day's panel. Checking off the last overdue to-do empties today's band
   row for it, and the row keeps its height until a to-do on a day Grid shows is added, removed or
