@@ -427,6 +427,8 @@ function supportQuestions(file: string, source: string): string[] {
 const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   // Maps a country to the language spoken there, to choose how a place name is looked up.
   { file: 'src/interaction/event-map.ts', call: 'Intl.Locale', locales: '`und-${country}`' },
+  // Reads a language's weekend, for the add row's This Weekend chip; writes nothing.
+  { file: 'src/todos/add-row.ts', call: 'Intl.Locale', locales: 'locale' },
   // Reaches Home Assistant's polyfill of a service to add a language's data to it; formats
   // nothing, and asks what the polyfill has through `intlSpeaks`.
   { file: 'src/translations/intl-locale-data.ts', call: 'Intl', locales: '(escapes)' },

@@ -456,6 +456,18 @@ export const TOOLBAR_FILLS_WITHOUT_COLOR_MIX = css`--calendar-card-toolbar-fill:
       --calendar-card-toolbar-fill-hover: rgba(128, 128, 128, 0.24);
       --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.32);`;
 
+/**
+ * An untinted event's wash under a real pointer and while pressed, and its keyboard focus ring,
+ * described at TAPPABLE EVENTS below: what a List view event draws, and what a to-do's row in the
+ * sidebar and the To-dos view draws too (`todo-styles.ts`), so a row answers as an event does.
+ * Each is a value alone, interpolated where a rule writes it.
+ */
+export const EVENT_WASH_HOVER = css`color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent)`;
+export const EVENT_WASH_PRESSED = css`color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)`;
+export const EVENT_WASH_HOVER_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.08)`;
+export const EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.16)`;
+export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-line-color-vertical)`;
+
 /** Base styles for the card component. */
 export const cardStyles = css`
   /* ===== CORE CONTAINER STYLES ===== */
@@ -5566,10 +5578,7 @@ export const cardStyles = css`
     }
 
     .event-button:hover::before {
-      background-color: var(
-        --calendar-card-event-wash-hover,
-        color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent)
-      );
+      background-color: var(--calendar-card-event-wash-hover, ${EVENT_WASH_HOVER});
     }
   }
 
@@ -5578,22 +5587,19 @@ export const cardStyles = css`
   }
 
   .event-button:active::before {
-    background-color: var(
-      --calendar-card-event-wash-pressed,
-      color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)
-    );
+    background-color: var(--calendar-card-event-wash-pressed, ${EVENT_WASH_PRESSED});
   }
 
   /* Without color-mix() these washes are invalid too, and take the same gray as the shadow's. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
       .event-button:hover::before {
-        background-color: rgba(128, 128, 128, 0.08);
+        background-color: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       }
     }
 
     .event-button:active::before {
-      background-color: rgba(128, 128, 128, 0.16);
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
   }
 
@@ -5602,7 +5608,7 @@ export const cardStyles = css`
   }
 
   .event-button:focus-visible::after {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: ${EVENT_FOCUS_RING};
     outline-offset: -2px;
   }
 
@@ -7098,6 +7104,23 @@ export const cardStyles = css`
 
   .grid-banner-label > * {
     margin-inline-end: 0;
+  }
+
+  /* A picture or an icon is centered on the title's capitals, as the emoji and words beside it
+     are (backlog item 496). vertical-align: middle centers it on half the x-height, which sat it
+     about a tenth of the text's size low; raising its bottom edge by half the cap height less half
+     its own height centers it instead, inside the line, so the banner keeps its height. The icon
+     is made a box of the same 1em, its inner icon a block, so the one rule fits both. Where the
+     cap unit is not known, 0.7em stands in for the cap height. */
+  .grid-banner-label > .label-image,
+  .grid-banner-label > .label-icon {
+    vertical-align: -0.15em;
+    vertical-align: calc(0.5cap - 0.5em);
+  }
+
+  .grid-banner-label > .label-icon {
+    display: inline-block;
+    --ha-icon-display: block;
   }
 
   /* The event runs past the window edge. Drawn as content rather than as a border so

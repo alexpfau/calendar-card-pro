@@ -271,6 +271,9 @@ the card's whole body.
   (`boardRows`). A card with calendars holds its height across a switch between the
   bodies (`_todoHold`).
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
-  the ring in a 44 px check cell, then a details button over the rest; a read-only item is one
-  button. A list's ring takes its own color, or the next of an automatic palette of theme colors
-  kept clear of the card's calendars (`colors.ts` › `listColors`).
+  the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
+  details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
+  the row washes under the pointer and takes the keyboard's ring as a List view event does, in the
+  values the card's stylesheet names once (`styles.ts` › `EVENT_WASH_HOVER`, handed on by
+  `todo-styles.ts`). A list's ring takes its own color, or the next of an automatic palette of
+  theme colors kept clear of the card's calendars (`colors.ts` › `listColors`).

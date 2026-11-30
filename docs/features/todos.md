@@ -340,7 +340,8 @@ view: todos
 
 - **Today** shows what is overdue and what is due today, **Scheduled** every dated to-do by day,
   **All** each list as a card of its next to-dos, and **Completed** what was checked off, by list.
-  A list under **My Lists** opens on its own, with a field at the top to add to it.
+  A list under **My Lists** opens on its own, with [a field at the top](#adding-from-a-list) to add
+  to it.
 - Today and Scheduled appear once a list can keep due dates, or holds a to-do that has one.
 - On a card at least 720 px wide, and tall enough, the destinations sit in a rail beside the to-dos,
   where the sidebar sits beside the calendar. The rail and the sidebar are open or closed together,
@@ -358,6 +359,25 @@ view: todos
   over the month beside the sidebar.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
+
+### Adding From a List
+
+A list's page in the To-dos view starts with **Add item**, so a to-do goes on the list in one line
+with no form to open. Press it and it opens under the title: a **Notes** line, and the days
+**Today**, **Tomorrow**, **This Weekend**, **Next Week** and **Pick a Date…**, for a quick due date.
+
+- It offers only what the list keeps: notes where it keeps them, the days where it keeps dates, and
+  **Add Time** once a day is set where it keeps times. A list that keeps a date only with a time
+  asks for one. A shopping list that keeps titles alone shows **Add** and its **ⓘ** alone.
+- **Return** adds it and keeps the field open, empty, for the next one; **Shift+Return** starts a
+  new line in the notes. **Escape** first clears what was typed, then closes the field.
+- What you typed stays when you leave the field, until you add it or clear it.
+- **This Weekend** is the next day of the weekend, or today on a weekend, and **Next Week** the
+  first day of next week, as the card's
+  [`first_day_of_week`](/reference/configuration#week-numbers-horizontal-separators) counts weeks.
+- The **ⓘ** beside **Add** opens the full form with everything typed, for another list.
+- With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details as a
+  press on the to-do does. On a touch screen, press the to-do.
 
 ### Without a To-dos View
 
@@ -499,13 +519,13 @@ todo_lists:
   - todo.shopping_list # titles alone
 ```
 
-| The list takes                | What the card offers                                                                                     |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
-| New items                     | **+**, a list's add field and the add form; a list that takes new items but no changes says **Add only** |
-| Changes                       | The circle, and renaming in a to-do's details                                                            |
-| Deleting                      | **Delete** in a to-do's details, and **Remove completed items**                                          |
-| Due dates, or dates and times | A due date in the add form and the details, and a time where the list keeps one                          |
-| Notes                         | The notes field in the add form and the details                                                          |
+| The list takes                | What the card offers                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| New items                     | **+**, a list's add row and the add form; a list that takes new items but no changes says **Add only** |
+| Changes                       | The circle, and renaming in a to-do's details                                                          |
+| Deleting                      | **Delete** in a to-do's details, and **Remove completed items**                                        |
+| Due dates, or dates and times | A due date in the add row, the add form and the details, and a time where the list keeps one           |
+| Notes                         | **Notes** in the add row, the add form and the details                                                 |
 
 - A list that takes none of them shows its to-dos read only, with a thinner circle and **Read
   only** beside its name.

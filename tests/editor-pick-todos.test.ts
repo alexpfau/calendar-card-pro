@@ -441,6 +441,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-row[data-key] ⊃ input.todo-ring',
         '.todo-row[data-key] ⊃ span',
         '.todo-row[data-key] ⊃ span.todo-title',
+        // A row's (i), which a pointer meets only on the row it opens (backlog item 502).
+        '.todo-row[data-key] ⊃ svg.todo-icon',
         '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ button.todo-route',
         '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-count',
         '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ span.todo-list-name.todo-sb-section-coming',
@@ -477,7 +479,6 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-view ⊃ span',
         '.todo-view ⊃ span.todo-ring.dotted',
         '.todo-view ⊃ span.todo-visually-hidden',
-        '.todo-view ⊃ svg.todo-icon',
         '.todos-button ⊃ svg.toolbar-button-icon',
         '.todos-entry ⊃ span.toolbar-button-label',
         '.todos-entry ⊃ span.view-switcher-probe',

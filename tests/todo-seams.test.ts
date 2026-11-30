@@ -1094,6 +1094,54 @@ describe('the seams’ stylesheet', () => {
     ]);
   });
 
+  it('hands a to-do’s row a List view event’s washes and focus ring, by value', () => {
+    // Backlog item 499: what todos.js paints a row with is read here, from the card's own rules
+    // for an event's button, so a change to an event's wash or ring reaches the rows.
+    const card = declarations(cardStyles.cssText);
+    const event = (selector: string, property: string, at: string[] = []) =>
+      card
+        .filter(
+          (decl) =>
+            decl.selectors.includes(selector) &&
+            decl.property === property &&
+            decl.at.join(' ') === at.join(' '),
+        )
+        .map((decl) => decl.value);
+    const row = (property: string, at: string[] = []) =>
+      seams
+        .filter(
+          (decl) =>
+            decl.selectors.includes('.todo-surface') &&
+            decl.property === property &&
+            decl.at.join(' ') === at.join(' '),
+        )
+        .map((decl) => decl.value);
+    const untinted = (value: string) =>
+      /^var\(--calendar-card-event-wash-\w+, (.*)\)$/.exec(value)?.[1];
+    const hover = row('--todo-row-wash-hover');
+    const pressed = row('--todo-row-wash-pressed');
+    expect(hover).toHaveLength(1);
+    expect(pressed).toHaveLength(1);
+    expect(
+      event('.event-button:hover::before', 'background-color', ['@media (hover: hover)']).map(
+        untinted,
+      ),
+    ).toEqual(hover);
+    expect(event('.event-button:active::before', 'background-color').map(untinted)).toEqual(
+      pressed,
+    );
+    const gray = ['@supports not (color: color-mix(in srgb, red, blue))'];
+    expect(row('--todo-row-wash-hover', gray)).toEqual(
+      event('.event-button:hover::before', 'background-color', [...gray, '@media (hover: hover)']),
+    );
+    expect(row('--todo-row-wash-pressed', gray)).toEqual(
+      event('.event-button:active::before', 'background-color', gray),
+    );
+    expect(row('--todo-row-focus-ring')).toEqual(
+      event('.event-button:focus-visible::after', 'outline'),
+    );
+  });
+
   it('never hides the collapsed pill’s caret, in either body', () => {
     expect(seams.filter((decl) => decl.selectors.some((at) => at.includes('caret')))).toEqual([]);
   });
