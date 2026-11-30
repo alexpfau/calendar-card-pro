@@ -142,7 +142,8 @@ todo_lists:
 
 The sidebar sits beside the calendar and shows each list's next to-dos at a glance, so a family
 sees what needs doing without leaving the month. It docks at the start of the card wherever the
-calendar keeps its layout beside it, from 720 px wide.
+calendar keeps its layout beside it, from 720 px wide. Columns and Grid may show fewer days there,
+as on a narrower card.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -186,7 +187,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 
 ::: details Where the Sidebar Does Not Show
 It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too
-narrow for its wide form, or Columns that would lose a day, leaves it out, and its button with it.
+narrow for its wide form, or Columns or Grid that would switch to the list layout or cram their
+days, leaves it out, and its button with it. Opening and closing it refits the days Columns and
+Grid show.
 In the editor's preview it starts as configured and does nothing when pressed.
 :::
 

@@ -855,6 +855,9 @@ time_grid:
     crammed grid scrolls rather than [paging](/features/header-toolbar#paging-through-dates);
     the arrows still page.
 - The days that stay always include today, and they move on at midnight.
+- Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
+  it, so the grid may show fewer of them there. Where it would switch to the list layout or cram
+  its days, the sidebar stays out.
 
 In the visual editor these sit under **Narrow Cards** on Grid's Size & Spacing, with the same
 **When Too Narrow** choices as

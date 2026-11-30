@@ -276,6 +276,22 @@ describe('the full-size card of a card with lists', () => {
     expect(wide.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
   });
 
+  it('docks beside its Grid with the days the calendar column fits, fewer than across it', async () => {
+    const at = home();
+    const days = (card: Card) => all(card.shadowRoot, '.grid-day-header').length;
+    const config = { view: 'list', toolbar: { show: true }, overlay: { days_to_show: 7 } };
+    const plain = await overlay(await mount(config, at), at, 1000);
+    expect(plain.effectiveView).toBe('grid');
+    expect(plain.shadowRoot!.querySelector('.todo-sidebar')).toBeNull();
+    const across = days(plain);
+    document.body.replaceChildren();
+    const inner = await overlay(await mount({ ...config, todo_lists: [CHORES] }, at), at, 1000);
+    expect(inner.effectiveView).toBe('grid');
+    expect(inner.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+    expect(days(inner)).toBeGreaterThan(0);
+    expect(days(inner)).toBeLessThan(across);
+  });
+
   it('keeps the opener’s open sidebar where its own toolbar draws no sidebar button', async () => {
     const at = home();
     const card = await mount(

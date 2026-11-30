@@ -218,8 +218,10 @@ the card's whole body.
 
 - **Docking.** The sidebar docks on a card with calendars from `DOCK_MIN_WIDTH`, and only where the
   layout the card asks for keeps its form at the calendar column's width (`todo-config.ts` ›
-  `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. Every width rule
-  of the layouts then applies to the calendar column unchanged. Whether it shows is the device's
+  `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. For Columns and
+  Grid that is their own fit at that width, the one the card then draws (`_layoutKeeps`, `_fitAt`):
+  the day count may drop, but not into List or `cramp`. Every width rule of the layouts then
+  applies to the calendar column unchanged. Whether it shows is the device's
   choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
   closed (`sidebarOpens`).
 - **Blocks.** `sidebar-model.ts` builds a block per shown list in Lists mode, each list's open

@@ -26,8 +26,9 @@ a card without it keeps every day as columns or falls back to the list layout. S
 [Showing Fewer Columns on Narrow Cards](#showing-fewer-columns-on-narrow-cards).
 
 On a card with [to-do lists](/features/todos#on-calendar-days), each column holds the day's dated
-to-dos among its events. Beside a docked [sidebar](/features/todos#the-sidebar), the columns keep
-every day they would draw without it, since the sidebar docks only where they do.
+to-dos among its events. Beside a docked [sidebar](/features/todos#the-sidebar), the columns fit
+the room left beside it as they fit a narrower card, so they may show fewer days; where they would
+fall back to the list layout or cram their days, the sidebar stays out.
 
 ## 📱 Showing Fewer Columns on Narrow Cards
 
