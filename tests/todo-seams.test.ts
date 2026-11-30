@@ -1943,12 +1943,12 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
       '.todo-add-info',
       '.todo-row > .todo-body',
       '.todo-cal-more',
-      '.todo-line',
-      '.todo-grid-pill',
-      '.todo-grid-marker',
-      '.todo-grid-more',
-      '.todo-target.todo-entry',
-      '.todo-grid-overdue',
+      // Only where they open something: a static overdue summary does not answer.
+      ".todo-line[role='button']",
+      'button.todo-grid-pill',
+      'button.todo-grid-marker',
+      'button.todo-entry',
+      'button.todo-grid-overdue',
     ]) {
       expect(hovered, control).toContain(control);
     }

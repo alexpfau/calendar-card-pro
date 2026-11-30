@@ -1719,24 +1719,41 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
   const lowered = (size: string) => [`calc(${size} / 2 - 0.35em)`, `calc(${size} / 2 - 0.5cap)`];
 
   it('centers every ring on its text’s capitals by one rule, pinned by value', () => {
+    const all = declarations(todoStyles(css).cssText);
+    const at = (selector: string, rule: string) =>
+      all
+        .filter((decl) => decl.at.join(' ') === rule && decl.selectors.includes(selector))
+        .map(({ property, value }) => `${property}: ${value}`);
+    const capped = '@supports (height: 1cap)';
     // A ring in a check cell: a line of the cell, which shares its title's baseline, lowered by
-    // half its size less half the cap height; 0.35em where the cap unit is unknown.
-    expect(of('.todo-check > .todo-ring')).toEqual([
+    // half its size less half the cap height; 0.35em where the cap unit is unknown, the cap form
+    // behind @supports, since a value holding var() is not checked until it is used.
+    expect(at('.todo-check > .todo-ring', '')).toEqual([
       'display: inline-block',
-      `vertical-align: calc(0.35em - var(--todo-ring-size, 1.25em) / 2)`,
-      `vertical-align: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2)`,
+      'vertical-align: calc(0.35em - var(--todo-ring-size, 1.25em) / 2)',
     ]);
-    // A ring standing among its words' boxes: on their baseline, its bottom edge its own, moved
-    // down by the same amount.
-    for (const ring of ['.todo-done-row > .todo-ring', '.todo-line-ring']) {
-      expect(of(ring).slice(0, 4), ring).toEqual([
+    expect(at('.todo-check > .todo-ring', capped)).toEqual([
+      'vertical-align: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2)',
+    ]);
+    // A ring standing among its words' boxes, a narrow Columns row's drawn ring among them: on
+    // their baseline, its bottom edge its own, moved down by the same amount.
+    for (const ring of [
+      '.todo-done-row > .todo-ring',
+      '.todo-line-ring',
+      '.todo-cell .todo-body::before',
+    ]) {
+      expect(at(ring, '').slice(0, 3), ring).toEqual([
         'align-self: baseline',
         'position: relative',
-        ...lowered('var(--todo-ring-size, 1.25em)').map((v) => `inset-block-start: ${v}`),
+        `inset-block-start: ${lowered('var(--todo-ring-size, 1.25em)')[0]}`,
+      ]);
+      expect(at(ring, capped), ring).toEqual([
+        `inset-block-start: ${lowered('var(--todo-ring-size, 1.25em)')[1]}`,
       ]);
     }
     // The words they stand beside.
     for (const words of [
+      '.todo-cell .todo-body > .todo-text',
       '.todo-add-line > .todo-check',
       '.todo-add-field',
       '.todo-done-row > span:not(.todo-ring)',
@@ -1750,6 +1767,7 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     }
     // A row: the cell and the text on one baseline, the text filling the row.
     expect(of('.todo-row')).toEqual([
+      'position: relative',
       'display: grid',
       'grid-template-columns: auto minmax(0, 1fr)',
       'grid-auto-columns: auto',
@@ -1758,7 +1776,8 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       'min-block-size: 44px',
       'border-radius: 10px',
     ]);
-    expect(of('.todo-row > .todo-body')).toEqual(['min-block-size: 100%']);
+    // The text in its own column, even where a narrow row hides the check cell.
+    expect(of('.todo-row > .todo-body')).toEqual(['grid-column: 2', 'min-block-size: 100%']);
     // The dot lies over the ring, so the ring holds nothing to take a baseline from.
     expect(of('.todo-ring::before').slice(0, 4)).toEqual([
       "content: ''",
@@ -1774,14 +1793,20 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     expect(of('.todo-ring')).toContain('inline-size: var(--todo-ring-size, 1.25em)');
     expect(of('.todo-check')).toEqual([
       '--todo-ring-size: 1.25em',
-      '--todo-check-room: calc((max(24px, var(--todo-ring-size) + 8px) - var(--todo-ring-size)) / 2)',
       'display: block',
       'inline-size: 44px',
-      'padding-block: var(--todo-check-room)',
-      'margin-block: calc(-1 * var(--todo-check-room))',
       'font-size: var(--calendar-card-font-size-event, inherit)',
       'text-align: center',
     ]);
+    // Its target as tall as its row, which is at least 24px, from the row's top to its end, so no
+    // two rows' targets overlap.
+    expect(of('label.todo-check::before')).toEqual([
+      "content: ''",
+      'position: absolute',
+      'inset-block: 0',
+      'inline-size: inherit',
+    ]);
+    expect(of('.todo-row')).toContain('position: relative');
     expect(of('.todo-add-line > .todo-check')).toContain('font-size: inherit');
     expect(of('.todo-line > .todo-line-ring')).toEqual([
       '--todo-ring-size: 1.1em',

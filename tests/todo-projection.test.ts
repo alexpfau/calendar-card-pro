@@ -2872,7 +2872,8 @@ describe('what the to-do stylesheet keeps', () => {
         .flatMap((rule) => rule.declarations);
     for (const cell of ['.day-table td.todo-cell', '.column-events > .todo-cell']) {
       expect(of(`${cell} > .todo-row`)).toEqual([
-        'min-block-size: 0',
+        // At least 24px tall, so a check target never reaches into the next row.
+        'min-block-size: 24px',
         'margin-inline-start: -8px',
         'border-radius: 0',
       ]);
