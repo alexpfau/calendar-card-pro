@@ -1303,6 +1303,8 @@
   "todo_list.name.helper": "Nimi, millega kaart seda loendit nimetab. Kui väli on tühi, kasutatakse Home Assistanti antud nime.",
   "todo_list.fact.add": "Lisa",
   "todo_list.fact.check_off": "Märgi tehtuks",
+  "todo_list.link_calendar": "Seotud kalender",
+  "todo_list.link_calendar.helper": "Võtab kalendrilt sildi ja värvi, kui loendil omad puuduvad, ning tema raja, kui Rada on tühi.",
   "todo_list.color": "Värv",
   "todo_list.color.helper": "Loendi rõngaste, täppide ja pealkirja värv. „Automaatne“ valib värvi, mis kalendritest eristub.",
   "todo_list.label_icon_source": "Ikooni allikas",

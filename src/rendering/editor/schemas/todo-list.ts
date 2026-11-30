@@ -23,6 +23,9 @@ export const SHOW_IN_CALENDAR = 'todo_list:show_in_calendar';
 /** Lane, the field a card whose layouts draw no lanes withholds (spec §5). */
 export const LANE = 'todo_list:lane';
 
+/** Linked Calendar, the field a card with lists alone withholds (backlog item 481). */
+export const LINK_CALENDAR = 'todo_list:link_calendar';
+
 /**
  * The strings a list's label fields are named by: a calendar's, which say the same of a list, but
  * for the icon source, whose helper names what a list without an icon keeps.
@@ -48,7 +51,8 @@ function titled(nodes: ReadonlyArray<HaFormSchema>): HaFormSchema[] {
 }
 
 /**
- * A list's fields: its name and color, then its label as a calendar's page offers one, then
+ * A list's fields: its name, the calendar it is linked to, its color, then its label as a
+ * calendar's page offers one, then
  * whether its dated to-dos appear on calendar days and the lane they are drawn in. The color is
  * drawn as the editor's own color control (`schemas/common.ts` › `color`).
  *
@@ -58,6 +62,8 @@ function titled(nodes: ReadonlyArray<HaFormSchema>): HaFormSchema[] {
 export function buildTodoListSchema(language = 'en'): HaFormSchema[] {
   return [
     text('name'),
+    // Before the color and the label, both of which it fills where the list sets none.
+    { name: 'link_calendar', selector: { entity: { filter: { domain: 'calendar' } } } },
     color('color'),
     ...titled(labelFamily(language)),
     bool('show_in_calendar'),

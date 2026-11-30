@@ -1302,6 +1302,8 @@
   "todo_list.name.helper": "Jak karta nazywa tę listę. Gdy pole jest puste, karta używa nazwy z Home Assistant.",
   "todo_list.fact.add": "Dodaj",
   "todo_list.fact.check_off": "Odhacz",
+  "todo_list.link_calendar": "Powiązany kalendarz",
+  "todo_list.link_calendar.helper": "Przejmuje etykietę i kolor kalendarza, gdy lista nie ma własnych, oraz jego pas, gdy pole Pas jest puste.",
   "todo_list.color": "Kolor",
   "todo_list.color.helper": "Kolor pierścieni, kropek i nagłówka listy. „Automatyczny” wybiera kolor wyraźnie inny niż kolory kalendarzy.",
   "todo_list.label_icon_source": "Źródło ikony",

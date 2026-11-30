@@ -5089,10 +5089,16 @@ class CalendarCardPro extends LitElement {
     if (changedProps.has('hass') && this.hass) LiveCalendars.observeStates(this.hass);
     if (bare || changedProps.size !== 1 || !changedProps.has('hass')) return true;
 
+    const watched = HassRelevance.watchedEntityIds(this.config, this.hass);
+    // An overlay's lists are its opener's, as the opener read them: a linked list's label can name
+    // a person or a calendar the overlay's own `entities` do not (backlog item 481).
+    const lists = this.overlayFrame?.todos?.lists;
     return HassRelevance.hassChangeIsVisible(
       changedProps.get('hass') as Types.Hass | undefined,
       this.hass,
-      HassRelevance.watchedEntityIds(this.config, this.hass),
+      lists === undefined
+        ? watched
+        : new Set([...watched, ...HassRelevance.configEntityIds(lists)]),
     );
   }
 
@@ -7721,7 +7727,12 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    if (EntityColors.usesEntityColor(this.config)) {
+    // An overlay's linked list can follow its opener's calendar's registry color, a calendar its
+    // own `entities` may not hold (backlog item 481).
+    const followsLinked = this.overlayFrame?.todos?.lists?.some((list) =>
+      EntityColors.isEntityColorSentinel(list.linked?.accent_color),
+    );
+    if (EntityColors.usesEntityColor(this.config) || followsLinked) {
       EntityColors.ensureEntityColors(this.hass, this._onEntityColorsChanged);
     } else {
       EntityColors.releaseEntityColors(this._onEntityColorsChanged);

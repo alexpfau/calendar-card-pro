@@ -1301,6 +1301,8 @@
   "todo_list.name.helper": "Il nome con cui la scheda chiama questa lista. Se lasciato vuoto, usa il nome dato da Home Assistant.",
   "todo_list.fact.add": "Aggiungi",
   "todo_list.fact.check_off": "Spunta",
+  "todo_list.link_calendar": "Calendario collegato",
+  "todo_list.link_calendar.helper": "Prende l’etichetta e il colore del calendario dove la lista non ne ha di propri, e la sua corsia dove Corsia è vuoto.",
   "todo_list.color": "Colore",
   "todo_list.color.helper": "Il colore degli anelli, dei punti e dell’intestazione della lista. «Automatico» ne sceglie uno che si distingue dai calendari.",
   "todo_list.label_icon_source": "Origine dell’icona",

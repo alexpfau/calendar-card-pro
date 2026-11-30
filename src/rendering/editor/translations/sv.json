@@ -1303,6 +1303,8 @@
   "todo_list.name.helper": "Vad kortet kallar den här listan. Lämnas fältet tomt får den namnet från Home Assistant.",
   "todo_list.fact.add": "Lägg till",
   "todo_list.fact.check_off": "Bocka av",
+  "todo_list.link_calendar": "Länkad kalender",
+  "todo_list.link_calendar.helper": "Tar kalenderns etikett och färg där listan saknar egna, och dess bana där Bana är tomt.",
   "todo_list.color": "Färg",
   "todo_list.color.helper": "Färgen på listans ringar, prickar och rubrik. ”Automatisk” väljer en som skiljer sig från kalendrarna.",
   "todo_list.label_icon_source": "Ikonkälla",

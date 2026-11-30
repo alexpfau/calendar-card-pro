@@ -15,6 +15,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { supportsColorMix } from './color-mix';
+import { entityColors } from './entity-colors';
 import * as EventUtils from './events';
 import * as Helpers from './helpers';
 import { linkText } from './links';
@@ -110,6 +111,7 @@ const cardKit = (): TodoKit => ({
   linkText,
   intlLocales,
   supportsColorMix,
+  entityColors,
   label: todoListLabel,
 });
 

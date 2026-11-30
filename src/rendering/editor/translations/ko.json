@@ -1301,6 +1301,8 @@
   "todo_list.page.aliases": "장보기 목록, 쇼핑 목록, 장보기, 식료품, 쇼핑",
   "todo_list.name": "이름",
   "todo_list.name.helper": "카드에서 이 목록을 부르는 이름입니다. 비워 두면 Home Assistant의 이름을 사용합니다.",
+  "todo_list.link_calendar": "연결된 캘린더",
+  "todo_list.link_calendar.helper": "목록에 자체 레이블이나 색상이 없으면 이 캘린더의 것을 쓰고, ‘레인’이 비어 있으면 그 레인에 들어갑니다.",
   "todo_list.color": "색상",
   "todo_list.color.helper": "목록의 고리, 점, 제목에 쓰이는 색상입니다. ‘자동’은 캘린더와 구별되는 색상을 고릅니다.",
   "todo_list.label_icon_source": "아이콘 소스",

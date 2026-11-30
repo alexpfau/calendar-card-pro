@@ -792,6 +792,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.name': 'Name',
   'todo_list.name.helper':
     'What the card calls this list. Left empty, it takes Home Assistant’s name.',
+  // The calendar a list takes its label, color and lane from where it sets none (backlog item 481).
+  'todo_list.link_calendar': 'Linked Calendar',
+  'todo_list.link_calendar.helper':
+    'Takes the calendar’s label and color where the list has none of its own, and its lane where Lane is empty.',
   'todo_list.color': 'Color',
   'todo_list.color.helper':
     'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',
