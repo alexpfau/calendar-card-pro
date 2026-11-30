@@ -1593,9 +1593,10 @@ describe("the menu the legend's button opens", () => {
     expect(focus).not.toHaveBeenCalled();
   });
 
-  it('leaves focus to the browser after a press opened it and a press outside closed it', async () => {
+  it('gives its button focus without a ring after a press opened it and a press outside closed it', async () => {
     // The menu held focus, which WebKit carries over to the button as the keyboard's when a
-    // script focuses it, so the button was rung after nothing but presses.
+    // script focuses it, so a plain focus rang the button after nothing but presses; leaving it
+    // to the browser put focus back on the card, which a press had focused, and rang the card.
     const card = await mountMenu();
     await press(card);
     const focus = vi.spyOn(button(card), 'focus');
@@ -1613,7 +1614,7 @@ describe("the menu the legend's button opens", () => {
 
     expect(dialog(card).open).toBe(false);
     expect(button(card).getAttribute('aria-expanded')).toBe('false');
-    expect(focus).not.toHaveBeenCalled();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
   });
 
   it('still hands focus back to its button on Escape after a press opened it', async () => {

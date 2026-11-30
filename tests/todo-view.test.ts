@@ -630,6 +630,38 @@ describe('the To-dos view', () => {
     expect(flex(own)).toBe('');
   });
 
+  it('hands focus back to the title menu after a pick from it, ringed only after a key', async () => {
+    // A press's pick says the button is not to ring: in WebKit the menu's own focus counts as the
+    // keyboard's, and a plain focus after a press rang the title.
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    await press(card, '[aria-controls="todo-rail"]');
+    const button = $(card, '.todo-title-menu')!;
+    const moves: Array<FocusOptions | undefined> = [];
+    const focus = button.focus.bind(button);
+    button.focus = (options?: FocusOptions) => {
+      moves.push(options);
+      focus(options);
+    };
+    const click = (target: HTMLElement, detail: number) =>
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
+    for (const [detail, list, moved] of [
+      [1, SHOPPING, { preventScroll: true, focusVisible: false }],
+      [0, CHORES, { preventScroll: true }],
+    ] as const) {
+      moves.length = 0;
+      click(button, detail);
+      await settle([card]);
+      click($(card, `.todo-menu .todo-rail-row[data-at="list:${list}"]`)!, detail);
+      await settle([card]);
+      expect($(card, '.todo-menu [aria-current="true"]')?.dataset.at, `detail ${detail}`).toBe(
+        `list:${list}`,
+      );
+      expect(moves, `detail ${detail}`).toEqual([moved]);
+      expect($(card, '.todo-title-menu'), `detail ${detail}`).toBe(button);
+    }
+  });
+
   it('hands focus to the title menu when the rail goes from under it', async () => {
     const card = await mount(LIST_CARD, home());
     await press(card, '[data-view="todos"]');
