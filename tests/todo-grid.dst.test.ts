@@ -211,9 +211,9 @@ describe(`Grid’s to-dos across a clock change in ${ZONE}`, () => {
         ['1', 'Take out the bins', (((8 * 60 - 420) / 900) * 100).toFixed(3)],
       ]);
       // 09:30 lies over Breakfast: counted in the day's "+N more", never drawn over it.
-      expect(
-        $$(card, '.grid-more').map((more) => more.textContent?.replace(/\s+/g, '')),
-      ).toEqual(['+1more']);
+      expect($$(card, '.grid-more').map((more) => more.textContent?.replace(/\s+/g, ''))).toEqual([
+        '+1more',
+      ]);
       expect($$(card, '.todo-grid-mark')).toEqual([]);
     });
   }
