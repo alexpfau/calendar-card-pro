@@ -1395,23 +1395,43 @@ export function renderBanner(
               duration,
             )
           : lasts
-            ? html`<span class="grid-banner-title">${bannerTitle(event)}</span>${duration}`
-            : html`<span class="grid-banner-title">${bannerTitle(event)}</span>`
+            ? html`<span class="grid-banner-title"
+                  >${bannerTitle(event, presentation.contentParts)}</span
+                >${duration}`
+            : html`<span class="grid-banner-title"
+                >${bannerTitle(event, presentation.contentParts)}</span
+              >`
       }
     </div>
   `;
 }
 
 /**
- * A banner's title: the event's, after a lock where it is a private event's Private.
+ * A banner's title: the event's, after a lock where it is a private event's Private, and before
+ * both its calendar's label, as a Month line and a timed block draw it (backlog item 486). The
+ * label goes inside the title, inline, so a continuation mark still leads the banner and a banner
+ * too narrow for both cuts the title, then the label, with an ellipsis. Banners are not drawn in
+ * lanes, so a lane's header never takes it.
  *
  * @param event - The banner's event
+ * @param parts - Its shared content, for its label
  * @returns The title
  */
-function bannerTitle(event: Types.CalendarEventData): TemplateResult | string {
-  return event._privateTitle
+function bannerTitle(
+  event: Types.CalendarEventData,
+  parts: Leaves.EventContentParts,
+): TemplateResult | string {
+  const label = Leaves.renderLabelRun(parts, event._matchedConfig);
+  const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
+  if (label === nothing) return title;
+  // A real space after each part, so a banner named by its text reads a merged duplicate's labels
+  // and its title as words of their own, "Anna Ben Holiday"; `.grid-banner-label` takes the
+  // parts' own margins off, so each gap is that space.
+  const run = Array.isArray(label) ? label : [label];
+  // prettier-ignore
+  return html`<span class="grid-banner-label">${run.map((part) => html`${part} `)}</span>${title}`;
 }
 
 /**
@@ -1526,7 +1546,7 @@ function renderTimedBannerContent(
       aria-hidden="true"
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class="grid-banner-title">${bannerTitle(event)}</span>${duration}
+      <span class="grid-banner-title">${bannerTitle(event, parts)}</span>${duration}
       ${
         times.end === null
           ? nothing

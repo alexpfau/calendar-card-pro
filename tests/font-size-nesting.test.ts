@@ -1241,6 +1241,8 @@ describe('every piece of text is sized by its own option', () => {
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
       // initial where it has none, and its name, all in the weekday names' size.
       'calendar-label in lane-label': ['weekday_font_size'],
+      // A calendar's label leading a Grid banner's or a Month bar's title, in the title's size.
+      'calendar-label in grid-banner-label': ['event_font_size', 'month.cell_event_font_size'],
       'lane-initial in lane-label': ['weekday_font_size'],
       'lane-name in lane-header': ['weekday_font_size'],
       'calendar-label in summary': ['event_font_size'],

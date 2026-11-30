@@ -334,7 +334,10 @@ describe('timed Grid accessible information', () => {
     const overflow = container.querySelector('.grid-event-overflow')!;
     expect(banner.getAttribute('role')).toBeNull();
     expect(banner.querySelector('[role="group"]')).toBeNull();
-    expect(banner.querySelector('.calendar-label')).toBeNull();
+    // Its label leads its text, which names it, as a Month line's does (backlog item 486).
+    expect(banner.querySelector('.grid-banner-title > .grid-banner-label')?.textContent).toBe(
+      'Anna ',
+    );
     expect(overflow.getAttribute('role')).toBeNull();
     expect(overflow.querySelector('[role="group"]')).toBeNull();
     expect(overflow.textContent?.trim()).toBe('+1');

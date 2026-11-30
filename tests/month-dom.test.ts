@@ -405,6 +405,18 @@ describe('events in the cells', () => {
     expect(pill.classList.contains('continues-after')).toBe(false);
   });
 
+  it('leads a bar’s title with its calendar’s label, as a line’s (backlog item 486)', async () => {
+    const card = await mount({ entities: [{ entity: 'calendar.anna', label: '🧳' }] });
+    const pill = [...month(card).querySelectorAll<HTMLElement>('.month-bar')].find((bar) =>
+      text(bar).endsWith('Holiday'),
+    )!;
+    const title = pill.querySelector('.grid-banner-title')!;
+    expect(title.firstElementChild?.className).toBe('grid-banner-label');
+    expect(text(title)).toBe('🧳 Holiday');
+    const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');
+    expect(text(line.querySelector('.month-line-label'))).toBe('🧳');
+  });
+
   it('draws a timed event as a line: accent bar, title and start time', async () => {
     const card = await mount();
     const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');

@@ -7041,6 +7041,20 @@ export const cardStyles = css`
     }
   }
 
+  /* A banner's label leads its title inside it, inline, so a banner too narrow for both cuts it
+     with the title's ellipsis rather than dropping it whole (bannerTitle in grid.ts). A banner is
+     one line of text high, as a Month line is, so its picture stays the text's height whatever
+     label_image_size says; the day's panel and the List rows draw rows, which take it. Each part
+     is followed by a real space, so a banner named by its text reads "Anna Vacation" rather than
+     "AnnaVacation", and a merged duplicate's "Anna Ben"; the parts give up their own gaps for it. */
+  .grid-banner-label {
+    --calendar-card-label-image-size: 1em;
+  }
+
+  .grid-banner-label > * {
+    margin-inline-end: 0;
+  }
+
   /* The event runs past the window edge. Drawn as content rather than as a border so
      it travels with the text direction. The marks are read from custom properties, with these
      marks as their fallbacks, so a right-to-left banner can point them the other way. */

@@ -358,7 +358,8 @@ entities:
     label: /local/school.png # image
 ```
 
-In grid view, all-day banners show the title alone, without the label.
+Grid's all-day banners and Month's bars show the label too, held to the height of their one
+line.
 
 `label_type` is for the cases where reading the value gets it wrong. Set it to `none`,
 `text`, `icon` or `image` and it wins over the value:

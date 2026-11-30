@@ -174,7 +174,7 @@ That holds in Grid and in a phone's List. In Columns and the wall's List, where 
 
 ### A Birthday That Counts Itself
 
-Grandma's birthday is a yearly all-day event on the Family calendar, called _🎂 Grandma's birthday_, with `YEAR=1956` in its description. The card adds her age to the title, so the 2026 banner reads _🎂 Grandma's birthday (70)_ and the 2027 one says 71, with nothing to edit. Because the age is part of the title, it shows even in the grid, where an all-day banner shows its title and nothing else. See [Birthday Ages & Anniversary Counts](/features/event-content#birthday-ages-anniversary-counts).
+Grandma's birthday is a yearly all-day event on the Family calendar, called _🎂 Grandma's birthday_, with `YEAR=1956` in its description. The card adds her age to the title, so the 2026 banner reads _🎂 Grandma's birthday (70)_ and the 2027 one says 71, with nothing to edit. Because the age is part of the title, it shows even in the grid, where an all-day banner shows its label and title and nothing else. See [Birthday Ages & Anniversary Counts](/features/event-content#birthday-ages-anniversary-counts).
 
 ### The All-Day Band
 
@@ -182,7 +182,7 @@ In grid view, all-day events get a band between the dates and the hours, and an 
 
 A trip entered with times goes there too once it lasts a full day or longer, such as Ben flying out on Tuesday at 08:00 and back on Thursday at 18:00: one banner with its times at its ends, so the hours stay clear for what happens at home. See [Long Timed Events as Banners](/features/grid-view#long-timed-events-as-banners).
 
-Banners show no label, so the emoji in _🗑️ Recycling collection_ and _🏫 Daycare closed_ are written into the titles in the calendars themselves. They do the job a face does in the timed blocks.
+A banner shows its calendar's label as a timed block does, so one on Anna's, Ben's or Leo's calendar carries a face. The Family and Trash pickup calendars have none, so the emoji in _🗑️ Recycling collection_ and _🏫 Daycare closed_ are written into the titles in the calendars themselves. They do the job a face does on the other calendars.
 
 The [Hallway Agenda](/guide/one-calendar-many-purposes#a-reminder-that-retires-itself) retires the trash pickup at 11:00 with `allday_expires_at`. That option acts only where past events are hidden, and the grid and the columns here keep them.
 
