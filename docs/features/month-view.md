@@ -313,8 +313,9 @@ set up; see [Narrow Cards](/features/editor#narrow-cards).
   event on the selected day, and with `day_tap_action: add-event`, so does a press on the day's
   name over its list. A tap on a day only selects it.
 - **At midnight**, a selected today moves on to the new day.
-- **A very busy day:** the capsule draws its first 36 events, one pixel each, and no more. The
-  day's list and a screen reader still give every event and the full count.
+- **A very busy day:** the capsule draws its first 36 segments, one pixel each, and no more; on a
+  card with [to-do lists](/features/todos#on-calendar-days), its to-dos count among them, in the
+  day's order. The day's list and a screen reader still give every event and the full count.
 
 ### The Day List
 

@@ -625,7 +625,7 @@ describe('reconciliation: the rule watches everything the card reads', () => {
     ['list', undefined, '.todo-cell'],
     ['column', undefined, '.todo-cell'],
     ['month', undefined, '.todo-line'],
-    ['month', 375, '.todo-narrow-ring'],
+    ['month', 375, '.month-day-list-rows .todo-cell'],
   ] as const)('%s with lists, its to-dos on its days (%s px)', async (view, width, drawn) => {
     const unlayOut = layOutMonthList({ room: 1000 });
     try {

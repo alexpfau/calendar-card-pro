@@ -235,7 +235,7 @@ function leaves(root: ShadowRoot): Element[] {
 const TODO_SURFACES =
   '.todo-sidebar, .todo-view, .view-switcher[data-minimal], .todo-status, .todos-button, .todos-entry, ' +
   '.legend-chip.todo-list, .legend-menu-row.todo-list, ' +
-  '.todo-cell, .todo-line, .todo-month-mark, .todo-narrow-row, .todo-dl-head .todo-entry, ' +
+  '.todo-cell, .todo-line, .todo-month-mark, .todo-dl-head .todo-entry, ' +
   '.month-more.todo-cal, .todo-grid-pill, .todo-grid-mark, .todo-grid-day';
 
 /** The entry of `PICK_ORDER` a part was decided by, and the one selector of it the part matches. */
@@ -277,8 +277,8 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   const alone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING] }, at);
   drawn.push({ name: 'lists alone', card: alone });
   // The calendar's days: List's rows, its overdue entry and "+N more"; a wide month's lines, its
-  // entry on a free track, a "+N more" of to-dos and the date-row mark; a narrow month's ring and
-  // its Day List's entry. On lists of their own, so the errands reach no render above.
+  // entry on a free track, a "+N more" of to-dos and the date-row mark; a narrow month's Day List
+  // and its entry. On lists of their own, so the errands reach no render above.
   const busy = home();
   const closed = { ...mixed, todos: { sidebar: 'closed' } };
   const list = await mount(
@@ -388,7 +388,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-cell-entry ⊃ span',
         '.todo-cell[data-key] ⊃ span',
         // The overdue entry, its line on a wide month's free track, and its part of the date-row
-        // mark: the To-dos page, as "+N more" of to-dos and a narrow day's ring are.
+        // mark: the To-dos page, as "+N more" of to-dos is.
         '.todo-entry ⊃ span.todo-entry-count',
         '.todo-entry ⊃ span.todo-entry-words',
         '.todo-entry ⊃ svg.todo-entry-glyph',
@@ -418,8 +418,6 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-month-mark ⊃ span.todo-mark-overdue-n',
         '.todo-month-mark ⊃ span.todo-mark-room-day',
         '.todo-month-mark ⊃ svg.todo-entry-glyph',
-        '.todo-narrow-row ⊃ span.todo-narrow-ring.todo-cal',
-        '.todo-narrow-row ⊃ span.todo-narrow-ring.todo-cal.todo-overdue',
         '.todo-pane-title ⊃ span.todo-count',
         '.todo-pane-title ⊃ span.todo-pane-name',
         '.todo-pane-title ⊃ span.todo-pane-name.todo-list-heading',

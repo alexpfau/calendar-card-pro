@@ -1527,7 +1527,11 @@ describe('the renderers’ and the popover’s seams', () => {
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
-    narrow: (todos) => ({ name: '', ring: mark('month-narrow', todos) }),
+    // The day's events, then one segment standing for its to-dos.
+    narrow: (_todos, events) => ({
+      name: '',
+      marks: [...events.map((_event, event) => ({ event })), { color: 'rgb(1, 2, 3)' }],
+    }),
     header: (_todos, header) => header,
   };
   /** A template's text, its nested templates' included. */
@@ -1599,13 +1603,22 @@ describe('the renderers’ and the popover’s seams', () => {
     ['column', 1200, 'column'],
     ['grid', 1200, 'grid'],
     ['month', 1200, 'month'],
-    ['month', 300, 'month-narrow'],
   ])('compose and draw %s at %i px through the %s leaf', async (view, width, layout) => {
     const card = await projected(view, width);
     const days = $$(card, `.todo-day[data-layout="${layout}"]`);
     expect(days.length).toBeGreaterThan(0);
     expect(days.every((day) => day.dataset.todos?.startsWith('todo-'))).toBe(true);
     expect(days.every((day) => day.childElementCount > 0)).toBe(true);
+  });
+
+  it('compose and draw a narrow month through the narrow leaf, its to-dos its capsules’ segments', async () => {
+    const card = await projected('month', 300);
+    const days = $$(card, '.month-narrow .month-day');
+    expect(days.length).toBeGreaterThan(0);
+    for (const day of days) {
+      const segments = [...day.querySelectorAll<HTMLElement>('.month-narrow-mark')];
+      expect(segments[segments.length - 1]?.style.backgroundColor).toBe('rgb(1, 2, 3)');
+    }
   });
 
   it('hand the Day List’s and the Day Panel’s rows their day’s to-dos', () => {
