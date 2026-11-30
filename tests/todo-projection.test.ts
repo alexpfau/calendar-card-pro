@@ -2774,13 +2774,32 @@ describe('what the to-do stylesheet keeps', () => {
         'inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap))',
       ]);
     }
-    // Every ring a day line passes is that anchor.
+    // Every ring a day line passes is that anchor, a narrow Columns row's drawn ring too.
     for (const selector of [
       ...tables.map((table) => `${table}.todo-cell .todo-ring`),
       '.day-line .column-events > .todo-cell .todo-ring',
     ]) {
       expect(of(selector)).toEqual([['anchor-name: --todo-day-ring']]);
     }
+    expect(
+      all.find(
+        (rule) =>
+          rule.at === '@container todo-cell (width < 140px)' &&
+          rule.selector === '.day-line .todo-cell .todo-body::before' &&
+          rule.declarations.includes('anchor-name: --todo-day-ring'),
+      ),
+    ).toBeDefined();
+    // The Day Panel's overdue entry draws no line, so the item after it starts the line as a
+    // day's first does, past the gap row where there is one.
+    const afterEntry = '.day-line .month-day-table tr:has(> .todo-cell-entry) +';
+    expect(
+      [
+        `${afterEntry} tr:not(.event-gap-row) > td.event::before`,
+        `${afterEntry} tr:not(.event-gap-row) > td.todo-cell::before`,
+        `${afterEntry} .event-gap-row + tr > td.event::before`,
+        `${afterEntry} .event-gap-row + tr > td.todo-cell::before`,
+      ].map(of),
+    ).toEqual(Array.from({ length: 4 }, () => [['content: none']]));
     // One gap, above and below; the stand-in box is the ring's: 1.15em from 0.225em down.
     expect(of('.day-line')[0]).toEqual([
       '--day-line-color: var( --calendar-card-day-line-color, color-mix(in srgb, var(--primary-text-color) 30%, transparent) )',
@@ -3083,6 +3102,18 @@ describe('what the to-do stylesheet keeps', () => {
       'margin-inline-start: -12px',
       'padding-inline-start: 12px',
     ]);
+    expect(of('.month-day-list-rows.scrolls:has(td.todo-cell)')).toEqual([
+      'margin-inline-start: -8px',
+      'padding-inline-start: 8px',
+    ]);
+    // The Day List keeps a row to one line, as its events: the time stays on the title's line, and
+    // the title gives way; its staged copy, which the list's fit measures, the same.
+    for (const list of ['.month-day-list', '.month-day-list-probe']) {
+      const beside = `${list} td.todo-cell.todo-time-beside`;
+      expect(of(`${beside} .todo-text`)).toEqual(['flex-wrap: nowrap']);
+      expect(of(`${beside} .todo-title`)).toEqual(['flex: 1 1 auto', 'min-inline-size: 0']);
+      expect(of(`${beside} .todo-meta`)).toEqual(['flex: none']);
+    }
   });
 
   it('hides a compact entry’s words from sight only, so assistive technology still reads them', async () => {

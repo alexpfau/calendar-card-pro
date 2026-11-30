@@ -1851,6 +1851,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline-start: 12px;
     }
 
+    /* In the overlay the Day List's rows scroll, and the scroll box clips at its own start too. */
+    .month-day-list-rows.scrolls:has(td.todo-cell) {
+      margin-inline-start: -8px;
+      padding-inline-start: 8px;
+    }
+
     .day-table td.todo-cell .todo-check,
     .month-day-table td.todo-cell .todo-check,
     .column-events > .todo-cell .todo-check {
@@ -1952,6 +1958,25 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .column-events > .todo-cell.todo-time-beside .todo-meta {
       margin-block-start: 0;
       margin-inline-start: auto;
+    }
+
+    /* A narrow month's Day List keeps each row to one line (MonthDay.monthRowsConfig): the time
+       stays at the end of the title's line and the title gives way, cut at its one line, as an
+       event's is there. Its staged copy, which the list's fit measures, the same. */
+    .month-day-list td.todo-cell.todo-time-beside .todo-text,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-text {
+      flex-wrap: nowrap;
+    }
+
+    .month-day-list td.todo-cell.todo-time-beside .todo-title,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-title {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
+    .month-day-list td.todo-cell.todo-time-beside .todo-meta,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-meta {
+      flex: none;
     }
 
     /* The card's rules for an event's time beside its title (.time-beside-title): as wide as its
@@ -2247,10 +2272,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
        The segments end at the ring's own box (backlog item 521): the ring is their anchor, so the
        gap is the same above it and below whatever the font, since the ring stands on its title's
-       baseline (Rings Beside Words) and where that falls depends on the font's metrics. Where
-       anchors are not supported, or the ring is a Columns row's drawn before its title, they end
-       where the ring's box is in the event's font: its top the event's padding plus 0.225em, its
-       size 1.15em, within half a pixel. */
+       baseline (Rings Beside Words) and where that falls depends on the font's metrics. A Columns
+       row too narrow for its check draws its ring before its title, and that ring is the anchor
+       there. Where anchors are not supported, they end where a check's ring's box is in the event's
+       font, its top the event's padding plus 0.225em, its size 1.15em: within half a pixel of the
+       2px for a check's ring, and 0.15em more for the narrow ring, which is 0.85em. */
     .day-line {
       --day-line-color: var(
         --calendar-card-day-line-color,
@@ -2329,6 +2355,28 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
     }
 
+    /* The Day Panel's overdue entry leads today's rows and draws no line, so the line starts at
+       the item after it, as at a day's first: past the gap row where events stand apart. */
+    .day-line
+      .month-day-table
+      tr:has(> .todo-cell-entry)
+      + tr:not(.event-gap-row)
+      > td.event::before,
+    .day-line
+      .month-day-table
+      tr:has(> .todo-cell-entry)
+      + tr:not(.event-gap-row)
+      > td.todo-cell::before,
+    .day-line .month-day-table tr:has(> .todo-cell-entry) + .event-gap-row + tr > td.event::before,
+    .day-line
+      .month-day-table
+      tr:has(> .todo-cell-entry)
+      + .event-gap-row
+      + tr
+      > td.todo-cell::before {
+      content: none;
+    }
+
     /* The ring on the line: its check target centered on the bar's axis. */
     .day-line .day-table td.todo-cell > .todo-row,
     .day-line .month-day-table td.todo-cell > .todo-row,
@@ -2344,6 +2392,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     @container todo-cell (width < 140px) {
       .day-line .todo-cell .todo-body::before {
         margin-inline-start: calc(13px - 0.425em);
+        anchor-name: --todo-day-ring;
       }
     }
 
