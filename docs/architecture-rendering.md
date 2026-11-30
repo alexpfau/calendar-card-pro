@@ -170,9 +170,15 @@ arrives, takes the renderer's own path, untouched.
   that is open, or completed while `todos.show_completed` is on, or held in its cancel window. It
   stands on its due's local calendar day.
 - **Composing.** `composeTodoDays` (`composeDays`) adds a `todos` member to each day holding
-  to-dos, and a day of to-dos alone inside the page drawn, none while a compact card is collapsed.
-  It never removes, reorders or changes an event day, and drops only the synthesized empty-day row,
-  so "No events" never stands beside a to-do.
+  to-dos, and a day of to-dos alone inside the page drawn; while a compact List is collapsed, no
+  later than the last day grouping drew. It never removes, reorders or changes an event day, and
+  drops only the synthesized empty-day row, so "No events" never stands beside a to-do; a List or
+  Columns day gaining only the overdue entry, which its date draws, keeps it. On a laned layout
+  (`TodoCalendar.lanes`) a list in no lane drawn is left off every day first, its effective lane read
+  through `Session.laneOf`, `link_calendar`'s included. A collapsed compact List then spends its
+  budget on to-do rows as on events, in the order drawn (`budgetDays`, `TodoCalendar.compact`): the
+  one place composing draws fewer events than grouping kept, never more, since grouping spent the
+  same budget on events alone.
 - **The merge.** `mergeDay` keeps the events in their sequence and places each to-do by time: a
   date-only to-do with the day's all-day events and after them, a timed one at its minute and after
   any event of the same minute. `event_order: latest_first` reverses the time order and not the
@@ -180,10 +186,13 @@ arrives, takes the renderer's own path, untouched.
 - **The seam.** The layouts reach the leaves through `rendering/todo-seam.ts` (`TodoLeaves`): each
   renderer asks `todoLeaves` or `todoLeavesOf` at a binding it already has and hands over its own
   event rows, which the leaves place among the to-dos and never draw themselves.
-- **List & Columns.** At most `TODO_ROWS_PER_DAY` to-do rows a day, then one "+N more" that opens
-  the Day Panel (`capTodos`); events are never capped there. In lanes, a list's to-dos go in its
-  lane (`todos/config.ts` › `listLane`) and the cap counts across the day (`splitByLane`); the rest,
-  and lists in no drawn lane, take the day's own row under the lanes.
+- **List & Columns.** At most `TODO_ROWS_PER_DAY` to-do rows a day, then one "+N more" at the end of
+  the day that opens the Day Panel (`capTodos`); events are never capped there. In lanes, a list's
+  to-dos go in its lane (`todos/config.ts` › `listLane`) and the cap counts across the day's lanes
+  (`splitByLane`); a list in no drawn lane is drawn and counted nowhere, and the day's own row under
+  the lanes holds only the events of calendars in no lane and the day's "+N more". A to-do row
+  takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
+  by the card's own `formatTime` (`TodoKit.formatTime`).
 - **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
   leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
@@ -208,8 +217,14 @@ arrives, takes the renderer's own path, untouched.
   and the grid refits its events for its to-dos only when what it draws of them moved
   (`TodoRuntime.gridMoved`): an item added, removed or moved, or the day headers' second line. A
   check-off or a pending state is a class and refits nothing.
-- **The overdue entry.** Today leads with one entry while a shown list holds an overdue to-do,
-  counted whether or not its list shows on calendar days (`overdueCount`). It routes to the
+- **The overdue entry.** Today carries one entry while a shown list holds an overdue to-do,
+  counted whether or not its list shows on calendar days (`overdueCount`). List and Columns draw it
+  on the date, as "⊙ N" whose name keeps its words. `TodoLeaves.dated` hands back the entry alone,
+  `nothing` on any other day, and the card draws it in a part that already follows the date: List's
+  after its today indicator, Columns' after the header's rule (`renderSharedDayHeader`'s `after`).
+  So its coming and going replaces nothing of the date, a focused add button included, and a card
+  without lists, or whose lists put nothing on a day, draws what it drew. Month, Grid, the Day List
+  and the Day Panel draw it in the day. It routes to the
   sidebar's Overdue heading in Today mode where the sidebar fits and a viewer may open it, else to
   the To-dos view on Today where that is reachable, else it is a status line. Its line keeps its
   place while a check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a
@@ -249,8 +264,9 @@ the card's whole body.
   (`boardRows`). A card with calendars holds its height across a switch between the
   bodies (`_todoHold`).
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
-  the ring in a check cell, 44 px in the days and 40 px in the sidebar and the To-dos view, then a
-  details button over the rest; a read-only item is one button. There the row washes under the
+  the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
+  details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
+  the row washes under the
   pointer and takes the keyboard's ring as a List view event does, in the values the card's
   stylesheet names once (`styles.ts` › `EVENT_WASH_HOVER`, handed on by `todo-styles.ts`). A
   list's ring takes its own color, or the next of an automatic palette of theme colors kept clear

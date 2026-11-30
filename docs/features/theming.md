@@ -509,6 +509,7 @@ To-dos view are drawn inside the card, so card-mod reaches them as it reaches th
 | `.todo-list-heading` | a list's name, in its color                                                                                                    |
 | `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones |
 | `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                      |
+| `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                     |
 | `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                           |
 | `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                          |
 | `.todo-grid-marker`  | a to-do with a time in grid view                                                                                               |

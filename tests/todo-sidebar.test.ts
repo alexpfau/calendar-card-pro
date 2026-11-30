@@ -1640,13 +1640,16 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     }
   });
 
-  it('keeps the List and Columns days’ check cell, whose rows line up with the events’', () => {
-    const rules = rulesIn().filter((rule) => /\.todo-check$/.test(rule.selector));
-    const sizes = rules
-      .filter((rule) => /inline-size/.test(rule.body))
-      .map((rule) => rule.selector)
-      .sort();
-    expect(sizes).toEqual([
+  it('leaves the List and Columns days’ check cell to its own rule', () => {
+    // The sidebar's and the view's 36px and 4px reach neither a day's row nor the base cell.
+    const sizes = rulesIn()
+      .filter((rule) => /\.todo-check$/.test(rule.selector) && /inline-size/.test(rule.body))
+      .map((rule) => rule.selector);
+    expect(sizes.filter((selector) => /todo-cell/.test(selector))).toEqual([
+      '.day-table td.todo-cell .todo-check',
+      '.column-events > .todo-cell .todo-check',
+    ]);
+    expect(sizes.filter((selector) => !/todo-cell/.test(selector)).sort()).toEqual([
       '.todo-check',
       '.todo-sb .todo-check',
       '.todo-view-surface .todo-check',

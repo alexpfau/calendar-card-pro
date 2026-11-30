@@ -143,8 +143,14 @@ todos:
   `event_order: latest_first` the to-dos run latest first, as the events do.
 - A list's [label](#showing-whose-list-it-is) leads its to-dos' titles, as a calendar's label leads
   its events'.
-- List and Columns show up to eight to-dos a day, then **+N more**, which opens the day's panel
-  with all of it.
+- In List and Columns a to-do's row is drawn as an event's row is: as tall as its text, its title
+  in the event title's weight and `event_color`, its time on a line of its own after the event's
+  clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
+  `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
+  leaves it out as it leaves out an event's, keeping **Overdue**. Its circle stands where an event's
+  colored bar stands.
+- List and Columns show up to eight to-dos a day, then **+N more** at the end of the day, after its
+  last event, which opens the day's panel with all of it.
 - Month gives to-dos the lines a day's events leave free, never an event's. What does not fit joins
   the day's **+N more**, which names events and to-dos apart. While a check-off or a reopen can
   still be taken back, no line moves: the overdue count keeps its line, empty, when its last to-do
@@ -162,9 +168,13 @@ todos:
   row for it, and the row keeps its height until a to-do on a day Grid shows is added, removed or
   moved, so Grid's events never shift for a check-off. A count a reopen brings back is shown after
   the date until Home Assistant has the change.
-- While any list holds an overdue to-do, today starts with a count such as **2 overdue**, which
-  opens the [sidebar](#the-sidebar) on its Overdue section, or the
+- While any list holds an overdue to-do, today carries a count, such as **⊙ 2** on today's date in
+  List, under the date, and in Columns, beside it in the day's header, or **2 overdue** at the top
+  of today in Month and Grid. It opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
+- On a folded compact List, `compact_events_to_show` counts a day's to-do rows with its events, in
+  the order they are drawn, and `compact_days_to_show` counts a day of to-dos alone as a day; see
+  [Compact Mode & Event Limits](/features/list-view#compact-mode-event-limits).
 - The circle [checks a to-do off](#checking-off-editing), and its title opens its details; in the
   day's panel, both leave the panel open. On Month's and Grid's narrow lines, a mouse click on the
   ring checks the to-do off, and any other press, a finger's on the ring included, opens its
@@ -173,7 +183,9 @@ todos:
 
 ::: details When a To-do Is Not on Its Day
 A to-do shows on a day only with a due date, from a list without `show_in_calendar: false`, on a
-day the card shows. A compact card that is folded adds no day for to-dos alone. With
+day the card shows. A compact card that is folded adds a day for to-dos alone no later than the last
+day its events reach, and hides what its limits leave out until it is unfolded. On a card that draws
+[lanes](#in-a-calendars-lane), a list in no lane shows on no day. With
 `show_completed: false`, a checked to-do stays on its day for the 3 seconds it can be taken back,
 then leaves. The overdue count on today covers every list, including those kept off the days.
 
@@ -225,9 +237,12 @@ todo_lists:
 - In List and Columns the list's to-dos sit among that lane's events, by time. In Grid, a to-do
   with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
   band, which the lanes share.
-- A list without `lane`, or whose lane is not shown, keeps its to-dos in the day's own row under
-  the lanes; in Grid its to-dos with a time are counted after the date. The overdue count and a
-  day's **+N more** stay in that row too.
+- A list without a lane, from `lane` or from the calendar it [links](#linking-a-list-to-a-calendar),
+  or whose lane is not shown, is on no day while the card draws lanes, and nothing counts it there.
+  It stays in the sidebar and the To-dos view, and the overdue count on today's date still counts
+  it. Give it a lane to see it on the days.
+- A day's eight-to-do limit counts across its lanes, and its **+N more** takes a row of its own
+  after the lanes.
 
 ## 🗂️ The Sidebar
 
