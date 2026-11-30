@@ -22,15 +22,10 @@ import type { TodoKit } from './kit';
  */
 export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
   return css`
-    /* Every to-do surface sizes from its own box, so a long title never widens its column. Its
-       type is the card's own event and time size, which the card writes as --todo-font-size-event
-       and --todo-font-size-time, never a layout's: Grid's smaller blocks would otherwise shrink
-       the sidebar beside them, and the To-dos view opened from them. */
+    /* Every to-do surface sizes from its own box, so a long title never widens its column. */
     .todo-surface {
       box-sizing: border-box;
       min-inline-size: 0;
-      --calendar-card-font-size-event: var(--todo-font-size-event);
-      --calendar-card-font-size-time: var(--todo-font-size-time);
     }
 
     /* The inks of spec 17.1, each a recipe over a source as the card's accent ink is: an sRGB
@@ -1048,7 +1043,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: default;
     }
 
-    /* A header's chevron takes its title's ink, a list's or a section's; the foot's is quiet. */
+    /* A header's chevron takes its title's ink: a list's, or a section's word, which reads in the
+       route's own; the foot's is quiet. */
     .todo-sb .todo-chevron {
       color: var(--secondary-text-color);
     }
@@ -1059,14 +1055,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-sb-head .todo-chevron.todo-list-heading {
       color: var(--todo-heading-ink);
-    }
-
-    .todo-sb-head .todo-chevron.todo-sb-section-overdue {
-      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
-    }
-
-    .todo-sb-head .todo-chevron.todo-sb-section-today {
-      color: var(--primary-color);
     }
 
     /* The name, its tag and its chevron keep together at the start; the counts sit at the end. */
@@ -1096,6 +1084,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb-counts > .todo-badge {
+      background: rgba(255, 166, 0, 0.16);
       background: color-mix(
         in srgb,
         var(--calendar-card-todo-overdue, var(--todo-overdue-ink)) 14%,
@@ -1104,11 +1093,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb-counts > .todo-count {
+      background: rgba(127, 127, 127, 0.14);
       background: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
       color: var(--primary-text-color);
     }
 
-    /* "+N more" under a block cut short, in the time's size, starting under the rings. */
+    /* "+N more" under a block cut short, in the time's size, starting under the rings: one line,
+       as its probe measures it, and an emptied one held keeps that line's height (::before). */
     .todo-sb-more {
       display: flex;
       align-items: center;
@@ -1125,6 +1116,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font: inherit;
       font-size: var(--calendar-card-font-size-time, 12px);
       text-align: start;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .todo-sb-more:empty::before {
+      content: 'M';
+      visibility: hidden;
     }
 
     button.todo-sb-more {

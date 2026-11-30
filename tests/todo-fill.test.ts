@@ -199,11 +199,11 @@ describe('the fill with "+N more" lines', () => {
   });
 
   it('cuts a block the first line’s room took rows from, and charges its line too', () => {
-    // 7 rows for 8 at 420 px: only the second block is cut, at 3 of 4; its line leaves 6 rows,
-    // which cuts the first as well, and the two lines still leave 6: 3 and 3.
-    const fill = lists([4, 4], 420);
+    // 7 rows for 8 at 400 px: only the second block is cut, at 3 of 4. Its line leaves 6 rows,
+    // which cuts the first as well; one pass would stop at 3 and 3, but the second line leaves 5.
+    const fill = lists([4, 4], 400);
     expect(fill(0)).toEqual([4, 3]);
     expect(fill(28)).toEqual([3, 3]);
-    expect(fillWithMore([4, 4], fill, 28)).toEqual([3, 3]);
+    expect(fillWithMore([4, 4], fill, 28)).toEqual([3, 2]);
   });
 });

@@ -160,6 +160,8 @@ export function createSidebar(
   /** Cancels the reading asked for in the next frame, by the API that asked for it. */
   let cancelFrame: (() => void) | undefined;
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
+  /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
+  let moreFocus: string | undefined;
   let dues: string[] = [];
   let disposed = false;
   /** Whether focus goes to the Overdue heading once it is drawn. */
@@ -346,6 +348,9 @@ export function createSidebar(
         status: planned.status,
         tomorrow: now ? now.tomorrow : planned.tomorrow,
         more: planned.more,
+        // What its "+N more" counts: the block's rows now that no slot draws, so a row checked
+        // here, one that left or one rescheduled into another section never reads as hidden.
+        hidden: now ? now.rows.filter((row) => !planned.slots.includes(row.key)).length : 0,
         // A row checked here keeps its slot; one completed elsewhere leaves it, as a deleted one
         // does (spec §6.6).
         slots: planned.slots.map((key) => {
@@ -476,7 +481,7 @@ export function createSidebar(
       <path d=${path}></path>
     </svg>`;
 
-  /** A route's chevron, in the ink of the title it follows, or the secondary ink at the foot. */
+  /** A route's chevron: in a header the ink of the title it follows, at the foot the secondary. */
   const chevron = (ink = '') => svg(ICON_CHEVRON, `todo-icon todo-chevron${ink && ` ${ink}`}`);
 
   /**
@@ -672,7 +677,7 @@ export function createSidebar(
                 aria-label=${session.inDirection(name)}
                 @click=${() => route(sectionRoute(key))}
               >
-                ${inside}${chevron(`todo-sb-section-${key}`)}
+                ${inside}${chevron()}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
         }${countChips(0, count, reachable)}
@@ -975,6 +980,9 @@ export function createSidebar(
         @focusout=${touch}
         @focusin=${(ev: FocusEvent) => {
           const target = ev.target as HTMLElement;
+          moreFocus = target.classList.contains('todo-sb-more')
+            ? target.closest<HTMLElement>('[data-block-key]')?.dataset.blockKey
+            : undefined;
           const row = target.closest<HTMLElement>('[data-key]');
           const block = target.closest<HTMLElement>('[data-block-key]');
           focusMemo =
@@ -1056,7 +1064,7 @@ export function createSidebar(
                       ${
                         block.more
                           ? moreLine(
-                              block.total - openShown(rows),
+                              block.hidden,
                               mode === 'lists'
                                 ? block.list!.name
                                 : sectionWord(block.key, !!block.tomorrow),
@@ -1136,6 +1144,26 @@ export function createSidebar(
         observed.add(element);
         observer?.observe(element);
       }
+      // A "+N more" that had focus and is a route no more hands it to its block's route, else
+      // its heading, as a row's leaving does.
+      if (moreFocus) {
+        const block = surface.querySelector<HTMLElement>(
+          `[data-block-key="${CSS.escape(moreFocus)}"]`,
+        );
+        if (!block?.querySelector(':scope > button.todo-sb-more')) {
+          const active = deepActive();
+          if (!active || active === document.body || active === session.focusTarget()) {
+            const target =
+              block?.querySelector<HTMLElement>('h3 button') ??
+              block?.querySelector<HTMLElement>('h3') ??
+              surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
+              session.focusTarget();
+            if (target.tagName === 'H3') target.tabIndex = -1;
+            target.focus({ preventScroll: true });
+          }
+          moreFocus = undefined;
+        }
+      }
       // Focus after a row leaves (spec §13.3): the next row's details in its block, the
       // previous one's, the block's route, the pressed mode, then the card's. A row that left
       // under its details, moved or deleted, is handed on once they close.
@@ -1184,17 +1212,6 @@ export function createSidebar(
       stopModality();
     },
   };
-}
-
-/**
- * How many open to-dos a block's slots draw: what its "+N more" counts from, so a row checked
- * here or a placeholder never shows as hidden.
- *
- * @param slots - Its rows, or the keys of those that left
- * @returns The open ones
- */
-function openShown(slots: ReadonlyArray<RowModel | string>): number {
-  return slots.filter((slot) => typeof slot !== 'string' && !slot.done).length;
 }
 
 /**

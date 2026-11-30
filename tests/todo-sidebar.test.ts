@@ -237,6 +237,27 @@ function styleRules(): Array<{ selector: string; body: string }> {
   );
 }
 
+/**
+ * The value the stylesheet's winning rule gives an element for a property: the most specific rule
+ * that reaches it, the later of two as specific. Enough for these rules, which hold no ids.
+ */
+function winning(element: Element, property: string): string | undefined {
+  const specificity = (selector: string) => {
+    const bare = selector.replace(/:(?:not|is|where)\(([^)]*)\)/g, ' $1 ');
+    const classes = (bare.match(/[.[]|:(?!:)[\w-]+/g) ?? []).length;
+    const types = (bare.match(/(?:^|[\s>+~])[a-z][\w-]*/g) ?? []).length;
+    return classes * 100 + types;
+  };
+  let best: { rank: number; value: string } | undefined;
+  for (const rule of styleRules()) {
+    if (!element.matches(rule.selector)) continue;
+    const value = new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`).exec(rule.body)?.[1].trim();
+    const rank = specificity(rule.selector);
+    if (value !== undefined && (!best || rank >= best.rank)) best = { rank, value };
+  }
+  return best?.value;
+}
+
 describe('the sidebar', () => {
   it('draws a block per list in Lists mode, each list’s open to-dos in due order', async () => {
     const card = await mount(CARD, home());
@@ -392,6 +413,58 @@ describe('the sidebar', () => {
     await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS + 100);
     await settle([card]);
     expect(line()).toBeNull();
+  });
+
+  it('counts as hidden only what its block holds and no slot draws, a rescheduled row aside', async () => {
+    const at = home();
+    const coming = ['21', '22', '23', '24', '25', '26'].map((day, n) =>
+      pushed(`c${n + 1}`, `Errand ${n + 1}`, { due: `2026-11-${day}` }),
+    );
+    const items = [
+      pushed('w1', 'Water the plants', { due: '2026-11-19' }),
+      pushed('b1', 'Bins out', { due: '2026-11-20' }),
+      ...coming,
+    ];
+    const card = await mount(CARD, at, 1200, { chores: items, shopping: [] });
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    // 460 px less three headers leaves 5 rows of 60 px, and 4 once Coming Up's line is drawn:
+    // Overdue 1, Today 1, Coming Up 2 of 6.
+    await measure(card, { height: 460 });
+    expect(drawn(card, 'coming')).toEqual(['c1', 'c2']);
+    const line = () => $(card, '[data-block-key="coming"] > .todo-sb-more');
+    expect(text(line())).toBe('+4 more');
+    // Held, the first is moved a month out: it keeps its slot, and the four still hidden say so.
+    $(card, '.todo-sb')!.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
+    );
+    at.fake.push(
+      CHORES,
+      items.map((item) => (item.uid === 'c1' ? { ...item, due: '2026-12-24' } : item)),
+    );
+    await settle([card]);
+    expect(drawn(card, 'coming')).toEqual(['c1', 'c2']);
+    expect(text(line())).toBe('+4 more');
+    document.dispatchEvent(new PointerEvent('pointerup'));
+  });
+
+  it('hands focus from a "+N more" that goes to its list’s route', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    modality.keyboard = true;
+    const button = $<HTMLButtonElement>(card, `[data-block-key="list:${CHORES}"] > .todo-sb-more`)!;
+    button.focus();
+    await settle([card]);
+    // Held by keyboard focus, every hidden to-do goes elsewhere: the line is emptied, not a route.
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => !['p1', 'd1', 'v1'].includes(item.uid!)),
+    );
+    await settle([card]);
+    expect($(card, `[data-block-key="list:${CHORES}"] > button.todo-sb-more`)).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, `[data-block-key="list:${CHORES}"] h3 .todo-route`),
+    );
   });
 
   it('draws "+N more" as text, not a button, where the To-dos view is not reachable', async () => {
@@ -1065,7 +1138,7 @@ describe('the sidebar’s slots and geometry', () => {
   });
 
   it('sets its type, and the To-dos view’s, in the card’s own sizes, never a layout’s', async () => {
-    // Grid draws its events at 12 px; the to-do surfaces keep the card's own 16 px and 13 px.
+    // Grid draws its events at 11 px here; the to-do regions keep the card's own 16 px and 13 px.
     const card = await mount(
       {
         ...CARD,
@@ -1076,19 +1149,21 @@ describe('the sidebar’s slots and geometry', () => {
       },
       home(),
     );
-    const style = $(card, 'ha-card')!.style;
-    expect(style.getPropertyValue('--calendar-card-font-size-event')).toBe('11px');
-    expect(style.getPropertyValue('--todo-font-size-event')).toBe('16px');
-    expect(style.getPropertyValue('--todo-font-size-time')).toBe('13px');
-    const maps = styleRules().filter((rule) =>
-      /--calendar-card-font-size-event:\s*var\(--todo-font-size-event\)/.test(rule.body),
-    );
-    expect(maps.map((rule) => rule.selector)).toEqual(['.todo-surface']);
-    expect(maps[0].body).toMatch(/--calendar-card-font-size-time:\s*var\(--todo-font-size-time\)/);
-    // Both surfaces are one.
-    expect($(card, '.todo-sb')?.matches('.todo-surface')).toBe(true);
+    const size = (selector: string, property: string) =>
+      $(card, selector)?.style.getPropertyValue(`--calendar-card-font-size-${property}`);
+    expect(size('ha-card', 'event')).toBe('11px');
+    expect(size('.todo-sidebar', 'event')).toBe('16px');
+    expect(size('.todo-sidebar', 'time')).toBe('13px');
     await press(card, '.view-switcher-segment[data-view="todos"]');
-    expect($(card, '.todo-view-surface')?.matches('.todo-surface')).toBe(true);
+    expect(size('.todo-view', 'event')).toBe('16px');
+    expect(size('.todo-view', 'time')).toBe('13px');
+    // A CSS-wide keyword is left to inherit, as it does everywhere else.
+    const keyword = await mount({ ...CARD, view: 'grid', event_font_size: 'inherit' }, home());
+    expect(
+      keyword
+        .shadowRoot!.querySelector<HTMLElement>('.todo-sidebar')!
+        .style.getPropertyValue('--calendar-card-font-size-event'),
+    ).toBe('');
   });
 
   it('draws a header’s chevron in its title’s ink, and its counts as chips nothing presses', async () => {
@@ -1109,7 +1184,20 @@ describe('the sidebar’s slots and geometry', () => {
             ([, value]) => value.trim(),
           ),
         );
-    expect(declared(chevron, 'color')).toContain('var(--todo-heading-ink)');
+    expect(winning(chevron, 'color')).toBe('var(--todo-heading-ink)');
+    expect(winning(chevron, 'color')).toBe(winning($(card, `${head} .todo-list-name`)!, 'color'));
+    // A Today heading's chevron reads in the ink its word does.
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 600 });
+    for (const section of ['overdue', 'today', 'coming']) {
+      const at = `[data-block-key="${section}"] .todo-sb-head`;
+      expect(winning($(card, `${at} .todo-chevron`)!, 'color'), section).toBe('inherit');
+      expect(winning($(card, `${at} .todo-list-name`)!, 'color'), section).toBe(
+        'var(--todo-heading-ink)',
+      );
+    }
+    await press(card, '.todo-sb-segment[data-mode="lists"]');
+    await measure(card, { height: 600 });
     // Shopping holds nothing overdue: one chip, never an empty one.
     const chips = (block: string) =>
       $$(card, `[data-block-key="${block}"] .todo-sb-counts > *`).map((chip) => chip.className);
