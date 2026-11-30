@@ -1260,6 +1260,9 @@ describe('the list fitted to its room', () => {
       'padding-block: 2px 8px',
       'border-radius: 6px',
     ]);
+    // An add button's ring, drawn 2px inside its box, and its wash keep 4px off the day's name
+    // (backlog item 532), from room of its own: the content clips a box reaching past the weeks.
+    expect(rule('.month-day-list-header.day-add-button')).toEqual(['padding-inline: 6px']);
     // The rows' box cuts at its foot as a guard, on every day, so a mark above the first row's
     // line still shows, and scrolls nothing.
     expect(rule('.month-day-list-rows')).toEqual([

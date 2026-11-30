@@ -3440,6 +3440,27 @@ describe('what the to-do stylesheet keeps', () => {
         '.todo-dl-today .todo-entry-count',
         ['display: inline'],
       ],
+      // Beside a header that adds an event, the same, 12px wider for its padding (backlog 532).
+      [
+        '@container todo-dl-head-add (width < calc(15em + 12px))',
+        '.todo-dl-after .todo-entry-words',
+        hidden,
+      ],
+      [
+        '@container todo-dl-head-add (width < calc(15em + 12px))',
+        '.todo-dl-after .todo-entry-count',
+        ['display: inline'],
+      ],
+      [
+        '@container todo-dl-head-add (width < calc(19em + 12px))',
+        '.todo-dl-today .todo-entry-words',
+        hidden,
+      ],
+      [
+        '@container todo-dl-head-add (width < calc(19em + 12px))',
+        '.todo-dl-today .todo-entry-count',
+        ['display: inline'],
+      ],
     ]);
     // Where the entry is no button, its words are all it reads: its count and glyph are hidden.
     const card = await mount(
