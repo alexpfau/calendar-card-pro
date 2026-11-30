@@ -353,7 +353,7 @@ The popover that opens an event is also where you change it, wherever its calend
 
 Tap the date line to open it, switch on All day, and save: the event moves into the all-day band.
 
-- **Title & location.** Tap either one to type.
+- **Title & location.** Tap either one to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
 - **Date & time.** Tap the date line to open the start and the end, All day and Repeat. Moving the start moves the end with it, so the event keeps its length.
 - **Description.** Tap it to edit it. A tap on a link in it follows the link instead.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
