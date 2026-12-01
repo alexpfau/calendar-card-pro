@@ -8,10 +8,12 @@
  * Assistant's registry color for it.
  *
  * A list's rings draw its color mixed toward the text color just far enough that they hold 3:1
- * against everything a ring is drawn on, in both of Home Assistant's default themes
- * ({@link ringColor}, backlog item 513); a color that holds it already is drawn as written. The
- * palette's colors are written so. A list's own color is kept as written everywhere else, its dot,
- * its name and its lane, so a list linked to a calendar still names it in its color.
+ * against everything a ring is drawn on, in every state, in both of Home Assistant's default
+ * themes ({@link ringColor}, backlog item 513). A light theme's pressed Grid pill asks for a darker
+ * ring than a dark theme's lets through, and one share serves both, so in practice every color it
+ * can read is mixed some way. The palette's colors are written so. A list's own color is kept as
+ * written everywhere else, its dot, its name and its lane, so a list linked to a calendar still
+ * names it in its color.
  */
 
 import type { LinkedCalendar } from '../config/types';
@@ -170,10 +172,11 @@ const SHEET_DIM: Layer = [[0, 0, 0], 0.25];
 
 /**
  * Where a ring is drawn. On the card: its own ground, the sidebar's tint (3% of the text color),
- * Grid's marker wash (14% of the secondary text), a row's hover and press washes (8% and 16% of
- * the primary color, `styles.ts` › `EVENT_WASH_HOVER`) and the Day Panel's glass, a sheet's
- * included. On a popover's cell: the to-do popover's Completed row, at rest and under the
- * pointer, on its glass, a sheet's included.
+ * Grid's marker wash (14% of the secondary text) and the Day Panel's glass, a sheet's included,
+ * each at rest and under a row's hover and press washes (8% and 16% of the primary color,
+ * `styles.ts` › `EVENT_WASH_HOVER`), since a control keeps its contrast in every state. On a
+ * popover's cell: the to-do popover's Completed row, at rest and under the pointer, on its glass,
+ * a sheet's included.
  */
 export type RingGround = 'card' | 'cell';
 
@@ -216,16 +219,12 @@ function contrast(a: Rgb, b: Rgb): number {
 function surfacesOf(theme: (typeof RING_THEMES)[number], text: Rgb, where: RingGround): Rgb[] {
   return theme.grounds.flatMap((ground) => {
     const glass = [lay(theme.glass, ground), lay(theme.glass, lay(SHEET_DIM, ground))];
-    return where === 'cell'
-      ? glass.flatMap((each) => [lay(theme.cell, each), lay(theme.cellHover, each)])
-      : [
-          ground,
-          over(text, 0.03, ground),
-          over(theme.secondary, 0.14, ground),
-          over(PRIMARY, 0.08, ground),
-          over(PRIMARY, 0.16, ground),
-          ...glass,
-        ];
+    if (where === 'cell') {
+      return glass.flatMap((each) => [lay(theme.cell, each), lay(theme.cellHover, each)]);
+    }
+    // A row's washes are laid over whatever its ring stands on, a tint or a wash of its own.
+    const bases = [ground, over(text, 0.03, ground), over(theme.secondary, 0.14, ground), ...glass];
+    return bases.flatMap((base) => [base, over(PRIMARY, 0.08, base), over(PRIMARY, 0.16, base)]);
   });
 }
 
@@ -289,10 +288,11 @@ function opaque(color: string): boolean {
  */
 function textMix(color: string): { readonly source: string; readonly keep: number } | undefined {
   const parts =
-    /^color-mix\(\s*in\s+srgb\s*,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*var\(\s*--primary-text-color\s*\)\s*\)$/i.exec(
+    /^color-mix\(\s*in\s+srgb\s*,\s*(?:(.+\))\s*|(.+?)\s+)(\d+(?:\.\d+)?)%\s*,\s*var\(\s*--primary-text-color\s*\)\s*\)$/i.exec(
       color.trim(),
     );
-  return parts ? { source: parts[1], keep: Number(parts[2]) } : undefined;
+  // A source ending in a bracket may meet its share with no space, as CSS allows.
+  return parts ? { source: parts[1] ?? parts[2], keep: Number(parts[3]) } : undefined;
 }
 
 /**

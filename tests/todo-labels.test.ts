@@ -23,7 +23,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { cardStyles } from '../src/rendering/styles';
-import { linkedColor } from '../src/todos/colors';
+import { linkedColor, ringColor } from '../src/todos/colors';
 import { listLabel, normalizeTodoLists, resolveLinks } from '../src/todos/config';
 import { todoStyles } from '../src/todos/styles';
 import * as EntityColors from '../src/utils/entity-colors';
@@ -451,7 +451,8 @@ describe('a labeled list where it is named', () => {
       expect($(line, '.todo-label')).toBeNull();
       const dots = $$(line, '.dot');
       expect(dots).toHaveLength(1);
-      expect(dots[0].style.background).not.toBe('');
+      // As written: a ring's mix is a color-mix(), which happy-dom drops from a parsed style.
+      expect(dots[0].getAttribute('style')).toMatch(/^background:\s*\S/);
       return line;
     };
     // A to-do's details, whose List row is the move picker where another list can take it.
@@ -721,7 +722,7 @@ describe('a list linked to a calendar', () => {
     expect(parts($(head, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
     expect(ring($(head, '.todo-head-label'))).toBe('#e91e63');
     const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
-    expect(ring(row)).toBe('#e91e63');
+    expect(ring(row)).toBe(ringColor('#e91e63'));
   });
 
   it('keeps the calendar’s color in its header, and mixes its rings apart where they need it', async () => {
@@ -737,7 +738,7 @@ describe('a list linked to a calendar', () => {
     const head = $$(root, '.todo-sb-head').find((each) => text(each).includes('Chores'))!;
     expect(ring($(head, '.todo-head-label'))).toBe('#ff9800');
     const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
-    expect(ring(row)).toBe('color-mix(in srgb, #ff9800 68%, var(--primary-text-color))');
+    expect(ring(row)).toBe('color-mix(in srgb, #ff9800 61%, var(--primary-text-color))');
   });
 
   it('reads home-assistant as the calendar’s icon, and the list’s own label over it', async () => {

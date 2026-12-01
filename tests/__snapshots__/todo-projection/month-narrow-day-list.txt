@@ -294,7 +294,7 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
@@ -322,13 +322,13 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
@@ -337,7 +337,7 @@
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
         #text "\n  "
       #comment ""
@@ -353,37 +353,37 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
@@ -433,7 +433,7 @@
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
         #text "\n  "
       #comment ""
@@ -486,7 +486,7 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
+          <span class="month-narrow-mark">
           #comment ""
         #text "\n  "
       #comment ""
@@ -847,7 +847,7 @@
             #text "\n            "
             #comment "?lit$#$"
             #comment "?lit$#$"
-            <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: var(--purple-color)">
+            <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
               #text "\n    "
               <label class="todo-check">
                 <input type="checkbox" class="todo-ring" aria-label="Call the dentist" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
@@ -964,7 +964,7 @@
             #text "\n            "
             #comment "?lit$#$"
             #comment "?lit$#$"
-            <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: var(--purple-color)">
+            <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
               #text "\n    "
               <label class="todo-check">
                 <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
@@ -1160,7 +1160,7 @@
             #text "\n            "
             #comment "?lit$#$"
             #comment "?lit$#$"
-            <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: var(--purple-color)">
+            <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
               #text "\n    "
               <label class="todo-check">
                 <input type="checkbox" class="todo-ring" aria-label="Take out the recycling" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
@@ -1415,7 +1415,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: var(--purple-color)">
+          <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Call the dentist" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
@@ -1466,7 +1466,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: var(--purple-color)">
+          <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
@@ -1522,7 +1522,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: var(--purple-color)">
+          <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Take out the recycling" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">

@@ -1278,12 +1278,12 @@ describe('Columns', () => {
         ?.style.getPropertyValue('--calendar-card-todo-ring'),
     );
     expect(new Set(rings)).toEqual(
-      new Set(['color-mix(in srgb, #ff9800 68%, var(--primary-text-color))']),
+      new Set(['color-mix(in srgb, #ff9800 61%, var(--primary-text-color))']),
     );
     // The check's ring inherits it from the row, and sets none of its own.
     for (const ring of $$(card, '.day-column .todo-cell .todo-ring')) {
       expect(ring.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
-      expect(ring.closest('.todo-row')!.getAttribute('style')).toContain('#ff9800 68%');
+      expect(ring.closest('.todo-row')!.getAttribute('style')).toContain('#ff9800 61%');
     }
   });
 
