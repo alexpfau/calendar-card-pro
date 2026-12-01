@@ -1079,15 +1079,23 @@ function renderLaneDay(
  * and the card scrolls them sideways while the dates, and the row naming the lanes, stay where
  * they are (`lanes-scroll` on the card).
  *
+ * The first week's number stands in the row naming the lanes, over the dates and level with the
+ * names (backlog item 554). The plain list gives it a row of its own above the first day, which
+ * under the lanes' names left a blank band as tall as the number between them and that day. It
+ * is no part of the row naming the lanes, so where that row stays at the top of a scrolling
+ * area, the number scrolls away with the first days rather than stay there for later weeks.
+ *
  * @param body - The days and the rules between them
  * @param lanes - The lanes, and whether they scroll
  * @param config - Card configuration
+ * @param firstWeek - The first week's number, or null where it is not drawn
  * @returns The matrix
  */
 function renderLaneMatrix(
   body: TemplateResult,
   lanes: ListLanes,
   config: Types.Config,
+  firstWeek: number | null = null,
 ): TemplateResult {
   const narrowest = lanes.scrolls ? `${config.min_lane_width}px` : '0';
 
@@ -1103,6 +1111,11 @@ function renderLaneMatrix(
       <div class="lane-corner"></div>
       ${lanes.heads.map((head, index) => LaneRender.renderLaneHeader(head, index))}
     </div>
+    ${
+      firstWeek === null
+        ? nothing
+        : html`<div class="lane-week-number"><div class="week-number">${firstWeek}</div></div>`
+    }
     ${body}
   </div>`;
 }
@@ -1143,6 +1156,12 @@ export function renderGroupedEvents(
   lanes?: ListLanes,
 ): TemplateResult {
   const laneHeads = lanes && lanes.heads.length > 0 ? lanes.heads : undefined;
+  // Under lanes the first week's number stands in the row naming them (renderLaneMatrix), so the
+  // first week takes the path it takes where that number is off.
+  const firstWeek =
+    laneHeads && config.show_week_numbers !== null && config.show_current_week_number
+      ? (days[0]?.weekNumber ?? null)
+      : null;
   const body = html`
     ${days.map((day, index) => {
       const prevDay = index > 0 ? days[index - 1] : undefined;
@@ -1188,7 +1207,11 @@ export function renderGroupedEvents(
       ) {
         separator = renderMonthSeparator(config, monthLabel);
       } else if (isNewWeek) {
-        if (isFirstWeek && config.show_week_numbers !== null && !config.show_current_week_number) {
+        if (
+          isFirstWeek &&
+          config.show_week_numbers !== null &&
+          (!config.show_current_week_number || laneHeads)
+        ) {
           separator = monthLabel
             ? renderMonthSeparator(config, monthLabel, true)
             : renderWeekSeparator(config, isFirstWeek);
@@ -1240,7 +1263,7 @@ export function renderGroupedEvents(
     })}
   `;
 
-  return lanes && laneHeads ? renderLaneMatrix(body, lanes, config) : body;
+  return lanes && laneHeads ? renderLaneMatrix(body, lanes, config, firstWeek) : body;
 }
 
 /**

@@ -6418,6 +6418,7 @@ export const cardStyles = css`
   }
 
   .lane-matrix > .lane-heads {
+    grid-row: 1;
     align-items: end;
     padding-bottom: 8px;
   }
@@ -6425,6 +6426,40 @@ export const cardStyles = css`
   /* As tall as the headers, so where the lanes scroll it covers them as they pass the dates. */
   .lane-matrix > .lane-heads > .lane-corner {
     align-self: stretch;
+  }
+
+  /* The first week's number, over the dates in the row naming the lanes (renderLaneMatrix),
+     placed outright as that row is. A date's width and inline paddings keep the date column as
+     wide as it was and center the number over the dates; the bottom padding, the row's 8px and
+     a header's 2px, sets it level with the names. A press beside it reaches the corner. It
+     scrolls with the days, drawn over a pinned row as it leaves, and stays at the start while
+     the lanes scroll. */
+  .lane-matrix > .lane-week-number {
+    grid-area: 1 / 1;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    width: var(--calendar-card-date-column-width);
+    padding-inline-start: 8px;
+    padding-inline-end: calc(12px - var(--calendar-card-lane-gap));
+    padding-bottom: 10px;
+    pointer-events: none;
+  }
+
+  .lane-matrix > .lane-week-number > .week-number {
+    flex: none;
+    margin-inline: auto;
+    pointer-events: auto;
+  }
+
+  .lane-matrix-scrolls > .lane-week-number {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+  }
+
+  .lane-matrix > .lane-heads[data-pinned] + .lane-week-number {
+    z-index: 3;
   }
 
   /* Each day keeps the space after it a day table keeps, the last none. */

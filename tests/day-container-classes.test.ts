@@ -527,13 +527,15 @@ describe('theming.md card-mod selectors', () => {
     // Lanes are off by default. List draws them as a column each, side by side and scrolling, and
     // Columns as a row each; two calendars, one labeled and one not, so a header draws a label and
     // its name, and one its initial, and a day with nothing on draws its notice across the lanes.
-    // The card says its lanes scroll on itself.
+    // The card says its lanes scroll on itself. Its weeks are numbered, so List draws the first
+    // week's number in the row naming the lanes.
     for (const view of ['list', 'column'] as const) {
       const config = buildConfig({
         ...base,
         view,
         lanes: true,
         show_empty_days: true,
+        show_week_numbers: 'iso',
         entities: [
           { entity: 'calendar.personal', name: 'Anna', label: 'A' },
           { entity: 'calendar.ben', name: 'Ben' },
