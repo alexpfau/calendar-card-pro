@@ -1310,6 +1310,7 @@
   "todo_list.lane_mode.option.none.label": "Ničomu z toho",
   "todo_list.link_calendar": "Kalendár",
   "todo_list.link_calendar.helper": "Jeden z kalendárov tejto karty. Štítok alebo farba nastavené nižšie pre zoznam nahradia tie z kalendára.",
+  "todo_list.link_calendar.off_card": "Kalendár {calendar} nie je na karte, takže zoznam od neho nič nepreberá.",
   "todo_list.color": "Farba",
   "todo_list.color.helper": "Farba krúžkov, bodiek a nadpisu zoznamu. „Automatická“ vyberie farbu, ktorá sa odlišuje od kalendárov.",
   "todo_list.label_icon_source": "Zdroj ikony",

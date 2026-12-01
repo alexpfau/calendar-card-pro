@@ -97,6 +97,7 @@ export function buildTodoListSchema(language = 'en'): HaFormSchema[] {
     text('name'),
     // Before the color and the label, both of which a calendar fills where the list sets none.
     select(language, LANE_MODE_NAME, LANE_MODES, `todo_list.${LANE_MODE_NAME}`),
+    // The element hands the picker the card's own calendars as `include_entities` as it draws it.
     { name: 'link_calendar', selector: { entity: { filter: { domain: 'calendar' } } } },
     text('lane'),
     color('color'),
