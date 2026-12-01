@@ -457,6 +457,31 @@ export const TOOLBAR_FILLS_WITHOUT_COLOR_MIX = css`--calendar-card-toolbar-fill:
       --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.32);`;
 
 /**
+ * The view switcher's selected segment's color, described where `.card-toolbar` sets it (below),
+ * and the color it takes in a dark color scheme where light-dark() is known; shared with the
+ * sidebar's Today | Lists switch, drawn outside the toolbar (`todo-styles.ts`, backlog item 528).
+ * Written as `TOOLBAR_FILLS` is, so the card's stylesheet keeps the bytes it had.
+ */
+// prettier-ignore
+export const TOOLBAR_SELECTED = css`--calendar-card-toolbar-selected: var(
+      --calendar-card-background-color,
+      var(--card-background-color)
+    );`;
+
+// prettier-ignore
+export const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected: light-dark(
+        var(--calendar-card-background-color, var(--card-background-color)),
+        color-mix(
+          in srgb,
+          var(--primary-text-color) 22%,
+          var(--calendar-card-background-color, var(--card-background-color))
+        )
+      );`;
+
+/** The shadow a selected segment is raised out of its track with, a value alone. */
+export const SELECTED_SEGMENT_SHADOW = css`0 1px 3px rgba(0, 0, 0, 0.25)`;
+
+/**
  * An untinted event's wash under a real pointer and while pressed, and its keyboard focus ring,
  * described at TAPPABLE EVENTS below: what a List view event draws, and what a to-do's row in the
  * sidebar and the To-dos view draws too (`todo-styles.ts`), so a row answers as an event does.
@@ -1087,10 +1112,7 @@ export const cardStyles = css`
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
   .card-toolbar {
     ${TOOLBAR_FILLS}
-    --calendar-card-toolbar-selected: var(
-      --calendar-card-background-color,
-      var(--card-background-color)
-    );
+    ${TOOLBAR_SELECTED}
   }
 
   /* Without color-mix() (Safari before 16.2) the three fills above are invalid wherever they are
@@ -1114,14 +1136,7 @@ export const cardStyles = css`
      whole declaration instead of falling back to the one above it. */
   @supports (color: light-dark(#000, #fff)) {
     .card-toolbar {
-      --calendar-card-toolbar-selected: light-dark(
-        var(--calendar-card-background-color, var(--card-background-color)),
-        color-mix(
-          in srgb,
-          var(--primary-text-color) 22%,
-          var(--calendar-card-background-color, var(--card-background-color))
-        )
-      );
+      ${TOOLBAR_SELECTED_LIGHT_DARK}
     }
   }
 
@@ -1217,7 +1232,7 @@ export const cardStyles = css`
       var(--calendar-card-toolbar-selected)
     );
     color: var(--primary-text-color);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    box-shadow: ${SELECTED_SEGMENT_SHADOW};
   }
 
   /* The selected segment's colors and the theme's page color, as paintSelectedView in

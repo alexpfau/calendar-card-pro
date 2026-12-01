@@ -1530,10 +1530,41 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
+    /* The shown mode raised out of the track as the view switcher's selected view is, in the
+       color and shadow the seams' stylesheet hands the surface (backlog item 528): the card's
+       background in a light scheme, a lighter mix in a dark one, where the card's own background
+       is darker than the track and read as pressed in. Laid over the theme's page color and that
+       over the scheme's own canvas, as the view switcher lays it where the card's background is
+       see-through (paintSelectedView), so a wallpaper never shows through it; over an opaque color
+       nothing under it shows. */
     .todo-sb-segment[aria-pressed='true'] {
-      background: var(--card-background-color, var(--ha-card-background, #fff));
+      background-color: Canvas;
+      background-image:
+        linear-gradient(
+          var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)),
+          var(--calendar-card-toolbar-selected, var(--card-background-color, #fff))
+        ),
+        linear-gradient(
+          var(--primary-background-color, transparent),
+          var(--primary-background-color, transparent)
+        );
       color: var(--primary-text-color);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+      box-shadow: var(--todo-selected-shadow);
+    }
+
+    /* Under both, the backing the view switcher's own reads from the text rather than the scheme:
+       black under light text, white under dark, the luminance split at its midpoint as
+       opaqueSurface does, so a theme whose text contradicts its scheme still reads. */
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-sb-segment[aria-pressed='true'] {
+        background-color: rgb(
+          from var(--primary-text-color)
+            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)
+            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)
+            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255) / 1
+        );
+      }
     }
 
     .todo-sb-segment:focus-visible {
@@ -1715,6 +1746,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
       background: transparent;
       transition: background-color 120ms ease;
+    }
+
+    /* A sidebar heading's title, counts and + sit 2px low in their 44px targets, so its rows read
+       as a block under it (backlog item 529); the first row still sits farther under the title
+       than the next row under it. The targets keep their size and place, and so does every row,
+       so a press lands where it did and the fill counts the same height. The pills move with
+       what they hold. */
+    .todo-sb-head .todo-route {
+      box-sizing: border-box;
+      padding-block: 4px 0;
+    }
+
+    .todo-sb-head .todo-add-to,
+    .todo-sb-head .todo-counts {
+      padding-block-start: 4px;
+    }
+
+    .todo-sb-head button.todo-route::before {
+      inset-block: 11px 7px;
+    }
+
+    .todo-sb-head .todo-add-to::before {
+      inset-block: 12px 8px;
     }
 
     @media (hover: hover) {
@@ -1916,13 +1970,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        where an event's accent bar stands, in a check target 26px wide and as tall as the row, at
        least 24px (WCAG 2.5.8), which takes 8px of the gutter before the bar, so its title starts
        4px past an event's. The Day Panel's and the Day List's rows are List's rows
-       (.month-day-table), and take the same (backlog item 519). */
+       (.month-day-table), and take the same (backlog item 519). Its hover and press wash a pill
+       (backlog item 525): a row has no accent bar to sit flush against, and a one-line row's
+       start cap is then about as round as its check target is wide, so its ring stands in the
+       cap's middle. */
     .day-table td.todo-cell > .todo-row,
     .month-day-table td.todo-cell > .todo-row,
     .column-events > .todo-cell > .todo-row {
       min-block-size: 24px;
       margin-inline-start: -8px;
-      border-radius: 0;
+      border-radius: 9999px;
     }
 
     /* Columns' body clips at the first day's start, where the 8px the check target takes would be
@@ -1969,8 +2026,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-block: var(--calendar-card-event-spacing, 4px);
     }
 
-    /* With 0.2em more above its first line than below its last, the room above an event's
-       title, so one-line to-dos sit as far apart as events. */
+    /* With 0.2em above its first line, the room above an event's title. */
     .day-table td.todo-cell .todo-title,
     .month-day-table td.todo-cell .todo-title,
     .column-events > .todo-cell .todo-title {
@@ -1978,6 +2034,47 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: 500;
       line-height: 1.2;
       color: var(--calendar-card-color-event, var(--primary-text-color));
+    }
+
+    /* And 0.15em of the title's size under the title's line where that line is the row's last
+       (backlog items 525 and 526): the ring, 1.15em on the title's 1.2em line, stands 0.05em short
+       of the line's foot, so the row's wash then holds as much above its content as below, and a
+       one-line to-do sits as far from the next as a timed one does. Beside the title, the time
+       leaves it a line of its own. */
+    .day-table td.todo-cell .todo-text::after,
+    .month-day-table td.todo-cell .todo-text::after,
+    .column-events > .todo-cell .todo-text::after {
+      content: '';
+      flex: none;
+      block-size: 0.15em;
+      font-size: var(--calendar-card-font-size-event, inherit);
+    }
+
+    .day-table td.todo-cell.todo-time-beside .todo-text::after,
+    .month-day-table td.todo-cell.todo-time-beside .todo-text::after,
+    .column-events > .todo-cell.todo-time-beside .todo-text::after {
+      flex-basis: 100%;
+      /* Less the 2px the lines of a time beside the title keep between them, which it is none. */
+      margin-block-start: -2px;
+    }
+
+    /* A time line under the title, the event's own time row, ends with the room it needs, unless a
+       check-off's status follows it. */
+    .day-table td.todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after,
+    .month-day-table
+      td.todo-cell:not(.todo-time-beside)
+      .todo-text:has(> .todo-meta:last-child)::after,
+    .column-events
+      > .todo-cell:not(.todo-time-beside)
+      .todo-text:has(> .todo-meta:last-child)::after {
+      display: none;
+    }
+
+    /* The Day List keeps its row to one line, where a line of its own cannot be had: the title's
+       foot gives the same room there instead (below). */
+    .month-day-list td.todo-cell.todo-time-beside .todo-text::after,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-text::after {
+      display: none;
     }
 
     .day-table td.todo-cell .todo-completed .todo-title,
@@ -2069,6 +2166,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .month-day-list-probe td.todo-cell.todo-time-beside .todo-title {
       flex: 1 1 auto;
       min-inline-size: 0;
+      /* The room under the title's line (backlog item 525), 0.15em off the clamp's -0.2em. */
+      margin-block-end: -0.05em;
     }
 
     .month-day-list td.todo-cell.todo-time-beside .todo-meta,

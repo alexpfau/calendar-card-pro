@@ -14,18 +14,33 @@ import {
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  SELECTED_SEGMENT_SHADOW,
   TOOLBAR_FILLS,
   TOOLBAR_FILLS_WITHOUT_COLOR_MIX,
+  TOOLBAR_SELECTED,
+  TOOLBAR_SELECTED_LIGHT_DARK,
 } from './styles';
 
 export const todoSeamStyles: CSSResult = css`
   /* The sidebar and the To-dos view are drawn outside the toolbar, and their controls are the
      toolbar's kind: they take the toolbar's fills themselves, which their rest, hover and press
      read, the theme's accent over its gray (backlog item 511). The view's title menu is the
-     month's button. */
+     month's button. The sidebar's Today | Lists switch raises its shown mode as the view
+     switcher raises the selected view, in its color and shadow (backlog item 528). */
   .todo-surface,
   .todo-title-menu {
     ${TOOLBAR_FILLS}
+  }
+
+  .todo-surface {
+    ${TOOLBAR_SELECTED}
+    --todo-selected-shadow: ${SELECTED_SEGMENT_SHADOW};
+  }
+
+  @supports (color: light-dark(#000, #fff)) {
+    .todo-surface {
+      ${TOOLBAR_SELECTED_LIGHT_DARK}
+    }
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
