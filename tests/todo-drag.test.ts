@@ -27,9 +27,9 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { settle } from './helpers/zero-impact';
+import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { HOLD_MS } from '../src/todos/drag';
 import { type ListModel, type RowModel, buildModel, openRows } from '../src/todos/model';
-import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { CONFIRM_TIMEOUT } from '../src/todos/ops';
 import {
   applyMoves,
