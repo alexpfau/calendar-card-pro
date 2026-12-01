@@ -260,7 +260,8 @@ export type LaneNoteKind = 'replaces' | 'redundant' | 'joins';
  * names. Each is read as the card reads it: the entry by `todos/config.ts` › `normalizeTodoLists`
  * and `resolveLinks`, a lane by `listLane`, over the calendars as `normalizeEntities` keeps them,
  * and only a lane the card draws (`buildLanes`, `listLanes`) is claimed: one naming a calendar the
- * card does not show puts the list in none, and so does one only a malformed entry names. The two
+ * card does not show puts the list in none, and so does one only a malformed entry names, which
+ * goes for the lane the list would take from its calendar as for the one written. The two
  * notes beside a link speak of the lane the list takes from that calendar rather than of the
  * calendar's lane, since a calendar listed twice can have two. Each is written by hand: Belongs To
  * writes one of the two members and never both, and a lane of its own by a name no calendar's lane
@@ -278,16 +279,18 @@ export function laneNote(
   const lane = list?.lane;
   if (lane === undefined) return undefined;
   const entities = normalizeEntities([...(config.entities ?? [])]);
+  const drawn = new Set(
+    [...buildLanes(entities), ...listLanes([{ entity: list.entity, lane }], entities)].map(
+      (each) => each.key,
+    ),
+  );
   const here = listLane(lane, entities);
-  const drawn = [
-    ...buildLanes(entities),
-    ...listLanes([{ entity: list.entity, lane }], entities),
-  ].some((each) => each.key === here);
-  if (!drawn) return undefined;
+  if (here === undefined || !drawn.has(here)) return undefined;
   const { linked, lane: taken } = resolveLinks([{ ...list, lane: undefined }], entities)[0];
   if (linked !== undefined) {
-    const kind = listLane(taken, entities) === here ? 'redundant' : 'replaces';
-    return { kind, calendar: linked.entity };
+    const inherited = listLane(taken, entities);
+    if (inherited === undefined || !drawn.has(inherited)) return undefined;
+    return { kind: inherited === here ? 'redundant' : 'replaces', calendar: linked.entity };
   }
   const entries = canonicalEntries(entities);
   const calendar =

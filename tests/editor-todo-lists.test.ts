@@ -1555,13 +1555,20 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
     ];
     expect(await noteOf(crossed, { link_calendar: ben, lane: ben })).toContain(takes('Ben'));
     expect(await noteOf(crossed, { link_calendar: ben, lane: 'Kids' })).toContain(rather('Ben'));
-    // A lane only an entry naming no calendar names is drawn nowhere, so no note claims it.
+    // A lane only an entry naming no calendar names is drawn nowhere, so no note claims it, as the
+    // written lane or as the one the list would otherwise take.
     for (const lane of [ben, 'calendar.ghost']) {
       expect(
         await noteOf([{ entity: 123, lane }, ...crossed.slice(1)], { link_calendar: ben, lane }),
         lane,
       ).not.toMatch(NOTE);
     }
+    expect(
+      await noteOf([{ entity: 123, lane: ben }, ...crossed.slice(1)], {
+        link_calendar: ben,
+        lane: 'Kids',
+      }),
+    ).not.toMatch(NOTE);
     // A calendar in two lanes gives a list its first; the second is another lane, though Anna's.
     const twice = [
       { entity: anna, lane: 'Work' },
