@@ -1812,8 +1812,10 @@ describe('another writer at the same moment (spec §12.5)', () => {
       world.fake.emit('ready');
       world.fake.push(CHORES, [FERNS]);
       await settle();
-      const end = await ended(world, move(world));
-      expect([end.outcome, end.reason]).toEqual(['notStarted', 'lease']);
+      const blocked = move(world);
+      await settle();
+      expect([blocked.outcome, blocked.reason]).toEqual(['notStarted', 'lease']);
+      await ended(world, blocked);
       expect([adds(world.fake), removes(world.fake)].map((sent) => sent.length)).toEqual([1, 1]);
       // Groceries answers, still holding it: the next move uses it.
       world.fake.push(GROCERIES, [MILK, COPY]);
