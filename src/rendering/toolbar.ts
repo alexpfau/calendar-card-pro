@@ -47,7 +47,7 @@ import {
 import { TemplateResult, html, nothing, svg } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 
-import { CalendarLegend, renderLegendButton, renderLegendChips } from './legend';
+import { CalendarLegend, drawsFilterButton, renderLegendButton, renderLegendChips } from './legend';
 import * as Menu from './menu';
 import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
@@ -1672,13 +1672,14 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
 }
 
 /**
- * The legend, when it is folded into a button in the action row.
+ * The legend, when its button is drawn in the action row: folded, or beside chips that hold a
+ * person's (`drawsFilterButton`).
  *
  * @param toolbar - The controls the card wants
- * @returns The legend, or undefined when it is drawn as chips or not at all
+ * @returns The legend, or undefined when it draws no button or is not drawn at all
  */
 function foldedLegend(toolbar: HeaderToolbar): CalendarLegend | undefined {
-  return toolbar.legend?.folded ? toolbar.legend : undefined;
+  return toolbar.legend && drawsFilterButton(toolbar.legend) ? toolbar.legend : undefined;
 }
 
 /**

@@ -106,9 +106,9 @@ todo_lists:
     link_calendar: calendar.anna
 ```
 
-| Option                       | Type   | Default | Description                                                                          |
-| ---------------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
-| `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none |
+| Option                       | Type   | Default | Description                                                                                                           |
+| ---------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none, and whose filter chip it shares |
 
 - **Label:** the calendar's `label`, with its `label_type` and `label_icon_color`, wherever the list
   writes no `label` of its own. `home-assistant` there means the calendar's icon. The list's own
@@ -121,6 +121,8 @@ todo_lists:
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
   color take the place of the calendar's. One naming that same lane, by its name or the calendar's
   ID, changes nothing, and the visual editor says the name isn't needed.
+- **Filter:** the calendar's chip in the [filter](#hiding-lists-with-the-filter), which the list
+  shares rather than drawing one of its own, so one press shows or hides the person.
 - A calendar the card does not show links nothing, with a warning in the browser's console. The
   visual editor's **Calendar** offers only the card's calendars, and a note under it says when one
   written in YAML links nothing.
@@ -868,7 +870,8 @@ toolbar:
 
 The toolbar's [calendar filter](/features/header-toolbar#showing-hiding-calendars) lists the to-do
 lists after the calendars, so each viewer can hide a list from the calendar view on their device,
-such as groceries on a wall tablet.
+such as groceries on a wall tablet. A list that [belongs to a calendar](#linking-a-list-to-a-calendar)
+shares that calendar's chip instead, so each person is one chip.
 
 ```yaml
 toolbar:
@@ -877,12 +880,33 @@ toolbar:
 ```
 
 - In the menu the lists have a heading of their own, **To-do lists**; as chips, a list's chip
-  carries a small ring that tells it from a calendar of the same name.
+  carries a small ring that tells it from a calendar.
+- **A person's chip**, a calendar with the lists linked to it, carries the ring too. A press hides
+  the person, their events and their to-dos, and another shows them all again; one partly shown is
+  shown in full. The chip's tint follows their events and its ring their to-dos, gray while none
+  of them show.
+- **One without the other** is in the filter's menu: the button beside a person opens their
+  **Calendar** and each of their lists by name, **To-dos** for a list named as the person is. It
+  opens by itself while the person is partly shown. On a card with a person's chip, the filter's
+  button stays beside the chips, so the menu is one press away at every width.
 - Hiding a list takes it out of the sidebar and its counts, the sidebar button's overdue dot among
   them. The To-dos view always shows every list.
 - With every list hidden, the sidebar says so, and **Show Lists** brings them all back while hidden
   calendars stay hidden.
 - **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
+
+::: details When a List Keeps a Chip of Its Own
+
+- A list linked to a calendar with no chip here, one
+  [left out of the filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) or one its
+  visibility conditions hide from this viewer, keeps a chip of its own, and so does a list in a
+  calendar's lane through `lane` alone.
+- A calendar that [starts hidden](/features/header-toolbar#starting-a-calendar-hidden) hides only
+  its events at first: its person starts partly shown, their to-dos on the days.
+- Each calendar and list is still hidden on its own, so a device keeps what it hid before a list
+  was linked, its person drawn partly shown.
+
+:::
 
 ## 🖥️ Opening the Card Full Size
 

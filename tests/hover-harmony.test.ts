@@ -173,6 +173,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // The open sidebar button steps over its own fill.
       'seams | .todos-button.pressed:hover | step',
       'seams | .todos-button.pressed:active | step',
+      // The button opening a person's split in the filter's menu rests on the gray, as Show all
+      // and Hide all do (backlog item 563).
+      'seams | .legend-menu-disclose:hover | fill',
+      'seams | .legend-menu-disclose:active | fill',
       // To-dos: a row and everything resting on nothing wash, as the rows do.
       'todos | .todo-row > .todo-body:hover | wash',
       'todos | .todo-view-surface button.todo-row.todo-failed:hover | wash',
