@@ -64,5 +64,8 @@
   "moveNotDeleted": "En kopia lades till i {target}. Inget raderades från {source}.",
   "removeNotConfirmed": "En kopia lades till i {target}. Borttagningen från {source} bekräftades inte.",
   "reopenToMove": "Öppna uppgiften igen för att flytta den till en annan lista.",
-  "mayStopRepeating": "{list} kan sluta upprepa uppgiften."
+  "mayStopRepeating": "{list} kan sluta upprepa uppgiften.",
+  "reorderPosition": "{title}, position {position} av {total}.",
+  "reorderKeys": "Piltangenterna flyttar uppgiften, blanksteg släpper den och Escape lägger tillbaka den.",
+  "reorderPutBack": "{title} lades tillbaka, position {position} av {total}."
 }

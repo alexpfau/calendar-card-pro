@@ -64,5 +64,8 @@
   "moveNotDeleted": "Une copie a été ajoutée à {target}. Rien n'a été supprimé dans {source}.",
   "removeNotConfirmed": "Une copie a été ajoutée à {target}. La suppression dans {source} n'a pas été confirmée.",
   "reopenToMove": "Rouvrez-la pour la déplacer vers une autre liste.",
-  "mayStopRepeating": "{list} risque de ne plus la répéter."
+  "mayStopRepeating": "{list} risque de ne plus la répéter.",
+  "reorderPosition": "{title}, position {position} sur {total}.",
+  "reorderKeys": "Les flèches la déplacent, Espace la dépose, Échap la remet en place.",
+  "reorderPutBack": "{title} remise en place, position {position} sur {total}."
 }

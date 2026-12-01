@@ -307,6 +307,8 @@ type Phase = 'edit' | 'sending' | 'delete' | 'unknown' | 'moving' | 'settled';
  * @param uid - The item, by uid; an item without one opens read-only, by its place
  * @param key - The row's key, for an item without a uid
  * @param done - Told when it closes after a write, for focus to move as the row leaves
+ * @param moveTo - A list already chosen in its List row, as a drop onto that list opens it
+ *   (backlog item 460), so Save moves the to-do there once its lines are read
  * @returns The popover's session
  */
 export function itemSession(
@@ -314,6 +316,7 @@ export function itemSession(
   listId: string,
   key: string,
   done?: (deleted: boolean) => void,
+  moveTo?: string,
 ): TodoPopoverSession {
   let update = () => {};
   /** The popover's root, once attached, where its growing fields are measured. */
@@ -326,7 +329,7 @@ export function itemSession(
     due?: DueDraft;
     /** The list chosen in the List row, which Save moves the to-do to. */
     list?: string;
-  } = {};
+  } = moveTo === undefined ? {} : { list: moveTo };
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */

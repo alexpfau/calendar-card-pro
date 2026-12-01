@@ -67,5 +67,8 @@
   "moveNotDeleted": "נוסף עותק לרשימה {target}. שום דבר לא נמחק מהרשימה {source}.",
   "removeNotConfirmed": "נוסף עותק לרשימה {target}. ההסרה מהרשימה {source} לא אושרה.",
   "reopenToMove": "יש לפתוח מחדש את המשימה כדי להעביר אותה לרשימה אחרת.",
-  "mayStopRepeating": "ייתכן שהרשימה {list} תפסיק לחזור על המשימה."
+  "mayStopRepeating": "ייתכן שהרשימה {list} תפסיק לחזור על המשימה.",
+  "reorderPosition": "{title}, מיקום {position} מתוך {total}.",
+  "reorderKeys": "החצים מזיזים את המשימה, רווח משחרר אותה ו-Escape מחזיר אותה למקומה.",
+  "reorderPutBack": "{title} הוחזרה למקומה, מיקום {position} מתוך {total}."
 }

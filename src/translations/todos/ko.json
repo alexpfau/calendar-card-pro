@@ -61,5 +61,8 @@
   "moveNotDeleted": "{target}에 사본이 추가되었습니다. {source}에서는 아무것도 삭제되지 않았습니다.",
   "removeNotConfirmed": "{target}에 사본이 추가되었습니다. {source}에서의 제거는 확인되지 않았습니다.",
   "reopenToMove": "다른 목록으로 이동하려면 미완료로 되돌리세요.",
-  "mayStopRepeating": "{list}에서 이 할 일의 반복이 중단될 수 있습니다."
+  "mayStopRepeating": "{list}에서 이 할 일의 반복이 중단될 수 있습니다.",
+  "reorderPosition": "{title}, {total}개 중 {position}번째.",
+  "reorderKeys": "화살표 키로 이동하고, 스페이스바로 놓고, Esc 키로 원래 위치로 되돌립니다.",
+  "reorderPutBack": "{title}: 원래 위치로 되돌렸습니다. {total}개 중 {position}번째."
 }

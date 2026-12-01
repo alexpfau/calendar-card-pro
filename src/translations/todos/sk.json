@@ -67,5 +67,8 @@
   "moveNotDeleted": "Kópia sa pridala do zoznamu {target}. Zo zoznamu {source} sa nič neodstránilo.",
   "removeNotConfirmed": "Kópia sa pridala do zoznamu {target}. Odstránenie zo zoznamu {source} sa nepotvrdilo.",
   "reopenToMove": "Ak chcete úlohu presunúť do iného zoznamu, označte ju ako nedokončenú.",
-  "mayStopRepeating": "{list} môže prestať túto úlohu opakovať."
+  "mayStopRepeating": "{list} môže prestať túto úlohu opakovať.",
+  "reorderPosition": "{title}, pozícia {position} z {total}.",
+  "reorderKeys": "Šípkami úlohu presuniete, medzerníkom ju pustíte, klávesom Esc ju vrátite späť.",
+  "reorderPutBack": "Vrátené späť: {title}, pozícia {position} z {total}."
 }

@@ -64,5 +64,8 @@
   "moveNotDeleted": "Egy másolat bekerült a(z) {target} listába. A(z) {source} listából semmi nem törlődött.",
   "removeNotConfirmed": "Egy másolat bekerült a(z) {target} listába. A(z) {source} listából való eltávolítás nincs megerősítve.",
   "reopenToMove": "Jelölje nyitottnak a teendőt, hogy áthelyezhesse egy másik listába.",
-  "mayStopRepeating": "A(z) {list} lista leállíthatja a teendő ismétlését."
+  "mayStopRepeating": "A(z) {list} lista leállíthatja a teendő ismétlését.",
+  "reorderPosition": "{title}, pozíció: {position}/{total}.",
+  "reorderKeys": "A nyilak mozgatják a teendőt, a Szóköz leteszi, az Esc visszateszi.",
+  "reorderPutBack": "{title} visszatéve, pozíció: {position}/{total}."
 }

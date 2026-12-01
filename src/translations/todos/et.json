@@ -64,5 +64,8 @@
   "moveNotDeleted": "Loendisse „{target}“ lisati koopia. Loendist „{source}“ ei kustutatud midagi.",
   "removeNotConfirmed": "Loendisse „{target}“ lisati koopia. Eemaldamist loendist „{source}“ ei kinnitatud.",
   "reopenToMove": "Märgi ülesanne lõpetamataks, et see teise loendisse teisaldada.",
-  "mayStopRepeating": "Loend „{list}“ võib selle ülesande kordamise lõpetada."
+  "mayStopRepeating": "Loend „{list}“ võib selle ülesande kordamise lõpetada.",
+  "reorderPosition": "{title}, asukoht {position}/{total}.",
+  "reorderKeys": "Nooleklahvid liigutavad ülesannet, tühik paneb selle maha, Escape paneb selle tagasi.",
+  "reorderPutBack": "{title} pandi tagasi, asukoht {position}/{total}."
 }

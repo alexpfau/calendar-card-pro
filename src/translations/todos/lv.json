@@ -67,5 +67,8 @@
   "moveNotDeleted": "Kopija tika pievienota sarakstam „{target}“. No saraksta „{source}“ nekas netika dzēsts.",
   "removeNotConfirmed": "Kopija tika pievienota sarakstam „{target}“. Noņemšana no saraksta „{source}“ netika apstiprināta.",
   "reopenToMove": "Atzīmējiet uzdevumu kā nepabeigtu, lai to pārvietotu uz citu sarakstu.",
-  "mayStopRepeating": "Saraksts „{list}“ var pārstāt atkārtot šo uzdevumu."
+  "mayStopRepeating": "Saraksts „{list}“ var pārstāt atkārtot šo uzdevumu.",
+  "reorderPosition": "{title}, pozīcija {position} no {total}.",
+  "reorderKeys": "Bultiņas pārvieto uzdevumu, atstarpe to novieto, Escape to atliek atpakaļ.",
+  "reorderPutBack": "{title} atlikts atpakaļ, pozīcija {position} no {total}."
 }

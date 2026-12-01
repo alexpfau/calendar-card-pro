@@ -70,5 +70,8 @@
   "moveNotDeleted": "Kopija je bila dodana na seznam {target}. S seznama {source} ni bilo nič izbrisano.",
   "removeNotConfirmed": "Kopija je bila dodana na seznam {target}. Odstranitev s seznama {source} ni bila potrjena.",
   "reopenToMove": "Če želite opravilo premakniti na drug seznam, ga označite kot nezaključeno.",
-  "mayStopRepeating": "{list} lahko preneha ponavljati to opravilo."
+  "mayStopRepeating": "{list} lahko preneha ponavljati to opravilo.",
+  "reorderPosition": "{title}, položaj {position} od {total}.",
+  "reorderKeys": "S puščicami opravilo premaknete, s preslednico ga spustite, z Escape ga vrnete nazaj.",
+  "reorderPutBack": "Vrnjeno nazaj: {title}, položaj {position} od {total}."
 }

@@ -3240,6 +3240,79 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-pressed);
     }
 
+    /* ===== Drag & Drop (backlog item 460) =====
+       A row lifted by a pointer stays in place, dimmed, and a copy of it follows the pointer; a
+       line marks where it would land among its run, and a list that would take it is tinted as
+       the rail's selection is. Nothing here moves on its own: the copy goes where the pointer is,
+       and every mark comes and goes at once, so there is nothing for reduced motion to stop. A
+       finger held on a row opens no callout, which would take the hold. */
+    .todo-view-surface .todo-body {
+      -webkit-touch-callout: none;
+    }
+
+    .todo-view-surface[data-drag] {
+      cursor: grabbing;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .todo-view-surface[data-drag] .todo-body {
+      cursor: grabbing;
+    }
+
+    .todo-row[data-dragging] {
+      opacity: 0.4;
+    }
+
+    /* Placed at the inline start, then moved by the pointer's distance from where it was placed,
+       measured once it is in the page, so either direction and a transformed ancestor agree. */
+    .todo-drag-ghost {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      z-index: 10;
+      box-sizing: border-box;
+      margin: 0;
+      border-radius: 10px;
+      background: var(--card-background-color, var(--ha-card-background, #fff));
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0.95;
+      pointer-events: none;
+    }
+
+    .todo-row[data-drop]::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      block-size: 2px;
+      border-radius: 1px;
+      background: var(--primary-color);
+      pointer-events: none;
+    }
+
+    .todo-row[data-drop='before']::after {
+      inset-block-start: -1px;
+    }
+
+    .todo-row[data-drop='after']::after {
+      inset-block-end: -1px;
+    }
+
+    .todo-rail-row[data-drop-over],
+    .todo-board-card[data-drop-over] {
+      background: var(--todo-selected);
+      box-shadow: inset 0 0 0 2px var(--primary-color);
+    }
+
+    .todo-rail-row[data-drop-over] {
+      color: var(--primary-color);
+    }
+
+    /* The row the keyboard holds, where it is drawn now. */
+    .todo-row[data-grabbed] {
+      background-color: var(--todo-selected);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .todo-ring::before {
         transition: none;
@@ -3346,6 +3419,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .day-line .month-day-table td.todo-cell-todo::after,
       .day-line .column-events > .todo-cell-todo::after {
         display: none;
+      }
+      /* Drag & Drop: the line and the list taking a row in the system's highlight, the copy
+         framed, since its shadow and background are dropped. */
+      .todo-row[data-drop]::after {
+        background: Highlight;
+      }
+      .todo-rail-row[data-drop-over],
+      .todo-board-card[data-drop-over],
+      .todo-row[data-grabbed] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+      .todo-drag-ghost {
+        border: 1px solid CanvasText;
       }
     }
   `;
