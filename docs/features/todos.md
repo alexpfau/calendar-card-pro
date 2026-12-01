@@ -647,16 +647,22 @@ card keeps the original, so the worst case is a copy beside it.
 - **… didn't confirm a copy.** The new list didn't show exactly one matching to-do within 15
   seconds. A copy may still appear there later, beside the original.
 - **… changed during the move.** The copy changed or went, or a second matching to-do appeared.
-- **It changed in … during the move.** The original was edited meanwhile, so the card kept it.
+- **It changed in … during the move.** The original was edited meanwhile, even if the edit was
+  then undone, so the card kept it.
 - **It's no longer in ….** The original went before the card deleted it.
 - **A copy was added to … Nothing was deleted from ….** The card stopped before deleting.
 - **Removing it from … wasn't confirmed.** The delete was sent, and the old list hasn't shown it
-  gone.
+  gone, or showed it back.
+
+Where a copy was added and the original kept, moving the original to that list again uses the copy,
+if it's still there unchanged, rather than adding another.
 
 Home Assistant gives an added to-do no ID the card can match, and removes a to-do by its ID or by
-its title. So a to-do with the same title, date and notes added elsewhere at the same moment can be
-taken for the copy, and a change at the list's own service in the instant before the delete can
-make it remove another to-do of that title. The card's checks make both unlikely, not impossible.
+its title. So another app or device acting in the same instant can still get in the way: a to-do
+with the same title, date and notes added elsewhere can be taken for the copy, an edit made to the
+original as it's deleted is lost with it, another to-do can be removed in its place, and a copy
+deleted elsewhere as the original is deleted still reads as moved. The card's checks make these
+unlikely, not impossible.
 :::
 
 ::: details Integrations Tested

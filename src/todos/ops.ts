@@ -442,8 +442,9 @@ const CONNECTION_LOST = 3;
 /**
  * The adds that may still land and the claims that stand, kept for a Home Assistant rather than
  * for one connection's coordinator (spec §3.4): a connection replaced, or a list let go and taken
- * again, forgets none, so a move to a list cannot start while an add to it may land. Every
- * coordinator of a store's connections to one Home Assistant shares one.
+ * again, forgets none, so a move to a list cannot start while an add to it may land. So are the
+ * items moves hold and the copies they left. Every coordinator of a store's connections to one
+ * Home Assistant shares one.
  */
 export class AddLedger {
   /**
@@ -462,6 +463,17 @@ export class AddLedger {
    * hold it back.
    */
   readonly claims = new Map<string, Set<ClaimEntry>>();
+  /**
+   * The items a move holds, its source and its copy, by list and uid, whichever coordinator holds
+   * them: no other coordinator's write or move may take them while it runs (spec §12.5).
+   */
+  readonly holds = new Map<string, Hold>();
+  /**
+   * Each to-do whose move added a confirmed copy and deleted nothing, by list and uid: its target
+   * and the copy's uid, so moving it there again uses that copy rather than adding a second
+   * (spec §12.5). Kept for the page's life: a few bytes a move.
+   */
+  readonly copies = new Map<string, { readonly target: string; readonly uid: string }>();
   /**
    * Ticks with each snapshot a coordinator is shown, so "shown after the send" compares across
    * connections and subscriptions, whose own sequences don't.
@@ -513,7 +525,7 @@ export class TodoOps {
   /**
    * Starts a write. Its reservation is taken here, before anything waits; a write on an item
    * another write holds ends `busy` at once, as does one on an item a run holds, unless it is that
-   * run's own.
+   * run's own, and one on an item another coordinator's move holds.
    *
    * @param request - The write
    * @returns The operation, already final where it could not start
@@ -534,7 +546,7 @@ export class TodoOps {
     const key = keyOf(request.listId, request.uid);
     const held = this.reserved.get(key);
     const own = held !== undefined && !(held instanceof Write) && held.owner === request.owner;
-    if (held && !own) {
+    if ((held && !own) || this.heldElsewhere(request.listId, request.uid)) {
       write.move('busy');
       return write;
     }
@@ -597,31 +609,99 @@ export class TodoOps {
   }
 
   /**
-   * Holds items for a run, atomically and before anything waits: every item not reserved already
-   * is held, and only writes naming the same `owner` pass the hold until it is released.
+   * Holds items for a run, atomically and before anything waits: every item not reserved already,
+   * here or by another coordinator's move, is held, and only writes naming the same `owner` pass
+   * the hold until it is released.
    *
    * @param listId - The list
    * @param uids - The items
    * @param owner - The run
+   * @param shared - Whether every coordinator of a connection to this Home Assistant refuses them
+   * too, as a move's source and copy (spec §12.5)
    * @returns The items it holds, and a release for them
    */
   reserve(
     listId: string,
     uids: readonly string[],
     owner: object,
+    shared = false,
   ): { held: string[]; release(): void } {
     const hold: Hold = { owner };
-    const held = uids.filter((uid) => !this.reserved.has(keyOf(listId, uid)));
-    for (const uid of held) this.reserved.set(keyOf(listId, uid), hold);
+    const held = uids.filter(
+      (uid) => !this.reserved.has(keyOf(listId, uid)) && !this.heldElsewhere(listId, uid),
+    );
+    for (const uid of held) {
+      this.reserved.set(keyOf(listId, uid), hold);
+      if (shared) this.ledger.holds.set(keyOf(listId, uid), hold);
+    }
     return {
       held,
       release: () => {
         for (const uid of held) {
           const key = keyOf(listId, uid);
           if (this.reserved.get(key) === hold) this.reserved.delete(key);
+          if (this.ledger.holds.get(key) === hold) this.ledger.holds.delete(key);
         }
       },
     };
+  }
+
+  /**
+   * Whether another coordinator's move holds an item: a connection to the same Home Assistant, or
+   * one that may be. Not counted by {@link busy}, which draws a row: nothing tells this one's
+   * cards when that move ends.
+   *
+   * @param listId - The list
+   * @param uid - The item
+   * @returns Whether one does
+   */
+  private heldElsewhere(listId: string, uid: string): boolean {
+    const key = keyOf(listId, uid);
+    return [this.ledger, ...this.overlap()].some((ledger) => {
+      const hold = ledger.holds.get(key);
+      return hold !== undefined && this.reserved.get(key) !== hold;
+    });
+  }
+
+  /**
+   * Remembers the copy a move confirmed where it deleted nothing, for this Home Assistant: moving
+   * the item to that target again uses it rather than adding a second (spec §12.5).
+   *
+   * @param listId - The source list
+   * @param uid - The item
+   * @param target - The target list
+   * @param copy - The copy's uid
+   */
+  rememberCopy(listId: string, uid: string, target: string, copy: string): void {
+    this.ledger.copies.set(keyOf(listId, uid), { target, uid: copy });
+  }
+
+  /**
+   * The copy an earlier move of an item confirmed and left, if one did, through any connection to
+   * this Home Assistant.
+   *
+   * @param listId - The source list
+   * @param uid - The item
+   * @returns Its target and uid
+   */
+  rememberedCopy(listId: string, uid: string): { target: string; uid: string } | undefined {
+    const key = keyOf(listId, uid);
+    for (const ledger of [this.ledger, ...this.overlap()]) {
+      const kept = ledger.copies.get(key);
+      if (kept) return kept;
+    }
+    return undefined;
+  }
+
+  /**
+   * Forgets an item's copy: it moved, it went, or the copy can no longer be used.
+   *
+   * @param listId - The source list
+   * @param uid - The item
+   */
+  forgetCopy(listId: string, uid: string): void {
+    const key = keyOf(listId, uid);
+    for (const ledger of [this.ledger, ...this.overlap()]) ledger.copies.delete(key);
   }
 
   /**

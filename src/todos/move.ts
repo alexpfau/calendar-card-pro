@@ -29,6 +29,13 @@
  * Reservations and the claim end with the operation, whatever its outcome. Move is a function of
  * a source, an item and a target, so any surface can start one: the popover's List row today, a
  * drop onto a list later.
+ *
+ * Against another writer at the same moment (spec §12.5): a change to the source seen in any
+ * snapshot before the delete stops it, even once undone; the source and the copy are held from
+ * every connection to the Home Assistant, not only this one; a copy confirmed where nothing was
+ * deleted is remembered, so moving the item there again uses it rather than adding a second; and a
+ * removal is not reported done while the source holds the item again. What stays open needs Home
+ * Assistant itself: an added item's uid, a delete by uid alone, or a move of its own.
  */
 
 import type { Due } from './due';
@@ -354,6 +361,13 @@ const FINAL: ReadonlySet<string> = new Set([
   'canceled',
 ]);
 
+/** How a move ends with its copy confirmed and the source item perhaps still there. */
+const LEFT_COPY: ReadonlySet<MoveOutcome> = new Set([
+  'notDeleted',
+  'sourceChanged',
+  'removeNotConfirmed',
+]);
+
 /** A move under way. */
 class Move implements MoveOperation {
   outcome: MoveOutcome = 'moving';
@@ -391,6 +405,14 @@ class Move implements MoveOperation {
   private unnamed = false;
   /** The one copy the latest snapshot after the send showed, if it showed exactly one. */
   private candidate?: string;
+  /** The source item as the move noted it at its start. */
+  private noted?: TodoItem;
+  /**
+   * A snapshot of the source showed the item other than as noted, or not exactly once, or an item
+   * titled with its uid. Sticky, so a change undone before the next look still stops the delete:
+   * another writer is at the item. Read only before the delete, which itself changes the source.
+   */
+  private stirred = false;
 
   constructor(private readonly request: MoveRequest) {
     this.settled = new Promise((resolve) => (this.resolve = resolve));
@@ -410,9 +432,10 @@ class Move implements MoveOperation {
 
   /** Runs the move to its end, then lets every reservation go before saying how it ended. */
   async start(): Promise<void> {
-    const { ops, source, target } = this.request;
+    const { ops, source, uid, target } = this.request;
     const stop = ops.watch({
       snapshot: (listId, items, seq, lease) => {
+        if (listId === source) this.seeSource(items);
         if (listId === target) this.seeTarget(items, seq, lease);
         this.wake();
       },
@@ -429,13 +452,20 @@ class Move implements MoveOperation {
       end = await this.run();
     } catch (error) {
       end = {
-        outcome: !this.sent ? 'notStarted' : this.copy ? 'notDeleted' : 'notConfirmed',
+        outcome: this.copy ? 'notDeleted' : this.sent ? 'notConfirmed' : 'notStarted',
         reason: String(error),
       };
     } finally {
       stop();
       for (const release of this.releases.splice(0)) release();
       this.waiters.clear();
+    }
+    // A copy left beside the item is used by the next move of it there; once the item has gone
+    // from the source, there is nothing left to move.
+    if (this.copy && !this.ambiguous && LEFT_COPY.has(end.outcome)) {
+      ops.rememberCopy(source, uid, target, this.copy);
+    } else if (end.outcome === 'moved' || end.outcome === 'sourceMissing') {
+      ops.forgetCopy(source, uid);
     }
     this.outcome = end.outcome;
     this.reason = end.reason;
@@ -541,8 +571,28 @@ class Move implements MoveOperation {
     if (this.candidate && this.held === undefined) {
       this.held = this.candidate;
       this.releases.push(
-        this.request.ops.reserve(this.target, [this.candidate], this.owner).release,
+        this.request.ops.reserve(this.target, [this.candidate], this.owner, true).release,
       );
+    }
+  }
+
+  /**
+   * Looks at a snapshot of the source (spec §12.5): any that shows the item other than as the move
+   * noted it, or not exactly once, or an item titled with its uid, stops the delete for good.
+   *
+   * @param items - The snapshot
+   */
+  private seeSource(items: readonly TodoItem[]): void {
+    const { uid } = this.request;
+    const noted = this.noted;
+    if (!noted) return;
+    const same = items.filter((item) => item.uid === uid);
+    if (
+      same.length !== 1 ||
+      !unchanged(noted, same[0]) ||
+      items.some((item) => item.summary === uid)
+    ) {
+      this.stirred = true;
     }
   }
 
@@ -584,6 +634,7 @@ class Move implements MoveOperation {
     const inLatest = latest.filter((item) => item.uid === uid);
     if (!inRead.length && !inLatest.length) return { outcome: 'sourceMissing', reason: 'missing' };
     if (
+      this.stirred ||
       inRead.length !== 1 ||
       inLatest.length !== 1 ||
       !unchanged(before, inRead[0]) ||
@@ -614,6 +665,46 @@ class Move implements MoveOperation {
   /** Whether the evidence names more than one copy. */
   private get ambiguous(): boolean {
     return this.matched.size > 1 || this.unnamed;
+  }
+
+  /**
+   * Takes up the copy an earlier move of the item confirmed in this target and left, its delete
+   * refused or unconfirmed (spec §12.5), where the target holds it still, exactly once and equal to
+   * the payload: held for this move, and the target's later snapshots evidence as after a send, so
+   * a second item equal to it still stops the delete. One that changed or went is forgotten, and a
+   * copy added as ever.
+   *
+   * @param payload - The payload
+   * @returns Whether it was taken up, or that something else holds it
+   */
+  private reuse(payload: MovePayload): boolean | 'busy' {
+    const { ops, source, uid, target } = this.request;
+    const kept = ops.rememberedCopy(source, uid);
+    if (kept?.target !== target) return false;
+    const list = ops.list(target);
+    const there = list?.items.filter((item) => item.uid === kept.uid) ?? [];
+    if (!list || there.length !== 1 || !there[0].identity || !matchesPayload(there[0], payload)) {
+      ops.forgetCopy(source, uid);
+      return false;
+    }
+    const hold = ops.reserve(target, [kept.uid], this.owner, true);
+    this.releases.push(hold.release);
+    if (hold.held.length !== 1) return 'busy';
+    this.base = {
+      seq: list.seq,
+      lease: list.lease,
+      uids: new Set(
+        list.items.flatMap((item) =>
+          item.uid === null || item.uid === kept.uid ? [] : [item.uid],
+        ),
+      ),
+      unnamed: list.items.filter((item) => item.uid === null && matchesPayload(item, payload))
+        .length,
+    };
+    this.armed = true;
+    this.matched.add(kept.uid);
+    this.candidate = this.held = this.copy = kept.uid;
+    return true;
   }
 
   /**
@@ -660,15 +751,17 @@ class Move implements MoveOperation {
       error,
     });
 
-    // 1. The source item, reserved and noted before any wait: what the draft was made from.
+    // 1. The source item, reserved and noted before any wait: what the draft was made from. Held
+    // from every connection to this Home Assistant, so no two moves of it can each add a copy.
     if (!uid || source === target) return notStarted('missing');
-    const hold = ops.reserve(source, [uid], this.owner);
+    const hold = ops.reserve(source, [uid], this.owner, true);
     this.releases.push(hold.release);
     if (hold.held.length !== 1) return notStarted('busy');
     const early = this.listGates(epoch) ?? ops.itemGate(source, uid, FEATURE.delete, gate);
     if (early) return notStarted(early);
     const before = this.open();
     if (!before) return notStarted('status');
+    this.noted = before;
 
     // 2. The target, claimed; then any add to it still unresolved ends the move, once.
     this.at('claiming');
@@ -686,68 +779,77 @@ class Move implements MoveOperation {
     this.payload = payload;
 
     // 4. Every gate, after every wait, and the source item still as the draft was made from: an
-    // edit made elsewhere while the claim waited would be lost to a copy of the draft.
+    // edit made elsewhere while the claim waited would be lost to a copy of the draft, and one
+    // undone meanwhile says another writer is at it.
     const blocked = this.listGates(epoch) ?? ops.itemGate(source, uid, FEATURE.delete, gate);
     if (blocked) return notStarted(blocked);
     const now = this.open();
     if (!now) return notStarted('status');
-    if (!unchanged(before, now)) return notStarted('changed');
+    if (!unchanged(before, now) || this.stirred) return notStarted('changed');
     const leases = { source: ops.list(source)!.lease, target: ops.list(target)!.lease };
 
-    // 5. The target's baseline, immediately before the send.
-    const list = ops.list(target)!;
-    this.base = {
-      seq: list.seq,
-      lease: list.lease,
-      uids: new Set(list.items.flatMap((item) => (item.uid === null ? [] : [item.uid]))),
-      unnamed: list.items.filter((item) => item.uid === null && matchesPayload(item, payload))
-        .length,
-    };
+    // A copy an earlier move of the item left in this target, its delete refused or unconfirmed
+    // (spec §12.5): used again rather than added twice, where the target still holds it.
+    const reused = this.reuse(payload);
+    if (reused === 'busy') return notStarted('busy');
+    if (!reused) {
+      // 5. The target's baseline, immediately before the send.
+      const list = ops.list(target)!;
+      this.base = {
+        seq: list.seq,
+        lease: list.lease,
+        uids: new Set(list.items.flatMap((item) => (item.uid === null ? [] : [item.uid]))),
+        unnamed: list.items.filter((item) => item.uid === null && matchesPayload(item, payload))
+          .length,
+      };
 
-    // 6. The copy.
-    const add: AddOperation = ops.add({
-      listId: target,
-      title: payload.summary,
-      data: payload.data,
-      bits: payload.bits,
-      gate,
-      claim,
-      matches: matcherFor(payload),
-      onChange: () => this.wake(),
-    });
-    if (add.outcome === 'blocked') return notStarted(add.reason ?? 'blocked');
-    this.sent = true;
-    this.armed = true;
+      // 6. The copy.
+      const add: AddOperation = ops.add({
+        listId: target,
+        title: payload.summary,
+        data: payload.data,
+        bits: payload.bits,
+        gate,
+        claim,
+        matches: matcherFor(payload),
+        onChange: () => this.wake(),
+      });
+      if (add.outcome === 'blocked') return notStarted(add.reason ?? 'blocked');
+      this.sent = true;
+      this.armed = true;
 
-    // 7. Its confirmation: the result, then exactly one new item equal to the payload.
-    this.at('confirming');
-    const answered = await this.wait(
-      () => (add.outcome === 'sending' ? undefined : add.outcome),
-      SEND_TIMEOUT + 1_000,
-    );
-    if (answered === 'rejected') {
-      return notStarted(add.code ?? 'rejected', add.reason);
+      // 7. Its confirmation: the result, then exactly one new item equal to the payload.
+      this.at('confirming');
+      const answered = await this.wait(
+        () => (add.outcome === 'sending' ? undefined : add.outcome),
+        SEND_TIMEOUT + 1_000,
+      );
+      if (answered === 'rejected') {
+        return notStarted(add.code ?? 'rejected', add.reason);
+      }
+      if (answered !== 'acknowledged' && answered !== 'confirmed' && answered !== 'unconfirmed') {
+        return { outcome: 'notConfirmed', reason: add.reason ?? 'unknown' };
+      }
+      const seen = await this.wait(
+        () =>
+          this.targetBroken
+            ? 'broken'
+            : this.ambiguous
+              ? 'ambiguous'
+              : this.candidate
+                ? 'copy'
+                : undefined,
+        COPY_TIMEOUT,
+      );
+      if (seen !== 'copy' || !this.candidate) {
+        return { outcome: 'notConfirmed', reason: seen ?? 'timeout' };
+      }
+      const copy = this.candidate;
+      if (!ops.heldBy(target, copy, this.owner)) {
+        return { outcome: 'targetConflict', reason: 'busy' };
+      }
+      this.copy = copy;
     }
-    if (answered !== 'acknowledged' && answered !== 'confirmed' && answered !== 'unconfirmed') {
-      return { outcome: 'notConfirmed', reason: add.reason ?? 'unknown' };
-    }
-    const seen = await this.wait(
-      () =>
-        this.targetBroken
-          ? 'broken'
-          : this.ambiguous
-            ? 'ambiguous'
-            : this.candidate
-              ? 'copy'
-              : undefined,
-      COPY_TIMEOUT,
-    );
-    if (seen !== 'copy' || !this.candidate) {
-      return { outcome: 'notConfirmed', reason: seen ?? 'timeout' };
-    }
-    const copy = this.candidate;
-    if (!ops.heldBy(target, copy, this.owner)) return { outcome: 'targetConflict', reason: 'busy' };
-    this.copy = copy;
     claim.release();
 
     // 8. Everything again, right before deleting: the gates, two agreeing reads of the source and
@@ -791,6 +893,11 @@ class Move implements MoveOperation {
     const done = removal;
     switch (done.outcome) {
       case 'confirmed':
+        // Shown gone, then back by the result: removed and restored, or another item of its title
+        // removed in its place (spec §12.5).
+        if (ops.list(source)?.items.some((item) => item.uid === uid)) {
+          return { outcome: 'removeNotConfirmed', reason: 'restored' };
+        }
         return { outcome: 'moved' };
       case 'rejected':
         return notDeleted(done.code ?? 'rejected', done.reason);

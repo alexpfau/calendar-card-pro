@@ -1544,6 +1544,193 @@ describe('the claim and the reservations', () => {
   });
 });
 
+describe('another writer at the same moment (spec §12.5)', () => {
+  const PALMS = pushed('a', 'Water the palms');
+
+  describe('a change to the source seen at any point before the delete is never forgotten', () => {
+    for (const [name, between] of [
+      ['it is renamed and renamed back', [PALMS]],
+      ['it goes and comes back', []],
+      ['an item is titled with its uid and renamed again', [FERNS, pushed('z', 'a')]],
+    ] as const) {
+      it(`when ${name} while the fresh read waits`, async () => {
+        const world = await setup();
+        const moving = move(world);
+        await settle();
+        await confirmCopy(world);
+        world.fake.push(CHORES, [...between]);
+        await settle();
+        world.fake.push(CHORES, [FERNS]);
+        await answerRead(world);
+        const end = await ended(world, moving);
+        expect([end.outcome, end.copy]).toEqual(['sourceChanged', 'c1']);
+        expect(removes(world.fake)).toEqual([]);
+      });
+    }
+
+    it('when it is renamed and renamed back while the claim waits: nothing is sent', async () => {
+      const world = await setup();
+      world.ops.add({ listId: GROCERIES, title: 'Bread', bits: 1 });
+      const moving = move(world);
+      await settle();
+      world.fake.push(CHORES, [PALMS]);
+      await settle();
+      world.fake.push(CHORES, [FERNS]);
+      await settle();
+      adds(world.fake)[0].resolve();
+      world.fake.push(GROCERIES, [MILK, pushed('b1', 'Bread')]);
+      await settle();
+      const end = await ended(world, moving);
+      expect([end.outcome, end.reason]).toEqual(['notStarted', 'changed']);
+      expect(adds(world.fake).map((call) => data(call).item)).toEqual(['Bread']);
+    });
+  });
+
+  it('says the removal is not confirmed where the source holds the item again by its result', async () => {
+    const world = await setup();
+    const moving = move(world);
+    await settle();
+    await confirmCopy(world);
+    await answerRead(world);
+    // Shown gone, then back before Home Assistant answers the delete.
+    world.fake.push(CHORES, []);
+    await settle();
+    world.fake.push(CHORES, [FERNS]);
+    await settle();
+    removes(world.fake)[0].resolve();
+    await settle();
+    const end = await ended(world, moving);
+    expect([end.outcome, end.reason, end.copy]).toEqual(['removeNotConfirmed', 'restored', 'c1']);
+    expect(removes(world.fake)).toHaveLength(1);
+  });
+
+  describe('through another connection to the same Home Assistant', () => {
+    const HA = 'http://ha.local:8123';
+
+    /** A second card on a second connection to the Home Assistant the first card uses. */
+    async function second(world: World) {
+      const next = home({}, HA);
+      const other = world.store.consume(() => {});
+      other.update(next.hass, [CHORES, GROCERIES]);
+      await settle();
+      next.push(CHORES, [FERNS]);
+      next.push(GROCERIES, [MILK, COPY]);
+      await settle();
+      return { next, other, ops: other.ops! };
+    }
+
+    it('never moves the to-do a first move holds, once it has its copy', async () => {
+      const world = await setup({ url: HA });
+      const moving = move(world);
+      await settle();
+      await confirmCopy(world);
+      const { next, other, ops } = await second(world);
+      expect(ops).not.toBe(world.ops);
+      const again = startMove({
+        ops,
+        source: CHORES,
+        uid: 'a',
+        target: GROCERIES,
+        draft: { summary: 'Water the ferns', due: { kind: 'none' }, description: null },
+        readFresh: (listId) => other.readFresh(listId),
+        gate: () => null,
+      });
+      await settle();
+      expect([again.outcome, again.reason]).toEqual(['notStarted', 'busy']);
+      expect(adds(next)).toEqual([]);
+      await answerRead(world);
+      await confirmRemoval(world);
+      expect((await ended(world, moving)).outcome).toBe('moved');
+      // Let go with the move, through either connection.
+      expect(ops.start(editWrite(GROCERIES, 'c1', { summary: 'x' }, 127)).outcome).toBe('sending');
+    });
+
+    it('refuses a write to the to-do or its copy while the move holds them', async () => {
+      const world = await setup({ url: HA });
+      move(world);
+      await settle();
+      await confirmCopy(world);
+      const { next, ops } = await second(world);
+      expect(ops.start(editWrite(CHORES, 'a', { summary: 'Water the palms' }, 127)).outcome).toBe(
+        'busy',
+      );
+      expect(ops.start(editWrite(GROCERIES, 'c1', { summary: 'x' }, 127)).outcome).toBe('busy');
+      expect(next.calls).toEqual([]);
+    });
+  });
+
+  describe('a move again after its delete was refused', () => {
+    /** A move whose copy was confirmed and whose delete Home Assistant refused. */
+    async function refused(world: World): Promise<void> {
+      const moving = move(world);
+      await settle();
+      await confirmCopy(world);
+      await answerRead(world);
+      removes(world.fake)[0].reject({ code: 'item_not_found', message: 'Not found' });
+      expect((await ended(world, moving)).outcome).toBe('notDeleted');
+    }
+
+    it('uses the copy the first added, adding nothing', async () => {
+      const world = await setup();
+      await refused(world);
+      const again = move(world);
+      await settle();
+      expect(adds(world.fake)).toHaveLength(1);
+      expect([again.step, world.ops.busy(GROCERIES, 'c1')]).toEqual(['checking', true]);
+      // Groceries shows its copy again meanwhile: still the one copy, not a second.
+      world.fake.push(GROCERIES, [MILK, COPY]);
+      await answerRead(world);
+      expect(removes(world.fake).map(data)).toEqual([{ item: 'a' }, { item: 'a' }]);
+      removes(world.fake)[1].resolve();
+      await settle();
+      world.fake.push(CHORES, []);
+      await settle();
+      const end = await ended(world, again);
+      expect([end.outcome, end.copy]).toEqual(['moved', 'c1']);
+      // Forgotten once moved: nothing is left to use.
+      expect(world.ops.rememberedCopy(CHORES, 'a')).toBeUndefined();
+    });
+
+    it('and still deletes nothing where a second matching item appears meanwhile', async () => {
+      const world = await setup();
+      await refused(world);
+      const again = move(world);
+      await settle();
+      world.fake.push(GROCERIES, [MILK, COPY, pushed('x', 'Water the ferns')]);
+      await answerRead(world);
+      expect((await ended(world, again)).outcome).toBe('targetConflict');
+      expect([adds(world.fake), removes(world.fake)].map((sent) => sent.length)).toEqual([1, 1]);
+    });
+
+    for (const [name, groceries] of [
+      ['gone', [MILK]],
+      ['renamed', [MILK, pushed('c1', 'Water the ferns twice')]],
+    ] as const) {
+      it(`adds a new copy where that one is ${name}`, async () => {
+        const world = await setup();
+        await refused(world);
+        world.fake.push(GROCERIES, [...groceries]);
+        await settle();
+        const again = move(world);
+        await settle();
+        expect(adds(world.fake)).toHaveLength(2);
+        expect([again.outcome, again.step]).toEqual(['moving', 'confirming']);
+      });
+    }
+
+    it('adds nothing while something else holds that copy', async () => {
+      const world = await setup();
+      await refused(world);
+      expect(world.ops.start(editWrite(GROCERIES, 'c1', { summary: 'x' }, 127)).outcome).toBe(
+        'sending',
+      );
+      const end = await ended(world, move(world));
+      expect([end.outcome, end.reason]).toEqual(['notStarted', 'busy']);
+      expect(adds(world.fake)).toHaveLength(1);
+    });
+  });
+});
+
 describe('the payload', () => {
   const draft = (
     due: MoveDraft['due'],
