@@ -29,6 +29,7 @@ import {
 import { settle } from './helpers/zero-impact';
 import { HOLD_MS } from '../src/todos/drag';
 import { type ListModel, type RowModel, buildModel, openRows } from '../src/todos/model';
+import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import { CONFIRM_TIMEOUT } from '../src/todos/ops';
 import {
   applyMoves,
@@ -423,6 +424,50 @@ describe('the keyboard', () => {
     expect($(card, '.todo-drop-notice')).toBeNull();
   });
 
+  it('takes one reorder of a list at a time, and draws the list as Home Assistant answers it', async () => {
+    const { at, card, draw } = await onTodos(`list:${CHORES}`);
+    const dust = body(card, CHORES, 'u1');
+    dust.focus();
+    press(dust, 'ArrowDown', { altKey: true });
+    press(dust, 'Enter');
+    await draw();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Vacuum', 'Dust', 'Laundry']);
+    // A second while the first is on its way goes back, unsent: worked out from the order the
+    // first drew, it would land by an order Home Assistant may not have.
+    const laundry = body(card, CHORES, 'u3');
+    laundry.focus();
+    press(laundry, 'ArrowUp', { altKey: true });
+    press(laundry, 'Enter');
+    await draw();
+    expect(moves(at)).toHaveLength(1);
+    expect(text($(card, '.todo-status'))).toBe('Laundry put back, position 4 of 4.');
+    // Answered, and then a snapshot that does not show it, as another device moving Vacuum
+    // meanwhile would: the list is drawn as Home Assistant has it, not as the card guessed.
+    moves(at)[0].resolve();
+    await draw();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Vacuum', 'Dust', 'Laundry']);
+    at.fake.push(CHORES, [VACUUM, DUST, BINS, WINDOWS, LAUNDRY]);
+    await draw();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Vacuum', 'Dust', 'Laundry']);
+    at.fake.push(CHORES, [LAUNDRY, DUST, BINS, VACUUM, WINDOWS]);
+    await draw();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Laundry', 'Dust', 'Vacuum']);
+    // Until it settles no other reorder goes; once it has, one does.
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    await draw();
+    expect(text($(card, '.todo-drop-notice'))).toBe('Dust: Not confirmed yet');
+    const vacuum = body(card, CHORES, 'u2');
+    vacuum.focus();
+    press(vacuum, 'ArrowUp', { altKey: true });
+    press(vacuum, 'Enter');
+    await draw();
+    expect(moves(at).map((call) => call.message)).toEqual([
+      // Above Laundry: after the completed one that precedes it in the list.
+      { type: 'todo/item/move', entity_id: CHORES, uid: 'u1', previous_uid: 'c1' },
+      { type: 'todo/item/move', entity_id: CHORES, uid: 'u2', previous_uid: 'u3' },
+    ]);
+  });
+
   it('puts a row back on Escape, or once focus leaves it, writing nothing', async () => {
     const { at, card, draw } = await onTodos(`list:${CHORES}`);
     const laundry = body(card, CHORES, 'u3');
@@ -525,8 +570,13 @@ afterEach(() => {
  *
  * @param card - The card
  * @param under - What the pointer is over, by height; null over nothing that takes a drop
+ * @param pane - Where the pane that shows the rows starts and ends, by height
  */
-function layOut(card: Card, under: (y: number) => Element | null = () => null) {
+function layOut(
+  card: Card,
+  under: (y: number) => Element | null = () => null,
+  pane: readonly [number, number] = [0, 600],
+) {
   const root = card.shadowRoot!;
   const rect = (top: number, height: number) =>
     ({
@@ -547,7 +597,7 @@ function layOut(card: Card, under: (y: number) => Element | null = () => null) {
     if (rows && this.matches('[data-key]')) {
       return rect(44 * [...rows.querySelectorAll(':scope > [data-key]')].indexOf(this), 44);
     }
-    return rect(0, 600);
+    return this.matches('.todo-pane-body') ? rect(pane[0], pane[1] - pane[0]) : rect(0, 600);
   });
   Object.assign(root, { elementFromPoint: (_x: number, y: number) => under(y) ?? root.host });
 }
@@ -597,6 +647,116 @@ describe('a pointer', () => {
     expect(
       card.shadowRoot!.querySelector('.todo-drag-ghost, [data-drop], [data-dragging]'),
     ).toBeNull();
+  });
+
+  it('puts a row back when its run changes under it, and lands nothing by the old order', async () => {
+    const { at, card, dialogs } = await onTodos(`list:${CHORES}`);
+    layOut(card);
+    const init = {
+      pointerId: 3,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      bubbles: true,
+      composed: true,
+    };
+    const dust = body(card, CHORES, 'u1');
+    dust.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 10, clientY: 66 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 90 }));
+    expect($(card, '.todo-drag-ghost')).not.toBeNull();
+    // Another device puts Laundry first meanwhile.
+    at.fake.push(CHORES, [LAUNDRY, DUST, BINS, VACUUM, WINDOWS]);
+    await settle([card]);
+    window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 10, clientY: 170 }));
+    dust.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle([card]);
+    expect(moves(at)).toEqual([]);
+    expect(dialogs).toEqual([]);
+    expect($(card, '.todo-drag-ghost')).toBeNull();
+  });
+
+  it('reorders nothing while a reorder of the list is on its way', async () => {
+    const { at, card, draw } = await onTodos(`list:${CHORES}`);
+    layOut(card);
+    await pointer(card, body(card, CHORES, 'u3'), { x: 10, y: 50 });
+    expect(moves(at)).toHaveLength(1);
+    // Vacuum dropped above Laundry, first now, before Home Assistant answers the first.
+    await pointer(card, body(card, CHORES, 'u2'), { x: 10, y: 50 });
+    expect(moves(at)).toHaveLength(1);
+    moves(at)[0].resolve();
+    at.fake.push(CHORES, [LAUNDRY, DUST, BINS, VACUUM, WINDOWS]);
+    await draw();
+    await pointer(card, body(card, CHORES, 'u2'), { x: 10, y: 50 });
+    expect(moves(at).map((call) => call.message.uid)).toEqual(['u3', 'u2']);
+  });
+
+  it('lands nothing outside the pane, where its rows are scrolled out of sight', async () => {
+    const { at, card } = await onTodos(`list:${CHORES}`);
+    // The pane shows the first two rows; Dust dropped at the height of the fourth.
+    layOut(card, () => null, [0, 88]);
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 160 });
+    expect(moves(at)).toEqual([]);
+    // And the last two: Laundry dropped at the height of the first, scrolled above it.
+    layOut(card, () => null, [88, 600]);
+    await pointer(card, body(card, CHORES, 'u3'), { x: 10, y: 4 });
+    expect(moves(at)).toEqual([]);
+    // Inside it, the same drag lands.
+    layOut(card);
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 160 });
+    expect(moves(at).map((call) => call.message.uid)).toEqual(['u1']);
+  });
+
+  it('opens nothing when Escape puts a row back and the button is let go afterward', async () => {
+    const { at, card, dialogs } = await onTodos(`list:${CHORES}`);
+    layOut(card);
+    const init = {
+      pointerId: 3,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      bubbles: true,
+      composed: true,
+    };
+    const dust = body(card, CHORES, 'u1');
+    dust.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 10, clientY: 66 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 120 }));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    window.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect($(card, '.todo-drag-ghost')).toBeNull();
+    // Let go a while later, the click its release makes opens nothing.
+    await vi.advanceTimersByTimeAsync(400);
+    window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 10, clientY: 120 }));
+    dust.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle([card]);
+    expect(dialogs).toEqual([]);
+    expect(moves(at)).toEqual([]);
+    // The next click is the row's own again.
+    await vi.advanceTimersByTimeAsync(0);
+    dust.click();
+    await settle([card]);
+    expect(dialogs).toHaveLength(1);
+  });
+
+  it('drags no row of Completed, one reopened there and kept in its place included', async () => {
+    const { at, card, draw } = await onTodos('completed');
+    const windows = $(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"]`)!;
+    windows.querySelector<HTMLInputElement>('input.todo-ring')!.click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    await draw();
+    at.fake.calls[0].resolve();
+    at.fake.push(CHORES, [DUST, BINS, VACUUM, { ...WINDOWS, status: 'needs_action' }, LAUNDRY]);
+    await draw();
+    const reopened = $(
+      card,
+      `.todo-rows[data-group^="completed:"] [data-key="${CSS.escape(key(CHORES, 'c1'))}"]`,
+    );
+    expect(reopened).not.toBeNull();
+    const shopping = $(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`)!;
+    layOut(card, (y) => (y > 400 ? shopping : null));
+    await pointer(card, reopened!.querySelector<HTMLElement>('.todo-body')!, { x: 10, y: 500 });
+    expect(adds(at)).toEqual([]);
+    expect($(card, '.todo-drag-ghost')).toBeNull();
   });
 
   it('takes a dated row nowhere in its own list, and a list without bit 8 shows no place', async () => {

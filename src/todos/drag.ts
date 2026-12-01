@@ -46,6 +46,12 @@ export interface DragHooks {
   source(row: HTMLElement): DragSource | undefined;
   /** The row was dropped. */
   drop(source: DragSource, drop: Drop): void;
+  /**
+   * Whether a lifted row's run is still drawn as it was when pressed: one that changed under it,
+   * a to-do added, gone or moved from elsewhere, puts the row back rather than land by a stale
+   * order.
+   */
+  current?(source: DragSource): boolean;
   /** A row lifted, or the drag ended, whether dropped or put back. */
   moved?(lifted: boolean): void;
 }
@@ -122,8 +128,13 @@ export function attachDrag(
     const box = run.container.getBoundingClientRect();
     const first = run.rows[0].getBoundingClientRect();
     const last = run.rows[run.rows.length - 1].getBoundingClientRect();
-    const top = Math.min(box.top, first.top) - first.height / 2;
-    const bottom = Math.max(box.bottom, last.bottom) + last.height / 2;
+    // Only where the run can be seen: rows scrolled out of the pane are not somewhere to drop.
+    const pane = surface.querySelector('.todo-pane-body')?.getBoundingClientRect();
+    const top = Math.max(Math.min(box.top, first.top) - first.height / 2, pane?.top ?? -Infinity);
+    const bottom = Math.min(
+      Math.max(box.bottom, last.bottom) + last.height / 2,
+      pane?.bottom ?? Infinity,
+    );
     if (g.x < box.left || g.x > box.right || g.y < top || g.y > bottom) return undefined;
     const middles = run.rows
       .filter((row) => row !== g.row)
@@ -136,6 +147,10 @@ export function attachDrag(
 
   /** Marks where the row would land, and moves its copy to the pointer. */
   const show = (g: Gesture) => {
+    if (hooks.current && !hooks.current(g.source)) {
+      end(false, false);
+      return;
+    }
     if (g.ghost && g.grip && g.origin) {
       g.ghost.style.transform = `translate(${g.x - g.grip.x - g.origin.x}px, ${g.y - g.grip.y - g.origin.y}px)`;
     }
@@ -159,7 +174,7 @@ export function attachDrag(
     const g = gesture;
     if (!g?.lifted) return;
     if (!g.row.isConnected || !g.body.isConnected) {
-      end(false);
+      end(false, false);
       return;
     }
     const pane = surface.querySelector<HTMLElement>('.todo-pane-body');
@@ -177,7 +192,7 @@ export function attachDrag(
   /** The row lifts: its copy appears under the pointer and the marks begin. */
   const lift = (g: Gesture) => {
     if (!g.row.isConnected) {
-      end(false);
+      end(false, false);
       return;
     }
     g.lifted = true;
@@ -213,8 +228,10 @@ export function attachDrag(
    * The press ends: dropped where the pointer let go, or put back.
    *
    * @param dropped - Whether it was let go, rather than canceled
+   * @param released - Whether the pointer itself ended it, let go or canceled by the browser;
+   *   otherwise it is still down, and its release, whenever it comes, opens nothing
    */
-  function end(dropped: boolean): void {
+  function end(dropped: boolean, released = true): void {
     const g = gesture;
     if (!g) return;
     gesture = undefined;
@@ -226,14 +243,24 @@ export function attachDrag(
     removeEventListener('keydown', escape, true);
     g.body.removeEventListener('lostpointercapture', lost);
     if (!g.lifted) return;
+    if (!released) {
+      try {
+        if (g.body.hasPointerCapture?.(g.pointerId)) g.body.releasePointerCapture(g.pointerId);
+      } catch {
+        // A pointer the browser no longer tracks holds nothing.
+      }
+      swallowRelease(g.pointerId);
+    }
     g.ghost?.remove();
     g.row.removeAttribute('data-dragging');
     surface.removeAttribute('data-drag');
     unmark();
     // Its release clicks what it was pressed on, which would open the row's details.
-    swallowClick();
+    if (released) swallowClick();
     hooks.moved?.(false);
-    if (dropped && g.drop && g.row.isConnected) hooks.drop(g.source, g.drop);
+    if (dropped && g.drop && g.row.isConnected && (!hooks.current || hooks.current(g.source))) {
+      hooks.drop(g.source, g.drop);
+    }
   }
 
   const move = (ev: PointerEvent) => {
@@ -262,13 +289,13 @@ export function attachDrag(
     if (gesture && ev.pointerId === gesture.pointerId) end(false);
   };
   const lost = (ev: PointerEvent) => {
-    if (gesture?.lifted && ev.pointerId === gesture.pointerId) end(false);
+    if (gesture?.lifted && ev.pointerId === gesture.pointerId) end(false, false);
   };
   const escape = (ev: KeyboardEvent) => {
     if (ev.key !== 'Escape' || !gesture) return;
     ev.preventDefault();
     ev.stopPropagation();
-    end(false);
+    end(false, false);
   };
 
   const down = (ev: PointerEvent) => {
@@ -314,6 +341,23 @@ export function attachDrag(
     swallow = true;
     setTimeout(() => (swallow = false));
   }
+
+  /**
+   * A drag put back while its pointer is still down: the click its release makes, whenever that
+   * comes, opens nothing either.
+   *
+   * @param pointerId - The pointer
+   */
+  function swallowRelease(pointerId: number): void {
+    const release = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      removeEventListener('pointerup', release, true);
+      removeEventListener('pointercancel', release, true);
+      if (ev.type === 'pointerup') swallowClick();
+    };
+    addEventListener('pointerup', release, true);
+    addEventListener('pointercancel', release, true);
+  }
   const click = (ev: Event) => {
     if (!swallow) return;
     swallow = false;
@@ -327,7 +371,7 @@ export function attachDrag(
   surface.addEventListener('click', click, true);
   return {
     detach: () => {
-      end(false);
+      end(false, false);
       surface.removeEventListener('pointerdown', down);
       surface.removeEventListener('touchmove', still);
       surface.removeEventListener('contextmenu', menu);

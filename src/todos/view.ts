@@ -157,14 +157,22 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const positions = new Map<string, string>();
   const movedAt = new Map<string, number>();
   const scroll = new Map<string, number>();
-  /** Reorders sent and not settled, by list, in send order: drawn before a snapshot shows them. */
-  const pendingMoves = new Map<string, PendingMove[]>();
+  /** Lists with a reorder sent and not settled: one at a time, so none is sent by a stale order. */
+  const reordering = new Set<string>();
+  /**
+   * The order a reorder on its way draws, by list, until a snapshot after Home Assistant's answer
+   * shows the list as it is: the snapshot's sequence when the answer came.
+   */
+  const pendingMoves = new Map<string, PendingMove & { answeredAt?: number }>();
   /** The row the keyboard holds (backlog item 460). */
   let grab: Grab | undefined;
   /** A Space that dropped the held row: its keyup would click the row open. */
   let spaceDropped = false;
-  /** A row whose details button takes focus back once drawn, as a drop moves it in the DOM. */
-  let refocus: string | undefined;
+  /**
+   * The row whose details button held focus as the pane was last drawn: a render that moves it in
+   * the DOM, as a drop or a snapshot reordering the list does, takes focus from it, which goes back.
+   */
+  let focusedRow: string | undefined;
   /** What a drop that did not land says under the pane's title, until the next press. */
   let notice: string | undefined;
   /** Whether a pointer holds a row lifted. */
@@ -186,6 +194,15 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
 
   const watch = () => {
     changes += 1;
+    // Answered, and a snapshot since: the list is drawn as Home Assistant has it.
+    for (const [listId, drawn] of [...pendingMoves]) {
+      if (
+        drawn.answeredAt !== undefined &&
+        (session.consumer.list(listId)?.seq ?? 0) > drawn.answeredAt
+      ) {
+        pendingMoves.delete(listId);
+      }
+    }
     // A pending row left uncertain goes once the list next changes (spec §3.5).
     addRows.prune(changes);
   };
@@ -543,11 +560,13 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
    * @param list - The list
    * @returns Its items' uids
    */
-  const ownOrder = (list: ListModel): readonly string[] =>
-    applyMoves(
+  const ownOrder = (list: ListModel): readonly string[] => {
+    const drawn = pendingMoves.get(list.id);
+    return applyMoves(
       list.rows.flatMap((row) => (row.item.uid ? [row.item.uid] : [])),
-      pendingMoves.get(list.id) ?? [],
+      drawn ? [drawn] : [],
     );
+  };
 
   /**
    * A list's open rows in the order drawn: a reorder on its way shows before a snapshot does.
@@ -557,7 +576,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
    * @returns The rows
    */
   const drawnOrder = (list: ListModel, rows: RowModel[]): RowModel[] =>
-    pendingMoves.get(list.id)?.length ? inOrder(rows, ownOrder(list)) : rows;
+    pendingMoves.has(list.id) ? inOrder(rows, ownOrder(list)) : rows;
 
   /**
    * Whether a row can take a place of its own in its list from here: `canReorder`, with nothing
@@ -609,8 +628,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   };
 
   /**
-   * Sends a reorder (`todo/item/move`), drawn at once and until it settles: a refusal, or no
-   * snapshot confirming it, puts the row back where the list has it, and says so.
+   * Sends a reorder (`todo/item/move`), drawn at once until Home Assistant's answer and a snapshot
+   * after it: a refusal, or no snapshot confirming it, puts the row back where the list has it,
+   * and says so. A list takes one reorder at a time, a second only once the first has settled, so
+   * none is worked out from an order the first is about to change, nor keeps the first from being
+   * confirmed.
    *
    * @param list - The list
    * @param row - The row moved
@@ -619,23 +641,21 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const reorder = (list: ListModel, row: RowModel, previous: string | null) => {
     const ops = session.consumer.ops;
     const uid = row.item.uid;
-    if (!ops || !uid) return;
-    const entry: PendingMove = { uid, previous };
-    pendingMoves.set(list.id, [...(pendingMoves.get(list.id) ?? []), entry]);
+    if (!ops || !uid || reordering.has(list.id)) return;
+    const drawn: PendingMove & { answeredAt?: number } = { uid, previous };
+    pendingMoves.set(list.id, drawn);
+    reordering.add(list.id);
     let done = false;
     const settle = (op: Operation) => {
-      if (
-        done ||
-        op.outcome === 'waiting' ||
-        op.outcome === 'sending' ||
-        op.outcome === 'acknowledged'
-      ) {
+      if (done) return;
+      if (op.outcome === 'acknowledged') {
+        drawn.answeredAt ??= session.consumer.list(list.id)?.seq ?? 0;
         return;
       }
+      if (op.outcome === 'waiting' || op.outcome === 'sending') return;
       done = true;
-      const left = (pendingMoves.get(list.id) ?? []).filter((each) => each !== entry);
-      if (left.length) pendingMoves.set(list.id, left);
-      else pendingMoves.delete(list.id);
+      reordering.delete(list.id);
+      if (pendingMoves.get(list.id) === drawn) pendingMoves.delete(list.id);
       if (op.outcome !== 'confirmed') {
         const s = strings();
         const why =
@@ -716,10 +736,13 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     }
     const container = element.parentElement;
     const group = container?.dataset.group;
+    // Completed rows go nowhere, one reopened there and kept in its place among them included.
+    if (!group || group.startsWith('completed:') || group.startsWith('fold:')) return undefined;
     let run: DragSource['run'];
     if (
       container &&
       (group === `list:${list.id}` || group === `board:${list.id}`) &&
+      !reordering.has(list.id) &&
       reorderable(list, row)
     ) {
       const rows = runRows(container, list.id);
@@ -742,6 +765,20 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     return run || lists.size ? { key: row.key, listId: list.id, run, lists } : undefined;
   };
 
+  /**
+   * Whether a lifted row's run is drawn as it was when pressed (`drag.ts`): the same rows, in the
+   * same order, still on the page.
+   *
+   * @param source - What the row was pressed with
+   * @returns Whether it is
+   */
+  const dragCurrent = (source: DragSource): boolean => {
+    if (!source.run) return true;
+    const { rows, container } = source.run;
+    const now = container.isConnected ? runRows(container, source.listId) : [];
+    return now.length === rows.length && now.every((each, index) => each === rows[index]);
+  };
+
   /** A row the pointer let go of (`drag.ts`). */
   const dragDrop = (source: DragSource, dropped: Drop) => {
     const model = session.model();
@@ -759,10 +796,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     if (!source.run || !reorderable(list, row)) return;
     const run = source.run.rows.flatMap((each) => uidOf(each.dataset.key ?? '') ?? []);
     const previous = previousFor(ownOrder(list), uid, run, dropped.at);
-    if (previous === undefined) return;
-    // Drawn in its new place, its row is moved in the DOM, which takes focus from its button.
-    if (element && deepActive() === element) refocus = row.key;
-    reorder(list, row, previous);
+    if (previous !== undefined) reorder(list, row, previous);
   };
 
   /**
@@ -860,12 +894,18 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     const model = session.model();
     const row = findRow(model, held.key);
     const list = row && model.lists.find((each) => each.id === row.listId);
+    // A reorder of the list still on its way: this one would be worked out from an order about to
+    // change, so it goes back.
+    if (list && reordering.has(list.id)) {
+      grab = held;
+      putBack(true);
+      return;
+    }
     if (row && list && held.at !== held.from && reorderable(list, row)) {
       const previous = previousFor(ownOrder(list), held.uid, held.run, held.at);
       if (previous !== undefined) reorder(list, row, previous);
     }
     session.announce(grabPosition(held, held.at));
-    refocus = held.key;
     host.requestUpdate();
   };
 
@@ -1638,6 +1678,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     render(heading?: TemplateResult): TemplateResult {
       const s = strings();
       const model = session.model();
+      const active = deepActive();
+      focusedRow =
+        active?.matches('.todo-body') && root()?.contains(active)
+          ? (active.closest<HTMLElement>('[data-key]')?.dataset.key ?? undefined)
+          : undefined;
       // A list gone from the card, or a Today or Scheduled it no longer offers, draws All; what
       // the device remembers stays until a viewer chooses (spec §7.8).
       if (
@@ -1823,6 +1868,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           ...attachDrag(surface, {
             source: dragSource,
             drop: dragDrop,
+            current: dragCurrent,
             moved: (lifted) => {
               dragging = lifted;
               touch();
@@ -1840,12 +1886,17 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         if (run.join('\n') === grab.run.join('\n')) showGrab();
         else putBack(true);
       }
-      if (refocus !== undefined) {
-        const body = surface.querySelector<HTMLElement>(
-          `[data-key="${CSS.escape(refocus)}"] .todo-body`,
-        );
-        refocus = undefined;
-        if (body && deepActive() !== body) body.focus({ preventScroll: true });
+      // A row that held focus and was moved by this render gets it back; focus that left the row
+      // on its own stays where it went.
+      const held = focusedRow;
+      focusedRow = undefined;
+      if (held !== undefined && !grab) {
+        const active = deepActive();
+        if (!active || active === document.body || active === session.focusTarget()) {
+          surface
+            .querySelector<HTMLElement>(`[data-key="${CSS.escape(held)}"] > .todo-body`)
+            ?.focus({ preventScroll: true });
+        }
       }
       // The body's height, which decides two panes or one (spec §7.9).
       const body = surface.parentElement ?? surface;
