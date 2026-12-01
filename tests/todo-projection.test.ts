@@ -3141,6 +3141,17 @@ describe('what the to-do stylesheet keeps', () => {
       '.column-events > .todo-cell.todo-mark-only .todo-title',
     ];
     expect(titles.map(of)).toEqual(titles.map(() => [['flex: 1 1 0%']]));
+    // A check-off's status then takes a line of its own, or it left the title none; not in the
+    // Day List, which keeps its row to one line.
+    const statuses = [
+      '.day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status',
+      '.day-panel-rows .month-day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status',
+      '.column-events > .todo-cell.todo-mark-only .todo-text > .todo-line-status',
+    ];
+    expect(statuses.map(of)).toEqual(statuses.map(() => [['flex-basis: 100%']]));
+    expect(all.filter((rule) => /month-day-list.*todo-line-status/.test(rule.selector))).toEqual(
+      [],
+    );
   });
 
   it('backs a ring on a panel’s glass with the glass as it shows over the card (backlog item 513)', () => {

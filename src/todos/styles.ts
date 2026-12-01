@@ -2638,6 +2638,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 1 1 0%;
     }
 
+    /* A check-off's status, which a title with no room of its own would leave all of the line,
+       takes a line of its own under the title and the mark, as it follows a time line under the
+       title. The Day List keeps its row to one line (below), and its status beside the title. */
+    .day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
+    .day-panel-rows .month-day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
+    .column-events > .todo-cell.todo-mark-only .todo-text > .todo-line-status {
+      flex-basis: 100%;
+    }
+
     /* time_position: title: the time without its clock at the end of the title's line, or of a
        line of its own where the title leaves it no room, as an event's: a line of the title's
        height below it, which the 2px row gap makes of the time's shorter line. */
