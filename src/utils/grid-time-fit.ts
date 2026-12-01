@@ -625,3 +625,18 @@ export function demoteGridTimeFit(target: GridTimeTarget, fallback: GridTimeFit)
   target.disclosure.classList.remove(...FIT_CLASSES);
   applyGridTimeFit(target, fallback);
 }
+
+/**
+ * Give back a decision `demoteGridTimeFit` withdrew, once the rows it was charged for are gone.
+ *
+ * The demotion is decided against every row the block could draw, and the height pass may then
+ * withdraw some of them whole regardless. The swap is the same one, the other way: the class
+ * set is exactly the one `applyGridTimeFit` gives `fit` on its own.
+ *
+ * @param target Nodes from `gridTimeTarget`
+ * @param fit Decision from `gridTimeFit`, the one the fallback replaced
+ */
+export function restoreGridTimeFit(target: GridTimeTarget, fit: GridTimeFit): void {
+  target.disclosure.classList.remove(...FIT_CLASSES);
+  applyGridTimeFit(target, fit);
+}
