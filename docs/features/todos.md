@@ -655,7 +655,8 @@ card keeps the original, so the worst case is a copy beside it.
   gone, or showed it back.
 
 Where a copy was added and the original kept, moving the original to that list again uses the copy,
-if it's still there unchanged, rather than adding another.
+if it's still there unchanged, rather than adding another. The card remembers the copy until the
+page is reloaded or its connection to Home Assistant is replaced.
 
 Home Assistant gives an added to-do no ID the card can match, and removes a to-do by its ID or by
 its title. So another app or device acting in the same instant can still get in the way: a to-do

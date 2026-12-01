@@ -33,7 +33,8 @@
  * Against another writer at the same moment (spec §12.5): a change to the source seen in any
  * snapshot before the delete stops it, even once undone; the source and the copy are held from
  * every connection to the Home Assistant, not only this one; a copy confirmed where nothing was
- * deleted is remembered, so moving the item there again uses it rather than adding a second; and a
+ * deleted is remembered by the connection, so moving the item there again uses it rather than
+ * adding a second; and a
  * removal is not reported done while the source holds the item again. What stays open needs Home
  * Assistant itself: an added item's uid, a delete by uid alone, or a move of its own.
  */
@@ -679,31 +680,29 @@ class Move implements MoveOperation {
    */
   private reuse(payload: MovePayload): boolean | 'busy' {
     const { ops, source, uid, target } = this.request;
-    const kept = ops.rememberedCopy(source, uid);
-    if (kept?.target !== target) return false;
+    const kept = ops.rememberedCopy(source, uid, target);
+    if (kept === undefined) return false;
     const list = ops.list(target);
-    const there = list?.items.filter((item) => item.uid === kept.uid) ?? [];
+    const there = list?.items.filter((item) => item.uid === kept) ?? [];
     if (!list || there.length !== 1 || !there[0].identity || !matchesPayload(there[0], payload)) {
-      ops.forgetCopy(source, uid);
+      ops.forgetCopy(source, uid, target);
       return false;
     }
-    const hold = ops.reserve(target, [kept.uid], this.owner, true);
+    const hold = ops.reserve(target, [kept], this.owner, true);
     this.releases.push(hold.release);
     if (hold.held.length !== 1) return 'busy';
     this.base = {
       seq: list.seq,
       lease: list.lease,
       uids: new Set(
-        list.items.flatMap((item) =>
-          item.uid === null || item.uid === kept.uid ? [] : [item.uid],
-        ),
+        list.items.flatMap((item) => (item.uid === null || item.uid === kept ? [] : [item.uid])),
       ),
       unnamed: list.items.filter((item) => item.uid === null && matchesPayload(item, payload))
         .length,
     };
     this.armed = true;
-    this.matched.add(kept.uid);
-    this.candidate = this.held = this.copy = kept.uid;
+    this.matched.add(kept);
+    this.candidate = this.held = this.copy = kept;
     return true;
   }
 
