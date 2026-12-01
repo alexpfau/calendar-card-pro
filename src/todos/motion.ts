@@ -133,10 +133,12 @@ export interface RowMotion {
   /** Plays nothing on the next draw: a new pane, mode or measurement, not a change in one. */
   skip(): void;
   /**
-   * Whether an element is moving: a block arriving holds it, or one before it is closing or opening
-   * its room. A press on it may not land where it was aimed.
+   * Whether a pointer's press on an element may have missed: the element is moving, as a block
+   * arriving holds it or one before it is closing or opening its room. A press from the keyboard or
+   * assistive technology, a click whose `detail` is 0, lands on the focused control wherever it is
+   * drawn, so it never is.
    */
-  moving(element: Element | null): boolean;
+  moving(element: Element | null, ev: MouseEvent): boolean;
   /** Ends everything playing and forgets the root. */
   dispose(): void;
 }
@@ -597,9 +599,9 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
       play(root, was);
     },
 
-    moving(element) {
+    moving(element, ev) {
       prune();
-      if (!element) return false;
+      if (!element || ev.detail === 0) return false;
       for (const block of playing.keys()) {
         if (block.contains(element) || follows(block, element)) return true;
       }

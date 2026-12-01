@@ -477,7 +477,7 @@ export function createSidebar(
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
     const moved =
-      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box);
+      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box, ev);
     if (
       host.inert() ||
       moved ||
@@ -936,8 +936,8 @@ export function createSidebar(
                     ? session.label(model.lists.find((list) => list.id === slot.listId)!)
                     : undefined,
                   press: (ev) => press(ev, slot),
-                  open: (anchor) => {
-                    if (motion.moving(anchor)) return;
+                  open: (anchor, ev) => {
+                    if (motion.moving(anchor, ev)) return;
                     openPopover(
                       itemSession(session, slot.listId, slot.key, () => host.requestUpdate()),
                       anchor,

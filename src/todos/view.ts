@@ -286,10 +286,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const press = (ev: MouseEvent, row: RowModel, side: 'open' | 'done') => {
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
-    // A row whose place changed a moment ago, or that moves now, is not where the finger aimed
-    // (R3-02, backlog item 459).
+    // A row whose place changed a moment ago is not where the finger aimed (R3-02), nor one that
+    // moves now under a pointer (backlog item 459).
     const moved =
-      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box);
+      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box, ev);
     if (
       host.inert() ||
       moved ||
@@ -570,8 +570,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       meta,
       {
         press: (ev) => press(ev, row, side),
-        open: (anchor) => {
-          if (!motion.moving(anchor)) openItem(row, anchor);
+        open: (anchor, ev) => {
+          if (!motion.moving(anchor, ev)) openItem(row, anchor);
         },
         prefix: 'todo',
         info: true,

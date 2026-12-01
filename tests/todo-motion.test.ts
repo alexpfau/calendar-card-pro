@@ -60,8 +60,8 @@ const ITEMS = [
   pushed('c1', 'Clean the windows', { status: 'completed' }),
 ];
 
-function home() {
-  const fake = fakeTodoHass({ lists: LISTS });
+function home(lists: Record<string, unknown> = LISTS) {
+  const fake = fakeTodoHass({ lists: lists as typeof LISTS });
   const hass = {
     ...fake.hass,
     states: {
@@ -203,11 +203,37 @@ async function mount(at: Home, config: Record<string, unknown> = {}): Promise<Ca
 const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
   card.shadowRoot!.querySelector<T>(selector);
 
+/**
+ * Presses as the keyboard and assistive technology do: Space or Enter on the focused control
+ * clicks it with a `detail` of 0, as `click()` does.
+ */
 async function press(card: Card, selector: string): Promise<void> {
   const target = $(card, selector);
   expect(target, selector).not.toBeNull();
   target!.click();
   await settle([card]);
+}
+
+/** A pointer's click, which counts its presses in `detail`. */
+const pointer = () =>
+  new PointerEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 });
+
+/** The keyboard's click, which counts none. */
+const keyboard = () => new PointerEvent('click', { detail: 0 });
+
+/** Presses with a pointer: a finger, a pen or a mouse. */
+async function tap(card: Card, selector: string): Promise<void> {
+  const target = $(card, selector);
+  expect(target, selector).not.toBeNull();
+  target!.dispatchEvent(pointer());
+  await settle([card]);
+}
+
+/** Every request the card makes from now on to show a dialog, a to-do's details among them. */
+function dialogs(card: Card): Event[] {
+  const seen: Event[] = [];
+  card.addEventListener('show-dialog', (ev) => seen.push(ev));
+  return seen;
 }
 
 /** Presses, and lets the next animation frame come, where the slide and the fade play. */
@@ -318,7 +344,7 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(played.map((each) => each.target)).toEqual([row(card, 'a1'), row(card, 'a1')]);
   });
 
-  it('ignores a press on a row the closing room moves, and takes one once it has closed', async () => {
+  it('ignores a pointer’s press on a row the closing room moves, and takes one once it has closed', async () => {
     const at = home();
     const card = await mount(at);
     await opened(card, 'scheduled');
@@ -327,17 +353,82 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
 
     // Mop the floor keeps its place in its own section, so only the motion tells it moved.
     const box = `[data-key="${CSS.escape(key('m1'))}"] input`;
-    await press(card, box);
+    await tap(card, box);
     expect($<HTMLInputElement>(card, box)?.checked).toBe(false);
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
       { item: 'v1', status: 'completed' },
     ]);
 
-    await press(card, box);
+    await tap(card, box);
     expect($<HTMLInputElement>(card, box)?.checked).toBe(true);
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
     expect(last(at.fake.calls)?.message.service_data).toEqual({ item: 'm1', status: 'completed' });
+  });
+
+  it('takes the keyboard’s press on a row the closing room moves, on its details and its checkbox', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, 'scheduled');
+    await folded(card, at, 'v1');
+    expect($(card, '.todo-pane-body [data-motion="leave"]')).not.toBeNull();
+    const shown = dialogs(card);
+
+    // Space or Enter lands on the focused control wherever it is drawn; a pointer may have missed.
+    const mop = `[data-key="${CSS.escape(key('m1'))}"]`;
+    await tap(card, `${mop} .todo-body`);
+    expect(shown).toEqual([]);
+    await press(card, `${mop} .todo-body`);
+    expect(shown).toHaveLength(1);
+
+    await tap(card, `${mop} input`);
+    expect($<HTMLInputElement>(card, `${mop} input`)?.checked).toBe(false);
+    await press(card, `${mop} input`);
+    expect($<HTMLInputElement>(card, `${mop} input`)?.checked).toBe(true);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'v1', status: 'completed' },
+      { item: 'm1', status: 'completed' },
+    ]);
+  });
+
+  it('takes the keyboard’s press on a sidebar row the closing room moves, where a pointer’s waits', async () => {
+    const GROCERIES = 'todo.groceries';
+    const at = home({
+      ...LISTS,
+      [GROCERIES]: {
+        state: '2',
+        attributes: { supported_features: 127, friendly_name: 'Groceries' },
+      },
+    });
+    const card = await mount(at, { todo_lists: [CHORES, GROCERIES] });
+    // Chores shows its two rows whole, and Groceries its own under them.
+    at.fake.push(CHORES, ITEMS.slice(0, 2));
+    at.fake.push(GROCERIES, [pushed('g1', 'Butter'), pushed('g2', 'Eggs')]);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(MOUNT_QUIET_MS);
+    await settle([card]);
+    // Bins out goes elsewhere: its copy closes its room, and Butter follows in its own block.
+    at.fake.push(CHORES, ITEMS.slice(0, 1));
+    await settle([card]);
+    expect($(card, '.todo-sb [data-motion="leave"]')).not.toBeNull();
+    const shown = dialogs(card);
+
+    const butter = `.todo-sb [data-key="${CSS.escape(`uid\n${GROCERIES}\ng1`)}"]`;
+    await tap(card, `${butter} .todo-body`);
+    expect(shown).toEqual([]);
+    await press(card, `${butter} .todo-body`);
+    expect(shown).toHaveLength(1);
+
+    const box = $<HTMLInputElement>(card, `${butter} input`)!;
+    await tap(card, `${butter} input`);
+    expect(box.checked).toBe(false);
+    await press(card, `${butter} input`);
+    expect(box.checked).toBe(true);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'g1', status: 'completed' },
+    ]);
   });
 
   it('delays no write, focus or announced state while it plays', async () => {
@@ -443,10 +534,12 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     a2.remove();
     motion.after(root);
     expect(rows('a').querySelector('[data-motion="leave"]')).not.toBeNull();
-    expect(motion.moving(a3)).toBe(true);
-    expect(motion.moving(a1)).toBe(false);
+    expect(motion.moving(a3, pointer())).toBe(true);
+    expect(motion.moving(a1, pointer())).toBe(false);
     // The card beside it stands still.
-    expect(motion.moving(b3)).toBe(false);
+    expect(motion.moving(b3, pointer())).toBe(false);
+    // The keyboard presses the focused control wherever it is drawn.
+    expect(motion.moving(a3, keyboard())).toBe(false);
   });
 
   it('ignores presses on the cards a closing room moves down, where the board stacks them', () => {
@@ -456,7 +549,7 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     motion.before(root);
     row('a2').remove();
     motion.after(root);
-    expect(motion.moving(b3)).toBe(true);
+    expect(motion.moving(b3, pointer())).toBe(true);
   });
 
   it('lets a lower card be pressed where a taller card beside the changing one holds their row', () => {
@@ -481,7 +574,7 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     motion.before(root);
     row('a2').remove();
     motion.after(root);
-    expect(motion.moving(row('c1'))).toBe(false);
+    expect(motion.moving(row('c1'), pointer())).toBe(false);
   });
 
   it('lets a real row open the rest of the room its pending row was opening, where it stood', () => {
@@ -529,7 +622,7 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     motion.after(root);
     await Promise.resolve();
     await Promise.resolve();
-    expect(motion.moving(row('a3'))).toBe(true);
+    expect(motion.moving(row('a3'), pointer())).toBe(true);
   });
 
   it('takes no row in the card beside one that left for its replacement', () => {
@@ -564,11 +657,11 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     added.dataset.key = 'a4';
     rows('a').append(added);
     motion.after(root);
-    expect(motion.moving(added)).toBe(true);
+    expect(motion.moving(added, pointer())).toBe(true);
     for (const each of on(added)) each.finish();
     await Promise.resolve();
     await Promise.resolve();
-    expect(motion.moving(added)).toBe(false);
+    expect(motion.moving(added, pointer())).toBe(false);
   });
 });
 
