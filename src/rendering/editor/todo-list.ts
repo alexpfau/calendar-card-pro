@@ -260,6 +260,9 @@ export type LaneNoteKind = 'replaces' | 'redundant' | 'joins';
  * names. Each is read as the card reads it: the entry by `todos/config.ts` › `normalizeTodoLists`
  * and `resolveLinks`, a lane by `listLane`, over the calendars as `normalizeEntities` keeps them.
  * A lane naming a calendar the card does not show puts the list in none, so it says nothing of one.
+ * A note beside a link names whose lane it is: the linked calendar's where that calendar draws in
+ * it, else that of the calendar that does, as where another calendar's `lane` is written as the
+ * linked calendar's id; the same lane no calendar draws in, from a malformed entry, says nothing.
  * Each is written by hand: Belongs To writes one of the two members and never both, and a lane of
  * its own by a name no calendar's lane uses.
  *
@@ -280,14 +283,18 @@ export function laneNote(
   const entries = canonicalEntries(entities);
   const { linked, lane: taken } = resolveLinks([{ ...list, lane: undefined }], entities)[0];
   if (linked !== undefined) {
-    if (listLane(taken, entities) !== here) return { kind: 'replaces', calendar: linked.entity };
-    // Whose lane it is: the linked calendar's where it draws there, else the calendar that does,
-    // as where another calendar's `lane` is written as the linked calendar's id.
-    const drawsHere = (each: Types.EntityConfig) => laneKey(each) === here;
-    const owner = entries.some((each) => each.entity === linked.entity && drawsHere(each))
-      ? linked.entity
-      : (entries.find(drawsHere)?.entity ?? linked.entity);
-    return { kind: 'redundant', calendar: owner };
+    const ownerOf = (key: string | undefined): string | undefined => {
+      const draws = (each: Types.EntityConfig) => laneKey(each) === key;
+      return entries.some((each) => each.entity === linked.entity && draws(each))
+        ? linked.entity
+        : entries.find(draws)?.entity;
+    };
+    const inherited = listLane(taken, entities);
+    if (inherited !== here) {
+      return { kind: 'replaces', calendar: ownerOf(inherited) ?? linked.entity };
+    }
+    const owner = ownerOf(here);
+    return owner === undefined ? undefined : { kind: 'redundant', calendar: owner };
   }
   const calendar =
     entries.find((each) => laneKey(each) === lane) ?? entries.find((each) => each.entity === lane);

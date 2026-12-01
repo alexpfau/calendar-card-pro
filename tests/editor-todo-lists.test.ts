@@ -1538,16 +1538,25 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
     expect(await noteOf(laned, { link_calendar: anna, lane: 'calendar.ghost' })).not.toContain(
       'rather than',
     );
-    // Ben's id written as Anna's lane: the list goes in Anna's lane either way.
+    // Ben's id written as Anna's lane: the list goes in Anna's lane either way, and Ben's own lane
+    // takes the place of Anna's rather than of Ben's.
+    const crossed = [
+      { entity: anna, lane: ben },
+      { entity: ben, lane: 'Kids' },
+    ];
+    expect(await noteOf(crossed, { link_calendar: ben, lane: ben })).toContain(
+      'This is Anna’s lane, which the list joins anyway',
+    );
+    expect(await noteOf(crossed, { link_calendar: ben, lane: 'Kids' })).toContain(
+      'The list goes in this lane rather than Anna’s.',
+    );
+    // An entry naming no calendar draws no lane, so the one it names is no one's to claim.
     expect(
-      await noteOf(
-        [
-          { entity: anna, lane: ben },
-          { entity: ben, lane: 'Kids' },
-        ],
-        { link_calendar: ben, lane: ben },
-      ),
-    ).toContain('This is Anna’s lane, which the list joins anyway');
+      await noteOf([{ entity: 123, lane: ben }, ...crossed.slice(1)], {
+        link_calendar: ben,
+        lane: ben,
+      }),
+    ).not.toContain('lane, which');
     // A calendar in two lanes gives a list its first; the second is another lane.
     const twice = [
       { entity: anna, lane: 'Work' },
