@@ -149,6 +149,13 @@ export function createSidebar(
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
   let readings: Readings | undefined = lastReadings.get(host)?.readings;
   let twoLine = lastReadings.get(host)?.twoLine ?? false;
+  /**
+   * Whether this sidebar has taken a reading of its own. Until then a plan drawn from the card's
+   * last reading is provisional, so the first reading always replaces it, held or not: opened on
+   * the overdue entry's heading, the focus holds it at once, and the dashboard may have changed
+   * size while it was closed.
+   */
+  let measuredHere = false;
   let plan: Plan | undefined;
   let pointerDown = false;
   let popoverOpen = false;
@@ -337,7 +344,7 @@ export function createSidebar(
       plan = {
         mode,
         shown,
-        provisional: !readings,
+        provisional: !readings || !measuredHere,
         one,
         rowPx: readings && (one ? readings.row : readings.row2),
         blocks: fresh.map((block, at) => ({
@@ -937,7 +944,12 @@ export function createSidebar(
       ),
     );
     const next: Readings = { height, header, row, row2, status, more, room: roomPx, due, width };
+    // This sidebar's first reading is drawn even where it is the one it was made with, so the plan
+    // stops being provisional and a hold keeps it from here on.
+    const first = !measuredHere;
+    measuredHere = true;
     if (
+      !first &&
       readings &&
       (Object.keys(next) as Array<keyof Readings>).every((key) => next[key] === readings![key])
     ) {

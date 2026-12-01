@@ -1131,6 +1131,47 @@ describe('◧ and the sidebar’s life', () => {
     const other = await mount(CARD, home());
     expect($(other, '.todo-sb.unmeasured')).not.toBeNull();
   });
+
+  it('takes its own first reading over the one it was made with, though the overdue entry holds it', async () => {
+    const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, home());
+    await measure(card, { row2: 60 });
+    await press(card, '.todos-button');
+    expect($(card, '.todo-sb')).toBeNull();
+    // The overdue entry opens it on its Overdue heading, focused, which holds it; it is drawn at
+    // once from the reading it last took.
+    await press(card, '.todo-entry');
+    expect(
+      card
+        .shadowRoot!.activeElement?.closest('.todo-sb-head')
+        ?.querySelector('.todo-sb-section-overdue'),
+    ).not.toBeNull();
+    expect($(card, '.todo-sb.unmeasured')).toBeNull();
+    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:60px');
+    // Its rows measure otherwise now, the dashboard having changed while it was closed: its first
+    // reading of its own is planned, hold or none, and a later one waits for the hold.
+    await measure(card, { row2: 72 });
+    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:72px');
+    await measure(card, { row2: 80 });
+    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:72px');
+  });
+
+  it('holds the plan its first reading made, where that reading is the one it was made with', async () => {
+    const at = home();
+    const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, at);
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card);
+    await press(card, '.todos-button');
+    await press(card, '.todo-entry');
+    // The same room as when it closed: its own first reading all the same, which the hold the
+    // focus on its heading started then keeps.
+    await measure(card);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) => (item.uid === 'b1' ? { ...item, status: 'completed' } : item)),
+    );
+    await settle([card]);
+    expect(drawn(card, 'today')).toEqual(['(gone b1)', 't1']);
+  });
 });
 
 /**
