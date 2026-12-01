@@ -137,6 +137,11 @@ card_mod:
 - A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
   card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
   in `todo_lists`.
+- A list's circles hold 3:1 against the card, the dashboard under a transparent card and Grid's
+  marker wash, in Home Assistant's default light and dark themes. Where a color falls short, they
+  draw it mixed toward `--primary-text-color` just far enough; a color that holds it is used as
+  written. A color the card cannot read, such as one in `oklch()` or a translucent one, is used as
+  written too.
 - The overdue color is mixed toward the theme's text color, so it stays readable on light and dark
   themes alike. A color you set is used as written.
 - In a browser without `color-mix()`, the overdue words and list headings fall back to the text

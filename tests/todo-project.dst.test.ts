@@ -73,6 +73,7 @@ function chores(dues: string[]): ListModel {
     id: 'todo.chores',
     name: 'Chores',
     color: '#888',
+    ring: '#888',
     order: 0,
     status: 'ready',
     available: true,

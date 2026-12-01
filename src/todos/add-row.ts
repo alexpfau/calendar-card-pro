@@ -551,7 +551,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             ><span
               class="todo-ring dotted"
               aria-hidden="true"
-              style="--calendar-card-todo-ring:${list.color}"
+              style="--calendar-card-todo-ring:${list.ring}"
             ></span
           ></span>
           <input
@@ -644,7 +644,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         ${(pending.get(list.id) ?? []).map((entry) => {
           const meta = pendingMeta(list, entry);
           const ring = html`<span class="todo-check"
-            ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.color}"></span
+            ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span
           ></span>`;
           return entry.failed !== undefined
             ? html`<button

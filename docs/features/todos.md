@@ -27,6 +27,10 @@ todo_lists:
   for a list such as groceries that has no dates worth showing there.
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
+- A list's circles stay at least 3:1 against the card in Home Assistant's default light and dark
+  themes, as a control's outline should. Where its color would fall short, such as orange on a
+  light card, they draw it a little darker on a light theme and lighter on a dark one; its dot,
+  name and lane keep the color as written.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
   its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar

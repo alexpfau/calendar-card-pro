@@ -1258,6 +1258,33 @@ const COLUMNS = { view: 'column', todos: { sidebar: 'closed' } };
 const drewColumns = (card: Card) => $$(card, '.day-column').length > 0;
 
 describe('Columns', () => {
+  it('draws a row too narrow for its check in its list’s ring color, not the theme’s primary', async () => {
+    // Backlog item 513: a Columns row under 140px draws its ring before its title, by its body's
+    // ::before, which reads the ring color from the body's ancestors. Only the check's ring carried
+    // it, so that ring drew in the primary color whatever the list's. The row carries it now, and
+    // its rings take it from there: a list's own color, mixed apart where a ring needs 3:1.
+    const card = await mount(
+      { ...COLUMNS, days_to_show: 4, todo_lists: [{ entity: CHORES, color: '#ff9800' }, LISTS[1]] },
+      900,
+    );
+    expect(drewColumns(card)).toBe(true);
+    const bodies = $$(card, '.day-column .todo-cell .todo-body');
+    expect(bodies.length).toBeGreaterThan(2);
+    const rings = bodies.map((body) =>
+      body
+        .closest<HTMLElement>('[style*="--calendar-card-todo-ring"]')
+        ?.style.getPropertyValue('--calendar-card-todo-ring'),
+    );
+    expect(new Set(rings)).toEqual(
+      new Set(['color-mix(in srgb, #ff9800 69%, var(--primary-text-color))']),
+    );
+    // The check's ring inherits it from the row, and sets none of its own.
+    for (const ring of $$(card, '.day-column .todo-cell .todo-ring')) {
+      expect(ring.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
+      expect(ring.closest('.todo-row')!.getAttribute('style')).toContain('#ff9800 69%');
+    }
+  });
+
   it('puts the entry beside today’s date in its header and merges the rest by time', async () => {
     const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
     expect(drewColumns(card)).toBe(true);

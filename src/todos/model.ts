@@ -9,7 +9,7 @@
  */
 
 import type { Intent } from './checkoff';
-import { linkedColor, listColors } from './colors';
+import { linkedColor, listColors, ringColor } from './colors';
 import { type ResolvedTodos, listLabel } from './config';
 import { type DueState, dueState } from './due';
 import type { TodoListLabel } from './kit';
@@ -22,8 +22,11 @@ import type { Hass, ResolvedTodoList } from '../config/types';
 export interface ListModel {
   readonly id: string;
   readonly name: string;
-  /** Its ring and dot color, as CSS. */
+  /** Its color, as CSS: its dot's, its name's, its lane's. */
   readonly color: string;
+  /** The color its rings draw in: its color, mixed toward the text where a ring needs it to hold
+   * 3:1 (`colors.ts` › `ringColor`). */
+  readonly ring: string;
   /** Its label members, drawn by the kit (`TodoKit.label`); absent for a list with no label. */
   readonly label?: TodoListLabel;
   /** The entity whose icon its label's `home-assistant` reads: itself, or its linked calendar. */
@@ -143,6 +146,7 @@ export function buildModel(input: ModelInput): Model {
       id,
       name,
       color: colors[order],
+      ring: ringColor(colors[order], input.mixes),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
       order,
