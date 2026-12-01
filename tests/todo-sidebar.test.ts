@@ -1063,6 +1063,116 @@ describe('◧ and the sidebar’s life', () => {
     expect($(card, '.todo-sidebar')).toBeNull();
     expect(card.shadowRoot!.activeElement?.classList.contains('add-event-button')).toBe(true);
   });
+
+  it('fades in only as a viewer opens it, drawn at once on the way back and after a reconnect', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    const opening = () => $(card, '.todo-sidebar')!.classList.contains('opening');
+    // Shown by the card, as it first draws: at once.
+    expect(opening()).toBe(false);
+    await press(card, '.todos-button');
+    await press(card, '.todos-button');
+    expect(opening()).toBe(true);
+    // Drawn again on the way back from the To-dos view: nothing opened it (backlog item 547).
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    expect(opening()).toBe(false);
+    // Opened, then the card leaves the page and comes back: drawn as it was.
+    await press(card, '.todos-button');
+    await press(card, '.todos-button');
+    expect(opening()).toBe(true);
+    card.remove();
+    await settle([card]);
+    document.body.appendChild(card);
+    await settle([card]);
+    expect(opening()).toBe(false);
+  });
+
+  it('animates the sidebar only as a viewer opens it, and not at all under reduced motion', () => {
+    const animated = declarations(todoStyles(css).cssText)
+      .filter((each) => each.property === 'animation')
+      .flatMap((each) =>
+        each.selectors
+          .filter((selector) => /\.todo-sb(?![\w-])/.test(selector))
+          .map((selector) => `${each.at.join(' ')} | ${selector} | ${each.value}`),
+      );
+    expect(animated).toEqual([
+      ' | .todo-sidebar.opening > .todo-sb | todo-sb-in 120ms ease-out',
+      '@media (prefers-reduced-motion: reduce) | .todo-sidebar.opening > .todo-sb | none',
+    ]);
+  });
+
+  it('draws its blocks as it last measured them when it is made again, never unseen', async () => {
+    const card = await mount(
+      { ...CARD, todo_lists: [{ entity: CHORES, label: '/local/anna.png' }, SHOPPING] },
+      home(),
+    );
+    expect($(card, '.todo-sb.unmeasured')).not.toBeNull();
+    await measure(card, { height: 400 });
+    const picture = () =>
+      $(card, `[data-block-key="list:${CHORES}"] .todo-head-label img`)?.getAttribute('src');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(picture()).toBe('/local/anna.png');
+    // Made again on the way back from the To-dos view, then after a reconnect, and drawn in the
+    // same plan before anything is measured: unmeasured, its blocks and the list's picture were
+    // hidden for a frame beside a calendar already drawn (backlog item 547).
+    await press(card, '.view-switcher-segment[data-view="todos"]');
+    expect($(card, '.todo-sb')).toBeNull();
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    expect($(card, '.todo-sb.unmeasured')).toBeNull();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(picture()).toBe('/local/anna.png');
+    card.remove();
+    await settle([card]);
+    document.body.appendChild(card);
+    await settle([card]);
+    expect($(card, '.todo-sb.unmeasured')).toBeNull();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    // Another card starts unmeasured: what one measured is its own.
+    const other = await mount(CARD, home());
+    expect($(other, '.todo-sb.unmeasured')).not.toBeNull();
+  });
+
+  it('takes its own first reading over the one it was made with, though the overdue entry holds it', async () => {
+    const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, home());
+    await measure(card, { row2: 60 });
+    await press(card, '.todos-button');
+    expect($(card, '.todo-sb')).toBeNull();
+    // The overdue entry opens it on its Overdue heading, focused, which holds it; it is drawn at
+    // once from the reading it last took.
+    await press(card, '.todo-entry');
+    expect(
+      card
+        .shadowRoot!.activeElement?.closest('.todo-sb-head')
+        ?.querySelector('.todo-sb-section-overdue'),
+    ).not.toBeNull();
+    expect($(card, '.todo-sb.unmeasured')).toBeNull();
+    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:60px');
+    // Its rows measure otherwise now, the dashboard having changed while it was closed: its first
+    // reading of its own is planned, hold or none, and a later one waits for the hold.
+    await measure(card, { row2: 72 });
+    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:72px');
+    await measure(card, { row2: 80 });
+    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:72px');
+  });
+
+  it('holds the plan its first reading made, where that reading is the one it was made with', async () => {
+    const at = home();
+    const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, at);
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card);
+    await press(card, '.todos-button');
+    await press(card, '.todo-entry');
+    // The same room as when it closed: its own first reading all the same, which the hold the
+    // focus on its heading started then keeps.
+    await measure(card);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) => (item.uid === 'b1' ? { ...item, status: 'completed' } : item)),
+    );
+    await settle([card]);
+    expect(drawn(card, 'today')).toEqual(['(gone b1)', 't1']);
+  });
 });
 
 /**
