@@ -156,6 +156,11 @@ export interface LayoutChoice extends DisplayChoice {
    * `nav:todos` for To-dos. `layout:<value>` otherwise.
    */
   readonly focus?: string;
+  /**
+   * Whether its radio cannot be picked: To-dos where `todos.view_in` keeps the view for the
+   * full-size card. Its description says why, and the radio is described by it.
+   */
+  readonly disabled?: boolean;
 }
 
 /**
@@ -200,6 +205,10 @@ export function layoutsControl(
                   value=${choice.value}
                   data-focus=${`view:${choice.value}`}
                   aria-label=${choice.label}
+                  ?disabled=${choice.disabled === true}
+                  aria-describedby=${
+                    choice.disabled ? `layout-${choice.value}-description` : nothing
+                  }
                   .checked=${
                     // Compared with the radio as it is, not as Lit last set it.
                     live(choice.value === value)

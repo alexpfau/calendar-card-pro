@@ -30,6 +30,7 @@ export const TODO_DEFAULTS = {
     sidebar_min_rows: 2,
     allow_edit: true,
     allow_delete: true,
+    view_in: 'card',
   },
   toolbar: {
     todos: true,
@@ -250,6 +251,7 @@ export function listLabel(config: Types.ResolvedTodoList):
 const CHOICES: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   sidebar: ['auto', 'open', 'closed'],
   sidebar_mode: ['lists', 'today'],
+  view_in: ['card', 'full_size'],
 };
 
 /**

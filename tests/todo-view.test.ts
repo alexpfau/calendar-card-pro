@@ -1099,6 +1099,78 @@ describe('+ in the To-dos view', () => {
   });
 });
 
+describe('the To-dos view kept for the full-size card (backlog item 464)', () => {
+  /** The card the overlay holds, opened from a card as Home Assistant would draw it. */
+  async function fullSize(card: Card, at: Home): Promise<Card> {
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    const params = requests[requests.length - 1].dialogParams as {
+      config: Record<string, unknown>;
+      todos: unknown;
+    };
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, hidden: [], todos: params.todos };
+    inner.setConfig(params.config);
+    inner.hass = at.hass;
+    document.body.appendChild(inner);
+    await settle([inner]);
+    deliverWidth(inner, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await loaded(inner);
+    return inner;
+  }
+
+  it('offers no To-dos on the card, with a switcher, a minimal one or none, and offers it full size', async () => {
+    for (const toolbar of [{ show: true }, { show: true, view_switcher: false }, { show: false }]) {
+      const at = home();
+      // The control: without the option the same card offers To-dos.
+      const plain = await mount({ ...LIST_CARD, toolbar }, at);
+      expect($(plain, '[data-view="todos"]'), JSON.stringify(toolbar)).not.toBeNull();
+      plain.remove();
+      const card = await mount({ ...LIST_CARD, toolbar, todos: { view_in: 'full_size' } }, at);
+      expect($(card, '[data-view="todos"]'), JSON.stringify(toolbar)).toBeNull();
+      // Its to-dos stay on its days and in its sidebar.
+      expect($(card, '.todo-sb')).not.toBeNull();
+      const inner = await fullSize(card, at);
+      await press(inner, '[data-view="todos"]');
+      expect($(inner, '.todo-view-surface')).not.toBeNull();
+      inner.remove();
+      card.remove();
+    }
+  });
+
+  it('never starts the card on To-dos, and leaves the full-size card to its own switcher', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, view: 'todos', todos: { view_in: 'full_size' } }, at);
+    expect($(card, '.todo-view-surface')).toBeNull();
+    expect($(card, '[data-view="todos"]')).toBeNull();
+    card.remove();
+    // A switcher the `overlay:` block writes without To-dos keeps it out full size too.
+    const written = await mount(
+      {
+        ...LIST_CARD,
+        todos: { view_in: 'full_size' },
+        overlay: { toolbar: { view_switcher_layouts: ['grid', 'month'] } },
+      },
+      at,
+    );
+    const inner = await fullSize(written, at);
+    expect($(inner, '[data-view="todos"]')).toBeNull();
+    // And with the card's own switcher written without To-dos, the full-size card still offers it.
+    const own = await mount(
+      {
+        ...LIST_CARD,
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+        todos: { view_in: 'full_size' },
+      },
+      at,
+    );
+    expect($(own, '[data-view="todos"]')).toBeNull();
+    expect($(await fullSize(own, at), '[data-view="todos"]')).not.toBeNull();
+  });
+});
+
 describe('an overlay drawn without a toolbar', () => {
   it.each([
     ['titled', 'Family'],

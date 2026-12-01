@@ -659,14 +659,15 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   // On a card with to-do lists alone (spec §18.3): how the sidebar starts, its two refinements,
-  // folded until opened; then how to-dos show on calendar days; then the lock. The first two wait
-  // on a calendar.
+  // folded until opened; then where the To-dos view is offered, folded too; then how to-dos show
+  // on calendar days; then the lock. The first three wait on a calendar.
   [
     'To-dos',
     'Sidebar',
     '',
     ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
   ],
+  ['To-dos', 'To-dos View', '', ['card:todos.view_in A']],
   ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
   ['To-dos', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
   [
@@ -777,7 +778,7 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
-    // Then the fifteen only a card with to-do lists builds: the Sidebar Button, the Day Line and
+    // Then the sixteen only a card with to-do lists builds: the Sidebar Button, the Day Line and
     // the To-dos page's, and a list's page's ten: its name, its Linked Calendar, its color, its label's five (as
     // a calendar's, less Image Size), Show on Calendar Days and its Lane.
     console.info(
@@ -785,8 +786,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(288);
-    expect(PLACED).toHaveLength(288);
+    expect(BUILT.size).toBe(289);
+    expect(PLACED).toHaveLength(289);
   });
 
   it('has no field built but unplaced', () => {

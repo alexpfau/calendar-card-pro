@@ -165,7 +165,9 @@ export function workspaceConfig(
 export function startingView(config: Readonly<Types.Config>): Types.EffectiveView {
   if (ViewConfig.VIEWS.includes(config.view)) return config.view;
   const setup = (config.view as unknown) === 'todos' ? todoSetupOf(config) : undefined;
-  return setup?.startsOnTodos ? setup.returnLayout : 'list';
+  // Read whether or not the card starts on To-dos: under `todos.view_in: full_size` it does not,
+  // and still opens in that layout.
+  return setup?.kind === 'mixed' ? setup.returnLayout : 'list';
 }
 
 /**

@@ -868,8 +868,9 @@ export const PAGES: ReadonlyArray<PageDef> = [
   },
   {
     // The card's to-do settings, on a card with lists alone (spec §18.3): how the sidebar starts
-    // beside the calendar, how to-dos show on its days, then who may change them. The first two
-    // wait on a calendar; changing to-dos is every list card's.
+    // beside the calendar, where the To-dos view is offered in its place, how to-dos show on its
+    // days, then who may change them. The first three wait on a calendar; changing to-dos is every
+    // list card's.
     id: 'todos',
     titleKey: 'page.todos',
     iconPath: mdiCheckboxMultipleMarkedOutline,
@@ -886,6 +887,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:todos.sidebar_min_rows', A],
           ['card:toolbar.todos', 'reference'],
         ],
+      },
+      {
+        // The other surface beside the calendar, after the sidebar that sits beside it: where the
+        // view that takes the calendar's place is offered, which most cards leave on the card.
+        key: 'heading.todos_view',
+        fields: [['card:todos.view_in', A]],
       },
       {
         // It acts on the calendar's days alone.

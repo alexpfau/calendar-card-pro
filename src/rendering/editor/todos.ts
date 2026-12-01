@@ -102,6 +102,7 @@ export const TODO_FIELDS: Readonly<Record<FieldId, 'apply' | 'mixed'>> = {
   'card:todos.sidebar': 'mixed',
   'card:todos.sidebar_mode': 'mixed',
   'card:todos.sidebar_min_rows': 'mixed',
+  'card:todos.view_in': 'mixed',
   'card:todos.show_completed': 'mixed',
   'card:todos.allow_edit': 'apply',
   'card:todos.allow_delete': 'apply',

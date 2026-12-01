@@ -410,6 +410,15 @@ describe('buildQuickSetupConfig on a card with to-do lists', () => {
     }
   });
 
+  it('writes no layouts for a card that keeps To-dos for full size (backlog item 464)', () => {
+    const kept = { ...OPENING, ...LISTS, todos: { view_in: 'full_size' } };
+    for (const story of STORIES) {
+      const built = buildQuickSetupConfig(kept, initialAnswers(kept, story.id, ONE_WEATHER));
+      expect(toolbarOf(built)?.view_switcher_layouts, story.id).toBeUndefined();
+      expect(built.todos, story.id).toEqual({ view_in: 'full_size' });
+    }
+  });
+
   it('lets a story’s view replace view: todos', () => {
     const built = build({ ...OPENING, ...LISTS, view: 'todos' });
     expect(built.view).toBe('grid');

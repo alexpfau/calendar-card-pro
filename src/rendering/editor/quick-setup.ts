@@ -23,7 +23,7 @@ import { type Story, type StoryId, storyById } from './stories';
 import * as Synthetic from './synthetic';
 import * as Value from './value';
 import * as Config from '../../config/config';
-import { resolveTodoSetup } from '../../config/todo-config';
+import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as Helpers from '../../utils/helpers';
@@ -330,8 +330,9 @@ export function buildQuickSetupConfig(
  * button's `toolbar.todos` as written, and whether the switcher offers To-dos. Where To-dos was
  * reachable and the story writes its own layouts, `todos` joins them; where the card had left
  * To-dos out of its switcher, the story's layouts are written without it, so that choice
- * survives a story that writes none (spec §18.7). A card without lists keeps exactly what it
- * did before.
+ * survives a story that writes none (spec §18.7). A card whose `todos.view_in` keeps the view for
+ * the full-size card left nothing out of its switcher, so a story writing none stays so. A card
+ * without lists keeps exactly what it did before.
  *
  * @param opening - The configuration as Quick Setup found it
  * @param desired - The configuration being built, changed in place
@@ -348,6 +349,8 @@ export function carryTodoChoices(
     ) as unknown as Types.Config,
   );
   if (setup.kind === 'none') return;
+  // A card that keeps the To-dos view for full size offers none by choice: no list to keep.
+  const keptOut = !setup.reachable && !viewFullSizeOnly(opening);
   const toolbar: Record<string, unknown> = Helpers.isConfigBlock(desired.toolbar)
     ? { ...desired.toolbar }
     : {};
@@ -358,7 +361,7 @@ export function carryTodoChoices(
     if (setup.reachable && !layouts.includes('todos')) {
       toolbar.view_switcher_layouts = [...layouts, 'todos'];
     }
-  } else if (!setup.reachable) {
+  } else if (keptOut) {
     toolbar.view_switcher_layouts = [...ViewConfig.VIEWS];
   }
   if (Object.keys(toolbar).length > 0) desired.toolbar = toolbar;
