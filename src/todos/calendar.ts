@@ -1256,8 +1256,8 @@ export function createCalendar(
 
   /**
    * The to-do control on its day nearest the one that left, among those drawn beside it then and
-   * still drawn now: the first after it, else the last before it. Where none of them is, what holds
-   * its place now.
+   * still drawn now: the first after it, else what is now drawn in its place, as a row from behind
+   * "+N more" can be, else the last before it. Where none of them is, what holds its place now.
    */
   const nearest = (was: Focused, now: readonly HTMLElement[]) => {
     const kept = (element: HTMLElement | undefined) => !!element && now.includes(element);
@@ -1265,7 +1265,9 @@ export function createCalendar(
       if (was.neighbors[at] !== was.element && kept(was.neighbors[at])) return was.neighbors[at];
     }
     for (let at = was.index - 1; at >= 0; at -= 1) {
-      if (kept(was.neighbors[at])) return was.neighbors[at];
+      if (!kept(was.neighbors[at])) continue;
+      const instead = now[now.indexOf(was.neighbors[at]) + 1];
+      return instead && !was.neighbors.includes(instead) ? instead : was.neighbors[at];
     }
     if (was.neighbors.some((element) => element.isConnected)) return undefined;
     return now[Math.min(was.index, now.length - 1)];
