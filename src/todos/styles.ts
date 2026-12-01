@@ -3224,13 +3224,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        event to a to-do, so each bar keeps its own calendar's color. The staged copy the Day List is
        fitted from takes the same rules, so the rows it measures are the rows it draws.
 
-       The axis is half a ring, which is 1.15em in the event font (.todo-check). A custom property's
-       em is the font of whatever reads it, so --todo-day-axis holds for the boxes in the rows' own
-       font, an event's cell and bar and a to-do's row, and a stem, in the event font as the ring
-       is, takes half its own em. "+N more" is in the time font, so where event_font_size is in em
-       or % its rail is the axis in that font, a pixel or two off the titles'; in px it is exact. */
+       The axis is half a ring, which is 1.15em in the event font (.todo-check). The boxes that stand
+       on it are in the rows' own font, an event's cell and bar and a to-do's row, where a font size
+       is no length: a percentage there is of a width and a keyword nothing. So the card writes the
+       event font size on the rows as a length in their font (--todo-day-event-size,
+       DayLine.eventSizeLength), and a stem, in the event font as the ring is, takes half its own
+       em. "+N more" is in the time font, where an event size in em or % is a pixel or two off the
+       titles' rail; in px it is exact. */
     .day-axis {
-      --todo-day-axis: calc(0.575 * var(--calendar-card-font-size-event, 14px));
+      --todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px));
     }
 
     .day-axis .month-day-table td.event:not(.todo-cell) {
@@ -3249,8 +3251,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        however the day mixes them. */
     .day-axis .month-day-table td.todo-cell-todo > .todo-row {
       min-block-size: calc(
-        2 * var(--calendar-card-event-spacing, 4px) + 1.6 *
-          var(--calendar-card-font-size-event, 14px)
+        2 * var(--calendar-card-event-spacing, 4px) + 1.6 * var(--todo-day-event-size, 14px)
       );
     }
 

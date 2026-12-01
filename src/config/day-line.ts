@@ -63,6 +63,58 @@ export function dayRowsClasses(axis: boolean, line: boolean, tinted: boolean): s
 }
 
 /**
+ * The custom property the rows on the to-do axis take their event font size by as a length
+ * ({@link eventSizeLength}).
+ */
+export const DAY_AXIS_EVENT_SIZE = '--todo-day-event-size';
+
+/**
+ * The event font size as each keyword computes in a browser whose default size is 16px, which
+ * `rem` follows; the relative steps as the ratio browsers take off their size table; the rest as
+ * the parent's size, which a CSS-wide keyword and `math` keep for an event's title.
+ */
+const KEYWORD_LENGTHS: Readonly<Record<string, string>> = {
+  'xx-small': '0.5625rem',
+  'x-small': '0.625rem',
+  small: '0.8125rem',
+  medium: '1rem',
+  large: '1.125rem',
+  'x-large': '1.5rem',
+  'xx-large': '2rem',
+  'xxx-large': '3rem',
+  larger: '1.2em',
+  smaller: 'calc(1em / 1.2)',
+  initial: '1rem',
+  inherit: '1em',
+  unset: '1em',
+  revert: '1em',
+  'revert-layer': '1em',
+  math: '1em',
+};
+
+/**
+ * An event font size as a length in the rows' own font (backlog item 553), which the Day Panel's
+ * and the Day List's rows scale their to-do axis by where a box is not set in the event font: an
+ * event's cell, a to-do's row. There a percentage is a share of a width and a keyword no length,
+ * so `event_font_size: 150%` once took most of a row for its start padding. A percentage is the
+ * same share of the rows' font, in em; a keyword the size it computes to; a length or a size
+ * function as written, a percentage in it in em.
+ *
+ * @param size - The event font size, as the card writes it (`Config.toValidFontSize`)
+ * @returns The length
+ */
+export function eventSizeLength(size: string): string {
+  const value = size.replace(/\s*!important$/i, '').trim();
+  return (
+    KEYWORD_LENGTHS[value.toLowerCase()] ??
+    value.replace(
+      /(\d*\.?\d+(?:e[+-]?\d+)?)%/gi,
+      (_, share: string) => `${+(Number(share) / 100).toPrecision(12)}em`,
+    )
+  );
+}
+
+/**
  * A `day_line` value, or undefined for one the card does not read.
  *
  * @param value - The value as written

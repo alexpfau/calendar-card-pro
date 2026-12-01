@@ -6368,8 +6368,17 @@ class CalendarCardPro extends LitElement {
           };
         },
         // Month's, as its rows are, whichever layout opened it (backlog item 553), so the panel
-        // looks the same from Grid as from Month, and as the Day List does.
-        styles: () => Styles.generateCustomPropertiesObject(config()),
+        // looks the same from Grid as from Month, and as the Day List does; on the to-do axis
+        // with the event font size as a length, which the axis is scaled by.
+        styles: () => {
+          const properties = Styles.generateCustomPropertiesObject(config());
+          return this._todoAxis
+            ? {
+                ...properties,
+                [DayLine.DAY_AXIS_EVENT_SIZE]: DayLine.eventSizeLength(config().event_font_size),
+              }
+            : properties;
+        },
         title: () => MonthRender.monthDayTitle(day, this.effectiveLanguage),
         language: () => this.effectiveLanguage,
         axis: () => this._todoAxis,

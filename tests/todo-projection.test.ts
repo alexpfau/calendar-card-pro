@@ -3727,8 +3727,10 @@ describe('what the to-do stylesheet keeps', () => {
     // The axis is a ring's center with its start edge on the rows' start edge: half the ring, in
     // the event font, on whatever carries the card's day-axis class: the Day Panel's rows, the
     // Day List and its staged copy, which the fit measures, so it measures what it draws.
+    // The event size as a length the card writes on the rows (`DayLine.eventSizeLength`), never
+    // the option as written, which a percentage or a keyword can be (tests/font-size-fold.test.ts).
     expect(of('.day-axis')).toEqual([
-      '--todo-day-axis: calc(0.575 * var(--calendar-card-font-size-event, 14px))',
+      '--todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px))',
     ]);
     const on = 'calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2)';
     // An event's bar on it, its title 13px past it, half a check target, as a to-do's is.
@@ -3743,7 +3745,7 @@ describe('what the to-do stylesheet keeps', () => {
       'margin-inline-start: calc(var(--todo-day-axis) - 13px)',
     ]);
     expect(of('.day-axis .month-day-table td.todo-cell-todo > .todo-row')).toEqual([
-      'min-block-size: calc( 2 * var(--calendar-card-event-spacing, 4px) + 1.6 * var(--calendar-card-font-size-event, 14px) )',
+      'min-block-size: calc( 2 * var(--calendar-card-event-spacing, 4px) + 1.6 * var(--todo-day-event-size, 14px) )',
     ]);
     expect(of('.day-axis .month-day-list-more')).toEqual([
       'padding-inline-start: calc(var(--todo-day-axis) + 13px)',
@@ -3789,6 +3791,31 @@ describe('what the to-do stylesheet keeps', () => {
         rule.selector,
       ).toBe(true);
     }
+  });
+
+  it('writes the event size on the rows on the to-do axis as a length, a percentage or keyword too (553)', async () => {
+    /** The size the Day List, its staged copy and the Day Panel's rows carry, by the option. */
+    const sizesOf = async (event_font_size?: string) => {
+      const sized = event_font_size ? { event_font_size } : {};
+      const narrow = await mount({ view: 'month', ...sized }, 375);
+      const lists = ['.month-day-list', '.month-day-list-probe'].map((selector) =>
+        $(narrow, selector)!.style.getPropertyValue('--todo-day-event-size'),
+      );
+      narrow.remove();
+      document.body.replaceChildren();
+      const wide = await mount({ view: 'month', ...sized }, 1200);
+      const rows = (await openPanelOn(wide, '2026-06-18')).shadowRoot!.querySelector<HTMLElement>(
+        '.day-panel-rows',
+      )!;
+      const panel = rows.style.getPropertyValue('--todo-day-event-size');
+      wide.remove();
+      document.body.replaceChildren();
+      return [...lists, panel];
+    };
+    expect(await sizesOf()).toEqual(['14px', '14px', '14px']);
+    expect(await sizesOf('150%')).toEqual(['1.5em', '1.5em', '1.5em']);
+    expect(await sizesOf('large')).toEqual(['1.125rem', '1.125rem', '1.125rem']);
+    expect(await sizesOf('1.2em')).toEqual(['1.2em', '1.2em', '1.2em']);
   });
 
   it('draws a Day Panel on the to-do axis while the lists put to-dos on days, whatever its day holds (553)', async () => {

@@ -228,7 +228,12 @@ arrives, takes the renderer's own path, untouched.
   drawn (`dayLineDate`, `renderSharedDayHeader`). While the lists put anything on the calendar's
   days (`TodoRuntime.projects`), a Month day's rows put every ring and bar on one axis of their
   own, half a ring in from the rows' start edge, and every title 13px past it, line or no line,
-  on every day alike (`_todoAxis`, `.day-axis`, `--todo-day-axis`); lists that put nothing there
+  on every day alike (`_todoAxis`, `.day-axis`, `--todo-day-axis`). The boxes on the axis are in
+  the rows' own font, where `event_font_size` as written is no length (a percentage there is of a
+  width, a keyword nothing), so the card writes it on the rows converted to one
+  (`DayLine.eventSizeLength`, `--todo-day-event-size`), and the stems, in the event font, take
+  half their own em; `tests/font-size-fold.test.ts` holds the to-do stylesheet to reading font
+  sizes only as font sizes, through any property that carries one. Lists that put nothing there
   leave the rows as a card without lists draws them (`todo-projection-goldens.test.ts`). The card
   adds the class rather than the stylesheet reading the panel's rows, since the panel's element is
   every card's and keeps the to-do stylesheet once a card with lists has attached it, which a card

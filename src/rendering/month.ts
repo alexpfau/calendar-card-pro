@@ -47,7 +47,7 @@ import { type TodoNarrowMark, todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import { DEFAULT_CONFIG, asksForToolbar } from '../config/config';
 import * as Constants from '../config/constants';
-import { dayRowsClasses } from '../config/day-line';
+import { DAY_AXIS_EVENT_SIZE, dayRowsClasses, eventSizeLength } from '../config/day-line';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { intlCache, intlLocales, intlSpeaks, utcCalendarDay } from '../translations/intl-locales';
@@ -196,6 +196,25 @@ export const MONTH_LIST_SCROLLS_CLASS = 'scrolls';
 function dayListClasses(config: Types.Config, todoRows: MonthDayRows | undefined): string {
   if (!todoRows) return '';
   return ` ${dayRowsClasses(true, todoRows.line, Number(config.event_background_opacity) > 0)}`;
+}
+
+/**
+ * A Day List's style, and its staged copy's: its rows' own properties (`oneLineListStyle`), and on
+ * the to-do axis the event font size as a length, which the axis is scaled by
+ * (`DayLine.eventSizeLength`).
+ *
+ * @param config - Card configuration, resolved for month
+ * @param todoRows - How the rows stand, on the to-do axis
+ * @returns The style
+ */
+function dayListStyle(
+  config: Types.Config,
+  todoRows: MonthDayRows | undefined,
+): Readonly<Record<string, string>> {
+  const style = oneLineListStyle(config);
+  return todoRows
+    ? { ...style, [DAY_AXIS_EVENT_SIZE]: eventSizeLength(config.event_font_size) }
+    : style;
 }
 
 /**
@@ -1911,7 +1930,7 @@ function renderListStaging(
   );
   return html`<div
     class=${todoRows ? `${MONTH_LIST_PROBE_CLASS}${dayListClasses(config, todoRows)}` : MONTH_LIST_PROBE_CLASS}
-    style=${styleMap(oneLineListStyle(config))}
+    style=${styleMap(dayListStyle(config, todoRows))}
     aria-hidden="true"
     inert
   >
@@ -2079,7 +2098,7 @@ export function renderMonthDayList(
   if (scroll) {
     return html`<div
       class="month-day-list ${MONTH_LIST_SCROLLS_CLASS}${rowsClasses}"
-      style=${styleMap(oneLineListStyle(config))}
+      style=${styleMap(dayListStyle(config, todoRows))}
       .calendarCardDaySlot=${Activation.daySlot(timestamp)}
       ${beside}
     >
@@ -2100,7 +2119,7 @@ export function renderMonthDayList(
 
   return html`<div
     class=${rowsClasses ? `month-day-list${rowsClasses}` : 'month-day-list'}
-    style=${styleMap(oneLineListStyle(config))}
+    style=${styleMap(dayListStyle(config, todoRows))}
     .calendarCardDaySlot=${Activation.daySlot(timestamp)}
     ${beside}
   >
