@@ -16,6 +16,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import { ringColor } from '../src/todos/colors';
 import { SEND_TIMEOUT } from '../src/todos/ops';
 import { grow, oneLine } from '../src/todos/popover';
 import { LINGER } from '../src/todos/store';
@@ -1307,6 +1308,17 @@ describe('the to-do popover', () => {
     const { at, card, root } = await details();
     const done = root.querySelector<HTMLLabelElement>('label.todo-done-row')!;
     const box = done.querySelector<HTMLInputElement>('input[type="checkbox"].todo-ring')!;
+    // Backlog item 513: on the popover's glass the ring is mixed for the cell it stands on, which
+    // asks more of its color than the card does; the row it was opened from keeps the card's.
+    const row = card.shadowRoot!.querySelector<HTMLElement>(
+      `.todo-row[data-key="${CSS.escape(key(CHORES, 'd1'))}"]`,
+    )!;
+    const onCard = row.style.getPropertyValue('--calendar-card-todo-ring');
+    expect(onCard).not.toBe('');
+    expect(box.style.getPropertyValue('--calendar-card-todo-ring')).toBe(
+      ringColor(onCard, true, 'cell'),
+    );
+    expect(ringColor(onCard, true, 'cell')).not.toBe(onCard);
     expect([text(done), box.checked]).toEqual(['Completed', false]);
     // Its words name it, as a label names its control.
     expect(box.closest('label')).toBe(done);

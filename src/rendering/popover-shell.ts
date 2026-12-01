@@ -1268,7 +1268,17 @@ export abstract class PopoverShell extends LitElement {
     this.renderRoot?.addEventListener('focusout', this._onFocusMove);
   }
 
-  private readonly _onRoomChange = (): void => this._keepInView();
+  private readonly _onRoomChange = (): void => {
+    this._fitContent();
+    this._keepInView();
+  };
+
+  /**
+   * Sizes what the panel draws to the width it now has, before the panel is kept in view: a
+   * field a browser cannot size to its text grows or shrinks as its lines rewrap. Called as the
+   * panel or the screen changes size, which the panel's width follows. Nothing here.
+   */
+  protected _fitContent(): void {}
 
   /**
    * A field taking or losing the focus changes whether the visual viewport is read

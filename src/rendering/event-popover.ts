@@ -325,7 +325,7 @@ export class EventPopover extends Shell.PopoverShell {
     // Opens the modal once it is attached and drawn (`PopoverShell`).
     super.updated(changed);
     // Once open, so the title is laid out: as tall as its words, which the panel is placed by.
-    fitHeight(this.renderRoot.querySelector('textarea.title'));
+    this._fitContent();
 
     // A question takes focus, so the keyboard and a screen reader land on its choices; backing
     // out of it puts focus back where the popover started.
@@ -338,6 +338,11 @@ export class EventPopover extends Shell.PopoverShell {
         this._focusStart();
       }
     }
+  }
+
+  /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
+  protected _fitContent(): void {
+    fitHeight(this.renderRoot.querySelector('textarea.title'));
   }
 
   /**

@@ -117,17 +117,26 @@ export function distance(
 /** A color's channels, 0 to 255. */
 type Rgb = readonly [number, number, number];
 
+/** A color laid over another: its channels and its alpha. */
+type Layer = readonly [Rgb, number];
+
+/** Home Assistant's default primary color, which the card's row washes are mixed from. */
+const PRIMARY: Rgb = [0, 154, 199];
+
 /**
- * What a ring is drawn on, in Home Assistant's default light and dark themes (frontend
- * `color.globals.ts`): the card, and the dashboard under a transparent card, each bare, under the
- * sidebar's tint (3% of the text color) and under Grid's marker wash (14% of the secondary text
- * color). Light is read with the text color of both its current default and its older one,
- * `#212121`.
+ * Home Assistant's default light and dark themes (frontend `color.globals.ts`), as a ring sees
+ * them: the text color its color is mixed toward (light read with its current default and its
+ * older `#212121`), the secondary text color, and the grounds under the card's surfaces, the card
+ * and the dashboard under a transparent card. With them, the glass and the cells of the popovers
+ * the card opens (`popover-shell.ts` › `.light`, `.dark`).
  */
 const RING_THEMES: ReadonlyArray<{
   readonly texts: readonly Rgb[];
   readonly secondary: Rgb;
   readonly grounds: readonly Rgb[];
+  readonly glass: Layer;
+  readonly cell: Layer;
+  readonly cellHover: Layer;
 }> = [
   {
     texts: [
@@ -139,6 +148,9 @@ const RING_THEMES: ReadonlyArray<{
       [255, 255, 255],
       [250, 250, 250],
     ],
+    glass: [[246, 246, 246], 0.82],
+    cell: [[0, 0, 0], 0.045],
+    cellHover: [[0, 0, 0], 0.07],
   },
   {
     texts: [[225, 225, 225]],
@@ -147,8 +159,23 @@ const RING_THEMES: ReadonlyArray<{
       [28, 28, 28],
       [17, 17, 17],
     ],
+    glass: [[44, 44, 46], 0.78],
+    cell: [[255, 255, 255], 0.075],
+    cellHover: [[255, 255, 255], 0.11],
   },
 ];
+
+/** The black a popover drawn as a sheet lays over the dashboard behind its glass. */
+const SHEET_DIM: Layer = [[0, 0, 0], 0.25];
+
+/**
+ * Where a ring is drawn. On the card: its own ground, the sidebar's tint (3% of the text color),
+ * Grid's marker wash (14% of the secondary text), a row's hover and press washes (8% and 16% of
+ * the primary color, `styles.ts` › `EVENT_WASH_HOVER`) and the Day Panel's glass, a sheet's
+ * included. On a popover's cell: the to-do popover's Completed row, at rest and under the
+ * pointer, on its glass, a sheet's included.
+ */
+export type RingGround = 'card' | 'cell';
 
 /**
  * The contrast a ring holds against what it is drawn on: WCAG 1.4.11's 3:1 for a control's
@@ -159,6 +186,9 @@ const RING_CONTRAST = 3.05;
 /** A share of one color laid over another in sRGB, as color-mix(in srgb) and alpha do. */
 const over = (top: Rgb, share: number, ground: Rgb): Rgb =>
   top.map((channel, at) => channel * share + ground[at] * (1 - share)) as never;
+
+/** A layer laid over a ground. */
+const lay = ([top, alpha]: Layer, ground: Rgb): Rgb => over(top, alpha, ground);
 
 /** WCAG's relative luminance of a color. */
 function luminance(rgb: Rgb): number {
@@ -175,34 +205,57 @@ function contrast(a: Rgb, b: Rgb): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** Each share a color needed, by its channels. */
+/**
+ * The surfaces a ring is drawn on, in one theme with one text color ({@link RingGround}).
+ *
+ * @param theme - The theme
+ * @param text - Its text color
+ * @param where - On the card or on a popover's cell
+ * @returns The surfaces
+ */
+function surfacesOf(theme: (typeof RING_THEMES)[number], text: Rgb, where: RingGround): Rgb[] {
+  return theme.grounds.flatMap((ground) => {
+    const glass = [lay(theme.glass, ground), lay(theme.glass, lay(SHEET_DIM, ground))];
+    return where === 'cell'
+      ? glass.flatMap((each) => [lay(theme.cell, each), lay(theme.cellHover, each)])
+      : [
+          ground,
+          over(text, 0.03, ground),
+          over(theme.secondary, 0.14, ground),
+          over(PRIMARY, 0.08, ground),
+          over(PRIMARY, 0.16, ground),
+          ...glass,
+        ];
+  });
+}
+
+/** Each share a color needed, by where it is drawn and its channels. */
 const kept = new Map<string, number>();
 
 /**
  * The most of a color, in whole percent, a ring keeps when it is mixed toward the text color in
- * sRGB and still holds {@link RING_CONTRAST} against everything it is drawn on in both default
- * themes. Toward the text color is away from the card in either theme, so one share serves both.
+ * sRGB and still holds {@link RING_CONTRAST} against all it is drawn on in both default themes.
+ * Toward the text color is away from the card in either theme, so one share serves both.
  *
  * @param rgb - The color's channels, 0 to 1
+ * @param where - On the card or on a popover's cell
  * @returns The share kept, 100 where it holds already
  */
-function ringShare(rgb: readonly [number, number, number]): number {
-  const key = rgb.join();
+function ringShare(rgb: readonly [number, number, number], where: RingGround): number {
+  const key = `${where}:${rgb.join()}`;
   const known = kept.get(key);
   if (known !== undefined) return known;
   const color = rgb.map((channel) => channel * 255) as unknown as Rgb;
-  let share = 100;
   const holds = (keep: number) =>
-    RING_THEMES.every(({ texts, secondary, grounds }) =>
-      texts.every((text) => {
+    RING_THEMES.every((theme) =>
+      theme.texts.every((text) => {
         const ring = over(color, keep / 100, text);
-        return grounds.every((ground) =>
-          [ground, over(text, 0.03, ground), over(secondary, 0.14, ground)].every(
-            (surface) => contrast(ring, surface) >= RING_CONTRAST,
-          ),
+        return surfacesOf(theme, text, where).every(
+          (surface) => contrast(ring, surface) >= RING_CONTRAST,
         );
       }),
     );
+  let share = 100;
   while (share > 0 && !holds(share)) share -= 1;
   kept.set(key, share);
   return share;
@@ -228,24 +281,45 @@ function opaque(color: string): boolean {
 }
 
 /**
- * A list's color as its rings draw it (backlog item 513): as written where it holds 3:1 against
- * all a ring is drawn on in both default themes ({@link ringShare}), else mixed toward the text
- * color just far enough. A color it cannot read, or a translucent one, is kept as written. A ring
- * is written into an inline style, where no `@supports` can give a mix a fallback, so a browser
- * without color-mix(), Safari before 16.2, gets the color unmixed: its own hue, a little short of
- * the contrast the share keeps.
+ * A color mixed toward the text color as {@link ringColor} writes it, or as anyone writes it so:
+ * the color mixed and the share of it kept.
  *
  * @param color - The color as written
+ * @returns Its parts, or undefined for any other color
+ */
+function textMix(color: string): { readonly source: string; readonly keep: number } | undefined {
+  const parts =
+    /^color-mix\(\s*in\s+srgb\s*,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*var\(\s*--primary-text-color\s*\)\s*\)$/i.exec(
+      color.trim(),
+    );
+  return parts ? { source: parts[1], keep: Number(parts[2]) } : undefined;
+}
+
+/**
+ * A list's color as its rings draw it (backlog item 513): as written where it holds 3:1 against
+ * all a ring is drawn on there in both default themes ({@link ringShare}), else mixed toward the
+ * text color just far enough. A color already mixed toward the text keeps no more of its source
+ * than it did, so a color passed through twice, or on to a popover's cell, is mixed once. A color
+ * it cannot read, or a translucent one, is kept as written. A ring is written into an inline
+ * style, where no `@supports` can give a mix a fallback, so a browser without color-mix(), Safari
+ * before 16.2, gets the color unmixed: its own hue, a little short of the contrast the share keeps.
+ *
+ * @param color - The color as written, or as a palette entry is written
  * @param mixes - Whether the browser has color-mix()
+ * @param where - On the card, or on a popover's cell
  * @returns The color as CSS
  */
-export function ringColor(color: string, mixes = true): string {
-  const word = CSS_WORDS[color.trim().toLowerCase()];
-  const rgb = mixes && opaque(color) ? parseColor(word ?? color) : null;
-  const share = rgb ? ringShare(rgb) : 100;
-  return share === 100
+export function ringColor(color: string, mixes = true, where: RingGround = 'card'): string {
+  const mix = textMix(color);
+  const source = mix?.source ?? color;
+  const word = CSS_WORDS[source.trim().toLowerCase()];
+  const rgb = mixes && opaque(source) ? parseColor(word ?? source) : null;
+  if (!rgb) return color;
+  const before = mix?.keep ?? 100;
+  const share = Math.min(before, ringShare(rgb, where));
+  return share === before
     ? color
-    : `color-mix(in srgb, ${color} ${share}%, var(--primary-text-color))`;
+    : `color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))`;
 }
 
 /**
@@ -361,11 +435,8 @@ function paletteIndices(
   // An entry a list's own color is had from the start: the theme color at its default, however it
   // is written, or a mix this palette writes, at any share: the share follows the contrast a ring
   // needs, and the mix a card once wrote stays the entry's. A color merely near one leaves it free.
-  const bare = (color: string) => color.toLowerCase().replace(/\s+/g, '');
   const mixed = (color: string) =>
-    /^color-mix\(insrgb,var\(--([a-z-]+)-color\)\d+(?:\.\d+)?%,var\(--primary-text-color\)\)$/.exec(
-      bare(color),
-    )?.[1];
+    /^var\(\s*--([a-z-]+)-color\s*\)$/i.exec(textMix(color)?.source ?? '')?.[1]?.toLowerCase();
   // A translucent color is not the opaque entry, whatever its channels.
   const same = (color: string, index: number) => {
     if (!opaque(color)) return false;

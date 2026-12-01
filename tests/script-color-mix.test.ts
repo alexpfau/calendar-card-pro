@@ -115,7 +115,7 @@ function looseMixes(): string[] {
 const RESOLVED_ELSEWHERE = new Set([
   'color-mix(in srgb, red, blue)',
   'color-mix(in srgb, ${color} ${opacity}%, transparent)',
-  'color-mix(in srgb, ${color} ${share}%, var(--primary-text-color))',
+  'color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))',
   'color-mix(in srgb, currentColor 6%, transparent)',
   'color-mix(in srgb, currentColor 10%, transparent)',
 ]);
@@ -432,7 +432,7 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       'rendering/styles.ts: color-mix(in srgb, currentColor 10%, transparent)',
       'rendering/styles.ts: color-mix(in srgb, currentColor 6%, transparent)',
       'rendering/styles.ts: color-mix(in srgb, var(--primary-text-color) 60%, transparent)',
-      'todos/colors.ts: color-mix(in srgb, ${color} ${share}%, var(--primary-text-color))',
+      'todos/colors.ts: color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))',
       'utils/color-mix.ts: color-mix(in srgb, red, blue)',
       'utils/color-mix.ts: color-mix(in srgb, var(--divider-color) 50%, transparent)',
       'utils/color-mix.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',

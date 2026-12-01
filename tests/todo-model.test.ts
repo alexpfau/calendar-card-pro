@@ -67,6 +67,7 @@ function list(id: string, rows: RowModel[], over: Partial<ListModel> = {}): List
     name: id,
     color: '#000',
     ring: '#000',
+    cellRing: '#000',
     order: 0,
     status: 'ready',
     available: true,

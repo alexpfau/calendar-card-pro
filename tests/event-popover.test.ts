@@ -2124,14 +2124,21 @@ describe('Save and Add', () => {
   it('grows the title to its words where the browser cannot size a field so itself', async () => {
     const { root, type } = await open({});
     const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
-    Object.defineProperty(title, 'scrollHeight', { configurable: true, get: () => 96 });
+    let scrollHeight = 96;
+    Object.defineProperty(title, 'scrollHeight', { configurable: true, get: () => scrollHeight });
     vi.stubGlobal('CSS', { supports: () => false });
     await type('textarea.title', 'Swim lesson at the pool with Anna and Ben, then lunch');
     expect(title.style.height).toBe('96px');
+    // A narrower screen rewraps it, with nothing typed and nothing drawn anew: a sheet as wide as
+    // the screen, turned or resized.
+    scrollHeight = 166;
+    window.dispatchEvent(new Event('resize'));
+    expect(title.style.height).toBe('166px');
     // Where it can, the stylesheet sizes it, and no height is written.
     title.style.height = '';
     vi.stubGlobal('CSS', { supports: (property: string) => property === 'field-sizing' });
     await type('textarea.title', 'Swim');
+    window.dispatchEvent(new Event('resize'));
     expect(title.style.height).toBe('');
   });
 

@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 
 import type * as Types from '../src/config/types';
 import { automaticColors } from '../src/rendering/editor/todo-list';
+import { shellStyles } from '../src/rendering/popover-shell';
+import { EVENT_WASH_HOVER, EVENT_WASH_PRESSED } from '../src/rendering/styles';
 import { listColorTokens, listColors, ringColor } from '../src/todos/colors';
 
 const U = undefined;
@@ -101,7 +103,7 @@ describe('a list’s automatic color', () => {
   it('draws what it names, and the editor names the same three apart', () => {
     expect(listColors([U, U, U], SIX)).toEqual([
       'var(--purple-color)',
-      'color-mix(in srgb, var(--cyan-color) 72%, var(--primary-text-color))',
+      'color-mix(in srgb, var(--cyan-color) 71%, var(--primary-text-color))',
       'color-mix(in srgb, var(--deep-orange-color) 81%, var(--primary-text-color))',
     ]);
     const config = {
@@ -117,6 +119,7 @@ describe('a list’s automatic color', () => {
 });
 
 type Rgb = readonly [number, number, number];
+type Layer = readonly [Rgb, number];
 
 /** Home Assistant's theme colors at their defaults, frontend `color.globals.ts`. */
 const HA: Readonly<Record<string, Rgb>> = {
@@ -146,43 +149,57 @@ const HA: Readonly<Record<string, Rgb>> = {
   white: [255, 255, 255],
 };
 
+/** The popovers' glass, cells and sheet backdrop, read from the shell's own stylesheet. */
+const SHELL = shellStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+const rgba = (text: string): Layer => {
+  const [r, g, b, a] = /rgba\(([^)]*)\)/.exec(text)![1].split(',').map(Number);
+  return [[r, g, b], a];
+};
+const shellLayer = (scheme: 'light' | 'dark', name: string): Layer =>
+  rgba(
+    new RegExp(`--${name}:\\s*(rgba\\([^)]*\\))`).exec(
+      new RegExp(`\\.${scheme}\\s*\\{([^}]*)\\}`).exec(SHELL)![1],
+    )![1],
+  );
+const SHEET = rgba(/dialog\.sheet::backdrop\s*\{([^}]*)\}/.exec(SHELL)![1]);
+/** The share of the ripple color, the primary, in a row's hover and press washes. */
+const washShare = (wash: { cssText: string }) =>
+  Number(/var\(--ha-ripple-[a-z]+-color\) (\d+)%, transparent/.exec(wash.cssText)![1]) / 100;
+
 /**
- * What a ring is drawn on in each default theme: the card and, under a transparent card, the
- * dashboard, each bare, under the sidebar's 3% tint of the text and under Grid's marker wash, 14%
- * of the secondary text. Light today draws its text in #141414 and once drew it in #212121.
+ * Each default theme: its text color (light today draws it in #141414 and once drew it in
+ * #212121), its secondary text, the card and the dashboard under a transparent card, and the
+ * popovers' glass and cells over them.
  */
-const THEMES: ReadonlyArray<{ name: string; text: Rgb; secondary: Rgb; grounds: Rgb[] }> = [
-  {
-    name: 'light',
-    text: [20, 20, 20],
-    secondary: [114, 114, 114],
-    grounds: [
-      [255, 255, 255],
-      [250, 250, 250],
-    ],
-  },
-  {
-    name: 'light, #212121',
-    text: [33, 33, 33],
-    secondary: [114, 114, 114],
-    grounds: [
-      [255, 255, 255],
-      [250, 250, 250],
-    ],
-  },
-  {
-    name: 'dark',
-    text: [225, 225, 225],
-    secondary: [155, 155, 155],
-    grounds: [
-      [28, 28, 28],
-      [17, 17, 17],
-    ],
-  },
-];
+const THEMES = (['light', 'dark'] as const).flatMap((scheme) =>
+  (scheme === 'light'
+    ? ([
+        [20, 20, 20],
+        [33, 33, 33],
+      ] as const)
+    : ([[225, 225, 225]] as const)
+  ).map((text) => ({
+    name: `${scheme} ${text[0]}`,
+    text: text as Rgb,
+    secondary: (scheme === 'light' ? [114, 114, 114] : [155, 155, 155]) as Rgb,
+    grounds: (scheme === 'light'
+      ? [
+          [255, 255, 255],
+          [250, 250, 250],
+        ]
+      : [
+          [28, 28, 28],
+          [17, 17, 17],
+        ]) as Rgb[],
+    glass: shellLayer(scheme, 'pop-bg'),
+    cell: shellLayer(scheme, 'cell'),
+    cellHover: shellLayer(scheme, 'cell-hover'),
+  })),
+);
 
 const over = (top: Rgb, share: number, ground: Rgb): Rgb =>
   top.map((channel, at) => channel * share + ground[at] * (1 - share)) as unknown as Rgb;
+const lay = ([top, alpha]: Layer, ground: Rgb) => over(top, alpha, ground);
 const luminance = (rgb: Rgb) => {
   const [r, g, b] = rgb.map((channel) => {
     const c = channel / 255;
@@ -194,6 +211,28 @@ const contrast = (a: Rgb, b: Rgb) => {
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
+
+/**
+ * What a ring is drawn on. On the card: its ground bare, under the sidebar's 3% tint of the text,
+ * Grid's marker wash (14% of the secondary text), a row's hover and press washes, and the Day
+ * Panel's glass, a sheet's too. On a cell: the to-do popover's Completed row, at rest and hovered,
+ * on its glass, a sheet's too.
+ */
+function surfaces(theme: (typeof THEMES)[number], where: 'card' | 'cell'): Rgb[] {
+  return theme.grounds.flatMap((ground) => {
+    const glass = [lay(theme.glass, ground), lay(theme.glass, lay(SHEET, ground))];
+    return where === 'cell'
+      ? glass.flatMap((each) => [lay(theme.cell, each), lay(theme.cellHover, each)])
+      : [
+          ground,
+          over(theme.text, 0.03, ground),
+          over(theme.secondary, 0.14, ground),
+          over(HA.primary, washShare(EVENT_WASH_HOVER), ground),
+          over(HA.primary, washShare(EVENT_WASH_PRESSED), ground),
+          ...glass,
+        ];
+  });
+}
 
 /** A color the card writes, as a browser draws it in a theme. */
 function drawn(css: string, text: Rgb): Rgb {
@@ -213,14 +252,10 @@ function drawn(css: string, text: Rgb): Rgb {
 }
 
 /** The weakest contrast a ring in a color holds against all it is drawn on, in every theme. */
-function weakest(css: string): number {
+function weakest(css: string, where: 'card' | 'cell' = 'card'): number {
   return Math.min(
-    ...THEMES.flatMap(({ text, secondary, grounds }) =>
-      grounds.flatMap((ground) =>
-        [ground, over(text, 0.03, ground), over(secondary, 0.14, ground)].map((surface) =>
-          contrast(drawn(css, text), surface),
-        ),
-      ),
+    ...THEMES.flatMap((theme) =>
+      surfaces(theme, where).map((surface) => contrast(drawn(css, theme.text), surface)),
     ),
   );
 }
@@ -228,31 +263,47 @@ function weakest(css: string): number {
 describe('a ring’s color', () => {
   const PALETTE = ['purple', 'pink', 'teal', 'deep-orange', 'indigo', 'cyan', 'brown', 'blue-grey'];
 
+  it('reads what it is drawn on from the card’s own stylesheets', () => {
+    // The oracle's glass, cells and washes are the shell's and the card's; a change there moves
+    // them here, and the rings are held to it.
+    expect(THEMES.map((theme) => [theme.glass, theme.cell, theme.cellHover])).toHaveLength(3);
+    expect(SHEET).toEqual([[0, 0, 0], 0.25]);
+    expect([washShare(EVENT_WASH_HOVER), washShare(EVENT_WASH_PRESSED)]).toEqual([0.08, 0.16]);
+  });
+
   it('holds 3:1 on all a ring is drawn on, in both default themes, for every palette color', () => {
     const colors = listColors(Array(8).fill(U), []);
     expect(colors).toEqual([
       'var(--purple-color)',
       'var(--pink-color)',
-      'color-mix(in srgb, var(--teal-color) 98%, var(--primary-text-color))',
+      'color-mix(in srgb, var(--teal-color) 97%, var(--primary-text-color))',
       'color-mix(in srgb, var(--deep-orange-color) 81%, var(--primary-text-color))',
       'color-mix(in srgb, var(--indigo-color) 77%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--cyan-color) 72%, var(--primary-text-color))',
+      'color-mix(in srgb, var(--cyan-color) 71%, var(--primary-text-color))',
       'color-mix(in srgb, var(--brown-color) 80%, var(--primary-text-color))',
       'var(--blue-grey-color)',
     ]);
-    for (const color of colors) expect(weakest(color), color).toBeGreaterThanOrEqual(3);
-    // The control: the shares the palette kept before fell under it on Grid's marker wash, teal
-    // and the dark indigo and brown on the card itself, the rest over a transparent card's page.
+    for (const color of colors) {
+      expect(weakest(color), color).toBeGreaterThanOrEqual(3);
+      expect(weakest(ringColor(color, true, 'cell'), 'cell'), color).toBeGreaterThanOrEqual(3);
+    }
+    // The controls: the shares the palette kept before fell under it on Grid's marker wash, teal
+    // and the dark indigo and brown on the card itself, the rest over a transparent card's page;
+    // and every one of the card's own rings falls under it on a popover's cell.
     const before = [100, 100, 100, 86, 80, 77, 83, 100].map((share, at) =>
       share === 100
         ? `var(--${PALETTE[at]}-color)`
         : `color-mix(in srgb, var(--${PALETTE[at]}-color) ${share}%, var(--primary-text-color))`,
     );
-    expect(
-      before
-        .filter((color) => weakest(color) < 3)
-        .map((color) => /--([a-z-]+)-color/.exec(color)![1]),
-    ).toEqual(['teal', 'deep-orange', 'indigo', 'cyan', 'brown']);
+    const names = (list: string[]) => list.map((color) => /--([a-z-]+)-color/.exec(color)![1]);
+    expect(names(before.filter((color) => weakest(color) < 3))).toEqual([
+      'teal',
+      'deep-orange',
+      'indigo',
+      'cyan',
+      'brown',
+    ]);
+    expect(names(colors.filter((color) => weakest(color, 'cell') < 3))).toEqual(PALETTE);
   });
 
   it('holds 3:1 for a color a list writes, mixed toward the text only where it must be', () => {
@@ -266,14 +317,16 @@ describe('a ring’s color', () => {
       'teal',
       'gray',
     ];
-    const failing = written
-      .map((color) => [color, ringColor(color)] as const)
-      .filter(([, ring]) => weakest(ring) < 3)
-      .map(([color, ring]) => `${color} → ${ring} ${weakest(ring).toFixed(2)}`);
-    expect(failing).toEqual([]);
-    // One that holds already is kept as written, unmixed.
-    for (const color of written.filter((each) => weakest(each) >= 3.05)) {
-      expect(ringColor(color)).toBe(color);
+    for (const where of ['card', 'cell'] as const) {
+      const failing = written
+        .map((color) => [color, ringColor(color, true, where)] as const)
+        .filter(([, ring]) => weakest(ring, where) < 3)
+        .map(([color, ring]) => `${where} ${color} → ${ring} ${weakest(ring, where).toFixed(2)}`);
+      expect(failing).toEqual([]);
+      // One that holds already is kept as written, unmixed.
+      for (const color of written.filter((each) => weakest(each, where) >= 3.05)) {
+        expect(ringColor(color, true, where)).toBe(color);
+      }
     }
     expect(written.filter((color) => ringColor(color) === color)).toEqual([
       'var(--pink-color)',
@@ -288,11 +341,25 @@ describe('a ring’s color', () => {
     ]);
   });
 
+  it('mixes a color once, however often it passes through, and never undoes a mix', () => {
+    for (const color of ['#ff9800', 'var(--teal-color)', 'var(--indigo-color)', '#03a9f4']) {
+      const card = ringColor(color);
+      expect(ringColor(card)).toBe(card);
+      // On to a cell, the source is mixed as the cell asks, never twice over.
+      expect(ringColor(card, true, 'cell')).toBe(ringColor(color, true, 'cell'));
+    }
+    // A mix written further toward the text than a ring needs is kept as written.
+    const deep = 'color-mix(in srgb, #ff9800 40%, var(--primary-text-color))';
+    expect(ringColor(deep)).toBe(deep);
+  });
+
   it('keeps as written a color it cannot read, a translucent one, and any without color-mix()', () => {
     for (const color of ['tomato', 'oklch(0.7 0.1 200)', 'rgb(255 152 0 / 50%)', '#ff980080']) {
       expect(ringColor(color)).toBe(color);
+      expect(ringColor(color, true, 'cell')).toBe(color);
     }
     expect(ringColor('#ff9800', false)).toBe('#ff9800');
+    expect(ringColor('#ff9800', false, 'cell')).toBe('#ff9800');
     expect(listColors(['#ff9800', U], [], false)).toEqual(['#ff9800', 'var(--purple-color)']);
   });
 });
