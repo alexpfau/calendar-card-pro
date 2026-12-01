@@ -22,17 +22,15 @@ import {
 } from './styles';
 
 export const todoSeamStyles: CSSResult = css`
-  /* The sidebar and the To-dos view are drawn outside the toolbar, and their controls are the
-     toolbar's kind: they take the toolbar's fills themselves, which their rest, hover and press
-     read, the theme's accent over its gray (backlog item 511). The view's title menu is the
-     month's button. The sidebar's Today | Lists switch raises its shown mode as the view
-     switcher raises the selected view, in its color and shadow (backlog item 528). */
-  .todo-surface,
-  .todo-title-menu {
-    ${TOOLBAR_FILLS}
-  }
-
+  /* The sidebar and the To-dos view are drawn outside the toolbar, and those of their controls
+     with a fill of their own are the toolbar's kind: they take the toolbar's fills themselves,
+     which their rest, hover and press read, the theme's accent over its gray (backlog item 511),
+     and the steps a segment lays over its track (558). The view's title menu is the month's
+     button, which rests on nothing and washes as the month's does, so it reads none of them. The
+     sidebar's Today | Lists switch raises its shown mode as the view switcher raises the selected
+     view, in its color and shadow (backlog item 528). */
   .todo-surface {
+    ${TOOLBAR_FILLS}
     ${TOOLBAR_SELECTED}
     --todo-selected-shadow: ${SELECTED_SEGMENT_SHADOW};
   }
@@ -44,8 +42,7 @@ export const todoSeamStyles: CSSResult = css`
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .todo-surface,
-    .todo-title-menu {
+    .todo-surface {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
@@ -79,6 +76,24 @@ export const todoSeamStyles: CSSResult = css`
   .todos-button.pressed {
     background: color-mix(in srgb, var(--primary-color) 16%, var(--calendar-card-toolbar-fill));
     color: var(--primary-color);
+  }
+
+  /* Open, it still closes the sidebar on a press, so it answers as the toolbar's controls do: the
+     step over its own fill, which outweighs the toolbar's hover and press (backlog item 558). */
+  @media (hover: hover) {
+    .todos-button.pressed:hover {
+      background-image: linear-gradient(
+        var(--calendar-card-toolbar-step-hover),
+        var(--calendar-card-toolbar-step-hover)
+      );
+    }
+  }
+
+  .todos-button.pressed:active {
+    background-image: linear-gradient(
+      var(--calendar-card-toolbar-step-pressed),
+      var(--calendar-card-toolbar-step-pressed)
+    );
   }
 
   .todos-button:dir(rtl) .toolbar-button-icon {
