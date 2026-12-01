@@ -164,7 +164,8 @@ todos:
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
   leaves it out as it leaves out an event's. An overdue to-do's time line reads **⊙ 8:00** in the
-  overdue color, the mark in the clock's place, or the mark alone without a time; screen readers
+  overdue color, the mark in the clock's place, or the mark alone without a time, which stands at the
+  end of the title's first line, where a time beside the title would; screen readers
   still hear **Overdue**. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
   in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,

@@ -514,6 +514,26 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --calendar-card-label-image-size: 1em;
     }
 
+    /* Centered on the title's text as an event's picture or icon is (backlog item 570): the card
+       sets an event's title middle beside one, or centers both in a flex row, while a to-do's
+       title stays on its baseline, so a picture's middle aligned with the baseline plus half an x,
+       a pixel or two under the words in every surface. Made a centered row exactly one of the
+       title's lines tall, set at the line's top, the label's picture centers on the line, which
+       centers the words; the words, the ring and the row stay where they were. It holds no text,
+       so WebKit's line clamp counts no line in it: a zero-width space giving it the title's
+       baseline instead put a "…" after every clamped title in a narrow month's Day List. A label
+       with words in it keeps its place on the baseline, as a row of words cannot wrap. */
+    @supports (block-size: 1lh) {
+      .todo-title > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
+      .todo-title > .todo-label:has(> .label-icon):not(:has(> .calendar-label)) {
+        display: inline-flex;
+        align-items: center;
+        block-size: 1lh;
+        vertical-align: top;
+        text-indent: 0;
+      }
+    }
+
     /* In a list's dot's place where the list is named, drawn as a lane's header draws its label:
        a picture round, an icon in the list's color. A lane's picture is ringed in its color, which
        tells lanes apart at a glance; beside a list's name, which is in that color, a ring only
@@ -2599,6 +2619,32 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-cell.todo-time-beside .todo-meta .time-actual > .todo-overdue-glyph {
       align-self: center;
+    }
+
+    /* The overdue mark alone, with no time to show (backlog item 569; calendar.ts › markOnly), is
+       laid out as a time beside the title wherever the time is: with no text its line had no
+       baseline, so beside the title the mark fell by its own height below the title's line, and
+       under it took a line of its own, either way a row twice as tall as it needs. A zero-width
+       space gives its empty time text the time font's baseline, on which the mark centers as it
+       does before a time, and the title takes all the row leaves it, so the mark stays at the end
+       of its first line and a long title wraps beside it rather than pushing the mark under it. */
+    .todo-cell.todo-mark-only .todo-meta .time-actual > span::before {
+      content: '\\200B';
+    }
+
+    .day-table td.todo-cell.todo-mark-only .todo-title,
+    .month-day-table td.todo-cell.todo-mark-only .todo-title,
+    .column-events > .todo-cell.todo-mark-only .todo-title {
+      flex: 1 1 0%;
+    }
+
+    /* A check-off's status, which a title with no room of its own would leave all of the line,
+       takes a line of its own under the title and the mark, as it follows a time line under the
+       title. The Day List keeps its row to one line (below), and its status beside the title. */
+    .day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
+    .day-panel-rows .month-day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
+    .column-events > .todo-cell.todo-mark-only .todo-text > .todo-line-status {
+      flex-basis: 100%;
     }
 
     /* time_position: title: the time without its clock at the end of the title's line, or of a

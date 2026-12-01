@@ -492,6 +492,18 @@ export function createCalendar(
     return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(at)}</span></div></div>`;
   };
 
+  /**
+   * Whether a List, Columns or Day row's time line is the overdue mark alone (backlog item 569): an
+   * overdue to-do with no time to show, due on a date alone or under `show_time: false`. Such a line
+   * holds no text, so it is laid out beside the title, where it fits on the title's first line
+   * (`styles.ts` › `.todo-mark-only`).
+   */
+  const markOnly = (todo: DayTodo, time: CalendarDay['time'] | undefined) =>
+    !!time &&
+    todo.row.due.overdue &&
+    !todo.row.done &&
+    !(todo.row.item.due.kind === 'datetime' && time.show);
+
   /** The mark an overdue to-do's time line starts with, in its ink, as today's count shows it. */
   const overdueMark = () =>
     svg`<svg class="todo-overdue-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`;
@@ -830,13 +842,15 @@ export function createCalendar(
           });
         }
         const content = html`${todoContent(day, item.todo, prefix, inPanel, omit, time)}${at === firstTodo ? edit : nothing}`;
+        const bare = markOnly(item.todo, time);
         const classes = {
           event: layout !== 'column',
           'todo-cal': true,
           'todo-cell': true,
           'todo-target': true,
           [`todo-cell-${item.kind}`]: true,
-          'todo-time-beside': !!time?.beside,
+          'todo-time-beside': !!time?.beside || bare,
+          'todo-mark-only': bare,
           'event-first': at === 0,
           'event-last': at === count - 1,
           // The day's last item, where the day line ends (`styles.ts` › "The day line").

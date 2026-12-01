@@ -339,7 +339,10 @@ export const todoSeamStyles: CSSResult = css`
 
   /* A person in the filter's menu: their row, a button opening their split beside it, and the
      split under it, their calendar and each of their lists, indented as the menu's own rows are
-     tall. The button is a 44px square of the menu's neutral fill, as Show all and Hide all are. */
+     tall. The button is a 44px square of the menu's neutral fill, as Show all and Hide all are.
+     The menu's two sections, Calendars and To-do lists, space their rows as the menu spaces a
+     card's without lists, which draws no sections: unspaced, they touched. */
+  .legend-menu-section,
   .legend-menu-person,
   .legend-menu-split {
     display: flex;
@@ -406,8 +409,9 @@ export const todoSeamStyles: CSSResult = css`
     outline-offset: -2px;
   }
 
+  /* Its section's gap is the room under it, so it keeps the distance to its first row it had. */
   .legend-menu-heading {
-    padding: 8px 12px 4px;
+    padding: 8px 12px 0;
     font-size: 12px;
     font-weight: 500;
     color: var(--secondary-text-color);
