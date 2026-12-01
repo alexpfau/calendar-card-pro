@@ -1217,6 +1217,8 @@ describe('rows on calendar days (backlog item 556)', () => {
   it.each([
     ['List', { view: 'list', days_to_show: 7 }, 1200],
     ['Columns', { view: 'column', days_to_show: 3 }, 1200],
+    // Never to the day's cell, which the card gives focus a row of its list took (backlog item 565).
+    ['a narrow month’s Day List', { view: 'month' }, 375],
   ])(
     'hands focus to the next to-do in %s before a focused one that left plays its way out',
     async (_name, layout, width) => {

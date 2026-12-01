@@ -303,9 +303,13 @@ the same intent.
   been quiet for `FOLD_IDLE_MS`; the sidebar holds its rows still while a viewer works in it; and a
   press on a row that moved within the last `MOVED_GUARD_MS` is ignored. When a focused to-do
   leaves, focus goes to the nearest to-do control drawn beside it, else down a chain that ends at
-  the card (`Session.focusTarget`). One that leaves under its details, moved or deleted there, is
-  handed on the same way once they close, since the details can give focus back only to a row
-  still drawn, and neither can Home Assistant's dialog manager.
+  the card (`Session.focusTarget`). A row drawn in the place of the one that left, as one from
+  behind a "+N more", counts as the next. In a narrow month's Day List the chain runs before the
+  card's own place for a row the list took away ("+N more", else the day's cell), which keeps
+  what the chain leaves: an event's row, and a list that now lists another day. One that leaves
+  under its details, moved or deleted there, is handed on the same way once they close, since the
+  details can give focus back only to a row still drawn, and neither can Home Assistant's dialog
+  manager.
 - **Rings on dense lines.** A Month line, a Grid pill or a Grid marker is one target for a finger,
   so a press there opens the to-do's details; a mouse click on its ring checks it off instead
   (`ring.ts` › `ringClicked`), on a hit area clipped to the line (`ringBox`), so it never reaches a
