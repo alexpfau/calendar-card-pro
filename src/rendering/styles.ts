@@ -1809,7 +1809,9 @@ export const cardStyles = css`
 
   /* Padded by inline side, so a right-to-left menu mirrors its rows: the check sits as far
      from the right edge there as from the left one in left-to-right. A hidden calendar dims its
-     name as well as emptying its box, so it never rests on color alone. */
+     name as well as emptying its box, so it never rests on color alone, and keeps its weight: the
+     menu sizes to its rows and is placed again after every change, so a name drawn narrower
+     would resize or move the menu under the next press. */
   .legend-menu-row {
     display: flex;
     align-items: center;
@@ -1826,7 +1828,6 @@ export const cardStyles = css`
 
   .legend-menu-row.hidden-calendar {
     color: var(--secondary-text-color);
-    font-weight: var(--ha-font-weight-normal, 400);
   }
 
   /* The checkbox carries the calendar's color. Shown, it is filled in the color and checked;
@@ -1834,8 +1835,12 @@ export const cardStyles = css`
      from the surface. Hidden, it is an empty box outlined in the color mixed half and half with
      the text color, which holds 3:1 on the menu for any color on the default themes (at least
      3.4:1 in a sweep of the sRGB cube, light and dark); without color-mix() it is the color itself.
-     The check and the dash are black or white, whichever holds more contrast on the fill (below). */
+     The check and the dash are black or white, whichever holds more contrast on the fill (below).
+     All three draw --calendar-card-legend-solid, the color made opaque where relative colors are
+     known (below): a translucent color would let the menu show through the box, so the fill would
+     not be the color the ink was picked for. */
   .legend-menu-check {
+    --calendar-card-legend-solid: var(--calendar-card-legend-color);
     --calendar-card-legend-ink: #fff;
     display: grid;
     flex: none;
@@ -1844,7 +1849,7 @@ export const cardStyles = css`
     width: 18px;
     height: 18px;
     margin: 0;
-    border: 1.5px solid var(--calendar-card-legend-color);
+    border: 1.5px solid var(--calendar-card-legend-solid);
     border-radius: 4px;
     background: transparent;
     color: var(--calendar-card-legend-ink);
@@ -1855,7 +1860,7 @@ export const cardStyles = css`
   .legend-menu-check:checked,
   .legend-menu-check:indeterminate {
     border: 1px solid rgba(128, 128, 128, 0.4);
-    background: var(--calendar-card-legend-color);
+    background: var(--calendar-card-legend-solid);
   }
 
   .legend-menu-check:checked::before,
@@ -1886,7 +1891,7 @@ export const cardStyles = css`
     .legend-menu-check {
       border-color: color-mix(
         in srgb,
-        var(--calendar-card-legend-color) 50%,
+        var(--calendar-card-legend-solid) 50%,
         var(--primary-text-color)
       );
     }
@@ -1897,14 +1902,16 @@ export const cardStyles = css`
      contrast, so below it the ink is D65's white and above it black. CSS lab() reads the same
      lightness in one channel but in D50, which picks the weaker ink for some saturated blues.
      Gated as the card's relative colors are (#731, #742); elsewhere the ink stays white, as the
-     popover's does. */
+     popover's does, and a translucent color stays translucent. The ink is read from the opaque
+     color and is opaque itself, so a translucent calendar's check holds as an opaque one's does. */
   @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .legend-menu-check {
+      --calendar-card-legend-solid: rgb(from var(--calendar-card-legend-color) r g b / 1);
       --calendar-card-legend-ink: color(
-        from var(--calendar-card-legend-color) xyz-d65
+        from var(--calendar-card-legend-solid) xyz-d65
           calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1)
-          calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
+          calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1
       );
     }
   }

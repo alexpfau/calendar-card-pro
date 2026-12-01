@@ -59,9 +59,6 @@ const contrast = (a: Rgb, b: Rgb) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
-/** color-mix() in srgb: `p` of `a`, the rest `b`. */
-const mixSrgb = (a: Rgb, b: Rgb, p: number): Rgb => a.map((c, i) => c * p + b[i] * (1 - p)) as Rgb;
-
 function toOklab([r, g, b]: Rgb): Rgb {
   const [R, G, B] = [r, g, b].map((c) => linear(c / 255));
   const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
@@ -101,6 +98,62 @@ function find(
   );
 }
 
+/** A color with its alpha, 0–1. */
+interface Rgba {
+  rgb: Rgb;
+  a: number;
+}
+
+/**
+ * Translucent calendar colors, which `color` and `accent_color` accept like any CSS color: a
+ * coarser grid of the cube at four strengths.
+ */
+const TRANSLUCENT: Rgba[] = [];
+for (const a of [0.2, 0.4, 0.6, 0.8])
+  for (let r = 0; r <= 255; r += 51)
+    for (let g = 0; g <= 255; g += 51)
+      for (let b = 0; b <= 255; b += 51) TRANSLUCENT.push({ rgb: [r, g, b], a });
+const OPAQUE: Rgba[] = CUBE.map((rgb) => ({ rgb, a: 1 }));
+
+/** `top` drawn over an opaque `under`, as the browser composites it. */
+const over = (top: Rgba, under: Rgb): Rgb =>
+  top.rgb.map((c, i) => c * top.a + under[i] * (1 - top.a)) as Rgb;
+
+/**
+ * What a value naming the calendar's color draws where relative colors are supported, the tier
+ * every current browser takes: the color as given, or the opaque copy the checkbox derives.
+ */
+function resolve(value: string, source: Rgba): Rgba {
+  const v = flat(value);
+  if (v === 'var(--calendar-card-legend-color)') return source;
+  const name = /^var\((--[\w-]+)\)$/.exec(v)?.[1];
+  if (!name) throw new Error(`unread value: ${v}`);
+  const [modern] = find(CARD, '.legend-menu-check', name, /xyz-d65/);
+  const [plain] = find(CARD, '.legend-menu-check', name);
+  const own = flat((modern ?? plain).value);
+  if (own === 'rgb(from var(--calendar-card-legend-color) r g b / 1)')
+    return { rgb: source.rgb, a: 1 };
+  return resolve(own, source);
+}
+
+/** The check's ink: white or black by the origin's own luminance, at the alpha it is given. */
+function inkFor(source: Rgba): Rgba {
+  const [ink] = find(CARD, '.legend-menu-check', '--calendar-card-legend-ink', /xyz-d65/);
+  const value = flat(ink.value);
+  const origin = resolve(`var(${/from var\((--[\w-]+)\)/.exec(value)![1]})`, source);
+  const threshold = Number(/\(([\d.]+) - y\)/.exec(value)![1]);
+  const alpha = /\/ ([\d.]+) ?\)$/.exec(value);
+  const white = luminance(origin.rgb) < threshold;
+  return { rgb: white ? [255, 255, 255] : [0, 0, 0], a: alpha ? Number(alpha[1]) : origin.a };
+}
+
+/** color-mix() in srgb of two colors with alpha, premultiplied as CSS mixes them. */
+function mixAlpha(a: Rgba, b: Rgba, p: number): Rgba {
+  const alpha = a.a * p + b.a * (1 - p);
+  const rgb = a.rgb.map((c, i) => (c * a.a * p + b.rgb[i] * b.a * (1 - p)) / alpha) as Rgb;
+  return { rgb, a: alpha };
+}
+
 describe('the filter menu draws a calendar’s color in its checkbox (backlog item 571)', () => {
   it('tints no row: a row rests on nothing, and its checkbox is filled in the color', () => {
     const rowPaints = CARD.filter(
@@ -109,10 +162,13 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
         d.selectors.some((s) => /^\.legend-menu-row(\.hidden-calendar)?$/.test(s)),
     );
     expect(rowPaints).toEqual([]);
-    for (const state of ['.legend-menu-check:checked', '.legend-menu-check:indeterminate'])
-      expect(find(CARD, state, 'background').map((d) => d.value)).toEqual([
-        'var(--calendar-card-legend-color)',
-      ]);
+    // Filled in the calendar's color, drawn opaque: a translucent color would show the menu
+    // through the box, a fill the ink was never picked for.
+    const translucent: Rgba = { rgb: [63, 81, 181], a: 0.4 };
+    for (const state of ['.legend-menu-check:checked', '.legend-menu-check:indeterminate']) {
+      const [fill] = find(CARD, state, 'background');
+      expect(resolve(fill.value, translucent)).toEqual({ rgb: [63, 81, 181], a: 1 });
+    }
     // Hidden never rests on color alone: the name dims as the box empties.
     expect(find(CARD, '.legend-menu-row.hidden-calendar', 'color').map((d) => d.value)).toEqual([
       'var(--secondary-text-color)',
@@ -130,29 +186,59 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
     // D65's white, so the ink is white or black and nothing between.
     expect(value).toContain('calc(0.9505 *');
     expect(value).toContain('calc(1.089 *');
-    const [threshold] = thresholds;
-    let worst = Infinity;
-    for (const color of CUBE) {
-      const white = luminance(color) < threshold;
-      const chosen = contrast(color, white ? [255, 255, 255] : [0, 0, 0]);
-      const other = contrast(color, white ? [0, 0, 0] : [255, 255, 255]);
-      expect(chosen).toBeGreaterThanOrEqual(other - 0.01);
-      worst = Math.min(worst, chosen);
+    const [fill] = find(CARD, '.legend-menu-check:checked', 'background');
+    // Drawn as the browser draws them: the fill over the menu, the ink over the fill.
+    for (const { surface } of THEMES) {
+      let worst = Infinity;
+      for (const source of [...OPAQUE, ...TRANSLUCENT]) {
+        const shown = over(resolve(fill.value, source), surface);
+        const check = over(inkFor(source), shown);
+        const chosen = contrast(check, shown);
+        const other = contrast(check[0] > 127 ? [0, 0, 0] : [255, 255, 255], shown);
+        expect(chosen).toBeGreaterThanOrEqual(other - 0.01);
+        worst = Math.min(worst, chosen);
+      }
+      expect(worst).toBeGreaterThanOrEqual(4.5);
     }
-    expect(worst).toBeGreaterThanOrEqual(4.5);
   });
 
   it('outlines a hidden box at 3:1 or more on the menu, for any color', () => {
     const [outline] = find(CARD, '.legend-menu-check', 'border-color', /color-mix/);
-    const share = /var\(--calendar-card-legend-color\) (\d+)%, var\(--primary-text-color\)/.exec(
-      flat(outline.value),
-    );
-    expect(share).not.toBeNull();
-    const p = Number(share![1]) / 100;
+    const mix =
+      /^color-mix\( ?in srgb, (var\(--[\w-]+\)) (\d+)%, var\(--primary-text-color\) ?\)$/.exec(
+        flat(outline.value),
+      );
+    expect(mix).not.toBeNull();
+    const p = Number(mix![2]) / 100;
     for (const { text, surface } of THEMES) {
-      const worst = Math.min(...CUBE.map((color) => contrast(mixSrgb(color, text, p), surface)));
+      const worst = Math.min(
+        ...[...OPAQUE, ...TRANSLUCENT].map((source) =>
+          contrast(
+            over(mixAlpha(resolve(mix![1], source), { rgb: text, a: 1 }, p), surface),
+            surface,
+          ),
+        ),
+      );
       expect(worst).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('keeps a row’s size when its calendar is hidden, so a press never moves the menu', () => {
+    // The menu sizes to its rows and is placed again after every change, so a hidden row that
+    // drew its name narrower would resize the menu, or move it, under the next press. Only
+    // paint may differ.
+    const PAINT = new Set(['color', 'background', 'background-color', 'opacity']);
+    const hidden = [...CARD, ...SEAMS].filter((d) =>
+      d.selectors.some((s) =>
+        /\.legend-menu-row\S*\.hidden-calendar|\.hidden-calendar\S*\.legend-menu-row/.test(s),
+      ),
+    );
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(
+      hidden
+        .filter((d) => !PAINT.has(d.property))
+        .map((d) => `${d.selectors.join(', ')} { ${d.property} }`),
+    ).toEqual([]);
   });
 
   it('draws Show all and Hide all in the event ink, from the theme’s primary', () => {
