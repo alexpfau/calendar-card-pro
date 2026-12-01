@@ -64,5 +64,8 @@
   "moveNotDeleted": "Afriti var bætt á {target}. Engu var eytt úr {source}.",
   "removeNotConfirmed": "Afriti var bætt á {target}. Fjarlæging úr {source} var ekki staðfest.",
   "reopenToMove": "Opnaðu verkefnið aftur til að færa það á annan lista.",
-  "mayStopRepeating": "{list} gæti hætt að endurtaka verkefnið."
+  "mayStopRepeating": "{list} gæti hætt að endurtaka verkefnið.",
+  "reorderPosition": "{title}, staða {position} af {total}.",
+  "reorderKeys": "Örvalyklar færa verkefnið, bilslá sleppir því og Escape setur það aftur á sinn stað.",
+  "reorderPutBack": "{title} sett aftur á sinn stað, staða {position} af {total}."
 }

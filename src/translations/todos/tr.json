@@ -64,5 +64,8 @@
   "moveNotDeleted": "{target} listesine bir kopya eklendi. {source} listesinden hiçbir şey silinmedi.",
   "removeNotConfirmed": "{target} listesine bir kopya eklendi. {source} listesinden kaldırma işlemi onaylanmadı.",
   "reopenToMove": "Başka bir listeye taşımak için tamamlanmadı olarak işaretleyin.",
-  "mayStopRepeating": "{list} listesi bu yapılacağı tekrarlamayı bırakabilir."
+  "mayStopRepeating": "{list} listesi bu yapılacağı tekrarlamayı bırakabilir.",
+  "reorderPosition": "{title}, {total} içinde {position}. sıra.",
+  "reorderKeys": "Ok tuşları görevi taşır, Boşluk bırakır, Escape geri koyar.",
+  "reorderPutBack": "{title} geri kondu, {total} içinde {position}. sıra."
 }

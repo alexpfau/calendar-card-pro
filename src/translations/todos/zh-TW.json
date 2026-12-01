@@ -61,5 +61,8 @@
   "moveNotDeleted": "已在「{target}」中新增副本。未從「{source}」刪除任何內容。",
   "removeNotConfirmed": "已在「{target}」中新增副本。尚未確認已從「{source}」中移除。",
   "reopenToMove": "將其標記為未完成後，才能移至其他列表。",
-  "mayStopRepeating": "「{list}」可能會停止重複此待辦。"
+  "mayStopRepeating": "「{list}」可能會停止重複此待辦。",
+  "reorderPosition": "{title}，第 {position} 項，共 {total} 項。",
+  "reorderKeys": "按方向鍵移動，按空白鍵放下，按 Esc 鍵放回原處。",
+  "reorderPutBack": "{title} 已放回原處，第 {position} 項，共 {total} 項。"
 }

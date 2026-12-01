@@ -70,5 +70,8 @@
   "moveNotDeleted": "Kopię dodano do listy {target}. Z listy {source} nic nie usunięto.",
   "removeNotConfirmed": "Kopię dodano do listy {target}. Usunięcia z listy {source} nie potwierdzono.",
   "reopenToMove": "Oznacz zadanie jako nieukończone, aby przenieść je do innej listy.",
-  "mayStopRepeating": "{list} może przestać powtarzać to zadanie."
+  "mayStopRepeating": "{list} może przestać powtarzać to zadanie.",
+  "reorderPosition": "{title}, pozycja {position} z {total}.",
+  "reorderKeys": "Strzałki przenoszą zadanie, spacja je upuszcza, Escape przywraca je na miejsce.",
+  "reorderPutBack": "Przywrócono na miejsce: {title}, pozycja {position} z {total}."
 }

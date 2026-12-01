@@ -61,5 +61,8 @@
   "moveNotDeleted": "Đã thêm một bản sao vào {target}. Không có gì bị xóa khỏi {source}.",
   "removeNotConfirmed": "Đã thêm một bản sao vào {target}. Việc xóa khỏi {source} chưa được xác nhận.",
   "reopenToMove": "Đánh dấu là chưa hoàn thành để chuyển sang danh sách khác.",
-  "mayStopRepeating": "{list} có thể sẽ ngừng lặp lại việc cần làm này."
+  "mayStopRepeating": "{list} có thể sẽ ngừng lặp lại việc cần làm này.",
+  "reorderPosition": "{title}, vị trí {position} trên {total}.",
+  "reorderKeys": "Phím mũi tên để di chuyển, phím cách để thả, Escape để đặt lại chỗ cũ.",
+  "reorderPutBack": "Đã đặt {title} về chỗ cũ, vị trí {position} trên {total}."
 }

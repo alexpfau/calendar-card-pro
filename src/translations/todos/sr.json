@@ -67,5 +67,8 @@
   "moveNotDeleted": "Копија је додата на листу {target}. Са листе {source} ништа није обрисано.",
   "removeNotConfirmed": "Копија је додата на листу {target}. Уклањање са листе {source} није потврђено.",
   "reopenToMove": "Означите задатак као незавршен да бисте га преместили на другу листу.",
-  "mayStopRepeating": "{list} можда више неће понављати овај задатак."
+  "mayStopRepeating": "{list} можда више неће понављати овај задатак.",
+  "reorderPosition": "{title}, позиција {position} од {total}.",
+  "reorderKeys": "Стрелице померају задатак, размакница га спушта, а Escape га враћа назад.",
+  "reorderPutBack": "Враћено назад: {title}, позиција {position} од {total}."
 }

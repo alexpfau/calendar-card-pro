@@ -64,5 +64,8 @@
   "moveNotDeleted": "Eine Kopie wurde zu {target} hinzugefügt. Aus {source} wurde nichts gelöscht.",
   "removeNotConfirmed": "Eine Kopie wurde zu {target} hinzugefügt. Das Entfernen aus {source} wurde nicht bestätigt.",
   "reopenToMove": "Öffne die Aufgabe wieder, um sie in eine andere Liste zu verschieben.",
-  "mayStopRepeating": "{list} wiederholt die Aufgabe danach möglicherweise nicht mehr."
+  "mayStopRepeating": "{list} wiederholt die Aufgabe danach möglicherweise nicht mehr.",
+  "reorderPosition": "{title}, Position {position} von {total}.",
+  "reorderKeys": "Pfeiltasten verschieben sie, Leertaste legt sie ab, Esc legt sie zurück.",
+  "reorderPutBack": "{title} zurückgelegt, Position {position} von {total}."
 }

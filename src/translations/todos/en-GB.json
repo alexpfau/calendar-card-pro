@@ -64,5 +64,8 @@
   "moveNotDeleted": "A copy was added to {target}. Nothing was deleted from {source}.",
   "removeNotConfirmed": "A copy was added to {target}. Removing it from {source} wasn't confirmed.",
   "reopenToMove": "Reopen it to move it to another list.",
-  "mayStopRepeating": "{list} may stop repeating it."
+  "mayStopRepeating": "{list} may stop repeating it.",
+  "reorderPosition": "{title}, position {position} of {total}.",
+  "reorderKeys": "Arrow keys move it, Space drops it, Escape puts it back.",
+  "reorderPutBack": "{title} put back, position {position} of {total}."
 }

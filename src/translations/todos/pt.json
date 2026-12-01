@@ -64,5 +64,8 @@
   "moveNotDeleted": "Uma cópia foi adicionada a {target}. Nada foi excluído de {source}.",
   "removeNotConfirmed": "Uma cópia foi adicionada a {target}. A remoção de {source} não foi confirmada.",
   "reopenToMove": "Reabra a tarefa para movê-la para outra lista.",
-  "mayStopRepeating": "{list} pode deixar de repetir esta tarefa."
+  "mayStopRepeating": "{list} pode deixar de repetir esta tarefa.",
+  "reorderPosition": "{title}, posição {position} de {total}.",
+  "reorderKeys": "Use as setas para mover a tarefa, Espaço para a soltar e Esc para a devolver ao lugar.",
+  "reorderPutBack": "{title} devolvida ao lugar, posição {position} de {total}."
 }

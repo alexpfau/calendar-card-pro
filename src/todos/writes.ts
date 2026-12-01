@@ -1,7 +1,7 @@
 /**
  * The writes the to-do surfaces send beyond a check-off (spec §3.4, §3.7): a rename, a due set,
- * changed or cleared through the one key Home Assistant takes for it, notes, a delete, an add's
- * fields, and Remove Completed Items, which removes a list's completed items one at a time.
+ * changed or cleared through the one key Home Assistant takes for it, notes, a delete, a reorder,
+ * an add's fields, and Remove Completed Items, which removes a list's completed items one at a time.
  *
  * Every write patches only what changed and goes through the coordinator (`ops.ts`), which
  * reserves the item, runs the gates again right before sending and decides the outcome.
@@ -155,6 +155,42 @@ export function deleteWrite(
     gate,
     owner,
     confirms: (items) => !items.some((item) => item.uid === uid),
+  };
+}
+
+/**
+ * A reorder (backlog item 460): `todo/item/move`, placing the item right after `previous`, or
+ * first where there is none. Gated on bit 8 and on `previous` standing once in the list as it is
+ * when the write goes, and confirmed by a snapshot that shows the item right there.
+ *
+ * @param listId - The list
+ * @param uid - The item
+ * @param previous - The uid it follows, or null for first
+ * @param items - The list's latest items, read at each gate
+ * @param gate - The starting card's own gates
+ * @returns The write
+ */
+export function reorderWrite(
+  listId: string,
+  uid: string,
+  previous: string | null,
+  items: () => readonly TodoItem[],
+  gate: () => Reason | null,
+): WriteRequest {
+  return {
+    listId,
+    uid,
+    service: 'move_item',
+    data: previous === null ? {} : { previous_uid: previous },
+    bits: FEATURE.move,
+    gate: () =>
+      previous !== null && items().filter((item) => item.uid === previous).length !== 1
+        ? 'missing'
+        : gate(),
+    confirms: (now) => {
+      const at = now.findIndex((item) => item.uid === uid);
+      return previous === null ? at === 0 : at > 0 && now[at - 1].uid === previous;
+    },
   };
 }
 

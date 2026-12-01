@@ -64,5 +64,8 @@
   "moveNotDeleted": "Ein kopi vart lagd til i {target}. Ingenting vart sletta frå {source}.",
   "removeNotConfirmed": "Ein kopi vart lagd til i {target}. Fjerninga frå {source} vart ikkje stadfest.",
   "reopenToMove": "Opne gjeremålet igjen for å flytte det til ei anna liste.",
-  "mayStopRepeating": "{list} kan slutte å gjenta gjeremålet."
+  "mayStopRepeating": "{list} kan slutte å gjenta gjeremålet.",
+  "reorderPosition": "{title}, plassering {position} av {total}.",
+  "reorderKeys": "Piltastane flyttar gjeremålet, mellomrom slepper det, Escape legg det tilbake.",
+  "reorderPutBack": "{title} lagd tilbake, plassering {position} av {total}."
 }
