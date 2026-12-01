@@ -28,7 +28,7 @@ import {
 } from './helpers/todo-move-card';
 import { settle } from './helpers/zero-impact';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
-import { HOLD_MS } from '../src/todos/drag';
+import { HOLD_MS, attachDrag } from '../src/todos/drag';
 import { type ListModel, type RowModel, buildModel, openRows } from '../src/todos/model';
 import { CONFIRM_TIMEOUT } from '../src/todos/ops';
 import {
@@ -236,7 +236,7 @@ describe('the reorder write', () => {
 
   it('sends todo/item/move with the uid it follows, or none for first', async () => {
     for (const callWS of [true, false]) {
-      const { fake, ops, read } = await store(127, callWS);
+      const { fake, ops, items, read } = await store(127, callWS);
       ops.start(reorderWrite(CHORES, 'u3', 'u1', read, () => null));
       await vi.advanceTimersByTimeAsync(0);
       expect(fake.calls[0].message).toEqual({
@@ -246,6 +246,7 @@ describe('the reorder write', () => {
         previous_uid: 'u1',
       });
       fake.calls[0].resolve();
+      fake.push(CHORES, [items[0], items[2], items[1]]);
       await vi.advanceTimersByTimeAsync(0);
       ops.start(reorderWrite(CHORES, 'u2', null, read, () => null));
       await vi.advanceTimersByTimeAsync(0);
@@ -284,6 +285,31 @@ describe('the reorder write', () => {
     fake.calls[2].resolve();
     await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
     expect(late.outcome).toBe('unconfirmed');
+  });
+
+  it('sends one reorder of a list at a time, from any card, the next once it settles', async () => {
+    const { fake, ops, items, read } = await store();
+    const first = ops.start(reorderWrite(CHORES, 'u3', null, read, () => null));
+    // Another item, as another card on the page would move it meanwhile.
+    const second = ops.start(reorderWrite(CHORES, 'u2', null, read, () => null));
+    expect(second.outcome).toBe('busy');
+    expect(ops.reordering(CHORES)).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.calls).toHaveLength(1);
+    fake.calls[0].resolve();
+    fake.push(CHORES, [items[2], items[0], items[1]]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.outcome).toBe('confirmed');
+    expect(ops.reordering(CHORES)).toBe(false);
+    ops.start(reorderWrite(CHORES, 'u2', null, read, () => null));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.calls.map((call) => call.message.uid)).toEqual(['u3', 'u2']);
+    // A refusal lets the list go too, and so does a write that could not start.
+    fake.calls[1].reject({ code: 'failed', message: 'No' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ops.reordering(CHORES)).toBe(false);
+    ops.start(reorderWrite(CHORES, 'u1', 'gone', read, () => null));
+    expect(ops.reordering(CHORES)).toBe(false);
   });
 
   it('sends nothing without bit 8, nor after an item it follows that has gone', async () => {
@@ -468,6 +494,41 @@ describe('the keyboard', () => {
     ]);
   });
 
+  it('takes one reorder of a list at a time across two cards showing it', async () => {
+    const at = home();
+    const first = await mount(LIST_CARD, at, CHORES_NOW, INBOX_NOW);
+    const second = await mount(LIST_CARD, at, CHORES_NOW, INBOX_NOW);
+    for (const card of [first, second]) {
+      $(card, '[data-view="todos"]')!.click();
+      await settle([card]);
+      $(card, `.todo-rail [data-at="list:${CHORES}"]`)!.click();
+      await settle([card]);
+    }
+    const laundry = body(first, CHORES, 'u3');
+    laundry.focus();
+    press(laundry, 'ArrowUp', { altKey: true });
+    press(laundry, 'Home');
+    press(laundry, 'Enter');
+    await settle([first, second]);
+    const vacuum = body(second, CHORES, 'u2');
+    vacuum.focus();
+    press(vacuum, 'ArrowUp', { altKey: true });
+    press(vacuum, 'Enter');
+    await settle([first, second]);
+    expect(moves(at).map((call) => call.message.uid)).toEqual(['u3']);
+    expect(text($(second, '.todo-status'))).toBe('Vacuum put back, position 3 of 4.');
+    moves(at)[0].resolve();
+    at.fake.push(CHORES, [LAUNDRY, DUST, BINS, VACUUM, WINDOWS]);
+    await settle([first, second]);
+    expect(drawn(first, `list:${CHORES}`)).toEqual(['Bins out', 'Laundry', 'Dust', 'Vacuum']);
+    expect(drawn(second, `list:${CHORES}`)).toEqual(['Bins out', 'Laundry', 'Dust', 'Vacuum']);
+    vacuum.focus();
+    press(vacuum, 'ArrowUp', { altKey: true });
+    press(vacuum, 'Enter');
+    await settle([first, second]);
+    expect(moves(at).map((call) => call.message.uid)).toEqual(['u3', 'u2']);
+  });
+
   it('puts a row back on Escape, or once focus leaves it, writing nothing', async () => {
     const { at, card, draw } = await onTodos(`list:${CHORES}`);
     const laundry = body(card, CHORES, 'u3');
@@ -496,6 +557,33 @@ describe('the keyboard', () => {
     expect($(card, '[data-grabbed]')).toBeNull();
     expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Dust', 'Vacuum', 'Laundry']);
     expect(moves(at)).toEqual([]);
+  });
+
+  it('keeps focus on a row a refusal moves back, and leaves it where the viewer took it', async () => {
+    const { at, card, draw } = await onTodos(`list:${CHORES}`);
+    // Laundry, last, to first: drawn there, then back, each a move of its row in the DOM.
+    const laundry = body(card, CHORES, 'u3');
+    laundry.focus();
+    press(laundry, 'ArrowUp', { altKey: true });
+    press(laundry, 'Home');
+    press(laundry, 'Enter');
+    await draw();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Laundry', 'Dust', 'Vacuum']);
+    expect(card.shadowRoot!.activeElement).toBe(laundry);
+    moves(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Dust', 'Vacuum', 'Laundry']);
+    expect(card.shadowRoot!.activeElement).toBe(laundry);
+    // Again, the viewer on Dust by the time Home Assistant refuses: focus stays there.
+    press(laundry, 'ArrowUp', { altKey: true });
+    press(laundry, 'Home');
+    press(laundry, 'Enter');
+    await draw();
+    const dust = body(card, CHORES, 'u1');
+    dust.focus();
+    moves(at)[1].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    expect(card.shadowRoot!.activeElement).toBe(dust);
   });
 
   it('puts the row back and says so where Home Assistant refuses', async () => {
@@ -662,12 +750,13 @@ describe('a pointer', () => {
     };
     const dust = body(card, CHORES, 'u1');
     dust.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 10, clientY: 66 }));
-    window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 90 }));
-    expect($(card, '.todo-drag-ghost')).not.toBeNull();
+    // Over Laundry's upper half: Dust would land between Vacuum and Laundry.
+    window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 120 }));
+    expect($(card, '[data-drop="before"] .todo-title')?.textContent).toBe('Laundry');
     // Another device puts Laundry first meanwhile.
     at.fake.push(CHORES, [LAUNDRY, DUST, BINS, VACUUM, WINDOWS]);
     await settle([card]);
-    window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 10, clientY: 170 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 10, clientY: 120 }));
     dust.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     await settle([card]);
     expect(moves(at)).toEqual([]);
@@ -885,5 +974,59 @@ describe('a finger', () => {
     window.dispatchEvent(new PointerEvent('pointercancel', { ...init }));
     expect($(card, '.todo-drag-ghost')).toBeNull();
     expect(scroll()).toBe(false);
+  });
+});
+
+describe('the drag itself', () => {
+  it('leaves no listener behind when its surface goes mid-drag', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const surface = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).append(surface);
+    surface.innerHTML =
+      '<div class="todo-rows" data-group="list:x"><div data-key="k"><button class="todo-body">A</button></div></div>';
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    spies.push(added, removed);
+    const live = () => {
+      const count = new Map<unknown, number>();
+      for (const [, listener] of added.mock.calls)
+        count.set(listener, (count.get(listener) ?? 0) + 1);
+      for (const [, listener] of removed.mock.calls) {
+        count.set(listener, (count.get(listener) ?? 0) - 1);
+      }
+      return [...count.values()].filter((each) => each > 0).length;
+    };
+    const init = {
+      pointerId: 9,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      bubbles: true,
+      composed: true,
+    };
+    const lift = (drag: ReturnType<typeof attachDrag>) => {
+      surface
+        .querySelector('.todo-body')!
+        .dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 5, clientY: 5 }));
+      window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 5, clientY: 40 }));
+      expect(surface.querySelector('.todo-drag-ghost')).not.toBeNull();
+      return drag;
+    };
+    const hooks = {
+      source: () => ({ key: 'k', listId: 'x', lists: new Set<string>() }),
+      drop: vi.fn(),
+    };
+    // Lifted, then gone.
+    lift(attachDrag(surface, hooks)).detach();
+    expect(live()).toBe(0);
+    // Put back by Escape, waiting for the release, then gone before it comes.
+    const drag = lift(attachDrag(surface, hooks));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(live()).toBeGreaterThan(0);
+    drag.detach();
+    expect(live()).toBe(0);
+    expect(surface.querySelector('.todo-drag-ghost')).toBeNull();
+    host.remove();
   });
 });

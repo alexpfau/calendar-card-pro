@@ -107,6 +107,8 @@ export function attachDrag(
   let gesture: Gesture | undefined;
   /** A drag just ended on this pointer: the click its release makes opens nothing. */
   let swallow = false;
+  /** The waits for releases still to come, each of a drag put back while its pointer was down. */
+  const releases = new Set<() => void>();
   const root = surface.getRootNode() as ShadowRoot | Document;
 
   const marked = (name: string) => [...surface.querySelectorAll<HTMLElement>(`[${name}]`)];
@@ -349,12 +351,17 @@ export function attachDrag(
    * @param pointerId - The pointer
    */
   function swallowRelease(pointerId: number): void {
-    const release = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
+    const stop = () => {
+      releases.delete(stop);
       removeEventListener('pointerup', release, true);
       removeEventListener('pointercancel', release, true);
+    };
+    const release = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      stop();
       if (ev.type === 'pointerup') swallowClick();
     };
+    releases.add(stop);
     addEventListener('pointerup', release, true);
     addEventListener('pointercancel', release, true);
   }
@@ -371,7 +378,9 @@ export function attachDrag(
   surface.addEventListener('click', click, true);
   return {
     detach: () => {
-      end(false, false);
+      // The surface goes, its rows with it: nothing is left to swallow a release for.
+      end(false);
+      for (const stop of [...releases]) stop();
       surface.removeEventListener('pointerdown', down);
       surface.removeEventListener('touchmove', still);
       surface.removeEventListener('contextmenu', menu);

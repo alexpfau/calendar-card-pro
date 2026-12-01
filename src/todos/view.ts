@@ -157,8 +157,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const positions = new Map<string, string>();
   const movedAt = new Map<string, number>();
   const scroll = new Map<string, number>();
-  /** Lists with a reorder sent and not settled: one at a time, so none is sent by a stale order. */
-  const reordering = new Set<string>();
   /**
    * The order a reorder on its way draws, by list, until a snapshot after Home Assistant's answer
    * shows the list as it is: the snapshot's sequence when the answer came.
@@ -630,9 +628,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   /**
    * Sends a reorder (`todo/item/move`), drawn at once until Home Assistant's answer and a snapshot
    * after it: a refusal, or no snapshot confirming it, puts the row back where the list has it,
-   * and says so. A list takes one reorder at a time, a second only once the first has settled, so
-   * none is worked out from an order the first is about to change, nor keeps the first from being
-   * confirmed.
+   * and says so. A list takes one reorder at a time, from any card on the page
+   * (`TodoOps.reordering`), a second only once the first has settled.
    *
    * @param list - The list
    * @param row - The row moved
@@ -641,10 +638,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const reorder = (list: ListModel, row: RowModel, previous: string | null) => {
     const ops = session.consumer.ops;
     const uid = row.item.uid;
-    if (!ops || !uid || reordering.has(list.id)) return;
+    if (!ops || !uid || ops.reordering(list.id)) return;
     const drawn: PendingMove & { answeredAt?: number } = { uid, previous };
     pendingMoves.set(list.id, drawn);
-    reordering.add(list.id);
     let done = false;
     const settle = (op: Operation) => {
       if (done) return;
@@ -654,7 +650,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       }
       if (op.outcome === 'waiting' || op.outcome === 'sending') return;
       done = true;
-      reordering.delete(list.id);
       if (pendingMoves.get(list.id) === drawn) pendingMoves.delete(list.id);
       if (op.outcome !== 'confirmed') {
         const s = strings();
@@ -742,7 +737,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     if (
       container &&
       (group === `list:${list.id}` || group === `board:${list.id}`) &&
-      !reordering.has(list.id) &&
+      !session.consumer.ops?.reordering(list.id) &&
       reorderable(list, row)
     ) {
       const rows = runRows(container, list.id);
@@ -896,7 +891,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     const list = row && model.lists.find((each) => each.id === row.listId);
     // A reorder of the list still on its way: this one would be worked out from an order about to
     // change, so it goes back.
-    if (list && reordering.has(list.id)) {
+    if (list && session.consumer.ops?.reordering(list.id)) {
       grab = held;
       putBack(true);
       return;
