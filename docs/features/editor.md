@@ -742,7 +742,9 @@ search finds it too, since such a card keeps its size without a layout.
 A list's page holds its **Name**; once the card has a calendar, **Belongs To**: **A calendar**
 asks for the **Calendar** whose label, color and lane the list
 [takes](/features/todos#linking-a-list-to-a-calendar), **A lane of its own** for the **Lane Name**
-once a layout draws [lanes](/features/lanes), and **Neither** for nothing. Then its **Color**, its
+once a layout draws [lanes](/features/lanes), and **Neither** for nothing. **Calendar** offers
+only the card's own calendars; one written in YAML that the card doesn't show stays chosen, with a
+note under it that the list takes nothing from it. Then its **Color**, its
 [label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, and **Show on
 Calendar Days**. Color reads
 **Automatic** with the color the card picks for it until you choose one. **Label Type** picks the

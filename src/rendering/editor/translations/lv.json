@@ -1310,6 +1310,7 @@
   "todo_list.lane_mode.option.none.label": "Nevienam",
   "todo_list.link_calendar": "Kalendārs",
   "todo_list.link_calendar.helper": "Viens no šīs kartes kalendāriem. Zemāk sarakstam iestatīta etiķete vai krāsa aizstāj kalendāra etiķeti vai krāsu.",
+  "todo_list.link_calendar.off_card": "Kalendāra {calendar} kartē nav, tāpēc saraksts no tā neko nepārņem.",
   "todo_list.color": "Krāsa",
   "todo_list.color.helper": "Saraksta gredzenu, punktu un virsraksta krāsa. „Automātiska“ izvēlas krāsu, kas atšķiras no kalendāriem.",
   "todo_list.label_icon_source": "Ikonas avots",
