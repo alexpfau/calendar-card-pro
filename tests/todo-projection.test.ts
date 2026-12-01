@@ -974,25 +974,43 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     expect(panel.querySelector('.day-line')).toBeNull();
   });
 
-  it('draws the Day Panel’s line in its tinted form where the card’s events are tinted (539)', async () => {
-    /** The classes of the rows the panel opens with, from List. */
+  it('draws the Day Panel’s line in its tinted form where its rows’ events are tinted (539)', async () => {
+    /** The classes of the rows the panel opens with, from List, and whether its events are tinted. */
     const rowsOf = async (config: Record<string, unknown>) => {
-      const card = await mount({ view: 'list', days_to_show: 3, ...config });
-      const classes = [...(await panelOf(card)).querySelector('.day-panel-rows')!.classList];
+      // Colors of their own, so a tint is an rgba() the test's DOM keeps, not a color-mix() of the
+      // theme's color, which it drops.
+      const entities = [
+        { entity: ANNA, accent_color: '#3f51b5' },
+        { entity: BEN, accent_color: '#e91e63' },
+      ];
+      const card = await mount({ view: 'list', days_to_show: 3, entities, ...config });
+      const rows = (await panelOf(card)).querySelector<HTMLElement>('.day-panel-rows')!;
+      const events = [...rows.querySelectorAll<HTMLElement>('td.event:not(.todo-cell)')];
+      expect(events.length).toBeGreaterThan(0);
+      const tinted = events.some((each) => each.style.backgroundColor !== '');
+      const classes = [...rows.classList];
       card.remove();
       document.body.replaceChildren();
-      return classes;
+      return { classes, tinted };
     };
-    expect(await rowsOf({ event_background_opacity: 20 })).toEqual([
-      'day-panel-rows',
-      'day-line',
-      'events-tinted',
-    ]);
-    // List's own tint counts as the top level's does, as the custom properties follow it.
-    expect(await rowsOf({ list: { event_background_opacity: 20 } })).toContain('events-tinted');
-    expect(await rowsOf({})).toEqual(['day-panel-rows', 'day-line']);
+    const line = ['day-panel-rows', 'day-line'];
+    expect(await rowsOf({ event_background_opacity: 20 })).toEqual({
+      classes: [...line, 'events-tinted'],
+      tinted: true,
+    });
+    // The rows are Month's, so their tint is Month's: month: and the top level, never list:,
+    // whichever layout the panel opened from.
+    expect(await rowsOf({ month: { event_background_opacity: 20 } })).toEqual({
+      classes: [...line, 'events-tinted'],
+      tinted: true,
+    });
+    expect(await rowsOf({ list: { event_background_opacity: 20 } })).toEqual({
+      classes: line,
+      tinted: false,
+    });
+    expect(await rowsOf({})).toEqual({ classes: line, tinted: false });
     // No line, nothing to draw in its tinted form.
-    expect(await rowsOf({ day_line: false, event_background_opacity: 20 })).toEqual([
+    expect((await rowsOf({ day_line: false, event_background_opacity: 20 })).classes).toEqual([
       'day-panel-rows',
     ]);
   });

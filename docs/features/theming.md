@@ -525,7 +525,7 @@ To-dos view are drawn inside the card, so card-mod reaches them as it reaches th
 | `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                         |
 | `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                        |
 | `.day-line`          | `ha-card` while it draws the [day line](/features/todos#the-day-line), as `::before` and `::after` on each `.event` and to-do row |
-| `.events-tinted`     | beside `.day-line`, on `ha-card` and the day's panel rows, while that layout's events are tinted                                  |
+| `.events-tinted`     | beside `.day-line`, on `ha-card` and the day's panel rows, while the events they draw are tinted                                  |
 | `.day-heading`       | a List day's date while the day line is drawn, a heading; Columns' is its `.column-date-content`                                  |
 | `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                              |
 | `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                             |

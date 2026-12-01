@@ -84,8 +84,8 @@ export interface DayPanelSource {
    */
   dayLine?(): boolean;
   /**
-   * Whether the rows' events are tinted, as the custom properties `styles()` returns are written
-   * for: a day line through them takes its tinted form then.
+   * Whether the rows' events are tinted, as `rows()` draws them: a day line through them takes its
+   * tinted form then.
    */
   tinted?(): boolean;
   /**
