@@ -26,7 +26,7 @@ import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
-import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import { TODO_GRACE_MAX_MS, TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
@@ -1278,6 +1278,122 @@ describe('a calendar to-do that leaves', () => {
     $(month, '.todo-line[data-key]')!.focus();
     await push(month, CHORES, []);
     expect(focused(month)?.getAttribute('aria-label')).toMatch(/^Tuesday, June 23/);
+  });
+
+  describe('from a narrow month’s Day List (backlog item 565)', () => {
+    /** The Day List's details button of the to-do titled so. */
+    const listed = (card: Card, title: string) =>
+      $$(card, '.month-day-list-rows .todo-body').find(
+        (body) => text(body.querySelector('.todo-title')) === title,
+      );
+    const focusedTitle = (card: Card) => text(focused(card)?.querySelector('.todo-title'));
+    const changed = (uid: string, change: Record<string, unknown>) =>
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === uid ? { ...item, ...change } : item,
+      );
+    /** A narrow month's cell for a day. */
+    const cellOf = (card: Card, day: string) =>
+      $$(card, '.month-day').find((each) => each.getAttribute('aria-label')?.startsWith(day))!;
+
+    it('hands focus to the next to-do on its day, else the one before it, as one is deleted', async () => {
+      const card = await mount({ view: 'month' }, 375);
+      listed(card, 'Empty the dishwasher')!.focus();
+      await push(card, CHORES, without('c3'));
+      expect(focusedTitle(card)).toBe('Take out the recycling');
+      await push(card, CHORES, without('c3', 'c2'));
+      expect(focusedTitle(card)).toBe('Call the dentist');
+    });
+
+    it('hands focus to the next to-do as one moves to another day or to another list', async () => {
+      const card = await mount({ view: 'month' }, 375);
+      listed(card, 'Call the dentist')!.focus();
+      await push(card, CHORES, changed('c1', { due: '2026-06-19' }));
+      expect(focusedTitle(card)).toBe('Empty the dishwasher');
+      // To Shopping, which does not show on calendar days: gone from Chores.
+      subscribers.get(SHOPPING)!({ items: [...SHOPPING_ITEMS, pushed('s3', 'Dishwasher tabs')] });
+      await push(
+        card,
+        CHORES,
+        changed('c1', { due: '2026-06-19' }).filter(
+          (item) => (item as { uid: string }).uid !== 'c3',
+        ),
+      );
+      expect(focusedTitle(card)).toBe('Take out the recycling');
+    });
+
+    it('hands a checkbox’s focus to the next to-do’s details as a keyboard check-off hides its row', async () => {
+      const card = await mount({ view: 'month', todos: { show_completed: false } }, 375);
+      const ring = listed(card, 'Call the dentist')!
+        .closest('.todo-cell')!
+        .querySelector<HTMLInputElement>('input.todo-ring')!;
+      ring.focus();
+      ring.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }));
+      ring.click();
+      await play(card, 100);
+      // Keyboard focus holds the cancel window open, the row checked on its day.
+      vi.advanceTimersByTime(TODO_GRACE_MS + 100);
+      await play(card, 100);
+      expect(ring.checked).toBe(true);
+      expect(focused(card)).toBe(ring);
+      // At its longest the window ends with focus still there, and the row goes with it.
+      vi.advanceTimersByTime(TODO_GRACE_MAX_MS);
+      await play(card, 100);
+      expect(ring.isConnected).toBe(false);
+      expect(focusedTitle(card)).toBe('Take out the recycling');
+    });
+
+    it('hands focus to the to-do that takes the place of one that left from behind "+N more"', async () => {
+      unlayOut();
+      // Room for five of today's six rows and "+1 more": its three events, then two to-dos.
+      unlayOut = layOutMonthList({ room: 260 });
+      const card = await mount({ view: 'month' }, 375);
+      expect(listed(card, 'Take out the recycling')).toBeUndefined();
+      expect(text($(card, '.month-day-list-rows .month-day-list-more'))).toBe('+1 more');
+      listed(card, 'Empty the dishwasher')!.focus();
+      await push(card, CHORES, without('c3'));
+      expect(listed(card, 'Take out the recycling')).toBeDefined();
+      expect(focusedTitle(card)).toBe('Take out the recycling');
+    });
+
+    it('hands focus to the day’s add heading, else its cell, where its day keeps no to-do', async () => {
+      // Tuesday the 23rd holds this one to-do, and nothing is overdue.
+      lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
+      const adds = await mount({ view: 'month', day_tap_action: { action: 'add-event' } }, 375);
+      cellOf(adds, 'Tuesday, June 23').click();
+      await play(adds);
+      listed(adds, 'Renew the car insurance')!.focus();
+      await push(adds, CHORES, []);
+      expect(focused(adds)?.matches('.month-day-list-header.day-add-button')).toBe(true);
+      adds.remove();
+
+      lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
+      const card = await mount({ view: 'month' }, 375);
+      cellOf(card, 'Tuesday, June 23').click();
+      await play(card);
+      listed(card, 'Renew the car insurance')!.focus();
+      await push(card, CHORES, []);
+      expect(focused(card)).toBe(cellOf(card, 'Tuesday, June 23'));
+    });
+
+    it('leaves focus on another day’s cell its press selects, focused or not', async () => {
+      const card = await mount({ view: 'month' }, 375);
+      // A press that focuses the cell, as a mouse does in Chromium.
+      listed(card, 'Empty the dishwasher')!.focus();
+      cellOf(card, 'Thursday, June 18').focus();
+      cellOf(card, 'Thursday, June 18').click();
+      await play(card);
+      expect(listed(card, 'Pack the swim bag')).toBeDefined();
+      expect(focused(card)).toBe(cellOf(card, 'Thursday, June 18'));
+      // One that leaves focus on the row it takes away, as a tap can: the day selected, never its
+      // first to-do.
+      cellOf(card, 'Wednesday, June 17').click();
+      await play(card);
+      listed(card, 'Empty the dishwasher')!.focus();
+      cellOf(card, 'Thursday, June 18').click();
+      await play(card);
+      expect(listed(card, 'Pack the swim bag')).toBeDefined();
+      expect(focused(card)).toBe(cellOf(card, 'Thursday, June 18'));
+    });
   });
 
   it('hands focus in the Day Panel to the next row’s details, then to its Close', async () => {
