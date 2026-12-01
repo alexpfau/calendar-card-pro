@@ -30,9 +30,7 @@ todo_lists:
 - A list's circles stay at least 3:1 against what they are drawn on in Home Assistant's default
   light and dark themes, as a control's outline should, under the pointer and pressed too. So
   they draw its color mixed a little toward the text color: darker on a light theme, lighter on a
-  dark one. A color you set stays as written on the list's dot, name and lane. The one gap: a Day
-  Panel whose rows are filled in a light color, seen through a to-do's details opened over it; see
-  [To-do Colors](/features/theming#to-do-colors).
+  dark one. A color you set stays as written on the list's dot, name and lane.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
   its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar

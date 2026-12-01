@@ -228,35 +228,19 @@ const contrast = (a: Rgb, b: Rgb) => {
 };
 
 /**
- * How much of the text color the Day Panel's rows blur into the glass of a to-do's details stacked
- * above it: about 10% where they are densest, and half again as room.
- */
-const STACKED = 0.15;
-
-/**
  * What a ring is drawn on. On the card: its ground bare, under the sidebar's 3% tint of the text
  * or the weekend shading Grid and Month draw by default, each bare and under Grid's marker wash
  * (14% of the secondary text), and each at rest and under a row's hover and press washes, which
  * are laid over it; and the Day Panel's glass, a sheet's too, whose rows take no washes. On a
- * cell: the to-do popover's Completed row, at rest and hovered, on its glass, a sheet's too, and
- * on its glass stacked above the Day Panel's, with the panel's rows ({@link STACKED}, or the share
- * given) and a sheet's backdrop under the panel or between the two.
+ * cell: the to-do popover's Completed row, at rest and hovered, on its glass, a sheet's too. On
+ * glass a ring stands on a backing of these colors, whatever shows through around it (the to-do
+ * stylesheet's `dialog.light .todo-ring`, `todo-projection.test.ts`).
  */
-function surfaces(
-  theme: (typeof THEMES)[number],
-  where: 'card' | 'cell',
-  stacked = STACKED,
-): Rgb[] {
+function surfaces(theme: (typeof THEMES)[number], where: 'card' | 'cell'): Rgb[] {
   return theme.grounds.flatMap((ground) => {
     const glass = [lay(theme.glass, ground), lay(theme.glass, lay(SHEET, ground))];
-    const panels = [ground, lay(SHEET, ground)].map((under) =>
-      over(theme.text, stacked, lay(theme.glass, under)),
-    );
-    const above = [...panels, ...panels.map((panel) => lay(SHEET, panel))].map((panel) =>
-      lay(theme.glass, panel),
-    );
     return where === 'cell'
-      ? [...glass, ...above].flatMap((each) => [lay(theme.cell, each), lay(theme.cellHover, each)])
+      ? glass.flatMap((each) => [lay(theme.cell, each), lay(theme.cellHover, each)])
       : [
           ...[ground, over(theme.text, 0.03, ground), over(theme.text, WEEKEND, ground)]
             .flatMap((tint) => [tint, over(theme.secondary, 0.14, tint)])
@@ -288,10 +272,10 @@ function drawn(css: string, text: Rgb): Rgb {
 }
 
 /** The weakest contrast a ring in a color holds against all it is drawn on, in every theme. */
-function weakest(css: string, where: 'card' | 'cell' = 'card', stacked = STACKED): number {
+function weakest(css: string, where: 'card' | 'cell' = 'card'): number {
   return Math.min(
     ...THEMES.flatMap((theme) =>
-      surfaces(theme, where, stacked).map((surface) => contrast(drawn(css, theme.text), surface)),
+      surfaces(theme, where).map((surface) => contrast(drawn(css, theme.text), surface)),
     ),
   );
 }
@@ -312,7 +296,6 @@ describe('a ring’s color', () => {
   });
 
   it('holds 3:1 on all a ring is drawn on, in both default themes, for every palette color', () => {
-    const names = (list: string[]) => list.map((color) => /--([a-z-]+)-color/.exec(color)![1]);
     const colors = listColors(Array(8).fill(U), []);
     expect(colors).toEqual([
       'color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))',
@@ -324,35 +307,11 @@ describe('a ring’s color', () => {
       'color-mix(in srgb, var(--brown-color) 63%, var(--primary-text-color))',
       'color-mix(in srgb, var(--blue-grey-color) 80%, var(--primary-text-color))',
     ]);
-    // The to-do popover's Completed row draws its ring on a cell of its glass, which can stand
-    // above the Day Panel, so it is mixed for that glass (`model.ts` › `cellRing`).
-    const cells = colors.map((color) => ringColor(color, true, 'cell'));
-    expect(cells).toEqual([
-      'color-mix(in srgb, var(--purple-color) 75%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--pink-color) 59%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--teal-color) 79%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--indigo-color) 54%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--cyan-color) 60%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--brown-color) 57%, var(--primary-text-color))',
-      'color-mix(in srgb, var(--blue-grey-color) 72%, var(--primary-text-color))',
-    ]);
-    for (const [at, color] of colors.entries()) {
+    for (const color of colors) {
       expect(weakest(color), color).toBeGreaterThanOrEqual(3);
-      expect(weakest(cells[at], 'cell'), cells[at]).toBeGreaterThanOrEqual(3);
+      // The to-do popover's Completed row draws the same ring on a cell of its glass.
+      expect(weakest(color, 'cell'), color).toBeGreaterThanOrEqual(3);
     }
-    // The controls: the card's rings fall under 3:1 on that cell, six of the eight. Purple's,
-    // on the dark glass over a Day Panel whose rows blur 10% of the text into it, measured 2.83:1
-    // in Chromium; the oracle has it within a hundredth.
-    expect(names(colors.filter((color) => weakest(color, 'cell') < 3))).toEqual([
-      'purple',
-      'pink',
-      'teal',
-      'indigo',
-      'brown',
-      'blue-grey',
-    ]);
-    expect(weakest(colors[0], 'cell', 0.1)).toBeCloseTo(2.83, 1);
     // The controls: the shares the palette kept before fell under it, on Grid's marker wash and
     // under a row's washes laid over it, and on a popover's cell.
     const before = [100, 100, 100, 86, 80, 77, 83, 100].map((share, at) =>
@@ -360,6 +319,7 @@ describe('a ring’s color', () => {
         ? `var(--${PALETTE[at]}-color)`
         : `color-mix(in srgb, var(--${PALETTE[at]}-color) ${share}%, var(--primary-text-color))`,
     );
+    const names = (list: string[]) => list.map((color) => /--([a-z-]+)-color/.exec(color)![1]);
     expect(names(before.filter((color) => weakest(color) < 3))).toEqual(PALETTE);
     expect(names(before.filter((color) => weakest(color, 'cell') < 3))).toEqual(PALETTE);
   });
@@ -377,7 +337,7 @@ describe('a ring’s color', () => {
     ];
     for (const where of ['card', 'cell'] as const) {
       const failing = written
-        .map((color) => [color, ringColor(color, true, where)] as const)
+        .map((color) => [color, ringColor(color)] as const)
         .filter(([, ring]) => weakest(ring, where) < 3)
         .map(([color, ring]) => `${where} ${color} → ${ring} ${weakest(ring, where).toFixed(2)}`);
       expect(failing).toEqual([]);
@@ -397,11 +357,6 @@ describe('a ring’s color', () => {
     for (const color of ['#ff9800', 'var(--teal-color)', 'var(--indigo-color)', '#03a9f4']) {
       const card = ringColor(color);
       expect(ringColor(card)).toBe(card);
-      // Passed on to a popover's cell, a card's ring keeps the lesser of the two shares.
-      const cell = ringColor(color, true, 'cell');
-      const share = (css: string) => Number(/ (\d+)%/.exec(css)?.[1] ?? 100);
-      expect(share(ringColor(card, true, 'cell'))).toBe(Math.min(share(card), share(cell)));
-      expect(ringColor(cell, true, 'cell')).toBe(cell);
     }
     // A mix written short of what a ring needs is mixed to it from its source, not over again.
     expect(ringColor('color-mix(in srgb, #ff9800 90%, var(--primary-text-color))')).toBe(

@@ -1308,17 +1308,15 @@ describe('the to-do popover', () => {
     const { at, card, root } = await details();
     const done = root.querySelector<HTMLLabelElement>('label.todo-done-row')!;
     const box = done.querySelector<HTMLInputElement>('input[type="checkbox"].todo-ring')!;
-    // Backlog item 513: its ring is the row's own, mixed for the popover's cell, which can stand
-    // above the Day Panel and asks more of a color than the card does (`todo-colors.test.ts`).
+    // Backlog item 513: its ring is the one the row it was opened from draws, which holds 3:1 on
+    // the popover's cell as on the card (`todo-colors.test.ts`).
     const row = card.shadowRoot!.querySelector<HTMLElement>(
       `.todo-row[data-key="${CSS.escape(key(CHORES, 'd1'))}"]`,
     )!;
     const onCard = row.style.getPropertyValue('--calendar-card-todo-ring');
     expect(onCard).toBe(ringColor(onCard));
     expect(onCard).toMatch(/^color-mix\(/);
-    const onCell = box.style.getPropertyValue('--calendar-card-todo-ring');
-    expect(onCell).toBe(ringColor(onCard, true, 'cell'));
-    expect(onCell).not.toBe(onCard);
+    expect(box.style.getPropertyValue('--calendar-card-todo-ring')).toBe(onCard);
     expect([text(done), box.checked]).toEqual(['Completed', false]);
     // Its words name it, as a label names its control.
     expect(box.closest('label')).toBe(done);
@@ -1329,33 +1327,6 @@ describe('the to-do popover', () => {
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
       { item: 'd1', status: 'completed' },
     ]);
-  });
-
-  it('draws a done to-do it cannot check off with the ring mixed for its cell', async () => {
-    const at = home();
-    const states = { ...at.hass.states };
-    // Chores without the update feature (4): its to-dos are read, not checked off.
-    states[CHORES] = {
-      ...states[CHORES],
-      attributes: { ...states[CHORES].attributes, supported_features: 123 },
-    };
-    at.hass = { ...at.hass, states } as Types.Hass;
-    const card = await mount(LIST_CARD, at);
-    await press(card, '[data-view="todos"]');
-    await press(card, '.todo-rail [data-at="completed"]');
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-body`);
-    const root = await popover(card, at);
-    expect(root.querySelector('label.todo-done-row')).toBeNull();
-    const ring = root.querySelector<HTMLElement>('div.todo-done-row .todo-ring.thin.done')!;
-    const row = card.shadowRoot!.querySelector<HTMLElement>(
-      `.todo-row[data-key="${CSS.escape(key(CHORES, 'c1'))}"]`,
-    )!;
-    const onCard = row.style.getPropertyValue('--calendar-card-todo-ring');
-    expect(onCard).toMatch(/^color-mix\(/);
-    expect(ring.style.getPropertyValue('--calendar-card-todo-ring')).not.toBe(onCard);
-    expect(ring.style.getPropertyValue('--calendar-card-todo-ring')).toBe(
-      ringColor(onCard, true, 'cell'),
-    );
   });
 
   it('grows a field to its text where the browser cannot, and leaves one not laid out alone', () => {
