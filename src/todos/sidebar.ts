@@ -195,7 +195,10 @@ export function createSidebar(
         anchor,
       ),
     moved: () => touch(),
-    reordered: (listId) => resort(listId),
+    reordered: (listId) => {
+      resorts.add(listId);
+      host.requestUpdate();
+    },
   });
 
   /** What a mode draws: Lists where Today is not offered (spec §6.5). */
@@ -232,6 +235,13 @@ export function createSidebar(
     checkedHere.clear();
     goneHeights.clear();
   };
+
+  /**
+   * The lists a reorder made here went out for or settled in, whose blocks the next draw sorts
+   * again (`resort`). Not at once: a reorder settles while the store is still taking the snapshot
+   * that confirms it, before the session's model shows it.
+   */
+  const resorts = new Set<string>();
 
   /** Whether focus that arrived by keyboard is inside the sidebar; a tap's focus is not. */
   const keyboardInside = () => {
@@ -282,21 +292,23 @@ export function createSidebar(
 
   /**
    * A reorder made here went out or settled: its list's block draws its undated rows in the order
-   * the list now has, the reorder on its way applied, whether or not the sidebar is held, since
-   * the viewer moved them. Every other slot keeps its place, a placeholder or a checked row
-   * included, and nothing new comes in.
+   * the list now has, the reorder on its way applied, though the sidebar is held, since the viewer
+   * moved them. Every other slot keeps its place, a placeholder or a checked row included, and
+   * nothing new comes in.
    *
+   * @param held - The plan held
+   * @param model - The model the draw uses
    * @param listId - The list
+   * @returns The plan, its list's block sorted again
    */
-  const resort = (listId: string) => {
-    const model = session.model();
+  const resort = (held: Plan, model: Model, listId: string): Plan => {
     const list = model.lists.find((each) => each.id === listId);
-    if (!plan || !list) return;
+    if (!list) return held;
     const place = new Map(rowDrag.ownOrder(list).map((uid, index) => [uid, index]));
     const at = (key: string) => place.get(findRow(model, key)?.item.uid ?? '') ?? Infinity;
-    plan = {
-      ...plan,
-      blocks: plan.blocks.map((block) => {
+    return {
+      ...held,
+      blocks: held.blocks.map((block) => {
         if (block.key !== `list:${listId}`) return block;
         const runAt: number[] = [];
         const run: string[] = [];
@@ -313,7 +325,6 @@ export function createSidebar(
         return { ...block, slots };
       }),
     };
-    host.requestUpdate();
   };
 
   //---------------------------------------------------------------------------
@@ -403,7 +414,10 @@ export function createSidebar(
           more: counts[at] < block.rows.length,
         })),
       };
+    } else {
+      for (const listId of resorts) plan = resort(plan, model, listId);
     }
+    resorts.clear();
     return plan.blocks.map((planned) => {
       const now = fresh.find((block) => block.key === planned.key);
       return {

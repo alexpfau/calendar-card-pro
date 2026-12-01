@@ -254,11 +254,11 @@ describe('the sidebar’s rows, dragged', () => {
     expect(drawn(card, CHORES)).toEqual(['t1', 'u3', 'u1', 'u2']);
     expect(dialogs).toEqual([]);
     expect($(card, '.todo-drag-ghost, [data-drop], [data-dragging], [data-drop-over]')).toBeNull();
-    // Still unanswered once the sidebar lets go, the list is shared out again as it will be.
-    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
+    // Answered, then confirmed by a snapshot while the sidebar still holds: it stays. The snapshot
+    // settles the reorder while the store is still taking it in.
+    moves(at)[0].resolve();
     await draw();
     expect(drawn(card, CHORES)).toEqual(['t1', 'u3', 'u1', 'u2']);
-    moves(at)[0].resolve();
     at.fake.push(CHORES, [LAUNDRY, DUST, BINS, VACUUM, WINDOWS]);
     await draw();
     expect(drawn(card, CHORES)).toEqual(['t1', 'u3', 'u1', 'u2']);
@@ -266,6 +266,16 @@ describe('the sidebar’s rows, dragged', () => {
     await draw();
     expect(drawn(card, CHORES)).toEqual(['t1', 'u3', 'u1', 'u2']);
     expect($(card, '.todo-sb .todo-drop-notice')).toBeNull();
+  });
+
+  it('shares its room out again as a reorder still unanswered will be', async () => {
+    const { at, card, draw } = await sidebar();
+    layOut(card);
+    await pointer(card, body(card, CHORES, 'u3'), { x: 10, y: 50 });
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
+    await draw();
+    expect(moves(at)).toHaveLength(1);
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u3', 'u1', 'u2']);
   });
 
   it('puts a reorder back and says so, above its foot, where Home Assistant refuses', async () => {
