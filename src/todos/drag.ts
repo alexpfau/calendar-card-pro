@@ -1,6 +1,6 @@
 /**
  * The pointer half of drag and drop for to-dos (backlog item 460): a press on a row's body that
- * travels 4 px with a mouse or pen, or a finger held 500 ms without travelling 8 px, lifts the
+ * travels 4 px with a mouse or pen, or a finger held 500 ms without traveling 8 px, lifts the
  * row. A copy of it follows the pointer while the row stays in place, dimmed; over the row's own
  * run a line marks where it would land, and a list that can take it is marked while the pointer is
  * over it. What a drop means, and which rows and lists qualify, is the view's (`DragHooks`).
@@ -241,14 +241,14 @@ export function attachDrag(
     if (!g || ev.pointerId !== g.pointerId) return;
     g.x = ev.clientX;
     g.y = ev.clientY;
-    const travelled = Math.hypot(g.x - g.x0, g.y - g.y0);
+    const traveled = Math.hypot(g.x - g.x0, g.y - g.y0);
     if (!g.lifted) {
       if (g.touch) {
         // A finger that moves before the hold scrolls, as it always did.
-        if (travelled > TOUCH_SLOP) end(false);
+        if (traveled > TOUCH_SLOP) end(false);
         return;
       }
-      if (travelled < SLOP) return;
+      if (traveled < SLOP) return;
       lift(g);
       return;
     }
