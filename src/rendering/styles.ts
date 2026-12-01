@@ -7708,6 +7708,15 @@ export const cardStyles = css`
     padding-bottom: 2px;
   }
 
+  /* The same 2px under every other title, its own bottom padding, given way on the same terms.
+     Kept, it cost a one-hour block on the hour its time row at hour_height: 35px or 36px, the
+     Family Hub's, while one starting at a quarter past, 2px taller for clearing no hour line,
+     kept it. A labeled title is inline, where the padding takes no room, so this changes
+     nothing there. */
+  .grid-event[data-grid-title-gap='yielded'] .grid-event-disclosure .event-title {
+    padding-bottom: 0;
+  }
+
   .grid-event-disclosure
     .summary:not(.summary-scroll):has(> .event-title:not(:only-child))
     > .event-title {
