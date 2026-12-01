@@ -459,6 +459,31 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     expect(motion.moving(b3)).toBe(true);
   });
 
+  it('lets a lower card be pressed where a taller card beside the changing one holds their row', () => {
+    const { root, row } = board();
+    const third = document.createElement('section');
+    third.className = 'card third';
+    third.innerHTML = '<div class="rows"><div class="todo-row" data-key="c1"></div></div>';
+    root.querySelector('.board')!.append(third);
+    // The first card holds two rows but is stretched to the second's height; the third is below.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.closest('.third')) return new DOMRect(0, 276, 300, 44);
+      const card = this.closest('.card');
+      if (!card) return new DOMRect(0, 0, 640, 400);
+      const first = card === root.querySelector('.card');
+      if (this === card) return new DOMRect(first ? 0 : 320, 0, 300, 264);
+      if (this.matches('.rows')) return new DOMRect(first ? 0 : 320, 0, 300, first ? 88 : 264);
+      const each = this.closest('.todo-row')!;
+      const index = [...each.parentElement!.children].indexOf(each);
+      return new DOMRect(first ? 0 : 320, index * 44, 300, 44);
+    });
+    const motion = motionOver(root);
+    motion.before(root);
+    row('a2').remove();
+    motion.after(root);
+    expect(motion.moving(row('c1'))).toBe(false);
+  });
+
   it('keeps holding what follows a row that left before its room had opened', async () => {
     const { root, rows, row } = board();
     const motion = motionOver(root);

@@ -207,11 +207,12 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
   };
 
   /**
-   * Whether a change of height in one block moves an element after it. Where the nearest element
-   * holding both stacks its children, as blocks or a column, everything after the block moves.
-   * Where it is a grid or a row, its children may stand side by side: only one that starts below
-   * the one holding the block moves, as the board's next row of list cards does, never the card
-   * beside it.
+   * Whether a change of height in one block moves an element after it now. Where the nearest
+   * element holding both stacks its children, as blocks or a column, everything after the block
+   * moves. Where it is a grid or a row, its children may stand side by side: a card beside the one
+   * holding the block never moves, and a card below it moves only while that one sets the height of
+   * their row, its own content reaching its bottom, as on a board narrow enough to stack its list
+   * cards. A taller card beside it holds the row still, stretching it.
    *
    * @param block - The block that changes height
    * @param element - The element
@@ -232,7 +233,17 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
       if (stacked) return true;
       let cell = element;
       while (cell.parentElement && cell.parentElement !== at) cell = cell.parentElement;
-      return cell.getBoundingClientRect().top >= holder.getBoundingClientRect().bottom - 1;
+      const held = holder.getBoundingClientRect();
+      if (cell.getBoundingClientRect().top < held.bottom - 1) return false;
+      const own = getComputedStyle(holder);
+      const content =
+        Math.max(
+          held.top,
+          ...[...holder.children].map((each) => each.getBoundingClientRect().bottom),
+        ) +
+        (parseFloat(own.paddingBottom) || 0) +
+        (parseFloat(own.borderBottomWidth) || 0);
+      return held.bottom - content < 1.5;
     }
     return false;
   };
