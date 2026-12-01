@@ -1974,6 +1974,49 @@ describe('a to-do-only card', () => {
     expect(at.fetched).toEqual([]);
     expect($(card, 'ha-card')?.classList.contains('todo-floor')).toBe(true);
   });
+
+  /** A finger flicking left from `target`, far enough and level enough to page a calendar. */
+  function flick(target: Element): void {
+    const at = (type: string, x: number) =>
+      target.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, composed: true }), {
+          pointerId: 1,
+          pointerType: 'touch',
+          button: 0,
+          isPrimary: true,
+          clientX: x,
+          clientY: 300,
+        }),
+      );
+    at('pointerdown', 600);
+    for (const x of [570, 540, 510, 480]) at('pointermove', x);
+    at('pointerup', 480);
+  }
+
+  const pageAskedFor = (card: Card) =>
+    (card as unknown as { _pageRequested: string | null })._pageRequested;
+
+  it('pages nothing on a flick, on the To-dos heading included', async () => {
+    // A to-do-only card, and a card with a calendar showing To-dos: the heading lets a press
+    // through to the card, and the calendar behind the To-dos view must stay where it was.
+    for (const config of [
+      { entities: [], title: 'Chores' },
+      { title: 'Family', view: 'todos' },
+    ]) {
+      document.body.replaceChildren();
+      const card = await mount({ ...LIST_CARD, ...config }, home());
+      flick($(card, '.toolbar-heading')!);
+      await settle([card]);
+      expect(pageAskedFor(card)).toBeNull();
+    }
+
+    // Control: the same flick on the card's calendar turns its page.
+    document.body.replaceChildren();
+    const calendar = await mount({ ...LIST_CARD, title: 'Family' }, home());
+    flick($(calendar, '.toolbar-heading')!);
+    await settle([calendar]);
+    expect(pageAskedFor(calendar)).not.toBeNull();
+  });
 });
 
 /**
