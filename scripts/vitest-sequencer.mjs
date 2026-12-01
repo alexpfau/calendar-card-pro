@@ -28,98 +28,100 @@
 import { relative, sep } from 'node:path';
 
 /**
- * What a test file costs one worker, in seconds on CI's runner, for every file that takes about
- * 10 s or more there; a file in several projects costs this in each. Measured as the `lint-build` summary
- * measures it, from a file's start to its end, its import and setup included: the lower of two
- * runs of one commit (46151803543, attempts 1 and 2, Nov 28), since in each one of the four
- * runners ran every file 35 to 40% slower than the other three, a different one each time. The
- * six `editor-field-index` files, split since, from the lower of two runs of their own
- * (46155827293 and 46156430514, Nov 28), and `todo-zero-impact` likewise once each of its cases
- * ran once rather than with and without the to-do surfaces (46347766604 and 46350025750, Nov 30:
- * 57.9 s, and 83.4 s on a slow runner).
- * `todo-projection-goldens`, `todo-grid` and `editor-pick-todos` once Grid took to-dos, from the
- * lower of attempts 1 and 4 of 46290138478 (Nov 29). `editor-hass-feeds`, `todo-view`,
- * `editor-quick-setup`, `editor-search-full`, `editor-pages`, `editor-misplaced-notice`,
- * `editor-grid-badge-scope`, `todo-sidebar`, `compact-payloads` and `view-days-to-show-host` from
- * the lower of the two `feature/v7.0` runs 46303723923 and 46277528835 (Nov 29). The last two read
- * 9.4 and 7.7 s there, under 10 s, and are weighed all the same, which is nearer what they cost
- * than `DEFAULT_WEIGHT`. `todo-grid` and `editor-month-day-list` once a mouse could check a to-do
- * off from its ring, from the lower of 46319150391 and 46320195002 (Nov 29), whose `todo-grid`
- * differ by one test.
+ * What a test file costs one worker, in seconds on CI's runner, for every file that took 10 s or
+ * more there in either of two runs; a file in several projects costs this in each. Measured as the
+ * `lint-build` summary measures it, from a file's start to its end, its import and setup included:
+ * the lower of two `feature/v7.0` runs, 46565535255 and 46563684357 (Dec 1), each file's from the
+ * job that ran it.
+ *
+ * Runners differ in speed, and the nine `editor-warm-up-corpus` files, which do the same work, say
+ * by how much: one took 64 to 103 s across the jobs of three runs, by the runner it met. Those two
+ * runs were picked because between them every job met a runner taking 79 to 82 s; the third,
+ * 46566579826, had a 64 s runner, and the lower of it and either other would have weighed that
+ * job's files a fifth light. Scaling every job of all three runs to an 80 s runner instead agrees
+ * with this table within 10% for all but three files, each under 16 s. The corpus files take one
+ * weight, their mean. Entries under 10 s are kept, since they are nearer what those files cost than
+ * `DEFAULT_WEIGHT`; every other file averaged 0.7 s.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
- * table, read the costliest files from the summary of CI's `lint-build` job.
+ * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
+ * 10 s or more, and pick two runs by their corpus files as above; each test job's full report is
+ * its `shard-<n>` artifact, kept seven days (`gh run download <run> -p 'shard-*'`).
  */
 export const WEIGHTS = {
-  'tests/editor-workspace.test.ts': 133,
-  'tests/editor-warm-up-corpus-1.test.ts': 97,
-  'tests/editor-warm-up-corpus-2.test.ts': 97,
-  'tests/editor-warm-up-corpus-3.test.ts': 97,
-  'tests/editor-warm-up-corpus-4.test.ts': 97,
-  'tests/editor-warm-up-corpus-5.test.ts': 97,
-  'tests/editor-warm-up-corpus-6.test.ts': 97,
-  'tests/editor-warm-up-corpus-7.test.ts': 97,
-  'tests/editor-warm-up-corpus-8.test.ts': 97,
-  'tests/editor-warm-up-corpus-9.test.ts': 97,
-  'tests/editor-reachability-2.test.ts': 83,
-  'tests/editor-reachability-3.test.ts': 76,
-  'tests/editor-reachability-1.test.ts': 75,
-  'tests/todo-zero-impact.test.ts': 58,
-  'tests/editor-grid-reconciliation.test.ts': 57,
-  'tests/editor-routing.test.ts': 57,
-  'tests/editor-config-migration.test.ts': 44,
-  'tests/compact-payloads-emitted.dst.test.ts': 39,
-  'tests/editor-form-wiring.test.ts': 32,
-  'tests/editor-field-index-walk-3.test.ts': 30,
-  'tests/editor-view-withholding.test.ts': 29,
-  'tests/editor-field-index-walk-2.test.ts': 28,
-  'tests/editor-field-index.test.ts': 28,
-  'tests/editor-field-index-walk-1.test.ts': 26,
-  'tests/editor-schema.test.ts': 26,
+  'tests/editor-workspace.test.ts': 129,
+  'tests/editor-reachability-2.test.ts': 99,
+  'tests/editor-reachability-3.test.ts': 97,
+  'tests/editor-reachability-1.test.ts': 92,
+  'tests/editor-warm-up-corpus-1.test.ts': 80,
+  'tests/editor-warm-up-corpus-2.test.ts': 80,
+  'tests/editor-warm-up-corpus-3.test.ts': 80,
+  'tests/editor-warm-up-corpus-4.test.ts': 80,
+  'tests/editor-warm-up-corpus-5.test.ts': 80,
+  'tests/editor-warm-up-corpus-6.test.ts': 80,
+  'tests/editor-warm-up-corpus-7.test.ts': 80,
+  'tests/editor-warm-up-corpus-8.test.ts': 80,
+  'tests/editor-warm-up-corpus-9.test.ts': 80,
+  'tests/editor-routing.test.ts': 60,
+  'tests/editor-grid-reconciliation.test.ts': 59,
+  'tests/todo-zero-impact.test.ts': 59,
+  'tests/todo-grid.test.ts': 51,
+  'tests/compact-payloads-emitted.dst.test.ts': 47,
+  'tests/editor-config-migration.test.ts': 43,
+  'tests/editor-field-index.test.ts': 40,
+  'tests/editor-field-index-walk-1.test.ts': 38,
+  'tests/editor-field-index-walk-4.test.ts': 35,
+  'tests/editor-form-wiring.test.ts': 35,
+  'tests/editor-field-index-walk-2.test.ts': 34,
+  'tests/editor-field-index-walk-3.test.ts': 34,
+  'tests/editor-view-withholding.test.ts': 32,
+  'tests/editor-search-aliases.test.ts': 30,
+  'tests/todo-projection.test.ts': 29,
+  'tests/editor-hass-read-set.test.ts': 28,
+  'tests/editor-schema.test.ts': 27,
+  'tests/compact-payloads-emitted.test.ts': 25,
   'tests/editor-serialization-state.test.ts': 25,
-  'tests/editor-field-index-walk-4.test.ts': 23,
-  'tests/editor-card-actions.test.ts': 22,
-  'tests/editor-search-config-keys.test.ts': 20,
-  'tests/todo-projection-goldens.test.ts': 20,
-  'tests/todo-grid.test.ts': 20,
-  'tests/editor-field-index-walk-5.test.ts': 18,
-  'tests/editor-split-review.dst.test.ts': 18,
-  'tests/editor-hass-read-set.test.ts': 17,
-  'tests/editor-warm-up.test.ts': 17,
-  'tests/compact-payloads-emitted.test.ts': 16,
-  'tests/font-size-nesting.test.ts': 16,
-  'tests/layout-switch.dst.test.ts': 15,
-  'tests/todo-projection.test.ts': 15,
-  'tests/editor-hass-feeds.test.ts': 14,
-  'tests/editor-search-aliases.test.ts': 14,
-  'tests/editor-shown-set.test.ts': 14,
-  'tests/month-cache-key.test.ts': 14,
-  'tests/todo-dock-fit.test.ts': 14,
-  'tests/editor-month-day-list.test.ts': 14,
-  'tests/editor-audit.test.ts': 13,
+  'tests/editor-card-actions.test.ts': 23,
+  'tests/editor-field-index-walk-5.test.ts': 23,
+  'tests/editor-search-config-keys.test.ts': 23,
+  'tests/todo-view.test.ts': 23,
+  'tests/todo-dock-fit.test.ts': 22,
+  'tests/editor-warm-up.test.ts': 21,
+  'tests/font-size-nesting.test.ts': 19,
+  'tests/editor-shown-set.test.ts': 17,
+  'tests/month-cache-key.test.ts': 17,
+  'tests/todo-projection-goldens.test.ts': 17,
+  'tests/todo-sidebar.test.ts': 17,
+  'tests/editor-panel-search.test.ts': 16,
+  'tests/editor-audit.test.ts': 15,
+  'tests/editor-write-owners.test.ts': 15,
+  'tests/editor-split-review.dst.test.ts': 14,
+  'tests/editor-gates.test.ts': 13,
+  'tests/editor-month-day-list.test.ts': 13,
   'tests/grid-draw-add.test.ts': 13,
-  'tests/month-narrow.test.ts': 13,
-  'tests/todo-view.test.ts': 13,
-  'tests/editor-panel-search.test.ts': 12,
-  'tests/editor-quick-setup.test.ts': 12,
-  'tests/editor-search-full.test.ts': 12,
+  'tests/editor-grid-badge-scope.test.ts': 12,
+  'tests/editor-pick-todos.test.ts': 12,
+  'tests/editor-split-review.test.ts': 12,
   'tests/editor-visibility.test.ts': 12,
-  'tests/editor-write-owners.test.ts': 12,
+  'tests/month-narrow.test.ts': 12,
+  'tests/editor-hass-feeds.test.ts': 11,
   'tests/editor-keeps-authored-defaults.test.ts': 11,
-  'tests/editor-misplaced-notice.test.ts': 11,
-  'tests/editor-pages.test.ts': 11,
+  'tests/editor-quick-setup.test.ts': 11,
   'tests/event-details.test.ts': 11,
-  'tests/editor-gates.test.ts': 10,
-  'tests/editor-grid-badge-scope.test.ts': 10,
-  'tests/editor-pick-todos.test.ts': 10,
-  'tests/todo-zero-impact-search.test.ts': 10,
+  'tests/layout-switch.dst.test.ts': 11,
+  'tests/split-membership.dst.test.ts': 11,
   'tests/editor-search-jump.test.ts': 10,
-  'tests/editor-split-review.test.ts': 10,
-  'tests/split-membership.dst.test.ts': 10,
-  'tests/todo-sidebar.test.ts': 10,
-  'tests/compact-payloads.test.ts': 9,
-  'tests/view-days-to-show-host.test.ts': 8,
+  'tests/view-days-to-show-host.test.ts': 10,
+  'tests/editor-language-files.test.ts': 9,
+  'tests/editor-misplaced-notice.test.ts': 9,
+  'tests/editor-pages.test.ts': 9,
+  'tests/editor-search-full.test.ts': 9,
+  'tests/todo-zero-impact-search.test.ts': 9,
+  'tests/compact-payloads.test.ts': 8,
+  'tests/todo-drag.test.ts': 8,
+  'tests/todo-seams.test.ts': 8,
+  'tests/null-config-sweep.test.ts': 7,
 };
 
 /** What any other file costs, in seconds: about the mean of the rest on that run. */
