@@ -10918,8 +10918,9 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * What Apply will do, said plainly: the example, calendars, colors, layout, title and weather it
-   * leaves, and on a card with settings each one it replaces, five at first, then Show All.
+   * What Apply will do, said plainly: the example, calendars, colors, layouts with their days and
+   * Grid's hours, what the card opens full size with, title and weather it leaves, and on a card
+   * with settings each one it replaces, five at first, then Show All.
    *
    * @param ctx - Current editor context
    * @param session - The run in progress
@@ -10947,19 +10948,32 @@ export class CalendarCardProEditor extends LitElement {
     // Every layout the card can show, the one it opens in first, each with its own day count:
     // Month draws its six weeks whatever the count says.
     const layouts = [view, ...ViewConfig.reachableViews(merged).filter((each) => each !== view)];
-    const daysOf = (each: Types.EffectiveView): number | undefined =>
-      each === 'month' ? undefined : ViewConfig.resolveEffectiveConfig(merged, each).days_to_show;
-    const counts = new Set(layouts.map(daysOf).filter((each) => each !== undefined));
-    const layoutLine = (each: Types.EffectiveView): string => {
-      const days = daysOf(each);
-      const named = this._layoutName(ctx)(each);
-      if (days === undefined) return named;
-      const words =
-        days === 1
-          ? t('quick_setup.review.days_one')
-          : t('quick_setup.review.days', { count: days });
-      return `${named}${Summary.SUMMARY_SEPARATOR}${words}`;
+    const daysOf = (config: Types.Config, each: Types.EffectiveView): number | undefined =>
+      each === 'month' ? undefined : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
+    const counts = new Set(
+      layouts.map((each) => daysOf(merged, each)).filter((each) => each !== undefined),
+    );
+    // A layout as the card draws it: its days, and Grid's hours, which decide what it shows.
+    const layoutLine = (config: Types.Config, each: Types.EffectiveView): string => {
+      const days = daysOf(config, each);
+      const parts = [this._layoutName(ctx)(each)];
+      if (days !== undefined) {
+        parts.push(
+          days === 1
+            ? t('quick_setup.review.days_one')
+            : t('quick_setup.review.days', { count: days }),
+        );
+      }
+      if (each === 'grid') {
+        const [from, until] = QuickSetup.gridHours(config, this.hass);
+        parts.push(t('quick_setup.review.hours', { from, until }));
+      }
+      return parts.join(Summary.SUMMARY_SEPARATOR);
     };
+    // What the card opens full size with, which the preview never opens.
+    const fullSize = QuickSetup.opensFullSize(built) ? FullSize.fullSizePreview(built) : undefined;
+    const showsGrid = layouts.includes('grid') || fullSize?.view === 'grid';
+    const hoursNote = t('quick_setup.review.hours_note', { layout: this._layoutName(ctx)('grid') });
     // Show Toolbar turns on every control the example's toolbar holds, not the switcher alone.
     const toolbar = Config.resolveToolbar(merged);
     const controls = toolbar.show
@@ -10991,10 +11005,21 @@ export class CalendarCardProEditor extends LitElement {
         layouts.length > 1 ? t('quick_setup.review.layouts') : t('quick_setup.review.layout'),
         layouts.length > 1
           ? html`<ul class="quick-setup-layouts">
-              ${layouts.map((each) => html`<li>${layoutLine(each)}</li>`)}
+              ${layouts.map((each) => html`<li>${layoutLine(merged, each)}</li>`)}
             </ul>`
-          : layoutLine(view),
+          : layoutLine(merged, view),
       ],
+      ...(fullSize === undefined
+        ? []
+        : [
+            [
+              t('quick_setup.review.full_size'),
+              layoutLine(
+                { ...Config.DEFAULT_CONFIG, ...fullSize.config } as unknown as Types.Config,
+                fullSize.view,
+              ),
+            ] as [string, string],
+          ]),
       [t('quick_setup.review.title'), answers.title.trim() || none],
       [t('quick_setup.review.weather'), weather === '' ? none : name(weather)],
       [t('quick_setup.review.toolbar'), controls.length > 0 ? list(controls) : none],
@@ -11013,6 +11038,12 @@ export class CalendarCardProEditor extends LitElement {
         )}
       </dl>
       ${counts.size > 1 ? html`<p class="hint">${t('quick_setup.review.days_note')}</p>` : nothing}
+      ${showsGrid ? html`<p class="hint">${hoursNote}</p>` : nothing}
+      ${
+        fullSize !== undefined
+          ? html`<p class="hint">${t('quick_setup.review.full_size_note')}</p>`
+          : nothing
+      }
       ${
         replaced.length > 0
           ? html`<div class="quick-setup-replaced wizard-card" data-quick-setup-replaced>

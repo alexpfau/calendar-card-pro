@@ -206,16 +206,19 @@ list:
 | **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                                                                       |
 | **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                                                               |
 | **Taps & Toolbar**    | Whether to show the toolbar, open an event on a tap, and add an event on a tap on a day                                                                                                                                                                                                                                 |
-| **Review**            | The example, calendars with their colors, every layout the card can show with its own days, the title, weather and the toolbar controls Apply turns on, each setting it replaces, then **Apply**                                                                                                                        |
+| **Review**            | The example, calendars with their colors, every layout the card can show with its own days and Grid's hours, what the card opens full size with, the title, weather and the toolbar controls Apply turns on, each setting it replaces, then **Apply**                                                                   |
 
 - **The preview follows every answer.** **Cancel** puts the card back exactly as it was, and
   after **Apply**, one **Undo** does.
 - **Apply sets the card up in the editor, and does not save it.** Press Home Assistant's **Save**
   after it, then **Done** to leave the dashboard's edit mode.
 - **The story replaces the card's look**: its layout, spacing, toolbar settings and actions, and
-  every setting the steps do not ask about. On a card with settings, the review names each one it
+  every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
   and a button such as **Show All 12** lists the rest.
+- **Whether events can be changed is not part of the look.** **Allow Editing Events** and **Allow
+  Deleting Events** keep your card's values, including any set for full size, so a shared screen
+  that cannot delete events still cannot after **Apply**.
 - **Your calendars keep their own settings.** A calendar without a color of its own takes the
   story's next color, until the story runs out of colors; the calendars step and the review draw
   each color beside its calendar.
@@ -235,6 +238,8 @@ list:
 - Each answer is a real edit of the card, so pressing Home Assistant's **Save** before
   **Apply** saves what the preview shows.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
+- The preview runs no taps, so it never opens the card full size. The review names what full
+  size opens with instead; try it on the dashboard once saved.
 - A new card from Home Assistant's card picker starts with the first calendar Home Assistant
   lists, which nobody chose. Quick Setup starts such a card with no calendar chosen, and the
   overview names that calendar under **Calendars**, with **Change Calendar** to pick another.

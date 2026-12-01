@@ -310,7 +310,7 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
  * @param config - The configuration, resolved for Grid
  * @returns The first minute and the minute after the last
  */
-function gridBand(config: Types.Config): readonly [number, number] {
+export function gridBand(config: Types.Config): readonly [number, number] {
   const minutes = (value: unknown): number | null => {
     const shape = typeof value === 'string' ? /^(\d{2}):(\d{2})$/.exec(value) : null;
     if (!shape || Number(shape[2]) > 59) return null;
