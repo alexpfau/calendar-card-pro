@@ -3,12 +3,12 @@
  * the view switcher draws its layouts or collapses into one button that lists them.
  *
  * The action row holds, from its start, the calendar filter's button, add and the configuration's
- * own buttons; the view switcher in its middle; reset, refresh, a search control and, in an
- * overlay, Close at its end.
+ * own buttons, on a card with to-do lists `◧`, add and then the filter; the view switcher in its
+ * middle; reset, refresh, a search control and, in an overlay, Close at its end.
  * As a card narrows, the row gives way in a fixed order: the switcher's words become pictograms
  * first, then the start group's controls move into one menu button, from its end: the last of the
- * configuration's buttons first, then the earlier ones, then add. The group's first control never
- * moves, which is the filter wherever it is drawn, so the narrowest the group gets is that control
+ * configuration's buttons first, then the earlier ones, then add. The filter never moves, nor
+ * anything before it (`pinnedCount`), so the narrowest the group gets is those controls
  * and the menu button. Then the switcher collapses into one 60px button, the selected layout's
  * pictogram and a caret, which opens a menu of the layouts. The start group stays at its narrowest while it does, so nothing comes back into the
  * row as the card narrows. The end group never folds: a row too narrow even for that wraps it onto
@@ -53,7 +53,7 @@ export type EndControl = 'reset' | 'refresh' | 'search' | 'overlay' | 'close';
 
 /** What the action row holds, as the plan reckons with it. */
 export interface ActionRow {
-  /** The start group's controls in the order drawn: the folded filter, add, then the buttons. */
+  /** The start group's controls in the order drawn (`Toolbar.startControls`). */
   start: ReadonlyArray<StartControl>;
   /** The end group's controls in the order drawn. */
   end: ReadonlyArray<EndControl>;
@@ -170,14 +170,16 @@ export function cardWidthFor(row: ActionRow, startIcons: number): number {
 }
 
 /**
- * How many of the start group's first controls never fold: two while a drawn `◧` leads, so the
- * filter after it, which the menu has no row for, is never folded away; one otherwise.
+ * How many of the start group's first controls never fold: every one up to the filter, which the
+ * menu has no row for, so it is never folded away, wherever it is drawn; and two while a drawn
+ * `◧` leads, so the control after it stays beside it. One otherwise.
  *
  * @param row - What the row holds
  * @returns The pinned controls
  */
 export function pinnedCount(row: ActionRow): number {
-  return Math.min(row.start.length, row.start[0]?.kind === 'todos' ? 2 : 1);
+  const filter = row.start.findIndex((control) => control.kind === 'filter');
+  return Math.min(row.start.length, Math.max(row.start[0]?.kind === 'todos' ? 2 : 1, filter + 1));
 }
 
 /**

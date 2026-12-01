@@ -422,8 +422,14 @@ view: todos
   from Today and tomorrow from Scheduled. Its form opens on To-do, with
   [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
   beside the small switcher, while the To-dos view shows.
+- With a toolbar, the calendar filter's button is not drawn here, as the filter never hides a list
+  from the To-dos view. On a card with lists it comes after **+**, and the room it leaves goes to
+  the end of the buttons, so **+** and the view switcher stay where they are when you switch, and
+  no gap opens between buttons.
 - With a toolbar, the title is the small label over the view's heading, beside the rail, as it sits
   over the month beside the sidebar.
+- The rail and the to-dos scroll on their own. A scroll that reaches the end goes on to the
+  dashboard, except on the card opened full size.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
 - Drag a to-do to [reorder a list, or onto another list](#drag-drop) to move it.

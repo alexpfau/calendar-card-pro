@@ -609,6 +609,45 @@ describe('the To-dos view', () => {
     expect($(card, '[aria-controls="todo-rail"]')?.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('draws + before the filter and keeps the filter’s room at the start group’s end (549)', async () => {
+    // The To-dos view keeps the filter's room so nothing moves on a switch; after + it reads as
+    // the space before the switcher, where between ◧ and + it was a gap.
+    const start = (card: Card) =>
+      $$(card, '.toolbar-start > *').map((each) =>
+        each.classList.contains('todos-slot') ? 'room' : each.className.split(' ')[1],
+      );
+    const wide = await mount(LIST_CARD, home());
+    const narrow = await mount(LIST_CARD, home(), 600);
+    expect(start(wide)).toEqual([
+      'todos-button',
+      'add-event-button',
+      'legend-button',
+      // The filter's menu, in its button's place.
+      undefined,
+    ]);
+    expect(start(narrow)).toEqual(['add-event-button', 'legend-button', undefined]);
+    await press(wide, '[data-view="todos"]');
+    expect(start(wide)).toEqual(['todos-button', 'add-event-button', 'room']);
+    // As wide in both bodies, so the switcher stays where it is.
+    expect($$(wide, '.toolbar-start > :is(button, .todos-slot)')).toHaveLength(3);
+    await press(narrow, '[data-view="todos"]');
+    expect(start(narrow)).toEqual(['add-event-button', 'room']);
+
+    // A button of the configuration's own closes up to +, which a gap would otherwise part.
+    const own = await mount(
+      {
+        ...LIST_CARD,
+        toolbar: {
+          show: true,
+          buttons: [{ icon: 'mdi:lightbulb', name: 'Hall', entity: 'light.hall' }],
+        },
+      },
+      home(),
+    );
+    await press(own, '[data-view="todos"]');
+    expect(start(own)).toEqual(['todos-button', 'add-event-button', 'custom-button', 'room']);
+  });
+
   it('draws one pane or two for the body’s height in the next frame, never inside the observer’s delivery', async () => {
     // Drawing inside it changed the card's own height, which the card watches above the body,
     // and the browser ended the load with a "ResizeObserver loop" error (backlog item 533).
