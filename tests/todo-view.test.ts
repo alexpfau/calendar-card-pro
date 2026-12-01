@@ -617,7 +617,8 @@ describe('the To-dos view', () => {
     const body = $(card, '.todo-view-surface')!.parentElement!;
     let height = 0;
     body.getBoundingClientRect = () => ({ height }) as DOMRect;
-    const pending = () => (card as Card & { isUpdatePending: boolean }).isUpdatePending;
+    const lit = card as Card & { isUpdatePending: boolean; requestUpdate(): void };
+    const pending = () => lit.isUpdatePending;
     expect($(card, '.todo-rail')).not.toBeNull();
 
     for (const [to, rail] of [
@@ -633,6 +634,15 @@ describe('the To-dos view', () => {
       await settle([card]);
       expect($(card, '.todo-rail') !== null, `${to}px, after the frame`).toBe(rail);
     }
+
+    // A draw for any other reason before the frame draws the panes, and the frame asks no more.
+    height = 200;
+    deliverWidth(body, 936, 200);
+    lit.requestUpdate();
+    await settle([card]);
+    expect($(card, '.todo-rail')).toBeNull();
+    vi.advanceTimersToNextFrame();
+    expect(pending()).toBe(false);
   });
 
   it('fills a Sections slot rather than growing it, and leaves a card of its own height alone', async () => {

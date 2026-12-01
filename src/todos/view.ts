@@ -222,6 +222,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       host.requestUpdate();
     });
   };
+  /** Lets go of that frame: a draw since has drawn the panes, or the view went. */
+  const cancelRedraw = () => {
+    if (redrawFrame !== undefined) cancelAnimationFrame(redrawFrame);
+    redrawFrame = undefined;
+  };
 
   /** Lets go of every settled kept row: leaving a destination, folding the rail, switching body. */
   const releaseSettled = (model: Model) => {
@@ -1866,6 +1871,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     },
 
     updated(): void {
+      cancelRedraw();
       const surface = root();
       if (drag && drag.surface !== surface) {
         drag.detach();
@@ -1996,8 +2002,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       clearTimeout(idle);
       observer?.disconnect();
       observer = undefined;
-      if (redrawFrame !== undefined) cancelAnimationFrame(redrawFrame);
-      redrawFrame = undefined;
+      cancelRedraw();
       drag?.detach();
       drag = undefined;
       session.watchers.delete(watch);
