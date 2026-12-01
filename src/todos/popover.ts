@@ -72,6 +72,54 @@ export function draftOf(due: Due, fallback: Date): DueDraft {
 }
 
 /**
+ * The time Time starts at once switched on, a time a list requires once it is asked for, and the
+ * time the add row's Pick a Time… opens on, which amends spec L3, S18 and 12.2, where none was ever
+ * seeded (backlog items 552 and 562): the next full hour where that is still on the due day, so a
+ * to-do due today is not overdue the moment it gets a time; otherwise the current hour, as an event
+ * switched off All day starts at. So a to-do due today after 23:00 keeps its day, at 23:00, and one
+ * due tomorrow gets midnight. An hour a clock change skips moves to the first one that exists.
+ *
+ * @param date - The due day, `YYYY-MM-DD`
+ * @param now - The moment, in epoch milliseconds
+ * @returns `HH:mm`, or empty without a due day
+ */
+export function startTime(date: string, now: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const next = new Date(now);
+  next.setMinutes(60, 0, 0);
+  const at = dateValue(next) === date ? next : new Date(y, m - 1, d, new Date(now).getHours());
+  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+/**
+ * Whether a list takes a due only with a time (mask 103): it keeps no date alone, so its form has
+ * no Time switch and asks for the time instead.
+ *
+ * @param list - The list
+ * @returns Whether it requires a time
+ */
+const requiresTime = (list: ListModel) => list.keeps.time && !(list.mask & FEATURE.date);
+
+/**
+ * A due draft with the time a list requires started where its date is on and it has no time yet,
+ * at the hour Time starts at (`startTime`). Safari's time field holds no value until every part is
+ * set, AM or PM included, so a blank one reached Save only once all of them were typed; started
+ * whole, every key typed over it does. It is called only as the time comes to be required, never
+ * as the form is drawn, so a time cleared by hand stays cleared.
+ *
+ * @param draft - The draft
+ * @param list - The list it goes to
+ * @param now - The moment, in epoch milliseconds
+ * @returns The draft, with the time started where it is required and missing
+ */
+export function withRequiredTime(draft: DueDraft, list: ListModel, now: number): DueDraft {
+  return requiresTime(list) && draft.on && !draft.time
+    ? { ...draft, time: startTime(draft.date, now) }
+    : draft;
+}
+
+/**
  * The due a draft names for a list: none, a date, or a date and time. A time inside a clock
  * change's gap resolves forward, as JavaScript does.
  *
@@ -83,7 +131,7 @@ export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
   if (!draft.on || !list.keeps.date) return NO_DUE;
   const [y, m, d] = draft.date.split('-').map(Number);
   if (!y || !m || !d) return NO_DUE;
-  const needsTime = list.keeps.time && !(list.mask & FEATURE.date);
+  const needsTime = requiresTime(list);
   const timed = (draft.timeOn || needsTime) && list.keeps.time;
   if (!timed) return { kind: 'date', y, m, d };
   if (!/^\d{2}:\d{2}$/.test(draft.time)) return needsTime ? null : { kind: 'date', y, m, d };
@@ -210,16 +258,28 @@ function dueEditor(
 ): TemplateResult {
   const { html, nothing } = parts.session.kit.lit;
   const label = parts.session.ha('ui.components.todo.item.due', 'Due date');
-  const needsTime = list.keeps.time && !(list.mask & FEATURE.date);
+  const needsTime = requiresTime(list);
   const strings = parts.session.strings();
   const resolve = (time: string) => {
-    // The field shows a time a clock change moved, before it is added.
+    // The field shows a time a clock change moved, before it is added. Anything but a whole time,
+    // a blank field above all, is left as it is: `''` reads as hour 0 and no minute.
     const [y, m, d] = draft.date.split('-').map(Number);
+    if (!y || !/^\d{2}:\d{2}$/.test(time)) return time;
     const [hh, mm] = time.split(':').map(Number);
-    if (!y || Number.isNaN(hh)) return time;
     const at = new Date(y, m - 1, d, hh, mm);
     return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   };
+  // Both fields are read as they are typed into (`input`) and as the browser commits them
+  // (`change`, with every key in Chromium, only once the field is left in Safari): read on `change`
+  // alone, Safari showed no Save while the viewer was still in the field, and a press outside, which
+  // leaves the field and closes the popover in one gesture, threw it away. The draft holds what the
+  // field holds, so drawing it again never moves what is being typed.
+  const setDate = (ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value });
+  const setTime = (ev: Event) => set({ ...draft, time: (ev.target as HTMLInputElement).value });
+  // A field with no value in the secondary ink. Safari draws an empty time as a time ("12:30 PM")
+  // and an empty date as today, in an ink it derives from the text and the background, which on the
+  // popover's translucent field is the text's own: a blank time read as one already set.
+  const blank = (value: string) => (value ? nothing : 'todo-blank');
   return html`<div class="cell todo-due open" role="group" aria-label=${label}>
     <label class="row">
       <span class="key">${label}</span>
@@ -228,7 +288,14 @@ function dueEditor(
         role="switch"
         class="switch"
         .checked=${draft.on}
-        @change=${(ev: Event) => set({ ...draft, on: (ev.target as HTMLInputElement).checked })}
+        @change=${(ev: Event) =>
+          set(
+            withRequiredTime(
+              { ...draft, on: (ev.target as HTMLInputElement).checked },
+              list,
+              parts.session.clock().now,
+            ),
+          )}
       />
     </label>
     ${
@@ -238,19 +305,29 @@ function dueEditor(
               <span class="fields">
                 <input
                   type="date"
+                  class=${blank(draft.date)}
                   aria-label=${label}
                   .value=${draft.date}
-                  @change=${(ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value })}
+                  @input=${setDate}
+                  @change=${setDate}
                 />
                 ${
                   (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
                         type="time"
+                        class=${blank(draft.time)}
                         aria-label=${strings.time}
                         aria-required=${needsTime ? 'true' : nothing}
                         .value=${draft.time}
-                        @change=${(ev: Event) => set({ ...draft, time: resolve((ev.target as HTMLInputElement).value) })}
-                        @blur=${() => {
+                        @input=${setTime}
+                        @change=${setTime}
+                        @blur=${(ev: Event) => {
+                          // A time a clock change skips shows as it resolves once the field is
+                          // left, before it is added. Given back while the field was still being
+                          // typed in, the next key went into the hour it moved to: "2" then "P"
+                          // on a spring day read 3 PM.
+                          const shown = resolve((ev.target as HTMLInputElement).value);
+                          if (shown !== draft.time) set({ ...draft, time: shown });
                           if (needsTime && !draft.time) touched();
                         }}
                       />`
@@ -267,7 +344,15 @@ function dueEditor(
                       role="switch"
                       class="switch"
                       .checked=${draft.timeOn}
-                      @change=${(ev: Event) => set({ ...draft, timeOn: (ev.target as HTMLInputElement).checked })}
+                      @change=${(ev: Event) => {
+                        const on = (ev.target as HTMLInputElement).checked;
+                        // A time already drafted, typed before Time was turned off, comes back.
+                        const time =
+                          on && !draft.time
+                            ? startTime(draft.date, parts.session.clock().now)
+                            : draft.time;
+                        set({ ...draft, timeOn: on, time });
+                      }}
                     />
                   </label>`
                 : nothing
@@ -692,6 +777,21 @@ export function itemSession(
       const canDue = editable(FEATURE.update) && shape.keeps.date && !busy;
       // A time the chosen list requires and the due lacks: its field is open, and Save waits.
       if (target && moveDue === null && canDue) dueOpen = true;
+      /**
+       * Starts the time a list requires where the due has a date and no time (`withRequiredTime`),
+       * and opens the field to show it: as the due is opened, and as such a list is chosen.
+       *
+       * @param to - The list the due goes to
+       */
+      const requireTime = (to: ListModel | undefined): void => {
+        // The list the due goes to can take it, as the field `canDue` opens for it would.
+        if (!to || busy || !to.keeps.date || !session.todos().allow_edit) return;
+        if (!(to.id === listId ? updates : writable)) return;
+        const started = withRequiredTime(dueDraft, to, clock.now);
+        if (started === dueDraft) return;
+        draft = { ...draft, due: started };
+        dueOpen = true;
+      };
 
       // Each growing field as tall as its text once drawn, where the browser cannot size it.
       queueMicrotask(() => growAll(drawnIn));
@@ -748,6 +848,7 @@ export function itemSession(
                         aria-expanded="false"
                         aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
                         @click=${() => {
+                          requireTime(shape);
                           dueOpen = true;
                           update();
                         }}
@@ -798,7 +899,9 @@ export function itemSession(
                   aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
                   aria-describedby=${moveLines.length ? 'todo-move-lines' : nothing}
                   @change=${(ev: Event) => {
-                    draft = { ...draft, list: (ev.target as HTMLSelectElement).value };
+                    const chosen = (ev.target as HTMLSelectElement).value;
+                    draft = { ...draft, list: chosen };
+                    requireTime(session.model().lists.find((each) => each.id === chosen));
                     update();
                   }}
                 >
@@ -1025,7 +1128,14 @@ export function addSession(
   session.watchers.add(watch);
 
   const lists = () => session.model().lists.filter((list) => list.can.add);
+  // A list that requires a time starts it as Time does (`withRequiredTime`), as the form opens on
+  // one and as one is picked.
+  const requireTime = () => {
+    const list = session.model().lists.find((each) => each.id === listId);
+    if (list) due = withRequiredTime(due, list, session.clock().now);
+  };
   followTime();
+  requireTime();
 
   const submit = (closeIt: () => void) => {
     // Once sent, never again from this form: an uncertain add may have landed (spec §3.5).
@@ -1098,6 +1208,7 @@ export function addSession(
         if (next.date) {
           due = { ...due, on: true, date: next.date };
           dueSet = true;
+          requireTime();
         }
         update();
       },
@@ -1192,6 +1303,7 @@ export function addSession(
                   @change=${(ev: Event) => {
                     listId = (ev.target as HTMLSelectElement).value;
                     followTime();
+                    requireTime();
                     update();
                   }}
                 >

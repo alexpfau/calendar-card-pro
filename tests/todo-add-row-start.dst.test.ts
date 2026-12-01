@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { startTime } from '../src/todos/add-row';
+import { startTime } from '../src/todos/popover';
 
 /**
  * Where Pick a Time… opens in the To-dos view's add row without a time chosen (backlog item 562):
