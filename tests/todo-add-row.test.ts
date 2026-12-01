@@ -1442,3 +1442,404 @@ describe('Notes, in every to-do form (backlog item 505)', () => {
     expect([box?.getAttribute('aria-label'), box?.placeholder]).toEqual(['Notes', 'Notes']);
   });
 });
+
+/**
+ * Today in sections (backlog item 546): Overdue for earlier days, Any Time, then Morning,
+ * Afternoon and Tonight, each but Overdue ending with an add row while a list takes its to-dos: the
+ * section sets the day, a chip the list, which the card remembers, and a period starts a to-do at
+ * its next time, so none is overdue as it lands. A draft whose time passed or whose list stopped
+ * taking it says so and sends nothing until the viewer chooses again. The clock is UTC here; the
+ * zones are `todo-today.dst.test.ts`'s.
+ */
+describe('Today in sections (backlog item 546)', () => {
+  /** A card on Today at a moment, Chores and Tasks holding the to-dos given. */
+  async function onToday(
+    at: Home,
+    moment: string,
+    chores: ReturnType<typeof pushed>[] = TODAY_CHORES,
+  ): Promise<Card> {
+    vi.setSystemTime(new Date(moment));
+    const card = await onList(CHORES, at);
+    at.fake.push(CHORES, chores);
+    at.fake.push(TASKS, [pushed('k1', 'Pick up the parcel', { due: '2026-11-20' })]);
+    await settle([card]);
+    $(card, '.todo-tile[data-at="today"]')!.click();
+    await settle([card]);
+    return card;
+  }
+
+  const TODAY_CHORES = [
+    pushed('o1', 'Pay the bill', { due: '2026-11-18' }),
+    pushed('a1', 'Water the plants', { due: '2026-11-20' }),
+    pushed('m1', 'Feed the cat', { due: '2026-11-20T08:30:00Z' }),
+    pushed('p1', 'Call the school', { due: '2026-11-20T13:00:00Z' }),
+    pushed('t1', 'Take the bins out', { due: '2026-11-20T18:00:00Z' }),
+  ];
+
+  const sections = (card: Card) =>
+    $$(card, 'section.todo-section').map(
+      (each) => `${each.dataset.section}${each.classList.contains('todo-idle') ? ' (idle)' : ''}`,
+    );
+  const rowsOf = (card: Card, section: string) =>
+    $$(card, `.todo-rows[data-group="today:${section}"] .todo-row`).map((row) => [
+      text(row.querySelector('.todo-title')),
+      text(row.querySelector('.todo-meta')),
+    ]);
+  const addRow = (card: Card, section: string) =>
+    $(card, `.todo-add-row[data-row="today:${section}"]`);
+  const fieldOf = (card: Card, section: string) =>
+    addRow(card, section)!.querySelector<HTMLTextAreaElement>('.todo-add-field')!;
+  const said = (card: Card, section: string) => {
+    const box = fieldOf(card, section);
+    return [
+      box.getAttribute('aria-label'),
+      text(card.shadowRoot!.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])),
+      text(addRow(card, section)!.querySelector('.todo-add-where')),
+    ];
+  };
+  async function openRow(card: Card, section: string): Promise<void> {
+    fieldOf(card, section).focus();
+    fieldOf(card, section).dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    );
+    await settle([card]);
+  }
+  /** The list chip's menu, opened from a section's row: each row's name, and whether it can be chosen. */
+  async function listMenu(card: Card, section: string): Promise<Array<[string, boolean]>> {
+    addRow(card, section)!.querySelector<HTMLElement>('[data-picker="list"]')!.click();
+    await settle([card]);
+    const dialog = addRow(card, section)!.querySelector<HTMLDialogElement>(
+      'dialog[data-menu="list"]',
+    )!;
+    expect(dialog.open).toBe(true);
+    return [...dialog.querySelectorAll<HTMLElement>('.layout-menu-row')].map((row) => [
+      row.getAttribute('aria-label')!,
+      row.getAttribute('aria-disabled') !== 'true',
+    ]);
+  }
+  async function pickList(card: Card, section: string, name: string): Promise<void> {
+    const row = [
+      ...addRow(card, section)!.querySelectorAll<HTMLElement>(
+        'dialog[data-menu="list"] .layout-menu-row',
+      ),
+    ].find((each) => each.getAttribute('aria-label') === name)!;
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+  }
+
+  it('draws Overdue, Any Time and the periods, a time earlier today kept in its period', async () => {
+    const card = await onToday(home(), '2026-11-20T10:40:00Z');
+    expect(sections(card)).toEqual(['overdue', 'anyTime', 'morning', 'afternoon', 'tonight']);
+    expect($$(card, 'section.todo-section > h3').map(text)).toEqual([
+      'Overdue',
+      'Any Time',
+      'Morning',
+      'Afternoon',
+      'Tonight',
+    ]);
+    expect($(card, 'section[data-section="overdue"] > h3')!.className).toContain(
+      'todo-overdue-heading',
+    );
+    // Under Overdue's heading a row says its day alone; in a period an earlier time says Overdue.
+    expect(rowsOf(card, 'overdue')).toEqual([['Pay the bill', 'Chores · Wed 18']]);
+    // Today's order: ties keep each list's own order, across lists.
+    expect(rowsOf(card, 'anyTime')).toEqual([
+      ['Pick up the parcel', 'Tasks'],
+      ['Water the plants', 'Chores'],
+    ]);
+    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · Overdue, 08:30']]);
+    expect(rowsOf(card, 'afternoon')).toEqual([['Call the school', 'Chores · 13:00']]);
+    expect(rowsOf(card, 'tonight')).toEqual([['Take the bins out', 'Chores · 18:00']]);
+    // Every section is laid out in a column of its own where the pane is wide (styles.ts).
+    expect($$(card, '.todo-today-column').map((column) => column.children.length)).toEqual([
+      2, 1, 1, 1,
+    ]);
+  });
+
+  it('ends each section but Overdue with an add row, a period’s at its next time', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    expect($$(card, '.todo-add-row').map((row) => row.dataset.row)).toEqual([
+      'today:anyTime',
+      'today:morning',
+      'today:afternoon',
+      'today:tonight',
+    ]);
+    expect(said(card, 'anyTime')).toEqual(['Add item, Any Time', 'Today, Chores', 'Chores']);
+    expect(said(card, 'morning')).toEqual(['Add item, Morning', '11:00, Chores', 'Chores · 11:00']);
+    expect(said(card, 'afternoon')).toEqual([
+      'Add item, Afternoon',
+      '12:00, Chores',
+      'Chores · 12:00',
+    ]);
+    expect(said(card, 'tonight')).toEqual(['Add item, Tonight', '17:00, Chores', 'Chores · 17:00']);
+    // Open, the section sets the day: a list chip and the time, no date; Any Time has no time.
+    await openRow(card, 'afternoon');
+    expect(
+      [...addRow(card, 'afternoon')!.querySelectorAll('.todo-add-pickers > *')].map((each) =>
+        text(each.querySelector('.todo-picker-words') ?? each),
+      ),
+    ).toEqual(['Chores', '12:00']);
+    await type(card, fieldOf(card, 'afternoon'), 'Buy stamps');
+    await key(card, fieldOf(card, 'afternoon'), 'Enter');
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Buy stamps', due_datetime: '2026-11-20T12:00:00+00:00' }],
+    ]);
+    await openRow(card, 'anyTime');
+    expect(
+      [...addRow(card, 'anyTime')!.querySelectorAll('.todo-add-pickers > *')].map((each) =>
+        text(each.querySelector('.todo-picker-words') ?? each),
+      ),
+    ).toEqual(['Chores']);
+    await type(card, fieldOf(card, 'anyTime'), 'Ring Ben');
+    await key(card, fieldOf(card, 'anyTime'), 'Enter');
+    expect(calls(at)[1]).toEqual(['add_item', { item: 'Ring Ben', due_date: '2026-11-20' }]);
+  });
+
+  it('offers every list that can add, says why one cannot, and remembers the list chosen', async () => {
+    const card = await onToday(home(), '2026-11-20T10:40:00Z');
+    await openRow(card, 'morning');
+    expect(await listMenu(card, 'morning')).toEqual([
+      ['Chores', true],
+      ["Shopping doesn't keep dates.", false],
+      ["Tasks doesn't keep times.", false],
+      ['Timed', true],
+      ["Noted doesn't keep dates.", false],
+    ]);
+    // A list that keeps a day only with a time takes nothing Any Time adds.
+    await openRow(card, 'anyTime');
+    expect(await listMenu(card, 'anyTime')).toEqual([
+      ['Chores', true],
+      ["Shopping doesn't keep dates.", false],
+      ['Tasks', true],
+      ["Noted doesn't keep dates.", false],
+    ]);
+    await pickList(card, 'anyTime', 'Tasks');
+    // Tasks keeps no times, so the periods stay on Chores.
+    expect(said(card, 'morning')[1]).toBe('11:00, Chores');
+    $<HTMLElement>(card, '.todo-tile[data-at="all"]')!.click();
+    await settle([card]);
+    $<HTMLElement>(card, '.todo-tile[data-at="today"]')!.click();
+    await settle([card]);
+    expect(said(card, 'anyTime')[1]).toBe('Today, Tasks');
+    await openRow(card, 'tonight');
+    await listMenu(card, 'tonight');
+    await pickList(card, 'tonight', 'Timed');
+    expect(said(card, 'afternoon')[2]).toBe('Timed · 12:00');
+    // Timed takes nothing Any Time adds, so Any Time starts on the first list that does.
+    expect(said(card, 'anyTime')[1]).toBe('Today, Chores');
+  });
+
+  it('drops a period’s add row at the hour none is left, and a passed empty period from one column', async () => {
+    const card = await onToday(home(), '2026-11-20T10:40:00Z');
+    expect(addRow(card, 'morning')).not.toBeNull();
+    // Nothing else draws the card at 11:00: the view's own hour does.
+    await vi.advanceTimersByTimeAsync(20 * 60_000 + 1);
+    await settle([card]);
+    expect(addRow(card, 'morning')).toBeNull();
+    expect(rowsOf(card, 'morning')).toHaveLength(1);
+    expect(said(card, 'afternoon')[2]).toBe('Chores · 12:00');
+
+    const later = await onToday(
+      home(),
+      '2026-11-20T12:30:00Z',
+      TODAY_CHORES.filter((item) => item.uid !== 'm1'),
+    );
+    expect(sections(later)).toEqual([
+      'overdue',
+      'anyTime',
+      'morning (idle)',
+      'afternoon',
+      'tonight',
+    ]);
+    expect(said(later, 'afternoon')[2]).toBe('Chores · 13:00');
+  });
+
+  it('keeps a draft whose time passed, says so, and sends it only at a time chosen', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    await openRow(card, 'morning');
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await vi.advanceTimersByTimeAsync(20 * 60_000 + 30_000);
+    await settle([card]);
+    // Morning has no full hour left, but the draft keeps its row.
+    const note = addRow(card, 'morning')!.querySelector('.todo-add-stale');
+    expect(text(note)).toBe('11:00 has passed.');
+    expect(fieldOf(card, 'morning').getAttribute('aria-describedby')).toContain(note!.id);
+    await key(card, fieldOf(card, 'morning'), 'Enter');
+    expect(calls(at)).toEqual([]);
+    const time = addRow(card, 'morning')!.querySelector<HTMLDialogElement>(
+      'dialog[data-menu="time"]',
+    )!;
+    expect(time.open).toBe(true);
+    // A time the viewer chooses is theirs, even one already passed.
+    const row = [...time.querySelectorAll<HTMLElement>('.layout-menu-row')].find(
+      (each) => text(each.querySelector('.layout-menu-label')) === 'Morning',
+    )!;
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+    expect(addRow(card, 'morning')!.querySelector('.todo-add-stale')).toBeNull();
+    await key(card, fieldOf(card, 'morning'), 'Enter');
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Buy stamps', due_datetime: '2026-11-20T09:00:00+00:00' }],
+    ]);
+  });
+
+  it('keeps an empty row still in use past its period’s last hour, at the time it started at', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    await openRow(card, 'morning');
+    await vi.advanceTimersByTimeAsync(20 * 60_000 + 30_000);
+    await settle([card]);
+    expect(addRow(card, 'morning')).not.toBeNull();
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    expect(text(addRow(card, 'morning')!.querySelector('.todo-add-stale'))).toBe(
+      '11:00 has passed.',
+    );
+    await key(card, fieldOf(card, 'morning'), 'Enter');
+    expect(calls(at)).toEqual([]);
+  });
+
+  /** Picks a row of a section row's time menu, by its words, as a press does. */
+  async function pickTime(card: Card, section: string, words: string): Promise<void> {
+    const time = addRow(card, section)!.querySelector<HTMLDialogElement>(
+      'dialog[data-menu="time"]',
+    )!;
+    if (!time.open) {
+      addRow(card, section)!.querySelector<HTMLElement>('[data-picker="time"]')!.click();
+      await settle([card]);
+    }
+    const row = [...time.querySelectorAll<HTMLElement>('.layout-menu-row')].find(
+      (each) => text(each.querySelector('.layout-menu-label')) === words,
+    )!;
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+  }
+
+  it('moves a draft left overnight onto today once its time is chosen again', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T22:30:00Z');
+    await openRow(card, 'tonight');
+    await type(card, fieldOf(card, 'tonight'), 'Feed the fish');
+    await vi.advanceTimersByTimeAsync(9.5 * 3_600_000);
+    await settle([card]);
+    expect(text(addRow(card, 'tonight')!.querySelector('.todo-add-stale'))).toBe(
+      'Fri 20 has passed.',
+    );
+    await key(card, fieldOf(card, 'tonight'), 'Enter');
+    expect(calls(at)).toEqual([]);
+    await pickTime(card, 'tonight', 'Evening');
+    expect(addRow(card, 'tonight')!.querySelector('.todo-add-stale')).toBeNull();
+    await key(card, fieldOf(card, 'tonight'), 'Enter');
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Feed the fish', due_datetime: '2026-11-21T18:00:00+00:00' }],
+    ]);
+  });
+
+  it('sends a stale draft at a time typed in its own field with Cmd+Return', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    await openRow(card, 'morning');
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await vi.advanceTimersByTimeAsync(20 * 60_000 + 30_000);
+    await settle([card]);
+    await pickTime(card, 'morning', 'Pick a Time…');
+    const box = addRow(card, 'morning')!.querySelector<HTMLInputElement>('.todo-add-time')!;
+    box.value = '11:30';
+    box.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await key(card, box, 'Enter', { metaKey: true });
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Buy stamps', due_datetime: '2026-11-20T11:30:00+00:00' }],
+    ]);
+  });
+
+  /** Moves focus out of a section's row to the rail, as Tab or a press elsewhere does. */
+  async function leaveRow(card: Card, section: string): Promise<void> {
+    const away = $<HTMLElement>(card, '.todo-tile[data-at="all"]')!;
+    away.focus();
+    fieldOf(card, section).dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: away }),
+    );
+    await settle([card]);
+  }
+
+  it('keeps a row past its last hour while Escape leaves focus in it, and lets it go after', async () => {
+    const card = await onToday(home(), '2026-11-20T10:50:00Z');
+    await openRow(card, 'morning');
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 30_000);
+    await settle([card]);
+    // The first Escape lets the draft go, the second closes the row, focus kept in its title.
+    await key(card, fieldOf(card, 'morning'), 'Escape');
+    await key(card, fieldOf(card, 'morning'), 'Escape');
+    expect(addRow(card, 'morning')).not.toBeNull();
+    expect(addRow(card, 'morning')!.classList.contains('open')).toBe(false);
+    expect(card.shadowRoot!.activeElement).toBe(fieldOf(card, 'morning'));
+    await leaveRow(card, 'morning');
+    expect(addRow(card, 'morning')).toBeNull();
+  });
+
+  it('keeps a row past its last hour while a keyed Cancel puts focus back in its title', async () => {
+    const card = await onToday(home(), '2026-11-20T10:50:00Z');
+    await openRow(card, 'morning');
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 30_000);
+    await settle([card]);
+    const cancel = addRow(card, 'morning')!.querySelector<HTMLButtonElement>('.todo-add-cancel')!;
+    cancel.focus();
+    cancel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
+    await settle([card]);
+    expect(addRow(card, 'morning')).not.toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(fieldOf(card, 'morning'));
+  });
+
+  it('keeps a refused add’s row past its period’s last hour, with its words to restore', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T15:50:00Z');
+    at.fake.emit('disconnected');
+    await openRow(card, 'afternoon');
+    await type(card, fieldOf(card, 'afternoon'), 'Buy stamps');
+    await key(card, fieldOf(card, 'afternoon'), 'Enter');
+    await leaveRow(card, 'afternoon');
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 30_000);
+    await settle([card]);
+    const failed = () => $(card, 'section[data-section="afternoon"] .todo-pending-row.todo-failed');
+    expect(text(failed())).toBe('Buy stamps Overdue, 16:00 · Not saved: offline');
+    failed()!.click();
+    await settle([card]);
+    expect(fieldOf(card, 'afternoon').value).toBe('Buy stamps');
+  });
+
+  it('keeps a draft on the list it was begun on, and asks again once that list stops taking it', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    await openRow(card, 'afternoon');
+    await type(card, fieldOf(card, 'afternoon'), 'Call Ben');
+    card.hass = {
+      ...at.hass,
+      states: {
+        ...at.hass.states,
+        [CHORES]: {
+          ...at.hass.states[CHORES],
+          attributes: { supported_features: 87, friendly_name: 'Chores' },
+        },
+      },
+    } as Types.Hass;
+    await settle([card]);
+    expect(text(addRow(card, 'afternoon')!.querySelector('.todo-add-stale'))).toBe(
+      "Chores doesn't keep times.",
+    );
+    await key(card, fieldOf(card, 'afternoon'), 'Enter');
+    expect(calls(at)).toEqual([]);
+    expect(
+      addRow(card, 'afternoon')!.querySelector<HTMLDialogElement>('dialog[data-menu="list"]')!.open,
+    ).toBe(true);
+    await pickList(card, 'afternoon', 'Timed');
+    expect(addRow(card, 'afternoon')!.querySelector('.todo-add-stale')).toBeNull();
+    await key(card, fieldOf(card, 'afternoon'), 'Enter');
+    expect(at.fake.calls.map((call) => call.message.target)).toEqual([{ entity_id: TIMED }]);
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Call Ben', due_datetime: '2026-11-20T12:00:00+00:00' }],
+    ]);
+  });
+});
