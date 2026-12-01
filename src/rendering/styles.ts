@@ -4689,7 +4689,7 @@ export const cardStyles = css`
 
   /* The loud one, for people who want the calendar color to read as a solid chip.
 
-     Text is the CARD BACKGROUND rather than a derivation of the accent, because on a
+     Text is the theme's BACKGROUND rather than a derivation of the accent, because on a
      saturated ground the only reliably legible ink is the page's own extreme -- near-white
      on a light theme, near-black on a dark one. That inverts with the theme for free, and is
      the same choice Google Calendar exposes as Modern/Classic.
@@ -4697,9 +4697,20 @@ export const cardStyles = css`
      In sRGB this is a heuristic rather than a guarantee: it assumes a light theme's accents
      are mid-dark and a dark theme's are bright, which holds for the usual palette and fails
      for a pale yellow on a light theme. The relative-color block below replaces the heuristic with an
-     actual per-accent decision, so this rule is the floor rather than the intent. */
+     actual per-accent decision, so this rule is the floor rather than the intent.
+
+     The PAGE's background rather than the card's, because the ink has to be opaque and the
+     card's need not be: on background_color: transparent, or a theme's see-through card, the
+     card's color drew the title in nothing, and an icon in the pill with it, since its circle
+     is the ink. The page's color is on the same side of the theme as the card's, as the text
+     drawn on both says, and the icon's under-copy already trusts it to be opaque. A plain var()
+     chain, so nothing here can reach the color-function faults the tiers below are gated on
+     (#731, #742). */
   .allday-pill-filled {
-    color: var(--calendar-card-background-color, var(--card-background-color));
+    color: var(
+      --primary-background-color,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
     --badge-ground: color-mix(
       in srgb,
       var(--badge-solid) 85%,
