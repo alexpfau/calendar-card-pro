@@ -126,32 +126,31 @@ describe('every hover and press, by family (backlog item 558)', () => {
   it('paints each control in the family of what it rests on, pinned by value', () => {
     expect(table()).toEqual([
       // The toolbar: a filled control steps over its gray, a segment over its track, the month's
-      // button and a menu's row, which rest on nothing, wash.
+      // button, a menu's row and the filter menu's Show all and Hide all, which rest on nothing,
+      // wash (backlog item 571).
       'card | .toolbar-button.close-button:hover | color-mix( in srgb, var(--error-color, #db4437) 24%, var(--calendar-card-toolbar-fill) )',
       'card | .toolbar-button.close-button:active | color-mix( in srgb, var(--error-color, #db4437) 32%, var(--calendar-card-toolbar-fill) )',
       'card | .toolbar-button:hover | fill',
       'card | .date-navigation-segment:hover | fill',
-      'card | .legend-menu-action:not(.unavailable):hover | fill',
       'card | .view-switcher-segment:not(.selected):hover | step',
       'card | .custom-menu-row:hover | wash',
       'card | .layout-menu-row:not(.selected):hover | wash',
+      'card | .legend-menu-row:hover | wash',
+      'card | .legend-menu-action:not(.unavailable):hover | wash',
       'card | .toolbar-month-button:hover | wash',
       'card | .toolbar-button:active | fill',
       'card | .date-navigation-segment:active | fill',
-      'card | .legend-menu-action:not(.unavailable):active | fill',
       'card | .view-switcher-segment:not(.selected):active | step',
       'card | .custom-menu-row:active | wash',
       'card | .layout-menu-row:not(.selected):active | wash',
+      'card | .legend-menu-row:active | wash',
+      'card | .legend-menu-action:not(.unavailable):active | wash',
       'card | .toolbar-month-button:active | wash',
-      // A shown calendar steps its own tint; a hidden one rests on the gray.
+      // A shown calendar's chip steps its own tint; a hidden one rests on the gray.
       'card | .legend-chip:hover | color-mix(in srgb, var(--calendar-card-legend-color) 34%, transparent)',
-      'card | .legend-menu-row:hover | color-mix(in srgb, var(--calendar-card-legend-color) 34%, transparent)',
       'card | .legend-chip.hidden-calendar:hover | fill',
-      'card | .legend-menu-row.hidden-calendar:hover | fill',
       'card | .legend-chip:active | color-mix(in srgb, var(--calendar-card-legend-color) 44%, transparent)',
-      'card | .legend-menu-row:active | color-mix(in srgb, var(--calendar-card-legend-color) 44%, transparent)',
       'card | .legend-chip.hidden-calendar:active | fill',
-      'card | .legend-menu-row.hidden-calendar:active | fill',
       // Events, days that add and every "+N more" wash.
       'card | .event-interactive:hover | wash',
       'card | .event-interactive:active | wash',
@@ -173,10 +172,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // The open sidebar button steps over its own fill.
       'seams | .todos-button.pressed:hover | step',
       'seams | .todos-button.pressed:active | step',
-      // The button opening a person's split in the filter's menu rests on the gray, as Show all
-      // and Hide all do (backlog item 563).
-      'seams | .legend-menu-disclose:hover | fill',
-      'seams | .legend-menu-disclose:active | fill',
+      // The button opening a person's split in the filter's menu rests on nothing beside the
+      // person's row, and steps as the row washes (backlog items 563, 571).
+      'seams | .legend-menu-disclose:hover | step',
+      'seams | .legend-menu-disclose:active | step',
       // To-dos: a row and everything resting on nothing wash, as the rows do.
       'todos | .todo-row > .todo-body:hover | wash',
       'todos | .todo-view-surface button.todo-row.todo-failed:hover | wash',

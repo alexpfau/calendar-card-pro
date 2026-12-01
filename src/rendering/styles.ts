@@ -1742,7 +1742,6 @@ export const cardStyles = css`
     background-color: var(--primary-background-color);
   }
 
-  .legend-menu-list,
   .custom-menu-list,
   .layout-menu-list {
     display: flex;
@@ -1750,28 +1749,47 @@ export const cardStyles = css`
     gap: 4px;
   }
 
-  /* Show all and Hide all, side by side above the calendars and as wide as each other: two of
-     the toolbar's neutral pills, so they read as commands rather than as two more calendars,
-     whose rows are tinted. A name too long for half the menu wraps inside its pill rather than
-     widening the menu past the screen. Set apart from the calendars by the menu's own padding. */
+  /* The filter's menu (backlog item 571): rows on the menu's own surface, 2px apart, a calendar's
+     color carried by its checkbox alone, so the rows read as one list rather than a stack of
+     colored slabs. A hairline frames the menu, since its rows no longer do. */
+  .legend-menu {
+    min-width: 248px;
+    padding: 8px;
+    border: 1px solid var(--divider-color);
+  }
+
+  .legend-menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* Show all and Hide all, side by side above the calendars and as wide as each other: text
+     buttons in the theme's accent, as a menu's commands are, over a hairline that sets them apart
+     from the calendars. The accent is drawn as an event's title draws its calendar's color, by the
+     event ink further down, which holds it to 4.5:1 or more on the default themes for every
+     Material primary. A name too long for half the menu wraps rather than widening the menu past
+     the screen. */
   .legend-menu-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 4px;
     margin-block-end: 6px;
+    padding-block-end: 4px;
+    border-block-end: 1px solid var(--divider-color);
   }
 
   .legend-menu-action {
     box-sizing: border-box;
     min-width: 0;
-    min-height: 36px;
+    min-height: 44px;
     margin: 0;
     padding-block: 4px;
     padding-inline: 12px;
     border: none;
-    border-radius: 18px;
-    background: var(--calendar-card-toolbar-fill);
-    color: var(--primary-text-color);
+    border-radius: 8px;
+    --calendar-card-accent-ink-source: var(--primary-color);
+    background: transparent;
+    color: var(--calendar-card-accent-ink);
     font-family: inherit;
     font-size: inherit;
     font-weight: var(--ha-font-weight-medium, 500);
@@ -1790,34 +1808,124 @@ export const cardStyles = css`
   }
 
   /* Padded by inline side, so a right-to-left menu mirrors its rows: the check sits as far
-     from the right edge there as from the left one in left-to-right. */
+     from the right edge there as from the left one in left-to-right. A hidden calendar dims its
+     name as well as emptying its box, so it never rests on color alone, and keeps its weight: the
+     menu sizes to its rows and is placed again after every change, so a name drawn narrower
+     would resize or move the menu under the next press. */
   .legend-menu-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     box-sizing: border-box;
-    min-height: 40px;
+    min-height: 44px;
     padding-block: 4px;
     padding-inline: 10px 12px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--calendar-card-legend-color) 24%, transparent);
+    border-radius: 8px;
     font-weight: var(--ha-font-weight-medium, 500);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
 
   .legend-menu-row.hidden-calendar {
-    background: var(--calendar-card-toolbar-fill);
     color: var(--secondary-text-color);
   }
 
+  /* The checkbox carries the calendar's color. Shown, it is filled in the color and checked;
+     a person partly shown takes a dash instead. A faint gray rim keeps a pale or a dark fill apart
+     from the surface. Hidden, it is an empty box outlined in the color mixed half and half with
+     the text color, which holds 3:1 on the menu for any color on the default themes (at least
+     3.4:1 in a sweep of the sRGB cube, light and dark); without color-mix() it is the color itself.
+     The check and the dash are black or white, whichever holds more contrast on the fill (below).
+     All three draw --calendar-card-legend-solid, the color made opaque where relative colors are
+     known (below): a translucent color would let the menu show through the box, so the fill would
+     not be the color the ink was picked for. */
   .legend-menu-check {
+    --calendar-card-legend-solid: var(--calendar-card-legend-color);
+    --calendar-card-legend-ink: #fff;
+    display: grid;
     flex: none;
+    place-content: center;
+    box-sizing: border-box;
     width: 18px;
     height: 18px;
     margin: 0;
-    accent-color: var(--calendar-card-legend-color);
+    border: 1.5px solid var(--calendar-card-legend-solid);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--calendar-card-legend-ink);
+    appearance: none;
     cursor: pointer;
+  }
+
+  .legend-menu-check:checked,
+  .legend-menu-check:indeterminate {
+    border: 1px solid rgba(128, 128, 128, 0.4);
+    background: var(--calendar-card-legend-solid);
+  }
+
+  .legend-menu-check:checked::before,
+  .legend-menu-check:indeterminate::before {
+    content: '';
+    width: 10px;
+  }
+
+  /* A check drawn as two borders turned a quarter, which stays a check in a right-to-left menu. */
+  .legend-menu-check:checked::before {
+    box-sizing: border-box;
+    height: 6px;
+    border-block-end: 2px solid;
+    border-inline-start: 2px solid;
+    transform: translateY(-1px) rotate(-45deg);
+    direction: ltr;
+  }
+
+  .legend-menu-check:indeterminate::before {
+    height: 2px;
+    border: none;
+    border-radius: 1px;
+    background: currentColor;
+    transform: none;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .legend-menu-check {
+      border-color: color-mix(
+        in srgb,
+        var(--calendar-card-legend-solid) 50%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  /* The ink, by WCAG 2's own rule, as the popover picks Save's (popover-shell.ts): in XYZ, y is
+     the relative luminance WCAG 2 reads, and 0.179 is where black and white hold the same
+     contrast, so below it the ink is D65's white and above it black. CSS lab() reads the same
+     lightness in one channel but in D50, which picks the weaker ink for some saturated blues.
+     Gated as the card's relative colors are (#731, #742); elsewhere the ink stays white, as the
+     popover's does, and a translucent color stays translucent. The ink is read from the opaque
+     color and is opaque itself, so a translucent calendar's check holds as an opaque one's does. */
+  @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .legend-menu-check {
+      --calendar-card-legend-solid: rgb(from var(--calendar-card-legend-color) r g b / 1);
+      --calendar-card-legend-ink: color(
+        from var(--calendar-card-legend-solid) xyz-d65
+          calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1)
+          calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1
+      );
+    }
+  }
+
+  /* Forced colors drop the fill, so the system's own checkbox comes back: checked, unchecked and
+     mixed in system colors. */
+  @media (forced-colors: active) {
+    .legend-menu-check {
+      appearance: auto;
+    }
+
+    .legend-menu-check::before {
+      display: none;
+    }
   }
 
   .legend-menu-label,
@@ -1865,8 +1973,7 @@ export const cardStyles = css`
      jumped from nothing to the gray and the accent at once, about three times an event's step. */
   @media (hover: hover) {
     .toolbar-button:hover,
-    .date-navigation-segment:hover,
-    .legend-menu-action:not(.unavailable):hover {
+    .date-navigation-segment:hover {
       background: var(--calendar-card-toolbar-fill-hover);
     }
 
@@ -1876,14 +1983,15 @@ export const cardStyles = css`
 
     .custom-menu-row:hover,
     .layout-menu-row:not(.selected):hover,
+    .legend-menu-row:hover,
+    .legend-menu-action:not(.unavailable):hover,
     .toolbar-month-button:hover {
       background: ${EVENT_WASH_HOVER};
     }
   }
 
   .toolbar-button:active,
-  .date-navigation-segment:active,
-  .legend-menu-action:not(.unavailable):active {
+  .date-navigation-segment:active {
     background: var(--calendar-card-toolbar-fill-pressed);
   }
 
@@ -1893,6 +2001,8 @@ export const cardStyles = css`
 
   .custom-menu-row:active,
   .layout-menu-row:not(.selected):active,
+  .legend-menu-row:active,
+  .legend-menu-action:not(.unavailable):active,
   .toolbar-month-button:active {
     background: ${EVENT_WASH_PRESSED};
   }
@@ -1902,6 +2012,8 @@ export const cardStyles = css`
     @media (hover: hover) {
       .custom-menu-row:hover,
       .layout-menu-row:not(.selected):hover,
+      .legend-menu-row:hover,
+      .legend-menu-action:not(.unavailable):hover,
       .toolbar-month-button:hover {
         background: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       }
@@ -1909,32 +2021,30 @@ export const cardStyles = css`
 
     .custom-menu-row:active,
     .layout-menu-row:not(.selected):active,
+    .legend-menu-row:active,
+    .legend-menu-action:not(.unavailable):active,
     .toolbar-month-button:active {
       background: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
   }
 
-  /* A shown calendar's chip or row deepens its own tint under the pointer and while pressed;
-     a hidden one's takes the toolbar's hover and press over its gray, as every control does. */
+  /* A shown calendar's chip deepens its own tint under the pointer and while pressed; a hidden
+     one's takes the toolbar's hover and press over its gray, as every control does. */
   @media (hover: hover) {
-    .legend-chip:hover,
-    .legend-menu-row:hover {
+    .legend-chip:hover {
       background: color-mix(in srgb, var(--calendar-card-legend-color) 34%, transparent);
     }
 
-    .legend-chip.hidden-calendar:hover,
-    .legend-menu-row.hidden-calendar:hover {
+    .legend-chip.hidden-calendar:hover {
       background: var(--calendar-card-toolbar-fill-hover);
     }
   }
 
-  .legend-chip:active,
-  .legend-menu-row:active {
+  .legend-chip:active {
     background: color-mix(in srgb, var(--calendar-card-legend-color) 44%, transparent);
   }
 
-  .legend-chip.hidden-calendar:active,
-  .legend-menu-row.hidden-calendar:active {
+  .legend-chip.hidden-calendar:active {
     background: var(--calendar-card-toolbar-fill-pressed);
   }
 
@@ -1943,26 +2053,22 @@ export const cardStyles = css`
      the tint's strengths and is ringed in the accent, which keeps the legend the key to the
      colors below. A hidden one keeps the toolbar's gray, without the ring. */
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .legend-chip,
-    .legend-menu-row {
+    .legend-chip {
       background: rgba(128, 128, 128, 0.24);
       box-shadow: inset 0 0 0 2px var(--calendar-card-legend-color);
     }
 
-    .legend-chip.hidden-calendar,
-    .legend-menu-row.hidden-calendar {
+    .legend-chip.hidden-calendar {
       box-shadow: none;
     }
 
     @media (hover: hover) {
-      .legend-chip:hover,
-      .legend-menu-row:hover {
+      .legend-chip:hover {
         background: rgba(128, 128, 128, 0.34);
       }
     }
 
-    .legend-chip:active,
-    .legend-menu-row:active {
+    .legend-chip:active {
       background: rgba(128, 128, 128, 0.44);
     }
   }
@@ -2018,6 +2124,12 @@ export const cardStyles = css`
   .layout-menu-row:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: -2px;
+  }
+
+  /* The row draws the ring, so the box inside it does not draw a second one. Where :has is not
+     supported this never matches, and the box keeps the browser's own ring. */
+  .legend-menu-row:has(.legend-menu-check:focus-visible) > .legend-menu-check {
+    outline: none;
   }
 
   /* ===== WEEK NUMBER & SEPARATOR STYLES ===== */
@@ -2641,7 +2753,8 @@ export const cardStyles = css`
    *
    * The renderer writes the accent to --calendar-card-accent-ink-source on the event element
    * and points each governed text property at this one, so the three tiers below are the
-   * only place the mix is stated. accent-text.ts carries the other half of the reasoning,
+   * only place the mix is stated. The filter menu's Show all and Hide all take the same ink,
+   * with the theme's primary as their source (backlog item 571). accent-text.ts carries the other half of the reasoning,
    * including why the progress bar is NOT painted from here.
    *
    * The weights are --badge-ink's, deliberately, and the tiers are the same three: an sRGB
@@ -2649,7 +2762,8 @@ export const cardStyles = css`
    * back. An event's title and the badge sitting inside it are two inks derived from one
    * accent; deriving them by two different rules is a difference a user can see and cannot
    * explain. */
-  .event {
+  .event,
+  .legend-menu-action {
     --calendar-card-accent-ink: color-mix(
       in srgb,
       var(--calendar-card-accent-ink-source) 30%,
@@ -2661,13 +2775,15 @@ export const cardStyles = css`
      raw accent is no text color, for the reason above, so the floor is the theme's text color:
      the text stays as legible as the rest of the card and gives up only the hue. */
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .event {
+    .event,
+    .legend-menu-action {
       --calendar-card-accent-ink: var(--primary-text-color);
     }
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
-    .event {
+    .event,
+    .legend-menu-action {
       --calendar-card-accent-ink: color-mix(
         in oklab,
         var(--calendar-card-accent-ink-source) 45%,
@@ -2679,7 +2795,8 @@ export const cardStyles = css`
   /* Gated as the all-day badge's relative-color tier is (#731, #742). */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
-    .event {
+    .event,
+    .legend-menu-action {
       --calendar-card-accent-ink: oklab(
         from
           color-mix(in oklab, var(--calendar-card-accent-ink-source) 45%, var(--primary-text-color))
