@@ -20,6 +20,7 @@ import { itemSession } from './popover';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
+import { type Slide, createSlide } from './slide';
 import { createTodoStore } from './store';
 import { todoStrings } from './strings';
 import { todoStyles } from './styles';
@@ -59,6 +60,13 @@ export function install(kit: TodoKit): TodoRuntime {
   const handedTo = new WeakMap<TodoHost, string>();
   /** Hosts whose sidebar opens in Today mode on the Overdue heading once it is made. */
   const toOverdue = new WeakSet<TodoHost>();
+  /** Each host's slide and fade (backlog item 459), made the first time it plays. */
+  const slides = new WeakMap<TodoHost, Slide>();
+  const slideOf = (host: TodoHost): Slide => {
+    let slide = slides.get(host);
+    if (!slide) slides.set(host, (slide = createSlide(host)));
+    return slide;
+  };
 
   /**
    * A handoff from the sidebar into the To-dos view (spec §8.7): the view is told the destination,
@@ -86,6 +94,8 @@ export function install(kit: TodoKit): TodoRuntime {
       handoff(host, 'today');
       return;
     }
+    // It slides in as `◧` opens it.
+    if (!host.leftOpen()) slideOf(host).left();
     host.openSidebar();
     const sidebar = sidebars.get(host);
     if (sidebar) sidebar.showOverdue();
@@ -211,6 +221,8 @@ export function install(kit: TodoKit): TodoRuntime {
       if (onPage(host)) sessionOf(host).sync();
     },
     release(host) {
+      slides.get(host)?.dispose();
+      slides.delete(host);
       const session = sessions.get(host);
       if (!session) return;
       sessions.delete(host);
@@ -219,6 +231,11 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     add(host, anchor) {
       views.get(host)?.add(anchor);
+    },
+    motion(host, change) {
+      if (!onPage(host)) return;
+      if (change === 'left') slideOf(host).left();
+      else slideOf(host).body();
     },
     sharedAdd(host, press) {
       return onPage(host) ? sharedAdd(sessionOf(host), press) : undefined;

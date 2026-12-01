@@ -307,3 +307,14 @@ the card's whole body.
   values the card's stylesheet names once (`styles.ts` › `EVENT_WASH_HOVER`, handed on by
   `todo-styles.ts`). A list's ring takes its own color, or the next of an automatic palette of
   theme colors kept clear of the card's calendars (`colors.ts` › `listColors`).
+- **Motion** (backlog item 459). In the sidebar's scroller and the To-dos view's pane, a block that
+  left (a row, or the section, fold or line that went with it) is put back where it sat as an
+  inert copy, out of every query the surfaces make, then fades and closes its room; a block that
+  arrived opens its room and fades in (`motion.ts` › `createRowMotion`). Both change the room the
+  rows take, so what follows them moves by layout. Rows are noted by structure before each draw and
+  nothing is measured unless something left or arrived. A surface skips a draw that changes its
+  pane, mode or measurements, and a press on a row that moves is ignored until it stops. `◧` and
+  a switch of body reach `todos.js` through `TodoRuntime.motion`, called before the change: the
+  sidebar or the rail slides with what stands beside it, each part of the heading row by its own
+  offset so the date navigation stays put, and a new body fades in (`slide.ts`). None of it plays
+  where the system asks for less motion, and a card without lists never calls it.

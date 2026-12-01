@@ -21,6 +21,7 @@ import { fillLists, fillToday, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
+import { createRowMotion } from './motion';
 import { addSession, checkoffText, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
@@ -177,6 +178,9 @@ export function createSidebar(
 
   const strings = () => session.strings();
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
+  /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
+  const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
+  const motion = createRowMotion(() => host.inert());
 
   /** What a mode draws: Lists where Today is not offered (spec §6.5). */
   const drawnAs = (wanted: SidebarMode, model: Model): SidebarMode =>
@@ -377,7 +381,8 @@ export function createSidebar(
   const press = (ev: MouseEvent, row: RowModel) => {
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
-    const moved = Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS;
+    const moved =
+      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box);
     if (
       host.inert() ||
       moved ||
@@ -438,6 +443,7 @@ export function createSidebar(
   const chooseMode = (next: SidebarMode) => {
     if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
     host.store({ sidebarMode: next });
+    motion.skip();
     release();
     host.requestUpdate();
   };
@@ -828,11 +834,13 @@ export function createSidebar(
                     ? session.label(model.lists.find((list) => list.id === slot.listId)!)
                     : undefined,
                   press: (ev) => press(ev, slot),
-                  open: (anchor) =>
+                  open: (anchor) => {
+                    if (motion.moving(anchor)) return;
                     openPopover(
                       itemSession(session, slot.listId, slot.key, () => host.requestUpdate()),
                       anchor,
-                    ),
+                    );
+                  },
                   prefix: 'todo-sb',
                 },
               ),
@@ -938,6 +946,8 @@ export function createSidebar(
     twoLine = twoLine
       ? titleRoom < TWO_LINE_BELOW + TWO_LINE_HYSTERESIS
       : titleRoom < TWO_LINE_BELOW;
+    // A new measurement shares the room out afresh, which is drawn at once.
+    motion.skip();
     host.requestUpdate();
   };
 
@@ -960,6 +970,7 @@ export function createSidebar(
     if (host.inert()) return;
     if (modeOf(session.model()) !== 'today') {
       host.store({ sidebarMode: 'today' });
+      motion.skip();
       release();
     }
     toOverdue = true;
@@ -977,6 +988,7 @@ export function createSidebar(
     },
 
     render(): TemplateResult {
+      motion.before(scroller());
       const s = strings();
       const model = session.model();
       const language = host.language();
@@ -1142,6 +1154,7 @@ export function createSidebar(
 
     updated(): void {
       const surface = root();
+      motion.after(scroller());
       if (!surface) return;
       if (toOverdue) {
         const heading = surface.querySelector<HTMLElement>('.todo-sb-section-overdue');
@@ -1240,6 +1253,7 @@ export function createSidebar(
 
     dispose(): void {
       disposed = true;
+      motion.dispose();
       clearTimeout(idle);
       for (const timer of sentTimers) clearTimeout(timer);
       sentTimers.clear();

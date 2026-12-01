@@ -167,6 +167,8 @@ src/
 │   ├── sidebar-model.ts          # The sidebar's blocks in Lists and Today mode
 │   ├── fill.ts                   # How many rows each sidebar block draws, pure
 │   ├── sidebar.ts                # The sidebar, held still while a viewer works in it
+│   ├── motion.ts                 # Rows that leave and arrive, played out in place
+│   ├── slide.ts                  # The left column's slide, the new body's fade
 │   ├── view.ts                   # The To-dos view: rail, destinations, board and lists
 │   ├── add.ts                    # The add form's to-do half, its mode and its switch
 │   ├── popover.ts                # The popover's to-do sessions: details, editing, adding

@@ -48,6 +48,7 @@ import {
   settled,
   todayRows,
 } from './model';
+import { createRowMotion } from './motion';
 import { moveOffer, moveText, repeats } from './move';
 import type { AddOperation, Operation } from './ops';
 import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
@@ -210,6 +211,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
 
   const strings = () => session.strings();
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-view-surface') ?? null;
+  /** The pane's scroller, whose rows leave and arrive in place (backlog item 459). */
+  const paneBody = () => root()?.querySelector<HTMLElement>('.todo-pane-body') ?? null;
+  const motion = createRowMotion(() => host.inert());
 
   const railFits = () =>
     (host.width() ?? 0) >= RAIL_MIN_WIDTH && (bodyHeight === null || bodyHeight >= RAIL_MIN_HEIGHT);
@@ -249,6 +253,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     railStop = undefined;
     if (next !== destination) {
       releaseSettled(model);
+      motion.skip();
       destination = next;
       restoreScroll = true;
       notice = undefined;
@@ -290,6 +295,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const toggleRail = () => {
     if (host.inert()) return;
     releaseSettled(session.model());
+    motion.skip();
     host.toggleLeft();
   };
 
@@ -326,8 +332,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   const press = (ev: MouseEvent, row: RowModel, side: 'open' | 'done') => {
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
-    // A row whose place changed a moment ago is not where the finger aimed (R3-02).
-    const moved = Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS;
+    // A row whose place changed a moment ago, or that moves now, is not where the finger aimed
+    // (R3-02, backlog item 459).
+    const moved =
+      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box);
     if (
       host.inert() ||
       moved ||
@@ -1065,7 +1073,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       meta,
       {
         press: (ev) => press(ev, row, side),
-        open: (anchor) => openItem(row, anchor),
+        open: (anchor) => {
+          if (!motion.moving(anchor)) openItem(row, anchor);
+        },
         prefix: 'todo',
         info: true,
         keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
@@ -1187,7 +1197,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       const key = scheduledGroup(row.item.due, due.overdue, model.now);
       groups.set(key, [...(groups.get(key) ?? []), row]);
     }
-    return html`${[...groups].map(
+    // Keyed, so a group keeps its element when one before it goes (backlog item 459).
+    return html`${repeat(
+      [...groups],
+      ([key]) => key,
       ([key, members]) =>
         html`<section class="todo-group">
           <h3 class="todo-group-heading">${scheduledHeading(key, clock)}</h3>
@@ -1461,7 +1474,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         ? spinner()
         : html`<p class="todo-empty">${s.noCompleted}</p>`;
     }
-    return html`${groups.map(
+    return html`${repeat(
+      groups,
+      ({ list }) => list.id,
       ({ list, rows }) =>
         html`<section class="todo-group" data-group=${`completed:${list.id}`}>
           <div class="todo-group-head">
@@ -1701,6 +1716,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     canAdd: () => session.model().lists.some((list) => list.can.add),
 
     render(heading?: TemplateResult): TemplateResult {
+      motion.before(paneBody());
       const s = strings();
       const model = session.model();
       const active = deepActive();
@@ -1873,6 +1889,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     updated(): void {
       cancelRedraw();
       const surface = root();
+      motion.after(paneBody());
       if (drag && drag.surface !== surface) {
         drag.detach();
         drag = undefined;
@@ -2003,6 +2020,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       observer?.disconnect();
       observer = undefined;
       cancelRedraw();
+      motion.dispose();
       drag?.detach();
       drag = undefined;
       session.watchers.delete(watch);
