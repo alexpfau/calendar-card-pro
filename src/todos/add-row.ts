@@ -471,14 +471,27 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const needsTime = (list: ListModel) => list.keeps.time && !(list.mask & 16);
 
   /**
-   * Whether a row needs a time before it sends: its list keeps a date only with one, or it is a
-   * Today period's row past the period's last full hour, which has no time of its own to start at
-   * and would otherwise send its to-do to Any Time (backlog item 575).
+   * Whether a row is a Today period's past the period's last full hour, which has no time of its
+   * own to start at, so its to-do needs one chosen or it would land under Any Time (backlog item
+   * 575).
+   *
+   * @param rowKey - The row
+   * @returns Whether it is
    */
-  const asksTime = (list: ListModel, rowKey: string) => {
+  const pastLastHour = (rowKey: string) => {
     const place = sectionPlaces.get(rowKey);
-    return needsTime(list) || (!!place?.timed && place.due === undefined);
+    return !!place?.timed && place.due === undefined;
   };
+
+  /**
+   * Whether a dated draft's time menu asks for a time, offering no "No time", and says so with
+   * Required: its list keeps a date only with a time, or the row is past its last full hour.
+   *
+   * @param list - The row's list
+   * @param rowKey - The row
+   * @returns Whether it does
+   */
+  const asksTime = (list: ListModel, rowKey: string) => needsTime(list) || pastLastHour(rowKey);
 
   /** A draft's time as set, `HH:MM`, or empty. */
   const setTime = (due: DueDraft, list: ListModel) =>
@@ -580,8 +593,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
       else openLater(rowKey, stale);
       return;
     }
+    // A list that keeps a date only with a time asks for one only once a day is set (`dueFrom`
+    // returns null); undated, its to-do is sent with no due, as any list's is.
     const due = dueFrom(draft.due, list);
-    if (due === null || (asksTime(list, rowKey) && due.kind !== 'datetime')) {
+    if (due === null || (pastLastHour(rowKey) && due.kind !== 'datetime')) {
       state.touched = true;
       host.requestUpdate();
       openLater(rowKey, 'time');

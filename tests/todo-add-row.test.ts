@@ -970,6 +970,26 @@ describe('sending', () => {
     ]);
   });
 
+  it('sends an undated to-do from a list that keeps a date only with a time', async () => {
+    const at = home();
+    const card = await onList(TIMED, at);
+    await open(card);
+    // No date chosen, so no time is asked for: Return, Add and Ctrl+Return each send it undated.
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    await type(card, field(card), 'Mop');
+    $(card, '.todo-add-send')!.click();
+    await settle([card]);
+    await open(card);
+    await type(card, field(card), 'Dust');
+    await key(card, field(card), 'Enter', { ctrlKey: true });
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Bins in' }],
+      ['add_item', { item: 'Mop' }],
+      ['add_item', { item: 'Dust' }],
+    ]);
+  });
+
   it('sends notes and a date on a locked card, where adding stays', async () => {
     const at = home();
     const card = await onList(CHORES, at, { todos: { allow_edit: false, allow_delete: false } });
