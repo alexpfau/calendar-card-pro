@@ -624,6 +624,64 @@ describe('the label’s styles', () => {
     expect(of(' .label-icon')).toEqual(['--mdc-icon-size: 1em']);
     expect(of(' .calendar-label')).toEqual(['font-size: 1em']);
   });
+
+  it('center a row’s picture or icon on its title’s words, as an event’s are (570)', async () => {
+    // A to-do's words stay on their baseline, where an event's sit middle beside its label or in
+    // a centered row (the card's .summary-scroll): the label is a centered row of its own, one of
+    // the title's lines tall at the line's top, with no text in it for WebKit's clamp to count.
+    const LABELS = ['.label-image', '.label-icon'].map(
+      (part) => `.todo-title > .todo-label:has(> ${part}):not(:has(> .calendar-label))`,
+    );
+    const rules = declarations(todoStyles(css).cssText);
+    for (const label of LABELS) {
+      expect(
+        rules
+          .filter(({ selectors }) => selectors.includes(label))
+          .map(({ at, property, value }) => `${at.join(' ')} ${property}: ${value}`),
+      ).toEqual(
+        [
+          'display: inline-flex',
+          'align-items: center',
+          'block-size: 1lh',
+          'vertical-align: top',
+          'text-indent: 0',
+        ].map((each) => `@supports (block-size: 1lh) ${each}`),
+      );
+    }
+    expect(
+      declarations(cardStyles.cssText)
+        .filter(({ at, selectors }) => at.length === 0 && selectors.includes('.summary-scroll'))
+        .map(({ property, value }) => `${property}: ${value}`),
+    ).toContain('align-items: center');
+    // It reaches every row that leads its title with a list's picture: a calendar day's, and
+    // those of the sidebar's and the To-dos view's Today; and never a label with words in it,
+    // which as a row could not wrap.
+    const reached = (root: ParentNode, title: string) =>
+      !!$(titleOf(root, title), ':scope > .todo-label')?.matches(LABELS.join(', '));
+    const day = await mount({ view: 'list' });
+    expect(reached(day.shadowRoot!, 'Call the dentist')).toBe(true);
+    day.remove();
+    const worded = await mount({
+      view: 'list',
+      todo_lists: [{ entity: CHORES, label: [PERSON_ANNA, 'Chores'] }, SHOPPING],
+    });
+    expect(parts($(titleOf(worded.shadowRoot!, 'Call the dentist'), '.todo-label'))).toEqual([
+      `img:${ANNA_PICTURE}`,
+      'Chores',
+    ]);
+    expect(reached(worded.shadowRoot!, 'Call the dentist')).toBe(false);
+    worded.remove();
+    const sidebar = await mount({
+      view: 'grid',
+      todos: { sidebar: 'open', sidebar_mode: 'today' },
+    });
+    expect(reached(sidebar.shadowRoot!, 'Call the dentist')).toBe(true);
+    sidebar.remove();
+    const view = await mount({ view: 'todos' });
+    $(view.shadowRoot!, '.todo-tile[data-at="today"]')!.click();
+    await play(view);
+    expect(reached(view.shadowRoot!, 'Call the dentist')).toBe(true);
+  });
 });
 
 //-----------------------------------------------------------------------------

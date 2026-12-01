@@ -1552,6 +1552,34 @@ describe('the filter with lists', () => {
     ).toBe(false);
   });
 
+  it('spaces the rows of each section as the menu spaces a card’s without lists', async () => {
+    const card = await mount(MENU);
+    // The sections hold the rows and the people, so the list's own gap spaced only the two of
+    // them, and the rows inside each touched.
+    expect(
+      $$(card, '.legend-menu-section').flatMap((section) =>
+        [...section.children].map((child) => child.className),
+      ),
+    ).toEqual(
+      expect.arrayContaining(['legend-menu-heading', expect.stringMatching(/^legend-menu-row/)]),
+    );
+    /** A rule's declarations, by its selector. */
+    const of = (sheet: string, selector: string) =>
+      declarations(sheet)
+        .filter(({ at, selectors }) => at.length === 0 && selectors.includes(selector))
+        .map(({ property, value }) => `${property}: ${value}`);
+    expect(of(todoSeamStyles.cssText, '.legend-menu-section')).toEqual(
+      of(cardStyles.cssText, '.legend-menu-list'),
+    );
+    expect(of(todoSeamStyles.cssText, '.legend-menu-section')).toEqual([
+      'display: flex',
+      'flex-direction: column',
+      'gap: 4px',
+    ]);
+    // The gap is the room under a section's heading, which keeps its distance to its first row.
+    expect(of(todoSeamStyles.cssText, '.legend-menu-heading')).toContain('padding: 8px 12px 0');
+  });
+
   it('keeps a hidden list in the to-do choice, never in the calendars’ key, across a reload', async () => {
     const card = await mount(MENU);
     await toggle(card, CHORES);
