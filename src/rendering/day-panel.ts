@@ -34,7 +34,7 @@ import * as Activation from './activation';
 import * as Shell from './popover-shell';
 import { cardStyles } from './styles';
 import * as Constants from '../config/constants';
-import { dayRowsLineClasses } from '../config/day-line';
+import { dayRowsClasses } from '../config/day-line';
 import type * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
@@ -80,13 +80,18 @@ export interface DayPanelSource {
   /** The card's language as it is now, which the title and the rows are marked with. */
   language?(): string;
   /**
+   * Whether the panel's rows stand on the to-do axis (`DayLine.DAY_AXIS_CLASS`): while the card's
+   * lists put to-dos on its days. Neither of the two below is asked otherwise.
+   */
+  axis?(): boolean;
+  /**
    * Whether the panel's rows draw the day line (`config/day-line.ts`) through their items, in its
    * stem form: as List would draw it, on a card with lists, whichever layout opened the panel.
    */
   dayLine?(): boolean;
   /**
    * Whether the rows' events are tinted, as `rows()` draws them, which the line's classes say
-   * beside it (`dayRowsLineClasses`).
+   * beside it (`dayRowsClasses`).
    */
   tinted?(): boolean;
   /**
@@ -171,6 +176,20 @@ const PANEL_WIDTH = 360;
 
 /** Home Assistant's word for closing, and the English it falls back to for assistive technology. */
 const CLOSE = ['ui.common.close', 'Close'] as const;
+
+/**
+ * The rows' class: on the to-do axis, its class and, where the line is drawn, its stem form's
+ * beside it (`DayLine.dayRowsClasses`); the source asked nothing more off it.
+ *
+ * @param source - What the panel draws
+ * @returns The class attribute
+ */
+function rowsClass(source: DayPanelSource): string {
+  const axis = !!source.axis?.();
+  const line = axis && !!source.dayLine?.();
+  const classes = dayRowsClasses(axis, line, line && !!source.tinted?.());
+  return classes ? `day-panel-rows ${classes}` : 'day-panel-rows';
+}
 
 /** The close button each panel head's own part is drawn before (`beforeClose`). */
 const closeAnchors = new WeakMap<Element, Element>();
@@ -695,11 +714,7 @@ export class DayPanel extends Shell.PopoverShell {
             </button>
           </div>
           <div
-            class=${
-              params.source.dayLine?.()
-                ? `day-panel-rows ${dayRowsLineClasses(true, !!params.source.tinted?.())}`
-                : 'day-panel-rows'
-            }
+            class=${rowsClass(params.source)}
             lang=${language}
             style=${styleMap(params.source.styles())}
             @click=${this._onRowClick}

@@ -204,25 +204,39 @@ arrives, takes the renderer's own path, untouched.
   top-level value and the editor shows and strips the same values (`Value.toStoredConfig`). A
   layout drawing it marks its configuration (`withDayLine`), the today indicator then measured
   within the date where its position is unwritten (`_dayLine.anchorToday`, a `.day-anchor` box).
-  The card marks `ha-card` with `.day-line`, and the Day Panel its rows where the layout it opened
-  from draws the line, or from Month where List would (`DayPanelSource.dayLine`). The to-do
+  The card marks `ha-card` with `.day-line`, and the Day Panel's rows and the narrow month's Day
+  List, its staged copy too, where List would draw it, whichever layout opened the panel
+  (`_monthDayLine`, `DayPanelSource.dayLine`, `MonthNarrow.todoRows`). The to-do
   stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
   above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
-  reach from the gap to one gap short of its ring and from one gap past it to the row's end
-  (`.todo-item-last` ends it). No measuring: the ring is the segments' CSS anchor
-  (`--todo-day-ring`), so both gaps are `--day-line-ring-gap` whatever the font's metrics, and where
-  anchors are not read the ring's em box stands in; every other length is the bar's inset and
-  width. The leaves hand each event row where it starts
+  reach from the gap to its ring and from its ring to the row's end (`.todo-item-last` ends it),
+  meeting it, and stepping back 5px from a ring with keyboard focus. No measuring: the ring is the
+  segments' CSS anchor (`--todo-day-ring`), so the line meets it alike above and below whatever the
+  font's metrics, `--day-line-ring-gap` its gap, and where anchors are not read the ring's em box
+  stands in; every other length is the bar's inset and width. The leaves hand each event row where it starts
   or ends a run of events (`EventRun`), which a tinted event rounds there. Where the layout tints
-  its events the card adds `.events-tinted` beside `.day-line` (`DayPanelSource.tinted` for the
-  panel's rows), and under it the line keeps out of the boxes and their gaps: a to-do's `::before`
+  its events the card adds `.day-stems` and `.events-tinted` beside `.day-line`, and on a Month
+  day's rows always `.day-stems`, with `.events-tinted` where Month tints
+  (`DayLine.dayRowsClasses`, `DayPanelSource.tinted` for the panel's rows). Under `.day-stems`
+  the line keeps out of the events and their gaps: a to-do's `::before`
   draws only after another to-do, and its `::after` is a stem from its ring, meeting it, that ends
   in its own row, the bar's inset above the row's end, so it never reads `event_gap`. Without a
   time line, a text ending within half an em of its ring (`--todo-day-text`), one line, pushes
   that end past the ring and leaves it bare. A to-do row whose time line ends it moves the card's
   ink shift, 0.13em of the room above its title, under the time line (`--todo-ink-shift`), as an
   event row does, at most half its padding. List and Columns dates are headings while the line is
-  drawn (`dayLineDate`, `renderSharedDayHeader`).
+  drawn (`dayLineDate`, `renderSharedDayHeader`). While the lists put anything on the calendar's
+  days (`TodoRuntime.projects`), a Month day's rows put every ring and bar on one axis of their
+  own, half a ring in from the rows' start edge, and every title 13px past it, line or no line,
+  on every day alike (`_todoAxis`, `.day-axis`, `--todo-day-axis`); lists that put nothing there
+  leave the rows as a card without lists draws them (`todo-projection-goldens.test.ts`). The card
+  adds the class rather than the stylesheet reading the panel's rows, since the panel's element is
+  every card's and keeps the to-do stylesheet once a card with lists has attached it, which a card
+  whose days take to-dos does for every panel it opens (`DayPanelSource.axis`). The Day Panel's
+  styles are Month's whichever layout opened it.
+  An overdue row's time line leads with the overdue mark in place of the clock (`meta`); today's
+  count is the pill on a List or Columns date, drawn in the Day Panel's head before its close
+  button (`DayPanelSource.head`) and beside the Day List's header (`TodoLeaves.beside`).
 - **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
   leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its

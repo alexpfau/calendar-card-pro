@@ -35,18 +35,31 @@ export const TINTED_LINE_GAP = '4px';
 export const DAY_STEMS_CLASS = 'day-stems';
 
 /**
- * The classes a Month day's rows take for the line, the Day Panel's and a narrow month's Day
- * List's: none where it is not drawn, else its stem form whether tinted or not, since one day's
- * rows need no line to say which day they are, and `events-tinted` beside it while the rows'
- * events are tinted, as on the card.
+ * The class a Month day's rows take while the card's lists put to-dos on its days, the Day
+ * Panel's and a narrow month's Day List's (backlog item 553): their bars and rings stand on one
+ * axis of their own, every title past it, whether the line is drawn or not. The Day Panel's element
+ * is shared by every card on a dashboard, and keeps the to-do stylesheet once a card with lists has
+ * attached it, so its rows take the axis by this class rather than by being the panel's.
+ */
+export const DAY_AXIS_CLASS = 'day-axis';
+
+/**
+ * The classes a Month day's rows take, the Day Panel's and a narrow month's Day List's, its staged
+ * copy too: none off the axis, as on a card without lists; else {@link DAY_AXIS_CLASS}, and where
+ * the line is drawn its stem form whether tinted or not, since one day's rows need no line to say
+ * which day they are, with `events-tinted` beside it while the rows' events are tinted, as on the
+ * card.
  *
+ * @param axis - Whether the rows stand on the to-do axis
  * @param line - Whether the line is drawn (`drawsDayLine` for List)
  * @param tinted - Whether the rows' events are tinted
  * @returns The classes, space-separated, or an empty string
  */
-export function dayRowsLineClasses(line: boolean, tinted: boolean): string {
-  if (!line) return '';
-  return tinted ? `day-line ${DAY_STEMS_CLASS} events-tinted` : `day-line ${DAY_STEMS_CLASS}`;
+export function dayRowsClasses(axis: boolean, line: boolean, tinted: boolean): string {
+  if (!axis) return '';
+  if (!line) return DAY_AXIS_CLASS;
+  const stems = `${DAY_AXIS_CLASS} day-line ${DAY_STEMS_CLASS}`;
+  return tinted ? `${stems} events-tinted` : stems;
 }
 
 /**

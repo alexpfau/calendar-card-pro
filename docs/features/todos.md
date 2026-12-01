@@ -161,8 +161,9 @@ todos:
   in the event title's weight and `event_color`, its time on a line of its own after the event's
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
-  leaves it out as it leaves out an event's, keeping **Overdue**. Its circle stands where an event's
-  colored bar stands. With its time under its title, its text sits in its row as an event's sits
+  leaves it out as it leaves out an event's. An overdue to-do's time line reads **⊙ 8:00** in the
+  overdue color, the mark in the clock's place, or the mark alone without a time; screen readers
+  still hear **Overdue**. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
   in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
   each to-do's time at the end of its title's line, where those events put theirs.
@@ -191,7 +192,9 @@ todos:
   shown after the date until Home Assistant has the change.
 - While any list holds an overdue to-do, today carries a count, such as **⊙ 2** on today's date in
   List, under the date, and in Columns, beside it in the day's header, where the day's weather gives
-  way to it, or **2 overdue** at the top of today in Month and Grid. It opens the [sidebar](#the-sidebar) on its Overdue section, or the
+  way to it, or **2 overdue** at the top of today in Month and Grid. The day's panel shows it as
+  **⊙ 2** beside today's title, and a narrow month's list under its weeks beside the selected day's,
+  as **Today · ⊙ 2** on another day. It opens the [sidebar](#the-sidebar) on its Overdue section, or the
   [To-dos view](#the-to-dos-view) on Today where no sidebar fits.
 - On a folded compact List, `compact_events_to_show` counts a day's to-do rows with its events, in
   the order they are drawn, and `compact_days_to_show` counts a day of to-dos alone as a day; see
@@ -249,8 +252,9 @@ column:
 | `day_line` | string or boolean | `auto`  | `auto` draws it while a list shows on calendar days, `true` on any card with lists, `false` nowhere |
 
 - On untinted events, the line runs from a day's first row to its last, across the gaps between
-  them, and breaks between days. It never covers an event's bar and stops 2px short of each
-  circle, above and below alike, so a transparent card shows through. **+N more**, the overdue
+  them, and breaks between days. It never covers an event's bar and meets each circle's edge,
+  above and below alike, stepping back from a circle with keyboard focus to clear its focus ring.
+  Nothing is drawn behind a circle, so a transparent card shows through. **+N more**, the overdue
   count on the date and a day's **No events** get none.
 - Where `event_background_opacity` tints the events, the line keeps out of their boxes and the
   gaps between them, as their bars do. Each circle carries it below as a stem with a rounded end,
@@ -258,13 +262,18 @@ column:
   its row, where a bar ends in its box, beside the to-do's last line, whether that holds its time
   or the end of a title that wraps. A to-do of one line with no time stands as a bare circle. A
   stem ends there whatever `event_gap` is.
+- The day's panel and a narrow month's list under its weeks show a single day, so they draw only
+  those stems, tinted or not: no line joins an event, and each event keeps its own bar in its
+  calendar's color. While the lists put to-dos on any calendar day, their circles and bars stand
+  on one line down the rows of every day, the circles' edge in line with the day's title, and
+  every title starts at one place, whether the line is drawn or not. Lists that put nothing on a
+  day leave both drawn as on a card without lists.
 - It is as wide as the bars, `vertical_line_width`, so `none` hides it with them. Its color is
   `--calendar-card-day-line-color`; see [To-do Colors](/features/theming#to-do-colors).
 - Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
-  Grid and Month draw no line in their own days. The day's panel draws it through the day's rows
-  when it opens from List or Columns while they draw it, and from Month as List would: from the
-  `list:` block or the top level, never `month:`. A card without lists never draws it, whatever
-  `day_line` says.
+  Grid and Month draw no line in their own days. The day's panel and a narrow month's list draw it
+  as List would, from the `list:` block or the top level, never `month:` or `column:`, whichever
+  layout opened the panel. A card without lists never draws it, whatever `day_line` says.
 - While it is drawn, List puts each date at the top of its day and the today indicator beside the
   date's number, and a card whose top-level `event_background_opacity` tints its events sets them
   4px apart, to-dos with them. Each applies only where nothing is written: a

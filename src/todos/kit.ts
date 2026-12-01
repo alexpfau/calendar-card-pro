@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 27;
+export const KIT_VERSION = 28;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -402,6 +402,12 @@ export interface TodoRuntime {
    * Panel hold them, from the landing that projects them (spec §4.6, §4.7).
    */
   todosOn?(start: Date, days: number, host: TodoHost): unknown[];
+  /**
+   * Whether the lists put anything on the calendar's days: a to-do due on a day, or today's
+   * overdue count. A Month day's rows stand on the to-do axis while they do (backlog item 553), so
+   * a card whose lists put nothing there draws its days as one without lists.
+   */
+  projects?(host: TodoHost): boolean;
   /**
    * After the card's every update while its calendar's days hold to-dos: focus a route moved,
    * and the chain a focused to-do that left hands focus down (spec §8.7, §13.3).

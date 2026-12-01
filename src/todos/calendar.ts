@@ -99,6 +99,7 @@ export interface CalendarParts {
   compose(days: EventsByDay[], host: TodoHost): EventsByDay[];
   gridMoved(host: TodoHost): boolean;
   todosOn(start: Date, days: number, host: TodoHost): unknown[];
+  projects(host: TodoHost): boolean;
   readonly leaves: TodoLeaves;
   updated(host: TodoHost): void;
   /** Grid painted, moved or took away a new or dragged event's block outside an update. */
@@ -1374,6 +1375,12 @@ export function createCalendar(
         if (!todos?.length && !todayOverdue) return undefined;
         return calendarDay(session, key, todos ?? [], projection, calendar, todayOverdue);
       });
+    },
+    projects(host) {
+      const session = sessionOf(host);
+      if (!session) return false;
+      const projection = project(session);
+      return projection.days.size > 0 || projection.overdue > 0;
     },
     leaves,
     gridMoved(host) {

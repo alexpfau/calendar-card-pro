@@ -2356,19 +2356,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline-start: 8px;
     }
 
-    /* The Day List's and the Day Panel's rows have no gutter before the bar, so the clip at their
-       start, a narrow month's body and the panel's rows, is opened the same way: by the check
-       target's 8px in Month, which draws no day line, and in the panel by the 12px a ring
-       centered on the bar takes with its focus ring, for a panel opened from a layout drawing the
-       line. */
-    .calendar-card-pro.month-view .content-container:has(.month-day-table td.todo-cell) {
+    /* The Day List's and the Day Panel's rows have no gutter before their axis, a ring's start
+       edge on their own (backlog item 553), and its check target and hover wash reach about 5px
+       past it in a 14px font; so the clip at their start, a narrow month's body and the panel's
+       rows, is opened by 8px, and nothing inside them moves. */
+    .calendar-card-pro.month-view .content-container:has(.month-day-table td.todo-cell),
+    .day-panel-rows:has(.month-day-table td.todo-cell) {
       margin-inline-start: -8px;
       padding-inline-start: 8px;
-    }
-
-    .day-panel-rows:has(.month-day-table td.todo-cell) {
-      margin-inline-start: -12px;
-      padding-inline-start: 12px;
     }
 
     /* In the overlay the Day List's rows scroll, and the scroll box clips at its own start too. */
@@ -2531,6 +2526,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: var(--calendar-card-icon-size-time, 14px);
       margin-inline-end: 4px;
       vertical-align: top;
+    }
+
+    /* Beside the title, the time's text gives the line its baseline, which the title's meets: the
+       mark has none, so as the first box it would lend its bottom edge and raise the time 3px. */
+    .todo-cell.todo-time-beside .todo-meta .time-actual > span {
+      align-self: baseline;
+    }
+
+    .todo-cell.todo-time-beside .todo-meta .time-actual > .todo-overdue-glyph {
+      align-self: center;
     }
 
     /* time_position: title: the time without its clock at the end of the title's line, or of a
@@ -2776,9 +2781,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
        A neutral line through a List or Columns day's items on a card drawing it (the card's
        day-line class, config/day-line.ts): on the events' accent bars' axis, at their width,
-       drawn as segments so it never paints over a bar and stops short of each to-do's ring by one
-       gap, the same above it and below,
-       with nothing painted behind a ring, so a transparent card or a tint shows through it. It
+       drawn as segments so it never paints over a bar and meets each to-do's ring at its edge,
+       above it and below (backlog item 553), stepping back 5px on keyboard focus, clear of the
+       focus ring's 2px outline 2px out, with that end round, and with nothing painted behind a
+       ring, so a transparent card or a tint shows through it. It
        runs from the day's first item to its last, the overdue count on the date aside, across the
        gaps between items, and breaks between days. Decorative: generated
        content with no text, which ignores the pointer and which assistive technology never
@@ -2790,14 +2796,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        unless it is the day's last item. The ring stands on the bar's axis, at the bar's inset
        (4px inside a tinted event, 0 untinted) plus half its width, in its 26px check target.
 
-       The segments end at the ring's own box (backlog item 521): the ring is their anchor, so the
-       gap is the same above it and below whatever the font, since the ring stands on its title's
+       The segments end at the ring's own box (backlog item 521): the ring is their anchor, so they
+       meet it the same above and below whatever the font, since the ring stands on its title's
        baseline (Rings Beside Words) and where that falls depends on the font's metrics. A Columns
        row too narrow for its check draws its ring before its title, and that ring is the anchor
        there. Where anchors are not supported, they end where a check's ring's box is in the event's
        font, its top the event's padding plus 0.225em, less the row's ink shift, its size 1.15em:
-       within half a pixel of the 2px for a check's ring, and 0.15em more for the narrow ring,
-       which is 0.85em.
+       within half a pixel of a check's ring, and 0.15em short of the narrow ring, which is 0.85em.
+
+       A ring in the Day Panel stands on 2px of the glass's backing (backlog item 513), painted
+       with it, so the segment above it is lifted over the row there, as the one below already is
+       by coming after it. Elsewhere it stays under the row, beneath the lanes' pinned dates.
 
        Its color is 20% of the text color (backlog item 538), about 1.5:1 against the card in
        light mode and 1.7:1 in dark: a guide that stays behind the bars, the rings and the text.
@@ -2808,7 +2817,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --calendar-card-day-line-color,
         color-mix(in srgb, var(--primary-text-color) 20%, transparent)
       );
-      --day-line-ring-gap: 2px;
+      --day-line-ring-gap: 0px;
     }
 
     /* Where anchors are not supported, a ring's box in its row, raised with its text by the row's
@@ -2890,13 +2899,48 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
     }
 
-    /* ===== The day line among tinted events (backlog item 539) =====
+    .day-line .todo-cell-todo:has(.todo-ring:focus-visible) {
+      --day-line-ring-gap: 5px;
+    }
 
-       Where events are tinted (events-tinted beside day-line, which the card adds while the
-       layout's event_background_opacity is above 0), an event is a box with its bar inset in it,
-       round at both ends and clear of the box's edges. The line keeps the same manner: it stays out
-       of the boxes and the gaps between them, and each to-do's ring carries it as a stem, as a box
-       carries its bar.
+    .day-line .todo-cell-todo:has(.todo-ring:focus-visible)::before {
+      border-end-start-radius: 999px;
+      border-end-end-radius: 999px;
+    }
+
+    .day-line .todo-cell-todo:has(.todo-ring:focus-visible)::after {
+      border-start-start-radius: 999px;
+      border-start-end-radius: 999px;
+    }
+
+    /* A focused ring close under its row's top leaves its segment above no length, so the one
+       above it, the row before's, ends round in its place. */
+    .day-line
+      .day-table
+      tr:has(+ tr > td.todo-cell-todo .todo-ring:focus-visible)
+      > td.todo-cell-todo::after,
+    .day-line
+      .month-day-table
+      tr:has(+ tr > td.todo-cell-todo .todo-ring:focus-visible)
+      > td.todo-cell-todo::after,
+    .day-line
+      .column-events
+      > .todo-cell-todo:has(+ .todo-cell-todo .todo-ring:focus-visible)::after {
+      border-end-start-radius: 999px;
+      border-end-end-radius: 999px;
+    }
+
+    .day-line .month-day-table td.todo-cell-todo::before {
+      z-index: 1;
+    }
+
+    /* ===== The day line's stem form (backlog items 539, 553) =====
+
+       Under day-stems beside day-line, which the card adds in List and Columns while the layout's
+       event_background_opacity is above 0, an event being a box with its bar inset in it, and on
+       the Day Panel's and the Day List's rows always, one day's rows needing no line to say which
+       day they are (config/day-line.ts). The line keeps out of the events and the gaps between
+       them, and each to-do's ring carries it as a stem, as a box carries its bar.
 
        - Above a ring, a segment only where a to-do comes before it, joining the two rings into one
          line across the gap between them where there is one. After an event, or first in its day,
@@ -2911,60 +2955,43 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
          bare: its end is then pushed past the ring, which leaves it no length. Where anchors
          are not supported, the row's height stands in for the text's: under 1.875em of text,
          between one line's 1.55em and two lines' 2.75em, is one line.
-       - It meets the ring's edge, the gap at the ring 0. On keyboard focus it steps back 5px, clear
-         of the focus ring's 2px outline 2px out, and rounds that end too.
-       - A ring in the Day Panel stands on 2px of the glass's backing (backlog item 513), painted
-         with it, so the segment above it is lifted over the row there, as the one below already is
-         by coming after it. Elsewhere it stays under the row, beneath the lanes' pinned dates.
 
        Every segment keeps the line's color, width and axis, and forced colors still hide them all
        (the rules there reach these pseudo-elements by their base selectors). */
-    .day-line.events-tinted {
-      --day-line-ring-gap: 0px;
-    }
-
-    .day-line.events-tinted .todo-cell-todo:has(.todo-ring:focus-visible) {
-      --day-line-ring-gap: 5px;
-    }
-
-    .day-line.events-tinted .day-table td.event:not(.todo-cell)::before,
-    .day-line.events-tinted .month-day-table td.event:not(.todo-cell)::before,
-    .day-line.events-tinted .column-events > .event::before,
-    .day-line.events-tinted .day-table td.todo-cell-todo::before,
-    .day-line.events-tinted .month-day-table td.todo-cell-todo::before,
-    .day-line.events-tinted .column-events > .todo-cell-todo::before {
+    .day-line.day-stems .day-table td.event:not(.todo-cell)::before,
+    .day-line.day-stems .month-day-table td.event:not(.todo-cell)::before,
+    .day-line.day-stems .column-events > .event::before,
+    .day-line.day-stems .day-table td.todo-cell-todo::before,
+    .day-line.day-stems .month-day-table td.todo-cell-todo::before,
+    .day-line.day-stems .column-events > .todo-cell-todo::before {
       content: none;
     }
 
-    .day-line.events-tinted .day-table tr:has(> td.todo-cell-todo) + tr > td.todo-cell-todo::before,
-    .day-line.events-tinted
+    .day-line.day-stems .day-table tr:has(> td.todo-cell-todo) + tr > td.todo-cell-todo::before,
+    .day-line.day-stems
       .day-table
       tr:has(> td.todo-cell-todo)
       + .event-gap-row
       + tr
       > td.todo-cell-todo::before,
-    .day-line.events-tinted
+    .day-line.day-stems
       .month-day-table
       tr:has(> td.todo-cell-todo)
       + tr
       > td.todo-cell-todo::before,
-    .day-line.events-tinted
+    .day-line.day-stems
       .month-day-table
       tr:has(> td.todo-cell-todo)
       + .event-gap-row
       + tr
       > td.todo-cell-todo::before,
-    .day-line.events-tinted .column-events > .todo-cell-todo + .todo-cell-todo::before {
+    .day-line.day-stems .column-events > .todo-cell-todo + .todo-cell-todo::before {
       content: '';
     }
 
-    .day-line.events-tinted .month-day-table td.todo-cell-todo::before {
-      z-index: 1;
-    }
-
-    .day-line.events-tinted .day-table td.todo-cell-todo::after,
-    .day-line.events-tinted .month-day-table td.todo-cell-todo::after,
-    .day-line.events-tinted .column-events > .todo-cell-todo::after {
+    .day-line.day-stems .day-table td.todo-cell-todo::after,
+    .day-line.day-stems .month-day-table td.todo-cell-todo::after,
+    .day-line.day-stems .column-events > .todo-cell-todo::after {
       content: '';
       position: absolute;
       inset-inline-start: var(--calendar-card-event-accent-bar-inset, 0px);
@@ -2988,52 +3015,42 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Each to-do cell holds one text, by which a stem tells a title of one line from more. */
-    .day-line.events-tinted .day-table td.todo-cell .todo-text,
-    .day-line.events-tinted .month-day-table td.todo-cell .todo-text,
-    .day-line.events-tinted .column-events > .todo-cell .todo-text {
+    .day-line.day-stems .day-table td.todo-cell .todo-text,
+    .day-line.day-stems .month-day-table td.todo-cell .todo-text,
+    .day-line.day-stems .column-events > .todo-cell .todo-text {
       anchor-name: --todo-day-text;
     }
 
     /* A time line under the title always gets its stem, however large the title above it. */
-    .day-line.events-tinted
+    .day-line.day-stems
       .day-table
       td.todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after,
-    .day-line.events-tinted
+    .day-line.day-stems
       .month-day-table
       td.todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after,
-    .day-line.events-tinted
+    .day-line.day-stems
       .column-events
       > .todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after {
       inset-block-end: var(--calendar-card-event-accent-bar-inset, 4px);
     }
 
-    .day-line.events-tinted .day-table tr:has(+ tr > td.todo-cell-todo) > td.todo-cell-todo::after,
-    .day-line.events-tinted
+    .day-line.day-stems .day-table tr:has(+ tr > td.todo-cell-todo) > td.todo-cell-todo::after,
+    .day-line.day-stems
       .day-table
       tr:has(+ .event-gap-row + tr > td.todo-cell-todo)
       > td.todo-cell-todo::after,
-    .day-line.events-tinted
+    .day-line.day-stems
       .month-day-table
       tr:has(+ tr > td.todo-cell-todo)
       > td.todo-cell-todo::after,
-    .day-line.events-tinted
+    .day-line.day-stems
       .month-day-table
       tr:has(+ .event-gap-row + tr > td.todo-cell-todo)
       > td.todo-cell-todo::after,
-    .day-line.events-tinted .column-events > .todo-cell-todo:has(+ .todo-cell-todo)::after {
+    .day-line.day-stems .column-events > .todo-cell-todo:has(+ .todo-cell-todo)::after {
       inset-block-end: 0;
       border-end-start-radius: 0;
       border-end-end-radius: 0;
-    }
-
-    .day-line.events-tinted .todo-cell-todo:has(.todo-ring:focus-visible)::before {
-      border-end-start-radius: 999px;
-      border-end-end-radius: 999px;
-    }
-
-    .day-line.events-tinted .todo-cell-todo:has(.todo-ring:focus-visible)::after {
-      border-start-start-radius: 999px;
-      border-start-end-radius: 999px;
     }
 
     /* The ring on the line: its check target centered on the bar's axis. The Day Panel's and the
@@ -3134,62 +3151,52 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== The Day Panel's and the Day List's rows (backlog item 553) =====
 
-       One axis down the rows, whatever the day holds and whether the card draws the day line: each
-       to-do's ring centered on it, its start edge on the rows' start edge, where the day's title
-       starts; each event's accent bar centered on it too, in its box where events are tinted; and
-       every title, an event's, a to-do's and "+N more"'s, 13px past it, half a check target. The
-       line, where the card draws it, is only the to-dos' stems (day-stems, config/day-line.ts):
-       nothing runs between events, or from an event to a to-do, so each bar keeps its own
-       calendar's color. The staged copy the Day List is fitted from takes the same rules, so the
-       rows it measures are the rows it draws. */
-    .day-panel-rows,
-    .month-day-list,
-    .month-day-list-probe {
+       One axis down the rows while the card's lists put to-dos on its days (the card's day-axis
+       class, config/day-line.ts), on every day alike, whatever it holds, and whether the card
+       draws the day line or not: each to-do's ring centered
+       on it, its start edge on the rows' start edge, where the day's title starts; each event's
+       accent bar centered on it too, in its box where events are tinted; and every title, an
+       event's, a to-do's and "+N more"'s, 13px past it, half a check target. The line, where the
+       card draws it, is only the to-dos' stems (day-stems): nothing runs between events, or from an
+       event to a to-do, so each bar keeps its own calendar's color. The staged copy the Day List is
+       fitted from takes the same rules, so the rows it measures are the rows it draws.
+
+       The axis is half a ring, which is 1.15em in the event font (.todo-check). A custom property's
+       em is the font of whatever reads it, so --todo-day-axis holds for the boxes in the rows' own
+       font, an event's cell and bar and a to-do's row, and a stem, in the event font as the ring
+       is, takes half its own em. "+N more" is in the time font, so where event_font_size is in em
+       or % its rail is the axis in that font, a pixel or two off the titles'; in px it is exact. */
+    .day-axis {
       --todo-day-axis: calc(0.575 * var(--calendar-card-font-size-event, 14px));
     }
 
-    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
-      .month-day-table
-      td.event:not(.todo-cell) {
+    .day-axis .month-day-table td.event:not(.todo-cell) {
       padding-inline-start: calc(var(--todo-day-axis) + 13px);
     }
 
-    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
-      .month-day-table
-      td.event:not(.todo-cell)
-      > .event-accent-bar {
+    .day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar {
       inset-inline-start: calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2);
     }
 
-    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
-      .month-day-table
-      td.todo-cell
-      > .todo-row {
+    .day-axis .month-day-table td.todo-cell > .todo-row {
       margin-inline-start: calc(var(--todo-day-axis) - 13px);
     }
 
     /* A to-do of one line stands as tall as an event of one line, so the rows keep one pitch
        however the day mixes them. */
-    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
-      .month-day-table
-      td.todo-cell-todo
-      > .todo-row {
+    .day-axis .month-day-table td.todo-cell-todo > .todo-row {
       min-block-size: calc(
         2 * var(--calendar-card-event-spacing, 4px) + 1.6 *
           var(--calendar-card-font-size-event, 14px)
       );
     }
 
-    .day-line:is(.day-panel-rows, .month-day-list, .month-day-list-probe)
-      .month-day-table
-      td.todo-cell-todo::before,
-    .day-line:is(.day-panel-rows, .month-day-list, .month-day-list-probe)
-      .month-day-table
-      td.todo-cell-todo::after {
-      inset-inline-start: calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2);
+    .day-axis.day-line .month-day-table td.todo-cell-todo::before,
+    .day-axis.day-line .month-day-table td.todo-cell-todo::after {
+      inset-inline-start: calc(0.575em - var(--calendar-card-line-width-vertical) / 2);
     }
 
-    :is(.month-day-list, .month-day-list-probe) .month-day-list-more {
+    .day-axis .month-day-list-more {
       padding-inline-start: calc(var(--todo-day-axis) + 13px);
     }
 

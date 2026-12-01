@@ -857,12 +857,14 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       expect(
         metaOf(card, 'Take out the recycling')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
-      // time_two_digit_hours is off, as events write "8:00".
-      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00, Overdue');
+      // time_two_digit_hours is off, as events write "8:00". Overdue, the overdue mark takes the
+      // clock's place, and the word is the row's name's (backlog item 553).
+      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00');
+      expect(metaOf(card, 'Feed the cat')!.querySelector('ha-icon')).toBeNull();
       card.remove();
     }
     const padded = await mount({ view: 'list', days_to_show: 2, time_two_digit_hours: true });
-    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00, Overdue');
+    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00');
     padded.remove();
     const twelve = await mount({ view: 'list', days_to_show: 2, time_24h: false });
     expect(text(metaOf(twelve, 'Take out the recycling'))).toBe('6:00 PM');
@@ -880,10 +882,18 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       )!;
       // Its .time and what it holds, down to the time's text, as the event's (backlog item 520).
       expect(timeShape(metaOf(card, 'Take out the recycling'))).toEqual(timeShape(football));
-      expect(timeShape(metaOf(card, 'Feed the cat'))).toEqual(timeShape(football));
-      // "Overdue" in its own ink, inside the event's text span.
+      // Overdue, the overdue mark where the event's clock is, or before its time where the time
+      // is beside the title and the event draws no clock (backlog item 553).
+      const shape = timeShape(football);
+      const clock = shape.findIndex((line) => line.trim().startsWith('ha-icon'));
+      const mark = ['    svg.todo-overdue-glyph', '      path'];
+      expect(timeShape(metaOf(card, 'Feed the cat'))).toEqual(
+        clock < 0
+          ? [...shape.slice(0, 2), ...mark, ...shape.slice(2)]
+          : [...shape.slice(0, clock), ...mark, ...shape.slice(clock + 1)],
+      );
       const late = metaOf(card, 'Feed the cat')!;
-      expect(text(late.querySelector('.time-actual > span > .todo-overdue-word'))).toBe('Overdue');
+      expect(late.querySelector('.todo-overdue-glyph')!.getAttribute('aria-hidden')).toBe('true');
       // The row is the box's only child, as an event's is its time-location's first.
       expect([...late.children].map((child) => child.className)).toEqual(['time']);
       card.remove();
@@ -900,11 +910,15 @@ describe('a timed to-do’s time on a List or Columns day', () => {
     expect(detailsOf(card, 'Call the dentist').querySelector('.todo-meta')).toBeNull();
   });
 
-  it('shows no time under show_time: false, as events show none, and keeps "Overdue"', async () => {
+  it('shows no time under show_time: false, as events show none, and keeps the overdue mark', async () => {
     const card = await mount({ view: 'list', days_to_show: 2, show_time: false });
     expect(metaOf(card, 'Take out the recycling')).toBeNull();
-    expect(text(metaOf(card, 'Feed the cat'))).toBe('Overdue');
+    expect(text(metaOf(card, 'Feed the cat'))).toBe('');
+    expect(metaOf(card, 'Feed the cat')!.querySelector('.todo-overdue-glyph')).not.toBeNull();
     expect(metaOf(card, 'Feed the cat')!.querySelector('ha-icon')).toBeNull();
+    // The word is the check's name's.
+    const cell = detailsOf(card, 'Feed the cat').closest('.todo-cell')!;
+    expect(cell.querySelector('[aria-label="Feed the cat, Overdue"]')).not.toBeNull();
     // Its description still says when it is due.
     const about = detailsOf(card, 'Take out the recycling').getAttribute('aria-describedby')!;
     expect(text(card.shadowRoot!.getElementById(about.split(' ')[1])!)).toContain('18:00');
@@ -963,18 +977,28 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     ]);
   });
 
-  it('draws the day line through the Day Panel where the layout it opened from draws it', async () => {
-    const drawn = await mount({ view: 'list', days_to_show: 3 });
-    expect((await panelOf(drawn)).querySelector('.day-panel-rows.day-line')).not.toBeNull();
-    drawn.remove();
-    document.body.replaceChildren();
-    const off = await mount({ view: 'list', days_to_show: 3, day_line: false });
-    const panel = await panelOf(off);
-    expect(panel.querySelector('.day-panel-rows')).not.toBeNull();
-    expect(panel.querySelector('.day-line')).toBeNull();
+  it('draws the day line through the Day Panel as List resolves day_line, whichever layout opened it (553)', async () => {
+    /** The classes of the rows of the panel a card opens on Thursday. */
+    const rowsOf = async (config: Record<string, unknown>) => {
+      const card = await mount({ days_to_show: 3, ...config });
+      const classes = [...(await panelOf(card)).querySelector('.day-panel-rows')!.classList];
+      card.remove();
+      document.body.replaceChildren();
+      return classes;
+    };
+    const stems = ['day-panel-rows', 'day-axis', 'day-line', 'day-stems'];
+    expect(await rowsOf({ view: 'list' })).toEqual(stems);
+    expect(await rowsOf({ view: 'column' })).toEqual(stems);
+    expect(await rowsOf({ view: 'grid' })).toEqual(stems);
+    // Columns' own block is not read: the rows are Month's, which List's line decides.
+    expect(await rowsOf({ view: 'column', column: { day_line: false } })).toEqual(stems);
+    // Without the line, the axis stays.
+    const bare = ['day-panel-rows', 'day-axis'];
+    expect(await rowsOf({ view: 'column', list: { day_line: false } })).toEqual(bare);
+    expect(await rowsOf({ view: 'list', day_line: false })).toEqual(bare);
   });
 
-  it('draws the Day Panel’s line in its tinted form where its rows’ events are tinted (539)', async () => {
+  it('draws the Day Panel’s line as stems, tinted or not, events-tinted marking a tint (539, 553)', async () => {
     /** The classes of the rows the panel opens with, from List, and whether its events are tinted. */
     const rowsOf = async (config: Record<string, unknown>) => {
       // Colors of their own, so a tint is an rgba() the test's DOM keeps, not a color-mix() of the
@@ -993,7 +1017,7 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
       document.body.replaceChildren();
       return { classes, tinted };
     };
-    const line = ['day-panel-rows', 'day-line'];
+    const line = ['day-panel-rows', 'day-axis', 'day-line', 'day-stems'];
     expect(await rowsOf({ event_background_opacity: 20 })).toEqual({
       classes: [...line, 'events-tinted'],
       tinted: true,
@@ -1009,18 +1033,43 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
       tinted: false,
     });
     expect(await rowsOf({})).toEqual({ classes: line, tinted: false });
-    // No line, nothing to draw in its tinted form.
+    // No line, nothing to draw in its tinted form; the axis stays.
     expect((await rowsOf({ day_line: false, event_background_opacity: 20 })).classes).toEqual([
       'day-panel-rows',
+      'day-axis',
     ]);
   });
 
-  it('draws no day line in Month’s own weeks or its Day List', async () => {
-    const card = await mount({ view: 'month', day_line: true }, 375);
-    // The Day List's rows are List's rows too, without the line.
-    const cell = cellOf($(card, '.month-day-list')!, 'Take out the recycling');
-    expect(cell.classList.contains('todo-time-beside')).toBe(true);
-    expect(card.shadowRoot!.querySelector('.day-line')).toBeNull();
+  it('draws the Day List’s line as the Day Panel’s, its staged copy too, and none in Month’s weeks (553)', async () => {
+    /** What stands on the to-do axis in a narrow month, and its classes. */
+    const linedOf = async (config: Record<string, unknown>) => {
+      const card = await mount({ view: 'month', ...config }, 375);
+      // The Day List's rows are List's rows too.
+      const cell = cellOf($(card, '.month-day-list')!, 'Take out the recycling');
+      expect(cell.classList.contains('todo-time-beside')).toBe(true);
+      // Month's own weeks never draw the line.
+      expect($$(card, '.day-line').every((each) => each.classList.contains('day-axis'))).toBe(true);
+      const lined = $$(card, '.day-axis').map((each) => [...each.classList]);
+      card.remove();
+      document.body.replaceChildren();
+      return lined;
+    };
+    const drawn = [
+      ['month-day-list', 'day-axis', 'day-line', 'day-stems'],
+      ['month-day-list-probe', 'day-axis', 'day-line', 'day-stems'],
+    ];
+    expect(await linedOf({})).toEqual(drawn);
+    expect(await linedOf({ day_line: true })).toEqual(drawn);
+    expect(await linedOf({ event_background_opacity: 20 })).toEqual(
+      drawn.map((classes) => [...classes, 'events-tinted']),
+    );
+    // Without the line, the axis stays.
+    const bare = [
+      ['month-day-list', 'day-axis'],
+      ['month-day-list-probe', 'day-axis'],
+    ];
+    expect(await linedOf({ day_line: false })).toEqual(bare);
+    expect(await linedOf({ list: { day_line: false } })).toEqual(bare);
   });
 
   it('draws the day line through the Day Panel from Month, as List resolves day_line', async () => {
@@ -2318,11 +2367,29 @@ describe('the Day Panel', () => {
     return document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
   };
 
-  it('leads today’s rows with the entry', async () => {
+  it('draws today’s entry in its head, between the title and the close button, and none in its rows (553)', async () => {
     const card = await mount({ view: 'month' }, 1200);
-    const panel = await openToday(card);
-    const first = panel.shadowRoot!.querySelector('.day-panel-rows tr');
-    expect(first?.querySelector('.todo-entry')).not.toBeNull();
+    const root = (await openToday(card)).shadowRoot!;
+    const head = root.querySelector('.day-panel-head')!;
+    expect([...head.children].map((child) => child.className)).toEqual([
+      'day-panel-title',
+      'todo-entry todo-entry-date todo-cal todo-target',
+      'day-panel-close',
+    ]);
+    // "⊙ N", its words out of sight and in its name.
+    const entry = head.querySelector('.todo-entry')!;
+    expect(text(entry.querySelector('.todo-entry-count'))).toBe('2');
+    expect(entry.getAttribute('aria-label')).toMatch(/^2 overdue/);
+    expect(root.querySelector('.day-panel-rows .todo-entry')).toBeNull();
+    card.remove();
+    document.body.replaceChildren();
+    // Another day's head holds its title and its close button alone.
+    lists[CHORES] = BUSY;
+    const other = await mount({ view: 'month' }, 1200);
+    const thursday = (await openPanelOn(other, '2026-06-18')).shadowRoot!;
+    expect(
+      [...thursday.querySelector('.day-panel-head')!.children].map((child) => child.className),
+    ).toEqual(['day-panel-title', 'day-panel-close']);
   });
 
   it('routes its entry once it has played its way out, as its modal leaves the card inert', async () => {
@@ -2336,7 +2403,7 @@ describe('the Day Panel', () => {
     panel._leave = () => [
       { finished: new Promise<void>((resolve) => (played = resolve)), cancel: () => {} },
     ];
-    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows .todo-entry')!.click();
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
     await play(card, 100);
     expect($(card, '.todo-sb')).toBeNull();
     played();
@@ -2351,7 +2418,7 @@ describe('the Day Panel', () => {
       1200,
     );
     const panel = await openToday(card);
-    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows .todo-entry')!.click();
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
     expect($(card, '.todo-sb')).not.toBeNull();
@@ -2739,22 +2806,23 @@ describe('the day line (backlog item 493)', () => {
     expect(drawsLine(grid)).toBe(false);
   });
 
-  it('marks a drawn line whose layout tints its events, at the top level or its own (539)', async () => {
+  it('draws a line whose layout tints its events in its stem form, at the top level or its own (539, 553)', async () => {
     /** The card's classes for the line, after mounting with these options. */
     const marks = async (config: Record<string, unknown>, width?: number) => {
       const card = await mount({ days_to_show: 3, ...config }, width);
       const classes = [...card$(card).classList].filter((each) =>
-        ['day-line', 'events-tinted'].includes(each),
+        ['day-line', 'day-stems', 'events-tinted'].includes(each),
       );
       card.remove();
       return classes;
     };
     expect(await marks({ view: 'list', event_background_opacity: 20 })).toEqual([
       'day-line',
+      'day-stems',
       'events-tinted',
     ]);
     expect(await marks({ view: 'column', column: { event_background_opacity: 20 } }, 1200)).toEqual(
-      ['day-line', 'events-tinted'],
+      ['day-line', 'day-stems', 'events-tinted'],
     );
     // Another layout's tint is not this one's.
     expect(await marks({ view: 'list', column: { event_background_opacity: 20 } })).toEqual([
@@ -3013,7 +3081,7 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('draws the day line in segments on the bar’s axis, at its width, short of every ring', () => {
+  it('draws the day line in segments on the bar’s axis, at its width, meeting every ring', () => {
     const all = rules();
     const of = (selector: string) =>
       all
@@ -3048,10 +3116,10 @@ describe('what the to-do stylesheet keeps', () => {
         'block-size: var(--day-line-gap, 0px)',
       ]);
     }
-    // Beside a to-do, from the gap before it down to the ring's own top less one gap, and from
-    // its own bottom plus one gap (backlog item 521): the ring is the segments' anchor, so the two
-    // gaps are equal whatever the font. Where anchors are not read, the ring's box in the event's
-    // font stands in, the gap the same.
+    // Beside a to-do, from the gap before it down to the ring's own top, and from its own bottom
+    // (backlog item 521), less and plus the gap at the ring: the ring is the segments' anchor, so
+    // they meet it alike whatever the font. Where anchors are not read, the ring's box in the
+    // event's font stands in.
     for (const selector of segments.slice(3, 6)) {
       expect(of(selector)[1]).toEqual([
         'position-anchor: --todo-day-ring',
@@ -3081,23 +3149,51 @@ describe('what the to-do stylesheet keeps', () => {
           rule.declarations.includes('anchor-name: --todo-day-ring'),
       ),
     ).toBeDefined();
-    // The Day Panel's overdue entry draws no line, so the item after it starts the line as a
-    // day's first does, past the gap row where there is one.
-    const afterEntry = '.day-line .month-day-table tr:has(> .todo-cell-entry) +';
-    expect(
-      [
-        `${afterEntry} tr:not(.event-gap-row) > td.event::before`,
-        `${afterEntry} tr:not(.event-gap-row) > td.todo-cell::before`,
-        `${afterEntry} .event-gap-row + tr > td.event::before`,
-        `${afterEntry} .event-gap-row + tr > td.todo-cell::before`,
-      ].map(of),
-    ).toEqual(Array.from({ length: 4 }, () => [['content: none']]));
-    // One gap, above and below; the stand-in box is the ring's: 1.15em from 0.225em down, raised
-    // with its text by the row's ink shift (backlog item 561). The line is 20% of the text color
-    // (backlog item 538), and a gray at a third without color-mix().
+    // It meets the ring, above and below (backlog item 553); the stand-in box is the ring's:
+    // 1.15em from 0.225em down, raised with its text by the row's ink shift (backlog item 561).
+    // The line is 20% of the text color (backlog item 538), and a gray at a third without
+    // color-mix().
     expect(of('.day-line')[0]).toEqual([
       '--day-line-color: var( --calendar-card-day-line-color, color-mix(in srgb, var(--primary-text-color) 20%, transparent) )',
-      '--day-line-ring-gap: 2px',
+      '--day-line-ring-gap: 0px',
+    ]);
+    // It steps back clear of the focus ring's outline while that shows, round at that end; where
+    // that leaves the segment above a ring no length, the row before's ends round in its place.
+    expect(of('.day-line .todo-cell-todo:has(.todo-ring:focus-visible)')).toEqual([
+      ['--day-line-ring-gap: 5px'],
+    ]);
+    expect(of('.day-line .todo-cell-todo:has(.todo-ring:focus-visible)::before')).toEqual([
+      ['border-end-start-radius: 999px', 'border-end-end-radius: 999px'],
+    ]);
+    expect(of('.day-line .todo-cell-todo:has(.todo-ring:focus-visible)::after')).toEqual([
+      ['border-start-start-radius: 999px', 'border-start-end-radius: 999px'],
+    ]);
+    for (const selector of [
+      ...tables.map(
+        (table) =>
+          `${table.slice(0, -3)} tr:has(+ tr > td.todo-cell-todo .todo-ring:focus-visible) > td.todo-cell-todo::after`,
+      ),
+      '.day-line .column-events > .todo-cell-todo:has(+ .todo-cell-todo .todo-ring:focus-visible)::after',
+    ]) {
+      expect(of(selector)).toEqual([
+        ['border-end-start-radius: 999px', 'border-end-end-radius: 999px'],
+      ]);
+    }
+    // Lifted over the row only in the Day Panel's and the Day List's table, where a ring's 2px
+    // backing in the panel would cover its end; elsewhere it stays under the row and the lanes'
+    // pinned dates.
+    expect(
+      all.filter(
+        (rule) =>
+          rule.selector.startsWith('.day-line') &&
+          rule.declarations.some((each) => each.startsWith('z-index')),
+      ),
+    ).toEqual([
+      {
+        at: '',
+        selector: '.day-line .month-day-table td.todo-cell-todo::before',
+        declarations: ['z-index: 1'],
+      },
     ]);
     expect(of('.day-line .todo-cell')).toEqual([
       [
@@ -3113,8 +3209,9 @@ describe('what the to-do stylesheet keeps', () => {
       )?.declarations,
     ).toEqual(['--day-line-color: var(--calendar-card-day-line-color, rgba(128, 128, 128, 0.33))']);
     // The ring's check target centered on the bar: its inset plus half its width, less half the
-    // 26px target.
-    for (const table of tables) {
+    // 26px target. The Day Panel's and the Day List's rows have an axis of their own.
+    expect(of('.day-line .month-day-table td.todo-cell > .todo-row')).toEqual([]);
+    for (const table of tables.slice(0, 1)) {
       expect(of(`${table}.todo-cell > .todo-row`)).toEqual([
         [
           'margin-inline-start: calc( var(--calendar-card-event-accent-bar-inset, 0px) + var(--calendar-card-line-width-vertical) / 2 - 13px )',
@@ -3129,19 +3226,15 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('draws the line among tinted events as each ring’s stem, ending in its own row (539)', () => {
+  it('draws the line’s stem form, tinted List and Columns’ and every Month day’s, as each ring’s stem (539, 553)', () => {
     const all = rules();
-    const tinted = all.filter((rule) => rule.selector.startsWith('.day-line.events-tinted'));
+    const tinted = all.filter((rule) => rule.selector.startsWith('.day-line.day-stems'));
     const of = (selector: string) =>
       tinted.filter((rule) => rule.selector === selector).map((rule) => rule.declarations);
-    const T = '.day-line.events-tinted';
+    const T = '.day-line.day-stems';
     const tables = [`${T} .day-table`, `${T} .month-day-table`];
-
-    // It meets the ring, and steps back clear of the focus ring's outline while that shows.
-    expect(of(T)).toEqual([['--day-line-ring-gap: 0px']]);
-    expect(of(`${T} .todo-cell-todo:has(.todo-ring:focus-visible)`)).toEqual([
-      ['--day-line-ring-gap: 5px'],
-    ]);
+    // Keyed on the form, never on a tint (events-tinted only says the events are tinted).
+    expect(all.filter((rule) => rule.selector.includes('events-tinted'))).toEqual([]);
     // Nothing in the gap above an event, or above a to-do unless a to-do comes before it.
     const above = [
       ...tables.map((table) => `${table} td.event:not(.todo-cell)::before`),
@@ -3158,18 +3251,6 @@ describe('what the to-do stylesheet keeps', () => {
       `${T} .column-events > .todo-cell-todo + .todo-cell-todo::before`,
     ];
     expect(joined.map(of)).toEqual(joined.map(() => [["content: ''"]]));
-    // Lifted over the row only in the Day Panel, where a ring's 2px backing would cover its end;
-    // elsewhere it stays under the row and the lanes' pinned dates.
-    expect(
-      tinted.filter((rule) => rule.declarations.some((each) => each.startsWith('z-index'))),
-    ).toEqual([
-      {
-        at: '',
-        selector: `${T} .month-day-table td.todo-cell-todo::before`,
-        declarations: ['z-index: 1'],
-      },
-    ]);
-
     // Below every ring, the last one's too: a stem with a round end, from the ring's own bottom to
     // the bar's inset above its row's end, beside the row's last line, timed or not (backlog item
     // 561). A text ending within half an em of its ring pushes that end past the ring and leaves
@@ -3228,18 +3309,19 @@ describe('what the to-do stylesheet keeps', () => {
         ['inset-block-end: 0', 'border-end-start-radius: 0', 'border-end-end-radius: 0'],
       ]),
     );
-    // Round at the ring too while it steps back for the focus ring.
-    expect(of(`${T} .todo-cell-todo:has(.todo-ring:focus-visible)::before`)).toEqual([
-      ['border-end-start-radius: 999px', 'border-end-end-radius: 999px'],
-    ]);
-    expect(of(`${T} .todo-cell-todo:has(.todo-ring:focus-visible)::after`)).toEqual([
-      ['border-start-start-radius: 999px', 'border-start-end-radius: 999px'],
-    ]);
+    // Its gap at the ring and its step back for the focus ring are the line's own (above).
+    expect(
+      tinted.filter(
+        (rule) =>
+          rule.selector.includes('focus-visible') ||
+          rule.declarations.some((each) => /^(z-index|--day-line-ring-gap)/.test(each)),
+      ),
+    ).toEqual([]);
 
     // Whatever event_gap says, a stem ends at the same place in its own row: no rule below a
     // ring reads the gap between items, so it never reaches into one the events keep.
     const below = tinted.filter((rule) => rule.selector.endsWith('::after'));
-    expect(below.length).toBe(stems.length + timed.length + onward.length + 1);
+    expect(below.length).toBe(stems.length + timed.length + onward.length);
     for (const rule of below) {
       for (const declaration of rule.declarations) {
         expect(declaration, rule.selector).not.toMatch(/--day-line-gap|--calendar-card-event-gap/);
@@ -3535,19 +3617,33 @@ describe('what the to-do stylesheet keeps', () => {
         'padding-inline-start: calc(1em + 4px)',
       ]);
     }
-    // "Overdue" runs on in the time's line rather than as the box every span of a time row is.
-    expect(of('.todo-meta .time .todo-overdue-word')).toEqual([
-      'display: inline',
-      'vertical-align: baseline',
+    // Overdue, the overdue mark at the clock's size where the clock is, and the time line in the
+    // overdue ink (backlog item 553).
+    expect(of('.todo-cell .todo-meta .time .todo-overdue-glyph')).toEqual([
+      'inline-size: var(--calendar-card-icon-size-time, 14px)',
+      'block-size: var(--calendar-card-icon-size-time, 14px)',
+      'margin-inline-end: 4px',
+      'vertical-align: top',
     ]);
-    // The clips at the Day List's and the Day Panel's start open for the ring, which has no
-    // gutter there, so nothing inside them moves.
+    expect(of('.todo-cell .todo-row.todo-overdue .todo-meta .time')).toEqual([
+      'color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink))',
+    ]);
+    // Beside the title the time's text sets the line's baseline, the title's, not the mark, which
+    // has none and would lend its bottom edge: measured 3px high in a browser without these.
+    expect(of('.todo-cell.todo-time-beside .todo-meta .time-actual > span')).toEqual([
+      'align-self: baseline',
+    ]);
+    expect(of('.todo-cell.todo-time-beside .todo-meta .time-actual > .todo-overdue-glyph')).toEqual(
+      ['align-self: center'],
+    );
+    // The clips at the Day List's and the Day Panel's start open for the ring's target, which
+    // has no gutter there, alike now both draw it on one axis, so nothing inside them moves.
     expect(
       of('.calendar-card-pro.month-view .content-container:has(.month-day-table td.todo-cell)'),
     ).toEqual(['margin-inline-start: -8px', 'padding-inline-start: 8px']);
     expect(of('.day-panel-rows:has(.month-day-table td.todo-cell)')).toEqual([
-      'margin-inline-start: -12px',
-      'padding-inline-start: 12px',
+      'margin-inline-start: -8px',
+      'padding-inline-start: 8px',
     ]);
     expect(of('.month-day-list-rows.scrolls:has(td.todo-cell)')).toEqual([
       'margin-inline-start: -8px',
@@ -3619,6 +3715,94 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
+  it('draws the Day Panel’s and the Day List’s rows on one axis, with the line or without it (553)', () => {
+    const all = rules();
+    const of = (selector: string) =>
+      all
+        .filter((rule) => rule.selector === selector && rule.at === '')
+        .flatMap((rule) => rule.declarations);
+    // The axis is a ring's center with its start edge on the rows' start edge: half the ring, in
+    // the event font, on whatever carries the card's day-axis class: the Day Panel's rows, the
+    // Day List and its staged copy, which the fit measures, so it measures what it draws.
+    expect(of('.day-axis')).toEqual([
+      '--todo-day-axis: calc(0.575 * var(--calendar-card-font-size-event, 14px))',
+    ]);
+    const on = 'calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2)';
+    // An event's bar on it, its title 13px past it, half a check target, as a to-do's is.
+    expect(of('.day-axis .month-day-table td.event:not(.todo-cell)')).toEqual([
+      'padding-inline-start: calc(var(--todo-day-axis) + 13px)',
+    ]);
+    expect(of('.day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar')).toEqual([
+      `inset-inline-start: ${on}`,
+    ]);
+    // A to-do's check target centered on it, a one-line row as tall as a one-line event's.
+    expect(of('.day-axis .month-day-table td.todo-cell > .todo-row')).toEqual([
+      'margin-inline-start: calc(var(--todo-day-axis) - 13px)',
+    ]);
+    expect(of('.day-axis .month-day-table td.todo-cell-todo > .todo-row')).toEqual([
+      'min-block-size: calc( 2 * var(--calendar-card-event-spacing, 4px) + 1.6 * var(--calendar-card-font-size-event, 14px) )',
+    ]);
+    expect(of('.day-axis .month-day-list-more')).toEqual([
+      'padding-inline-start: calc(var(--todo-day-axis) + 13px)',
+    ]);
+    // Its stems, where the line is drawn, at half their own em: a custom property's em is the
+    // font of what reads it, and a stem is in the event font, as the ring is, where the boxes
+    // above are in the rows' own. With the axis's em there, an event font in em put them 2px off.
+    for (const pseudo of ['::before', '::after']) {
+      expect(of(`.day-axis.day-line .month-day-table td.todo-cell-todo${pseudo}`)).toEqual([
+        'inset-inline-start: calc(0.575em - var(--calendar-card-line-width-vertical) / 2)',
+      ]);
+    }
+    expect(
+      of('.day-line .month-day-table td.todo-cell-todo:not(.todo-item-last)::after'),
+    ).toContain('font-size: var(--calendar-card-font-size-event, inherit)');
+    expect(of('.month-day-table td.todo-cell .todo-check')).toEqual([
+      '--todo-ring-size: 1.15em',
+      'inline-size: 26px',
+    ]);
+    expect(of('.todo-check')).toContain('font-size: var(--calendar-card-font-size-event, inherit)');
+    // Nothing draws on the axis but under day-axis, which a card adds only where it has lists:
+    // the Day Panel's element is every card's, and keeps the to-do stylesheet once one with lists
+    // has attached it. Only the stems wait for the line: under day_line: false the axis stays.
+    const axisRules = all.filter((rule) =>
+      rule.declarations.some((each) => /--todo-day-axis|0\.575em/.test(each)),
+    );
+    expect(axisRules.length).toBe(7);
+    for (const rule of axisRules) expect(rule.selector).toMatch(/^\.day-axis(?![\w-])/);
+    expect(
+      axisRules.filter((rule) => rule.selector.includes('day-line')).map((rule) => rule.selector),
+    ).toEqual([
+      '.day-axis.day-line .month-day-table td.todo-cell-todo::before',
+      '.day-axis.day-line .month-day-table td.todo-cell-todo::after',
+    ]);
+    // What else names the panel's rows reaches a panel without to-dos no further than custom
+    // properties only a to-do's row reads.
+    const panelRules = all.filter((rule) => /\.day-panel-rows(?![\w-])/.test(rule.selector));
+    expect(panelRules.length).toBeGreaterThan(1);
+    for (const rule of panelRules) {
+      if (rule.selector.includes('td.todo-cell')) continue;
+      expect(
+        rule.declarations.every((each) => each.startsWith('--todo-')),
+        rule.selector,
+      ).toBe(true);
+    }
+  });
+
+  it('draws a Day Panel on the to-do axis while the lists put to-dos on days, whatever its day holds (553)', async () => {
+    // A card whose lists put nothing on a day draws as one without them: see
+    // tests/todo-projection-goldens.test.ts, whose records hold no day-axis.
+    const card = await mount({ view: 'month' }, 1200);
+    // Friday, June 19, holds no to-do: the axis is drawn by the to-do stylesheet all the same.
+    const panel = (await openPanelOn(card, '2026-06-19')).shadowRoot!;
+    expect(panel.querySelector('td.todo-cell')).toBeNull();
+    expect(panel.querySelector('td.event')).not.toBeNull();
+    expect([...panel.querySelector('.day-panel-rows')!.classList]).toContain('day-axis');
+    const sheets = panel.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules]);
+    expect(sheets.some((rule) => 'selectorText' in rule && rule.selectorText === '.day-axis')).toBe(
+      true,
+    );
+  });
+
   it('moves a timed to-do’s room above its title under its time line, as an event does (561)', () => {
     const all = rules();
     const of = (selector: string) =>
@@ -3687,7 +3871,7 @@ describe('what the to-do stylesheet keeps', () => {
     const lineHeight = Number(title.find((d) => d.startsWith('line-height:'))!.split(':')[1]);
     const foot = ems(of(`${cell} .todo-text::after`).find((d) => d.startsWith('block-size:'))!)[0];
     const ring = ems(of(`${cell} .todo-check`).find((d) => d.startsWith('--todo-ring-size:'))!)[0];
-    const stem = of('.day-line.events-tinted .day-table td.todo-cell-todo::after');
+    const stem = of('.day-line.day-stems .day-table td.todo-cell-todo::after');
     const [withAnchors] = ems(stem.find((d) => d.startsWith('inset-block-end:'))!);
     const [withoutAnchors] = ems(stem.find((d) => d.startsWith('inset-block:'))!).slice(-1);
     const reach = (lines: number) => +(lines * lineHeight + foot - ring).toFixed(3);
@@ -3786,7 +3970,7 @@ describe('what the to-do stylesheet keeps', () => {
     ]);
   });
 
-  it('hides a compact entry’s words from sight only, so assistive technology still reads them', async () => {
+  it('hides the overdue entry’s words from sight only, so assistive technology still reads them', async () => {
     const hidden = [
       'position: absolute',
       'inline-size: 1px',
@@ -3795,54 +3979,14 @@ describe('what the to-do stylesheet keeps', () => {
       'clip-path: inset(50%)',
       'white-space: nowrap',
     ];
-    const all = rules();
+    // Always its count alone, wherever it is drawn (backlog item 553): one rule, whatever the width.
     expect(
-      all
+      rules()
         .filter((rule) =>
           / \.todo-entry-(words|count)$|^\.todo-entry-(words|count)$/.test(rule.selector),
         )
         .map(({ at, selector, declarations }) => [at, selector, declarations]),
-    ).toEqual([
-      ['', '.todo-entry-count', ['display: none']],
-      ['@container todo-entry (width < 9em)', '.todo-entry-words', hidden],
-      ['@container todo-entry (width < 9em)', '.todo-entry-count', ['display: inline']],
-      // On a List or Columns date, always its count alone.
-      ['', '.todo-entry-date .todo-entry-words', hidden],
-      ['', '.todo-entry-date .todo-entry-count', ['display: inline']],
-      ['@container todo-dl-head (width < 15em)', '.todo-dl-after .todo-entry-words', hidden],
-      [
-        '@container todo-dl-head (width < 15em)',
-        '.todo-dl-after .todo-entry-count',
-        ['display: inline'],
-      ],
-      ['@container todo-dl-head (width < 19em)', '.todo-dl-today .todo-entry-words', hidden],
-      [
-        '@container todo-dl-head (width < 19em)',
-        '.todo-dl-today .todo-entry-count',
-        ['display: inline'],
-      ],
-      // Beside a header that adds an event, the same, 12px wider for its padding (backlog 532).
-      [
-        '@container todo-dl-head-add (width < calc(15em + 12px))',
-        '.todo-dl-after .todo-entry-words',
-        hidden,
-      ],
-      [
-        '@container todo-dl-head-add (width < calc(15em + 12px))',
-        '.todo-dl-after .todo-entry-count',
-        ['display: inline'],
-      ],
-      [
-        '@container todo-dl-head-add (width < calc(19em + 12px))',
-        '.todo-dl-today .todo-entry-words',
-        hidden,
-      ],
-      [
-        '@container todo-dl-head-add (width < calc(19em + 12px))',
-        '.todo-dl-today .todo-entry-count',
-        ['display: inline'],
-      ],
-    ]);
+    ).toEqual([['', '.todo-entry-words', hidden]]);
     // Where the entry is no button, its words are all it reads: its count and glyph are hidden.
     const card = await mount(
       {

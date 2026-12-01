@@ -3241,6 +3241,16 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether a Month day's rows stand on the to-do axis, the Day Panel's and the Day List's
+   * (`DayLine.DAY_AXIS_CLASS`): while the calendar's days take to-dos and the lists put any there,
+   * on any day, so every day and page of the card stands alike, and a card whose lists put nothing
+   * there draws its days as one without lists.
+   */
+  private get _todoAxis(): boolean {
+    return this._todoDays && !!this._todos?.projects?.(this._todoHost);
+  }
+
+  /**
    * Shows the To-dos view in the calendar's place, or the calendar again, and remembers it on this
    * device; the layout underneath, and its date in view, stay as they were.
    *
@@ -6075,7 +6085,7 @@ class CalendarCardPro extends LitElement {
             }
           : undefined,
         more: (moreDay, button) => this._openDayPanel(moreDay, button, false, true),
-        line: this._monthDayLine,
+        todoRows: this._todoAxis ? { line: this._monthDayLine } : undefined,
       },
       ringed: found && !pending && at < Math.min(shown ?? 0, count),
       behindMore: found && !pending && at >= Math.min(shown ?? 0, count),
@@ -6318,7 +6328,9 @@ class CalendarCardPro extends LitElement {
             this.hass,
           );
           const todos = this._todosOn(day, 1)?.[0];
-          const root = todos ? this._dayPanel?.root() : null;
+          // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
+          // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
+          const root = this._todoDays ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
@@ -6349,6 +6361,7 @@ class CalendarCardPro extends LitElement {
         styles: () => Styles.generateCustomPropertiesObject(config()),
         title: () => MonthRender.monthDayTitle(day, this.effectiveLanguage),
         language: () => this.effectiveLanguage,
+        axis: () => this._todoAxis,
         dayLine: () => this._monthDayLine,
         head: () => {
           const todos = this._todosOn(day, 1)?.[0];
