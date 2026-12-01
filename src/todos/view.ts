@@ -791,7 +791,21 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     if (!source.run || !reorderable(list, row)) return;
     const run = source.run.rows.flatMap((each) => uidOf(each.dataset.key ?? '') ?? []);
     const previous = previousFor(ownOrder(list), uid, run, dropped.at);
-    if (previous !== undefined) reorder(list, row, previous);
+    if (previous === undefined) return;
+    // Another card's reorder of the list went out since this row was lifted: it goes back, and
+    // says so, as the keyboard's does.
+    if (session.consumer.ops?.reordering(list.id)) {
+      const rows = [...source.run.container.querySelectorAll<HTMLElement>(':scope > [data-key]')];
+      session.announce(
+        fill(strings().reorderPutBack, {
+          title: row.item.summary,
+          position: rows.findIndex((each) => each.dataset.key === row.key) + 1,
+          total: rows.length,
+        }),
+      );
+      return;
+    }
+    reorder(list, row, previous);
   };
 
   /**

@@ -779,6 +779,46 @@ describe('a pointer', () => {
     expect(moves(at).map((call) => call.message.uid)).toEqual(['u3', 'u2']);
   });
 
+  it('puts a lifted row back, and says so, when another card reorders the list first', async () => {
+    const at = home();
+    const cards: Card[] = [];
+    for (let i = 0; i < 2; i++) {
+      const card = await mount(LIST_CARD, at, CHORES_NOW, INBOX_NOW);
+      $(card, '[data-view="todos"]')!.click();
+      await settle([card]);
+      $(card, `.todo-rail [data-at="list:${CHORES}"]`)!.click();
+      await settle([card]);
+      cards.push(card);
+    }
+    const [first, second] = cards;
+    layOut(second);
+    const init = {
+      pointerId: 3,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      bubbles: true,
+      composed: true,
+    };
+    // The second card lifts Dust.
+    const dust = body(second, CHORES, 'u1');
+    dust.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 10, clientY: 66 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 170 }));
+    expect($(second, '.todo-drag-ghost')).not.toBeNull();
+    // The first sends a reorder meanwhile.
+    const laundry = body(first, CHORES, 'u3');
+    laundry.focus();
+    press(laundry, 'ArrowUp', { altKey: true });
+    press(laundry, 'Enter');
+    await settle([first, second]);
+    window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 10, clientY: 170 }));
+    dust.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle([first, second]);
+    expect(moves(at).map((call) => call.message.uid)).toEqual(['u3']);
+    expect(drawn(second, `list:${CHORES}`)).toEqual(['Bins out', 'Dust', 'Vacuum', 'Laundry']);
+    expect(text($(second, '.todo-status'))).toBe('Dust put back, position 2 of 4.');
+  });
+
   it('lands nothing outside the pane, where its rows are scrolled out of sight', async () => {
     const { at, card } = await onTodos(`list:${CHORES}`);
     // The pane shows the first two rows; Dust dropped at the height of the fourth.
