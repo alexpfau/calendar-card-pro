@@ -140,12 +140,59 @@ interface OpenMenu {
 const openMenus = new Map<HTMLDialogElement, OpenMenu>();
 
 /**
+ * How a menu opens (backlog item 556): growing out of the edge nearest its button, under the
+ * button's middle, from 95% of its size over 150 ms on the popovers' opening curve. Opaque from its
+ * first frame, so nothing under it shows through, unlike a fade. It closes at once.
+ */
+export const MENU_GROW_MS = 150;
+export const MENU_GROW_FROM = 0.95;
+export const MENU_GROW_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
+
+/**
+ * How much a menu is drawn scaled now, by its grow while that plays, and 1 otherwise.
+ *
+ * @param dialog - The menu
+ * @returns The scale
+ */
+function scaleOf(dialog: HTMLDialogElement): number {
+  const matrix = /^matrix\(\s*([-\d.e]+)/.exec(getComputedStyle(dialog).transform);
+  const scale = matrix ? Number(matrix[1]) : 1;
+  return scale > 0 ? scale : 1;
+}
+
+/**
+ * Grows a menu just placed out of its button (`MENU_GROW_MS`). Nothing where the system asks for
+ * less motion, or where the browser cannot animate.
+ *
+ * @param dialog - The menu, placed
+ * @param opener - Its button
+ */
+function grow(dialog: HTMLDialogElement, opener: HTMLElement): void {
+  if (typeof dialog.animate !== 'function') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const box = dialog.getBoundingClientRect();
+  const button = opener.getBoundingClientRect();
+  const x = Math.min(Math.max(button.left + button.width / 2 - box.left, 0), box.width);
+  const transformOrigin = `${x}px ${box.top < button.top ? box.height : 0}px`;
+  dialog
+    .animate(
+      [
+        { transform: `scale(${MENU_GROW_FROM})`, transformOrigin },
+        { transform: 'scale(1)', transformOrigin },
+      ],
+      { duration: MENU_GROW_MS, easing: MENU_GROW_EASING },
+    )
+    .finished?.catch(() => undefined);
+}
+
+/**
  * Places an open menu beside its button.
  *
  * The maximum height is cleared before the menu is measured, so a menu once squeezed grows
  * back where there is room again. Clearing it leaves nothing to scroll, which resets the
  * menu's scroll position, so that is put back afterwards: this runs after every update of the
- * card, a tick in the menu included, and must not throw a long list back to its top.
+ * card, a tick in the menu included, and must not throw a long list back to its top. It is
+ * measured as laid out, free of its grow, which may still be playing then.
  *
  * @param dialog - The open menu
  * @param opener - Its button
@@ -157,7 +204,9 @@ function positionMenu(
 ): { top: number; left: number } {
   const scrollTop = dialog.scrollTop;
   dialog.style.maxHeight = '';
-  const menu = dialog.getBoundingClientRect();
+  const drawn = dialog.getBoundingClientRect();
+  const scale = scaleOf(dialog);
+  const menu = { width: drawn.width / scale, height: drawn.height / scale };
   const view = dialog.ownerDocument.defaultView;
   const rtl = getComputedStyle(opener).direction === 'rtl';
   const button = opener.getBoundingClientRect();
@@ -328,6 +377,7 @@ function openMenu(
   // it, in the middle of the viewport, nor see-through for a frame.
   const placedAt = positionMenu(dialog, opener);
   paintMenu(dialog, parts);
+  grow(dialog, opener);
   if (pressed) dialog.focus({ preventScroll: true });
   opener.setAttribute('aria-expanded', 'true');
 

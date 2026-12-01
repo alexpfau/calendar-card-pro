@@ -5,7 +5,8 @@
  * beside it does not move with it stays put: the toolbar's date navigation keeps its place at the
  * row's end, and only the title, the chips and the calendar or pane move. The layout is final from
  * the first frame, so nothing reflows while it plays. On a switch between the calendar and the
- * To-dos view, the new body fades in.
+ * To-dos view, the new body fades in, and so does the To-dos view's pane on a choice of where to
+ * look (`fadeIn`), as the card fades in a layout picked (backlog item 556).
  *
  * Everything is measured as painted before the change and played in the frame after it, before
  * that frame paints: a second press while it plays starts from where things are.
@@ -21,10 +22,35 @@ export const CLOSE_MS = 240;
 export const OPEN_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
 /** Closing: the popovers' closing curve, eased at both ends. */
 export const CLOSE_EASING = 'cubic-bezier(0.37, 0, 0.63, 1)';
-/** How long a new body takes to fade in, how far it rises, and its curve. */
-export const BODY_MS = 180;
+/**
+ * How long a new body takes to fade in, how far it rises, the opacity it starts at, readable from
+ * its first frame, and its curve, CSS's `ease-out`. The card fades a layout picked in the same way
+ * (`Constants.TIMING.LAYOUT_FADE`).
+ */
+export const BODY_MS = 150;
 export const BODY_RISE_PX = 6;
+export const BODY_FROM = 0.25;
 export const BODY_EASING = 'cubic-bezier(0, 0, 0.58, 1)';
+
+/**
+ * Fades in an element just drawn, before it paints: up `BODY_RISE_PX` from `BODY_FROM` over
+ * `BODY_MS`. Nothing where the system asks for less motion, or the browser cannot animate.
+ *
+ * @param element - The element
+ * @returns Its animation, or undefined for none
+ */
+export function fadeIn(element: HTMLElement): Animation | undefined {
+  if (!motionAllowed()) return undefined;
+  const animation = element.animate(
+    [
+      { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
+      { opacity: 1, transform: 'translateY(0px)' },
+    ],
+    { duration: BODY_MS, easing: BODY_EASING },
+  );
+  animation.finished.catch(() => undefined);
+  return animation;
+}
 
 /** The left column, in either body; never one on its way out. */
 const LEFT = '.todo-sidebar:not([data-motion]), .todo-rail:not([data-motion])';
@@ -255,16 +281,8 @@ export function createSlide(host: TodoHost): Slide {
     );
     if (!body) return;
     cancelOwn(body);
-    own(
-      body,
-      body.animate(
-        [
-          { opacity: 0, transform: `translateY(${BODY_RISE_PX}px)` },
-          { opacity: 1, transform: 'translateY(0px)' },
-        ],
-        { duration: BODY_MS, easing: BODY_EASING },
-      ),
-    );
+    const animation = fadeIn(body);
+    if (animation) own(body, animation);
   };
 
   /** Plays in the next frame, after the card has drawn the change and before it paints. */

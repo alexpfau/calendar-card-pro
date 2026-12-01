@@ -81,6 +81,14 @@ the configuration.
   passed by. Storage is under [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
+- **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
+  finger came from; one the arrows, Home or the picker asked for slides in the shorter
+  `UI.STEP_ARRIVAL_OFFSET` (`_slidePage`), from the inline end going forward in time and the
+  inline start going back, a crammed grid that takes no swipe included. Either starts at
+  `UI.ARRIVAL_OPACITY`, so the days are never blank for a frame, and plays once the page is drawn
+  (`_syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
+  opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
+  class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
 - **A view switch carries the date in view** (`_dateInView`, `_openOnDate` in `_chooseView`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
@@ -120,6 +128,13 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   for draws the list while its own segment stays marked, so a switcher never strands a layout and
   a phone always has the way back from Month. Reset counts a held pick whatever it draws
   (`_viewChoiceShows`).
+- **A pick fades in.** A pick that draws another layout fades the days in as a switch to the
+  To-dos view fades its body (`_fadeInLayout`, `_syncLayoutFade`): rising `UI.LAYOUT_FADE_RISE`
+  from `UI.ARRIVAL_OPACITY` over `TIMING.LAYOUT_FADE`, numbers `tests/todo-motion.test.ts` holds
+  to `todos/slide.ts`'s. A pick the width still draws as List fades nothing, nor does a layout
+  picked from the To-dos view, whose body fades instead. Reset switches the body without that
+  switch's motion, so it fades in itself what it draws anew: the other body, or the days on
+  another layout or page, never the calendars it only shows again.
 - **What a pick draws.** The days a fresh load draws at that width. The band a view on screen
   keeps admits only the view, at its floor, where a fresh load would fall back to the list; it
   never adds a day. Reset refits `view` by the same rule.
@@ -173,6 +188,11 @@ The filter's menu, the start group's overflow menu and the collapsed switcher's 
 modal `<dialog>` elements run by one controller, `rendering/menu.ts`, each its own `MenuKind`. `showModal()` puts them in the top layer, past `ha-card`'s
 `overflow: hidden`.
 
+- **Opening.** A menu grows out of its button's edge, under the button's middle, from
+  `MENU_GROW_FROM` over `MENU_GROW_MS` (`grow`): a Web Animation of its transform alone, so it is
+  opaque from the first frame and never writes the dialog's style. `positionMenu`, which runs after
+  every update, divides what it measures by the scale it reads (`scaleOf`), as a grow may still be
+  playing. A menu closes at once, and nothing grows where the system asks for less motion.
 - **Every close goes through `closeMenu`**, and the card closes a menu before anything takes its
   button away: in `willUpdate`, in `_applyVisibility`, on a change of width and on disconnect.
 - **Opaque surfaces.** Both read their colors off hidden stand-ins (`surfaceColor` in

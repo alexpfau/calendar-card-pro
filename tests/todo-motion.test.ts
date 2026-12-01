@@ -26,7 +26,15 @@ import {
   MOUNT_QUIET_MS,
   createRowMotion,
 } from '../src/todos/motion';
-import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from '../src/todos/slide';
+import {
+  BODY_FROM,
+  BODY_MS,
+  BODY_RISE_PX,
+  CLOSE_EASING,
+  CLOSE_MS,
+  OPEN_EASING,
+  OPEN_MS,
+} from '../src/todos/slide';
 import { todoStyles } from '../src/todos/styles';
 import { FOLD_IDLE_MS } from '../src/todos/view';
 import * as Loader from '../src/utils/todos-loader';
@@ -60,7 +68,7 @@ const ITEMS = [
   pushed('c1', 'Clean the windows', { status: 'completed' }),
 ];
 
-function home(lists: Record<string, unknown> = LISTS) {
+function home(lists: Record<string, unknown> = LISTS, events: unknown[] = []) {
   const fake = fakeTodoHass({ lists: lists as typeof LISTS });
   const hass = {
     ...fake.hass,
@@ -77,7 +85,7 @@ function home(lists: Record<string, unknown> = LISTS) {
     language: 'en',
     config: { time_zone: 'UTC', version: '2026.11.0' },
     entities: {},
-    callApi: () => Promise.resolve([]),
+    callApi: () => Promise.resolve(events),
     callService: () => {},
   } as unknown as Types.Hass;
   return { fake, hass };
@@ -453,12 +461,23 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(last(at.fake.calls)?.message.service_data).toEqual({ item: 'w1', status: 'completed' });
   });
 
-  it('plays nothing across a change of destination', async () => {
+  it('moves no row across a change of destination; the pane fades in whole', async () => {
     const at = home();
     const card = await mount(at);
     await opened(card, `list:${CHORES}`);
     await press(card, '.todo-rail [data-at="today"]');
     expect($(card, '[data-motion]')).toBeNull();
+    // Backlog item 556: the pane a viewer chose rises and fades in, as a body does; nothing else.
+    expect(played.map((each) => each.target)).toEqual([$(card, '.todo-pane')]);
+    expect(played[0].keyframes).toEqual([
+      { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
+      { opacity: 1, transform: 'translateY(0px)' },
+    ]);
+    expect(played[0].options.duration).toBe(BODY_MS);
+
+    // The same destination again draws nothing new, and fades nothing.
+    played.length = 0;
+    await press(card, '.todo-rail [data-at="today"]');
     expect(played).toEqual([]);
   });
 
@@ -840,20 +859,88 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(on($(card, '.todo-pane .toolbar-identity'))).toEqual([]);
   });
 
-  it('fades in the body a switch between the calendar and the To-dos view shows, and no layout', async () => {
+  it('fades in the body a switch between the calendar and the To-dos view shows, and a layout', async () => {
     const card = await mount(home());
     played.length = 0;
     await pressFrame(card, '[data-view="todos"]');
-    const [fade] = on($(card, 'ha-card > .todo-view'));
-    expect(fade.keyframes[0]).toMatchObject({ opacity: 0 });
+    // The body alone: its pane, drawn with it, does not fade again inside it.
+    expect(played.map((each) => each.target)).toEqual([$(card, 'ha-card > .todo-view')]);
+    expect(played[0].keyframes[0]).toEqual({
+      opacity: BODY_FROM,
+      transform: `translateY(${BODY_RISE_PX}px)`,
+    });
+    expect(played[0].options.duration).toBe(BODY_MS);
 
-    played.length = 0;
-    await pressFrame(card, '[data-view="month"]');
-    expect(on($(card, 'ha-card > .todo-dock'))).toHaveLength(1);
-
+    // A layout other than the one left, picked from the To-dos view: the body fades, not the days.
     played.length = 0;
     await pressFrame(card, '[data-view="list"]');
-    expect(played).toEqual([]);
+    expect(played.map((each) => each.target)).toEqual([$(card, 'ha-card > .todo-dock')]);
+
+    // A layout switch fades the days in the same way, from the card (backlog item 556).
+    played.length = 0;
+    await pressFrame(card, '[data-view="month"]');
+    const days = $(card, '.content-container');
+    expect(played.map((each) => each.target)).toEqual([days]);
+    expect(played[0].keyframes).toEqual([
+      {
+        transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
+        opacity: Constants.UI.ARRIVAL_OPACITY,
+      },
+      { transform: 'translateY(0)', opacity: 1 },
+    ]);
+    expect(played[0].options.duration).toBe(Constants.TIMING.LAYOUT_FADE);
+  });
+
+  it('fades the body in alone on a handoff from the sidebar, never its pane on top', async () => {
+    const card = await mount(home(), { todos: { sidebar: 'open' } });
+    // The To-dos view once, on a list, and back: the view stands ready, and the handoff to All
+    // changes where it looks.
+    await pressFrame(card, '[data-view="todos"]');
+    await pressFrame(card, `.todo-rail [data-at="${CSS.escape(`list:${CHORES}`)}"]`);
+    await pressFrame(card, '[data-view="month"]');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    played.length = 0;
+    await pressFrame(card, '.todo-sb-open');
+    expect($(card, 'ha-card > .todo-view')).not.toBeNull();
+    expect($(card, '.todo-rail [aria-current="true"]')?.dataset.at).toBe('all');
+    expect(on($(card, '.todo-pane'))).toEqual([]);
+    expect(played.map((each) => each.target)).toEqual([$(card, 'ha-card > .todo-view')]);
+  });
+
+  it('fades in once the body Reset brings back, either way', async () => {
+    const LAYOUT_FADE = [
+      {
+        transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
+        opacity: Constants.UI.ARRIVAL_OPACITY,
+      },
+      { transform: 'translateY(0)', opacity: 1 },
+    ];
+    const toolbar = { show: true, reset: true };
+    const calendar = await mount(home(), { toolbar });
+    await pressFrame(calendar, '[data-view="todos"]');
+    played.length = 0;
+    await pressFrame(calendar, '.reset-button');
+    expect($(calendar, 'ha-card > .todo-view')).toBeNull();
+    expect(played.map((each) => each.target)).toEqual([$(calendar, '.content-container')]);
+    expect(played[0].keyframes).toEqual(LAYOUT_FADE);
+    calendar.remove();
+
+    const todos = await mount(home(), { toolbar, view: 'todos' });
+    await pressFrame(todos, '[data-view="month"]');
+    played.length = 0;
+    await pressFrame(todos, '.reset-button');
+    const body = $(todos, 'ha-card > .todo-view');
+    expect(body).not.toBeNull();
+    expect(played.map((each) => each.target)).toEqual([body]);
+    expect(played[0].keyframes).toEqual(LAYOUT_FADE);
+  });
+
+  it('fades a layout in as the To-dos view fades in: one motion, from the card and todos.js', () => {
+    // The card cannot import todos.js, nor todos.js the card, so the two keep the same numbers.
+    expect(Constants.TIMING.LAYOUT_FADE).toBe(BODY_MS);
+    expect(Constants.UI.LAYOUT_FADE_RISE).toBe(BODY_RISE_PX);
+    expect(Constants.UI.ARRIVAL_OPACITY).toBe(BODY_FROM);
   });
 
   it('plays nothing where the system asks for less motion', async () => {
@@ -862,6 +949,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await pressFrame(card, '[aria-controls="todo-sidebar"]');
     await pressFrame(card, '[data-view="todos"]');
     await pressFrame(card, '[aria-controls="todo-rail"]');
+    await pressFrame(card, '.todo-rail [data-at="today"]');
     expect($(card, '[data-motion]')).toBeNull();
     expect(played).toEqual([]);
   });
@@ -904,5 +992,381 @@ describe('the to-do stylesheet under reduced motion (backlog item 459)', () => {
           each.value === 'none',
       ),
     ).toBe(true);
+  });
+});
+
+describe('rows on calendar days (backlog item 556)', () => {
+  /** Today's day holds two to-dos, so the one drawn first carries the day's date cell. */
+  const TWO_TODAY = [...ITEMS, pushed('k1', 'Kettle descale', { due: '2026-11-20' })];
+  const inDays = (card: Card, uid: string) =>
+    $(card, `.content-container td[data-key="${CSS.escape(key(uid))}"]`);
+  /** A to-do's cell on its day in any layout, never in a copy drawn to be measured. */
+  const cellOf = (card: Card, uid: string) =>
+    [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>(
+        `.content-container .todo-cell[data-key="${CSS.escape(key(uid))}"]`,
+      ),
+    ].find((each) => !each.closest('[inert]')) ?? null;
+
+  /** A List card hiding completed to-dos, today holding two, settled past the quiet start. */
+  async function listCard(at: Home, more: Record<string, unknown> = {}): Promise<Card> {
+    const card = await mount(at, {
+      view: 'list',
+      days_to_show: 7,
+      todos: { show_completed: false, sidebar: 'closed' },
+      ...more,
+    });
+    at.fake.push(CHORES, TWO_TODAY);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    played.length = 0;
+    return card;
+  }
+
+  /** Checks a calendar row off and has Home Assistant take it, which takes it off its day. */
+  async function checkedOff(card: Card, at: Home, uid: string): Promise<void> {
+    inDays(card, uid)!.querySelector('input')!.click();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    last(at.fake.calls).resolve();
+    at.fake.push(
+      CHORES,
+      TWO_TODAY.map((item) => (item.uid === uid ? { ...item, status: 'completed' } : item)),
+    );
+    await settle([card]);
+  }
+
+  it('closes a List row that left through its cells, its day keeping one date', async () => {
+    const at = home();
+    const card = await listCard(at);
+    const first = inDays(card, 'b1')!.closest('tr')!;
+    expect(first.querySelector('td.date-column')).not.toBeNull();
+
+    await checkedOff(card, at, 'b1');
+    const table = inDays(card, 'k1')!.closest('table')!;
+    const ghost = table.querySelector<HTMLTableRowElement>('tr[data-motion]')!;
+    expect(ghost).not.toBeNull();
+    expect(ghost.inert).toBe(true);
+    expect(ghost.getAttribute('aria-hidden')).toBe('true');
+    // Out of every query: no key, no id.
+    expect(ghost.querySelector('[data-key], [id]')).toBeNull();
+    // The day's date stands in the copy, spanning it and the row left; the live one waits hidden.
+    const [shown, live] = [...table.querySelectorAll<HTMLTableCellElement>('td.date-column')];
+    expect(shown.closest('[data-motion]')).toBe(ghost);
+    expect(shown.style.display).toBe('');
+    expect(shown.rowSpan).toBe(table.rows.length);
+    expect(live.style.display).toBe('none');
+
+    // The row's cell fades, then closes with what it holds; the date cell plays nothing.
+    const cell = ghost.querySelector<HTMLTableCellElement>('td.todo-cell')!;
+    const [fade, close] = on(cell);
+    expect(fade.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    expect(fade.options.duration).toBe(LEAVE_MS);
+    expect(close.keyframes[1]).toMatchObject({ height: '0px', paddingTop: '0px' });
+    expect(close.options).toMatchObject({ duration: GLIDE_MS, delay: GLIDE_DELAY_MS });
+    const [held] = on(cell.querySelector('.todo-row'));
+    expect(held.keyframes[1]).toMatchObject({ height: '0px', clipPath: 'inset(0px)' });
+    expect(on(shown)).toEqual([]);
+
+    // Once it has closed, the copy goes and the date is Lit's again.
+    for (const each of played) each.finish();
+    await settle([card]);
+    expect(table.querySelector('[data-motion]')).toBeNull();
+    expect(live.style.display).toBe('');
+    expect(live.rowSpan).toBe(1);
+  });
+
+  it("spans the day's date over a row that left below it, and gives Lit its span back", async () => {
+    const at = home();
+    const card = await listCard(at);
+    await checkedOff(card, at, 'k1');
+    const table = inDays(card, 'b1')!.closest('table')!;
+    expect(table.querySelector('tr[data-motion]')).not.toBeNull();
+    const [date] = [...table.querySelectorAll<HTMLTableCellElement>('td.date-column')];
+    expect(date.closest('[data-motion]')).toBeNull();
+    expect(date.rowSpan).toBe(2);
+
+    for (const each of played) each.finish();
+    await settle([card]);
+    expect(table.querySelector('[data-motion]')).toBeNull();
+    expect(date.rowSpan).toBe(1);
+  });
+
+  it('takes the gap a row that left kept from the next with it', async () => {
+    const at = home();
+    const card = await listCard(at, { event_gap: '6px' });
+    const table = inDays(card, 'b1')!.closest('table')!;
+    expect(table.querySelectorAll('tr.event-gap-row')).toHaveLength(1);
+
+    await checkedOff(card, at, 'b1');
+    // The row and its gap leave together; the day keeps no gap for a row it no longer has.
+    const ghosts = [...table.querySelectorAll<HTMLTableRowElement>('tr[data-motion]')];
+    expect(ghosts).toHaveLength(2);
+    expect(ghosts[0].querySelector('td.todo-cell')).not.toBeNull();
+    expect(ghosts[1].classList.contains('event-gap-row')).toBe(true);
+    expect(table.querySelectorAll('tr.event-gap-row:not([data-motion])')).toHaveLength(0);
+    expect(on(ghosts[1].querySelector('td'))[1].keyframes[1]).toMatchObject({ height: '0px' });
+
+    for (const each of played) each.finish();
+    await settle([card]);
+    expect(table.querySelector('[data-motion]')).toBeNull();
+  });
+
+  it("draws a list's first to-dos at once, however late they come", async () => {
+    const GROCERIES = 'todo.groceries';
+    const PANTRY = 'todo.pantry';
+    const list = (name: string) => ({
+      state: '1',
+      attributes: { supported_features: 127, friendly_name: name },
+    });
+    const at = home({ ...LISTS, [GROCERIES]: list('Groceries'), [PANTRY]: list('Pantry') });
+    const card = await listCard(at, { todo_lists: [CHORES, GROCERIES, PANTRY] });
+    const cell = (entity: string, uid: string) =>
+      $(card, `.content-container td[data-key="${CSS.escape(`uid\n${entity}\n${uid}`)}"]`);
+
+    // One list's to-dos come while another's are still loading, then the last list's.
+    at.fake.push(GROCERIES, [pushed('g1', 'Buy milk', { due: '2026-11-20' })]);
+    await settle([card]);
+    expect(cell(GROCERIES, 'g1')).not.toBeNull();
+    at.fake.push(PANTRY, [pushed('p1', 'Sort the pantry', { due: '2026-11-21' })]);
+    await settle([card]);
+    expect(cell(PANTRY, 'p1')).not.toBeNull();
+    expect(played.filter((each) => each.target.closest('.content-container'))).toEqual([]);
+  });
+
+  it("plays nothing as a narrow month's Day List lists another day", async () => {
+    const at = home();
+    const card = await mount(at, { todos: { show_completed: false, sidebar: 'closed' } });
+    deliverWidth(card, 375);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    expect(inDays(card, 'b1')?.closest('.month-day-list')).toBeTruthy();
+    played.length = 0;
+
+    const days = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-narrow .month-day')];
+    days.find((each) => each.getAttribute('aria-label')?.includes('November 24'))!.click();
+    await settle([card]);
+    expect(inDays(card, 'v1')?.closest('.month-day-list')).toBeTruthy();
+    expect(inDays(card, 'b1')).toBeNull();
+    expect($(card, '.content-container [data-motion]')).toBeNull();
+    expect(played.filter((each) => each.target.closest('.content-container'))).toEqual([]);
+  });
+
+  it('moves nothing for a row of the same title in place of one that left, in a table', () => {
+    // As when another list takes a to-do over: its key changes, its day and title do not.
+    const row = (key: string, title: string) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="date-column">20</td><td class="todo-cell" data-key="${key}"><div class="todo-row"><span class="todo-title">${title}</span></div></td>`;
+      return tr;
+    };
+    const root = document.createElement('div');
+    root.innerHTML = '<table><tbody></tbody></table>';
+    const body = root.querySelector('tbody')!;
+    body.append(row('x1', 'Bins out'), row('x2', 'Kettle descale'));
+    body.children[1].querySelector('.date-column')!.remove();
+    body.querySelector<HTMLTableCellElement>('.date-column')!.rowSpan = 2;
+    document.body.append(root);
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      const tr = this.closest('tr');
+      return tr
+        ? new DOMRect(0, [...tr.parentElement!.children].indexOf(tr) * 44, 300, 44)
+        : new DOMRect(0, 0, 300, 88);
+    });
+    const motion = createRowMotion(() => false, '.todo-cell');
+    motion.before(root);
+    motion.after(root);
+    vi.advanceTimersByTime(MOUNT_QUIET_MS);
+
+    motion.before(root);
+    const moved = row('y1', 'Bins out');
+    moved.querySelector<HTMLTableCellElement>('.date-column')!.rowSpan = 2;
+    body.replaceChild(moved, body.children[0]);
+    motion.after(root);
+    expect(root.querySelector('[data-motion]')).toBeNull();
+    expect(played).toEqual([]);
+
+    // Of another title, one closes and the other opens, by their cells: rows cannot cross-fade.
+    motion.before(root);
+    const other = row('z1', 'Buy milk');
+    other.querySelector<HTMLTableCellElement>('.date-column')!.rowSpan = 2;
+    body.replaceChild(other, body.children[0]);
+    motion.after(root);
+    const ghost = root.querySelector<HTMLTableRowElement>('tr[data-motion]')!;
+    expect(ghost).not.toBeNull();
+    expect(on(ghost)).toEqual([]);
+    expect(on(ghost.querySelector('.todo-cell'))[0].keyframes).toEqual([
+      { opacity: 1 },
+      { opacity: 0 },
+    ]);
+    expect(on(other.querySelector('.todo-cell'))[0].keyframes[0]).toMatchObject({ height: '0px' });
+    motion.dispose();
+    root.remove();
+  });
+
+  /** The element focus is on in the card, through its shadow roots. */
+  const focusOf = (card: Card) => {
+    let active = card.shadowRoot!.activeElement as HTMLElement | null;
+    while (active?.shadowRoot?.activeElement)
+      active = active.shadowRoot.activeElement as HTMLElement;
+    return active;
+  };
+
+  it.each([
+    ['List', { view: 'list', days_to_show: 7 }, 1200],
+    ['Columns', { view: 'column', days_to_show: 3 }, 1200],
+  ])(
+    'hands focus to the next to-do in %s before a focused one that left plays its way out',
+    async (_name, layout, width) => {
+      const at = home();
+      const card = await mount(at, {
+        ...layout,
+        todos: { show_completed: false, sidebar: 'closed' },
+      });
+      deliverWidth(card, width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      at.fake.push(CHORES, TWO_TODAY);
+      await settle([card]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settle([card]);
+      played.length = 0;
+
+      // Done on another device while its details hold focus.
+      cellOf(card, 'b1')!.querySelector<HTMLElement>('.todo-body')!.focus();
+      at.fake.push(
+        CHORES,
+        TWO_TODAY.map((item) => (item.uid === 'b1' ? { ...item, status: 'completed' } : item)),
+      );
+      await settle([card]);
+      // The row plays its way out, and focus is on the next to-do's details, never on the copy.
+      expect($(card, '.content-container [data-motion]')).not.toBeNull();
+      const now = focusOf(card);
+      expect(now).toBe(cellOf(card, 'k1')!.querySelector('.todo-body'));
+      expect(now!.closest('[data-motion]')).toBeNull();
+    },
+  );
+
+  it.each([
+    ['first', 'b1', 'k1'],
+    ['second', 'k1', 'b1'],
+  ])(
+    "draws a List day's rows at once where focus goes to its date from its %s to-do, which a copy would hide",
+    async (_which, focused, first) => {
+      // Today's two to-dos and an event, nothing overdue: once both have gone, the next stop on
+      // the day is its add button, in the date cell Lit draws in the event's row.
+      const today = [
+        pushed('b1', 'Bins out', { due: '2026-11-20' }),
+        pushed('k1', 'Kettle descale', { due: '2026-11-20' }),
+      ];
+      const event = {
+        summary: 'Dentist',
+        start: { dateTime: '2026-11-20T14:00:00Z' },
+        end: { dateTime: '2026-11-20T15:00:00Z' },
+      };
+      const at = home(LISTS, [event]);
+      const card = await mount(at, {
+        view: 'list',
+        days_to_show: 7,
+        day_tap_action: { action: 'add-event' },
+        todos: { show_completed: false, sidebar: 'closed' },
+      });
+      at.fake.push(CHORES, today);
+      await settle([card]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settle([card]);
+      cellOf(card, focused)!.querySelector<HTMLElement>('.todo-body')!.focus();
+
+      // Done on another device, one after the other: the first one's copy still stands, the day's
+      // date in it where it was the day's first row.
+      at.fake.push(
+        CHORES,
+        today.filter((item) => item.uid !== first),
+      );
+      await settle([card]);
+      expect($(card, '.content-container [data-motion]')).not.toBeNull();
+      at.fake.push(CHORES, []);
+      await settle([card]);
+
+      const now = focusOf(card)!;
+      expect(now.classList.contains('day-add-button')).toBe(true);
+      expect(now.isConnected).toBe(true);
+      expect(now.closest<HTMLElement>('td.date-column')!.style.display).toBe('');
+      expect($(card, '.content-container [data-motion]')).toBeNull();
+    },
+  );
+
+  it('plays nothing in the copy a narrow month measures its Day List by', async () => {
+    const at = home();
+    const card = await mount(at, { todos: { show_completed: false, sidebar: 'closed' } });
+    deliverWidth(card, 375);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    at.fake.push(CHORES, TWO_TODAY);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    const staged = $(card, '.month-day-list-probe');
+    expect(staged?.querySelector('td.todo-cell')).not.toBeNull();
+    played.length = 0;
+
+    await checkedOff(card, at, 'b1');
+    expect($(card, '.month-day-list [data-motion]')).not.toBeNull();
+    expect(staged!.querySelector('[data-motion]')).toBeNull();
+    expect(played.filter((each) => staged!.contains(each.target))).toEqual([]);
+  });
+
+  it('opens the room of a row that arrived on a day, through its cells', async () => {
+    const at = home();
+    const card = await listCard(at);
+    at.fake.push(CHORES, [...TWO_TODAY, pushed('a1', 'Air the beds', { due: '2026-11-24' })]);
+    await settle([card]);
+    const cell = inDays(card, 'a1')!;
+    const [open, fade] = on(cell);
+    expect(open.keyframes[0]).toMatchObject({ height: '0px', paddingTop: '0px' });
+    expect(open.options).toMatchObject({ duration: GLIDE_MS, fill: 'backwards' });
+    expect(fade.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(on(cell.querySelector('.todo-row'))[0].keyframes[0]).toMatchObject({ height: '0px' });
+  });
+
+  it('ignores a pointer on a row that moves, never the keyboard', async () => {
+    const at = home();
+    const card = await listCard(at);
+    await checkedOff(card, at, 'b1');
+    const calls = at.fake.calls.length;
+    const ring = inDays(card, 'k1')!.querySelector('input')!;
+    ring.dispatchEvent(pointer());
+    await settle([card]);
+    expect(ring.checked).toBe(false);
+    expect(at.fake.calls).toHaveLength(calls);
+    ring.dispatchEvent(keyboard());
+    await settle([card]);
+    expect(ring.checked).toBe(true);
+
+    // Its details too: a pointer's press opens nothing, the keyboard's opens them.
+    const shown = dialogs(card);
+    const body = inDays(card, 'k1')!.querySelector('.todo-body')!;
+    body.dispatchEvent(pointer());
+    await settle([card]);
+    expect(shown).toEqual([]);
+    body.dispatchEvent(keyboard());
+    await settle([card]);
+    expect(shown).toHaveLength(1);
+  });
+
+  it('plays nothing on its days for a page turned, and nothing under reduced motion', async () => {
+    const at = home();
+    const card = await listCard(at);
+    await press(card, '.date-navigation-segment[aria-label="Next"]');
+    await press(card, '.date-navigation-segment[aria-label="Today"]');
+    expect($(card, '.content-container [data-motion]')).toBeNull();
+    expect(played.every((each) => each.target === $(card, '.content-container'))).toBe(true);
+
+    reduce = true;
+    played.length = 0;
+    await checkedOff(card, at, 'b1');
+    expect(inDays(card, 'b1')).toBeNull();
+    expect($(card, '.content-container [data-motion]')).toBeNull();
+    expect(played).toEqual([]);
   });
 });
