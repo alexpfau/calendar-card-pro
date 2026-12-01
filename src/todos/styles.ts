@@ -766,12 +766,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       -webkit-appearance: none;
     }
 
+    /* The ring gives a little under a press (backlog item 459). */
     input.todo-ring {
       cursor: pointer;
+      transition: transform 120ms ease;
+    }
+
+    input.todo-ring:active {
+      transform: scale(0.88);
     }
 
     /* The dot is laid over the ring rather than in it, so the ring holds nothing to take a baseline
-       from and stands on its bottom edge (Rings Beside Words). */
+       from and stands on its bottom edge (Rings Beside Words). Checked, it pops: it grows from 40%
+       to a touch past full size and settles, over 280 ms on a light overshoot, about 6% past full;
+       unchecked, it shrinks back in 120 ms (backlog item 459). */
     .todo-ring::before {
       content: '';
       position: absolute;
@@ -782,7 +790,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
       background: var(--calendar-card-todo-ring, var(--primary-color));
       opacity: 0;
-      transform: scale(0.8);
+      transform: scale(0.4);
       transition:
         opacity 120ms ease,
         transform 120ms ease;
@@ -792,6 +800,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-ring.done::before {
       opacity: 1;
       transform: scale(1);
+      transition:
+        opacity 80ms ease,
+        transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     input.todo-ring:focus-visible {
@@ -901,6 +912,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-error,
     .todo-danger {
       color: var(--todo-error-ink);
+    }
+
+    /* A row's title takes the completed ink over the ring's pop, and leaves it as fast. */
+    .todo-row .todo-title {
+      transition: color 200ms ease;
     }
 
     /* Done reads in the completed ink, dimmed, never struck through. */
@@ -1269,6 +1285,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font: inherit;
       font-weight: 600;
       cursor: pointer;
+    }
+
+    /* The fold's chevron turns rather than snaps; right to left it points the other way by a turn
+       rather than a mirror, so opening turns it too (backlog item 459). */
+    .todo-fold .todo-chevron {
+      transition: transform 180ms cubic-bezier(0.33, 1, 0.68, 1);
+    }
+
+    .todo-fold .todo-chevron:dir(rtl) {
+      transform: rotate(180deg);
     }
 
     .todo-fold[aria-expanded='true'] .todo-chevron {
@@ -3415,8 +3441,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .todo-ring::before {
+      .todo-ring::before,
+      input.todo-ring:checked::before,
+      .todo-ring.done::before,
+      input.todo-ring,
+      .todo-row .todo-title,
+      .todo-fold .todo-chevron {
         transition: none;
+      }
+      input.todo-ring:active {
+        transform: none;
       }
       .todo-spinner,
       .todo-sidebar.opening > .todo-sb {

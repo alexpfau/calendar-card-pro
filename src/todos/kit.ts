@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 25;
+export const KIT_VERSION = 26;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -438,6 +438,13 @@ export interface TodoRuntime {
    * destination, sidebar mode, rail and add mode (spec §8.6).
    */
   overlayState?(host: TodoHost): Partial<OverlayTodos>;
+  /**
+   * The card is about to change what motion plays out (backlog item 459): `left`, `◧` opening or
+   * closing the left column, which slides; `body`, a switch between the calendar and the To-dos
+   * view, whose new body fades in. Called before the change, which it measures, and played once
+   * the card has drawn it; nothing where the system asks for less motion.
+   */
+  motion?(host: TodoHost, change: 'left' | 'body'): void;
 }
 
 /** What `todos.js` exports. */
