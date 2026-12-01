@@ -7977,8 +7977,8 @@ export const cardStyles = css`
   /* Container-query rungs are calibrated for the default typography. A theme or an explicit
      event_font_size can make a disclosed row taller than the rung that revealed it; the host
      measures that actual overflow and adds this class so no detail row is shown half-clipped.
-     The time row's rung asks no height beyond the title's, so for the time this is the
-     whole decision. */
+     The time, location, description and weather rungs ask no height beyond the title's, so
+     for those rows this is the whole decision. */
   .grid-event-disclosure .grid-event-detail-clipped {
     display: none !important;
   }
@@ -8057,6 +8057,28 @@ export const cardStyles = css`
   @container calendar-card-grid-event (min-height: 19px) {
     .grid-event-disclosure:where(.grid-time-fits) .time {
       display: block;
+    }
+  }
+
+  /* Location, description and event weather open at the title's rung as well, for the same
+     reason the time row does: the host measures the block and fits them, so a fixed height
+     can only hide a row that fits. They used to wait for 72px, a margin from 9f8d9bde, when
+     the reveal was CSS-only, and it outlived the measuring pass that made it unnecessary. At
+     the shipped 12px type and the default 48px hour height, a 90-minute block has 66px of
+     content and its title, time and a one-line location end 49px down it, yet the block drew
+     its title and time and stopped; a location first appeared at 105 minutes.
+
+     _applyGridDisclosureSafety settles these rows as it settles the time: it clamps a row to
+     the lines the block has left, then withdraws it, description first, then location, then
+     weather, and the time last of all, so an extra row never costs the time its place. The
+     title is cut against the block and never against the rows under it, so revealing them
+     earlier cannot shorten it either. The fit moves with event_font_size, hour_height, the
+     theme and every *_max_lines, which is why it is measured rather than written here. */
+  @container calendar-card-grid-event (min-height: 19px) {
+    .grid-event-disclosure .location,
+    .grid-event-disclosure .description,
+    .grid-event-disclosure .event-weather {
+      display: flex;
     }
   }
 
@@ -8241,10 +8263,11 @@ export const cardStyles = css`
   }
 
   /* The progress bar earns its own rung. It is the one row here whose value is highest
-     exactly while an event is short — a meeting happening right now — so pairing it with
-     location and description at 72px would withhold it from the blocks most likely to want
-     it. It cannot share the time row's rung either: a block just tall enough for a title and
-     a time has no room left for a bar beneath them.
+     exactly while an event is short — a meeting happening right now — so it never waited for
+     the 72px that location and description once did. It does not open with them at the
+     title's rung either: it is drawn above the time rather than below it, so a bar the fit
+     test keeps on its one forgiven pixel pushes the time past the block's edge, as measured
+     below.
 
      48px is measured rather than reasoned. It was set when, in a browser at the shipped
      fonts, the title row was 18.8px and the row carrying the time plus the bar 27.4px, so the
@@ -8284,12 +8307,6 @@ export const cardStyles = css`
     .grid-event-disclosure .summary,
     .grid-event-disclosure .event-title {
       -webkit-line-clamp: var(--calendar-card-grid-title-lines-medium);
-    }
-
-    .grid-event-disclosure .location,
-    .grid-event-disclosure .description,
-    .grid-event-disclosure .event-weather {
-      display: flex;
     }
   }
 

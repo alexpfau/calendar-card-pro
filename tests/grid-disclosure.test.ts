@@ -413,6 +413,11 @@ describe('grid disclosure line fitting', () => {
     description: '--calendar-card-description-max-lines',
   };
 
+  const OVERFLOW_PROPERTY: Partial<Record<RowSpec['className'], string>> = {
+    location: '--calendar-card-location-overflow',
+    description: '--calendar-card-description-overflow',
+  };
+
   /**
    * Builds a grid block whose layout responds to clamping, because happy-dom's does not.
    *
@@ -465,6 +470,20 @@ describe('grid disclosure line fitting', () => {
       return Math.min(spec.naturalLines!, limit);
     };
 
+    /**
+     * Lines the row paints, which is not always the lines its box holds. A clamp shortens the
+     * box, but the lines it hides only stop painting, and stop overflowing the block, under
+     * `overflow-y: hidden`. The card writes `visible` there unless a `*_max_lines` is set, so
+     * that stacked marks above and below a line are drawn whole; the row's inline property,
+     * when the pass sets one, wins over that.
+     */
+    const paintedLines = (spec: RowSpec): number => {
+      const property = OVERFLOW_PROPERTY[spec.className];
+      const inline = property ? elementFor(spec).style.getPropertyValue(property) : '';
+      const hidden = inline ? inline === 'hidden' : (spec.configuredLines ?? 0) > 0;
+      return hidden ? renderedLines(spec) : spec.naturalLines!;
+    };
+
     for (const spec of options.rows) {
       const element = elementFor(spec);
       element.getClientRects = () =>
@@ -486,7 +505,7 @@ describe('grid disclosure line fitting', () => {
       if (!spec.naturalLines) {
         return spec.fixedHeight ?? LINE_HEIGHT;
       }
-      return Math.max(options.iconHeight ?? ICON_HEIGHT, renderedLines(spec) * LINE_HEIGHT);
+      return Math.max(options.iconHeight ?? ICON_HEIGHT, paintedLines(spec) * LINE_HEIGHT);
     };
 
     let contentHeight = options.contentHeight;
@@ -506,6 +525,10 @@ describe('grid disclosure line fitting', () => {
         root
           .querySelector<HTMLElement>(`.${className}`)!
           .style.getPropertyValue(LINE_PROPERTY[className] ?? '--unused'),
+      overflow: (className: RowSpec['className']) =>
+        root
+          .querySelector<HTMLElement>(`.${className}`)!
+          .style.getPropertyValue(OVERFLOW_PROPERTY[className] ?? '--unused'),
       grow: (height: number) => {
         contentHeight = height;
       },
@@ -560,11 +583,19 @@ describe('grid disclosure line fitting', () => {
     // lines for would have the pass write a meaningless `-webkit-line-clamp` onto it, and the
     // order is the withdrawal priority: reversing it gives up the time before the description.
     expect(GRID_DETAIL_ROWS).toEqual([
-      { selector: '.description', lineProperty: '--calendar-card-description-max-lines' },
-      { selector: '.location', lineProperty: '--calendar-card-location-max-lines' },
-      { selector: '.event-weather', lineProperty: null },
-      { selector: '.progress-bar-row', lineProperty: null },
-      { selector: '.time', lineProperty: null },
+      {
+        selector: '.description',
+        lineProperty: '--calendar-card-description-max-lines',
+        overflowProperty: '--calendar-card-description-overflow',
+      },
+      {
+        selector: '.location',
+        lineProperty: '--calendar-card-location-max-lines',
+        overflowProperty: '--calendar-card-location-overflow',
+      },
+      { selector: '.event-weather', lineProperty: null, overflowProperty: null },
+      { selector: '.progress-bar-row', lineProperty: null, overflowProperty: null },
+      { selector: '.time', lineProperty: null, overflowProperty: null },
     ]);
   });
 
@@ -589,7 +620,36 @@ describe('grid disclosure line fitting', () => {
       'the address partly fits, so withdrawing the row throws away lines there was room for',
     ).toBe(false);
     expect(block.clamp('location')).toBe('3');
+    expect(
+      block.overflow('location'),
+      'with no location_max_lines the hidden lines still paint, and the block still overflows',
+    ).toBe('hidden');
     expect(block.row('time').classList.contains('grid-event-detail-clipped')).toBe(false);
+    expect(gridContentOverflows(block.content)).toBe(false);
+
+    block.cleanup();
+  });
+
+  it('shortens a description with no line limit as it shortens a location', () => {
+    // The default for both rows is no limit, which leaves their overflow visible. A clamp
+    // written under it shortened the box and left the block exactly as full, so the pass
+    // withdrew a description it had room to show two lines of.
+    const block = buildBlock({
+      titleHeight: 20,
+      contentHeight: 88,
+      rows: [
+        { className: 'time', fixedHeight: LINE_HEIGHT },
+        { className: 'location', naturalLines: 1 },
+        { className: 'description', naturalLines: 4 },
+      ],
+    });
+
+    block.card._applyGridDisclosureSafety();
+
+    expect(block.row('description').classList.contains('grid-event-detail-clipped')).toBe(false);
+    expect(block.clamp('description')).toBe('2');
+    expect(block.overflow('description')).toBe('hidden');
+    expect(block.clamp('location')).toBe('');
     expect(gridContentOverflows(block.content)).toBe(false);
 
     block.cleanup();
@@ -614,6 +674,7 @@ describe('grid disclosure line fitting', () => {
 
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(true);
     expect(block.clamp('location'), 'a withdrawn row must not carry a clamp').toBe('');
+    expect(block.overflow('location'), 'nor the overflow that went with it').toBe('');
     expect(block.row('time').classList.contains('grid-event-detail-clipped')).toBe(false);
     expect(gridContentOverflows(block.content)).toBe(false);
 
@@ -703,6 +764,7 @@ describe('grid disclosure line fitting', () => {
     block.card._applyGridDisclosureSafety();
 
     expect(block.clamp('location')).toBe('');
+    expect(block.overflow('location'), 'an unclamped row keeps its marks whole again').toBe('');
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(false);
 
     block.cleanup();
