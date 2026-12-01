@@ -901,8 +901,9 @@ toolbar:
   of them show.
 - **One without the other** is in the filter's menu: the button beside a person opens their
   **Calendar** and each of their lists by name, **To-dos** for a list named as the person is. It
-  opens by itself while the person is partly shown. On a card with a person's chip, the filter's
-  button stays beside the chips, so the menu is one press away at every width.
+  opens by itself while the person is partly shown, and their checkbox carries a dash. On a card
+  with a person's chip, the filter's button stays beside the chips, so the menu is one press away
+  at every width.
 - Hiding a list takes it out of the sidebar and its counts, the sidebar button's overdue dot among
   them. The To-dos view always shows every list.
 - With every list hidden, the sidebar says so, and **Show Lists** brings them all back while hidden

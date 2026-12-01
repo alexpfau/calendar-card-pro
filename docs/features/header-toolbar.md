@@ -290,7 +290,8 @@ key to the calendars' colors.
 Here `legend: chips` hides Anna's events and then Ben's, and a press on Ben's chip and then Anna's shows them again.
 
 By default, `legend: menu`, it is a button at the start of the top row that opens a menu with a
-checkbox for each calendar, tinted in that calendar's color and named by its
+checkbox for each calendar, filled in that calendar's color while it shows and outlined in it
+while it is hidden, named by its
 [`name`](/features/core-settings#naming-a-calendar-in-the-card) where it has one, and as Home
 Assistant names it otherwise, under a **Show all** and a **Hide all** button. `legend: chips`
 shows a chip for each calendar instead, in the month's row under the view switcher, and

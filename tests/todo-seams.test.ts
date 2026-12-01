@@ -1574,10 +1574,10 @@ describe('the filter with lists', () => {
     expect(of(todoSeamStyles.cssText, '.legend-menu-section')).toEqual([
       'display: flex',
       'flex-direction: column',
-      'gap: 4px',
+      'gap: 2px',
     ]);
-    // The gap is the room under a section's heading, which keeps its distance to its first row.
-    expect(of(todoSeamStyles.cssText, '.legend-menu-heading')).toContain('padding: 8px 12px 0');
+    // A section's heading keeps 2px of its own under it, besides the gap (backlog item 571).
+    expect(of(todoSeamStyles.cssText, '.legend-menu-heading')).toContain('padding: 6px 10px 2px');
   });
 
   it('keeps a hidden list in the to-do choice, never in the calendars’ key, across a reload', async () => {

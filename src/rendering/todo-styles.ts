@@ -337,26 +337,35 @@ export const todoSeamStyles: CSSResult = css`
     border-color: var(--secondary-text-color);
   }
 
-  /* A person in the filter's menu: their row, a button opening their split beside it, and the
-     split under it, their calendar and each of their lists, indented as the menu's own rows are
-     tall. The button is a 44px square of the menu's neutral fill, as Show all and Hide all are.
-     The menu's two sections, Calendars and To-do lists, space their rows as the menu spaces a
-     card's without lists, which draws no sections: unspaced, they touched. */
+  /* The filter's menu with lists (backlog item 571). Its two sections, Calendars and To-do lists,
+     space their rows as the menu spaces a card's without lists, which draws no sections (unspaced,
+     they touched), and the second is set apart by a hairline. A person: their row, a button
+     opening their split beside it, and the split under it, their calendar and each of their
+     lists, hanging from a guide line under the person's checkbox. The button rests on nothing, as
+     the rows do, and a short hairline before its chevron says it is a control of its own. */
   .legend-menu-section,
   .legend-menu-person,
   .legend-menu-split {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
+  }
+
+  .legend-menu-section + .legend-menu-section {
+    margin-block-start: 4px;
+    padding-block-start: 4px;
+    border-block-start: 1px solid var(--divider-color);
   }
 
   .legend-menu-split {
-    padding-inline-start: 28px;
+    margin-inline-start: 18px;
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--divider-color);
   }
 
   .legend-menu-person-head {
     display: flex;
-    gap: 4px;
+    gap: 2px;
   }
 
   .legend-menu-person-head > .legend-menu-row {
@@ -365,6 +374,7 @@ export const todoSeamStyles: CSSResult = css`
   }
 
   .legend-menu-disclose {
+    position: relative;
     display: flex;
     flex: none;
     align-items: center;
@@ -373,11 +383,20 @@ export const todoSeamStyles: CSSResult = css`
     margin: 0;
     padding: 0;
     border: none;
-    border-radius: 10px;
-    background: var(--calendar-card-toolbar-fill);
-    color: var(--primary-text-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--secondary-text-color);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .legend-menu-disclose::before {
+    content: '';
+    position: absolute;
+    inset-block: 12px;
+    inset-inline-start: -1px;
+    width: 1px;
+    background: var(--divider-color);
   }
 
   .legend-menu-disclose svg {
@@ -392,12 +411,12 @@ export const todoSeamStyles: CSSResult = css`
 
   @media (hover: hover) {
     .legend-menu-disclose:hover {
-      background: var(--calendar-card-toolbar-fill-hover);
+      background: var(--calendar-card-toolbar-step-hover);
     }
   }
 
   .legend-menu-disclose:active {
-    background: var(--calendar-card-toolbar-fill-pressed);
+    background: var(--calendar-card-toolbar-step-pressed);
   }
 
   .legend-menu-disclose:focus {
@@ -409,9 +428,10 @@ export const todoSeamStyles: CSSResult = css`
     outline-offset: -2px;
   }
 
-  /* Its section's gap is the room under it, so it keeps the distance to its first row it had. */
+  /* Set in as far as the rows' checkboxes; its section's 2px gap and its own 2px under it keep it
+     close to the rows it heads. */
   .legend-menu-heading {
-    padding: 8px 12px 0;
+    padding: 6px 10px 2px;
     font-size: 12px;
     font-weight: 500;
     color: var(--secondary-text-color);

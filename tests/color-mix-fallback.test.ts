@@ -116,8 +116,10 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // The seven v5.1 added: the focus ring the popover and the search panel share (six
   // selectors), the search field's ring, the result the arrow keys are on, the popover's error
   // message, and a day's three add washes (six selectors). The fourteen older ones: an event's
-  // two washes, each drawn as a shadow and as a background (four), a legend chip's and row's
-  // tint at rest, under the pointer and pressed (four, six selectors), the toolbar's done
+  // two washes, each drawn as a shadow and as a background (four), a legend chip's tint at
+  // rest, under the pointer and pressed (three), the filter menu's rows and its Show all and Hide
+  // all washed under the pointer and pressed (four) and drawn in the event ink (one, backlog item
+  // 571), the toolbar's done
   // states (three selectors) and its failed one, the filled all-day pill, the progress bar's
   // track, the spinner, and a raised grid block's edge. And the custom properties the stylesheet
   // mixes for others to read: the toolbar's three fills, the accent and Now inks, and the
@@ -168,7 +170,9 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.legend-chip { background }',
       '.legend-chip:active { background }',
       '.legend-chip:hover { background }',
-      '.legend-menu-row { background }',
+      '.legend-menu-action { --calendar-card-accent-ink }',
+      '.legend-menu-action:not(.unavailable):active { background }',
+      '.legend-menu-action:not(.unavailable):hover { background }',
       '.legend-menu-row:active { background }',
       '.legend-menu-row:hover { background }',
       '.loading-indicator .spinner { border }',
