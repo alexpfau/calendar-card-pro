@@ -530,6 +530,27 @@ describe('the add row’s room (backlog items 459 and 543)', () => {
     ]);
   });
 
+  it('glides closed as Add sends, as Cancel does (backlog item 562)', async () => {
+    addRowHeights();
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    const field = await focusTitle(card);
+    field.value = 'Mop';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    const addRow = $(card, '.todo-add-row')!;
+    played.length = 0;
+    $(card, '.todo-add-send')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }),
+    );
+    await settle([card]);
+    expect(addRow.classList.contains('open')).toBe(false);
+    expect(on(addRow).map((each) => each.keyframes.map((frame) => frame.height))).toEqual([
+      ['117px', '44px'],
+    ]);
+  });
+
   it('plays nothing where the system asks for less motion', async () => {
     reduce = true;
     addRowHeights();

@@ -8,9 +8,10 @@
  *
  * Only Return in the title, Ctrl or Cmd+Return anywhere in the row, or Add sends; Return in the
  * notes starts a line. A press elsewhere neither sends nor discards: a draft stays in view, its
- * outline quieter, and an empty row closes. Cancel discards the draft and closes the row. After a
- * send the row stays open, emptied, its title focused, for the next one. Escape steps back: a
- * native picker first, then the draft, then the row; an open menu closes itself first.
+ * outline quieter, and an empty row closes. Cancel discards the draft and closes the row. After
+ * Return in the title the row stays open, emptied, its title focused, for the next one; Add and
+ * Ctrl or Cmd+Return close it, as Cancel does. Escape steps back: a native picker first, then the
+ * draft, then the row; an open menu closes itself first.
  *
  * Drafts outlive the view: they are kept by card and row for as long as the page, so a draft
  * survives switching list, destination or layout, and the overlay's card, which shares its opener's
@@ -73,6 +74,8 @@ interface RowState {
   open: boolean;
   /** Which native field a menu's last row opened, until it is set or left. */
   picking?: 'date' | 'time';
+  /** What that field opened holding, fixed as it opened, so a draw never writes over typing. */
+  start?: string;
   /** Whether a send was tried while a required time was empty, which shows its error ink. */
   touched: boolean;
   /** Whether the last draw drew it open; undefined before its first. */
@@ -382,6 +385,29 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ? due.time
       : '';
 
+  /** Whether a native field's value is whole: a date or a time, as its type gives it. */
+  const whole = (which: 'date' | 'time', value: string) =>
+    which === 'date' ? /^\d{4}-\d{2}-\d{2}$/.test(value) : /^\d{2}:\d{2}$/.test(value);
+
+  /**
+   * What a native field opens holding: the draft's day or time where it has one, else today or the
+   * next full hour. WebKit keeps a field's value empty, with no `input`, until every part of it is
+   * set, and draws the parts not set as a placeholder: a time typed into an empty field read
+   * "09:30 PM" with its PM never set, and was never taken (measured in Safari 27.2). A field that
+   * opens whole stays whole whatever is typed into it.
+   *
+   * @param list - The list
+   * @param rowKey - The row
+   * @param which - Which field
+   * @returns Its value, whole
+   */
+  const startOf = (list: ListModel, rowKey: string, which: 'date' | 'time') => {
+    const due = draftOfRow(rowKey).due;
+    const now = new Date();
+    if (which === 'date') return due.on && whole('date', due.date) ? due.date : dateValue(now);
+    return setTime(due, list) || `${String((now.getHours() + 1) % 24).padStart(2, '0')}:00`;
+  };
+
   /** A draft's due as the list keeps it, dated whatever its time, for the form it carries into. */
   const shownDue = (draft: Draft, list: ListModel): Due => {
     const [y, m, d] = draft.due.date.split('-').map(Number);
@@ -419,14 +445,17 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
-   * Sends a row's draft (spec §7.6): the title, and its notes and due where the list keeps them;
-   * the row is emptied and stays open, its title focused, a pending row under it until the item
-   * lands. Nothing where the title is empty; where a required time is, its menu opens instead.
+   * Sends a row's draft (spec §7.6): the title, and its notes and due where the list keeps them,
+   * a pending row under the field until the item lands. Return in the title keeps the row open,
+   * emptied, its title focused, for the next one; Add and Ctrl or Cmd+Return close it, as Cancel
+   * does, focus going back to the closed title for a key and staying where a press put it. Nothing
+   * where the title is empty; where a required time is, its menu opens instead.
    *
    * @param list - The list
    * @param rowKey - The row
+   * @param close - How Add or Ctrl+Return asked to close the row; it stays open where omitted
    */
-  const send = (list: ListModel, rowKey: string) => {
+  const send = (list: ListModel, rowKey: string, close?: 'key' | 'press') => {
     // Ctrl or Cmd+Return in a native field sends what it holds, as leaving it would.
     takeTyped(list, rowKey);
     const draft = draftOfRow(rowKey);
@@ -477,9 +506,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
     });
     if (entry.failed === undefined) host.announce(session.inDirection(`${title}: ${s.adding}`));
     clear(rowKey);
-    state.open = true;
+    state.open = !close;
     fillFields(rowKey);
-    focusLater(rowKey);
+    if (close !== 'press') focusLater(rowKey, undefined, false, !!close);
   };
 
   /**
@@ -509,7 +538,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     if ((ev.target as Element).closest?.('dialog')) return;
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ev.isComposing) {
       ev.preventDefault();
-      send(list, rowKey);
+      send(list, rowKey, 'key');
       return;
     }
     if (ev.key !== 'Escape') return;
@@ -707,7 +736,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
           own ? shortDate(new Date(y, m - 1, d), language, now) : '',
           (ev) =>
             pick(ev, rowKey, 'date', () => {
-              stateOf(rowKey).picking = 'date';
+              const state = stateOf(rowKey);
+              state.picking = 'date';
+              state.start = startOf(list, rowKey, 'date');
               host.requestUpdate();
               focusLater(rowKey, '.todo-add-date', true);
             }),
@@ -757,7 +788,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
           own ? timeWords(chosen) : '',
           (ev) =>
             pick(ev, rowKey, 'time', () => {
-              stateOf(rowKey).picking = 'time';
+              const state = stateOf(rowKey);
+              state.picking = 'time';
+              state.start = startOf(list, rowKey, 'time');
               host.requestUpdate();
               focusLater(rowKey, '.todo-add-time', true);
             }),
@@ -793,10 +826,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ${svg(icon)}<span class="todo-picker-words">${words}</span
       >${svg(ICON_MENU, 'todo-icon todo-caret')}
     </button>`;
-
-  /** Whether a native field's value is whole: a date or a time, as its type gives it. */
-  const whole = (which: 'date' | 'time', value: string) =>
-    which === 'date' ? /^\d{4}-\d{2}-\d{2}$/.test(value) : /^\d{2}:\d{2}$/.test(value);
 
   /**
    * Takes a native field's value into the draft and draws its button again.
@@ -843,19 +872,19 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * taken at once, its button focused, as a menu's row is. WebKit fires `change` only as focus
    * leaves, which leaving takes anyway.
    *
-   * It opens empty, and is marked blank until its value is whole: WebKit draws an empty field with
-   * a time or today's date in a gray derived from the text color, which on the field's see-through
-   * fill reads as the text color, so a blank field would look set. The mark is the field's own,
-   * set as it changes; Lit leaves a class it drew once alone.
+   * It opens whole (`startOf`), and is marked blank while its value is not: WebKit draws an empty
+   * field with a time or today's date in a gray derived from the text color, which on the field's
+   * see-through fill reads as the text color, so a part cleared would look set. The mark is the
+   * field's own, set as it changes; Lit leaves a class it drew once alone, and the value it opened
+   * with, which does not change while it is open.
    */
-  const nativeField = (list: ListModel, rowKey: string, which: 'date' | 'time', label: string) =>
-    html`<input
+  const nativeField = (list: ListModel, rowKey: string, which: 'date' | 'time', label: string) => {
+    const start = stateOf(rowKey).start ?? '';
+    const blank = whole(which, start) ? '' : ' todo-blank';
+    return html`<input
       type=${which}
-      class=${
-        which === 'date'
-          ? 'todo-picker todo-add-date todo-blank'
-          : 'todo-picker todo-add-time todo-blank'
-      }
+      class=${`todo-picker todo-add-${which}${blank}`}
+      .value=${start}
       aria-label=${label}
       @input=${(ev: Event) => {
         const field = ev.currentTarget as HTMLInputElement;
@@ -899,6 +928,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         host.requestUpdate();
       }}
     />`;
+  };
 
   /** The date and time buttons, and "Required" while a list that needs a time has none. */
   const pickers = (list: ListModel, rowKey: string, draft: Draft, state: RowState) => {
@@ -1105,7 +1135,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       type="button"
                       class="todo-add-send"
                       ?disabled=${!draft.title.trim()}
-                      @click=${() => send(list, rowKey)}
+                      @click=${(ev: MouseEvent) => send(list, rowKey, ev.detail === 0 ? 'key' : 'press')}
                     >
                       ${session.ha('ui.common.add', 'Add')}
                     </button>
