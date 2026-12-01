@@ -891,19 +891,6 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   };
 
   /**
-   * Whether the card's height is its own, which the view fills, rather than its content's (spec
-   * §7.9): the card says so by giving the view a flex basis of nothing (`--calendar-card-content-flex`).
-   *
-   * @returns Whether it is
-   */
-  const fillsHeight = () =>
-    host
-      .root()
-      ?.querySelector<HTMLElement>('ha-card')
-      ?.style.getPropertyValue('--calendar-card-content-flex')
-      .trim() === '1 1 0';
-
-  /**
    * A row's height on the board, as its probe measured it: one line, two with its due, three with
    * a status line under them.
    *
@@ -947,7 +934,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         ),
       };
     }
-    const fixed = fillsHeight();
+    // The card's answer for this draw: the flex basis it writes is not committed until after it.
+    const fixed = host.fillsHeight();
     const columns = boardColumns(model.lists.length, measured.width, measured.columnGap, fixed);
     const counts = planBoard(
       model.lists.map((list, at) => ({

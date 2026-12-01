@@ -1784,6 +1784,7 @@ class CalendarCardPro extends LitElement {
       hour24: () => FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
       width: () => this._cardWidthPx,
       inert: () => this._isBeingEdited,
+      fillsHeight: () => this._todoFills,
       root: () => this.shadowRoot,
       stored: (members) =>
         this._configFingerprint === null
@@ -3290,6 +3291,22 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether the To-dos view fills a height the card has rather than growing it (spec §7.9): one
+   * that something other than the content fixes, or the height held across the swap. The card
+   * writes it as the view's flex basis, and hands it to `todos.js` (`TodoHost.fillsHeight`),
+   * whose All board reads it during the draw, before that basis is committed (backlog item 545).
+   */
+  private get _todoFills(): boolean {
+    if (!this._showsTodos) return false;
+    if (this._definiteTodoHeight) return true;
+    return (
+      this._todoSetup.kind === 'mixed' &&
+      !this._isBeingEdited &&
+      (this._todoHold !== null || this._todoCold)
+    );
+  }
+
+  /**
    * A to-do surface, made the first time it is asked for once `todos.js` is here. Never made while
    * the card is detached: a render queued before it was removed would make one nothing disposes
    * (`connectedCallback`).
@@ -3389,15 +3406,13 @@ class CalendarCardPro extends LitElement {
     }
     const style: Record<string, string> = {};
     const classes: string[] = [];
-    let fills = this._definiteTodoHeight;
     if (showing && this._todoSetup.kind === 'mixed' && !this._isBeingEdited) {
       if (this._todoHold !== null) style.height = `${this._todoHold}px`;
-      else if (this._todoCold && !fills) classes.push('todo-cold');
-      fills ||= this._todoHold !== null || this._todoCold;
+      else if (this._todoCold && !this._definiteTodoHeight) classes.push('todo-cold');
     }
     // A height the card has, the view fills and scrolls inside, rather than growing it: a Month
     // in a Sections slot fills through its own rule, which the view does not read (spec §7.9).
-    if (showing && fills) style['--calendar-card-content-flex'] = '1 1 0';
+    if (this._todoFills) style['--calendar-card-content-flex'] = '1 1 0';
     // A to-do-only card from 720 px reaches a 360 px body, under both caps (spec §7.9, §8.5).
     if (
       this._todoSetup.kind === 'todo-only' &&

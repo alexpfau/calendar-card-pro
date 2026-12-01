@@ -302,7 +302,8 @@ the card's whole body.
   or with the rail closed, one pane whose title opens the same choices through the card's menu
   controller. Destinations and lists mount `PAGE_ROWS` rows at a time. Each list card on the All
   board holds at least `BOARD_FLOOR` and a **+N more**, or every row where one more would show them
-  all; on a card whose height is its own (the card gives the view the flex basis `1 1 0`) the cards
+  all; on a card whose height is its own (`TodoHost.fillsHeight`, which the card also writes as the
+  view's flex basis `1 1 0`) the cards
   fill it (`board-plan.ts`): one grid row gets the pane's height, several share it max-min fairly
   where every floor fits, each row counted at its probe's height, and every list takes one grid row
   wherever its card keeps `ONE_ROW_MIN`. The plan is held as the sidebar's is, and `FOLD_IDLE_MS`

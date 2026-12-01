@@ -2022,6 +2022,25 @@ describe('All on a card with room (backlog item 545)', () => {
     await settle([card]);
     expect(drawn(card)).toEqual([5, 5]);
   });
+
+  it('fills the held height again on a return to To-dos, sizes unchanged', async () => {
+    // List is the content's height, so the swap holds it (spec §7.9).
+    const card = await many({ ...LIST_CARD, view: 'list' });
+    const haCard = $(card, 'ha-card')!;
+    vi.spyOn(haCard, 'getBoundingClientRect').mockReturnValue({ height: 700 } as DOMRect);
+    await press(card, '[data-view="todos"]');
+    await measure(card);
+    expect(drawn(card)).toEqual([10, 10]);
+    await press(card, '[data-view="list"]');
+    expect($(card, '.todo-view')).toBeNull();
+    await press(card, '[data-view="todos"]');
+    expect($(card, 'ha-card')).toBe(haCard);
+    // The board fills in the draw that swaps it in, where the card's flex basis is not yet
+    // written; the new pane's first sizes then equal the last, which asks for nothing more.
+    expect(drawn(card)).toEqual([10, 10]);
+    await measure(card);
+    expect(drawn(card)).toEqual([10, 10]);
+  });
 });
 
 /**
