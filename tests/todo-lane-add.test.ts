@@ -563,6 +563,25 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(last().dialogParams.todo).toBeDefined();
   });
 
+  it('adds one for the card’s own add-event where a finger in the lane was handed the event beside it', async () => {
+    for (const writable of [false, true]) {
+      requests = [];
+      const at = home(writable);
+      const { card, plane } = await grid(at, {
+        day_tap_action: 'none',
+        tap_action: { action: 'add-event' },
+      });
+      const football = plane.querySelector<HTMLElement>('.grid-event[data-lane]')!;
+      Object.assign(card.shadowRoot!, { elementFromPoint: () => plane });
+      await tap(card, football, X.Household, Y(10, 20), 'touch');
+      // The to-do form alone, or the shared form in To-do mode where a calendar takes events too.
+      const params = last()?.dialogParams;
+      if (writable) expect(params?.shared?.mode).toBe('todo');
+      else expect(params?.todo).toBeDefined();
+      document.body.replaceChildren();
+    }
+  });
+
   it('adds an event in a calendar’s slice, as it always did', async () => {
     const at = home();
     const { card, plane } = await grid(at);

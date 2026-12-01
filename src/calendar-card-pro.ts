@@ -1681,12 +1681,13 @@ class CalendarCardPro extends LitElement {
       return { path, lifts: true };
     }
     const own = under ? Activation.composedPathOf(under) : [];
+    const laneHit = () => Activation.findDayHit(own, ev.currentTarget, point);
     const targetUnder = this._dayTapsActive
-      ? (Activation.findEventTap(own, ev.currentTarget) ??
-        Activation.findDayHit(own, ev.currentTarget, point))
-      : // Where Grid's days add nothing, a list's own lane still adds a to-do (`_tapsAddTodoIn`).
+      ? (Activation.findEventTap(own, ev.currentTarget) ?? laneHit())
+      : // Where Grid's days add nothing, a list's own lane still adds a to-do, by a tap on a day
+        // (`_tapsAddTodoIn`) or by the card's own `add-event` (`_cardAddsTodoIn`).
         this._hasListLanes &&
-        this._tapsAddTodoIn(Activation.findDayHit(own, ev.currentTarget, point));
+        ((hit) => this._tapsAddTodoIn(hit) || this._cardAddsTodoIn(hit))(laneHit());
     Logger.debug(
       `A touch reached an event it is not on; ${targetUnder ? 'reading it from under the finger' : 'it lifts nothing'}`,
     );
@@ -9428,6 +9429,20 @@ class CalendarCardPro extends LitElement {
    */
   private _tapsAddTodoIn(hit: Activation.DayHit | undefined): boolean {
     if (DayActions.dayActionKind(this.config.day_tap_action) !== 'add') return false;
+    return this._laneTakesTodo(hit);
+  }
+
+  /**
+   * Whether the card's own `add-event`, on tap or hold, adds a to-do for a press there: in a list's
+   * own lane that takes one (`_addTodoInLane`), whether or not a calendar takes new events.
+   *
+   * @param hit - Where the press landed
+   * @returns Whether it does
+   */
+  private _cardAddsTodoIn(hit: Activation.DayHit | undefined): boolean {
+    const adds = (action: Types.ActionConfig | null | undefined) =>
+      action?.action === Constants.ADD_EVENT_ACTION;
+    if (!adds(this.config.tap_action) && !adds(this.config.hold_action)) return false;
     return this._laneTakesTodo(hit);
   }
 

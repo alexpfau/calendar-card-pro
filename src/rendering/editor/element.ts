@@ -112,8 +112,8 @@ import {
 import {
   LANE,
   LANE_MODE,
+  LANE_MODES,
   LANE_MODE_NAME,
-  type LaneMode,
   SHOW_IN_CALENDAR,
   buildTodoListSchema,
 } from './schemas/todo-list';
@@ -1294,9 +1294,11 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * The Belongs To choice each list's page holds this session, by the list's key (backlog item
    * 504): read where its entry writes neither member, so A Calendar before one is picked, or a
-   * lane's name emptied to type anew, keeps its field on the page. Leaving the page forgets them.
+   * lane's name emptied to type anew, keeps its field on the page; and whether the lane's name
+   * stays drawn beside a calendar once the lane written there is emptied or reset. Leaving the page
+   * forgets them.
    */
-  private _laneModes = new Map<number, LaneMode>();
+  private _laneModes = new Map<number, TodoList.LaneHold>();
 
   private _nextTodoListKey = 0;
 
@@ -3001,9 +3003,12 @@ export class CalendarCardProEditor extends LitElement {
           );
     if (frame.owner.kind === 'todo_list' && path !== undefined) {
       // The choice stays on the page whatever the change takes off; one picked is held as picked,
-      // since a choice with nothing to write yet changes no YAML and draws nothing by itself.
+      // since a choice with nothing to write yet changes no YAML and draws nothing by itself. Its ✕
+      // takes both members off (`_clearedSelect`) and leaves nothing held.
       const picked = path.join('.') === LANE_MODE_NAME;
-      this._holdLaneMode(frame.owner.key, picked ? incoming[LANE_MODE_NAME] : undefined);
+      if (picked && !LANE_MODES.some((mode) => mode === incoming[LANE_MODE_NAME])) {
+        this._laneModes.delete(frame.owner.key);
+      } else this._holdLaneMode(frame.owner.key, picked ? incoming[LANE_MODE_NAME] : undefined);
       if (picked) this.requestUpdate();
     }
     const ctx = this._ctx;
@@ -3090,7 +3095,8 @@ export class CalendarCardProEditor extends LitElement {
    * derived dropdown would otherwise apply as a choice of its own (Duplicates would store
    * `filter_duplicates: false`), and which in a layout's scope would write the layout an override
    * of its own. Cleared, the dropdown deletes its line where this scope writes it, exactly as its
-   * Reset does.
+   * Reset does; on a to-do list's page it takes off the members its Reset does, so Belongs To
+   * cleared leaves the list belonging to neither.
    *
    * @param frame - The frame of the form that sent the change
    * @param moved - The control whose value changed
@@ -3114,6 +3120,12 @@ export class CalendarCardProEditor extends LitElement {
     if (value !== undefined && value !== null && value !== '') return undefined;
     if (!focusKey?.startsWith('field:')) return undefined;
     const id = focusKey.slice('field:'.length);
+    if (frame.owner.kind === 'todo_list') {
+      const listField = todoListFieldIndex(this._ctx.language).fields.get(id);
+      return listField === undefined
+        ? undefined
+        : { kind: 'todo_list', key: frame.owner.key, members: listField.configKeys };
+    }
     const field = universeIndex(this._ctx.language, frame.workspace).fields.get(id);
     if (field === undefined) return undefined;
     if (frame.owner.kind === 'entry') {
@@ -3392,15 +3404,18 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Holds a list's Belongs To choice for the session (`_laneModes`): the one on its page now, before
-   * a change that may take off the member it is read from, or the one a change picks.
+   * Holds a list's Belongs To choice for the session (`_laneModes`): the one on its page now, with
+   * whether the lane's name is drawn, before a change that may take off the member either is read
+   * from; or the one a change picks, which draws what that choice asks for.
    *
    * @param key - The list's key
-   * @param mode - The choice picked; absent, the one on its page now
+   * @param picked - The choice picked; absent, the one on its page now
    */
-  private _holdLaneMode(key: number, mode?: unknown): void {
-    const now = mode ?? this._listData(key)[LANE_MODE_NAME];
-    if (now === 'calendar' || now === 'own' || now === 'none') this._laneModes.set(key, now);
+  private _holdLaneMode(key: number, picked?: unknown): void {
+    const data = this._listData(key);
+    const mode = LANE_MODES.find((each) => each === (picked ?? data[LANE_MODE_NAME]));
+    if (mode === undefined) return;
+    this._laneModes.set(key, { mode, keepsLane: picked === undefined && data.lane !== undefined });
   }
 
   /**

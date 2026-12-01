@@ -1412,6 +1412,38 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
     expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Home' }]);
   });
 
+  it('keeps a lane written beside a calendar on the page while it is emptied or reset', async () => {
+    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const editor = await mountEditor(laned(both), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    await changeList(editor, 'lane', '');
+    expect(written(editor)).toEqual([linked]);
+    expect(mode(editor)).toBe('calendar');
+    expect(settings(editor)).toContain('todo_list:lane');
+    await changeList(editor, 'lane', 'Kids');
+    expect(written(editor)).toEqual([{ ...linked, lane: 'Kids' }]);
+    await press(editor, 'reset:todo_list:lane');
+    expect(written(editor)).toEqual([linked]);
+    expect(settings(editor)).toContain('todo_list:lane');
+    // Picking the calendar again draws what that choice asks for, the calendar alone.
+    await changeList(editor, 'lane_mode', 'own');
+    await changeList(editor, 'lane_mode', 'calendar');
+    expect(settings(editor)).not.toContain('todo_list:lane');
+  });
+
+  it('takes off both members when its dropdown is cleared, as its Reset does', async () => {
+    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
+    const editor = await mountEditor(laned(both), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    const steps = reportsOf(editor).length;
+    await changeList(editor, 'lane_mode', undefined);
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(reportsOf(editor)).toHaveLength(steps + 1);
+    expect(mode(editor)).toBe('none');
+    expect(settings(editor)).not.toContain('todo_list:link_calendar');
+  });
+
   it('forgets a choice with nothing written once its page is left', async () => {
     const editor = await mountEditor(laned('todo.chores'), { hass: hass() });
     await press(editor, 'todo-row:0');

@@ -274,6 +274,16 @@ export function laneNote(
 }
 
 /**
+ * What a list's page holds of Belongs To this session (`element.ts` › `_laneModes`): the choice on
+ * the page, and whether the lane's name stays drawn beside a calendar once the lane written there
+ * is emptied or reset, so the field is not taken from under the cursor.
+ */
+export interface LaneHold {
+  readonly mode: LaneMode;
+  readonly keepsLane: boolean;
+}
+
+/**
  * Whom a list belongs to (backlog item 504): a calendar where its entry writes `link_calendar`, a
  * lane of its own where it writes `lane` alone, and otherwise the choice made on its page this
  * session and not yet written, else neither. A choice with nothing to write yet, such as A Calendar
@@ -281,15 +291,15 @@ export function laneNote(
  * stored, so the field it draws stays under the cursor.
  *
  * @param entry - The entry as written
- * @param held - The choice the editor holds for the list, if any
+ * @param held - What the editor holds for the list, if anything
  * @returns The choice
  */
-export function laneModeOf(entry: unknown, held?: LaneMode): LaneMode {
+export function laneModeOf(entry: unknown, held?: LaneHold): LaneMode {
   const own = Helpers.isConfigBlock(entry) ? entry : {};
   const written = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
   if (written(own.link_calendar)) return 'calendar';
   if (written(own.lane)) return 'own';
-  return held ?? 'none';
+  return held?.mode ?? 'none';
 }
 
 /**
@@ -300,18 +310,20 @@ export function laneModeOf(entry: unknown, held?: LaneMode): LaneMode {
  *
  * @param entry - The entry as written
  * @param config - The card's configuration, for the label a linked list inherits
- * @param held - The Belongs To choice the editor holds for the list, if any
+ * @param held - What the editor holds of the list's Belongs To, if anything: a lane's name kept
+ *   beside a calendar reads as empty rather than absent, so its field stays drawn
  * @returns The data, by field name
  */
 export function listFormData(
   entry: unknown,
   config?: Readonly<Types.Config>,
-  held?: LaneMode,
+  held?: LaneHold,
 ): Record<string, unknown> {
   const own = Helpers.isConfigBlock(entry) ? entry : {};
   const text = (value: unknown): string | undefined =>
     typeof value === 'string' && value !== '' ? value : undefined;
   const inherited = inheritedLabel(entry, config);
+  const mode = laneModeOf(entry, held);
   const label = asLabel(
     inherited === undefined
       ? own
@@ -321,8 +333,8 @@ export function listFormData(
     name: text(own.name),
     color: text(own.color),
     show_in_calendar: own.show_in_calendar !== false,
-    lane: text(own.lane),
-    [LANE_MODE_NAME]: laneModeOf(entry, held),
+    lane: text(own.lane) ?? (mode === 'calendar' && held?.keepsLane ? '' : undefined),
+    [LANE_MODE_NAME]: mode,
     link_calendar: text(own.link_calendar),
     [LABEL_TYPE]: labelTypeOf(label),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(label.label),
@@ -360,14 +372,14 @@ export function labelShape(data: Readonly<Record<string, unknown>>): {
  * @param declared - The schema as declared (`schemas/todo-list.ts` › `buildTodoListSchema`)
  * @param entry - The list's entry as written
  * @param config - The card's configuration, for the label a linked list inherits
- * @param held - The Belongs To choice the editor holds for the list, if any
+ * @param held - What the editor holds of the list's Belongs To, if anything
  * @returns The schema the list draws
  */
 export function listSchema(
   declared: ReadonlyArray<HaFormSchema>,
   entry: unknown,
   config?: Readonly<Types.Config>,
-  held?: LaneMode,
+  held?: LaneHold,
 ): HaFormSchema[] {
   const shape = labelShape(listFormData(entry, config, held));
   return todoListSchemaFor(declared, shape.type, shape.iconSource, shape.imageSource, shape.lanes);
