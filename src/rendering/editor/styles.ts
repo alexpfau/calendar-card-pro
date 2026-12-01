@@ -1678,13 +1678,17 @@ export default css`
     align-self: center;
   }
 
+  /* The row's fill is its toggle's, whose target covers the row (.setting-toggle::after). ⓘ and
+     Reset or Remove sit above it and answer for themselves, so the row stays still while one of
+     them is under the pointer or pressed, as a calendar's row does for its handle (backlog item
+     558). Keyed on :hover and :active alone, the row took both from any control inside it. */
   @media (hover: hover) {
-    .setting-head.folds:hover {
+    .setting-head.folds:has(> .setting-toggle:hover) {
       background: var(--secondary-background-color);
     }
   }
 
-  .setting-head.folds:active {
+  .setting-head.folds:has(> .setting-toggle:active) {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
@@ -1907,6 +1911,11 @@ export default css`
     .setting-info:hover {
       color: var(--primary-text-color);
     }
+  }
+
+  /* Pressed, too, so a touch on ⓘ answers there rather than on the row around it. */
+  .setting-info:active {
+    color: var(--primary-text-color);
   }
 
   .setting-slot {

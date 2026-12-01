@@ -365,6 +365,54 @@ describe('the editor’s hover and press (backlog item 558)', () => {
     expect(rings).toEqual([]);
   });
 
+  it('lets a control inside a row answer for itself, the row staying still', () => {
+    // :hover and :active reach every ancestor of what the pointer is on, so a row painted on its
+    // own state lights up while ⓘ, Reset or a handle inside it is pressed. A row takes its state
+    // from the one control that is the row instead, by :has(); a leaf holds no control of its own.
+    const LEAVES = new Set([
+      '.icon-button',
+      '.nav-row',
+      '.display-choice',
+      '.chip-choice',
+      '.text-button',
+      '.strip-button',
+      '.layout-pick',
+      '.layout-open',
+      '.history-button',
+      '.menu-item',
+      '.cal-body',
+      '.drag-handle',
+      '.chip',
+      '.quick-setup-dismiss',
+      '.color-swatch',
+      '.docs-link',
+      '.setting-info',
+    ]);
+    // The class of the compound that carries the state: the element the pointer is on.
+    const subject = (selector: string) =>
+      selector
+        .replace(/:(?:has|not)\((?:[^()]|\([^()]*\))*\)/g, '')
+        .split(/\s*[>+~\s]\s*/)
+        .filter((compound) => /:(hover|active)\b/.test(compound))
+        .map((compound) => /^\.[\w-]+/.exec(compound)?.[0] ?? compound)[0];
+    const rows = stated
+      .filter((d) => d.value !== 'none')
+      .flatMap((d) => d.selectors)
+      .filter((selector) => /:(hover|active)\b/.test(selector))
+      // A state read from a named child, or from a descendant shown inside the hovered one.
+      .filter((selector) => !/:has\(>? ?\.[\w-]+:(hover|active)\)/.test(selector))
+      .filter((selector) => !LEAVES.has(subject(selector)));
+    expect(rows).toEqual([]);
+    // A folding setting's row is its toggle's, never its own.
+    const head = stated
+      .filter((d) => d.selectors.some((selector) => selector.startsWith('.setting-head')))
+      .map((d) => `${d.selectors.join(', ')} | ${d.value}`);
+    expect(head).toEqual([
+      '.setting-head.folds:has(> .setting-toggle:hover) | var(--secondary-background-color)',
+      '.setting-head.folds:has(> .setting-toggle:active) | rgba(var(--rgb-primary-color, 3, 169, 244), 0.14)',
+    ]);
+  });
+
   it('gives every control that answers the pointer a press too', () => {
     const base = (selector: string) =>
       selector.replace(/:(hover|active)\b/, ':STATE').replace(':not(:disabled)', '');
