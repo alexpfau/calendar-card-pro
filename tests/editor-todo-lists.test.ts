@@ -7,6 +7,9 @@
  * Every name is invented.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -21,6 +24,8 @@ import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { editorEntityIds } from '../src/rendering/editor/hass-key';
+import { walkSchema } from '../src/rendering/editor/panels';
+import { buildTodoListSchema, todoListConfigKeys } from '../src/rendering/editor/schemas/todo-list';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
 
@@ -413,7 +418,7 @@ describe('a list’s page', () => {
     );
     expect(settings).toEqual([
       'todo_list:name',
-      'todo_list:link_calendar',
+      'todo_list:lane_mode',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:show_in_calendar',
@@ -525,9 +530,10 @@ describe('a list’s page', () => {
     ).toContain('Appears once the card has a calendar.');
   });
 
-  it('offers Lane once a layout draws lanes, and writes it to the list’s own entry', async () => {
+  it('offers a lane of its own once a layout draws lanes, and writes it to the list’s own entry', async () => {
     const plain = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
     await press(plain, 'todo-row:0');
+    await changeList(plain, 'lane_mode', 'own');
     expect(plain.shadowRoot!.textContent?.replace(/\s+/g, ' ')).toContain(
       'Appears once a layout draws Calendar Lanes.',
     );
@@ -535,21 +541,28 @@ describe('a list’s page', () => {
       hass: hass(),
     });
     await press(laned, 'todo-row:0');
-    const settings = [...laned.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
-      (each) => each.dataset.setting,
-    );
-    expect(settings).toEqual([
+    const settings = () =>
+      [...laned.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
+        (each) => each.dataset.setting,
+      );
+    // The choice alone writes nothing: there is no name yet.
+    const steps = reportsOf(laned).length;
+    await changeList(laned, 'lane_mode', 'own');
+    expect(reportsOf(laned)).toHaveLength(steps);
+    expect(settings()).toEqual([
       'todo_list:name',
-      'todo_list:link_calendar',
+      'todo_list:lane_mode',
+      'todo_list:lane',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:show_in_calendar',
-      'todo_list:lane',
     ]);
-    await changeList(laned, 'lane', 'calendar.anna');
-    expect(written(laned)).toEqual([{ entity: 'todo.chores', lane: 'calendar.anna' }]);
+    await changeList(laned, 'lane', 'Household');
+    expect(written(laned)).toEqual([{ entity: 'todo.chores', lane: 'Household' }]);
+    // Reset empties the name and leaves the choice, so the field stays to type in.
     await press(laned, 'reset:todo_list:lane');
     expect(written(laned)).toEqual(['todo.chores']);
+    expect(settings()).toContain('todo_list:lane');
   });
 
   it('says a list that cannot take due dates still shows the dates its integration sends', async () => {
@@ -1091,7 +1104,7 @@ describe('a list’s label (backlog item 481)', () => {
     // Following Home Assistant there is no icon to pick, only its color.
     expect(settings(editor)).toEqual([
       'todo_list:name',
-      'todo_list:link_calendar',
+      'todo_list:lane_mode',
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:label_icon_source',
@@ -1183,11 +1196,18 @@ describe('a list linked to a calendar (backlog item 481)', () => {
       (each) => each.dataset.setting,
     );
 
-  it('offers Linked Calendar after the name, and writes it to the list’s own entry', async () => {
+  it('offers the calendar under Belongs To, after the name, and writes it to the list’s own entry', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
     await press(editor, 'todo-row:0');
     expect(settings(editor).slice(0, 3)).toEqual([
       'todo_list:name',
+      'todo_list:lane_mode',
+      'todo_list:color',
+    ]);
+    await changeList(editor, 'lane_mode', 'calendar');
+    expect(settings(editor).slice(0, 4)).toEqual([
+      'todo_list:name',
+      'todo_list:lane_mode',
       'todo_list:link_calendar',
       'todo_list:color',
     ]);
@@ -1195,14 +1215,17 @@ describe('a list linked to a calendar (backlog item 481)', () => {
     expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.anna' }]);
     await press(editor, 'reset:todo_list:link_calendar');
     expect(written(editor)).toEqual(['todo.chores']);
+    // The choice stays, the calendar empty, until another is picked.
+    expect(settings(editor)).toContain('todo_list:link_calendar');
   });
 
-  it('withholds it on a card of lists alone, which has no calendar to link', async () => {
+  it('withholds Belongs To on a card of lists alone, which has no calendar to link', async () => {
     const editor = await mountEditor(
       { config_version: V, entities: [], todo_lists: ['todo.chores'] },
       { hass: hass() },
     );
     await press(editor, 'todo-row:0');
+    expect(settings(editor)).not.toContain('todo_list:lane_mode');
     expect(settings(editor)).not.toContain('todo_list:link_calendar');
   });
 
@@ -1305,5 +1328,172 @@ describe('a list linked to a calendar (backlog item 481)', () => {
     // Custom starts from the icon on screen, the calendar's rather than the list's.
     await changeList(editor, 'label_icon_source', 'custom');
     expect(written(editor)).toEqual([{ ...linked, label: 'mdi:briefcase' }]);
+  });
+});
+
+describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 504)', () => {
+  /** The settings a list's page draws, by id. */
+  const settings = (editor: Editor) =>
+    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
+      (each) => each.dataset.setting,
+    );
+
+  /** What Belongs To shows. */
+  const mode = (editor: Editor) =>
+    editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+      '[data-field="todo_list:lane_mode"] ha-form',
+    )?.data.lane_mode;
+
+  /** A setting's text, whitespace folded. */
+  const setting = (editor: Editor, id: string) =>
+    editor
+      .shadowRoot!.querySelector(`[data-setting="todo_list:${id}"]`)
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim();
+
+  /** A card drawing lanes, with Anna's calendar and Ben's in a lane named Kids. */
+  const laned = (list: unknown) =>
+    card({
+      lanes: true,
+      entities: ['calendar.anna', { entity: 'calendar.ben', lane: 'Kids' }],
+      todo_lists: [list],
+    });
+
+  it('writes only what each choice needs, each change one undo step', async () => {
+    const editor = await mountEditor(
+      laned({ entity: 'todo.chores', link_calendar: 'calendar.anna' }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    expect(mode(editor)).toBe('calendar');
+    const steps = reportsOf(editor).length;
+
+    // A lane of its own takes the calendar off, and asks for the lane's name.
+    await changeList(editor, 'lane_mode', 'own');
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(reportsOf(editor)).toHaveLength(steps + 1);
+    expect(mode(editor)).toBe('own');
+    expect(settings(editor)).toContain('todo_list:lane');
+    expect(settings(editor)).not.toContain('todo_list:link_calendar');
+    await changeList(editor, 'lane', 'Household');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Household' }]);
+
+    // A calendar takes the lane off, and asks for the calendar.
+    await changeList(editor, 'lane_mode', 'calendar');
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(settings(editor)).toContain('todo_list:link_calendar');
+    expect(settings(editor)).not.toContain('todo_list:lane');
+    await changeList(editor, 'link_calendar', 'calendar.ben');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.ben' }]);
+
+    // Neither takes both off, and draws neither field.
+    await changeList(editor, 'lane_mode', 'none');
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(mode(editor)).toBe('none');
+    expect(settings(editor)).not.toContain('todo_list:link_calendar');
+    expect(settings(editor)).not.toContain('todo_list:lane');
+
+    await undo(editor);
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.ben' }]);
+    expect(mode(editor)).toBe('calendar');
+  });
+
+  it('keeps the lane’s name on the page while it is emptied to type anew', async () => {
+    const editor = await mountEditor(laned({ entity: 'todo.chores', lane: 'Household' }), {
+      hass: hass(),
+    });
+    await press(editor, 'todo-row:0');
+    expect(mode(editor)).toBe('own');
+    await changeList(editor, 'lane', '');
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(mode(editor)).toBe('own');
+    expect(settings(editor)).toContain('todo_list:lane');
+    await changeList(editor, 'lane', 'Home');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Home' }]);
+  });
+
+  it('forgets a choice with nothing written once its page is left', async () => {
+    const editor = await mountEditor(laned('todo.chores'), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    await changeList(editor, 'lane_mode', 'calendar');
+    expect(mode(editor)).toBe('calendar');
+    await press(editor, 'back-top');
+    await press(editor, 'todo-row:0');
+    expect(mode(editor)).toBe('none');
+    expect(written(editor)).toBeUndefined();
+  });
+
+  it('resets to neither, taking off both members it decides', async () => {
+    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
+    const editor = await mountEditor(laned(both), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    expect(control(editor, 'reset:todo_list:lane_mode')?.dataset.resetKeys).toBe(
+      'link_calendar lane',
+    );
+    await press(editor, 'reset:todo_list:lane_mode');
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(mode(editor)).toBe('none');
+    expect(settings(editor)).not.toContain('todo_list:link_calendar');
+    expect(settings(editor)).not.toContain('todo_list:lane');
+  });
+
+  it('shows a lane written beside a calendar, which takes the place of the calendar’s', async () => {
+    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
+    const editor = await mountEditor(laned(both), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    expect(mode(editor)).toBe('calendar');
+    expect(settings(editor).slice(1, 4)).toEqual([
+      'todo_list:lane_mode',
+      'todo_list:link_calendar',
+      'todo_list:lane',
+    ]);
+    expect(setting(editor, 'lane')).toContain('The list goes in this lane rather than Anna’s.');
+    // A lane of its own keeps the lane the YAML already names, and takes the calendar off.
+    await changeList(editor, 'lane_mode', 'own');
+    expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Household' }]);
+    expect(setting(editor, 'lane')).not.toContain('rather than');
+  });
+
+  it('says whose lane a lane written as a calendar’s is', async () => {
+    for (const [lane, name] of [
+      ['calendar.anna', 'Anna'],
+      ['calendar.ben', 'Ben'],
+      ['Kids', 'Ben'],
+    ]) {
+      const editor = await mountEditor(laned({ entity: 'todo.chores', lane }), {
+        hass: hass(),
+      });
+      await press(editor, 'todo-row:0');
+      expect(mode(editor), lane).toBe('own');
+      expect(setting(editor, 'lane'), lane).toContain(
+        `This is ${name}’s lane, so the list joins it.`,
+      );
+    }
+    // A name no calendar's lane uses is the list's own, and says nothing.
+    const own = await mountEditor(laned({ entity: 'todo.chores', lane: 'Household' }), {
+      hass: hass(),
+    });
+    await press(own, 'todo-row:0');
+    expect(setting(own, 'lane')).not.toContain('lane, so');
+  });
+
+  it('maps every control that is no member of a list’s entry to the members it decides', () => {
+    const source = readFileSync(join(process.cwd(), 'src/config/types.ts'), 'utf-8');
+    const block = source.match(/export interface TodoListEntry\s*\{([\s\S]*?)\n\}/);
+    if (!block) throw new Error('TodoListEntry not found in types.ts — fix this scan');
+    const members = [...block[1].matchAll(/^ {2}([a-z0-9_]+)\??:/gm)].map((match) => match[1]);
+    expect(members).toContain('link_calendar');
+    const derived: Array<[string, ReadonlyArray<string>]> = [];
+    for (const { node } of walkSchema(buildTodoListSchema('en'))) {
+      if (!('selector' in node)) continue;
+      const keys = todoListConfigKeys(node.name);
+      for (const key of keys) expect(members, `${node.name} → ${key}`).toContain(key);
+      if (!members.includes(node.name)) derived.push([node.name, keys]);
+    }
+    expect(derived).toEqual([
+      ['lane_mode', ['link_calendar', 'lane']],
+      ['label_icon_source', ['label_type', 'label']],
+      ['label_image_source', ['label_type', 'label']],
+    ]);
   });
 });

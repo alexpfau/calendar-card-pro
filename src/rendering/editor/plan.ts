@@ -63,7 +63,7 @@ import {
 } from './pages';
 import * as Reset from './reset';
 import * as Routing from './routing';
-import { LANE, LINK_CALENDAR, SHOW_IN_CALENDAR } from './schemas/todo-list';
+import { LANE, LANE_MODE, LINK_CALENDAR, SHOW_IN_CALENDAR } from './schemas/todo-list';
 import { interpolate } from './strings';
 import {
   SYNTHETIC_FIELDS,
@@ -1210,9 +1210,10 @@ function drawsLanes(config: Readonly<Types.Config>): boolean {
 }
 
 /**
- * What a to-do list's page draws (spec §18.2): every field, each on every list's page; Show on
- * Calendar Days withheld on a card with lists alone, its heading with it, as the To-dos page's
- * headings are ("Appears once the card has a calendar."); and Lane withheld where no layout draws
+ * What a to-do list's page draws (spec §18.2): every field its label's shape and Belongs To call
+ * for, each on every list's page; Show on Calendar Days, Belongs To and its calendar withheld on a
+ * card with lists alone, a heading left with none withheld with them, as the To-dos page's headings
+ * are ("Appears once the card has a calendar."); and the lane's name withheld where no layout draws
  * lanes. What This List Can Do holds no field.
  *
  * @param config - The card's configuration
@@ -1231,7 +1232,7 @@ export function planTodoList(
     for (const [id, appearance] of heading.fields) {
       // A label field the list's shape does not call for is not built, as on a calendar's page.
       if (present !== undefined && !present.has(id)) continue;
-      if ((id === SHOW_IN_CALENDAR || id === LINK_CALENDAR) && !mixed) {
+      if ((id === SHOW_IN_CALENDAR || id === LANE_MODE || id === LINK_CALENDAR) && !mixed) {
         gated.push({ id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR });
       } else if (id === LANE && !laned) {
         gated.push(

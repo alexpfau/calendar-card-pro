@@ -109,7 +109,14 @@ import {
   QUICK_SETUP_TAPS_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
-import { SHOW_IN_CALENDAR, buildTodoListSchema } from './schemas/todo-list';
+import {
+  LANE,
+  LANE_MODE,
+  LANE_MODE_NAME,
+  type LaneMode,
+  SHOW_IN_CALENDAR,
+  buildTodoListSchema,
+} from './schemas/todo-list';
 import * as Search from './search';
 import * as Shown from './shown';
 import * as Split from './split';
@@ -1283,6 +1290,13 @@ export class CalendarCardProEditor extends LitElement {
    * configuration.
    */
   private _todoListKeys: number[] = [];
+
+  /**
+   * The Belongs To choice each list's page holds this session, by the list's key (backlog item
+   * 504): read where its entry writes neither member, so A Calendar before one is picked, or a
+   * lane's name emptied to type anew, keeps its field on the page. Leaving the page forgets them.
+   */
+  private _laneModes = new Map<number, LaneMode>();
 
   private _nextTodoListKey = 0;
 
@@ -2985,6 +2999,13 @@ export class CalendarCardProEditor extends LitElement {
         : [...Routing.workspaceFields(frame.schema)].find(
             (field) => [...field.path, field.node.name].join('.') === path.join('.'),
           );
+    if (frame.owner.kind === 'todo_list' && path !== undefined) {
+      // The choice stays on the page whatever the change takes off; one picked is held as picked,
+      // since a choice with nothing to write yet changes no YAML and draws nothing by itself.
+      const picked = path.join('.') === LANE_MODE_NAME;
+      this._holdLaneMode(frame.owner.key, picked ? incoming[LANE_MODE_NAME] : undefined);
+      if (picked) this.requestUpdate();
+    }
     const ctx = this._ctx;
     const setting = moved
       ? EditorLocalize.computeLabel(ctx.language, moved.node, labelPath ?? moved.labelPath)
@@ -3272,6 +3293,7 @@ export class CalendarCardProEditor extends LitElement {
                   buildTodoListSchema(ctx.language),
                   this._todoListEntry(owner.key),
                   this._config,
+                  this._laneModes.get(owner.key),
                 )
               : [];
     for (const { node, path } of Routing.workspaceFields(schema)) {
@@ -3356,6 +3378,29 @@ export class CalendarCardProEditor extends LitElement {
     const state = this._todoListState();
     const at = state.keys.indexOf(key);
     return at < 0 ? undefined : state.todo_lists[at];
+  }
+
+  /**
+   * A list's form data as its page draws it, with the Belongs To choice its page holds
+   * (`_laneModes`).
+   *
+   * @param key - The list's key
+   * @returns The data
+   */
+  private _listData(key: number): Record<string, unknown> {
+    return TodoList.listFormData(this._todoListEntry(key), this._config, this._laneModes.get(key));
+  }
+
+  /**
+   * Holds a list's Belongs To choice for the session (`_laneModes`): the one on its page now, before
+   * a change that may take off the member it is read from, or the one a change picks.
+   *
+   * @param key - The list's key
+   * @param mode - The choice picked; absent, the one on its page now
+   */
+  private _holdLaneMode(key: number, mode?: unknown): void {
+    const now = mode ?? this._listData(key)[LANE_MODE_NAME];
+    if (now === 'calendar' || now === 'own' || now === 'none') this._laneModes.set(key, now);
   }
 
   /**
@@ -4191,6 +4236,25 @@ export class CalendarCardProEditor extends LitElement {
       ctx,
       why ?? 'essential',
     );
+    // A lane written by hand where it is a calendar's says whose (backlog item 504).
+    const note = field.id === LANE ? TodoList.laneNote(entry, this._config!) : undefined;
+    if (note !== undefined) {
+      return {
+        ...show,
+        line: ShownView.fieldLine({
+          notes: [
+            {
+              text: this._string(
+                ctx,
+                note.kind === 'joins' ? 'todo_list.lane.joins' : 'todo_list.lane.replaces',
+                { calendar: this._calendarName(note.calendar) },
+              ),
+            },
+          ],
+          actions: [],
+        }),
+      };
+    }
     const entity = String(TodoList.entityOf(entry) ?? '');
     if (field.id !== SHOW_IN_CALENDAR || TodoList.takesDates(entity, this.hass ?? undefined)) {
       return show;
@@ -4303,7 +4367,7 @@ export class CalendarCardProEditor extends LitElement {
       owner.kind === 'entry'
         ? Entities.toEntityFormData(this._entryOf(owner.key) ?? '', this._config!.entities ?? [])
         : owner.kind === 'todo_list'
-          ? TodoList.listFormData(this._todoListEntry(owner.key), this._config)
+          ? this._listData(owner.key)
           : undefined;
     const helper =
       ownData === undefined || Entities.showsHelper(parseFieldId(field.id).name, ownData)
@@ -4329,7 +4393,7 @@ export class CalendarCardProEditor extends LitElement {
       owner.kind === 'entry'
         ? Entities.toEntityFormData(this._entryOf(owner.key) ?? '', this._config!.entities ?? [])
         : owner.kind === 'todo_list'
-          ? TodoList.listFormData(this._todoListEntry(owner.key), this._config)
+          ? this._listData(owner.key)
           : this._formData();
     const raw =
       owner.kind === 'entry' || owner.kind === 'todo_list'
@@ -5362,6 +5426,10 @@ export class CalendarCardProEditor extends LitElement {
     heading?: string,
   ): void {
     const ctx = this._ctx;
+    // Belongs To's Reset leaves the list belonging to neither; its calendar's or its lane's leaves
+    // the choice on the page, the field empty.
+    if (owner.kind === 'todo_list' && field.id === LANE_MODE) this._laneModes.delete(owner.key);
+    else if (owner.kind === 'todo_list') this._holdLaneMode(owner.key);
     // A list's member leaves its entry as it is stored, whatever it holds: a name or a color
     // cleared, Show on Calendar Days back on.
     const target: Reset.ResetTarget =
@@ -5807,6 +5875,7 @@ export class CalendarCardProEditor extends LitElement {
   private _closeDisclosures(): void {
     // A setting opened on the page being left folds again, unless it now holds a value.
     this._added = new Set();
+    this._laneModes = new Map();
     this._helpOpen = new Set();
     this._prefsOpen = false;
     this._auditEdit = undefined;
@@ -11388,7 +11457,7 @@ export class CalendarCardProEditor extends LitElement {
     const entity = String(TodoList.entityOf(entry) ?? '');
     const name = this._listName(key);
     const owner = { kind: 'todo_list', key } as const;
-    const data = this._intern(`todo_list.${key}`, TodoList.listFormData(entry, this._config));
+    const data = this._intern(`todo_list.${key}`, this._listData(key));
     const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
     const pctx: Plan.PlanCtx = { ...this._planCtx(ctx), present: { fields: present } };
     const pageOpen = this._openStrip === 'page';

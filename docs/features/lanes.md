@@ -244,12 +244,11 @@ someone else's slice, it goes back to its own.
 
 ## ☑️ To-do Lists in a Lane
 
-A [to-do list](/features/todos#in-a-calendars-lane) takes a lane with `lane`, a lane's name or a
-calendar's ID, so a person's to-dos stand beside their events. A list
-[linked to a calendar](/features/todos#linking-a-list-to-a-calendar) takes that calendar's lane
-where it writes no `lane`. A name no calendar's lane carries gives the list a lane of its own, after
-the calendars', headed by that name, so a household list can stand beside the family without a
-calendar of its own.
+A [to-do list](/features/todos#in-a-calendars-lane) stands in a lane one of two ways. A list
+[linked to a calendar](/features/todos#linking-a-list-to-a-calendar) takes that calendar's lane, so
+a person's to-dos stand beside their events. A list no calendar fits names a lane of its own with
+`lane`, after the calendars', headed by that name, so a household list can stand beside the family
+without a calendar of its own.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -259,13 +258,13 @@ entities:
 lanes: true
 todo_lists:
   - entity: todo.anna_chores
-    lane: calendar.anna
+    link_calendar: calendar.anna
   - entity: todo.household
     lane: Household
 ```
 
-A list without one keeps its to-dos in the day's own row under the lanes in List and Columns; in
-Grid, its to-dos with a time are on no day. A list's
+`lane` also takes a calendar's lane, by the lane's name or the calendar's ID. A list in no lane is on
+no day while the lanes are drawn, and stays in the sidebar and the To-dos view. A list's
 [label](/features/todos#showing-whose-list-it-is) follows an event's there: left out under a header
 that shows the same one, kept in Grid. A to-do with a date alone stays in Grid's
 all-day band, which the lanes share.
