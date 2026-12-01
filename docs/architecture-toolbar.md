@@ -158,7 +158,14 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   list, and reset and every reader pass the start in (`_startHiddenCalendars`).
 - **Chips fold by measurement.** `_syncLegendFit` folds the chips into the `menu` button after a
   render, never inside a resize, since either can change the card's height; unfolding needs
-  `UI.LEGEND_UNFOLD_MARGIN` of room so the two cannot alternate.
+  `UI.LEGEND_UNFOLD_MARGIN` of room so the two cannot alternate. The fold is judged by
+  `Legend.legendItems`, in `_legend()` and `_syncLegendFit` alike: two readings of the chips that
+  disagreed would fold and unfold them on every render.
+- **A person's chip is a calendar with its lists.** A list whose `link_calendar` names a calendar
+  the legend lists is one of its `parts`, not a chip of its own; pressing it, or its menu row, hides
+  or shows them together (`_showCalendars`), and each id is stored where it always was. Its split
+  lives in the menu, so `drawsFilterButton` keeps the button beside chips that hold one, and the
+  toolbar, the row's label signature and `_legendMenuMayStayOpen` all ask it, never `folded`.
 
 ## 📋 Menus
 
