@@ -300,10 +300,15 @@ the card's whole body.
 - **The To-dos view** (`view.ts`) draws a rail of Today, Scheduled, All and Completed above My
   Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,
   or with the rail closed, one pane whose title opens the same choices through the card's menu
-  controller. Destinations and lists mount `PAGE_ROWS` rows at a time, and each list card on the
-  All board holds `BOARD_ROWS` and a **+N more**, or every row where one more would show them all
-  (`boardRows`). A card with calendars holds its height across a switch between the
-  bodies (`_todoHold`). The rail and the pane scroll on their own and hand a scroll that reaches
+  controller. Destinations and lists mount `PAGE_ROWS` rows at a time. Each list card on the All
+  board holds at least `BOARD_FLOOR` and a **+N more**, or every row where one more would show them
+  all; on a card whose height is its own (`TodoHost.fillsHeight`, which the card also writes as the
+  view's flex basis `1 1 0`) the cards
+  fill it (`board-plan.ts`): one grid row gets the pane's height, several share it max-min fairly
+  where every floor fits, each row counted at its probe's height, and every list takes one grid row
+  wherever its card keeps `ONE_ROW_MIN`. The plan is held as the sidebar's is, and `FOLD_IDLE_MS`
+  after the last press it is made again. A card with calendars holds its height across a switch
+  between the bodies (`_todoHold`). The rail and the pane scroll on their own and hand a scroll that reaches
   either end on to the page, as the card's events do, but in the overlay, whose page stays put. The
   selected tile or list is raised as the sidebar's shown mode and the view switcher's selected view
   are, so the accent's wash under the pointer is never taken for it.

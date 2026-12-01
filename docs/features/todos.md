@@ -411,6 +411,11 @@ view: todos
   **All** each list as a card of its next to-dos, and **Completed** what was checked off, by list.
   A list under **My Lists** opens on its own, with [a field at the top](#adding-from-a-list) to add
   to it.
+- Under All, each list's card shows at least its next five to-dos, or all six where it holds six,
+  and **+N more** opens the list for the rest. Where the card has a height of its own, such as a
+  `card_height`, a Sections dashboard's or the card opened full size, the lists' cards grow to fill
+  it, and sit side by side wherever each keeps 240 px. While you work in the view nothing moves;
+  the cards are laid out again 5 s after.
 - Today and Scheduled appear once a list can keep due dates, or holds a to-do that has one.
 - On a card at least 720 px wide, and tall enough, the destinations sit in a rail beside the to-dos,
   where the sidebar sits beside the calendar. The rail and the sidebar are open or closed together,
