@@ -710,7 +710,7 @@
       #comment ""
       #comment ""
       #comment ""
-      <div role="button" tabindex="-1" class="month-line todo-line todo-cal todo-target todo-checkable" id="month-todo-2026-06-20-1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color)); grid-column: 6; grid-row: 3" aria-label="To-do, Change the bed sheets, Chores" data-todo-day="2026-06-20" data-key="uid\ntodo.chores\nsat">
+      <div role="button" tabindex="-1" class="month-line todo-line todo-cal todo-target todo-checkable" id="month-todo-2026-06-20-1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color)); grid-column: 6; grid-row: 3" aria-label="To-do, Change the bed sheets, Chores" data-todo-day="2026-06-20" data-key="uid\ntodo.chores\nsat">
         #text "\n          "
         <span class="todo-line-ring">
         #comment "?lit$#$"
@@ -880,7 +880,7 @@
       #comment ""
       #comment ""
       #comment ""
-      <div role="button" tabindex="-1" class="month-line todo-line todo-cal todo-target todo-checkable" id="month-todo-2026-06-23-0" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color)); grid-column: 2; grid-row: 2" aria-label="To-do, Renew the car insurance, Chores" data-todo-day="2026-06-23" data-key="uid\ntodo.chores\nc7">
+      <div role="button" tabindex="-1" class="month-line todo-line todo-cal todo-target todo-checkable" id="month-todo-2026-06-23-0" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color)); grid-column: 2; grid-row: 2" aria-label="To-do, Renew the car insurance, Chores" data-todo-day="2026-06-23" data-key="uid\ntodo.chores\nc7">
         #text "\n          "
         <span class="todo-line-ring">
         #comment "?lit$#$"

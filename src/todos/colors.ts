@@ -129,16 +129,14 @@ const PRIMARY: Rgb = [0, 154, 199];
  * Home Assistant's default light and dark themes (frontend `color.globals.ts`), as a ring sees
  * them: the text color its color is mixed toward (light read with its current default and its
  * older `#212121`), the secondary text color, and the grounds under the card's surfaces, the card
- * and the dashboard under a transparent card. With them, the glass and the cells of the popovers
- * the card opens (`popover-shell.ts` › `.light`, `.dark`).
+ * and the dashboard under a transparent card. With them, the glass of the popovers the card opens
+ * (`popover-shell.ts` › `.light`, `.dark`).
  */
 const RING_THEMES: ReadonlyArray<{
   readonly texts: readonly Rgb[];
   readonly secondary: Rgb;
   readonly grounds: readonly Rgb[];
   readonly glass: Layer;
-  readonly cell: Layer;
-  readonly cellHover: Layer;
 }> = [
   {
     texts: [
@@ -151,8 +149,6 @@ const RING_THEMES: ReadonlyArray<{
       [250, 250, 250],
     ],
     glass: [[246, 246, 246], 0.82],
-    cell: [[0, 0, 0], 0.045],
-    cellHover: [[0, 0, 0], 0.07],
   },
   {
     texts: [[225, 225, 225]],
@@ -162,23 +158,11 @@ const RING_THEMES: ReadonlyArray<{
       [17, 17, 17],
     ],
     glass: [[44, 44, 46], 0.78],
-    cell: [[255, 255, 255], 0.075],
-    cellHover: [[255, 255, 255], 0.11],
   },
 ];
 
 /** The black a popover drawn as a sheet lays over the dashboard behind its glass. */
 const SHEET_DIM: Layer = [[0, 0, 0], 0.25];
-
-/**
- * Where a ring is drawn. On the card: its own ground, the sidebar's tint (3% of the text color),
- * Grid's marker wash (14% of the secondary text) and the Day Panel's glass, a sheet's included,
- * each at rest and under a row's hover and press washes (8% and 16% of the primary color,
- * `styles.ts` › `EVENT_WASH_HOVER`), since a control keeps its contrast in every state. On a
- * popover's cell: the to-do popover's Completed row, at rest and under the pointer, on its glass,
- * a sheet's included.
- */
-export type RingGround = 'card' | 'cell';
 
 /**
  * The contrast a ring holds against what it is drawn on: WCAG 1.4.11's 3:1 for a control's
@@ -209,26 +193,32 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 /**
- * The surfaces a ring is drawn on, in one theme with one text color ({@link RingGround}).
+ * The surfaces a ring is drawn on, in one theme with one text color: its own ground, the
+ * sidebar's tint (3% of the text color) or Grid's and Month's weekend shading (4%, `view.ts` ›
+ * `weekend_background_color`), each bare and under Grid's marker wash (14% of the secondary
+ * text), and each at rest and under a row's hover and press washes (8% and 16% of the primary
+ * color, `styles.ts` › `EVENT_WASH_HOVER`), since a control keeps its contrast in every state;
+ * and the Day Panel's glass, a sheet's included, whose rows take no washes. The to-do popover's
+ * Completed row, on a cell of that glass, asks no more of a color than these do, which
+ * `tests/todo-colors.test.ts` holds it to.
  *
  * @param theme - The theme
  * @param text - Its text color
- * @param where - On the card or on a popover's cell
  * @returns The surfaces
  */
-function surfacesOf(theme: (typeof RING_THEMES)[number], text: Rgb, where: RingGround): Rgb[] {
+function surfacesOf(theme: (typeof RING_THEMES)[number], text: Rgb): Rgb[] {
   return theme.grounds.flatMap((ground) => {
     const glass = [lay(theme.glass, ground), lay(theme.glass, lay(SHEET_DIM, ground))];
-    if (where === 'cell') {
-      return glass.flatMap((each) => [lay(theme.cell, each), lay(theme.cellHover, each)]);
-    }
-    // A row's washes are laid over whatever its ring stands on, a tint or a wash of its own.
-    const bases = [ground, over(text, 0.03, ground), over(theme.secondary, 0.14, ground), ...glass];
-    return bases.flatMap((base) => [base, over(PRIMARY, 0.08, base), over(PRIMARY, 0.16, base)]);
+    const tints = [ground, over(text, 0.03, ground), over(text, 0.04, ground)];
+    const bases = tints.flatMap((tint) => [tint, over(theme.secondary, 0.14, tint)]);
+    return [
+      ...bases.flatMap((base) => [base, over(PRIMARY, 0.08, base), over(PRIMARY, 0.16, base)]),
+      ...glass,
+    ];
   });
 }
 
-/** Each share a color needed, by where it is drawn and its channels. */
+/** Each share a color needed, by its channels. */
 const kept = new Map<string, number>();
 
 /**
@@ -237,11 +227,10 @@ const kept = new Map<string, number>();
  * Toward the text color is away from the card in either theme, so one share serves both.
  *
  * @param rgb - The color's channels, 0 to 1
- * @param where - On the card or on a popover's cell
  * @returns The share kept, 100 where it holds already
  */
-function ringShare(rgb: readonly [number, number, number], where: RingGround): number {
-  const key = `${where}:${rgb.join()}`;
+function ringShare(rgb: readonly [number, number, number]): number {
+  const key = rgb.join();
   const known = kept.get(key);
   if (known !== undefined) return known;
   const color = rgb.map((channel) => channel * 255) as unknown as Rgb;
@@ -249,9 +238,7 @@ function ringShare(rgb: readonly [number, number, number], where: RingGround): n
     RING_THEMES.every((theme) =>
       theme.texts.every((text) => {
         const ring = over(color, keep / 100, text);
-        return surfacesOf(theme, text, where).every(
-          (surface) => contrast(ring, surface) >= RING_CONTRAST,
-        );
+        return surfacesOf(theme, text).every((surface) => contrast(ring, surface) >= RING_CONTRAST);
       }),
     );
   let share = 100;
@@ -299,24 +286,23 @@ function textMix(color: string): { readonly source: string; readonly keep: numbe
  * A list's color as its rings draw it (backlog item 513): as written where it holds 3:1 against
  * all a ring is drawn on there in both default themes ({@link ringShare}), else mixed toward the
  * text color just far enough. A color already mixed toward the text keeps no more of its source
- * than it did, so a color passed through twice, or on to a popover's cell, is mixed once. A color
+ * than it did, so a color passed through twice is mixed once. A color
  * it cannot read, or a translucent one, is kept as written. A ring is written into an inline
  * style, where no `@supports` can give a mix a fallback, so a browser without color-mix(), Safari
  * before 16.2, gets the color unmixed: its own hue, a little short of the contrast the share keeps.
  *
  * @param color - The color as written, or as a palette entry is written
  * @param mixes - Whether the browser has color-mix()
- * @param where - On the card, or on a popover's cell
  * @returns The color as CSS
  */
-export function ringColor(color: string, mixes = true, where: RingGround = 'card'): string {
+export function ringColor(color: string, mixes = true): string {
   const mix = textMix(color);
   const source = mix?.source ?? color;
   const word = CSS_WORDS[source.trim().toLowerCase()];
   const rgb = mixes && opaque(source) ? parseColor(word ?? source) : null;
   if (!rgb) return color;
   const before = mix?.keep ?? 100;
-  const share = Math.min(before, ringShare(rgb, where));
+  const share = Math.min(before, ringShare(rgb));
   return share === before
     ? color
     : `color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))`;

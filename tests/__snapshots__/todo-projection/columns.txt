@@ -82,7 +82,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Call the dentist" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
@@ -121,7 +121,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
@@ -304,7 +304,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Take out the recycling" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
@@ -399,7 +399,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nc5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nc5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Pack the swim bag" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
@@ -438,7 +438,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt0" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt0" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 1" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
@@ -474,7 +474,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 2" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
@@ -510,7 +510,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 3" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
@@ -546,7 +546,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 4" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
@@ -582,7 +582,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt4" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt4" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 5" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
@@ -618,7 +618,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 6" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
@@ -654,7 +654,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt6" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt6" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 7" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
@@ -690,7 +690,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt7" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt7" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 8" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
@@ -726,7 +726,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt8" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt8" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 9" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
@@ -762,7 +762,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nt9" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nt9" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Errand 10" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
@@ -1346,7 +1346,7 @@
           #text "\n            "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <div class="todo-row" data-key="uid\ntodo.chores\nsat" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 91%, var(--primary-text-color))">
+          <div class="todo-row" data-key="uid\ntodo.chores\nsat" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
               <input type="checkbox" class="todo-ring" aria-label="Change the bed sheets" aria-describedby="todo-column-2026-06-20-uid_a_todo_2e_chores_a_sat-about">

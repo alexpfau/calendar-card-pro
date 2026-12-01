@@ -738,7 +738,7 @@ describe('a list linked to a calendar', () => {
     const head = $$(root, '.todo-sb-head').find((each) => text(each).includes('Chores'))!;
     expect(ring($(head, '.todo-head-label'))).toBe('#ff9800');
     const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
-    expect(ring(row)).toBe('color-mix(in srgb, #ff9800 61%, var(--primary-text-color))');
+    expect(ring(row)).toBe('color-mix(in srgb, #ff9800 58%, var(--primary-text-color))');
   });
 
   it('reads home-assistant as the calendar’s icon, and the list’s own label over it', async () => {

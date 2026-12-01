@@ -24,11 +24,9 @@ export interface ListModel {
   readonly name: string;
   /** Its color, as CSS: its dot's, its name's, its lane's. */
   readonly color: string;
-  /** The color its rings draw in on the card: its color, mixed toward the text where a ring needs
-   * it to hold 3:1 (`colors.ts` › `ringColor`). */
+  /** The color its rings draw in: its color, mixed toward the text where a ring needs it to hold
+   * 3:1 (`colors.ts` › `ringColor`). */
   readonly ring: string;
-  /** The color its rings draw in on a cell of the to-do popover, whose glass asks more of some. */
-  readonly cellRing: string;
   /** Its label members, drawn by the kit (`TodoKit.label`); absent for a list with no label. */
   readonly label?: TodoListLabel;
   /** The entity whose icon its label's `home-assistant` reads: itself, or its linked calendar. */
@@ -149,7 +147,6 @@ export function buildModel(input: ModelInput): Model {
       name,
       color: colors[order],
       ring: ringColor(colors[order], input.mixes),
-      cellRing: ringColor(colors[order], input.mixes, 'cell'),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
       order,

@@ -138,13 +138,12 @@ card_mod:
   card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
   in `todo_lists`.
 - A list's circles hold 3:1 against what they are drawn on in Home Assistant's default light and
-  dark themes: the card, the dashboard under a transparent card, the sidebar's tint, Grid's
-  marker wash and a popover's glass, each with a row under the pointer or pressed. To hold it in
-  both themes they draw a list's color mixed toward `--primary-text-color` by as much as the
-  color needs, which darkens it on a light theme and lightens it on a dark one; the Completed row
-  in a to-do's details, on a cell of the popover's glass, takes its own share. A color the card
-  cannot read, such as one in `oklch()`, or a translucent one, is used as written, and so is
-  every color in a browser without `color-mix()`.
+  dark themes: the card, the dashboard under a transparent card, the sidebar's tint, the weekend
+  shading of Grid and Month and Grid's marker wash, each under a row the pointer is on or presses,
+  and a popover's glass. To hold it in both themes they draw a list's color mixed toward
+  `--primary-text-color` by as much as the color needs, which darkens it on a light theme and
+  lightens it on a dark one. A color the card cannot read, such as one in `oklch()`, or a
+  translucent one, is used as written, and so is every color in a browser without `color-mix()`.
 - The overdue color is mixed toward the theme's text color, so it stays readable on light and dark
   themes alike. A color you set is used as written.
 - In a browser without `color-mix()`, the overdue words and list headings fall back to the text

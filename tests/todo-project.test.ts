@@ -67,7 +67,6 @@ function list(id: string, order: number, rows: RowModel[], available = true): Li
     name: id,
     color: '#888',
     ring: '#888',
-    cellRing: '#888',
     order,
     status: 'ready',
     available,
