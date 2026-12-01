@@ -177,6 +177,12 @@ export const TIMING = {
   /** How long a page a swipe asked for takes to slide in once it is drawn. */
   SWIPE_ARRIVAL: 220,
 
+  /**
+   * How long a layout a viewer picks takes to fade in, rising as it does: the motion a switch
+   * between the calendar and the To-dos view makes (`todos/slide.ts` › `BODY_MS`).
+   */
+  LAYOUT_FADE: 150,
+
   VISIBILITY_REFRESH_THRESHOLD: 300000, // 5 minutes
 
   /**
@@ -314,6 +320,21 @@ export const UI = {
 
   /** How far, in CSS pixels, a page a swipe asked for slides in from. */
   SWIPE_ARRIVAL_OFFSET: 32,
+
+  /**
+   * How far, in CSS pixels, a page the arrows, home or the date picker asked for slides in from:
+   * less than a swipe's, which follows a finger that traveled that far.
+   */
+  STEP_ARRIVAL_OFFSET: 20,
+
+  /** How far, in CSS pixels, a layout a viewer picks rises as it fades in (`todos/slide.ts`). */
+  LAYOUT_FADE_RISE: 6,
+
+  /**
+   * The opacity a page or a layout arriving starts at: readable from its first frame, never a
+   * blank card for one.
+   */
+  ARRIVAL_OPACITY: 0.25,
 
   /**
    * Card width, in CSS pixels, from which the view switcher names its views in words rather than

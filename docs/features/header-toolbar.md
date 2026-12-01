@@ -132,7 +132,8 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   the card's; pressing the month again closes it.
 - On a card narrower still, the month is cut short. Which form is drawn follows the card's width
   and language, never the month on screen, so it does not change as you page.
-- With reduced motion turned on in the device's settings, a swipe changes the page without any
+- A new page slides in from the side it comes from, a little less far after the arrows than after
+  a swipe. With reduced motion turned on in the device's settings, the page changes without any
   movement.
 - Swiping is left alone at the very edge of the screen, where the browser and the Home Assistant
   app have swipes of their own. A grid that
@@ -229,6 +230,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   any width.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
+- **The new layout fades in,** as the To-dos view does, and so does what the
+  [reset button](#resetting-the-card) brings back. With reduced motion turned on in the device's
+  settings, it appears at once.
 - **Resizing the card counts as a change.** Even resizing it in a sections dashboard returns every
   device to `view`; see [What the Card Keeps](/features/performance#what-the-card-keeps).
 - **A layout left out is also left out of what the card loads,** so leaving `month` out keeps the

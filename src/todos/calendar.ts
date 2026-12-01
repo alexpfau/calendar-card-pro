@@ -18,7 +18,8 @@ import { deepActive, inClosedDialog } from './checkoff';
 import { createGrid } from './grid';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
-import type { Model, RowModel } from './model';
+import { type Model, type RowModel, settled as listsSettled } from './model';
+import { MOUNT_QUIET_MS, type RowMotion, createRowMotion } from './motion';
 import { checkoffText, itemSession } from './popover';
 import {
   type DayItem,
@@ -239,6 +240,89 @@ export function createCalendar(
   const routes = new WeakMap<Session, 'sidebar' | 'view'>();
   /** Where focus goes once the details stacked above a closed Day Panel have closed too. */
   const afterStacked = new WeakMap<Session, () => void>();
+
+  /**
+   * The motion of a session's rows on calendar days (backlog item 556): what the last update drew,
+   * and what it was drawn under.
+   */
+  interface DayMotion {
+    readonly motion: RowMotion;
+    /** The layout, days, filter, Day List day and loading the last update drew under. */
+    context?: string;
+    /** Until when nothing plays: a layout drawing in two passes fits its rows in the second. */
+    quietUntil: number;
+  }
+  const dayMotions = new WeakMap<Session, DayMotion>();
+  const dayMotionOf = (session: Session): DayMotion => {
+    let state = dayMotions.get(session);
+    if (!state) {
+      state = {
+        // A List, Columns or Day List row; the Day Panel is a root of its own, drawn on its own.
+        motion: createRowMotion(() => session.host.inert(), '.todo-cell'),
+        quietUntil: 0,
+      };
+      dayMotions.set(session, state);
+      const made = state;
+      session.onRelease(() => {
+        made.motion.dispose();
+        dayMotions.delete(session);
+      });
+    }
+    return state;
+  };
+
+  /**
+   * Whether a pointer's press on a calendar day's row may have missed it, the row moving under it
+   * as one before it closes or opens its room (`RowMotion.moving`).
+   *
+   * @param session - The session
+   * @param element - The control pressed
+   * @param ev - The press
+   * @returns Whether it may have
+   */
+  const missed = (session: Session, element: Element | null, ev: MouseEvent): boolean =>
+    dayMotions.get(session)?.motion.moving(element, ev) ?? false;
+
+  /**
+   * Plays how the to-dos on calendar days changed in the update just drawn, as the sidebar plays
+   * its own: a row that left closes its room, one that arrived opens it. Only where the same days
+   * have been drawn the same way for a moment, with every list loaded: a page turned, another
+   * layout, a Day List of another day, the filter, a compact list unfolding or a list's first
+   * snapshot draws at once, and so does the fit a narrow month makes in the pass after. Then notes
+   * the rows for the next update.
+   *
+   * @param session - The session
+   */
+  const playDays = (session: Session) => {
+    const state = dayMotionOf(session);
+    const { host } = session;
+    const calendar = host.calendar();
+    // A layout that draws no rows on its days, Grid or a wide month, is never read.
+    const rows =
+      calendar.view === 'list' || calendar.view === 'column' || calendar.view === 'month';
+    const root = rows ? (host.root()?.querySelector('.content-container') ?? null) : null;
+    const ready = listsSettled(session.model());
+    // The day a narrow month's Day List lists, which a tap changes and the page's days do not.
+    const list = root?.querySelector<
+      HTMLElement & { calendarCardDaySlot?: { timestamp?: number } }
+    >('.month-day-list');
+    const context = [
+      calendar.view,
+      calendar.first.getTime(),
+      calendar.days,
+      calendar.collapsed,
+      (calendar.lanes ?? []).join(','),
+      host.hiddenLists().join(','),
+      list?.calendarCardDaySlot?.timestamp ?? '',
+      ready,
+    ].join('|');
+    if (context !== state.context) state.quietUntil = Date.now() + MOUNT_QUIET_MS;
+    if (Date.now() < state.quietUntil || !ready) state.motion.skip();
+    state.context = context;
+    state.motion.after(root);
+    state.motion.before(root);
+  };
+
   /** Whether today's overdue entry last had its place, by session (`CalendarDay.entryPlace`). */
   const entryPlaces = new WeakMap<Session, boolean>();
 
@@ -433,6 +517,7 @@ export function createCalendar(
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
     if (
+      missed(session, box, ev) ||
       host.inert() ||
       !row.item.uid ||
       intent?.state === 'sending' ||
@@ -604,7 +689,9 @@ export function createCalendar(
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
       press: (ev) => press(day.session, ev, todo.row, inPanel),
-      open: (anchor) => open(day.session, todo, anchor, inPanel),
+      open: (anchor, ev) => {
+        if (!missed(day.session, anchor, ev)) open(day.session, todo, anchor, inPanel);
+      },
       prefix,
       label: day.session.label(todo.list, omit),
     });
@@ -1433,6 +1520,7 @@ export function createCalendar(
       const session = sessionOf(host);
       if (!session) return;
       grid.measure(session);
+      playDays(session);
       const was = focused.get(session);
       focused.delete(session);
       const active = activeIn(host.root());

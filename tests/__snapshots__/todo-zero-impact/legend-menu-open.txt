@@ -1393,6 +1393,7 @@ todos: policy and lock: dom 1, activity 1
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by grow @ src/rendering/menu.ts",
     "window add scroll {\"capture\":true,\"passive\":true} by openMenu @ src/rendering/menu.ts",
     "window add resize by openMenu @ src/rendering/menu.ts",
     "window remove scroll {\"capture\":true} by Object.stop @ src/rendering/menu.ts",

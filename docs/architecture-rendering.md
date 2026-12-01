@@ -340,4 +340,18 @@ the card's whole body.
   where the system asks for less motion, and a card without lists never calls it. A list's add row
   is a grid, which the rows' motion leaves to the grid, so it glides its own room open and closed
   as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
-  `updated`); where it stood is read only on a draw that opens or closes it.
+  `updated`); where it stood is read only on a draw that opens or closes it. A destination chosen
+  in the To-dos view fades its pane in (`slide.ts` › `fadeIn`), the motion a layout picked makes.
+- **Motion on calendar days** (backlog item 556). The same row motion runs over the `.todo-cell`
+  blocks of List, Columns and a narrow month's Day List (`calendar.ts` › `playDays`). A day's rows
+  draw in the card's update, so they are noted at the end of each one (`TodoCalendar.updated`)
+  and played at the next, only where the layout, days, filter, lanes, Day List day and lists'
+  loading have held for `MOUNT_QUIET_MS`, so a list's first to-dos never play however late they
+  come; a narrow month fits its Day List in a second pass, which that quiet start absorbs. A table
+  row cannot be drawn shorter than its content, so `motion.ts` closes and opens a `tr` through its
+  cells and what they hold; while copies stand in a table, the day's date cell (`.date-column`),
+  which spans its rows, is shown once, in the first copy holding one, spanning every row after it
+  (`fitSpans`), and Lit's own is put back as the last copy goes (`restoreSpans`). A row of the
+  same title in place of one that left moves nothing, as elsewhere, but two titles cannot overlap
+  to cross-fade, so one closes and the other opens. An event-gap row leaves with its row. The Day Panel draws in an
+  update of its own, and a wide month's lines and Grid hold no rows, so all three change at once.

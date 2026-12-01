@@ -12,6 +12,12 @@
  * Nothing plays where the system asks for less motion, on a surface nothing is laid out for, right
  * after the surface was made, across a change of pane, mode or measurement the surface says it made,
  * or when too much changed at once.
+ *
+ * A table's row, as a List day's to-do is, or a whole day's table cannot be made shorter than its
+ * cells' content, so its room closes and opens through its cells and what they hold (backlog item
+ * 556). A day's date cell spans its rows: while a row on its way out stands in the table, the date
+ * spans it too, so nothing beside it moves sideways, and it is put back as Lit drew it once the row
+ * has gone.
  */
 
 /** How long a row that left takes to fade. */
@@ -37,7 +43,7 @@ export const MOUNT_QUIET_MS = 600;
 export const LATE_MS = 1_000;
 
 /** What a surface's rows are made of, each a block that can leave or arrive. */
-const ITEMS =
+export const ITEMS =
   '[data-key], [data-slot], .todo-pending-row, .todo-empty, .todo-more, .todo-sb-more, .todo-sb-status, .todo-hairline, .todo-fold-row';
 /** Where an item is not one: a block on its way out, a probe, a drag's copy, a menu. */
 const OUTSIDE = '[data-motion], [data-measure], .todo-sb-probes, .todo-drag-ghost, dialog';
@@ -113,6 +119,25 @@ interface Snapshot {
   readonly spinners: readonly Element[];
 }
 
+/** Whether a block is a table's row or a table, whose height follows its cells, not its own. */
+const tabular = (block: Element): boolean =>
+  block.localName === 'tr' || block.localName === 'table';
+
+/** Whether a cell is its day's date, which spans the day's rows (List's `.date-column`). */
+const dateCell = (cell: Element): boolean => cell.matches('.date-column');
+
+/**
+ * The cells whose room a tabular block plays: a row's own but its day's date, which stays, or every
+ * cell of a table on its way.
+ *
+ * @param block - The row or table
+ * @returns The cells
+ */
+const cellsOf = (block: Element): HTMLTableCellElement[] =>
+  block.localName === 'tr'
+    ? [...(block as HTMLTableRowElement).cells].filter((cell) => !dateCell(cell))
+    : [...block.querySelectorAll<HTMLTableCellElement>('td, th')];
+
 /** A block's box, read once, which its motion starts or ends at. */
 interface Box {
   readonly height: string;
@@ -147,9 +172,14 @@ export interface RowMotion {
  * Makes the motion of one surface's rows.
  *
  * @param quiet - Whether nothing should play now, as while the card is edited
+ * @param itemsSelector - What its rows are made of: the to-do surfaces' `ITEMS`, or a calendar
+ *   day's to-do cells
  * @returns The motion
  */
-export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
+export function createRowMotion(
+  quiet: () => boolean = () => false,
+  itemsSelector: string = ITEMS,
+): RowMotion {
   let snapshot: Snapshot | undefined;
   let skipping = false;
   let lastRoot: Element | null = null;
@@ -164,7 +194,15 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
   const started = new WeakMap<Element, Animation[]>();
 
   const items = (root: Element): Element[] =>
-    [...root.querySelectorAll(ITEMS)].filter((each) => !each.closest(OUTSIDE));
+    [...root.querySelectorAll(itemsSelector)].filter((each) => !each.closest(OUTSIDE));
+  /**
+   * Each table a row on its way out stands in: its date cells as Lit drew them, and the span set on
+   * each, put back once the last such row has gone.
+   */
+  const spans = new Map<
+    Element,
+    Map<HTMLTableCellElement, { span: number; set: number; hidden: boolean }>
+  >();
 
   const own = (element: Element, animations: Animation[]) => {
     started.set(element, [...(started.get(element) ?? []), ...animations]);
@@ -250,11 +288,69 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     return false;
   };
 
+  /**
+   * Spans a table's date over its rows while rows on their way out stand in it: the first date
+   * cell, a leaving row's where one took it along, spans every row from its own on, and any other
+   * is hidden. Without it, a row the date no longer reached would draw its cells a column early.
+   *
+   * @param table - The table
+   */
+  const fitSpans = (table: Element) => {
+    const rows = [...(table as HTMLTableElement).rows];
+    let state = spans.get(table);
+    if (!state) spans.set(table, (state = new Map()));
+    const dates = rows.flatMap((row) => [...row.cells].filter(dateCell));
+    const shown =
+      dates.find((cell) => cell.closest('[data-motion]')) ??
+      dates.find((cell) => !cell.closest('[data-motion]'));
+    for (const cell of dates) {
+      const ghosted = !!cell.closest('[data-motion]');
+      if (!ghosted) {
+        const was = state.get(cell);
+        // Lit drew it anew meanwhile: what it drew is what goes back.
+        if (!was || was.set !== cell.rowSpan) {
+          state.set(cell, {
+            span: cell.rowSpan,
+            set: cell.rowSpan,
+            hidden: cell.style.display === 'none',
+          });
+        }
+      }
+      if (cell !== shown) {
+        cell.style.display = 'none';
+        continue;
+      }
+      cell.style.removeProperty('display');
+      cell.rowSpan = rows.length - rows.indexOf(cell.parentElement as HTMLTableRowElement);
+      const entry = state.get(cell);
+      if (entry) entry.set = cell.rowSpan;
+    }
+  };
+
+  /**
+   * Puts a table's date cells back as Lit drew them, once no row on its way out stands in it.
+   *
+   * @param table - The table
+   */
+  const restoreSpans = (table: Element) => {
+    if (table.querySelector(':scope > tr[data-motion], :scope > tbody > tr[data-motion]')) {
+      fitSpans(table);
+      return;
+    }
+    for (const [cell, { span, set, hidden }] of spans.get(table) ?? []) {
+      if (cell.rowSpan === set) cell.rowSpan = span;
+      if (!hidden) cell.style.removeProperty('display');
+    }
+    spans.delete(table);
+  };
+
   /** Takes a block that left out of the page, once it has played. */
   const drop = (ghost: Element) => {
     cancelOwn(ghost);
     playing.delete(ghost);
+    const table = ghost.localName === 'tr' ? ghost.parentElement?.closest('table') : null;
     ghost.remove();
+    if (table) restoreSpans(table);
   };
 
   /**
@@ -320,6 +416,75 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     { ...to, minHeight: '0px', clipPath: 'inset(0px)' },
   ];
 
+  /** A cell of a tabular block, and what it holds, each read as painted now. */
+  interface CellRead {
+    readonly cell: HTMLTableCellElement;
+    readonly box: Box;
+    readonly held: ReadonlyArray<{ readonly element: Element; readonly box: Box }>;
+  }
+
+  /**
+   * Reads a tabular block's cells and what each holds (`cellsOf`).
+   *
+   * @param block - The row or table
+   * @returns The cells
+   */
+  const readCells = (block: Element): CellRead[] =>
+    cellsOf(block).map((cell) => ({
+      cell,
+      box: boxOf(cell, cell.getBoundingClientRect().height),
+      held: [...cell.children]
+        .filter((child) => !child.hasAttribute('hidden'))
+        .map((element) => ({
+          element,
+          box: boxOf(element, element.getBoundingClientRect().height),
+        })),
+    }));
+
+  /** A cell that takes no room, and what it holds. */
+  const NO_CELL: Keyframe = {
+    height: '0px',
+    paddingTop: '0px',
+    paddingBottom: '0px',
+    borderTopWidth: '0px',
+    borderBottomWidth: '0px',
+  };
+  const NO_HELD: Keyframe = { ...NO_CELL, marginTop: '0px', marginBottom: '0px' };
+
+  /**
+   * Plays a tabular block's room closing or opening, through its cells: a cell's own height,
+   * padding and border, and the box of each element it holds, clipped to it. A row is as tall as
+   * its tallest cell, so this is what shrinks it.
+   *
+   * @param cells - The cells, as read
+   * @param opening - Whether the room opens, rather than closes
+   * @param timing - The timing
+   * @returns The animations
+   */
+  const playCells = (
+    cells: readonly CellRead[],
+    opening: boolean,
+    timing: KeyframeAnimationOptions,
+  ): Animation[] =>
+    cells.flatMap(({ cell, box, held }) => {
+      const full: Keyframe = {
+        height: box.height,
+        paddingTop: box.paddingTop,
+        paddingBottom: box.paddingBottom,
+        borderTopWidth: box.borderTopWidth,
+        borderBottomWidth: box.borderBottomWidth,
+      };
+      return [
+        cell.animate(opening ? [NO_CELL, full] : [full, NO_CELL], timing),
+        ...held.map(({ element, box: own }) =>
+          element.animate(
+            opening ? roomFrames(NO_HELD, { ...own }) : roomFrames({ ...own }, NO_HELD),
+            timing,
+          ),
+        ),
+      ];
+    });
+
   /**
    * Puts a block that left back where it sat, out of every query and out of reach.
    *
@@ -380,6 +545,25 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
       if (place && block.parentNode !== place.parent && !block.isConnected)
         leaving.set(block, place);
     }
+    // A table's row takes the spacing row beside it that went with it (`event_gap`), which holds no
+    // item of its own and would otherwise go at once.
+    for (const [block, place] of [...leaving]) {
+      if (block.localName !== 'tr') continue;
+      const nodes = was.siblings.get(place.parent) ?? [];
+      for (const step of [-1, 1]) {
+        let at = place.index + step;
+        while (at >= 0 && at < nodes.length && !(nodes[at] instanceof Element)) at += step;
+        const beside = nodes[at];
+        if (
+          beside instanceof Element &&
+          beside.matches('tr.event-gap-row') &&
+          !beside.isConnected &&
+          !leaving.has(beside)
+        ) {
+          leaving.set(beside, { parent: place.parent, index: at });
+        }
+      }
+    }
     // A block that arrived: the outermost new element holding an item, in one that was here.
     const arriving = new Set<Element>();
     for (const item of now) {
@@ -406,11 +590,20 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
       .filter(([, place]) => stacked(place.parent))
       .sort(([, a], [, b]) => a.index - b.index);
     for (const [ghost, place] of ghosts) putBack(ghost, place, was);
+    // A day's date spans the rows on their way out with the rest (`fitSpans`).
+    const tables = new Set(
+      ghosts.flatMap(([ghost]) =>
+        ghost.localName === 'tr' ? [ghost.parentElement?.closest('table')] : [],
+      ),
+    );
+    for (const table of tables) if (table) fitSpans(table);
     const arrivals = [...arriving].filter((block) => stacked(block.parentNode));
 
     // Read together, once: each block's box as painted, a ghost's with what it was playing.
     const read = new Map<Element, { rect: DOMRect; box: Box; opacity: number; growing: boolean }>();
+    const cells = new Map<Element, CellRead[]>();
     for (const block of [...ghosts.map(([ghost]) => ghost), ...arrivals]) {
+      if (tabular(block)) cells.set(block, readCells(block));
       const rect = block.getBoundingClientRect();
       read.set(block, {
         rect,
@@ -423,16 +616,18 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     for (const [ghost] of ghosts) cancelOwn(ghost);
 
     // A row that took the place of one that left, in the same room: a pending row turned real, a
-    // slot's placeholder. Of one title, nothing moves, or, where the one that left was still
-    // opening its room, the new one opens the rest of it; else the two cross-fade there.
+    // slot's placeholder, a to-do another list took over. Of one title, nothing moves, or, where
+    // the one that left was still opening its room, the new one opens the rest of it; else the two
+    // cross-fade there.
     const replaced = new Set<Element>();
     const stays = new Set<Element>();
     for (const [ghost] of ghosts) {
       const was = read.get(ghost)!;
       const g = was.rect;
       if (g.height < 1) continue;
+      const table = tabular(ghost);
       const taken = arrivals.find((arrival) => {
-        if (stays.has(arrival)) return false;
+        if (stays.has(arrival) || tabular(arrival) !== table) return false;
         const a = read.get(arrival)!.rect;
         return (
           Math.abs(a.left - g.left) < 1.5 &&
@@ -442,13 +637,18 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
         );
       });
       if (!taken) continue;
+      const title = titleOf(ghost);
+      const same = title !== undefined && title === titleOf(taken);
+      // A table's row cannot overlap the one beside it to cross-fade: of two titles, one closes and
+      // the other opens, as any others do.
+      if (table && !same) continue;
       replaced.add(ghost);
       stays.add(taken);
-      const title = titleOf(ghost);
-      if (title !== undefined && title === titleOf(taken)) {
+      if (same) {
         drop(ghost);
         const now = read.get(taken)!;
-        if (now.rect.height - g.height < 1) continue;
+        // A table's row opens its room only whole (`playCells`).
+        if (table || now.rect.height - g.height < 1) continue;
         // The rest of the room the pending row was opening, from where it stood.
         const left = GLIDE_MS * (1 - g.height / now.rect.height);
         const open = taken.animate(roomFrames({ ...was.box }, { ...now.box }), {
@@ -493,6 +693,31 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     const closing = ghosts.filter(([ghost]) => !replaced.has(ghost));
     for (const [ghost] of closing) {
       const { box, opacity } = read.get(ghost)!;
+      const held = cells.get(ghost);
+      if (held) {
+        // A row fades by its cells, so its day's date, standing in it, stays; a table as a whole.
+        const fadeOut: KeyframeAnimationOptions = {
+          duration: LEAVE_MS,
+          easing: 'ease-out',
+          fill: 'forwards',
+        };
+        const fades =
+          ghost.localName === 'table'
+            ? [ghost.animate([{ opacity }, { opacity: 0 }], fadeOut)]
+            : held.map(({ cell }) => cell.animate([{ opacity: 1 }, { opacity: 0 }], fadeOut));
+        const closes = playCells(held, false, {
+          duration: GLIDE_MS,
+          delay: GLIDE_DELAY_MS,
+          easing: GLIDE_EASING,
+          fill: 'both',
+        });
+        own(ghost, [...fades, ...closes]);
+        hold(ghost, GLIDE_DELAY_MS + GLIDE_MS);
+        void Promise.allSettled(closes.map((each) => each.finished)).then((all) => {
+          if (all.every((each) => each.status === 'fulfilled')) drop(ghost);
+        });
+        continue;
+      }
       const fade = ghost.animate([{ opacity }, { opacity: 0 }], {
         duration: LEAVE_MS,
         easing: 'ease-out',
@@ -515,6 +740,31 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     const roomDelay = closing.length ? GLIDE_DELAY_MS : 0;
     for (const arrival of arrivals) {
       if (stays.has(arrival)) continue;
+      const held = cells.get(arrival);
+      if (held) {
+        if (!held.length) continue;
+        cancelOwn(arrival);
+        const opens = playCells(held, true, {
+          duration: GLIDE_MS,
+          delay: roomDelay,
+          easing: GLIDE_EASING,
+          fill: 'backwards',
+        });
+        const fades = held.map(({ cell }) =>
+          cell.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: ARRIVE_MS,
+            delay: roomDelay + ARRIVE_DELAY_MS,
+            easing: 'ease-out',
+            fill: 'backwards',
+          }),
+        );
+        own(arrival, [...opens, ...fades]);
+        const play = hold(arrival, roomDelay + Math.max(GLIDE_MS, ARRIVE_DELAY_MS + ARRIVE_MS));
+        void Promise.allSettled([...opens, ...fades].map((each) => each.finished)).then(() =>
+          ended(arrival, play),
+        );
+        continue;
+      }
       const { box } = read.get(arrival)!;
       if (parseFloat(box.height) < 1 && !read.get(arrival)!.rect.height) continue;
       cancelOwn(arrival);
