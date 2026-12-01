@@ -761,7 +761,7 @@
     #text "\n    "
   #text "\n    "
   #comment "?lit$#$"
-  <div class="month-day-list" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-month-list-min: 72px; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1">
+  <div class="month-day-list day-axis day-line day-stems" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-month-list-min: 72px; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1; --todo-day-event-size: 14px">
     #text "\n    "
     #comment "?lit$#$"
     <div class="month-day-list-header">
@@ -816,7 +816,7 @@
     #comment ""
     <span class="todo-cal todo-dl-after">
       #comment "?lit$#$"
-      <button type="button" data-todo-focus="entry" class="todo-entry todo-cal todo-target todo-entry-compact" data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
+      <button type="button" class="todo-entry todo-entry-date todo-cal todo-target" data-todo-focus="entry" data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
         #text "\n      "
         #comment "?lit$#$"
         #comment "?lit$#$"
@@ -828,7 +828,6 @@
         <span class="todo-entry-count" aria-hidden="true">
           #comment "?lit$#$"
           #text "2"
-        #comment "?lit$#$"
         #text "\n    "
     <div class="month-day-list-rows" lang="en">
       #comment "?lit$#$"
@@ -1207,7 +1206,7 @@
     #text "\n  "
   #text "\n    "
   #comment "?lit$#$"
-  <div aria-hidden="true" inert="" class="month-day-list-probe" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1">
+  <div aria-hidden="true" inert="" class="month-day-list-probe day-axis day-line day-stems" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1; --todo-day-event-size: 14px">
     #text "\n    "
     #comment "?lit$#$"
     <table class="month-day-table with-event-gap">

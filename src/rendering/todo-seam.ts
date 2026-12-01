@@ -41,8 +41,11 @@ export interface TodoRows {
   readonly todos?: number;
   /** Events first, then to-dos: the order a Day List's fit measures them in. */
   readonly staged?: boolean;
-  /** Whether the overdue entry leads the rows, as in the Day Panel; a Day List's is its header's. */
-  readonly entry?: boolean;
+  /**
+   * Whether these are the Day Panel's rows, which leave the panel open on a press and announce in
+   * its own region; a Day List's are the card's.
+   */
+  readonly panel?: boolean;
   /**
    * How the Day Panel's and the Day List's events write their time, which their timed to-dos
    * follow as a List day's do (`TodoCalendar.time`): beside the title, by the configuration those

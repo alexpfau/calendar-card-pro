@@ -47,6 +47,7 @@ import { type TodoNarrowMark, todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import { DEFAULT_CONFIG, asksForToolbar } from '../config/config';
 import * as Constants from '../config/constants';
+import { DAY_AXIS_EVENT_SIZE, dayRowsClasses, eventSizeLength } from '../config/day-line';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { intlCache, intlLocales, intlSpeaks, utcCalendarDay } from '../translations/intl-locales';
@@ -150,6 +151,21 @@ export interface MonthNarrow {
   readonly scroll?: MonthListScroll;
   /** Opens the day's panel from the list's "+N more", given the day and the button. */
   readonly more?: (day: Date, button: HTMLElement) => void;
+  /**
+   * How the list's rows stand on the to-do axis, as the Day Panel's do (`MonthDayRows`): while the
+   * card's lists put to-dos on its days; none otherwise.
+   */
+  readonly todoRows?: MonthDayRows;
+}
+
+/**
+ * How a Month day's rows stand while the card's lists put to-dos on its days (backlog item 553):
+ * on the to-do axis, and with the day line's stems where `line` says it is drawn
+ * (`DayLine.dayRowsClasses`).
+ */
+export interface MonthDayRows {
+  /** Whether the day line is drawn, as List would draw it. */
+  readonly line: boolean;
 }
 
 /** What a narrow month's list that scrolls is handed (`MonthNarrow.scroll`). */
@@ -167,6 +183,39 @@ export interface MonthListScroll {
 
 /** The class a narrow month's list's rows' box carries while it scrolls them. */
 export const MONTH_LIST_SCROLLS_CLASS = 'scrolls';
+
+/**
+ * The classes a Day List's rows take on the to-do axis, and its staged copy's, which the fit
+ * measures: the to-do axis's, and the line's stem form, tinted as Month's events are, where it is
+ * drawn (`DayLine.dayRowsClasses`). Each leads with a space, so it follows the list's own class.
+ *
+ * @param config - Card configuration, resolved for month
+ * @param todoRows - How the rows stand, on the to-do axis
+ * @returns The classes, or an empty string
+ */
+function dayListClasses(config: Types.Config, todoRows: MonthDayRows | undefined): string {
+  if (!todoRows) return '';
+  return ` ${dayRowsClasses(true, todoRows.line, Number(config.event_background_opacity) > 0)}`;
+}
+
+/**
+ * A Day List's style, and its staged copy's: its rows' own properties (`oneLineListStyle`), and on
+ * the to-do axis the event font size as a length, which the axis is scaled by
+ * (`DayLine.eventSizeLength`).
+ *
+ * @param config - Card configuration, resolved for month
+ * @param todoRows - How the rows stand, on the to-do axis
+ * @returns The style
+ */
+function dayListStyle(
+  config: Types.Config,
+  todoRows: MonthDayRows | undefined,
+): Readonly<Record<string, string>> {
+  const style = oneLineListStyle(config);
+  return todoRows
+    ? { ...style, [DAY_AXIS_EVENT_SIZE]: eventSizeLength(config.event_font_size) }
+    : style;
+}
 
 /**
  * The rows' box of each Day List `besideHeader` has drawn into: Lit's `render` keeps its part on
@@ -1534,6 +1583,7 @@ function renderNarrowMonth(
       narrow.more,
       narrow.scroll,
       selectedTodos,
+      narrow.todoRows,
     )}
     ${
       (selectedEvents.length > 0 || todoLeaves(selectedTodos)?.count(selectedTodos)) &&
@@ -1545,6 +1595,7 @@ function renderNarrowMonth(
             hass,
             narrow.weatherForecasts,
             selectedTodos,
+            narrow.todoRows,
           )
         : nothing
     }
@@ -1653,8 +1704,8 @@ function renderDayRow(
  * @param weatherForecasts - Forecasts for the rows' weather, as a list row shows them
  * @param dayLabelId - The id of what names the day, which describes each row as a tap target
  * @param oneLine - Whether each part of a row keeps to a line, as under a narrow month's weeks
- * @param todos - The day's to-dos, where it holds any: the Day Panel's every one, led by the
- *   overdue entry on today, a Day List's after its events by time, its entry in its header
+ * @param todos - The day's to-dos, where it holds any: the Day Panel's every one, a Day List's
+ *   after its events by time; today's overdue entry is either's header's
  * @param todoRows - How many to-do rows a fitted Day List draws, the rest its "+N more"'s
  * @param staged - Whether these are a Day List's staged rows, events first then to-dos
  * @returns The rows, or nothing
@@ -1700,7 +1751,7 @@ export function renderMonthDayRows(
             gap,
             todos: todoRows,
             staged,
-            entry: !oneLine,
+            panel: !oneLine,
             time: {
               show: rows.show_time !== false,
               beside: Helpers.resolveTimePosition(rows.time_position) === 'title',
@@ -1851,6 +1902,8 @@ function renderListBelow(
  * @param language - Card language
  * @param hass - Home Assistant instance
  * @param weatherForecasts - Forecasts for the rows' weather, as the list shows them
+ * @param todos - The day's to-dos, where it holds any, staged after its events
+ * @param todoRows - How the list's rows stand, on the to-do axis, which the copy's take too
  * @returns The staged copy
  */
 function renderListStaging(
@@ -1860,6 +1913,7 @@ function renderListStaging(
   hass: Types.Hass | null | undefined,
   weatherForecasts: Types.WeatherForecasts | undefined,
   todos?: unknown,
+  todoRows?: MonthDayRows,
 ): TemplateResult {
   const table = renderMonthDayRows(
     events.map((event) => (event._searchRing ? { ...event, _searchRing: undefined } : event)),
@@ -1875,8 +1929,8 @@ function renderListStaging(
     true,
   );
   return html`<div
-    class=${MONTH_LIST_PROBE_CLASS}
-    style=${styleMap(oneLineListStyle(config))}
+    class=${todoRows ? `${MONTH_LIST_PROBE_CLASS}${dayListClasses(config, todoRows)}` : MONTH_LIST_PROBE_CLASS}
+    style=${styleMap(dayListStyle(config, todoRows))}
     aria-hidden="true"
     inert
   >
@@ -1948,6 +2002,7 @@ function renderDayTitleFit(
  * @param scroll - Where it lists every row and scrolls them, what it is handed for that
  * @param todos - The day's to-dos, where it holds any: listed after its events by one fit, the
  *   overdue entry beside its title (`besideHeader`)
+ * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
  * @returns The list
  */
 export function renderMonthDayList(
@@ -1963,6 +2018,7 @@ export function renderMonthDayList(
   more?: MonthNarrow['more'],
   scroll?: MonthListScroll,
   todos?: unknown,
+  todoRows?: MonthDayRows,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -2037,11 +2093,12 @@ export function renderMonthDayList(
     : html`<div class="month-day-list-header">${name}</div>`;
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
   const beside = besideHeader(leaves ? leaves.beside(todos) : nothing);
+  const rowsClasses = dayListClasses(config, todoRows);
 
   if (scroll) {
     return html`<div
-      class="month-day-list ${MONTH_LIST_SCROLLS_CLASS}"
-      style=${styleMap(oneLineListStyle(config))}
+      class="month-day-list ${MONTH_LIST_SCROLLS_CLASS}${rowsClasses}"
+      style=${styleMap(dayListStyle(config, todoRows))}
       .calendarCardDaySlot=${Activation.daySlot(timestamp)}
       ${beside}
     >
@@ -2061,8 +2118,8 @@ export function renderMonthDayList(
   }
 
   return html`<div
-    class="month-day-list"
-    style=${styleMap(oneLineListStyle(config))}
+    class=${rowsClasses ? `month-day-list${rowsClasses}` : 'month-day-list'}
+    style=${styleMap(dayListStyle(config, todoRows))}
     .calendarCardDaySlot=${Activation.daySlot(timestamp)}
     ${beside}
   >

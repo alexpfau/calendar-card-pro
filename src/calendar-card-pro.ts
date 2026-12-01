@@ -3252,6 +3252,16 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether a Month day's rows stand on the to-do axis, the Day Panel's and the Day List's
+   * (`DayLine.DAY_AXIS_CLASS`): while the calendar's days take to-dos and the lists put any there,
+   * on any day, so every day and page of the card stands alike, and a card whose lists put nothing
+   * there draws its days as one without lists.
+   */
+  private get _todoAxis(): boolean {
+    return this._todoDays && !!this._todos?.projects?.(this._todoHost);
+  }
+
+  /**
    * Shows the To-dos view in the calendar's place, or the calendar again, and remembers it on this
    * device; the layout underneath, and its date in view, stay as they were.
    *
@@ -3436,10 +3446,13 @@ class CalendarCardPro extends LitElement {
       if (cap && cap !== 'none') style['--todo-cap'] = cap;
     }
     // The day line's stylesheet, in `todos.js`, draws only under this class (`DayLine`), and its
-    // tinted form under the second, which follows the tint the custom properties are written for.
+    // stem form among tinted events under the next, which follows the tint the custom properties
+    // are written for.
     if (this.effectiveConfig._dayLine) {
       classes.push('day-line');
-      if (this.effectiveConfig.event_background_opacity > 0) classes.push('events-tinted');
+      if (this.effectiveConfig.event_background_opacity > 0) {
+        classes.push(DayLine.DAY_STEMS_CLASS, 'events-tinted');
+      }
     }
     return {
       style,
@@ -5932,6 +5945,19 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether a Month day's rows draw the day line, the Day Panel's and the Day List's: as List
+   * resolves it, list: before the top level, since their rows are List's (month: is never read
+   * for it), whichever layout opened the panel; on a card with lists alone, which reads nothing to
+   * say so otherwise.
+   */
+  private get _monthDayLine(): boolean {
+    return (
+      this._todoSetup.kind !== 'none' &&
+      DayLine.drawsDayLine(this._rawConfig, 'list', this._todoSetup)
+    );
+  }
+
+  /**
    * The day a narrow month lists under its weeks: the one selected on the page shown, else the
    * page's own (`MonthDay.selectedMonthDay`).
    *
@@ -6070,6 +6096,7 @@ class CalendarCardPro extends LitElement {
             }
           : undefined,
         more: (moreDay, button) => this._openDayPanel(moreDay, button, false, true),
+        todoRows: this._todoAxis ? { line: this._monthDayLine } : undefined,
       },
       ringed: found && !pending && at < Math.min(shown ?? 0, count),
       behindMore: found && !pending && at >= Math.min(shown ?? 0, count),
@@ -6312,7 +6339,9 @@ class CalendarCardPro extends LitElement {
             this.hass,
           );
           const todos = this._todosOn(day, 1)?.[0];
-          const root = todos ? this._dayPanel?.root() : null;
+          // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
+          // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
+          const root = this._todoDays ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
@@ -6338,17 +6367,26 @@ class CalendarCardPro extends LitElement {
             oneLine: Helpers.titlesOnOneLine(rows, 'month'),
           };
         },
-        styles: () => this._customProperties(),
+        // Month's, as its rows are, whichever layout opened it (backlog item 553), so the panel
+        // looks the same from Grid as from Month, and as the Day List does; on the to-do axis
+        // with the event font size as a length, which the axis is scaled by.
+        styles: () => {
+          const properties = Styles.generateCustomPropertiesObject(config());
+          return this._todoAxis
+            ? {
+                ...properties,
+                [DayLine.DAY_AXIS_EVENT_SIZE]: DayLine.eventSizeLength(config().event_font_size),
+              }
+            : properties;
+        },
         title: () => MonthRender.monthDayTitle(day, this.effectiveLanguage),
         language: () => this.effectiveLanguage,
-        // A card without lists draws no line, and reads nothing to say so. From Month, which draws
-        // none of its own, the line as List resolves it, list: before the top level, since the
-        // panel's rows are List's; month: is never read for it.
-        dayLine: () =>
-          this._todoSetup.kind !== 'none' &&
-          (this.effectiveView === 'month'
-            ? DayLine.drawsDayLine(this._rawConfig, 'list', this._todoSetup)
-            : this.effectiveConfig._dayLine !== undefined),
+        axis: () => this._todoAxis,
+        dayLine: () => this._monthDayLine,
+        head: () => {
+          const todos = this._todosOn(day, 1)?.[0];
+          return todoLeaves(todos)?.dated(todos) ?? nothing;
+        },
         // The rows' tint, from the configuration they draw with: Month's, which reads month:
         // and the top level but never list: or column:.
         tinted: () => config().event_background_opacity > 0,

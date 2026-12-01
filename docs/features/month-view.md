@@ -482,7 +482,8 @@ In the visual editor the two cell sizes are **Event Font Size in Wide Month** an
 in Wide Month** on Month's Event Appearance, beside the sizes the Day List and the Day Panel take.
 
 - **The day's list and the panel** keep `event_font_size` and `time_font_size`, so their rows read
-  as a list's; set those inside `month:` to change them for Month alone.
+  as a list's; set those inside `month:` to change them for Month alone. The panel takes these and
+  every other size from Month whichever layout opens it, Grid's **+N more** included.
 - **A taller size fits fewer lines** in a week, and the rest go under "+N more"; text never
   shrinks to fit. The lines' spacing and color stripe are drawn for the 12px titles, so a line
   set larger stays as compact as its text allows.

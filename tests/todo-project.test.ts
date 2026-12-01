@@ -185,11 +185,7 @@ const todo = (name: string, at?: string, order = 0, index = 0): DayTodo => {
 
 const names = (items: DayItem[], events: CalendarEventData[]) =>
   items.map((item) =>
-    item.kind === 'event'
-      ? events[item.index].summary
-      : item.kind === 'todo'
-        ? `○ ${item.todo.row.item.summary}`
-        : '⊙',
+    item.kind === 'event' ? events[item.index].summary : `○ ${item.todo.row.item.summary}`,
   );
 
 describe('a day’s order beside its events', () => {
@@ -240,16 +236,6 @@ describe('a day’s order beside its events', () => {
     expect(names(mergeDay([], both, '2026-06-17', true), [])).toEqual(['○ At :50', '○ At :10']);
   });
 
-  it('starts today with the overdue entry, and draws it on a day without events', () => {
-    expect(names(mergeDay(events, [], '2026-06-17', false, true), events)[0]).toBe('⊙');
-    expect(names(mergeDay([], todos, '2026-06-17', false, true), [])).toEqual([
-      '⊙',
-      '○ Call',
-      '○ Bins',
-      '○ Plants',
-    ]);
-  });
-
   it('reads an event that started on an earlier day as starting at the day’s first minute', () => {
     const carried: CalendarEventData = {
       summary: 'Night shift',
@@ -278,7 +264,7 @@ describe('a day’s order beside its events', () => {
           : todo(`T${at}`, `${String(Math.floor(random() * 24)).padStart(2, '0')}:00`, 0, at),
       );
       for (const latest of [false, true]) {
-        const merged = mergeDay(day, items, '2026-06-17', latest, random() < 0.5);
+        const merged = mergeDay(day, items, '2026-06-17', latest);
         expect(merged.flatMap((item) => (item.kind === 'event' ? [item.index] : []))).toEqual(
           day.map((_, at) => at),
         );

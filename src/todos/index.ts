@@ -262,6 +262,7 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     composeTodoDays: calendar.compose,
     todosOn: calendar.todosOn,
+    projects: calendar.projects,
     leaves: calendar.leaves,
     calendarUpdated: calendar.updated,
     gridMoved: calendar.gridMoved,

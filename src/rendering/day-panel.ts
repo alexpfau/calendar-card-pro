@@ -25,8 +25,9 @@
  */
 
 import { mdiClose } from '@mdi/js';
-import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
+import { PropertyValues, TemplateResult, css, html, nothing, render } from 'lit';
 import { state } from 'lit/decorators.js';
+import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
@@ -39,6 +40,7 @@ import {
   cardStyles,
 } from './styles';
 import * as Constants from '../config/constants';
+import { dayRowsClasses } from '../config/day-line';
 import type * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
@@ -84,16 +86,25 @@ export interface DayPanelSource {
   /** The card's language as it is now, which the title and the rows are marked with. */
   language?(): string;
   /**
-   * Whether the panel's rows draw the day line (`config/day-line.ts`) through their items: where the
-   * List or Columns it opened from draws it, and from Month as List would draw it, on a card with
-   * lists.
+   * Whether the panel's rows stand on the to-do axis (`DayLine.DAY_AXIS_CLASS`): while the card's
+   * lists put to-dos on its days. Neither of the two below is asked otherwise.
+   */
+  axis?(): boolean;
+  /**
+   * Whether the panel's rows draw the day line (`config/day-line.ts`) through their items, in its
+   * stem form: as List would draw it, on a card with lists, whichever layout opened the panel.
    */
   dayLine?(): boolean;
   /**
-   * Whether the rows' events are tinted, as `rows()` draws them: a day line through them takes its
-   * tinted form then.
+   * Whether the rows' events are tinted, as `rows()` draws them, which the line's classes say
+   * beside it (`dayRowsClasses`).
    */
   tinted?(): boolean;
+  /**
+   * What the panel's head shows before its close button: on a card with lists, today's overdue
+   * count as List puts it on today's date, else nothing.
+   */
+  head?(): unknown;
   /**
    * The color the card sets for its day names (`weekday_color`), which the panel's title takes as
    * the narrow list's does; `undefined` while the card leaves it at its default, and the title
@@ -171,6 +182,50 @@ const PANEL_WIDTH = 360;
 
 /** Home Assistant's word for closing, and the English it falls back to for assistive technology. */
 const CLOSE = ['ui.common.close', 'Close'] as const;
+
+/**
+ * The rows' class: on the to-do axis, its class and, where the line is drawn, its stem form's
+ * beside it (`DayLine.dayRowsClasses`); the source asked nothing more off it.
+ *
+ * @param source - What the panel draws
+ * @returns The class attribute
+ */
+function rowsClass(source: DayPanelSource): string {
+  const axis = !!source.axis?.();
+  const line = axis && !!source.dayLine?.();
+  const classes = dayRowsClasses(axis, line, line && !!source.tinted?.());
+  return classes ? `day-panel-rows ${classes}` : 'day-panel-rows';
+}
+
+/** The close button each panel head's own part is drawn before (`beforeClose`). */
+const closeAnchors = new WeakMap<Element, Element>();
+
+/**
+ * Draws what the card puts in the panel's head, before its close button: on a card with lists,
+ * today's overdue count. In a part Lit's `render` keeps there rather than one of the panel's
+ * template, which would add a node to every panel, lists or none; until there is something to
+ * draw, it adds nothing, as `besideHeader` adds nothing to a Day List.
+ */
+const beforeClose = directive(
+  class extends Directive {
+    render(_value: unknown): typeof nothing {
+      return nothing;
+    }
+
+    update(part: ElementPart, [value]: [unknown]): typeof nothing {
+      const head = part.element as HTMLElement;
+      let close = closeAnchors.get(head);
+      if (!close) {
+        if (value === nothing) return nothing;
+        close = head.querySelector(':scope > .day-panel-close') ?? undefined;
+        if (!close) return nothing;
+        closeAnchors.set(head, close);
+      }
+      render(value, head, { host: part.options?.host, renderBefore: close });
+      return nothing;
+    }
+  },
+);
 
 /**
  * A box as a press beside it: its center, and the box.
@@ -638,7 +693,11 @@ export class DayPanel extends Shell.PopoverShell {
       >
         <div class="panel day-panel" style=${panelStyle} ?inert=${this._closing}>
           ${Shell.renderGrabber(this._sheet)}
-          <div class="day-panel-head" style=${styleMap(headStyle)}>
+          <div
+            class="day-panel-head"
+            style=${styleMap(headStyle)}
+            ${beforeClose(params.source.head?.() ?? nothing)}
+          >
             <h2
               class="day-panel-title"
               id="day-panel-title"
@@ -672,13 +731,7 @@ export class DayPanel extends Shell.PopoverShell {
             </button>
           </div>
           <div
-            class=${
-              params.source.dayLine?.()
-                ? params.source.tinted?.()
-                  ? 'day-panel-rows day-line events-tinted'
-                  : 'day-panel-rows day-line'
-                : 'day-panel-rows'
-            }
+            class=${rowsClass(params.source)}
             lang=${language}
             style=${styleMap(card)}
             @click=${this._onRowClick}

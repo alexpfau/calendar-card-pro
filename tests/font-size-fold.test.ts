@@ -20,16 +20,19 @@
  * sizes. The rendered sizes are in the pull request.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
 import * as Config from '../src/config/config';
+import { eventSizeLength } from '../src/config/day-line';
 import type * as Types from '../src/config/types';
 import * as View from '../src/config/view';
 import { PANELS } from '../src/rendering/editor/panels';
 import * as Routing from '../src/rendering/editor/routing';
 import * as Workspace from '../src/rendering/editor/workspace';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
 import * as Logger from '../src/utils/logger';
 import '../src/calendar-card-pro';
 
@@ -868,6 +871,41 @@ describe('the stylesheet reads a font size only as a font size', () => {
     expect(misread).toEqual([]);
   });
 
+  it('never reads one as a length in the to-do stylesheet, nor through a property carrying one', () => {
+    // The Day Panel's and the Day List's to-do axis once read the event size as a length (backlog
+    // item 553): 150% gave most of a row's width to its start padding, and a keyword none at all.
+    // A custom property that holds a font size carries it on, so what reads that reads one too.
+    const sheet = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+    const declared = [...sheet.matchAll(/([\w-]+)\s*:\s*([^;{}]+);/g)].map((match) => ({
+      property: match[1],
+      value: match[2].replace(/\s+/g, ' ').trim(),
+    }));
+    expect(declared.length).toBeGreaterThan(500);
+    const reads = (value: string, names: ReadonlySet<string>) =>
+      [...names].some((name) => new RegExp(`var\\(\\s*${name}(?![\\w-])`).test(value));
+    const carriers = new Set<string>(FONT_PROPERTIES);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const { property, value } of declared) {
+        if (property.startsWith('--') && !carriers.has(property) && reads(value, carriers)) {
+          carriers.add(property);
+          grew = true;
+        }
+      }
+    }
+    // The carriers it finds: the to-do surfaces' own sizes, and nothing the axis reads.
+    expect([...carriers].filter((name) => !FONT_PROPERTIES.includes(name)).sort()).toEqual([
+      '--todo-host-font-size-event',
+      '--todo-host-font-size-time',
+    ]);
+    expect(
+      declared.filter(
+        ({ property, value }) =>
+          property !== 'font-size' && !property.startsWith('--') && reads(value, carriers),
+      ),
+    ).toEqual([]);
+  });
+
   it('ships no default that reads one', () => {
     // The progress bar's height used to: `calc(var(--calendar-card-font-size-time) * 0.75)`
     // collapsed it to nothing for `time_font_size: large`.
@@ -951,6 +989,61 @@ describe('scaleFontSize', () => {
   it('defers to scaleLength for a length, so the two cannot disagree', () => {
     for (const value of ['26px', '1.25rem', '3em', 'calc(1em + 2px)', '0']) {
       expect(View.scaleFontSize(value, 1.75), value).toBe(View.scaleLength(value, 1.75));
+    }
+  });
+});
+
+describe('the event size the to-do axis is scaled by', () => {
+  it('is a length in the rows’ own font, whatever form the option takes', () => {
+    // A percentage is the same share of the rows' font; a keyword the size it computes to at a
+    // 16px default; a length, or a size function, as written, a percentage in it in em.
+    expect(
+      [
+        '14px',
+        '1.2em',
+        '0.9rem',
+        '150%',
+        '62.5%',
+        '33.3%',
+        'large',
+        'XX-Large',
+        'larger',
+        'smaller',
+        'inherit',
+        'initial',
+        'math',
+        'calc(150% + 2px)',
+        '18px !important',
+      ].map((size) => [size, eventSizeLength(size)]),
+    ).toEqual([
+      ['14px', '14px'],
+      ['1.2em', '1.2em'],
+      ['0.9rem', '0.9rem'],
+      ['150%', '1.5em'],
+      ['62.5%', '0.625em'],
+      ['33.3%', '0.333em'],
+      ['large', '1.125rem'],
+      ['XX-Large', '2rem'],
+      ['larger', '1.2em'],
+      ['smaller', 'calc(1em / 1.2)'],
+      ['inherit', '1em'],
+      ['initial', '1rem'],
+      ['math', '1em'],
+      ['calc(150% + 2px)', 'calc(1.5em + 2px)'],
+      ['18px !important', '18px'],
+    ]);
+  });
+
+  it('turns every keyword the option takes into a length', () => {
+    // Reconciled against the option's own validator, so a keyword it comes to take fails here.
+    const keywords = [
+      ...['xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large', 'xxx-large'],
+      ...['larger', 'smaller', 'math', 'inherit', 'initial', 'unset', 'revert', 'revert-layer'],
+      ...['auto', 'normal', 'none', 'smallest', 'big', 'xxxx-large', 'math-auto', 'default'],
+    ].filter((keyword) => Config.toValidFontSize(keyword) === keyword);
+    expect(keywords.length).toBe(16);
+    for (const keyword of keywords) {
+      expect(eventSizeLength(keyword), keyword).toMatch(/^(?:[\d.]+r?em|calc\(1em \/ 1\.2\))$/);
     }
   });
 });

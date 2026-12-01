@@ -168,7 +168,6 @@ export function settledOverdueCount(input: ProjectionInput): number {
 
 /** One item of a day in the order it is drawn. */
 export type DayItem =
-  | { readonly kind: 'entry' }
   | { readonly kind: 'event'; readonly index: number }
   | { readonly kind: 'todo'; readonly todo: DayTodo };
 
@@ -192,16 +191,15 @@ function eventTime(event: CalendarEventData, key: string): number {
 }
 
 /**
- * A day's events and to-dos in the order they are drawn (spec §4.1): the overdue entry first,
- * the events in their own sequence, each to-do before the first event its time comes before. On a
- * tie, the event comes first in either direction.
+ * A day's events and to-dos in the order they are drawn (spec §4.1): the events in their own
+ * sequence, each to-do before the first event its time comes before. On a tie, the event comes
+ * first in either direction.
  *
  * @param events - The day's events, in the order grouping lists them, already reversed under
  *   `latest_first`
  * @param todos - The day's to-dos, in their own order
  * @param key - The day's key
  * @param latestFirst - Whether the day reads latest first
- * @param entry - Whether the day starts with the overdue entry
  * @returns The items
  */
 export function mergeDay(
@@ -209,13 +207,12 @@ export function mergeDay(
   todos: readonly DayTodo[],
   key: string,
   latestFirst: boolean,
-  entry = false,
 ): DayItem[] {
   const time = (todo: DayTodo) => todo.minute ?? ALL_DAY;
   const queue = drawnOrder(todos, latestFirst);
   const comesBefore = (todo: DayTodo, event: CalendarEventData) =>
     latestFirst ? time(todo) > eventTime(event, key) : time(todo) < eventTime(event, key);
-  const items: DayItem[] = entry ? [{ kind: 'entry' }] : [];
+  const items: DayItem[] = [];
   let next = 0;
   events.forEach((event, index) => {
     while (next < queue.length && comesBefore(queue[next], event)) {
