@@ -115,7 +115,8 @@ todo_lists:
   its palette color.
 - **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`. A `lane`
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
-  color take the place of the calendar's.
+  color take the place of the calendar's. One naming that same lane, by its name or the calendar's
+  ID, changes nothing, and the visual editor says the name isn't needed.
 - A calendar the card does not show links nothing, with a warning in the browser's console.
 - In the [visual editor](/features/editor#to-do-lists) it is **Belongs To** on the list's page,
   offered once the card has a calendar: **A calendar** asks for the **Calendar** to follow, **A lane
