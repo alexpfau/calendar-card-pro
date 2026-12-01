@@ -300,8 +300,8 @@ With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-eve
 list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,
 on the lane's first list, due on the day tapped. In Grid it is due at the quarter hour tapped on any
 list you pick that keeps times, and it adds a to-do there even where no calendar takes new events.
-`add-event` in `tap_action` or `hold_action` does the same in the lane, where a calendar takes new
-events.
+`add-event` in `tap_action` or `hold_action` does the same in the lane, even on a card where no
+calendar takes new events and the action adds nothing anywhere else.
 
 - Where several lists share the lane, the form starts on the first one the
   [filter](#hiding-lists-with-the-filter) shows, and its list picker offers the others.

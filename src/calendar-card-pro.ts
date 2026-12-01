@@ -8234,17 +8234,27 @@ class CalendarCardPro extends LitElement {
     const moveFrom = press?.lifts
       ? this._moveFrom(ev, tapTarget, press.path, press.handedTo)
       : undefined;
+    const addContext = onLink ? undefined : this._addContextAt(ev, path);
     // A press where a new event may be drawn has a hold of its own, which draws one, and so does
     // a press on an event a drag may move, which lifts it.
     const holds =
       !onLink &&
-      (draftFrom !== undefined || moveFrom !== undefined || this._holdRunsFor(tapTarget));
+      (draftFrom !== undefined ||
+        moveFrom !== undefined ||
+        this._holdRunsFor(tapTarget) ||
+        this._pressAddsTodo('hold', addContext));
     // A press arms only when it could end in something: the card's own tap or hold, the
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.
     if (
       onLink
         ? !swipeable
-        : !this._hasTapAction && !holds && !tapTarget && !dayHit && !monthPick && !swipeable
+        : !this._hasTapAction &&
+          !this._pressAddsTodo('tap', addContext) &&
+          !holds &&
+          !tapTarget &&
+          !dayHit &&
+          !monthPick &&
+          !swipeable
     ) {
       return;
     }
@@ -8259,7 +8269,7 @@ class CalendarCardPro extends LitElement {
     this._pointerTapTarget = tapTarget ?? null;
     this._pointerDayHit = dayHit ?? null;
     this._pointerMonthPick = monthPick ?? null;
-    this._pointerAddContext = onLink ? null : (this._addContextAt(ev, path) ?? null);
+    this._pointerAddContext = addContext ?? null;
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
     this._pointerSwipeable = swipeable;
@@ -9417,8 +9427,19 @@ class CalendarCardPro extends LitElement {
    * @returns Whether it does
    */
   private _tapsAddTodoIn(hit: Activation.DayHit | undefined): boolean {
-    if (hit?.lane === undefined || this._isBeingEdited) return false;
     if (DayActions.dayActionKind(this.config.day_tap_action) !== 'add') return false;
+    return this._laneTakesTodo(hit);
+  }
+
+  /**
+   * Whether a press there is in a list's own lane, one of whose lists can take a to-do now, while
+   * the card is not being edited: where `add-event` adds a to-do (`_addTodoInLane`).
+   *
+   * @param hit - Where the press landed
+   * @returns Whether it is
+   */
+  private _laneTakesTodo(hit: Activation.DayHit | undefined): boolean {
+    if (hit?.lane === undefined || this._isBeingEdited) return false;
     const lists = this._shownLanes.find((candidate) => candidate.key === hit.lane)?.lists;
     if (!lists) return false;
     const chrome = this._todos?.chrome?.(this._todoHost).lists ?? [];
@@ -9444,7 +9465,8 @@ class CalendarCardPro extends LitElement {
   /**
    * Where a press landed, events walked past, for the card's own `add-event` action: read only
    * while `tap_action` or `hold_action` is `add-event`, so a hold on an event on Thursday adds
-   * on Thursday.
+   * on Thursday. Where no calendar takes a new event, that action adds nothing anywhere but in a
+   * list's own lane, where it adds a to-do (backlog item 509), so only a press there is read.
    *
    * @param ev - A pointer-down on `ha-card`
    * @param path - The path the press is read from (`_pressPath`)
@@ -9457,8 +9479,30 @@ class CalendarCardPro extends LitElement {
     const adds = (action: Types.ActionConfig | null | undefined) =>
       action?.action === Constants.ADD_EVENT_ACTION;
     if (!adds(this.config.tap_action) && !adds(this.config.hold_action)) return undefined;
-    if (!this._canAddEvents || !path) return undefined;
-    return Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY }, true);
+    if (!path) return undefined;
+    const at = { x: ev.clientX, y: ev.clientY };
+    if (this._canAddEvents) return Activation.findDayHit(path, ev.currentTarget, at, true);
+    if (!this._hasListLanes) return undefined;
+    const hit = Activation.findDayHit(path, ev.currentTarget, at, true);
+    return this._laneTakesTodo(hit) ? hit : undefined;
+  }
+
+  /**
+   * Whether the card's own `add-event` of this kind adds a to-do for the press under way where it
+   * runs nowhere else: no calendar takes a new event, and the press is in a list's own lane that
+   * takes a to-do (`_addContextAt`). A press there arms for it, and nothing advertises the card as
+   * pressable elsewhere (`_cardActionRuns`).
+   *
+   * @param kind - Which of the card's actions
+   * @param context - Where the press landed, for the card's own `add-event` (`_addContextAt`)
+   * @returns Whether it does
+   */
+  private _pressAddsTodo(
+    kind: 'tap' | 'hold',
+    context: Activation.DayHit | null | undefined,
+  ): boolean {
+    const action = kind === 'hold' ? this.config.hold_action : this.config.tap_action;
+    return context != null && action?.action === Constants.ADD_EVENT_ACTION && !this._canAddEvents;
   }
 
   /**
@@ -9662,7 +9706,7 @@ class CalendarCardPro extends LitElement {
       if (tapTarget && this._eventHoldRuns) {
         this._releasePressFocus();
         this._runEventAction(tapTarget.target, 'hold', origin);
-      } else if (this._hasHoldAction) {
+      } else if (this._hasHoldAction || this._pressAddsTodo('hold', this._pointerAddContext)) {
         Logger.debug('Executing hold action');
         this._releasePressFocus();
         Actions.handleAction(this, this.config, 'hold', actions, this._shownEntries);
@@ -9681,7 +9725,7 @@ class CalendarCardPro extends LitElement {
         this._releasePressFocus();
         this._runDayTap(dayHit, origin);
         ranOffEvents = true;
-      } else if (this._hasTapAction) {
+      } else if (this._hasTapAction || this._pressAddsTodo('tap', this._pointerAddContext)) {
         Logger.debug('Executing tap action');
         this._releasePressFocus();
         Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
