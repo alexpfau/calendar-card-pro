@@ -86,12 +86,16 @@ export type Reason =
   | 'canceled'
   | (string & {});
 
-/** A write to one item: an `update_item` or a one-uid `remove_item`. */
+/**
+ * A write to one item: an `update_item`, a one-uid `remove_item`, or a `move_item`, which is Home
+ * Assistant's `todo/item/move` command rather than a service: it places the item right after
+ * `data.previous_uid`, or first without one, matching both by uid alone.
+ */
 export interface WriteRequest {
   readonly listId: string;
-  /** The item, by uid; the coordinator sends it as `item`. */
+  /** The item, by uid; the coordinator sends it as `item`, or as `uid` for a `move_item`. */
   readonly uid: string;
-  readonly service: 'update_item' | 'remove_item';
+  readonly service: 'update_item' | 'remove_item' | 'move_item';
   /** The service data beside `item`: only what changed. */
   readonly data?: Readonly<Record<string, unknown>>;
   /** The feature bits the write needs, all of them. */
@@ -234,6 +238,8 @@ class Write implements Operation {
   leaseAtSend = 0;
   /** A snapshot after the send showed the write done before its result arrived. */
   seen = false;
+  /** Whether it is its list's one reorder in flight (`TodoOps.reordering`). */
+  reorders = false;
   timer?: ReturnType<typeof setTimeout>;
   readonly settled: Promise<Operation>;
   private resolve!: (operation: Operation) => void;
@@ -467,6 +473,8 @@ export class AddLedger {
 export class TodoOps {
   private readonly reserved = new Map<string, Write | Hold>();
   private readonly active = new Set<Write>();
+  /** Lists with a reorder in flight, from any card on this connection: one at a time per list. */
+  private readonly reordered = new Set<string>();
   /** Each list's adds that may still land, and the uids given to them, for the whole page. */
   private readonly adds: Map<string, Add[]>;
   private readonly attributed: Map<string, Set<string>>;
@@ -512,6 +520,17 @@ export class TodoOps {
    */
   start(request: WriteRequest): Operation {
     const write = new Write(request, (finished) => this.finish(finished));
+    // A list takes one reorder at a time, from whichever card: a second, worked out from an order
+    // the first is changing, could land by an order Home Assistant does not have, and keep the
+    // first from being confirmed.
+    if (request.service === 'move_item') {
+      if (this.reordered.has(request.listId)) {
+        write.move('busy');
+        return write;
+      }
+      this.reordered.add(request.listId);
+      write.reorders = true;
+    }
     const key = keyOf(request.listId, request.uid);
     const held = this.reserved.get(key);
     const own = held !== undefined && !(held instanceof Write) && held.owner === request.owner;
@@ -540,6 +559,17 @@ export class TodoOps {
   holder(listId: string, uid: string): Operation | undefined {
     const held = this.reserved.get(keyOf(listId, uid));
     return held instanceof Write ? held : undefined;
+  }
+
+  /**
+   * Whether a reorder of a list is in flight from any card on this connection, which every other
+   * reorder of it waits for: it ends `busy` if started meanwhile.
+   *
+   * @param listId - The list
+   * @returns Whether one is
+   */
+  reordering(listId: string): boolean {
+    return this.reordered.has(listId);
   }
 
   /**
@@ -1168,6 +1198,7 @@ export class TodoOps {
    */
   private finish(write: Write): void {
     this.active.delete(write);
+    if (write.reorders) this.reordered.delete(write.listId);
     const key = keyOf(write.listId, write.uid);
     if (this.reserved.get(key) === write) this.reserved.delete(key);
   }
@@ -1264,23 +1295,31 @@ export class TodoOps {
   }
 
   /**
-   * Calls a `todo` service on a list through `hass.callWS`, else the connection's
-   * `sendMessagePromise`.
+   * Calls a `todo` service on a list, or sends `todo/item/move` for a `move_item`, through
+   * `hass.callWS`, else the connection's `sendMessagePromise`.
    *
    * @param listId - The list
-   * @param service - The service
+   * @param service - The service, or `move_item`
    * @param data - Its data, `item` included
    * @returns Its result
    */
   private call(listId: string, service: string, data: Record<string, unknown>): Promise<unknown> {
     const hass = this.host.hass() as Hass;
-    const message = {
-      type: 'call_service',
-      domain: 'todo',
-      service,
-      target: { entity_id: listId },
-      service_data: data,
-    };
+    const message =
+      service === 'move_item'
+        ? {
+            type: 'todo/item/move',
+            entity_id: listId,
+            uid: data.item,
+            ...(typeof data.previous_uid === 'string' ? { previous_uid: data.previous_uid } : {}),
+          }
+        : {
+            type: 'call_service',
+            domain: 'todo',
+            service,
+            target: { entity_id: listId },
+            service_data: data,
+          };
     return typeof hass.callWS === 'function'
       ? hass.callWS(message)
       : (hass.connection?.sendMessagePromise?.(message) ?? Promise.reject(new Error()));

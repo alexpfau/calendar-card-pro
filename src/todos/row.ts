@@ -36,6 +36,11 @@ export interface RowOptions {
    * order, since the body is the same control there. The To-dos view's rows draw it.
    */
   readonly info?: boolean;
+  /**
+   * The keys that move the row among its list's rows (backlog item 460), named on its details
+   * button as `aria-keyshortcuts`; absent where it keeps its place.
+   */
+  readonly keys?: string;
 }
 
 /**
@@ -120,6 +125,7 @@ export function rowTemplate(
         class="todo-body todo-body-whole"
         aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
         aria-describedby=${described}
+        aria-keyshortcuts=${options.keys ?? nothing}
         @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
       >
         <span class="todo-check"
@@ -150,6 +156,7 @@ export function rowTemplate(
       class="todo-body"
       aria-label=${name}
       aria-describedby=${`${options.prefix}-edit ${described}`}
+      aria-keyshortcuts=${options.keys ?? nothing}
       @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
     >
       <span class="todo-text">${body}</span>

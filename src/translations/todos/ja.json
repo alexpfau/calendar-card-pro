@@ -61,5 +61,8 @@
   "moveNotDeleted": "{target}にコピーが追加されました。{source}からは何も削除されていません。",
   "removeNotConfirmed": "{target}にコピーが追加されました。{source}からの削除は確認されていません。",
   "reopenToMove": "別のリストに移動するには、未完了に戻してください。",
-  "mayStopRepeating": "{list}でこのToDoが繰り返されなくなる可能性があります。"
+  "mayStopRepeating": "{list}でこのToDoが繰り返されなくなる可能性があります。",
+  "reorderPosition": "{title}、{total} 件中 {position} 番目。",
+  "reorderKeys": "矢印キーで移動、スペースキーで確定、Esc キーで元の位置に戻します。",
+  "reorderPutBack": "{title} を元の位置に戻しました。{total} 件中 {position} 番目。"
 }

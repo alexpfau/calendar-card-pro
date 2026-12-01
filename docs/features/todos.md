@@ -410,6 +410,7 @@ view: todos
   over the month beside the sidebar.
 - The first time, the view opens on All. After that it opens where you last chose, on this device.
 - The card keeps its height when it switches, so nothing below it moves.
+- Drag a to-do to [reorder a list, or onto another list](#drag-drop) to move it.
 
 ### Adding From a List
 
@@ -575,6 +576,7 @@ todo_lists:
 | New items                     | **+**, a list's add row and the add form; a list that takes new items but no changes says **Add only** |
 | Changes                       | The circle, and renaming in a to-do's details                                                          |
 | Deleting                      | **Delete** in a to-do's details, and **Clear** for completed to-dos                                    |
+| Reordering                    | [Dragging](#drag-drop) a to-do among the list's to-dos without a due date                              |
 | Due dates, or dates and times | A due date in the add row, the add form and the details, and a time where the list keeps one           |
 | Notes                         | **Notes** in the add row, the add form and the details                                                 |
 
@@ -594,8 +596,8 @@ Assistant has it again.
 
 ::: details Checking What a List Declares
 Find the list in **Settings → Tools → States** and read its `supported_features` attribute: 1 is
-adding, 2 deleting, 4 changing, 8 reordering, which the card does not use, 16 due dates, 32 due
-dates with a time and 64 notes, added together, so 127 is everything Local To-do takes. A list
+adding, 2 deleting, 4 changing, 8 reordering, which [dragging](#drag-drop) uses, 16 due dates, 32
+due dates with a time and 64 notes, added together, so 127 is everything Local To-do takes. A list
 without the attribute declares none of them.
 :::
 
@@ -609,8 +611,9 @@ list as Home Assistant last had it, and a change made on the card may read
 ## 🔀 Moving a To-do
 
 To move a to-do to another list, pick that list under **To-do list** in its details, then
-**Save**. The card adds the to-do to the new list, and deletes it from the old one only once the
-new list shows the copy. It works between any two lists whose integrations can add and delete.
+**Save**, or [drag it onto the list](#drag-drop) in the To-dos view. The card adds the to-do to
+the new list, and deletes it from the old one only once the new list shows the copy. It works
+between any two lists whose integrations can add and delete.
 
 - The copy keeps the title, the due date and time, and the notes, as far as the new list keeps
   them: a list without times keeps the day, and one without dates or notes drops them. Before
@@ -655,6 +658,40 @@ make it remove another to-do of that title. The card's checks make both unlikely
 - Other integrations weren't tested. A list that shows new to-dos slowly ends its moves with
   **didn't confirm a copy** and the original kept; whether a repeating Todoist or Habitica to-do
   keeps repeating after its original is deleted wasn't checked.
+  :::
+
+## ✋ Drag & Drop
+
+In the [To-dos view](#the-to-dos-view), drag a to-do up or down to put a list in your own order,
+or onto another list to move it there.
+
+- **Reorder** on a list's page, or on its card under **All**. A line shows where the to-do will
+  land. Only to-dos without a due date move: dated ones stay in date order, ahead of the rest. The
+  list saves the new order, so every device shows it.
+- **Move** by dropping a to-do on a list under **My Lists**, or on another list's card under
+  **All**. The list is highlighted while the to-do is over it. If that list keeps everything the
+  to-do has, it [moves](#moving-a-to-do) at once. If it would lose a due date, a time or notes, or
+  the to-do repeats, its details open with that list chosen, to check before **Save**.
+- **With a mouse**, press a to-do's title and drag it. **On a touch screen**, hold it for half a
+  second until it lifts, then drag; a finger that moves straight away scrolls as usual. Near the
+  top or bottom of the list, the list scrolls.
+- **With a keyboard**, press **Alt+↑** or **Alt+↓** on a to-do to pick it up. The arrow keys move
+  it, **Home** and **End** take it to either end, **Space** or **Enter** drops it, and **Escape**
+  puts it back. A screen reader says where it is at each step. To move a to-do to another list
+  from the keyboard, use its details.
+
+::: details When a To-do Won't Drag
+
+- A list reorders only where its integration supports it (Local To-do and the Shopping List do).
+  [Its `supported_features`](#what-each-list-can-do) includes 8 where it does. A list that doesn't
+  keeps its order, and its to-dos can still be dropped on another list.
+- Reordering needs `allow_edit`, and moving needs `allow_edit` and `allow_delete`
+  ([Locking a Wall Tablet](#locking-a-wall-tablet)).
+- Checked to-dos don't drag. Today and Scheduled keep date order, so their to-dos can only be
+  dropped on a list in the rail.
+- The sidebar and the calendar's layouts don't drag.
+- If Home Assistant refuses a new order, the to-do goes back and the card says why under the
+  title. Nothing on screen animates, whatever the system's reduced motion setting.
   :::
 
 ## 🔎 Searching To-dos

@@ -64,5 +64,8 @@
   "moveNotDeleted": "Към {target} е добавено копие. От {source} не е изтрито нищо.",
   "removeNotConfirmed": "Към {target} е добавено копие. Премахването от {source} не е потвърдено.",
   "reopenToMove": "Отбележете задачата като незавършена, за да я преместите в друг списък.",
-  "mayStopRepeating": "{list} може да спре да повтаря задачата."
+  "mayStopRepeating": "{list} може да спре да повтаря задачата.",
+  "reorderPosition": "{title}, позиция {position} от {total}.",
+  "reorderKeys": "Стрелките местят задачата, Интервал я пуска, Escape я връща на мястото ѝ.",
+  "reorderPutBack": "{title} е върната на мястото си, позиция {position} от {total}."
 }

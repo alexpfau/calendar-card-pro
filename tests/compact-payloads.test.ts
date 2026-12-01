@@ -887,6 +887,16 @@ describe('the template whitespace gate', () => {
     ]);
   });
 
+  it('follows declarations that reach each other, or themselves, once', () => {
+    // A function that calls itself, and two declarations that name each other, the second
+    // through an object key spelled as the first, as a draft seeded with a list once was.
+    const code =
+      'function rows(n) {\n  return n ? html`<b>\n</b>${rows(n - 1)}` : null;\n}\n' +
+      'const list = () => draft;\nconst draft = { list: 1 };\n' +
+      'html`<span class="lines">${rows(2)}${draft}</span>`';
+    expect(at(code)).toEqual([[2, 'a template interpolated inside such an element']]);
+  });
+
   it('holds the real stylesheets to the classes they set, and finds every editor and to-do template clean', () => {
     const real = sourceWhiteSpacePreRules();
     expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([

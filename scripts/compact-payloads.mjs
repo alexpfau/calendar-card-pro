@@ -1127,11 +1127,16 @@ export function preTextViolations(code, id, rules) {
     scanned.add(key);
     queue.push([template, inherited]);
   };
+  // Each declaration is followed once: two that reach each other, or a function that calls itself,
+  // would otherwise be followed until the stack runs out. A second visit enqueues nothing new.
+  const followed = new Set();
   const followInside = (expression) => {
     walk(expression, (node) => {
       if (isTagged(node, 'html')) enqueue(node.template, true);
     });
     referenced(expression, (declaration) => {
+      if (followed.has(declaration)) return;
+      followed.add(declaration);
       const body = ts.isFunctionDeclaration(declaration)
         ? declaration.body
         : declaration.initializer;

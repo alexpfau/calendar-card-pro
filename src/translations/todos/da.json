@@ -64,5 +64,8 @@
   "moveNotDeleted": "En kopi blev tilføjet til {target}. Intet blev slettet fra {source}.",
   "removeNotConfirmed": "En kopi blev tilføjet til {target}. Fjernelsen fra {source} blev ikke bekræftet.",
   "reopenToMove": "Genåbn opgaven for at flytte den til en anden liste.",
-  "mayStopRepeating": "{list} holder muligvis op med at gentage opgaven."
+  "mayStopRepeating": "{list} holder muligvis op med at gentage opgaven.",
+  "reorderPosition": "{title}, placering {position} af {total}.",
+  "reorderKeys": "Piletasterne flytter den, Mellemrum slipper den, Escape lægger den tilbage.",
+  "reorderPutBack": "{title} lagt tilbage, placering {position} af {total}."
 }

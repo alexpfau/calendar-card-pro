@@ -64,5 +64,8 @@
   "moveNotDeleted": "Kopio lisättiin listaan {target}. Listalta {source} ei poistettu mitään.",
   "removeNotConfirmed": "Kopio lisättiin listaan {target}. Poistoa listalta {source} ei vahvistettu.",
   "reopenToMove": "Merkitse tehtävä keskeneräiseksi, jotta voit siirtää sen toiseen listaan.",
-  "mayStopRepeating": "Lista {list} saattaa lakata toistamasta tehtävää."
+  "mayStopRepeating": "Lista {list} saattaa lakata toistamasta tehtävää.",
+  "reorderPosition": "{title}, sijainti {position}/{total}.",
+  "reorderKeys": "Nuolinäppäimet siirtävät tehtävää, välilyönti pudottaa sen ja Esc palauttaa sen paikalleen.",
+  "reorderPutBack": "{title} palautettiin paikalleen, sijainti {position}/{total}."
 }

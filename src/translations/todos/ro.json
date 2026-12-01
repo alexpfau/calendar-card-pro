@@ -67,5 +67,8 @@
   "moveNotDeleted": "O copie a fost adăugată în {target}. Nu s-a șters nimic din {source}.",
   "removeNotConfirmed": "O copie a fost adăugată în {target}. Eliminarea din {source} nu a fost confirmată.",
   "reopenToMove": "Redeschide-o pentru a o muta în altă listă.",
-  "mayStopRepeating": "Este posibil ca {list} să nu o mai repete."
+  "mayStopRepeating": "Este posibil ca {list} să nu o mai repete.",
+  "reorderPosition": "{title}, poziția {position} din {total}.",
+  "reorderKeys": "Săgețile mută sarcina, Spațiu o lasă, Escape o pune înapoi.",
+  "reorderPutBack": "{title} pusă înapoi, poziția {position} din {total}."
 }
