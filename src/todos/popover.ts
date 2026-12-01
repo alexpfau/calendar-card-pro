@@ -773,7 +773,7 @@ export function itemSession(
                 <input
                   type="checkbox"
                   class="todo-ring"
-                  style="--calendar-card-todo-ring:${list.ring}"
+                  style="--calendar-card-todo-ring:${list.cellRing}"
                   .checked=${row.done}
                   aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
                   @click=${check}
@@ -784,7 +784,7 @@ export function itemSession(
                   <span>${doneWords}</span>
                   <span
                     class="todo-ring thin done"
-                    style="--calendar-card-todo-ring:${list.ring}"
+                    style="--calendar-card-todo-ring:${list.cellRing}"
                   ></span>
                 </div>`
               : nothing

@@ -142,8 +142,11 @@ card_mod:
   shading of Grid and Month and Grid's marker wash, each under a row the pointer is on or presses,
   and a popover's glass. To hold it in both themes they draw a list's color mixed toward
   `--primary-text-color` by as much as the color needs, which darkens it on a light theme and
-  lightens it on a dark one. A color the card cannot read, such as one in `oklch()`, or a
-  translucent one, is used as written, and so is every color in a browser without `color-mix()`.
+  lightens it on a dark one. A to-do's details mix the circle on their Completed row a little
+  further, since they can open over the Day Panel, whose rows show through their glass. Rows
+  filled in a light color there, with `event_background_opacity`, can still take a circle under
+  3:1. A color the card cannot read, such as one in `oklch()`, or a translucent one, is used as
+  written, and so is every color in a browser without `color-mix()`.
 - The overdue color is mixed toward the theme's text color, so it stays readable on light and dark
   themes alike. A color you set is used as written.
 - In a browser without `color-mix()`, the overdue words and list headings fall back to the text
