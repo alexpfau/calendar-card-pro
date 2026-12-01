@@ -111,7 +111,12 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     open[0].click();
     await editor.updateComplete;
     expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
-    expect(headings(editor)).toEqual(['Sidebar', 'In the Calendar', 'Changing To-dos']);
+    expect(headings(editor)).toEqual([
+      'Sidebar',
+      'To-dos View',
+      'In the Calendar',
+      'Changing To-dos',
+    ]);
     // Every setting the page holds, Show and Minimum Rows folded until opened, and the Sidebar
     // Button's row, which says the toolbar is off here (spec §18.3).
     expect(drawn(group(editor, 'heading.todos_sidebar'))).toEqual([
@@ -197,6 +202,24 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await pressReset(editor, 'card:todos.sidebar_min_rows');
     expect(lastConfig(editor)).not.toHaveProperty('todos');
     expect(valueOf(editor, 'card:todos.sidebar_min_rows')).toBe(2);
+  });
+
+  it('keeps the To-dos view for the full-size card under To-dos View (backlog item 464)', async () => {
+    const editor = await mountEditor(mixed());
+    await goPage(editor, 'todos');
+    await unfoldAll(editor);
+    expect(drawn(group(editor, 'heading.todos_view'))).toEqual(['card:todos.view_in']);
+    expect(valueOf(editor, 'card:todos.view_in')).toBe('card');
+    await changeField(editor, 'card:todos.view_in', 'full_size');
+    expect(lastConfig(editor)?.todos).toEqual({ view_in: 'full_size' });
+    await changeField(editor, 'card:todos.view_in', 'card');
+    expect(lastConfig(editor)).not.toHaveProperty('todos');
+  });
+
+  it('builds no To-dos View on a card of lists alone, whose body is the view', async () => {
+    const editor = await mountEditor(todoOnly());
+    await goPage(editor, 'todos');
+    expect(editor.shadowRoot!.querySelector('[data-setting="card:todos.view_in"]')).toBeNull();
   });
 });
 

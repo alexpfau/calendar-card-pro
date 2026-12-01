@@ -1404,6 +1404,12 @@ export type TodoSidebarPolicy = 'auto' | 'open' | 'closed';
 /** The mode the sidebar starts in. */
 export type TodoSidebarMode = 'lists' | 'today';
 
+/**
+ * Where the To-dos view is offered: on the card, and full size with it, or only once the card
+ * opens full size, so the card itself offers no To-dos.
+ */
+export type TodoViewPlace = 'card' | 'full_size';
+
 /** The `todos:` block. */
 export interface TodosConfig {
   /** Whether completed to-dos stay on their day, dimmed. */
@@ -1418,6 +1424,8 @@ export interface TodosConfig {
   allow_edit?: boolean;
   /** Whether a to-do can be deleted, a list cleared, or a to-do moved. Narrows only. */
   allow_delete?: boolean;
+  /** Where the To-dos view is offered, on a card with a calendar. */
+  view_in?: TodoViewPlace;
 }
 
 /** One button the configuration adds to the toolbar. */

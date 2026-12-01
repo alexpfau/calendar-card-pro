@@ -157,7 +157,10 @@ export function resolveTodoSetup(
   const rawSwitcher = Array.isArray(written) ? (written as unknown[]) : undefined;
   const todos: Types.TodosConfig = isConfigBlock(merged.todos) ? merged.todos : {};
   const view: unknown = merged.view;
-  const startsOnTodos = kind === 'mixed' && view === 'todos';
+  // `todos.view_in: full_size` keeps the To-dos view for the card opened full size (backlog item
+  // 464): the card itself offers no To-dos and never starts on it (`fullSizeReachable`).
+  const fullSizeOnly = viewFullSizeOnly(merged);
+  const startsOnTodos = kind === 'mixed' && view === 'todos' && !fullSizeOnly;
   const layout = (value: unknown) => VIEWS.includes(value as Types.EffectiveView);
   return {
     kind,
@@ -169,10 +172,38 @@ export function resolveTodoSetup(
       : (view === 'todos' && rawSwitcher?.find(layout)) || 'list') as Types.EffectiveView,
     rawSwitcher,
     reachable:
-      kind === 'todo-only' || startsOnTodos || !rawSwitcher || rawSwitcher.includes('todos'),
+      kind === 'todo-only' ||
+      (!fullSizeOnly && (startsOnTodos || !rawSwitcher || rawSwitcher.includes('todos'))),
     sidebar: todos.sidebar === 'open' || todos.sidebar === 'closed' ? todos.sidebar : 'auto',
     sidebarMode: todos.sidebar_mode === 'today' ? 'today' : 'lists',
   };
+}
+
+/**
+ * Whether `todos.view_in` keeps the To-dos view for the card opened full size (`full_size`), so
+ * the card itself offers none (backlog item 464).
+ *
+ * @param merged - The configuration merged over the defaults
+ * @returns `true` under `full_size`
+ */
+export function viewFullSizeOnly(merged: Readonly<Pick<Types.Config, 'todos'>>): boolean {
+  return isConfigBlock(merged.todos) && merged.todos.view_in === 'full_size';
+}
+
+/**
+ * Whether the card opened full size offers the To-dos view where its `overlay:` block writes no
+ * switcher of its own: where the card does, and on a card with a calendar whose `todos.view_in` keeps
+ * the view for the full-size card (`full_size`), there, whatever the card's own switcher lists.
+ *
+ * @param merged - The configuration merged over the defaults
+ * @param setup - The card's setup
+ * @returns `true` where the full-size card offers it
+ */
+export function fullSizeReachable(
+  merged: Readonly<Pick<Types.Config, 'todos'>>,
+  setup: TodoSetup,
+): boolean {
+  return setup.reachable || (setup.kind === 'mixed' && viewFullSizeOnly(merged));
 }
 
 /**

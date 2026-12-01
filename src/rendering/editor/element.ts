@@ -155,7 +155,7 @@ import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
-import type { TodoSetup } from '../../config/todo-config';
+import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
@@ -9811,7 +9811,9 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderSwitcherHint(ctx: SchemaCtx, where: 'overview' | 'page'): unknown {
     const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
+    // Under `todos.view_in: full_size` the card offers no To-dos by choice, not by its list.
     if (setup.kind !== 'mixed' || setup.reachable) return nothing;
+    if (viewFullSizeOnly(this._config!)) return nothing;
     return CalendarView.hintLine(
       this._string(ctx, 'hint.todos_not_in_switcher'),
       false,

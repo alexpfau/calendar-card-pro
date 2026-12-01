@@ -620,3 +620,40 @@ describe('the switcher line on a card with a to-do list', () => {
     editor.remove();
   });
 });
+
+describe('the switcher line with the To-dos view kept full size (backlog item 464)', () => {
+  it('offers the card no To-dos checkbox, and the full-size card To-dos', () => {
+    const raw = mixed({
+      todos: { view_in: 'full_size' },
+      toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] },
+    });
+    const config = held(raw);
+    const setup = todoSetupOf(config, raw);
+    // The card's own line has no To-dos, whatever its list writes.
+    expect(entryChips(cardSwitcher(config, setup)).map(({ entry }) => entry)).toEqual(VIEWS);
+    // The full-size card's offers it, checked, where its own block writes no list.
+    const full = entryChips(fullSizeSwitcher(config, setup));
+    expect(full.find(({ entry }) => entry === 'todos')).toEqual({ entry: 'todos', pressed: true });
+    // The control: without the option the card's line offers it, checked.
+    const plain = mixed({ toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] } });
+    expect(
+      entryChips(cardSwitcher(held(plain), todoSetupOf(held(plain), plain))).find(
+        ({ entry }) => entry === 'todos',
+      ),
+    ).toEqual({ entry: 'todos', pressed: true });
+  });
+
+  it('says nothing about a To-dos view missing from the card’s switcher', async () => {
+    const hint = '[data-focus="add-todos-to-switcher:page"]';
+    const list = { toolbar: { view_switcher_layouts: ['list', 'month'] } };
+    // The control: a list written without To-dos leaves the card none, which the page says.
+    const plain = await mountEditor(mixed(list));
+    await goPage(plain, 'todos');
+    expect(plain.shadowRoot!.querySelector(hint)).not.toBeNull();
+    plain.remove();
+    const kept = await mountEditor(mixed({ ...list, todos: { view_in: 'full_size' } }));
+    await goPage(kept, 'todos');
+    expect(kept.shadowRoot!.querySelector(hint)).toBeNull();
+    kept.remove();
+  });
+});

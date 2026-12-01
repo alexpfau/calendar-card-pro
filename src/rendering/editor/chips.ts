@@ -25,7 +25,12 @@ import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
 import { type EditorWorkspace, viewForWorkspace } from './workspace';
 import { resolveToolbar, switcherOffers } from '../../config/config';
-import { NO_TODOS, type TodoSetup } from '../../config/todo-config';
+import {
+  NO_TODOS,
+  type TodoSetup,
+  fullSizeReachable,
+  viewFullSizeOnly,
+} from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS, appliesToView } from '../../config/view';
 import { isConfigBlock } from '../../utils/helpers';
@@ -358,7 +363,8 @@ function namedLayouts(written: ReadonlyArray<unknown> | undefined): Types.Effect
 /**
  * The card's own switcher on a card with lists: the layout it opens in, or the layout under
  * `view: todos`, which is the first layout the list writes (`TodoSetup.returnLayout`), and To-dos
- * while the To-dos view is reachable (spec §8.1).
+ * while the To-dos view is reachable (spec §8.1). Under `todos.view_in: full_size` the card offers
+ * no To-dos, whatever its list says, so it has no To-dos checkbox (backlog item 464).
  *
  * @param config - Merged configuration
  * @param setup - The card's to-do setup, read with its YAML
@@ -375,7 +381,7 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
     ...(written === undefined ? {} : { written }),
     layouts: VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
     todos: setup.kind === 'mixed' && setup.reachable,
-    todosOption: setup.kind === 'mixed',
+    todosOption: setup.kind === 'mixed' && !viewFullSizeOnly(config),
     starting: setup.startsOnTodos ? 'todos' : layout,
     returnsToFirst: setup.startsOnTodos,
     unwrittenOffersTodos: true,
@@ -384,7 +390,8 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
 
 /**
  * The full-size card's switcher on a card with lists: its own layout, Grid by default, and To-dos
- * where its list names it, or where it writes none and the card offers To-dos (spec §8.6).
+ * where its list names it, or where it writes none and the card offers To-dos, or keeps them for
+ * it (`fullSizeReachable`, spec §8.6).
  *
  * @param config - Merged configuration
  * @param setup - The card's to-do setup, read with its YAML
@@ -399,14 +406,15 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
   const opens = target.view as Types.EffectiveView;
   const named = resolveToolbar(target).switcherViews;
   const mixed = setup.kind === 'mixed';
+  const reachable = fullSizeReachable(config, setup);
   return {
     ...(written === undefined ? {} : { written }),
     layouts: VIEWS.filter((view) => view === opens || named.includes(view)),
-    todos: mixed && (written === undefined ? setup.reachable : written.includes('todos')),
+    todos: mixed && (written === undefined ? reachable : written.includes('todos')),
     todosOption: mixed,
     starting: opens,
     returnsToFirst: false,
-    unwrittenOffersTodos: mixed && setup.reachable,
+    unwrittenOffersTodos: mixed && reachable,
   };
 }
 

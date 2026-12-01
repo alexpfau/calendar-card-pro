@@ -107,6 +107,7 @@ describe('resolveTodos', () => {
       sidebar_min_rows: 2,
       allow_edit: true,
       allow_delete: true,
+      view_in: 'card',
     });
     expect(warn).not.toHaveBeenCalled();
   });
@@ -119,6 +120,7 @@ describe('resolveTodos', () => {
       sidebar_min_rows: 5,
       allow_edit: false,
       allow_delete: false,
+      view_in: 'full_size',
     };
     expect(resolveTodos(written, warn)).toEqual(written);
     expect(warn).not.toHaveBeenCalled();

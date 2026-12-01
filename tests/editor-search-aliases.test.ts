@@ -180,6 +180,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['items per list', 'how many'],
     todos: true,
   },
+  'todos.view_in.aliases': {
+    field: 'view_in',
+    scope: 'card',
+    queries: ['small card', 'compact card'],
+    todos: true,
+  },
   'todos.show_completed.aliases': {
     field: 'show_completed',
     scope: 'card',

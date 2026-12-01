@@ -1683,9 +1683,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The To-dos page, which only a card with to-do lists has: how the sidebar starts, how to-dos show on
   // calendar days, and who can change them (spec §18.3).
   'page.todos': 'To-dos',
-  'page.todos.description': 'Sidebar, calendar days and changing to-dos',
+  'page.todos.description': 'Sidebar, To-dos view, calendar days and changing to-dos',
   'page.todos.aliases': 'task, tasks, reminder, reminders, checklist, chores, errands, to-do view',
   'heading.todos_sidebar': 'Sidebar',
+  'heading.todos_view': 'To-dos View',
   'heading.todos_in_calendar': 'In the Calendar',
   'heading.todos_changing': 'Changing To-dos',
   'todos.sidebar': 'Sidebar',
@@ -1705,6 +1706,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.sidebar_min_rows.helper':
     'In Lists mode each list keeps at least this many rows; in Today mode, Coming Up does when there’s room.',
   'todos.sidebar_min_rows.aliases': 'rows, items per list, how many',
+  'todos.view_in': 'Offered On',
+  'todos.view_in.helper':
+    'Full Size Only keeps the To-dos view, and To-dos in the switcher, for the card opened full size. The card itself then shows its to-dos on its days and in the sidebar.',
+  'todos.view_in.option.card.label': 'Card & Full Size',
+  'todos.view_in.option.full_size.label': 'Full Size Only',
+  'todos.view_in.aliases': 'small card, compact card, overlay, to-dos entry',
   'todos.show_completed': 'Show Completed To-dos',
   'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
   'todos.show_completed.aliases': 'done, checked, finished',
