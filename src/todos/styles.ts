@@ -1205,6 +1205,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color-scheme: inherit;
     }
 
+    /* A native field with nothing whole in it, which WebKit fills with a time or today's date in a
+       gray it derives from the text color: on the toolbar's see-through fill that gray is the text
+       color itself, so the field is drawn in the secondary text color until its value is whole, as
+       the row's placeholders are. */
+    input.todo-picker.todo-blank {
+      color: var(--secondary-text-color);
+    }
+
     .todo-picker .todo-icon {
       inline-size: 18px;
       block-size: 18px;

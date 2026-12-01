@@ -452,6 +452,9 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 - Once a day is set, **Add Time** opens the times **Morning**, **Noon**, **Afternoon**,
   **Evening** and **Night** (9:00, 12:00, 15:00, 18:00 and 21:00, in the card's clock), and
   **Pick a Time…**.
+- **Pick a Date…** and **Pick a Time…** open your browser's own field in the button's place. What
+  you type or pick there counts once you press **Return** or move on, so 09:30 is never taken as
+  09:03 halfway through. Some browsers hand over a pick from their own calendar at once.
 - It offers only what the list keeps: notes where it keeps them, a date where it keeps dates, and a
   time where it keeps times. A list that keeps a date only with a time opens the times as soon as a
   day is picked. A shopping list that keeps titles alone shows **Cancel**, **Add** and its **ⓘ**.
