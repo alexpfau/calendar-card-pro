@@ -138,6 +138,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   let bodyHeight: number | null = null;
   let observer: ResizeObserver | undefined;
   let observed: Element | undefined;
+  /** The frame that draws once the body's height moved the choice of panes. */
+  let redrawFrame: number | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let popoverOpen = false;
   /** The rail's one Tab stop where the arrows left it; the selected choice until they move it. */
@@ -211,6 +213,20 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
 
   const railFits = () =>
     (host.width() ?? 0) >= RAIL_MIN_WIDTH && (bodyHeight === null || bodyHeight >= RAIL_MIN_HEIGHT);
+
+  /** Draws in the next frame, once however often it is asked (the body's observer). */
+  const redrawSoon = () => {
+    if (redrawFrame !== undefined) return;
+    redrawFrame = requestAnimationFrame(() => {
+      redrawFrame = undefined;
+      host.requestUpdate();
+    });
+  };
+  /** Lets go of that frame: a draw since has drawn the panes, or the view went. */
+  const cancelRedraw = () => {
+    if (redrawFrame !== undefined) cancelAnimationFrame(redrawFrame);
+    redrawFrame = undefined;
+  };
 
   /** Lets go of every settled kept row: leaving a destination, folding the rail, switching body. */
   const releaseSettled = (model: Model) => {
@@ -1855,6 +1871,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     },
 
     updated(): void {
+      cancelRedraw();
       const surface = root();
       if (drag && drag.surface !== surface) {
         drag.detach();
@@ -1907,7 +1924,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             ?.focus({ preventScroll: true });
         }
       }
-      // The body's height, which decides two panes or one (spec §7.9).
+      // The body's height, which decides two panes or one (spec §7.9). Drawn again in the next
+      // frame, never inside this delivery: the draw changes the card's own height, which the card
+      // watches above this body, and the browser holds that to the next frame with a
+      // "ResizeObserver loop" error.
       const body = surface.parentElement ?? surface;
       if (observed !== body && typeof ResizeObserver === 'function') {
         observer?.disconnect();
@@ -1917,7 +1937,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           const next = height > 0 ? height : null;
           const fitsBefore = railFits();
           bodyHeight = next;
-          if (fitsBefore !== railFits()) host.requestUpdate();
+          if (fitsBefore !== railFits()) redrawSoon();
         });
         observer.observe(body);
       }
@@ -1982,6 +2002,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       clearTimeout(idle);
       observer?.disconnect();
       observer = undefined;
+      cancelRedraw();
       drag?.detach();
       drag = undefined;
       session.watchers.delete(watch);

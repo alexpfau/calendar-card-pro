@@ -645,8 +645,8 @@ Three things make the split work, and each constrains new tests:
   least, and starts the costliest first in every run, locally too, where Vitest's own cached
   durations take precedence. A file missing from the table still runs; it only counts as
   1 s, so balance drifts as files grow. **Add a file to `WEIGHTS` once it takes 10 s on CI**,
-  reading the costliest files from the `lint-build` job's summary, which lists them on every
-  run, measured the way the table is: from a file's start to its end.
+  reading the files from the `lint-build` job's summary, which lists every one that took 10 s
+  or more on every run, measured the way the table is: from a file's start to its end.
 - **A job cannot end before its longest file, and a file's tests run one after another.** So
   a corpus walk too long for one job's share runs in files of its own:
   `editor-warm-up-corpus-<n>.test.ts` (nine), `editor-reachability-<n>.test.ts` (three) and
@@ -664,12 +664,15 @@ Three things make the split work, and each constrains new tests:
   `vitest list --filesOnly`, file by file. `tests/vitest-sequencer.test.ts` checks the deal
   itself on the suite's own files, for one to eight jobs.
 
-Two things the split cannot fix, both measured. **One runner in four is usually slower**, 35 to
-40% on every file, and a different one each run, so the slowest job is that runner's rather than
-the deal's; `WEIGHTS` takes the lower of two runs so that it does not learn a slow runner as a
-heavy file. And **a worker on every core is slower than Vitest's own count**, one per core but
-one: with four workers on the four cores, every heavy file took 20 to 45% longer and two tests
-hit their 180 s limit, so `ci.yml` leaves the count to Vitest.
+Two things the split cannot fix, both measured. **Runners differ in speed, by a quarter or more,
+in no fixed pattern**: the nine warm-up corpus files do the same work, and on Dec 1 one took
+64 to 103 s by the runner it met, with one, two or three of a run's four runners on the slow
+side. So the slowest job is its runner's rather than the deal's, and `WEIGHTS` takes the lower
+of two runs, picked by their corpus files so that between them every job met a fast runner;
+otherwise it learns a slow runner as a heavy file. And **a worker on every core is slower than
+Vitest's own count**, one per core but one: with four workers on the four cores, every heavy
+file took 20 to 45% longer and two tests hit their 180 s limit, so `ci.yml` leaves the count to
+Vitest.
 
 Shard with care if you change any of this: `shard` and the JSON reporter are set in
 `vitest.config.mjs` from `VITEST_SHARD` and `VITEST_REPORT`, not passed as arguments, so that

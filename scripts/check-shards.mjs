@@ -123,11 +123,13 @@ lines.push(
   '',
   '### Costliest Files',
   '',
+  'Every file that took 10 s or more, for `WEIGHTS` in `scripts/vitest-sequencer.mjs`.',
+  '',
   '| Seconds | Job | File |',
   '| ---: | --- | --- |',
   ...perFile
+    .filter(({ ms }) => ms >= 10_000)
     .sort((a, b) => b.ms - a.ms)
-    .slice(0, 40)
     .map(({ job, file, ms }) => `| ${seconds(ms)} | ${job} | ${file} |`),
 );
 if (errors.length > 0)
