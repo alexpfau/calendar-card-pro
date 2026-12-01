@@ -1056,6 +1056,8 @@ describe('the drag itself', () => {
     const hooks = {
       source: () => ({ key: 'k', listId: 'x', lists: new Set<string>() }),
       drop: vi.fn(),
+      targets: '.todo-rail-row',
+      scroller: '.todo-pane-body',
     };
     // Lifted, then gone.
     lift(attachDrag(surface, hooks)).detach();

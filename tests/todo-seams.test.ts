@@ -21,6 +21,7 @@ import * as MonthRender from '../src/rendering/month';
 import { cardStyles } from '../src/rendering/styles';
 import { type TodoLeaves, setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
+import * as Toolbar from '../src/rendering/toolbar';
 import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
@@ -213,6 +214,26 @@ describe('the fold planner with ◧', () => {
     expect(Fold.pinnedCount(row(['todos'], 5))).toBe(1);
     expect(Fold.pinnedCount(row(['filter', 'add', 'button'], 5))).toBe(1);
     expect(Fold.pinnedCount(row([], 5))).toBe(0);
+  });
+
+  it('pins every control up to the filter, which the menu has no row for, after + too (549)', () => {
+    expect(Fold.pinnedCount(row(['todos', 'add', 'filter', 'button', 'button'], 5))).toBe(3);
+    expect(Fold.pinnedCount(row(['add', 'filter', 'button', 'button'], 5))).toBe(2);
+    expect(Fold.pinnedCount(row(['todos', 'add', 'button'], 5))).toBe(2);
+    const plan = Fold.planStartGroup(row(['todos', 'add', 'filter', 'button', 'button'], 5), 300);
+    expect(plan.visible.map((control) => control.kind)).toEqual(['todos', 'add', 'filter']);
+    expect(Fold.narrowestStartIcons(row(['add', 'filter', 'button', 'button'], 5))).toBe(3);
+  });
+
+  it('puts + before the filter on a card with lists alone, as many controls either way (549)', () => {
+    const legend = { folded: true } as NonNullable<Toolbar.HeaderToolbar['legend']>;
+    const add = { onActivate: () => {} } as unknown as Toolbar.AddEventButton;
+    const kinds = (toolbar: Partial<Toolbar.HeaderToolbar>) =>
+      Toolbar.startControls(toolbar as Toolbar.HeaderToolbar).map((control) => control.kind);
+    expect(kinds({ legend, addEvent: add })).toEqual(['filter', 'add']);
+    expect(kinds({ legend, addEvent: add, addLeads: true })).toEqual(['add', 'filter']);
+    expect(kinds({ legend, addSlot: true, addLeads: true })).toEqual(['add', 'filter']);
+    expect(kinds({ legend, addLeads: true })).toEqual(['filter']);
   });
 
   it('gives the widths of §9.2, pictograms and words', () => {
@@ -1142,6 +1163,29 @@ describe('the seams’ stylesheet', () => {
     );
   });
 
+  it('hands the Day Panel’s rows the washes ha-card gives a to-do’s row, by value (537)', () => {
+    // The Day Panel draws in a root of its own, which this stylesheet never reaches, so its
+    // to-dos washed nothing under the pointer while its events did.
+    const todo = declarations(todoStyles(css).cssText);
+    const at = (sheet: typeof seams, selector: string, property: string, where: string[]) =>
+      sheet
+        .filter(
+          (decl) =>
+            decl.selectors.includes(selector) &&
+            decl.property === property &&
+            decl.at.join(' ') === where.join(' '),
+        )
+        .map((decl) => decl.value);
+    const gray = ['@supports not (color: color-mix(in srgb, red, blue))'];
+    for (const property of ['--todo-row-wash-hover', '--todo-row-wash-pressed']) {
+      for (const where of [[], gray]) {
+        const card = at(seams, 'ha-card', property, where);
+        expect(card, `${property} ${where}`).toHaveLength(1);
+        expect(at(todo, '.day-panel-rows', property, where), `${property} ${where}`).toEqual(card);
+      }
+    }
+  });
+
   it('never hides the collapsed pill’s caret, in either body', () => {
     expect(seams.filter((decl) => decl.selectors.some((at) => at.includes('caret')))).toEqual([]);
   });
@@ -1977,5 +2021,126 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     }
     expect(on('ha-card', '--todo-row-wash-hover')).toHaveLength(1);
     expect(on('ha-card', '--todo-row-wash-pressed')).toHaveLength(1);
+  });
+
+  it('rounds every to-do wash the pointer draws, as the controls beside it are (542)', () => {
+    // A selector's last compound: its classes and its pseudo-element, without its tag, its
+    // attributes, its :not() and its states, so `button.todo-sb-more:hover` is `.todo-sb-more`.
+    const last = (selector: string) => {
+      const compound = selector
+        .replace(/:has\((?:[^()]|\([^()]*\))*\)/g, '')
+        .split(/\s*[>+~\s]\s*/)
+        .pop()!;
+      const bare = compound
+        .replace(/:not\((?:[^()]|\([^()]*\))*\)/g, '')
+        .replace(/\[[^\]]*\]/g, '')
+        .replace(/:(hover|active)\b/g, '');
+      return {
+        classes: bare.match(/\.[\w-]+/g) ?? [],
+        pseudo: /::[\w-]+/.exec(bare)?.[0] ?? '',
+      };
+    };
+    // A Month to-do's line is drawn as the card's own line, whose corners it keeps.
+    const drawnAs: Record<string, string> = { '.todo-line': '.month-line' };
+    const rounded = [...todo, ...declarations(cardStyles.cssText)]
+      .filter((decl) => /^border(-\w+)*-radius$/.test(decl.property) && !/^0\w*$/.test(decl.value))
+      .flatMap((decl) => decl.selectors.map(last));
+    const hovered = states
+      .filter((decl) => decl.value !== 'transparent' && decl.at.includes('@media (hover: hover)'))
+      .flatMap((decl) => decl.selectors)
+      .filter((selector) => /:hover\b/.test(selector))
+      // A to-do control's, not the card's own date cell, which a day line holds.
+      .filter((selector) => last(selector).classes.some((name) => name.startsWith('.todo-')));
+    expect(hovered.length).toBeGreaterThan(15);
+    const square = hovered
+      // Without :has the details button washes alone, a fallback; with it the row does.
+      .filter((selector) => selector !== '.todo-row > .todo-body:hover')
+      .filter((selector) => {
+        const { classes, pseudo } = last(selector);
+        const drawn = [...classes, ...classes.map((name) => drawnAs[name]).filter(Boolean)];
+        return !rounded.some(
+          (each) =>
+            each.pseudo === pseudo &&
+            each.classes.length > 0 &&
+            each.classes.every((name) => drawn.includes(name)),
+        );
+      });
+    expect(square).toEqual([]);
+  });
+});
+
+describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', () => {
+  const todo = declarations(todoStyles(css).cssText);
+  const card = declarations(cardStyles.cssText);
+
+  it('hands a scroll that reaches the rail’s or a pane’s end on to the page, but in the overlay (541)', () => {
+    // As the card's own events do, which keep no scroll of theirs.
+    const overscroll = (sheet: typeof todo) =>
+      sheet
+        .filter((decl) => decl.property.startsWith('overscroll-behavior'))
+        .map((decl) => [decl.selectors.join(', '), decl.value]);
+    expect(overscroll(todo)).toEqual([
+      [':host([in-overlay]) .todo-rail, :host([in-overlay]) .todo-pane-body', 'contain'],
+    ]);
+    expect(
+      overscroll(card).filter(([selectors]) => selectors.includes('content-container')),
+    ).toEqual([]);
+  });
+
+  it('raises the selected tile and list as the sidebar raises its shown mode (544)', () => {
+    // A tint of the accent was a shade from the pointer's wash beside it; the raised segment is
+    // the card's own word for "chosen", the view switcher's and the sidebar's.
+    const segment = ".todo-sb-segment[aria-pressed='true']";
+    const of = (selector: string, at: string) =>
+      todo
+        .filter((decl) => decl.selectors.includes(selector) && decl.at.join(' ') === at)
+        .map((decl) => `${decl.property}: ${decl.value}`);
+    const ats = [
+      ...new Set(
+        todo.filter((decl) => decl.selectors.includes(segment)).map((decl) => decl.at.join(' ')),
+      ),
+    ];
+    expect(ats).toHaveLength(2);
+    for (const at of ats) {
+      for (const selected of ['.todo-tile.selected', '.todo-rail-row.selected']) {
+        expect(of(selected, at), `${selected} ${at}`).toEqual(of(segment, at));
+      }
+    }
+    expect(of(segment, '')).toContain('box-shadow: var(--todo-selected-shadow)');
+    expect(
+      todo.filter(
+        (decl) =>
+          decl.selectors.some((selector) => /\.todo-(tile|rail-row)\.selected$/.test(selector)) &&
+          decl.value.includes('--todo-selected)'),
+      ),
+    ).toEqual([]);
+    // In the title menu, on the menu's own surface, a raised list would be that surface's color:
+    // there it takes the fill the toolbar's menus give their chosen row.
+    const chosen = card
+      .filter(
+        (decl) => decl.at.length === 0 && decl.selectors.includes('.layout-menu-row.selected'),
+      )
+      .map((decl) => `${decl.property}: ${decl.value}`);
+    expect(chosen).toEqual(['background: var(--calendar-card-toolbar-fill)']);
+    expect(of('.todo-menu .todo-rail-row.selected', '')).toEqual([...chosen, 'box-shadow: none']);
+  });
+
+  it('sets My Lists’ rows as the toolbar’s menus set theirs, so two never touch (544)', () => {
+    const value = (sheet: typeof todo, selector: string, property: string) =>
+      sheet
+        .filter(
+          (decl) =>
+            decl.at.length === 0 && decl.selectors.includes(selector) && decl.property === property,
+        )
+        .map((decl) => decl.value);
+    const height = value(card, '.layout-menu-row', 'min-height');
+    const gap = value(card, '.layout-menu-list', 'gap');
+    expect([height, gap]).toEqual([['40px'], ['4px']]);
+    expect(value(todo, '.todo-rail-row', 'min-block-size')).toEqual(height);
+    expect(value(todo, '.todo-rail .todo-rail-row + .todo-rail-row', 'margin-block-start')).toEqual(
+      gap,
+    );
+    // The title menu holds the same rows in a column that far apart already.
+    expect(value(todo, '.todo-menu .todo-menu-choices', 'gap')).toEqual(gap);
   });
 });

@@ -29,18 +29,18 @@ and `title_color` style it instead. A card without a title has no label over the
 row is left out while it holds no control, and a toolbar with every control turned off draws
 nothing at all. With the toolbar off, the header is exactly what it always was.
 
-| Control                                          | Option          | Where                                                                 | Default               |
-| ------------------------------------------------ | --------------- | --------------------------------------------------------------------- | --------------------- |
-| [Sidebar button](/features/todos#the-sidebar)    | `todos`         | Top row, first, on a card with to-do lists                            | On                    |
-| [Calendar filter](#showing-hiding-calendars)     | `legend`        | Top row, first, or after the sidebar button; chips in the month's row | `menu`                |
-| [Add button](/features/actions#add-event-button) | `add_event`     | Top row, after the filter's button, if any                            | On                    |
-| [Your own buttons](#your-own-buttons)            | `buttons`       | Top row, after the add button, if any                                 | None                  |
-| [View switcher](#switching-between-layouts)      | `view_switcher` | Top row, in the middle                                                | On                    |
-| [Reset](#resetting-the-card)                     | `reset`         | Top row, before refresh                                               | Off                   |
-| [Refresh](#refreshing-the-events)                | `refresh`       | Top row, after reset                                                  | On                    |
-| [Search](#searching-the-card)                    | `search`        | Top row, after refresh                                                | On, with `navigation` |
-| [Open full size](#opening-the-card-full-size)    | `overlay`       | Top row, last                                                         | Off                   |
-| [Date navigation](#paging-through-dates)         | `navigation`    | Month's row, at the end                                               | On                    |
+| Control                                          | Option          | Where                                                                                     | Default               |
+| ------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------- | --------------------- |
+| [Sidebar button](/features/todos#the-sidebar)    | `todos`         | Top row, first, on a card with to-do lists                                                | On                    |
+| [Calendar filter](#showing-hiding-calendars)     | `legend`        | Top row, first; after the add button on a card with to-do lists; chips in the month's row | `menu`                |
+| [Add button](/features/actions#add-event-button) | `add_event`     | Top row, after the filter's button, if any; before it on a card with to-do lists          | On                    |
+| [Your own buttons](#your-own-buttons)            | `buttons`       | Top row, after the add button and the filter's button, if any                             | None                  |
+| [View switcher](#switching-between-layouts)      | `view_switcher` | Top row, in the middle                                                                    | On                    |
+| [Reset](#resetting-the-card)                     | `reset`         | Top row, before refresh                                                                   | Off                   |
+| [Refresh](#refreshing-the-events)                | `refresh`       | Top row, after reset                                                                      | On                    |
+| [Search](#searching-the-card)                    | `search`        | Top row, after refresh                                                                    | On, with `navigation` |
+| [Open full size](#opening-the-card-full-size)    | `overlay`       | Top row, last                                                                             | Off                   |
+| [Date navigation](#paging-through-dates)         | `navigation`    | Month's row, at the end                                                                   | On                    |
 
 Each control can be turned on or off inside the block. `show: false` hides the whole toolbar and
 keeps those choices for when it is turned back on:
@@ -584,10 +584,10 @@ in YAML.
 - The top row gives way in a fixed order: the view switcher's words become pictograms first, then
   controls move into the menu, your last button first, and last the switcher folds into one
   button.
-- The first control in the row, the calendar filter's button wherever it is drawn, stays at any
-  width, so the narrowest top row is that button and the menu button, the folded switcher, and
-  the controls at the row's end. Where the [to-do sidebar's](/features/todos#the-sidebar) button
-  leads the row, the first two stay.
+- The calendar filter's button stays at any width, and so does every control before it, so the
+  narrowest top row is those buttons and the menu button, the folded switcher, and the controls at
+  the row's end. Where the [to-do sidebar's](/features/todos#the-sidebar) button leads the row, the
+  control after it stays too.
 - Reset, refresh, search and the full-size button never move into the menu. A card too narrow
   even for the narrowest top row, under 314px with reset, refresh and search, puts them on a line
   of their own.

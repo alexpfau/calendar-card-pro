@@ -178,13 +178,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: row;
     }
 
-    /* The rail takes the sidebar's width, so the left column keeps it across a switch. */
+    /* The rail takes the sidebar's width, so the left column keeps it across a switch. It scrolls
+       on its own, and a scroll that reaches its end goes on to the page, as the card's events and
+       the sidebar do (backlog item 541); in the overlay it stays in the rail, below. */
     .todo-rail {
       flex: none;
       inline-size: clamp(256px, 29%, 320px);
       box-sizing: border-box;
       overflow-y: auto;
-      overscroll-behavior: contain;
       padding: 8px;
       border-radius: var(--ha-card-border-radius, 12px);
       background: var(--todo-tint);
@@ -285,6 +286,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 1 1 auto;
       min-block-size: 0;
       overflow-y: auto;
+    }
+
+    /* The overlay's page is dimmed behind it and stays where it is: a scroll that reaches the end
+       of the rail or the pane there stays in it, as the overlay's Day List's does. */
+    :host([in-overlay]) .todo-rail,
+    :host([in-overlay]) .todo-pane-body {
       overscroll-behavior: contain;
     }
 
@@ -363,12 +370,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: 600;
     }
 
+    /* A row of My Lists, 40px with 4px between, as the toolbar's menus set theirs, so a selected row
+       and a hovered one beside it never touch (backlog item 544). */
     .todo-rail-row {
       display: flex;
       align-items: center;
       gap: 10px;
       inline-size: 100%;
-      min-block-size: 44px;
+      min-block-size: 40px;
       padding-inline: 8px;
       border: 0;
       border-radius: 10px;
@@ -379,10 +388,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    .todo-tile.selected,
-    .todo-rail-row.selected {
-      background: var(--todo-selected);
-      color: var(--primary-color);
+    /* The title menu's choices are a column already 4px apart. */
+    .todo-rail .todo-rail-row + .todo-rail-row {
+      margin-block-start: 4px;
     }
 
     .todo-tile:focus-visible,
@@ -926,6 +934,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--todo-heading-ink);
     }
 
+    /* "+N more" on a list's page and on a board's card: a link, washed under the pointer as the
+       rows above it are, with their corners (backlog item 542). */
     .todo-more {
       display: flex;
       align-items: center;
@@ -933,6 +943,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: 44px;
       padding-inline: 12px;
       border: 0;
+      border-radius: 10px;
       background: none;
       color: var(--primary-color);
       font: inherit;
@@ -1586,8 +1597,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        is darker than the track and read as pressed in. Laid over the theme's page color and that
        over the scheme's own canvas, as the view switcher lays it where the card's background is
        see-through (paintSelectedView), so a wallpaper never shows through it; over an opaque color
-       nothing under it shows. */
-    .todo-sb-segment[aria-pressed='true'] {
+       nothing under it shows. The To-dos view's selected tile and list are raised the same way, so
+       the accent's wash under the pointer is never taken for them (backlog item 544). */
+    .todo-sb-segment[aria-pressed='true'],
+    .todo-tile.selected,
+    .todo-rail-row.selected {
       background-color: Canvas;
       background-image:
         linear-gradient(
@@ -1607,7 +1621,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        opaqueSurface does, so a theme whose text contradicts its scheme still reads. */
     @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
       (width: round(1px, 1px)) {
-      .todo-sb-segment[aria-pressed='true'] {
+      .todo-sb-segment[aria-pressed='true'],
+      .todo-tile.selected,
+      .todo-rail-row.selected {
         background-color: rgb(
           from var(--primary-text-color)
             clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)
@@ -1615,6 +1631,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
             clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255) / 1
         );
       }
+    }
+
+    /* In the title menu the lists are a menu's rows, on the menu's own surface, where a raised row
+       would be the surface's own color: the chosen list takes the fill the toolbar's menus mark
+       their chosen row with (.layout-menu-row.selected), the pointer's wash the accent over it. */
+    .todo-menu .todo-rail-row.selected {
+      background: var(--calendar-card-toolbar-fill);
+      box-shadow: none;
     }
 
     .todo-sb-segment:focus-visible {
@@ -3242,6 +3266,23 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        or marker and an overdue entry that open something wash over their own tint as an event does.
        Grid's and Month's "+N more" are the card's own, and answer as they do on every card. Hover only where
        there is a real pointer; pressed everywhere. */
+
+    /* The washes a row, a line and an entry read are set on ha-card by the seams' stylesheet, where
+       the card's accent is. The Day Panel draws its rows in a root of its own, outside ha-card,
+       under the card's custom properties, accent included: the same washes there, so its to-dos
+       answer the pointer as its events do (backlog item 537). */
+    .day-panel-rows {
+      --todo-row-wash-hover: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+      --todo-row-wash-pressed: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .day-panel-rows {
+        --todo-row-wash-hover: rgba(128, 128, 128, 0.08);
+        --todo-row-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
     @media (hover: hover) {
       .todo-tile:not(.selected):hover,
       .todo-rail-row:not(.selected):hover,
@@ -3290,23 +3331,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-pressed);
     }
 
-    /* ===== Drag & Drop (backlog item 460) =====
-       A row lifted by a pointer stays in place, dimmed, and a copy of it follows the pointer; a
-       line marks where it would land among its run, and a list that would take it is tinted as
-       the rail's selection is. Nothing here moves on its own: the copy goes where the pointer is,
-       and every mark comes and goes at once, so there is nothing for reduced motion to stop. A
-       finger held on a row opens no callout, which would take the hold. */
-    .todo-view-surface .todo-body {
+    /* ===== Drag & Drop (backlog items 460 and 551) =====
+       In the To-dos view and the sidebar. A row lifted by a pointer stays in place, dimmed, and a
+       copy of it follows the pointer; a line marks where it would land among its run, and a list
+       that would take it is tinted as the rail's selection is. Nothing here moves on its own: the
+       copy goes where the pointer is, and every mark comes and goes at once, so there is nothing
+       for reduced motion to stop. A finger held on a row opens no callout, which would take the
+       hold. */
+    .todo-view-surface .todo-body,
+    .todo-sb .todo-body {
       -webkit-touch-callout: none;
     }
 
-    .todo-view-surface[data-drag] {
+    .todo-view-surface[data-drag],
+    .todo-sb[data-drag] {
       cursor: grabbing;
       -webkit-user-select: none;
       user-select: none;
     }
 
-    .todo-view-surface[data-drag] .todo-body {
+    .todo-view-surface[data-drag] .todo-body,
+    .todo-sb[data-drag] .todo-body {
       cursor: grabbing;
     }
 
@@ -3349,9 +3394,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-rail-row[data-drop-over],
-    .todo-board-card[data-drop-over] {
+    .todo-board-card[data-drop-over],
+    .todo-sb-block[data-drop-over] {
       background: var(--todo-selected);
       box-shadow: inset 0 0 0 2px var(--primary-color);
+    }
+
+    /* A sidebar list's block, square and edge to edge, takes the rows' rounding while it is one. */
+    .todo-sb-block[data-drop-over] {
+      border-radius: 10px;
     }
 
     .todo-rail-row[data-drop-over] {
@@ -3482,6 +3533,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       .todo-rail-row[data-drop-over],
       .todo-board-card[data-drop-over],
+      .todo-sb-block[data-drop-over],
       .todo-row[data-grabbed] {
         outline: 2px solid Highlight;
         outline-offset: -2px;
