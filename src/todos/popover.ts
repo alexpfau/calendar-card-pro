@@ -220,6 +220,17 @@ function dueEditor(
     const at = new Date(y, m - 1, d, hh, mm);
     return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   };
+  // Both fields are read as they are typed into (`input`) and as the browser commits them
+  // (`change`, with every key in Chromium, only once the field is left in Safari): read on `change`
+  // alone, Safari showed no Save while the viewer was still in the field, and a press outside, which
+  // leaves the field and closes the popover in one gesture, threw it away. The draft holds what the
+  // field holds, so drawing it again never moves what is being typed.
+  const setDate = (ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value });
+  const setTime = (ev: Event) => set({ ...draft, time: (ev.target as HTMLInputElement).value });
+  // A field with no value in the secondary ink. Safari draws an empty time as a time ("12:30 PM")
+  // and an empty date as today, in an ink it derives from the text and the background, which on the
+  // popover's translucent field is the text's own: a blank time read as one already set.
+  const blank = (value: string) => (value ? nothing : 'todo-blank');
   return html`<div class="cell todo-due open" role="group" aria-label=${label}>
     <label class="row">
       <span class="key">${label}</span>
@@ -238,19 +249,29 @@ function dueEditor(
               <span class="fields">
                 <input
                   type="date"
+                  class=${blank(draft.date)}
                   aria-label=${label}
                   .value=${draft.date}
-                  @change=${(ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value })}
+                  @input=${setDate}
+                  @change=${setDate}
                 />
                 ${
                   (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
                         type="time"
+                        class=${blank(draft.time)}
                         aria-label=${strings.time}
                         aria-required=${needsTime ? 'true' : nothing}
                         .value=${draft.time}
-                        @change=${(ev: Event) => set({ ...draft, time: resolve((ev.target as HTMLInputElement).value) })}
-                        @blur=${() => {
+                        @input=${setTime}
+                        @change=${setTime}
+                        @blur=${(ev: Event) => {
+                          // A time a clock change skips shows as it resolves once the field is
+                          // left, before it is added. Given back while the field was still being
+                          // typed in, the next key went into the hour it moved to: "2" then "P"
+                          // on a spring day read 3 PM.
+                          const shown = resolve((ev.target as HTMLInputElement).value);
+                          if (shown !== draft.time) set({ ...draft, time: shown });
                           if (needsTime && !draft.time) touched();
                         }}
                       />`
