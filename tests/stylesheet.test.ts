@@ -4,7 +4,11 @@ import { buildConfig } from './fixtures';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
-import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
+import {
+  EVENT_WASH_HOVER,
+  cardStyles,
+  generateCustomPropertiesObject,
+} from '../src/rendering/styles';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../src/utils/head-pin';
 import * as Helpers from '../src/utils/helpers';
 
@@ -3297,20 +3301,28 @@ describe('the toolbar controls', () => {
       'color-mix(in srgb, var(--primary-text-color) 8%, transparent)',
     );
     expect(flat(declared('.card-toolbar', '--calendar-card-toolbar-fill-hover'))).toBe(
-      'color-mix(in srgb, var(--ha-ripple-hover-color) 12%, var(--calendar-card-toolbar-fill))',
+      'color-mix(in srgb, var(--ha-ripple-hover-color) 8%, var(--calendar-card-toolbar-fill))',
     );
     expect(flat(declared('.card-toolbar', '--calendar-card-toolbar-fill-pressed'))).toBe(
-      'color-mix(in srgb, var(--ha-ripple-pressed-color) 20%, var(--calendar-card-toolbar-fill))',
+      'color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, var(--calendar-card-toolbar-fill))',
     );
   });
 
   it('paint hover and press from those properties, and never tint the selected view', () => {
     const hover = atRuleBlock('@media (hover: hover)');
-    expect(hover).toMatch(/\.view-switcher-segment:not\(\.selected\):hover/);
+    // A segment lays the step over its track, which is the gray already, so it draws what a button
+    // beside it draws rather than the gray twice (backlog item 558).
+    expect(bodyIn(hover, '.view-switcher-segment:not(.selected):hover')).toBe(
+      'background: var(--calendar-card-toolbar-step-hover);',
+    );
+    expect(declared('.view-switcher-segment:not(.selected):active', 'background')).toBe(
+      'var(--calendar-card-toolbar-step-pressed)',
+    );
     // Every segment is pressable at any width, so none is ever drawn as unavailable.
     expect(cardStyles.cssText).not.toMatch(/\.view-switcher-segment[^,{]*\.unavailable/);
+    // The month's button rests on nothing, so it washes as an event does.
     expect(bodyIn(hover, '.toolbar-month-button:hover')).toBe(
-      'background: var(--calendar-card-toolbar-fill-hover);',
+      `background: ${flat(EVENT_WASH_HOVER.cssText)};`,
     );
     expect(declared('.toolbar-button:active', 'background')).toBe(
       'var(--calendar-card-toolbar-fill-pressed)',

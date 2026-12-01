@@ -18,7 +18,13 @@ import type * as Types from '../src/config/types';
 import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as MonthRender from '../src/rendering/month';
-import { cardStyles } from '../src/rendering/styles';
+import {
+  EVENT_WASH_HOVER,
+  EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
+  EVENT_WASH_PRESSED,
+  EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  cardStyles,
+} from '../src/rendering/styles';
 import { type TodoLeaves, setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import * as Toolbar from '../src/rendering/toolbar';
@@ -26,6 +32,9 @@ import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
 import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
+
+/** A value with its whitespace collapsed, as `declarations` reads one. */
+const flat = (value: string): string => value.replace(/\s+/g, ' ').trim();
 
 // The card's own load of todos.js never settles here, so a runtime a test hands a card is never
 // replaced by a load that lands, or fails, after it; on a slow machine it otherwise could.
@@ -1430,22 +1439,37 @@ describe('the seams’ stylesheet', () => {
     expect(of('.todo-tile-count > .todo-overdue-mark')).toEqual([['line-height', '1']]);
   });
 
-  it('draws the title menu as the month’s button, with the toolbar’s fills it stands outside', () => {
+  it('draws the title menu as the month’s button, which reads none of the toolbar’s fills', () => {
     const card = declarations(cardStyles.cssText);
     const todo = declarations(todoStyles(css).cssText);
     const on = (decls: typeof seams, selector: string) =>
       decls
         .filter((decl) => decl.selectors.includes(selector))
         .map((decl) => [decl.at.join(), decl.property, decl.value]);
-    // The fills its hover and press read are the toolbar's own, with their gray floor, so a theme
-    // or a change to the toolbar's reaches it too.
-    const fills = on(card, '.card-toolbar').filter(([, property]) =>
-      property.startsWith('--calendar-card-toolbar-fill'),
-    );
-    expect(fills.map(([at]) => at)).toContain(
-      '@supports not (color: color-mix(in srgb, red, blue))',
-    );
-    expect(on(seams, '.todo-title-menu')).toEqual(fills);
+    // The month's button rests on nothing and washes as an event does (backlog item 558), so the
+    // seams give the title menu nothing, and its hover and press are the month's own washes.
+    expect(on(seams, '.todo-title-menu')).toEqual([]);
+    const washes = card
+      .filter(
+        (decl) =>
+          decl.selectors.includes('.toolbar-month-button:hover') ||
+          decl.selectors.includes('.toolbar-month-button:active'),
+      )
+      .map((decl) => [decl.at.join(), decl.selectors[decl.selectors.length - 1], decl.value]);
+    expect(washes).toEqual([
+      ['@media (hover: hover)', '.toolbar-month-button:hover', flat(EVENT_WASH_HOVER.cssText)],
+      ['', '.toolbar-month-button:active', flat(EVENT_WASH_PRESSED.cssText)],
+      [
+        '@supports not (color: color-mix(in srgb, red, blue)),@media (hover: hover)',
+        '.toolbar-month-button:hover',
+        EVENT_WASH_HOVER_WITHOUT_COLOR_MIX.cssText,
+      ],
+      [
+        '@supports not (color: color-mix(in srgb, red, blue))',
+        '.toolbar-month-button:active',
+        EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX.cssText,
+      ],
+    ]);
     // Its pill, hover, press, ring and caret are the month's rules (toolbar-month-button and
     // toolbar-month-icon): todos.js gives the button nothing of its own to drift from them.
     expect(on(todo, '.todo-title-menu')).toEqual([]);
@@ -1969,17 +1993,19 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
 
   it('paints every hover and press in the card’s own colors, never a gray of its own', () => {
     expect(states.length).toBeGreaterThan(10);
-    // The toolbar's fills, an event's washes and a day's: each the theme's accent.
+    // The toolbar's fills and steps, an event's washes and a day's: each the theme's accent.
     const tokens =
-      /var\(--(calendar-card-toolbar-fill-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)\)/;
+      /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)\)/;
     for (const decl of states) {
-      // A wash cleared where the row takes it, a dot coming on an open ring, or a card token.
-      // Without color-mix() an accent cannot be made translucent, so a gray stands in, as the
-      // card's own does.
+      // A wash cleared where the row takes it, a dot coming on an open ring, the confirming
+      // button's own error ink, or a card token. Without color-mix() an accent cannot be made
+      // translucent, so a gray stands in, as the card's own does.
       const allowed =
         decl.value === 'transparent' ||
         decl.at.some((at) => at.startsWith('@supports not (color: color-mix')) ||
         decl.selectors.some((selector) => selector.includes('.todo-line-ring')) ||
+        (decl.selectors.every((selector) => selector.includes('.todo-danger')) &&
+          decl.value.includes('var(--todo-error-ink)')) ||
         tokens.test(decl.value);
       expect(allowed, `${decl.selectors.join(', ')} { ${decl.property}: ${decl.value} }`).toBe(
         true,
