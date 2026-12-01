@@ -30,6 +30,7 @@ import {
   ICON_MENU,
 } from './icons';
 import type { ListModel } from './model';
+import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
 import type { AddOperation } from './ops';
 import {
   type AddSeed,
@@ -74,6 +75,8 @@ interface RowState {
   picking?: 'date' | 'time';
   /** Whether a send was tried while a required time was empty, which shows its error ink. */
   touched: boolean;
+  /** Whether the last draw drew it open; undefined before its first. */
+  drawn?: boolean;
 }
 
 /** Where a view draws an add row, for a view that draws more than one for a list. */
@@ -202,6 +205,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const states = new Map<string, RowState>();
   const seeds = new Map<string, DueDraft>();
   const pending = new Map<string, Pending[]>();
+  /** Where a row opening or closing in this draw stood before it, its glide's start. */
+  const glideFrom = new Map<string, { readonly height: number; readonly margin: string }>();
+  /** The glide each row plays, which a later one replaces. */
+  const glides = new WeakMap<Element, Animation>();
   /** Set while the row puts focus back itself after closing, which must not open it again. */
   let quietFocus = false;
   /**
@@ -285,10 +292,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
     </svg>`;
   };
 
-  /** The row's element for a key, once drawn. */
+  /** The row's element for a key, once drawn, never a copy of it playing its way out. */
   const rowOf = (rowKey: string) =>
-    host.root()?.querySelector<HTMLElement>(`.todo-add-row[data-row="${CSS.escape(rowKey)}"]`) ??
-    null;
+    [
+      ...(host
+        .root()
+        ?.querySelectorAll<HTMLElement>(`.todo-add-row[data-row="${CSS.escape(rowKey)}"]`) ?? []),
+    ].find((row) => !leaving(row)) ?? null;
 
   /**
    * Writes a draft's title and notes into the row's fields, where they are drawn. Lit sets a field
@@ -596,8 +606,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ><span class="todo-add-mark">${chosen ? svg(ICON_CHECK, 'layout-menu-check') : nothing}</span>
     </button>`;
 
-  /** A menu around its rows: a native `<dialog>`, as the card's toolbar menus are. */
-  const menu = (which: 'date' | 'time', label: string, rows: TemplateResult) =>
+  /**
+   * A menu around its rows: a native `<dialog>`, as the card's toolbar menus are. Once it closed,
+   * and the card's menus put focus where it goes after one, the row closes if focus is elsewhere.
+   */
+  const menu = (rowKey: string, which: 'date' | 'time', label: string, rows: TemplateResult) =>
     html`<dialog
       class="layout-menu todo-add-menu"
       data-menu=${which}
@@ -606,6 +619,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
       @pointerdown=${(ev: Event) => ev.stopPropagation()}
       @click=${kit.menu.closeOnPressOutside}
       @keydown=${menuKeys}
+      @close=${() => {
+        // After the card's own close listener, which this one is drawn before.
+        setTimeout(() => {
+          const row = rowOf(rowKey);
+          if (row) leave(row, stateOf(rowKey));
+        }, 0);
+      }}
     >
       <div class="layout-menu-list" role="group" aria-label=${label}>${rows}</div>
       <span class="layout-menu-surface" aria-hidden="true"></span>
@@ -636,6 +656,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const own = !!chosen && !named.some(([, day]) => dateValue(day) === chosen);
     const [y, m, d] = chosen.split('-').map(Number);
     return menu(
+      rowKey,
       'date',
       session.ha('ui.components.todo.item.due', 'Due date'),
       html`${choice(!chosen, nothing, s.noDate, '', (ev) =>
@@ -683,6 +704,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       write(rowKey, { due: { ...draftOfRow(rowKey).due, timeOn: true, time } });
     };
     return menu(
+      rowKey,
       'time',
       s.time,
       html`${
@@ -788,13 +810,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
             date?.text ?? s.addDate,
             date ? { label: session.inDirection(`${dueLabel}, ${date.text}`) } : {},
           );
-    if (!dated || !list.keeps.time) return dateButton;
-    const required = needsTime(list);
-    const time = setTime(draft.due, list);
+    // One template whatever is drawn, so the date button stays the element a menu it opened gives
+    // focus back to, as its first date is picked or cleared.
+    const timed = dated && list.keeps.time;
+    const required = timed && needsTime(list);
+    const time = timed ? setTime(draft.due, list) : '';
     const error = required && !time && state.touched;
     const describe = `todo-add-req-${encodeId(rowKey)}`;
-    const timeButton =
-      state.picking === 'time'
+    const timeButton = !timed
+      ? nothing
+      : state.picking === 'time'
         ? nativeField(rowKey, 'time', s.time, (value) => {
             stateOf(rowKey).picking = undefined;
             stateOf(rowKey).touched = false;
@@ -858,6 +883,19 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
     const open = state.open || holds(rowKey, draft);
+    // Its room glides open or closed as rows arriving and leaving do (backlog item 459), which the
+    // rows' motion leaves to a grid such as this row: where it stood is read now, before the draw,
+    // and only on a draw that opens or closes it.
+    if (state.drawn !== undefined && state.drawn !== open && !host.inert() && motionAllowed()) {
+      const row = rowOf(rowKey);
+      if (row) {
+        glideFrom.set(rowKey, {
+          height: row.getBoundingClientRect().height,
+          margin: getComputedStyle(row).marginBlockEnd,
+        });
+      }
+    }
+    state.drawn = open;
     const describe = `todo-add-${encodeId(rowKey)}`;
     const placeholder = session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item');
     const more = s.moreOptions;
@@ -891,6 +929,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
           const row = ev.currentTarget as HTMLElement;
           const next = ev.relatedTarget as Node | null;
           if (next && row.contains(next)) return;
+          // A menu closing puts focus back where it was before it opened, which WebKit and Firefox
+          // on macOS leave on the card after a press; the menu's close asks once its button has
+          // focus again.
+          if ((ev.target as Element).closest?.('dialog')) return;
           // A part the row redraws away takes focus with it; the title gets it back meanwhile.
           void Promise.resolve().then(() => leave(row, state));
         }}
@@ -1056,6 +1098,38 @@ export function createAddRows(parts: AddRowParts): AddRows {
         .root()
         ?.querySelectorAll<HTMLTextAreaElement>('.todo-add-field, .todo-add-notes')
         .forEach(grow);
+      for (const [rowKey, from] of glideFrom) {
+        glideFrom.delete(rowKey);
+        const row = rowOf(rowKey);
+        if (!row) continue;
+        glides.get(row)?.cancel();
+        const height = row.getBoundingClientRect().height;
+        const margin = getComputedStyle(row).marginBlockEnd;
+        if (Math.abs(height - from.height) < 1 && margin === from.margin) continue;
+        // Laid out as it ends, its tracks at their full size rather than squeezed into the height
+        // of the moment, and clipped by its overflow, which leaves its outline, an inset shadow,
+        // drawn.
+        const frame = (at: number, end: string): Keyframe => ({
+          height: `${at}px`,
+          marginBlockEnd: end,
+          minHeight: '0px',
+          boxSizing: 'border-box',
+          overflow: 'hidden',
+          gridAutoRows: 'max-content',
+          alignContent: 'start',
+        });
+        const glide = row.animate([frame(from.height, from.margin), frame(height, margin)], {
+          duration: GLIDE_MS,
+          easing: GLIDE_EASING,
+        });
+        glides.set(row, glide);
+        glide.finished.then(
+          () => {
+            if (glides.get(row) === glide) glides.delete(row);
+          },
+          () => undefined,
+        );
+      }
     },
     dispose() {
       const own = redraws.get(cardId);

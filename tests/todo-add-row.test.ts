@@ -15,7 +15,9 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { closeMenu } from '../src/rendering/menu';
 import { presets, weekendDays } from '../src/todos/add-row';
+import { retire } from '../src/todos/motion';
 import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -670,6 +672,66 @@ describe('the menus', () => {
     expect(menu(card, 'date')!.open).toBe(false);
     expect(card.shadowRoot!.activeElement).toBe(picker(card, 'date'));
   });
+
+  it('keep their button as a first date is picked or cleared, for focus to go back to', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    const button = picker(card, 'date');
+    await choose(card, 'date', 'Tomorrow');
+    expect([picker(card, 'date'), pickers(card)]).toEqual([button, ['Tomorrow', 'Add Time']]);
+    await choose(card, 'date', 'No date');
+    expect([picker(card, 'date'), pickers(card)]).toEqual([button, ['Add Date']]);
+  });
+
+  /**
+   * Closes a menu as WebKit and Firefox on macOS do after a press opened it: focus goes back to the
+   * card, outside the row, as the dialog closes. Focus starts in the menu, where opening it put it.
+   */
+  function closingToCard(card: Card, which: 'date' | 'time') {
+    const dialog = menu(card, which)!;
+    (dialog.querySelector<HTMLElement>('[autofocus]') ?? dialog).focus();
+    const away = $(card, '.todo-rail-row')!;
+    const close = dialog.close.bind(dialog);
+    dialog.close = () => {
+      const was = card.shadowRoot!.activeElement ?? dialog;
+      close();
+      away.focus();
+      was.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: away }),
+      );
+    };
+    return away;
+  }
+
+  it('keep an empty row open as a press picks Pick a Date…, where focus went back to the card', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    picker(card, 'date')!.click();
+    await settle([card]);
+    closingToCard(card, 'date');
+    const row = [...menu(card, 'date')!.querySelectorAll<HTMLElement>('.layout-menu-row')].pop()!;
+    row.focus();
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    expect($(card, '.todo-add-controls')).not.toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe($(card, '.todo-add-date'));
+  });
+
+  it('close an empty row once a scroll closed their menu with focus left outside it', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    picker(card, 'date')!.click();
+    await settle([card]);
+    closingToCard(card, 'date');
+    closeMenu(menu(card, 'date')!, 'scroll');
+    await settle([card]);
+    expect($(card, '.todo-add-controls')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    expect($(card, '.todo-add-controls')).toBeNull();
+  });
 });
 
 describe('stepping back', () => {
@@ -715,6 +777,21 @@ describe('stepping back', () => {
     expect([ev.defaultPrevented, $(card, '.todo-add-controls')]).toEqual([true, null]);
     ev = await key(card, field(card), 'Escape');
     expect(ev.defaultPrevented).toBe(false);
+  });
+
+  it('puts focus back in its own row, never in a copy of it playing its way out', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    await type(card, field(card), 'Mop');
+    const row = $(card, '.todo-add-row')!;
+    const copy = row.cloneNode(true) as HTMLElement;
+    row.before(copy);
+    retire(copy);
+    const cancel = row.querySelector<HTMLElement>('.todo-add-cancel')!;
+    cancel.focus();
+    cancel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
+    await settle([card]);
+    expect(card.shadowRoot!.activeElement).toBe(row.querySelector('.todo-add-field'));
   });
 
   it('closes an empty row from its notes, and keeps it closed as focus goes back', async () => {

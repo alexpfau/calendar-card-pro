@@ -327,4 +327,7 @@ the card's whole body.
   a switch of body reach `todos.js` through `TodoRuntime.motion`, called before the change: the
   sidebar or the rail slides with what stands beside it, each part of the heading row by its own
   offset so the date navigation stays put, and a new body fades in (`slide.ts`). None of it plays
-  where the system asks for less motion, and a card without lists never calls it.
+  where the system asks for less motion, and a card without lists never calls it. A list's add row
+  is a grid, which the rows' motion leaves to the grid, so it glides its own room open and closed
+  as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
+  `updated`); where it stood is read only on a draw that opens or closes it.
