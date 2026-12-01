@@ -768,11 +768,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   /**
    * Today (spec §7.4, backlog item 546), in sections (`today.ts`): Overdue, for earlier days; Any
    * Time, today's with no time; then Morning, Afternoon and Tonight, where a to-do timed earlier
-   * today stays, overdue there. Every section but Overdue ends with an add row while a list takes
-   * its to-dos: Any Time's with no time, a period's at its next time while it has a full hour
-   * left. One column, or from a wide pane a column per period beside Overdue and Any Time
-   * (`styles.ts`), where a period with nothing left keeps its heading, so no column moves as the
-   * clock passes 12:00 and 17:00; in one column it goes.
+   * today stays, overdue there. Every section but Overdue ends with an add row wherever a list
+   * takes its to-dos: Any Time's with no time, a period's at its next time, or asking for one once
+   * it has no full hour left. A section is drawn with its rows or its add row, empty or not, in one
+   * column as in a column per period from a wide pane (`styles.ts`), so no section comes or goes
+   * as the clock passes 12:00 and 17:00 (backlog item 575).
    */
   const renderToday = (model: Model): TemplateResult => {
     const s = strings();
@@ -792,11 +792,13 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         // A list that keeps a day only with a time takes nothing Any Time adds.
         return timed || list.mask & FEATURE.date ? [{ list }] : [];
       });
-    /** A section's add row, while a list takes its to-dos at a time left, or while it is in use. */
+    /**
+     * A section's add row, while a list takes its to-dos or while it is in use; past a period's
+     * last full hour it asks for a time (backlog item 575).
+     */
     const addRow = (key: string, name: string, timed: boolean, due: Due | undefined) => {
       const lists = offered(timed);
-      const takes = due !== undefined && lists.some((each) => !each.reason);
-      return takes || addRows.busy(key)
+      return lists.some((each) => !each.reason) || addRows.busy(key)
         ? addRows.section({ key, name, timed, due, lists })
         : undefined;
     };
@@ -852,10 +854,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       add: TemplateResult | undefined,
       heading = 'todo-group-heading',
     ) =>
-      html`<section
-        class=${rows.length || add ? 'todo-group todo-section' : 'todo-group todo-section todo-idle'}
-        data-section=${key}
-      >
+      html`<section class="todo-group todo-section" data-section=${key}>
         <h3 class=${heading}>${name}</h3>
         ${rows.length ? renderRows(model, rows, `today:${key}`, meta) : nothing}${add ?? nothing}
       </section>`;
@@ -903,10 +902,14 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             },
           ]
         : []),
-      ...periods.map((period) => ({
-        key: period.id,
-        body: section(period.id, period.name, period.rows, periodMeta, period.add),
-      })),
+      // A period nothing can be added to and nothing is in, as where no list keeps times, is left
+      // out; the clock never leaves one so.
+      ...periods
+        .filter((period) => period.rows.length || period.add)
+        .map((period) => ({
+          key: period.id,
+          body: section(period.id, period.name, period.rows, periodMeta, period.add),
+        })),
     ];
     // Keyed by section, so a section coming or going leaves the others, their rows and the list
     // pictures those draw, where they are (backlog items 459, 547).

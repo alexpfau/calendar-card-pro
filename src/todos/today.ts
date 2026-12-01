@@ -76,8 +76,8 @@ export function periodEnd(period: Period, now: number): number {
 
 /**
  * When a period's add row starts a to-do: its hour, 09:00, 12:00 or 17:00, while that is ahead;
- * past it, the next full hour still in the period; none once no full hour is left, so a to-do it
- * adds is never overdue as it lands.
+ * past it, the next full hour still in the period, so a to-do it adds is never overdue as it lands;
+ * none once no full hour is left, where the row asks for a time (backlog item 575).
  *
  * @param period - The period
  * @param now - The moment
