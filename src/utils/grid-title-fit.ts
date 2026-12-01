@@ -429,8 +429,9 @@ function hasWordWiderThanLine(label: Element, line: number): boolean {
  * label now follows the same rule: "Da…", or "Anna / Works…" for "Anna Workshop", with the title
  * on the line below. A label whose words all fit a line is left as it is, however it wraps, so
  * the card it is on is drawn as it was. Emoji, pictures and icons are boxes the line never breaks
- * inside. A scrolling title's labels are left out: they sit in a row of their own, which
- * reserveScrollingLabelWidths fits.
+ * inside. A scrolling title's labels are left out where they keep a row of their own beside it,
+ * which reserveScrollingLabelWidths fits; where it leaves them unreserved, the title moves to a
+ * line below them (styles.ts) and they are cut as any others are.
  *
  * Reads every label, then writes every label. Runs on titles already reset, so each pass
  * measures every label as it lays out uncut.
@@ -439,7 +440,8 @@ function hasWordWiderThanLine(label: Element, line: number): boolean {
  */
 export function cutGridLabels(targets: GridTitleTarget[]): void {
   const cut = targets.flatMap((target) => {
-    if (target.summary.matches('.summary-scroll') || !titleRowEligible(target)) return [];
+    if (target.summary.matches('.summary-scroll[data-scroll-labels]')) return [];
+    if (!titleRowEligible(target)) return [];
     const line = inlineContentBox(target.summary).width;
     return Array.from(target.summary.children).filter(
       (label) =>

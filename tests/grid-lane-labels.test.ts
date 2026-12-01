@@ -405,16 +405,16 @@ const LINE_WIDTH = 32;
  */
 function labeled(
   lines: string[],
-  options: { emoji?: boolean; scroll?: boolean; row?: 0 | 1 } = {},
+  options: { emoji?: boolean; scroll?: boolean; reserved?: boolean; row?: 0 | 1 } = {},
 ) {
-  const { emoji = false, scroll = false, row = 1 } = options;
+  const { emoji = false, scroll = false, reserved = false, row = 1 } = options;
   const text = lines.join('');
   const block = document.createElement('div');
   block.className = 'grid-event';
   block.innerHTML =
     '<div class="grid-event-disclosure"><div class="event-content">' +
     `<div class="summary-row" style="--calendar-card-grid-title-eligible: ${row}">` +
-    `<div class="summary${scroll ? ' summary-scroll' : ''}">` +
+    `<div class="summary${scroll ? ' summary-scroll' : ''}"${reserved ? ' data-scroll-labels' : ''}>` +
     `<span class="calendar-label${emoji ? ' label-emoji' : ''}" style="display: inline">${text}</span>` +
     '<span class="event-title" style="display: inline">Piano</span>' +
     '</div></div></div></div>';
@@ -468,14 +468,23 @@ describe('a text label in a narrow block', () => {
     expect(cut(labeled(['山田太郎山田', '太郎']))).toEqual([false]);
   });
 
-  it('is not an emoji, a scrolling title or a block too short for its title', () => {
+  it("is not an emoji, a scrolling title's run beside it or a block too short for its title", () => {
     expect(
       cut(
         labeled(['Davids', 'on'], { emoji: true }),
-        labeled(['Davids', 'on'], { scroll: true }),
+        labeled(['Davids', 'on'], { scroll: true, reserved: true }),
         labeled(['Davids', 'on'], { row: 0 }),
       ),
     ).toEqual([false, false, false]);
+  });
+
+  it('is cut above a scrolling title that its labels left no room beside them', () => {
+    // Left unreserved, the run no longer shares the title's line: the title takes one of its own
+    // below (the stylesheet test below), and the labels wrap in the summary as any others do.
+    // Uncut, "Davidson" broke inside the word or kept its whole width and pushed the title out.
+    expect(
+      cut(labeled(['Davids', 'on'], { scroll: true }), labeled(['David'], { scroll: true })),
+    ).toEqual([true, false]);
   });
 
   it('is measured by its box once cut, which its text runs on past', () => {
@@ -589,6 +598,24 @@ describe('the stylesheet', () => {
     }
     // It still wraps between its words, so only the word too wide for its line is cut.
     expect(label?.body).not.toContain('white-space');
+  });
+
+  it('moves a scrolling title below text labels that leave it no room, in the normal fit only', () => {
+    // Beside the labels a 40px lane's title was squeezed to nothing: "David" and no title. The
+    // labels are those reserveScrollingLabelWidths leaves unreserved, so a run that leaves the
+    // title a useful start keeps its line beside it ([data-scroll-labels], unmatched here).
+    const unreserved = '.summary-scroll:not([data-scroll-labels])';
+    const own = rules.filter(({ selectors }) => selectors.includes(unreserved));
+    const normal =
+      ".grid-event:not( [data-grid-title-fit='measuring'], [data-grid-title-fit='compact'], [data-grid-title-fit='blank'] ) .grid-event-disclosure ";
+    const trigger = `${unreserved}:has(> .calendar-label:not(.label-emoji))`;
+    expect(own.map(({ selectors, body }) => [selectors.replace(normal, ''), body.trim()])).toEqual([
+      [trigger, 'flex-wrap: wrap;'],
+      [`${trigger} > .event-title.title-scrollable`, 'flex-basis: 100%;'],
+      [`${trigger} > :has(+ .event-title)`, 'margin-inline-end: 0;'],
+      [`${unreserved} > .calendar-label:not(.label-emoji)`, 'min-width: 0;'],
+    ]);
+    for (const { selectors } of own) expect(selectors.startsWith(normal)).toBe(true);
   });
 
   it('lets a cut label shrink beside a picture in the one-line fallback, and leaves one out', () => {

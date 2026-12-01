@@ -7578,6 +7578,58 @@ export const cardStyles = css`
     }
   }
 
+  /* A scrolling title whose text labels leave it no readable room beside them takes a line of
+     its own below them, across the block, where it scrolls as it would anywhere. Beside them it
+     was squeezed to nothing: in a 40px lane, "David" and no title at all. The labels are those
+     reserveScrollingLabelWidths leaves unreserved (grid-title-fit.ts), so a run that leaves the
+     title a useful start keeps its line beside it. They wrap between their words, never inside
+     one, and a word too wide for its line is cut with "…", as beside a title that wraps
+     (cutGridLabels). Only in the normal fit: the measuring, compact and blank fits lay the line
+     out themselves. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji)) {
+    flex-wrap: wrap;
+  }
+
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji))
+    > .event-title.title-scrollable {
+    flex-basis: 100%;
+  }
+
+  /* The gap the last label keeps before the title, which is below it now. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji))
+    > :has(+ .event-title) {
+    margin-inline-end: 0;
+  }
+
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels])
+    > .calendar-label:not(.label-emoji) {
+    min-width: 0;
+  }
+
   /* The first word of a labeled title fits the rest of the label's line, and is cut with its
      own ellipsis when it is wider: "Birth… / lunch" beside a picture. Without this a word
      too wide for what the labels leave wraps below them, and the label sits alone on the
