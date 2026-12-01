@@ -3255,6 +3255,8 @@ class CalendarCardPro extends LitElement {
       this._todoHold = null;
       this._todoCold = false;
     }
+    // The new body fades in once drawn (backlog item 459).
+    if (shown !== was) this._todos?.motion?.(this._todoHost, 'body');
     this._todosShown = shown;
     this._storeTodoChoice({ surface: shown ? 'todos' : 'calendar', ...also });
     this._reconcileDock();
@@ -3509,6 +3511,8 @@ class CalendarCardPro extends LitElement {
    */
   private _toggleLeft(): void {
     if (this._isBeingEdited) return;
+    // Measured before it changes, so it slides from where it is (backlog item 459).
+    this._todos?.motion?.(this._todoHost, 'left');
     this._sidebarShown = this._storedSidebar = !this._sidebarShown;
     // Pressed in the To-dos body, it opens the rail, and the sidebar met on the way back is not
     // opening: `updated` lets go of this before then.

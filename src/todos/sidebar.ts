@@ -26,6 +26,7 @@ import { fillLists, fillToday, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
+import { createRowMotion, leaving } from './motion';
 import { addSession, checkoffText, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow, inRun } from './row-drag';
@@ -200,6 +201,9 @@ export function createSidebar(
 
   const strings = () => session.strings();
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
+  /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
+  const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
+  const motion = createRowMotion(() => host.inert());
 
   // Lists mode's rows drag (backlog item 551): each list's block is somewhere to drop a row.
   const rowDrag = createRowDrag(session, {
@@ -472,7 +476,8 @@ export function createSidebar(
   const press = (ev: MouseEvent, row: RowModel) => {
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
-    const moved = Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS;
+    const moved =
+      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box, ev);
     if (
       host.inert() ||
       moved ||
@@ -533,6 +538,7 @@ export function createSidebar(
   const chooseMode = (next: SidebarMode) => {
     if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
     host.store({ sidebarMode: next });
+    motion.skip();
     release();
     host.requestUpdate();
   };
@@ -930,11 +936,13 @@ export function createSidebar(
                     ? session.label(model.lists.find((list) => list.id === slot.listId)!)
                     : undefined,
                   press: (ev) => press(ev, slot),
-                  open: (anchor) =>
+                  open: (anchor, ev) => {
+                    if (motion.moving(anchor, ev)) return;
                     openPopover(
                       itemSession(session, slot.listId, slot.key, () => host.requestUpdate()),
                       anchor,
-                    ),
+                    );
+                  },
                   prefix: 'todo-sb',
                   keys:
                     list && run > 1 && rowDrag.reorderable(list, slot)
@@ -1050,6 +1058,8 @@ export function createSidebar(
       ? titleRoom < TWO_LINE_BELOW + TWO_LINE_HYSTERESIS
       : titleRoom < TWO_LINE_BELOW;
     lastReadings.set(host, { readings, twoLine });
+    // A new measurement shares the room out afresh, which is drawn at once.
+    motion.skip();
     host.requestUpdate();
   };
 
@@ -1072,6 +1082,7 @@ export function createSidebar(
     if (host.inert()) return;
     if (modeOf(session.model()) !== 'today') {
       host.store({ sidebarMode: 'today' });
+      motion.skip();
       release();
     }
     toOverdue = true;
@@ -1089,6 +1100,7 @@ export function createSidebar(
     },
 
     render(): TemplateResult {
+      motion.before(scroller());
       rowDrag.beforeRender();
       const s = strings();
       const model = session.model();
@@ -1266,9 +1278,12 @@ export function createSidebar(
     updated(): void {
       rowDrag.updated();
       const surface = root();
+      motion.after(scroller());
       if (!surface) return;
       if (toOverdue) {
-        const heading = surface.querySelector<HTMLElement>('.todo-sb-section-overdue');
+        const heading = [...surface.querySelectorAll<HTMLElement>('.todo-sb-section-overdue')].find(
+          (each) => !leaving(each),
+        );
         if (heading) {
           toOverdue = false;
           const target =
@@ -1313,7 +1328,8 @@ export function createSidebar(
         const block = surface.querySelector<HTMLElement>(
           `[data-block-key="${CSS.escape(moreFocus)}"]`,
         );
-        if (!block?.querySelector(':scope > button.todo-sb-more')) {
+        const more = [...(block?.querySelectorAll(':scope > button.todo-sb-more') ?? [])];
+        if (!more.some((each) => !leaving(each))) {
           const active = deepActive();
           if (!active || active === document.body || active === session.focusTarget()) {
             const target =
@@ -1364,6 +1380,7 @@ export function createSidebar(
 
     dispose(): void {
       disposed = true;
+      motion.dispose();
       clearTimeout(idle);
       for (const timer of sentTimers) clearTimeout(timer);
       sentTimers.clear();

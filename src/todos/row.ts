@@ -18,8 +18,11 @@ import type { TodoPopoverSession } from '../interaction/popover-model';
 export interface RowOptions {
   /** A press on its checkbox. */
   readonly press: (ev: MouseEvent) => void;
-  /** A press on its details, beside the control pressed. */
-  readonly open: (anchor: Element) => void;
+  /**
+   * A press on its details, beside the control pressed, with the click: its `detail` is 0 where
+   * the keyboard or assistive technology pressed the focused control, not a pointer.
+   */
+  readonly open: (anchor: Element, ev: MouseEvent) => void;
   /**
    * Its ids' prefix, so two surfaces of one card never share an id; the details button is also
    * described by the element `<prefix>-edit` holds ("Edit item").
@@ -97,7 +100,7 @@ export function rowTemplate(
         aria-label=${s.moreOptions}
         aria-describedby=${described}
         title=${s.moreOptions}
-        @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
+        @click=${(ev: MouseEvent) => options.open(ev.currentTarget as Element, ev)}
       >
         <svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d=${ICON_INFO}></path>
@@ -126,7 +129,7 @@ export function rowTemplate(
         aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
         aria-describedby=${described}
         aria-keyshortcuts=${options.keys ?? nothing}
-        @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
+        @click=${(ev: MouseEvent) => options.open(ev.currentTarget as Element, ev)}
       >
         <span class="todo-check"
           ><span class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}></span></span
@@ -157,7 +160,7 @@ export function rowTemplate(
       aria-label=${name}
       aria-describedby=${`${options.prefix}-edit ${described}`}
       aria-keyshortcuts=${options.keys ?? nothing}
-      @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
+      @click=${(ev: MouseEvent) => options.open(ev.currentTarget as Element, ev)}
     >
       <span class="todo-text">${body}</span>
     </button>
