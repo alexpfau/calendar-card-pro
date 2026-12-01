@@ -157,6 +157,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_heldModes',
     '_formDataFor',
     '_mintEntryKey',
+    '_mintButtonKey',
     '_mintTodoListKey',
     '_localizeValue',
     '_back',

@@ -2138,6 +2138,8 @@ Five things are easy to get wrong:
   entry and button carries a key the editor keeps beside its list (`_entryKeys`,
   `_buttonKeys`). An entry's page is keyed by its key, and a button's row is drawn with Lit's
   keyed `repeat` by it, so a removal above either cannot hand it another's forms and listeners.
+  Where a configuration from outside the editor changes either list, nothing says which member is
+  which, so every key of that list retires instead (`write-frames.ts` › `keysFromOutside`).
   What Home Assistant's Visibility editor last sent is kept by entry key too
   (`_emittedConditions`), so a move keeps an open condition open. Its forms write through a frame
   (`write-frames.ts` › `OwnedFrame`) that resolves the key when the change arrives, re-reads the
@@ -2306,14 +2308,17 @@ calendar's entries keep their order, so the n-th entry of a calendar keeps the n
 A configuration from outside the editor, such as YAML edited elsewhere, another tab or Home
 Assistant's own Undo, keeps to no such rule and says nothing of which entry is which: an entry moved
 cannot be told from two edited in place, nor one entry from another holding the same, and a revert
-can hand an entry what another held a moment before. So `entryKeysFromOutside` keeps every key only
+can hand an entry what another held a moment before. So `keysFromOutside` keeps every key only
 for a list left exactly as it was, written the same way; any other change to `entities` gives every
-entry a new key, closing an open entry page, and a late edit from it writes nothing. Closing a page
-is always safe; writing onto an entry the page was not opened for is not, so do not match entries by
-place, calendar or content there. A configuration matching an earlier write rather than the last is
-a change from outside too, never passed over: it cannot be told from a genuine revert, and passing
-a revert over would leave the editor holding what Home Assistant does not, for its next write to
-put back.
+entry a new key, closing an open entry page, and a late edit from it writes nothing. The toolbar's
+buttons say no more of which is which, so `toolbar.buttons` takes the same rule, closing every open
+button row; until v7.0 a list of the same length kept its keys by place, and a row left open across
+such a change wrote to whichever button took its place. Closing a page or a row is always safe;
+writing onto an entry or a button it was not opened for is not, so do not match entries or buttons
+by place, calendar or content there. A configuration matching an earlier write rather than the
+last is a change from outside too, never passed over: it cannot be told from a genuine revert, and
+passing a revert over would leave the editor holding what Home Assistant does not, for its next
+write to put back.
 
 **A calendar's page belongs to no layout.** Its options are stored once and apply wherever a
 layout reads them, so its fields are built for every layout the card can show, plus the one a

@@ -1599,9 +1599,10 @@ export class CalendarCardProEditor extends LitElement {
     // Anything else is a change from outside, an echo of an earlier write included: what it holds
     // cannot tell it from a genuine revert, such as Home Assistant's own Undo, and passing a revert
     // over would leave the editor holding what Home Assistant does not, for its next write to put
-    // back. Read as a change from outside, it can only close a page (`entryKeysFromOutside`). Home
-    // Assistant answers each write with what it holds once the write settles
-    // (`hui-element-editor.ts` › `_updateConfigElement`), so it sends no echo a later write overtook.
+    // back. Read as a change from outside, it can only close an entry's page or a button's row
+    // (`keysFromOutside`). Home Assistant answers each write with what it holds once the write
+    // settles (`hui-element-editor.ts` › `_updateConfigElement`), so it sends no echo a later write
+    // overtook.
     const isEcho =
       isPreviewEcho ||
       (this._lastDispatched !== undefined && Value.equalConfigs(rawConfig, this._lastDispatched));
@@ -1609,15 +1610,15 @@ export class CalendarCardProEditor extends LitElement {
     // Anything else means the YAML changed under Quick Setup, which then has nothing to restore.
     if (session !== undefined && !isEcho) this._quickSetup = undefined;
 
-    // An echo of the editor's own write holds the entries its keys were moved with, or a Quick
-    // Setup preview, which rebuilds the list a calendar at a time. A change from outside says
-    // nothing of which entry is which, so where it changed the list at all every key retires with
-    // its page: a form left open for one then writes to no entry (`write-frames.ts` ›
-    // `entryKeysFromOutside`).
+    // An echo of the editor's own write holds the entries and buttons its keys were moved with, or
+    // a Quick Setup preview, which rebuilds the entries a calendar at a time. A change from outside
+    // says nothing of which entry or toolbar button is which, so where it changed either list at
+    // all every key of that list retires with its page or its row: a form left open for one then
+    // writes to nothing (`write-frames.ts` › `keysFromOutside`).
     const entities = Array.isArray(config.entities) ? config.entities : [];
     if (isEcho) this._carryEntryKeys(entities);
     else {
-      this._entryKeys = WriteFrames.entryKeysFromOutside(
+      this._entryKeys = WriteFrames.keysFromOutside(
         this._config?.entities ?? [],
         this._entryKeys,
         entities,
@@ -1630,6 +1631,17 @@ export class CalendarCardProEditor extends LitElement {
         return kind !== 'entry' || kept.has(owner);
       });
       if (added.length !== this._added.size) this._added = new Set(added);
+
+      this._buttonKeys = WriteFrames.keysFromOutside(
+        this._config ? Buttons.writtenButtons(this._config) : [],
+        this._buttonKeys,
+        Buttons.writtenButtons(config),
+        this._mintButtonKey,
+      );
+      // A button's row stays open while its button stays.
+      const buttons = new Set(this._buttonKeys);
+      const open = [...this._openButtons].filter((key) => buttons.has(key));
+      if (open.length !== this._openButtons.size) this._openButtons = new Set(open);
     }
 
     // A to-do list names itself, as a calendar entry need not: each list keeps its key wherever
@@ -3336,6 +3348,9 @@ export class CalendarCardProEditor extends LitElement {
 
   /** Makes a key for an entry the list did not hold. */
   private _mintEntryKey = (): number => this._nextEntryKey++;
+
+  /** Makes a key for a toolbar button the list did not hold. */
+  private _mintButtonKey = (): number => this._nextButtonKey++;
 
   /**
    * The entries' keys, kept by place for a list whose length moved without the editor moving
@@ -11986,8 +12001,10 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The buttons' keys, made afresh for a list whose length the editor did not change itself,
-   * such as one edited in YAML.
+   * The buttons' keys, made afresh, closing every row, for a list whose length moved without its
+   * keys moving with it, as a Quick Setup preview, which replaces the toolbar, moves it. Moving,
+   * adding and removing a button move the keys with it, Undo puts back the keys it held, and a
+   * change from outside sets them (`setConfig`).
    *
    * @param length - How many buttons the list holds
    * @returns A key per button, in order
