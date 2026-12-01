@@ -246,10 +246,15 @@ column:
 | ---------- | ----------------- | ------- | --------------------------------------------------------------------------------------------------- |
 | `day_line` | string or boolean | `auto`  | `auto` draws it while a list shows on calendar days, `true` on any card with lists, `false` nowhere |
 
-- The line runs from a day's first row to its last, across the gaps between them, and breaks
-  between days. It never covers an event's bar and stops 2px short of each circle, above and
-  below alike, so a transparent card or a tinted event shows through. **+N more**, the overdue
+- On untinted events, the line runs from a day's first row to its last, across the gaps between
+  them, and breaks between days. It never covers an event's bar and stops 2px short of each
+  circle, above and below alike, so a transparent card shows through. **+N more**, the overdue
   count on the date and a day's **No events** get none.
+- Where `event_background_opacity` tints the events, the line keeps out of their boxes and the
+  gaps between them, as their bars do. Each circle carries it below as a stem with a rounded end,
+  and two to-dos in a row share one line from circle to circle. A to-do with a time ends its stem
+  4px above the end of its row, a title that wraps ends it beside its last line, and a to-do of
+  one line stands as a bare circle. A stem ends there whatever `event_gap` is.
 - It is as wide as the bars, `vertical_line_width`, so `none` hides it with them. Its color is
   `--calendar-card-day-line-color`; see [To-do Colors](/features/theming#to-do-colors).
 - Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
