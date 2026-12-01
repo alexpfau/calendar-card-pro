@@ -1,0 +1,821 @@
+/**
+ * The to-do surfaces' motion (backlog item 459), with the real `todos.js` behind the card's own
+ * loader and only Home Assistant, the layout and the animation API faked: a row that leaves stays
+ * in its place, out of every query, and closes its room, so what follows it moves with it; a row
+ * that arrives opens its room; a press on a row that moves is ignored until it stops; the sidebar
+ * and the rail slide with what stands beside them while the date navigation stays where it is; a
+ * new body fades in. None of it delays a write, focus or what is announced, and none of it plays
+ * where the system asks for less motion.
+ */
+
+import { css } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import {
+  GLIDE_DELAY_MS,
+  GLIDE_EASING,
+  GLIDE_MS,
+  LEAVE_MS,
+  MOUNT_QUIET_MS,
+  createRowMotion,
+} from '../src/todos/motion';
+import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from '../src/todos/slide';
+import { todoStyles } from '../src/todos/styles';
+import { FOLD_IDLE_MS } from '../src/todos/view';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const ANNA = 'calendar.anna';
+const CHORES = 'todo.chores';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  updateComplete: Promise<unknown>;
+};
+
+const LISTS = {
+  [CHORES]: { state: '4', attributes: { supported_features: 127, friendly_name: 'Chores' } },
+};
+const ITEMS = [
+  pushed('w1', 'Water the plants', { due: '2026-11-19' }),
+  pushed('b1', 'Bins out', { due: '2026-11-20' }),
+  pushed('v1', 'Vacuum', { due: '2026-11-24' }),
+  pushed('m1', 'Mop the floor', { due: '2026-11-26' }),
+  pushed('d1', 'Dust the shelves'),
+  pushed('c1', 'Clean the windows', { status: 'completed' }),
+];
+
+function home(lists: Record<string, unknown> = LISTS) {
+  const fake = fakeTodoHass({ lists: lists as typeof LISTS });
+  const hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [ANNA]: {
+        entity_id: ANNA,
+        state: 'off',
+        attributes: { friendly_name: 'Anna' },
+        last_changed: '2026-11-20T08:00:00Z',
+      },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+  } as unknown as Types.Hass;
+  return { fake, hass };
+}
+
+type Home = ReturnType<typeof home>;
+
+const CARD = {
+  todo_lists: [CHORES],
+  view: 'month',
+  toolbar: { show: true },
+  title: 'Family',
+};
+
+/** What the animation API was asked to play. */
+interface Played {
+  readonly target: Element;
+  readonly keyframes: Keyframe[];
+  readonly options: KeyframeAnimationOptions;
+  canceled: boolean;
+  finish(): void;
+}
+
+let recorder: Recorder;
+let played: Played[];
+let reduce: boolean;
+
+/**
+ * Where the fake layout paints an element: the calendar column, its title and the pane beside the
+ * left column where one is drawn, at the card's start where not; the date navigation's arrows at
+ * the row's end whatever happens; anything else a 300 × 44 box.
+ */
+function rectOf(element: Element): DOMRect {
+  const docked = !!element.closest('.todo-dock') || !!element.closest('.two-panes');
+  if (element.matches('ha-card')) return new DOMRect(0, 0, 860, 560);
+  // The arrows' group grows beside the chips where its row is wider, its arrows at its end.
+  if (element.matches('.toolbar-heading-end')) {
+    return docked ? new DOMRect(700, 60, 148, 40) : new DOMRect(600, 60, 248, 40);
+  }
+  if (element.matches('.toolbar-identity')) return new DOMRect(docked ? 312 : 40, 60, 200, 40);
+  if (element.matches('.content-container, .todo-pane')) {
+    return new DOMRect(docked ? 304 : 32, 110, 520, 420);
+  }
+  if (element.matches('.todo-sidebar, .todo-rail')) return new DOMRect(40, 110, 256, 420);
+  return new DOMRect(0, 0, 300, 44);
+}
+
+beforeEach(() => {
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  recorder.install();
+  played = [];
+  reduce = false;
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return rectOf(this);
+  });
+  vi.spyOn(Element.prototype, 'animate').mockImplementation(function (
+    this: Element,
+    keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+    options?: number | KeyframeAnimationOptions,
+  ) {
+    let finish!: () => void;
+    let abort!: (reason: unknown) => void;
+    const finished = new Promise((resolve, reject) => {
+      finish = () => resolve(undefined);
+      abort = reject;
+    });
+    // As in a browser, a canceled animation's promise rejects.
+    finished.catch(() => undefined);
+    const record: Played = {
+      target: this,
+      keyframes: keyframes as Keyframe[],
+      options: options as KeyframeAnimationOptions,
+      canceled: false,
+      finish,
+    };
+    played.push(record);
+    return {
+      finished,
+      cancel: () => {
+        record.canceled = true;
+        abort(new DOMException('canceled', 'AbortError'));
+      },
+    } as unknown as Animation;
+  });
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      (query.includes('prefers-reduced-motion: reduce')
+        ? { matches: reduce, media: query }
+        : matchMedia(query)) as MediaQueryList,
+  );
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  recorder.uninstall();
+});
+
+async function loaded(card: Card): Promise<void> {
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle([card]);
+}
+
+async function mount(at: Home, config: Record<string, unknown> = {}): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...CARD, ...config });
+  card.hass = at.hass;
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, 1200);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await settle([card]);
+  await loaded(card);
+  at.fake.push(CHORES, ITEMS);
+  await settle([card]);
+  return card;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector);
+
+/**
+ * Presses as the keyboard and assistive technology do: Space or Enter on the focused control
+ * clicks it with a `detail` of 0, as `click()` does.
+ */
+async function press(card: Card, selector: string): Promise<void> {
+  const target = $(card, selector);
+  expect(target, selector).not.toBeNull();
+  target!.click();
+  await settle([card]);
+}
+
+/** A pointer's click, which counts its presses in `detail`. */
+const pointer = () =>
+  new PointerEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 });
+
+/** The keyboard's click, which counts none. */
+const keyboard = () => new PointerEvent('click', { detail: 0 });
+
+/** Presses with a pointer: a finger, a pen or a mouse. */
+async function tap(card: Card, selector: string): Promise<void> {
+  const target = $(card, selector);
+  expect(target, selector).not.toBeNull();
+  target!.dispatchEvent(pointer());
+  await settle([card]);
+}
+
+/** Every request the card makes from now on to show a dialog, a to-do's details among them. */
+function dialogs(card: Card): Event[] {
+  const seen: Event[] = [];
+  card.addEventListener('show-dialog', (ev) => seen.push(ev));
+  return seen;
+}
+
+/** Presses, and lets the next animation frame come, where the slide and the fade play. */
+async function pressFrame(card: Card, selector: string): Promise<void> {
+  await press(card, selector);
+  vi.advanceTimersToNextFrame();
+  await settle([card]);
+}
+
+const key = (uid: string) => `uid\n${CHORES}\n${uid}`;
+const row = (card: Card, uid: string) => $(card, `[data-key="${CSS.escape(key(uid))}"]`);
+
+/** Opens the To-dos view on a destination, then lets the pane's quiet start pass. */
+async function opened(card: Card, at: string): Promise<void> {
+  await press(card, '[data-view="todos"]');
+  await press(card, `.todo-rail [data-at="${CSS.escape(at)}"]`);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await settle([card]);
+  played.length = 0;
+}
+
+/** Checks a row off, has Home Assistant take it, and lets the pane fold it. */
+async function folded(card: Card, at: Home, uid: string): Promise<void> {
+  await press(card, `[data-key="${CSS.escape(key(uid))}"] input`);
+  await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+  last(at.fake.calls).resolve();
+  at.fake.push(
+    CHORES,
+    ITEMS.map((item) => (item.uid === uid ? { ...item, status: 'completed' } : item)),
+  );
+  await settle([card]);
+  played.length = 0;
+  // The pane folds 5 s after the press, the last thing done in it.
+  await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS - TODO_GRACE_MS);
+  await settle([card]);
+}
+
+/** The last of a list. */
+const last = <T>(list: readonly T[]): T => list[list.length - 1];
+
+/** What played on an element, by the motion's own animations. */
+const on = (element: Element | null) => played.filter((each) => each.target === element);
+
+describe('rows leave and arrive in place (backlog item 459)', () => {
+  it('folds a checked row in place: its copy closes its room, and the Completed fold follows', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    await folded(card, at, 'd1');
+
+    // What the pane says changed at once.
+    expect(row(card, 'd1')).toBeNull();
+    expect($(card, '.todo-fold')?.getAttribute('aria-label')).toBe('Completed, 2');
+    // Its copy stands where it was, in the flow, out of every query and out of reach.
+    const ghost = $(card, '.todo-pane-body [data-motion="leave"]')!;
+    expect(ghost).not.toBeNull();
+    expect(ghost.parentElement?.dataset.group).toBe(`list:${CHORES}`);
+    expect(ghost.inert).toBe(true);
+    expect(ghost.getAttribute('aria-hidden')).toBe('true');
+    expect(ghost.style.position).not.toBe('absolute');
+    expect(ghost.querySelector('[id], [data-key]')).toBeNull();
+    expect(ghost.hasAttribute('data-key')).toBe(false);
+    // It fades, then closes its room; the fold after it moves by layout, with nothing of its own.
+    const fold = $(card, '.todo-fold-row')!;
+    expect(ghost.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const [fade, close] = on(ghost);
+    expect(last(fade.keyframes)).toMatchObject({ opacity: 0 });
+    expect(fade.options).toMatchObject({ duration: LEAVE_MS });
+    expect(last(close.keyframes)).toMatchObject({ height: '0px', minHeight: '0px' });
+    expect(close.options).toMatchObject({
+      duration: GLIDE_MS,
+      delay: GLIDE_DELAY_MS,
+      easing: GLIDE_EASING,
+    });
+    expect(played.filter((each) => each.target.closest('.todo-group'))).toEqual([]);
+
+    close.finish();
+    await settle([card]);
+    expect(ghost.isConnected).toBe(false);
+  });
+
+  it('takes a whole section that went with its row, and leaves the next one’s rows alone', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, 'scheduled');
+    expect($(card, '[data-group="scheduled:day:2026-11-24"]')).not.toBeNull();
+    await folded(card, at, 'v1');
+
+    const ghost = $(card, '.todo-pane-body [data-motion="leave"]')!;
+    expect(ghost.matches('section.todo-group')).toBe(true);
+    expect($(card, '[data-group="scheduled:day:2026-11-24"]')).toBeNull();
+    expect(played.filter((each) => each.target.matches('[data-key]'))).toEqual([]);
+  });
+
+  it('opens room for a row that arrives, and fades it in', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    at.fake.push(CHORES, [...ITEMS, pushed('a1', 'Air the beds')]);
+    await settle([card]);
+
+    const [open, fade] = on(row(card, 'a1'));
+    expect(open.keyframes[0]).toMatchObject({ height: '0px', minHeight: '0px' });
+    expect(open.options).toMatchObject({ duration: GLIDE_MS, fill: 'backwards' });
+    expect(fade.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(fade.options).toMatchObject({ fill: 'backwards' });
+    // Only the row itself plays; the rest move by layout.
+    expect(played.map((each) => each.target)).toEqual([row(card, 'a1'), row(card, 'a1')]);
+  });
+
+  it('ignores a pointer’s press on a row the closing room moves, and takes one once it has closed', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, 'scheduled');
+    await folded(card, at, 'v1');
+    expect($(card, '.todo-pane-body [data-motion="leave"]')).not.toBeNull();
+
+    // Mop the floor keeps its place in its own section, so only the motion tells it moved.
+    const box = `[data-key="${CSS.escape(key('m1'))}"] input`;
+    await tap(card, box);
+    expect($<HTMLInputElement>(card, box)?.checked).toBe(false);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'v1', status: 'completed' },
+    ]);
+
+    await tap(card, box);
+    expect($<HTMLInputElement>(card, box)?.checked).toBe(true);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(last(at.fake.calls)?.message.service_data).toEqual({ item: 'm1', status: 'completed' });
+  });
+
+  it('takes the keyboard’s press on a row the closing room moves, on its details and its checkbox', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, 'scheduled');
+    await folded(card, at, 'v1');
+    expect($(card, '.todo-pane-body [data-motion="leave"]')).not.toBeNull();
+    const shown = dialogs(card);
+
+    // Space or Enter lands on the focused control wherever it is drawn; a pointer may have missed.
+    const mop = `[data-key="${CSS.escape(key('m1'))}"]`;
+    await tap(card, `${mop} .todo-body`);
+    expect(shown).toEqual([]);
+    await press(card, `${mop} .todo-body`);
+    expect(shown).toHaveLength(1);
+
+    await tap(card, `${mop} input`);
+    expect($<HTMLInputElement>(card, `${mop} input`)?.checked).toBe(false);
+    await press(card, `${mop} input`);
+    expect($<HTMLInputElement>(card, `${mop} input`)?.checked).toBe(true);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'v1', status: 'completed' },
+      { item: 'm1', status: 'completed' },
+    ]);
+  });
+
+  it('takes the keyboard’s press on a sidebar row the closing room moves, where a pointer’s waits', async () => {
+    const GROCERIES = 'todo.groceries';
+    const at = home({
+      ...LISTS,
+      [GROCERIES]: {
+        state: '2',
+        attributes: { supported_features: 127, friendly_name: 'Groceries' },
+      },
+    });
+    const card = await mount(at, { todo_lists: [CHORES, GROCERIES] });
+    // Chores shows its two rows whole, and Groceries its own under them.
+    at.fake.push(CHORES, ITEMS.slice(0, 2));
+    at.fake.push(GROCERIES, [pushed('g1', 'Butter'), pushed('g2', 'Eggs')]);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(MOUNT_QUIET_MS);
+    await settle([card]);
+    // Bins out goes elsewhere: its copy closes its room, and Butter follows in its own block.
+    at.fake.push(CHORES, ITEMS.slice(0, 1));
+    await settle([card]);
+    expect($(card, '.todo-sb [data-motion="leave"]')).not.toBeNull();
+    const shown = dialogs(card);
+
+    const butter = `.todo-sb [data-key="${CSS.escape(`uid\n${GROCERIES}\ng1`)}"]`;
+    await tap(card, `${butter} .todo-body`);
+    expect(shown).toEqual([]);
+    await press(card, `${butter} .todo-body`);
+    expect(shown).toHaveLength(1);
+
+    const box = $<HTMLInputElement>(card, `${butter} input`)!;
+    await tap(card, `${butter} input`);
+    expect(box.checked).toBe(false);
+    await press(card, `${butter} input`);
+    expect(box.checked).toBe(true);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'g1', status: 'completed' },
+    ]);
+  });
+
+  it('delays no write, focus or announced state while it plays', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    // Focus on the row about to fold.
+    $(card, `[data-key="${CSS.escape(key('d1'))}"] .todo-body`)!.focus();
+    await folded(card, at, 'd1');
+    expect($(card, '.todo-pane-body [data-motion="leave"]')).not.toBeNull();
+
+    // Focus went to its neighbor at once, the copy still on screen.
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, `[data-key="${CSS.escape(key('m1'))}"] .todo-body`),
+    );
+    // A row above the copy takes its press, and its write goes after the window as ever.
+    await press(card, `[data-key="${CSS.escape(key('w1'))}"] input`);
+    expect($<HTMLInputElement>(card, `[data-key="${CSS.escape(key('w1'))}"] input`)?.checked).toBe(
+      true,
+    );
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(last(at.fake.calls)?.message.service_data).toEqual({ item: 'w1', status: 'completed' });
+  });
+
+  it('plays nothing across a change of destination', async () => {
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    await press(card, '.todo-rail [data-at="today"]');
+    expect($(card, '[data-motion]')).toBeNull();
+    expect(played).toEqual([]);
+  });
+
+  it('plays nothing where the system asks for less motion', async () => {
+    reduce = true;
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    await folded(card, at, 'd1');
+    expect(row(card, 'd1')).toBeNull();
+    expect($(card, '[data-motion]')).toBeNull();
+    at.fake.push(CHORES, [...ITEMS, pushed('a1', 'Air the beds')]);
+    await settle([card]);
+    expect(played).toEqual([]);
+  });
+});
+
+describe('a surface’s rows side by side (backlog item 459)', () => {
+  /**
+   * Two list cards in a grid, three rows each, under a root: the board's shape. Side by side, the
+   * second card stands 320 px to the right; stacked, as a narrow board draws them, below the
+   * first. Every row is 300 × 44, a card's rows one under another.
+   */
+  function board(stacked = false) {
+    const root = document.createElement('div');
+    root.innerHTML = `<div class="board" style="display:grid">${['a', 'b']
+      .map(
+        (card) =>
+          `<section class="card" style="display:flex;flex-direction:column"><div class="rows" style="display:flex;flex-direction:column">${[
+            1, 2, 3,
+          ]
+            .map(
+              (n) =>
+                `<div class="todo-row" data-key="${card}${n}"><span class="todo-title">${card}${n}</span></div>`,
+            )
+            .join('')}</div></section>`,
+      )
+      .join('')}</div>`;
+    document.body.append(root);
+    const rows = (card: string) =>
+      root.querySelector(`.card:nth-child(${card === 'a' ? 1 : 2}) .rows`)!;
+    const place = (element: Element): DOMRect => {
+      const card = element.closest('.card');
+      if (!card) return new DOMRect(0, 0, 640, 300);
+      const second = card !== root.querySelector('.card');
+      const [left, top] = second ? (stacked ? [0, 144] : [320, 0]) : [0, 0];
+      const row = element.closest('[data-key]');
+      if (!row) return new DOMRect(left, top, 300, 132);
+      const index = [...row.parentElement!.children].indexOf(row);
+      return new DOMRect(left, top + index * 44, 300, 44);
+    };
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return place(this);
+    });
+    const row = (key: string) => root.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+    return { root, rows, row };
+  }
+
+  /** A motion over the root, past its first quiet. */
+  function motionOver(root: Element) {
+    const motion = createRowMotion();
+    motion.before(root);
+    motion.after(root);
+    vi.advanceTimersByTime(MOUNT_QUIET_MS);
+    return motion;
+  }
+
+  it('ignores presses only where a closing room moves things: after it in its own card', () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    const [a1, a2, a3, b3] = [row('a1'), row('a2'), row('a3'), row('b3')];
+    motion.before(root);
+    a2.remove();
+    motion.after(root);
+    expect(rows('a').querySelector('[data-motion="leave"]')).not.toBeNull();
+    expect(motion.moving(a3, pointer())).toBe(true);
+    expect(motion.moving(a1, pointer())).toBe(false);
+    // The card beside it stands still.
+    expect(motion.moving(b3, pointer())).toBe(false);
+    // The keyboard presses the focused control wherever it is drawn.
+    expect(motion.moving(a3, keyboard())).toBe(false);
+  });
+
+  it('ignores presses on the cards a closing room moves down, where the board stacks them', () => {
+    const { root, row } = board(true);
+    const motion = motionOver(root);
+    const b3 = row('b3');
+    motion.before(root);
+    row('a2').remove();
+    motion.after(root);
+    expect(motion.moving(b3, pointer())).toBe(true);
+  });
+
+  it('lets a lower card be pressed where a taller card beside the changing one holds their row', () => {
+    const { root, row } = board();
+    const third = document.createElement('section');
+    third.className = 'card third';
+    third.innerHTML = '<div class="rows"><div class="todo-row" data-key="c1"></div></div>';
+    root.querySelector('.board')!.append(third);
+    // The first card holds two rows but is stretched to the second's height; the third is below.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.closest('.third')) return new DOMRect(0, 276, 300, 44);
+      const card = this.closest('.card');
+      if (!card) return new DOMRect(0, 0, 640, 400);
+      const first = card === root.querySelector('.card');
+      if (this === card) return new DOMRect(first ? 0 : 320, 0, 300, 264);
+      if (this.matches('.rows')) return new DOMRect(first ? 0 : 320, 0, 300, first ? 88 : 264);
+      const each = this.closest('.todo-row')!;
+      const index = [...each.parentElement!.children].indexOf(each);
+      return new DOMRect(first ? 0 : 320, index * 44, 300, 44);
+    });
+    const motion = motionOver(root);
+    motion.before(root);
+    row('a2').remove();
+    motion.after(root);
+    expect(motion.moving(row('c1'), pointer())).toBe(false);
+  });
+
+  it('lets a real row open the rest of the room its pending row was opening, where it stood', () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    const pending = document.createElement('div');
+    pending.className = 'todo-row todo-pending-row';
+    pending.innerHTML = '<span class="todo-title">Butter</span>';
+    motion.before(root);
+    rows('a').insertBefore(pending, row('a2'));
+    motion.after(root);
+    // Home Assistant answers while it is still 20 px tall: the real row comes in its place.
+    const real = document.createElement('div');
+    real.className = 'todo-row';
+    real.dataset.key = 'butter';
+    real.innerHTML = '<span class="todo-title">Butter</span>';
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.closest('[data-motion]')) return new DOMRect(0, 44, 300, 20);
+      if (this.closest('[data-key="butter"]')) return new DOMRect(0, 64, 300, 44);
+      return new DOMRect(0, 0, 640, 300);
+    });
+    motion.before(root);
+    pending.remove();
+    rows('a').insertBefore(real, row('a2'));
+    played.length = 0;
+    motion.after(root);
+    expect(root.querySelector('[data-motion]')).toBeNull();
+    const [open] = on(real);
+    expect(open.keyframes[0].height).toBe('20px');
+    expect(last(open.keyframes).height).toBe('44px');
+  });
+
+  it('keeps holding what follows a row that left before its room had opened', async () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    motion.before(root);
+    const added = document.createElement('div');
+    added.className = 'todo-row';
+    added.dataset.key = 'a2b';
+    rows('a').insertBefore(added, row('a3'));
+    motion.after(root);
+    // It goes again at once, as a pending row does when Home Assistant answers quickly.
+    motion.before(root);
+    added.remove();
+    motion.after(root);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(motion.moving(row('a3'), pointer())).toBe(true);
+  });
+
+  it('takes no row in the card beside one that left for its replacement', () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    motion.before(root);
+    row('a2').remove();
+    const added = document.createElement('div');
+    added.className = 'todo-row';
+    added.dataset.key = 'b4';
+    added.innerHTML = '<span class="todo-title">b4</span>';
+    rows('b').append(added);
+    // Where the fake layout draws it: in the second card, level with where a2 was.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.closest('[data-key="b4"]')) return new DOMRect(320, 88, 300, 44);
+      if (this.closest('[data-motion]')) return new DOMRect(0, 44, 300, 44);
+      return new DOMRect(0, 0, 640, 200);
+    });
+    motion.after(root);
+    const ghost = rows('a').querySelector('[data-motion="leave"]')!;
+    // Each plays on its own: the copy closes its room, the new row opens its own.
+    expect(on(ghost).some((each) => last(each.keyframes).height === '0px')).toBe(true);
+    expect(on(added).some((each) => each.keyframes[0].height === '0px')).toBe(true);
+  });
+
+  it('lets go of a row that arrived once its room has opened', async () => {
+    const { root, rows } = board();
+    const motion = motionOver(root);
+    motion.before(root);
+    const added = document.createElement('div');
+    added.className = 'todo-row';
+    added.dataset.key = 'a4';
+    rows('a').append(added);
+    motion.after(root);
+    expect(motion.moving(added, pointer())).toBe(true);
+    for (const each of on(added)) each.finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(motion.moving(added, pointer())).toBe(false);
+  });
+});
+
+describe('the left column slides, the body fades (backlog item 459)', () => {
+  /** The horizontal offset an animation starts or ends at. */
+  const shift = (frame: Keyframe | undefined) =>
+    Number(/translateX\((-?[\d.]+)px\)/.exec(String(frame?.transform))?.[1]);
+
+  it('slides the sidebar with the calendar and its title, and leaves the date navigation be', async () => {
+    const card = await mount(home());
+    expect($(card, '.todo-sidebar')).not.toBeNull();
+    played.length = 0;
+
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    const ghost = $(card, 'ha-card > .todo-sidebar[data-motion="leave"]')!;
+    expect(ghost).not.toBeNull();
+    expect(ghost.inert).toBe(true);
+    expect(ghost.getAttribute('aria-hidden')).toBe('true');
+    expect(ghost.style.position).toBe('absolute');
+    expect(ghost.id).toBe('');
+    const [out] = on(ghost);
+    expect([shift(out.keyframes[0]), shift(out.keyframes[1])]).toEqual([0, -272]);
+    expect(out.options).toMatchObject({ duration: CLOSE_MS, easing: CLOSE_EASING });
+    for (const part of ['.content-container', '.toolbar-identity']) {
+      const [moved] = on($(card, part));
+      expect([shift(moved.keyframes[0]), shift(moved.keyframes[1])], part).toEqual([272, 0]);
+    }
+    expect(on($(card, '.toolbar-heading-end'))).toEqual([]);
+
+    played.length = 0;
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    // The copy still sliding out goes as the sidebar comes back.
+    expect(ghost.isConnected).toBe(false);
+    const [slide] = on($(card, '.todo-sidebar'));
+    expect([shift(slide.keyframes[0]), shift(slide.keyframes[1])]).toEqual([-272, 0]);
+    expect(slide.options).toMatchObject({ duration: OPEN_MS, easing: OPEN_EASING });
+    expect(on($(card, '.toolbar-heading-end'))).toEqual([]);
+  });
+
+  it('slides an opening sidebar once, and plays nothing on one drawn again', async () => {
+    const card = await mount(home());
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    played.length = 0;
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    expect(on($(card, '.todo-sidebar'))).toHaveLength(1);
+    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(true);
+
+    // Docked again after the card narrowed: the same sidebar, drawn again, plays nothing.
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    played.length = 0;
+    deliverWidth(card, 600);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todo-sidebar')).toBeNull();
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    expect($(card, '.todo-sidebar')).not.toBeNull();
+    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
+    expect(played).toEqual([]);
+
+    // Back from the To-dos view, the new body fades as a whole; the sidebar plays nothing of its own.
+    await pressFrame(card, '[data-view="todos"]');
+    played.length = 0;
+    await pressFrame(card, '[data-view="month"]');
+    expect(on($(card, '.todo-sidebar'))).toEqual([]);
+    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
+    expect(played.map((each) => each.target.className)).toEqual(['todo-dock']);
+  });
+
+  it('slides the rail with the pane, its title inside it, in the To-dos view', async () => {
+    const card = await mount(home());
+    await pressFrame(card, '[data-view="todos"]');
+    played.length = 0;
+
+    await pressFrame(card, '[aria-controls="todo-rail"]');
+    // Back in its surface, which its colors come from, and out of reach.
+    const ghost = $(card, '.todo-view-surface > .todo-rail[data-motion="leave"]')!;
+    expect(ghost).not.toBeNull();
+    expect(ghost.inert).toBe(true);
+    expect(ghost.style.position).toBe('absolute');
+    expect(ghost.querySelector('[data-at], [id]')).toBeNull();
+    const [moved] = on($(card, '.todo-pane'));
+    expect([shift(moved.keyframes[0]), shift(moved.keyframes[1])]).toEqual([272, 0]);
+    // The title rides in the pane.
+    expect(on($(card, '.todo-pane .toolbar-identity'))).toEqual([]);
+  });
+
+  it('fades in the body a switch between the calendar and the To-dos view shows, and no layout', async () => {
+    const card = await mount(home());
+    played.length = 0;
+    await pressFrame(card, '[data-view="todos"]');
+    const [fade] = on($(card, 'ha-card > .todo-view'));
+    expect(fade.keyframes[0]).toMatchObject({ opacity: 0 });
+
+    played.length = 0;
+    await pressFrame(card, '[data-view="month"]');
+    expect(on($(card, 'ha-card > .todo-dock'))).toHaveLength(1);
+
+    played.length = 0;
+    await pressFrame(card, '[data-view="list"]');
+    expect(played).toEqual([]);
+  });
+
+  it('plays nothing where the system asks for less motion', async () => {
+    reduce = true;
+    const card = await mount(home());
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    await pressFrame(card, '[data-view="todos"]');
+    await pressFrame(card, '[aria-controls="todo-rail"]');
+    expect($(card, '[data-motion]')).toBeNull();
+    expect(played).toEqual([]);
+  });
+});
+
+describe('the to-do stylesheet under reduced motion (backlog item 459)', () => {
+  it('stops every transition and animation that moves or fades something', () => {
+    const all = declarations(todoStyles(css).cssText);
+    const reduced = (each: { at: readonly string[] }) =>
+      each.at.some((at) => at.includes('prefers-reduced-motion: reduce'));
+    // Color washes change no place and no opacity; everything else moves or fades.
+    const moves = (value: string) => !/^(background-color|color) \d/.test(value);
+    const playing = all.filter(
+      (each) =>
+        !reduced(each) &&
+        ((each.property === 'transition' && moves(each.value)) ||
+          (each.property === 'animation' && each.value !== 'none')),
+    );
+    expect(playing.length).toBeGreaterThan(5);
+    const stopped = new Set(
+      all
+        .filter((each) => reduced(each) && /^(transition|animation)$/.test(each.property))
+        .filter((each) => each.value === 'none')
+        .flatMap((each) => each.selectors),
+    );
+    const stopsColor = all.some(
+      (each) => reduced(each) && each.selectors.includes('.todo-row .todo-title'),
+    );
+    expect(stopsColor).toBe(true);
+    expect(playing.flatMap((each) => each.selectors).filter((each) => !stopped.has(each))).toEqual(
+      [],
+    );
+    // The press on a ring gives nothing either.
+    expect(
+      all.some(
+        (each) =>
+          reduced(each) &&
+          each.selectors.includes('input.todo-ring:active') &&
+          each.property === 'transform' &&
+          each.value === 'none',
+      ),
+    ).toBe(true);
+  });
+});
