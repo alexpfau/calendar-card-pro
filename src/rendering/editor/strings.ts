@@ -792,10 +792,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.name': 'Name',
   'todo_list.name.helper':
     'What the card calls this list. Left empty, it takes Home Assistant’s name.',
-  // The calendar a list takes its label, color and lane from where it sets none (backlog item 481).
-  'todo_list.link_calendar': 'Linked Calendar',
+  // Whom a list belongs to (backlog item 504): a calendar it takes its label, color and lane from
+  // where it sets none (backlog item 481), or a lane of its own by name (backlog item 494).
+  'todo_list.lane_mode': 'Belongs To',
+  'todo_list.lane_mode.helper':
+    'A calendar gives the list its label, color and lane where the list has none of its own. Without a fitting calendar, a lane of its own holds the list’s dated to-dos where lanes are drawn.',
+  'todo_list.lane_mode.option.calendar.label': 'A calendar',
+  'todo_list.lane_mode.option.own.label': 'A lane of its own',
+  'todo_list.lane_mode.option.none.label': 'Neither',
+  'todo_list.link_calendar': 'Calendar',
   'todo_list.link_calendar.helper':
-    'Takes the calendar’s label and color where the list has none of its own, and its lane where Lane is empty.',
+    'One of this card’s calendars. A label or color set below for the list takes the place of the calendar’s.',
   'todo_list.color': 'Color',
   'todo_list.color.helper':
     'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',
@@ -809,9 +816,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Dated to-dos appear on calendar days. This doesn’t change the sidebar or the To-dos view.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
-  'todo_list.lane': 'Lane',
+  'todo_list.lane': 'Lane Name',
   'todo_list.lane.helper':
-    'A lane’s name, or a calendar whose lane takes this list’s dated to-dos. A name no calendar uses gives the list a lane of its own. Left empty, they go under the lanes.',
+    'Heads the list’s lane, after the calendars’ lanes. Lists with the same name share one.',
+  // Under the lane's name where a lane written by hand is a calendar's.
+  'todo_list.lane.joins': 'This is {calendar}’s lane, so the list joins it.',
+  'todo_list.lane.replaces': 'The list goes in this lane rather than {calendar}’s.',
   // What a list can do, read from Home Assistant: only what the card uses.
   'todo_list.fact.add': 'Add',
   'todo_list.fact.check_off': 'Check off',

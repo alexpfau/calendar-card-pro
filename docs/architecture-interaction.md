@@ -345,7 +345,9 @@ where the card can add to-dos alone, the to-do form opens by itself. A press in 
 by `day_tap_action` or the card's `add-event` action and in Grid too, opens it in To-do mode on
 that lane's lists (`_addTodoInLane`, `laneList`), with the time pressed on each list chosen that
 keeps times (`AddSeed.time`), and remembers no mode. Grid takes such a press even where no
-calendar takes new events (`_tapsAddTodoIn`).
+calendar takes new events (`_tapsAddTodoIn`), and so does the card's `add-event` action in every
+layout, one press at a time: it then runs nowhere else, so nothing advertises the card as pressable,
+and only a press in such a lane arms for it (`_addContextAt`, `_pressAddsTodo`).
 
 - **The list.** A press on the calendar adds to the first list that can take a to-do, is shown by
   the filter and keeps dates, else the first that can take one (`calendarList`). A pressed day
