@@ -1310,6 +1310,7 @@
   "todo_list.lane_mode.option.none.label": "Nė vienam",
   "todo_list.link_calendar": "Kalendorius",
   "todo_list.link_calendar.helper": "Vienas iš šios kortelės kalendorių. Žemiau sąrašui nustatyta etiketė ar spalva pakeičia kalendoriaus.",
+  "todo_list.link_calendar.off_card": "Kalendoriaus {calendar} kortelėje nėra, todėl sąrašas iš jo nieko neperima.",
   "todo_list.color": "Spalva",
   "todo_list.color.helper": "Sąrašo žiedų, taškų ir antraštės spalva. „Automatinė“ parenka spalvą, kuri išsiskiria iš kalendorių.",
   "todo_list.label_icon_source": "Piktogramos šaltinis",

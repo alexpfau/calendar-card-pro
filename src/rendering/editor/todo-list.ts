@@ -619,6 +619,47 @@ export function linkedLists(config: Readonly<Types.Config>): Types.ResolvedTodoL
   );
 }
 
+/** A calendar's ID as `todos/config.ts` reads a list's `link_calendar`: no other links anything. */
+const CALENDAR_ID = /^calendar\.[a-z0-9_]+$/;
+
+/**
+ * The calendars a list's Calendar offers (backlog item 548): the card's own, each once, since a
+ * link to any other links nothing (`todos/config.ts` › `resolveLinks`); and the one the list's
+ * entry writes where that is not among them, so Home Assistant's picker draws the value as itself
+ * rather than as unknown, until another is picked.
+ *
+ * @param entry - The list's entry as written
+ * @param config - The card's configuration
+ * @returns The calendars' IDs, in the card's order, the written one last
+ */
+export function linkChoices(entry: unknown, config: Readonly<Types.Config>): string[] {
+  const choices = new Set<string>();
+  for (const each of config.entities ?? []) {
+    const id = Helpers.isConfigBlock(each) ? each.entity : each;
+    if (typeof id === 'string' && CALENDAR_ID.test(id)) choices.add(id);
+  }
+  const written = Helpers.isConfigBlock(entry) ? entry.link_calendar : undefined;
+  if (typeof written === 'string' && written.trim() !== '') choices.add(written);
+  return [...choices];
+}
+
+/**
+ * The calendar a list's entry links that links nothing, read as the card reads it
+ * (`normalizeTodoLists`, `resolveLinks`): one the card does not show, or a value that is no
+ * calendar's ID. Its page says so under Calendar (backlog item 548).
+ *
+ * @param entry - The list's entry as written
+ * @param config - The card's configuration
+ * @returns The value as written; undefined where the entry writes none or the card links it
+ */
+export function offCardLink(entry: unknown, config: Readonly<Types.Config>): string | undefined {
+  const written = Helpers.isConfigBlock(entry) ? entry.link_calendar : undefined;
+  if (typeof written !== 'string' || written.trim() === '') return undefined;
+  const [list] = normalizeTodoLists([entry]);
+  if (list === undefined) return undefined;
+  return resolveLinks([list], config.entities)[0].linked === undefined ? written : undefined;
+}
+
 /**
  * A list's `supported_features`, as Home Assistant reports it.
  *

@@ -62,7 +62,8 @@ export const VALUE_SELECTORS = ['ui_action'] as const;
 /**
  * Every entity whose state the editor draws: the card's calendars, whose names head their panels,
  * the weather entity, the toolbar buttons' entities, the persons the calendars' and the lists' labels
- * name and the card's to-do lists, whose names, availability and abilities their rows and pages show.
+ * name, the card's to-do lists, whose names, availability and abilities their rows and pages show,
+ * and the calendars they link, which a list's page names where the card does not show one.
  *
  * @param config - The configuration the editor holds
  * @param also - Further entities a render names, such as the calendars Quick Setup was given
@@ -94,6 +95,8 @@ export function editorEntityIds(
   for (const entry of Array.isArray(lists) ? lists : []) {
     if (!isConfigBlock(entry)) continue;
     for (const part of labelParts(entry.label)) if (isPersonEntityId(part)) add(part);
+    // The calendar a list links, which its page names where the card does not show it.
+    add(entry.link_calendar);
   }
   return ids;
 }

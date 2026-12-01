@@ -1310,6 +1310,7 @@
   "todo_list.lane_mode.option.none.label": "Ingetdera",
   "todo_list.link_calendar": "Kalender",
   "todo_list.link_calendar.helper": "En av kortets kalendrar. En etikett eller färg som anges nedan för listan ersätter kalenderns.",
+  "todo_list.link_calendar.off_card": "{calendar} finns inte på kortet, så listan får ingenting från den.",
   "todo_list.color": "Färg",
   "todo_list.color.helper": "Färgen på listans ringar, prickar och rubrik. ”Automatisk” väljer en som skiljer sig från kalendrarna.",
   "todo_list.label_icon_source": "Ikonkälla",
