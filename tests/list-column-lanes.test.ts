@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
 import type { PopoverRequest } from './popover-spy';
+import { stripComments } from '../rollup.config.mjs';
 import type * as Types from '../src/config/types';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { cardStyles } from '../src/rendering/styles';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -436,6 +438,135 @@ describe('a list drawing lanes', () => {
     // On for the card, a month still draws none: a day there has no room to divide.
     const month = await mount({ view: 'month', month: { lanes: true } });
     expect($$(month.card, '[data-lane], .lane-header')).toHaveLength(0);
+  });
+});
+
+/**
+ * The first week's number under lanes (backlog item 554). From Wednesday 17 June, ISO week 25,
+ * a week's page runs into Monday 22, week 26, which starts on the page.
+ */
+describe('a list drawing lanes, its weeks numbered', () => {
+  const WEEKS = {
+    days_to_show: 7,
+    show_week_numbers: 'iso',
+    show_current_week_number: true,
+    week_separator_width: '1px',
+  };
+  /** The matrix's children, by class, up to its first day. */
+  const opening = (card: Card) => {
+    const children = Array.from($(card, '.lane-matrix')!.children);
+    const first = children.findIndex((child) => child.classList.contains('lane-day'));
+    return children.slice(0, first + 1).map((child) => child.classList[0]);
+  };
+
+  it('stands the first week’s number in the row naming the lanes, the first day right under', async () => {
+    const { card } = await mount(WEEKS);
+
+    // The row naming the lanes, the number, then the first day: no row between them.
+    expect(opening(card)).toEqual(['lane-heads', 'lane-week-number', 'lane-day']);
+    expect(text($(card, '.lane-matrix > .lane-week-number > .week-number'))).toBe('25');
+    expect($(card, '.lane-heads .week-number')).toBeNull();
+    // A week starting on the page keeps its row, its number on the week's rule.
+    const rows = $$(card, '.lane-matrix > .week-row-table');
+    expect(rows.map(text)).toEqual(['26']);
+    expect(rows[0].nextElementSibling?.classList.contains('lane-day')).toBe(true);
+    expect($$(card, '.week-number').map(text)).toEqual(['25', '26']);
+  });
+
+  it('draws none for the first week where its number is off, and none without numbers', async () => {
+    const current = await mount({ ...WEEKS, show_current_week_number: false });
+    expect(opening(current.card)).toEqual(['lane-heads', 'lane-day']);
+    expect($$(current.card, '.week-number').map(text)).toEqual(['26']);
+
+    const none = await mount({ ...WEEKS, show_week_numbers: null });
+    expect(opening(none.card)).toEqual(['lane-heads', 'lane-day']);
+    expect($$(none.card, '.week-number')).toHaveLength(0);
+  });
+
+  it('still names the first month over the first day, the number beside the lanes', async () => {
+    const { card } = await mount({
+      ...WEEKS,
+      month_separator_width: '2px',
+      month_separator_label: true,
+      toolbar: { show: false },
+    });
+
+    expect(opening(card)).toEqual([
+      'lane-heads',
+      'lane-week-number',
+      'month-separator',
+      'lane-day',
+    ]);
+    expect(text($(card, '.lane-matrix > .month-separator .month-separator-label'))).toBe(
+      'Jun 2026',
+    );
+  });
+
+  it('leaves the plain list its first week’s row, lanes off or given up', async () => {
+    const plain = await mount({ ...WEEKS, lanes: false });
+    const fallen = await mount({ ...WEEKS, list: { lanes_fallback: 'list' } }, 260);
+    for (const { card } of [plain, fallen]) {
+      expect($(card, '.lane-matrix, .lane-week-number')).toBeNull();
+      expect($$(card, '.week-row-table').map(text)).toEqual(['25', '26']);
+    }
+  });
+
+  it('places the number over the dates, level with the lanes’ names, exactly so', () => {
+    const rules = stripComments(cardStyles.cssText);
+    const norm = (value: string) =>
+      value.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+    const declarations = (selector: string) => {
+      const matches = [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+        ([, prelude]) => norm(prelude) === selector,
+      );
+      expect(matches, selector).toHaveLength(1);
+      return Object.fromEntries(
+        matches[0][2]
+          .split(';')
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .map((part) => {
+            const colon = part.indexOf(':');
+            return [part.slice(0, colon).trim(), norm(part.slice(colon + 1))];
+          }),
+      );
+    };
+
+    // Placed outright, so the row naming the lanes must be too, or it takes the row after.
+    expect(declarations('.lane-matrix > .lane-heads')).toEqual({
+      'grid-row': '1',
+      'align-items': 'end',
+      'padding-bottom': '8px',
+    });
+    // A date's width and inline paddings beside the lanes (`.lane-matrix > .lane-day >
+    // .date-column`), and the row's 8px and a header's 2px below it.
+    expect(declarations('.lane-matrix > .lane-week-number')).toEqual({
+      'grid-area': '1 / 1',
+      position: 'relative',
+      display: 'flex',
+      'align-items': 'flex-end',
+      width: 'var(--calendar-card-date-column-width)',
+      'padding-inline-start': '8px',
+      'padding-inline-end': 'calc(12px - var(--calendar-card-lane-gap))',
+      'padding-bottom': '10px',
+      'pointer-events': 'none',
+    });
+    expect(declarations('.lane-matrix > .lane-week-number > .week-number')).toEqual({
+      // Its own size however large its font, which a flex item would otherwise give up.
+      flex: 'none',
+      'margin-inline': 'auto',
+      'pointer-events': 'auto',
+    });
+    // At the start while the lanes scroll, and over a pinned row naming the lanes as it leaves.
+    expect(declarations('.lane-matrix-scrolls > .lane-week-number')).toEqual({
+      position: 'sticky',
+      'inset-inline-start': '0',
+      'z-index': '3',
+    });
+    expect(declarations('.lane-matrix > .lane-heads[data-pinned] + .lane-week-number')).toEqual({
+      'z-index': '3',
+    });
+    expect(declarations('.lane-matrix > .lane-heads[data-pinned]')['z-index']).toBe('3');
   });
 });
 

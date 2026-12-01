@@ -83,6 +83,10 @@ lanes: true
   beside its date and across the lanes: its words alone, without the accent bar and tint an
   event has, and still beside the date while the lanes scroll. A lane that is empty on a day
   others have events stays blank.
+- With [week numbers](/features/layout-appearance#week-numbers-visual-separators) on, the first
+  week's number stands in the row of headers, over the dates and level with the names, so the
+  first day starts right under them. A week starting further down keeps its number on the week's
+  rule, as in the plain list.
 - On a card with a height of its own, such as
   [`card_height`](/features/layout-appearance#card-dimensions-scrolling), the row of headers stays at the top
   while the days scroll under it.
