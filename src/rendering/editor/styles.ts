@@ -118,8 +118,16 @@ export default css`
     transition: background-color 0.15s ease-in-out;
   }
 
-  .quick-setup-entry:has(.quick-setup-banner:hover) {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  /* The banner and its ✕ rest on its tint, and answer by deepening it: under a real pointer, so
+     the state does not stick after a tap on a touch screen, and while pressed (backlog item 558). */
+  @media (hover: hover) {
+    .quick-setup-entry:has(.quick-setup-banner:hover) {
+      background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+    }
+  }
+
+  .quick-setup-entry:has(.quick-setup-banner:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
   }
 
   .quick-setup-banner {
@@ -149,8 +157,14 @@ export default css`
     margin-top: 4px;
   }
 
-  .quick-setup-dismiss:hover {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  @media (hover: hover) {
+    .icon-button.quick-setup-dismiss:hover {
+      background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+    }
+  }
+
+  .icon-button.quick-setup-dismiss:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
   }
 
   .quick-setup-banner:focus-visible {
@@ -586,14 +600,22 @@ export default css`
     border-radius: 16px;
   }
 
-  .text-button:not(.filled, .add-action):hover:not(:disabled)::before,
-  .strip-button:hover:not(:disabled)::before {
-    background: var(--secondary-background-color);
+  /* Neutral under a real pointer, as Home Assistant's own rows in this dialog are, and the primary
+     while pressed; a destructive one presses in the error color instead (backlog item 558). */
+  @media (hover: hover) {
+    .text-button:not(.filled, .add-action):hover:not(:disabled)::before,
+    .strip-button:hover:not(:disabled)::before {
+      background: var(--secondary-background-color);
+    }
   }
 
   .text-button:not(.filled, .add-action):active:not(:disabled)::before,
   .strip-button:active:not(:disabled)::before {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .text-button.destructive:active:not(:disabled)::before {
+    background: color-mix(in srgb, var(--error-color, #db4437) 14%, transparent);
   }
 
   .text-button:not(.filled, .add-action):focus-visible,
@@ -616,9 +638,16 @@ export default css`
     }
   }
 
-  /* A filled button keeps its color under the pointer, a shade darker. */
-  .text-button.filled:hover:not(:disabled) {
-    background-image: linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.12));
+  /* A filled button keeps its color under the pointer and while pressed, a shade darker, so its
+     label keeps its contrast in a dark theme too. */
+  @media (hover: hover) {
+    .text-button.filled:hover:not(:disabled) {
+      background-image: linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.12));
+    }
+  }
+
+  .text-button.filled:active:not(:disabled) {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2));
   }
 
   .text-button:disabled {
@@ -675,11 +704,24 @@ export default css`
     cursor: pointer;
   }
 
-  .icon-button:hover,
-  .nav-row:hover,
-  .display-choice:hover,
-  .chip-choice:not(:has(input:checked)):hover {
-    background: var(--secondary-background-color);
+  /* Every control in the editor answers as its text buttons do: neutral under a real pointer, so
+     the state does not stick after a tap on a touch screen, and the primary while pressed, which
+     tells a touch that it took. Where a control holds a control of its own, the inner one answers
+     and the outer stays still (backlog item 558). */
+  @media (hover: hover) {
+    .icon-button:hover,
+    .nav-row:hover,
+    .display-choice:hover,
+    .chip-choice:not(:has(input:checked)):hover {
+      background: var(--secondary-background-color);
+    }
+  }
+
+  .icon-button:active:not(:disabled),
+  .nav-row:active,
+  .display-choice:active,
+  .chip-choice:not(:has(input:checked)):active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   .icon-button:focus-visible,
@@ -897,9 +939,15 @@ export default css`
     cursor: default;
   }
 
-  /* Each half draws its own fill under the pointer, so the row draws none; the chosen row keeps
-     its tint. */
-  .display-choice.layout-choice:not(:has(input:checked)):hover {
+  /* Each half draws its own fill under the pointer and while pressed, so the row draws none; the
+     chosen row keeps its tint. */
+  @media (hover: hover) {
+    .display-choice.layout-choice:not(:has(input:checked)):hover {
+      background: none;
+    }
+  }
+
+  .display-choice.layout-choice:not(:has(input:checked)):active {
     background: none;
   }
 
@@ -939,9 +987,16 @@ export default css`
     text-align: start;
   }
 
-  .layout-pick:hover,
-  .layout-open:hover {
-    background: var(--secondary-background-color);
+  @media (hover: hover) {
+    .layout-pick:hover,
+    .layout-open:hover {
+      background: var(--secondary-background-color);
+    }
+  }
+
+  .layout-pick:active,
+  .layout-open:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   /* Drawn 4px in, so the row's own fill lies on both sides of the ring: at 2px it touched the
@@ -1108,8 +1163,10 @@ export default css`
     cursor: default;
   }
 
-  .history-button:disabled:hover {
-    background: none;
+  @media (hover: hover) {
+    .history-button:disabled:hover {
+      background: none;
+    }
   }
 
   /* Pick From Preview, after Undo and Redo, tinted while a pick is on. */
@@ -1172,9 +1229,18 @@ export default css`
     text-align: start;
   }
 
-  .menu-item:hover,
   .menu-item:focus-visible {
     background: var(--secondary-background-color);
+  }
+
+  @media (hover: hover) {
+    .menu-item:hover {
+      background: var(--secondary-background-color);
+    }
+  }
+
+  .menu-item:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   .menu-item:focus-visible {
@@ -1369,8 +1435,10 @@ export default css`
     --mdc-icon-size: 18px;
   }
 
-  .docs-link:hover {
-    text-decoration: underline;
+  @media (hover: hover) {
+    .docs-link:hover {
+      text-decoration: underline;
+    }
   }
 
   .page-foot .text-button {
@@ -1610,8 +1678,18 @@ export default css`
     align-self: center;
   }
 
-  .setting-head.folds:hover {
-    background: var(--secondary-background-color);
+  /* The row's fill is its toggle's, whose target covers the row (.setting-toggle::after). ⓘ and
+     Reset or Remove sit above it and answer for themselves, so the row stays still while one of
+     them is under the pointer or pressed, as a calendar's row does for its handle (backlog item
+     558). Keyed on :hover and :active alone, the row took both from any control inside it. */
+  @media (hover: hover) {
+    .setting-head.folds:has(> .setting-toggle:hover) {
+      background: var(--secondary-background-color);
+    }
+  }
+
+  .setting-head.folds:has(> .setting-toggle:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   /* A setting's facts, under its name, inside the row they belong to: Set, what the value
@@ -1829,7 +1907,14 @@ export default css`
     --mdc-icon-size: 20px;
   }
 
-  .setting-info:hover {
+  @media (hover: hover) {
+    .setting-info:hover {
+      color: var(--primary-text-color);
+    }
+  }
+
+  /* Pressed, too, so a touch on ⓘ answers there rather than on the row around it. */
+  .setting-info:active {
     color: var(--primary-text-color);
   }
 
@@ -2019,16 +2104,29 @@ export default css`
     margin: 4px 8px;
   }
 
-  /* Hovering a row's body fills the whole row, its handle and ⋮ included. */
-  .cal-block .cal-row:has(> .cal-body:hover) {
-    background: var(--secondary-background-color);
+  /* Hovering a row's body fills the whole row, its handle and ⋮ included, and so does pressing it,
+     in the primary. */
+  @media (hover: hover) {
+    .cal-block .cal-row:has(> .cal-body:hover) {
+      background: var(--secondary-background-color);
+    }
+  }
+
+  .cal-block .cal-row:has(> .cal-body:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   .cal-block .cal-body {
     border-radius: 0;
   }
 
-  .cal-block .cal-body:hover {
+  @media (hover: hover) {
+    .cal-block .cal-body:hover {
+      background: none;
+    }
+  }
+
+  .cal-block .cal-body:active {
     background: none;
   }
 
@@ -2059,12 +2157,25 @@ export default css`
     padding-inline-start: 4px;
   }
 
-  .cal-body:hover,
-  .drag-handle:hover,
   .cal-body:focus-visible,
   .cal-filter:focus-visible {
     outline: 2px solid var(--calendar-card-editor-focus-ring);
     outline-offset: 2px;
+  }
+
+  /* A row's body and its drag handle answer the pointer with a fill, as every control in the editor
+     does: given the ring, a row under the pointer read as the keyboard's (backlog item 558). In a
+     calendar's block the row draws it for the body, above. */
+  @media (hover: hover) {
+    .cal-body:hover,
+    .drag-handle:hover {
+      background: var(--secondary-background-color);
+    }
+  }
+
+  .cal-body:active,
+  .drag-handle:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   /* --- Reordering -------------------------------------------------------------
@@ -2153,8 +2264,24 @@ export default css`
     font-size: 12px;
   }
 
-  .chip:hover:not([aria-disabled='true']) {
-    background: var(--secondary-background-color);
+  /* A chip answers as the editor's other controls do; a pressed one keeps its tint under the
+     pointer and deepens it, so hover never reads as unpressing it. */
+  @media (hover: hover) {
+    .chip:hover:not([aria-disabled='true'], [aria-pressed='true']) {
+      background: var(--secondary-background-color);
+    }
+
+    .chip[aria-pressed='true']:hover:not([aria-disabled='true']) {
+      background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
+    }
+  }
+
+  .chip:active:not([aria-disabled='true'], [aria-pressed='true']) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .chip[aria-pressed='true']:active:not([aria-disabled='true']) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.26);
   }
 
   .chip:focus-visible,
@@ -2490,8 +2617,14 @@ export default css`
     font-weight: 500;
   }
 
-  .text-button.add-action:hover:not(:disabled) {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
+  @media (hover: hover) {
+    .text-button.add-action:hover:not(:disabled) {
+      background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
+    }
+  }
+
+  .text-button.add-action:active:not(:disabled) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.3);
   }
 
   .entry-notice {
@@ -3018,8 +3151,14 @@ export default css`
   /* A swatch under the pointer names itself only while the keyboard is neither in the color control
      nor on what holds it: the tip of a hovered swatch would lie over the ring of a focused
      neighbor, of the row above the swatches or of the field around them, which Undo focuses, in
-     the text color the ring does not clear. */
-  .color-control:not(:has(:focus-visible), :focus-visible *) .color-swatch:hover .color-tip,
+     the text color the ring does not clear. Under a real pointer only, so a tap's tip does not
+     stay on a touch screen; a press names it while it lasts. */
+  @media (hover: hover) {
+    .color-control:not(:has(:focus-visible), :focus-visible *) .color-swatch:hover .color-tip {
+      display: block;
+    }
+  }
+
   .color-control:not(:has(:focus-visible), :focus-visible *) .color-swatch:active .color-tip,
   .color-swatch:has(input:focus-visible) .color-tip {
     display: block;

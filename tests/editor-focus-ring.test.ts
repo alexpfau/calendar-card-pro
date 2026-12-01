@@ -144,6 +144,8 @@ function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?:
     'var(--divider-color)',
     'rgba(var(--rgb-warning-color, 255, 166, 0), 0.24)',
     'linear-gradient( 135deg, transparent 46%, var(--secondary-text-color) 46% 54%, transparent 54% )',
+    // A destructive text button pressed: its own pill, under its words, which no ring lies on.
+    'color-mix(in srgb, var(--error-color, #db4437) 14%, transparent)',
   ]);
   const found = new Map<string, { selectors: string[]; tint?: number }>();
   for (const declaration of SHEET) {
@@ -341,8 +343,9 @@ describe('the editor’s focus rings', () => {
       '.setting-target:focus-visible | outline-offset: -2px',
       `.cal-block .cal-group.grabbed | outline: 2px solid ${ring}`,
       '.cal-block .cal-group.grabbed | outline-offset: -2px',
-      `.cal-body:hover, .drag-handle:hover, .cal-body:focus-visible, .cal-filter:focus-visible | outline: 2px solid ${ring}`,
-      '.cal-body:hover, .drag-handle:hover, .cal-body:focus-visible, .cal-filter:focus-visible | outline-offset: 2px',
+      // A row's body and its drag handle answer the pointer with a fill, not the keyboard's ring.
+      `.cal-body:focus-visible, .cal-filter:focus-visible | outline: 2px solid ${ring}`,
+      '.cal-body:focus-visible, .cal-filter:focus-visible | outline-offset: 2px',
       `.drag-handle:focus-visible | outline: 2px solid ${ring}`,
       '.drag-handle:focus-visible | outline-offset: -4px',
       `.chip:focus-visible, .chip-group:focus-visible, .qualifier:focus-visible | outline: 2px solid ${ring}`,
@@ -562,7 +565,9 @@ describe('the editor’s focus rings', () => {
       '.color-tip | position: absolute',
       '.color-tip | bottom: calc(100% + 6px)',
       '.color-tip | display: none',
-      '.color-control:not(:has(:focus-visible), :focus-visible *) .color-swatch:hover .color-tip, .color-control:not(:has(:focus-visible), :focus-visible *) .color-swatch:active .color-tip, .color-swatch:has(input:focus-visible) .color-tip | display: block',
+      // Under a real pointer only, so a tap's tip does not stay on a touch screen.
+      '@media (hover: hover) .color-control:not(:has(:focus-visible), :focus-visible *) .color-swatch:hover .color-tip | display: block',
+      '.color-control:not(:has(:focus-visible), :focus-visible *) .color-swatch:active .color-tip, .color-swatch:has(input:focus-visible) .color-tip | display: block',
     ]);
   });
 

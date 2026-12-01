@@ -478,6 +478,23 @@ export const shellStyles = css`
   dialog.sheet::backdrop {
     background: rgba(0, 0, 0, 0.25);
   }
+  /* The glass's palette. Its grays and its red are a system sheet's; its accent is the theme's
+     primary, and it answers the pointer as the card does (backlog item 558): a cell under the
+     pointer deepens in the theme's text color, a button lays the accent's wash over its own fill,
+     at the card's 8% and 16%. Without color-mix() the washes are a neutral gray at those strengths.
+
+     The accent is drawn three ways. --accent fills: Save, a chosen weekday, the spinner. Text on
+     that fill is --accent-on, black or white, whichever holds more contrast, so it holds 4.5:1 on
+     any primary; --accent-away is the other, which a filled button's hover and press lay over it,
+     away from its text. Where contrast-color() is unknown the same choice is worked out from the
+     primary's luminance, and where relative colors are unknown too it is white, as it always was.
+     --accent-ink is the accent as text or as a ring on the glass, links and Done and every focus
+     ring: the primary, darkened in a light panel and lightened in a dark one only as far as it
+     must be to hold 4.5:1 on the glass and its cells (oklch lightness at most 0.48; at least 0.76,
+     with its chroma kept to 0.16, since a vivid red lifted that far is still too dark once it is
+     brought into gamut). Where relative colors are unknown it is mixed toward black, half and half,
+     or toward white, with a quarter of the accent, which holds 4.5:1 for every primary, black too;
+     where color-mix() is unknown too, it is the panel's own text color. */
   .light {
     --pop-bg: rgba(246, 246, 246, 0.82);
     --pop-edge: rgba(0, 0, 0, 0.12);
@@ -487,7 +504,8 @@ export const shellStyles = css`
     --text: rgba(0, 0, 0, 0.86);
     --dim: rgba(0, 0, 0, 0.36);
     --button: rgba(0, 0, 0, 0.07);
-    --accent: #007aff;
+    --accent: var(--primary-color, #03a9f4);
+    --accent-ink: rgba(0, 0, 0, 0.86);
     --danger: #ff3b30;
     color-scheme: light;
   }
@@ -500,9 +518,76 @@ export const shellStyles = css`
     --text: rgba(255, 255, 255, 0.92);
     --dim: rgba(255, 255, 255, 0.42);
     --button: rgba(255, 255, 255, 0.13);
-    --accent: #0a84ff;
+    --accent: var(--primary-color, #03a9f4);
+    --accent-ink: rgba(255, 255, 255, 0.92);
     --danger: #ff453a;
     color-scheme: dark;
+  }
+  .light,
+  .dark {
+    --hover-wash: rgba(128, 128, 128, 0.08);
+    --press-wash: rgba(128, 128, 128, 0.16);
+    --accent-on: #fff;
+    --accent-away: #000;
+    --accent-hover: rgba(0, 0, 0, 0.08);
+    --accent-press: rgba(0, 0, 0, 0.16);
+    --danger-hover: rgba(128, 128, 128, 0.08);
+    --danger-press: rgba(128, 128, 128, 0.16);
+  }
+  @supports (color: color-mix(in oklab, red, blue)) {
+    .light {
+      --cell-hover: color-mix(in srgb, var(--primary-text-color, #000) 7%, transparent);
+      --accent-ink: color-mix(in oklab, var(--accent) 50%, #000);
+    }
+    .dark {
+      --cell-hover: color-mix(in srgb, var(--primary-text-color, #fff) 11%, transparent);
+      --accent-ink: color-mix(in oklab, var(--accent) 25%, #fff);
+    }
+    .light,
+    .dark {
+      --hover-wash: color-mix(in srgb, var(--accent) 8%, transparent);
+      --press-wash: color-mix(in srgb, var(--accent) 16%, transparent);
+      --accent-hover: color-mix(in srgb, var(--accent-away) 8%, transparent);
+      --accent-press: color-mix(in srgb, var(--accent-away) 16%, transparent);
+      --danger-hover: color-mix(in srgb, var(--danger) 8%, transparent);
+      --danger-press: color-mix(in srgb, var(--danger) 16%, transparent);
+    }
+  }
+  /* Every relative color here sits behind content-visibility and round() as the card's do: the
+     accent is the theme's, which may be a color-mix(), and Safari 16.4 to 17.6 and Chrome 119 to
+     124 fail on a relative color whose origin is one (#731, #742). They take the mix above. */
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .light {
+      --accent-ink: oklch(from var(--accent) min(l, 0.48) c h);
+    }
+    .dark {
+      --accent-ink: oklch(from var(--accent) max(l, 0.76) min(c, 0.16) h);
+    }
+  }
+  /* In XYZ, y is the relative luminance WCAG 2 reads, and 0.179 is where black and white hold the
+     same contrast: below it the text is white, written in XYZ as D65's white, above it black. */
+  @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .light,
+    .dark {
+      --accent-on: color(
+        from var(--accent) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+          clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
+      );
+      --accent-away: color(
+        from var(--accent) xyz-d65 calc(0.9505 - 0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+          calc(1 - clamp(0, (0.179 - y) * 100000, 1))
+          calc(1.089 - 1.089 * clamp(0, (0.179 - y) * 100000, 1))
+      );
+    }
+  }
+  @supports (color: contrast-color(red)) {
+    .light,
+    .dark {
+      --accent-on: contrast-color(var(--accent));
+      --accent-away: contrast-color(var(--accent-on));
+    }
   }
   .panel {
     position: relative;
@@ -683,30 +768,23 @@ export const cellStyles = css`
   button.cell {
     cursor: pointer;
   }
-  .cell:hover {
-    background: var(--cell-hover);
+  /* Under a real pointer only, so a tap's hover does not stay on a touch screen. */
+  @media (hover: hover) {
+    .cell:hover {
+      background: var(--cell-hover);
+    }
   }
+  /* The ring is the accent as ink, which holds 3:1 on the glass and on a cell with any primary;
+     the accent itself, a third of the way into the glass as it was, fell under it with the
+     theme's (backlog item 558). */
   .cell:focus-visible,
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    outline: 2px solid var(--accent-ink);
     outline-offset: 0;
-  }
-  /* Where color-mix() is unknown (Safari before 16.2) the ring above is invalid once its var()
-     is substituted, and an invalid outline is no outline at all, so the keyboard would lose its
-     place. A thinner ring in the solid accent stands in, about as heavy as the softer one. */
-  @supports not (color: color-mix(in srgb, red, blue)) {
-    .cell:focus-visible,
-    input:focus-visible,
-    select:focus-visible,
-    textarea:focus-visible,
-    button:focus-visible,
-    a:focus-visible {
-      outline: 2px solid var(--accent);
-    }
   }
   input.cell,
   textarea.cell {
