@@ -240,7 +240,10 @@ export interface AddRows {
    * section rows last chose, else the first that takes the section's; none where no list can.
    */
   section(place: SectionPlace): TemplateResult | undefined;
-  /** Whether a row holds a draft or focus, which keeps it drawn past its section's last hour. */
+  /**
+   * Whether a row holds a draft, a pending add or focus, which keeps it drawn past its section's
+   * last hour.
+   */
   busy(rowKey: string): boolean;
   /** Drops the pending rows left uncertain once the lists changed past them (spec §3.5). */
   prune(changes: number): void;
@@ -1300,7 +1303,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
           // focus again.
           if ((ev.target as Element).closest?.('dialog')) return;
           // A part the row redraws away takes focus with it; the title gets it back meanwhile.
-          void Promise.resolve().then(() => leave(row, state));
+          void Promise.resolve().then(() => {
+            leave(row, state);
+            // A section's row drawn past its period's last hour for focus alone goes as focus does.
+            if (section) host.requestUpdate();
+          });
         }}
       >
         <span class="todo-check"
@@ -1498,12 +1505,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
     render,
     section,
     busy(rowKey) {
-      if (holds(rowKey)) return true;
+      // Its pending rows too, a refused add's words among them, which are drawn under it alone.
+      if (holds(rowKey) || pending.get(rowKey)?.length) return true;
+      // Focus, open or not: Escape and Cancel close the row and leave focus in its title.
       const row = rowOf(rowKey);
-      return (
-        !!states.get(rowKey)?.open &&
-        !!row?.contains((row.getRootNode() as ShadowRoot).activeElement)
-      );
+      return !!row?.contains((row.getRootNode() as ShadowRoot).activeElement);
     },
     prune(changes: number) {
       for (const [rowKey, rows] of pending) {

@@ -1576,6 +1576,63 @@ describe('Today in sections (backlog item 546)', () => {
     ]);
   });
 
+  /** Moves focus out of a section's row to the rail, as Tab or a press elsewhere does. */
+  async function leaveRow(card: Card, section: string): Promise<void> {
+    const away = $<HTMLElement>(card, '.todo-tile[data-at="all"]')!;
+    away.focus();
+    fieldOf(card, section).dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: away }),
+    );
+    await settle([card]);
+  }
+
+  it('keeps a row past its last hour while Escape leaves focus in it, and lets it go after', async () => {
+    const card = await onToday(home(), '2026-11-20T10:50:00Z');
+    await openRow(card, 'morning');
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 30_000);
+    await settle([card]);
+    // The first Escape lets the draft go, the second closes the row, focus kept in its title.
+    await key(card, fieldOf(card, 'morning'), 'Escape');
+    await key(card, fieldOf(card, 'morning'), 'Escape');
+    expect(addRow(card, 'morning')).not.toBeNull();
+    expect(addRow(card, 'morning')!.classList.contains('open')).toBe(false);
+    expect(card.shadowRoot!.activeElement).toBe(fieldOf(card, 'morning'));
+    await leaveRow(card, 'morning');
+    expect(addRow(card, 'morning')).toBeNull();
+  });
+
+  it('keeps a row past its last hour while a keyed Cancel puts focus back in its title', async () => {
+    const card = await onToday(home(), '2026-11-20T10:50:00Z');
+    await openRow(card, 'morning');
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 30_000);
+    await settle([card]);
+    const cancel = addRow(card, 'morning')!.querySelector<HTMLButtonElement>('.todo-add-cancel')!;
+    cancel.focus();
+    cancel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
+    await settle([card]);
+    expect(addRow(card, 'morning')).not.toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(fieldOf(card, 'morning'));
+  });
+
+  it('keeps a refused add’s row past its period’s last hour, with its words to restore', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T15:50:00Z');
+    at.fake.emit('disconnected');
+    await openRow(card, 'afternoon');
+    await type(card, fieldOf(card, 'afternoon'), 'Buy stamps');
+    await key(card, fieldOf(card, 'afternoon'), 'Enter');
+    await leaveRow(card, 'afternoon');
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 30_000);
+    await settle([card]);
+    const failed = () => $(card, 'section[data-section="afternoon"] .todo-pending-row.todo-failed');
+    expect(text(failed())).toBe('Buy stamps Overdue, 16:00 · Not saved: offline');
+    failed()!.click();
+    await settle([card]);
+    expect(fieldOf(card, 'afternoon').value).toBe('Buy stamps');
+  });
+
   it('keeps a draft on the list it was begun on, and asks again once that list stops taking it', async () => {
     const at = home();
     const card = await onToday(at, '2026-11-20T10:40:00Z');
