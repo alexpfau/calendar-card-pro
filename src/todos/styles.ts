@@ -934,12 +934,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       opacity: 0.6;
     }
 
-    .todo-hairline {
-      margin-block: 4px;
-      border: 0;
-      border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.3));
-    }
-
     .todo-group {
       display: flex;
       flex-direction: column;
@@ -954,6 +948,55 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-group-heading.todo-list-heading {
       color: var(--todo-heading-ink);
+    }
+
+    /* ===== Today in sections (spec 7.4, backlog item 546) ===== */
+
+    /* One column; from a pane about 1,150 px wide, Overdue and Any Time share the first column and
+       each period has one, the columns sharing the width. A browser without container queries
+       keeps one column. */
+    .todo-today {
+      container: todo-today / inline-size;
+    }
+
+    .todo-today-columns,
+    .todo-today-column {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .todo-overdue-heading {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /* A period with nothing left goes from one column, and keeps its heading in columns, so no
+       column moves as the clock passes 12:00 and 17:00. */
+    .todo-idle {
+      display: none;
+    }
+
+    @container todo-today (width >= 1150px) {
+      .todo-today-columns {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        align-items: start;
+        column-gap: 24px;
+      }
+
+      .todo-idle {
+        display: flex;
+      }
+
+      /* A title takes two lines in a column rather than ending at its width. */
+      .todo-today .todo-row .todo-title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
     }
 
     /* "+N more" on a list's page and on a board's card: a link, washed under the pointer as the
@@ -1255,6 +1298,70 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-add-required.todo-error {
       color: var(--todo-error-ink);
+    }
+
+    /* A Today section's row (backlog item 546). At rest it says where an add lands, its list and a
+       period's time, the list's name giving way first and the whole of it to the title's room;
+       open, a chip names the list, and a draft whose time or list went says so after the chips. */
+    .todo-add-row.has-where {
+      grid-template-columns: auto minmax(6em, 1fr) minmax(0, max-content);
+    }
+
+    .todo-add-row.has-where > .todo-add-field {
+      grid-column: 2;
+    }
+
+    .todo-add-where {
+      grid-column: 3;
+      grid-row: 1;
+      display: flex;
+      min-inline-size: 0;
+      padding-inline-end: 12px;
+      overflow: hidden;
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+    }
+
+    .todo-add-where-list {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-add-where-time {
+      flex: none;
+    }
+
+    .todo-add-dot {
+      flex: none;
+      inline-size: 10px;
+      block-size: 10px;
+      border-radius: 50%;
+    }
+
+    .todo-add-choice .todo-add-dot {
+      margin: 5px;
+    }
+
+    .todo-add-list .todo-picker-words {
+      max-inline-size: 12em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    span.todo-add-list {
+      padding-inline-end: 12px;
+      cursor: default;
+    }
+
+    .todo-add-choice[aria-disabled='true'] {
+      color: var(--secondary-text-color);
+      cursor: default;
+    }
+
+    .todo-add-stale {
+      font-size: var(--calendar-card-font-size-time, 0.85em);
     }
 
     /* Cancel in words alone; Add filled in the primary color darkened until white reads on it,
