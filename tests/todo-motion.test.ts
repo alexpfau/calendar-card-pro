@@ -36,7 +36,7 @@ import {
   OPEN_MS,
 } from '../src/todos/slide';
 import { todoStyles } from '../src/todos/styles';
-import { FOLD_IDLE_MS } from '../src/todos/view';
+import { FOLD_IDLE_MS, STILL_PARTS } from '../src/todos/view';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -461,24 +461,78 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(last(at.fake.calls)?.message.service_data).toEqual({ item: 'w1', status: 'completed' });
   });
 
-  it('moves no row across a change of destination; the pane fades in whole', async () => {
+  it('moves no row across a change of destination; its to-dos fade in under headings drawn at once', async () => {
     const at = home();
     const card = await mount(at);
     await opened(card, `list:${CHORES}`);
     await press(card, '.todo-rail [data-at="today"]');
     expect($(card, '[data-motion]')).toBeNull();
-    // Backlog item 556: the pane a viewer chose rises and fades in, as a body does; nothing else.
-    expect(played.map((each) => each.target)).toEqual([$(card, '.todo-pane')]);
-    expect(played[0].keyframes).toEqual([
-      { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
-      { opacity: 1, transform: 'translateY(0px)' },
-    ]);
-    expect(played[0].options.duration).toBe(BODY_MS);
+    // Backlog items 556 and 572: the to-dos a viewer chose rise and fade in, as a body does; the
+    // pane, its title and Today's headings are drawn at once, and nothing else plays.
+    const targets = played.map((each) => each.target);
+    expect(targets).toContain($(card, '[data-section="overdue"] .todo-rows'));
+    expect(targets).toContain($(card, '[data-section="anyTime"] .todo-rows'));
+    expect(targets).not.toContain($(card, '.todo-pane'));
+    for (const target of targets) {
+      expect(target.closest('.todo-pane-body')).not.toBeNull();
+      expect(target.matches(STILL_PARTS) || !!target.querySelector(STILL_PARTS)).toBe(false);
+    }
+    for (const each of played) {
+      expect(each.keyframes).toEqual([
+        { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
+        { opacity: 1, transform: 'translateY(0px)' },
+      ]);
+      expect(each.options.duration).toBe(BODY_MS);
+    }
 
     // The same destination again draws nothing new, and fades nothing.
     played.length = 0;
     await press(card, '.todo-rail [data-at="today"]');
     expect(played).toEqual([]);
+  });
+
+  it('draws All’s list headers and their pictures at once, and a list’s title (backlog item 572)', async () => {
+    const at = home();
+    const card = await mount(at, { todo_lists: [{ entity: CHORES, label: '/local/anna.png' }] });
+    await opened(card, `list:${CHORES}`);
+    await press(card, '.todo-rail [data-at="all"]');
+    const header = $(card, '.todo-board-card .todo-card-head')!;
+    expect(header.querySelector('img.label-image')).not.toBeNull();
+    const targets = played.map((each) => each.target);
+    // The to-dos under the header fade in; the header, its picture and its + do not, nor the
+    // board's probes, drawn nowhere.
+    expect(targets).toContain($(card, '.todo-board-card .todo-rows'));
+    expect(targets.filter((target) => target.closest('.todo-board-probes'))).toEqual([]);
+    expect(
+      targets.filter(
+        (target) =>
+          target.contains(header) || header.contains(target) || !!target.querySelector('img'),
+      ),
+    ).toEqual([]);
+
+    // A list's page names it after its picture in the pane's title, which never fades.
+    played.length = 0;
+    await press(card, '.todo-board-card .todo-route');
+    expect($(card, '.todo-pane-title img.label-image')).not.toBeNull();
+    expect(played.length).toBeGreaterThan(0);
+    expect(
+      played.filter(
+        (each) => !!each.target.closest('.todo-pane-title') || !!each.target.querySelector('img'),
+      ),
+    ).toEqual([]);
+    // Its Completed fold's row, and a Completed group's head with its picture and Clear, too.
+    const still = (selector: string) =>
+      played.filter((each) => {
+        const part = $(card, selector);
+        return !!part && (part.contains(each.target) || each.target.contains(part));
+      });
+    expect($(card, '.todo-fold-row')).not.toBeNull();
+    expect(still('.todo-fold-row')).toEqual([]);
+    played.length = 0;
+    await press(card, '.todo-rail [data-at="completed"]');
+    expect($(card, '.todo-group-head .todo-clear')).not.toBeNull();
+    expect(played.length).toBeGreaterThan(0);
+    expect(still('.todo-group-head')).toEqual([]);
   });
 
   it('plays nothing where the system asks for less motion', async () => {

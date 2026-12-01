@@ -650,8 +650,9 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   closes. To-dos on the calendar's days do the same in List, Columns and a narrow month's day
   list, while the Day Panel, Grid and a wide month change at once. **◧** slides the sidebar or the
   rail in and out, with the calendar or the list beside it, while the arrows stay where they are,
-  and the page you pick in the To-dos view's rail fades in. With the system's reduce motion
-  setting on, every change happens at once instead.
+  and the to-dos of the page you pick in the To-dos view's rail fade in under headings and list
+  pictures that appear at once. With the system's reduce motion setting on, every change happens
+  at once instead.
 
 ::: details When a Change Does Not Save
 **Not saved** says why Home Assistant refused a change, and **Not confirmed yet** means it did not

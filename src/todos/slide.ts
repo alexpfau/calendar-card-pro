@@ -5,8 +5,9 @@
  * beside it does not move with it stays put: the toolbar's date navigation keeps its place at the
  * row's end, and only the title, the chips and the calendar or pane move. The layout is final from
  * the first frame, so nothing reflows while it plays. On a switch between the calendar and the
- * To-dos view, the new body fades in, and so does the To-dos view's pane on a choice of where to
- * look (`fadeIn`), as the card fades in a layout picked (backlog item 556).
+ * To-dos view, the new body fades in, and so do the To-dos view's to-dos on a choice of where to
+ * look, under headings drawn at once (`fadeIn`, `fadeInParts`), as the card fades in a layout
+ * picked (backlog items 556 and 572).
  *
  * Everything is measured as painted before the change and played in the frame after it, before
  * that frame paints: a second press while it plays starts from where things are.
@@ -50,6 +51,31 @@ export function fadeIn(element: HTMLElement): Animation | undefined {
   );
   animation.finished.catch(() => undefined);
   return animation;
+}
+
+/**
+ * Fades in what a pane drew anew, as {@link fadeIn} does, part by part: every part but those
+ * `still` names, and through any part that holds one of them. Those are drawn at once, so a
+ * heading, and a list's picture in it beside the rail's own copy, never reads as loading again
+ * while the to-dos under it rise and fade in (backlog item 572).
+ *
+ * @param container - What was drawn anew
+ * @param still - The parts drawn at once
+ * @returns The animations, none where the system asks for less motion
+ */
+export function fadeInParts(container: Element, still: string): Animation[] {
+  if (!motionAllowed()) return [];
+  const played: Animation[] = [];
+  for (const part of container.children) {
+    if (!(part instanceof HTMLElement) || part.matches(still)) continue;
+    if (part.querySelector(still)) {
+      played.push(...fadeInParts(part, still));
+      continue;
+    }
+    const animation = fadeIn(part);
+    if (animation) played.push(animation);
+  }
+  return played;
 }
 
 /** The left column, in either body; never one on its way out. */

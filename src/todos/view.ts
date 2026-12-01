@@ -54,7 +54,7 @@ import { type AddSeed, addSession, checkoffText, itemSession } from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow } from './row-drag';
 import type { Session } from './session';
-import { fadeIn } from './slide';
+import { fadeInParts } from './slide';
 import {
   countText,
   dueDay,
@@ -83,6 +83,13 @@ export const FOLD_IDLE_MS = 5_000;
 export const MOVED_GUARD_MS = 500;
 /** How many rows a destination or group mounts at a time (spec §7.6). */
 export const PAGE_ROWS = 30;
+/**
+ * What a destination chosen draws at once while its to-dos fade in (backlog item 572): its
+ * headings, a board card's header with its list's picture, a Completed group's head and a list's
+ * fold row, and the board's probes, drawn nowhere. The pane's title, above them, never fades.
+ */
+export const STILL_PARTS =
+  'h2, h3, .todo-card-head, .todo-group-head, .todo-fold-row, .todo-board-probes';
 
 /** The title menu's parts for the card's menu controller. */
 const MENU_PARTS: MenuParts = {
@@ -184,13 +191,13 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   let focusTitle = false;
   let restoreScroll = true;
   /**
-   * Whether the pane fades in once drawn: where to look changed in a view already drawn, from the
-   * rail, the title menu or a list's heading (backlog item 556). Not on a handoff from the sidebar,
-   * which switches the body, and the body fades in whole.
+   * Whether the pane's to-dos fade in once drawn: where to look changed in a view already drawn,
+   * from the rail, the title menu or a list's heading (backlog items 556 and 572). Not on a handoff
+   * from the sidebar, which switches the body, and the body fades in whole.
    */
   let fadePane = false;
-  /** The pane's fade playing, which a quick second choice takes over from. */
-  let paneFade: Animation | undefined;
+  /** The pane's fades playing, which a quick second choice takes over from. */
+  let paneFades: Animation[] = [];
   let changes = 0;
   const kept = new Map<string, KeptRow>();
   const unfolded = new Set<string>();
@@ -1863,11 +1870,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
-      const pane = fadePane ? surface?.querySelector<HTMLElement>('.todo-pane') : undefined;
+      const pane = fadePane ? surface?.querySelector<HTMLElement>('.todo-pane-body') : undefined;
       fadePane = false;
       if (pane) {
-        paneFade?.cancel();
-        paneFade = fadeIn(pane);
+        for (const fade of paneFades) fade.cancel();
+        paneFades = fadeInParts(pane, STILL_PARTS);
       }
       if (!surface) {
         // The body switched away: the observer goes, and settled kept rows with it (spec §7.7).
@@ -1972,8 +1979,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       observer = undefined;
       cancelRedraw();
       motion.dispose();
-      paneFade?.cancel();
-      paneFade = undefined;
+      for (const fade of paneFades) fade.cancel();
+      paneFades = [];
       rowDrag.dispose();
       addRows.dispose();
       session.watchers.delete(watch);
