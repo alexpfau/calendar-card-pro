@@ -84,6 +84,11 @@ export interface DayPanelSource {
    */
   dayLine?(): boolean;
   /**
+   * Whether the rows' events are tinted, as `rows()` draws them: a day line through them takes its
+   * tinted form then.
+   */
+  tinted?(): boolean;
+  /**
    * The color the card sets for its day names (`weekday_color`), which the panel's title takes as
    * the narrow list's does; `undefined` while the card leaves it at its default, and the title
    * keeps the panel's own text color.
@@ -654,7 +659,13 @@ export class DayPanel extends Shell.PopoverShell {
             </button>
           </div>
           <div
-            class=${params.source.dayLine?.() ? 'day-panel-rows day-line' : 'day-panel-rows'}
+            class=${
+              params.source.dayLine?.()
+                ? params.source.tinted?.()
+                  ? 'day-panel-rows day-line events-tinted'
+                  : 'day-panel-rows day-line'
+                : 'day-panel-rows'
+            }
             lang=${language}
             style=${styleMap(params.source.styles())}
             @click=${this._onRowClick}

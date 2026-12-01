@@ -132,7 +132,7 @@ card_mod:
 | `--calendar-card-todo-overdue`       | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, and the sidebar button's dot         |
 | `--calendar-card-todo-completed-ink` | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view     |
 | `--calendar-card-todo-marker`        | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view              |
-| `--calendar-card-day-line-color`     | `--primary-text-color` at 30%                             | The [day line](/features/todos#the-day-line) through List and Columns days |
+| `--calendar-card-day-line-color`     | `--primary-text-color` at 20%                             | The [day line](/features/todos#the-day-line) through List and Columns days |
 
 - A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
   card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
@@ -149,8 +149,8 @@ card_mod:
 - The overdue color is mixed toward the theme's text color, so it stays readable on light and dark
   themes alike. A color you set is used as written.
 - In a browser without `color-mix()`, the overdue words and list headings fall back to the text
-  color, and the day line to a half-transparent gray.
-- The day line's default is light on purpose, about 1.9:1 against the light card and 2.4:1 against
+  color, and the day line to a translucent gray.
+- The day line's default is light on purpose, about 1.5:1 against the light card and 1.7:1 against
   the dark one: it groups a day without claiming a meaning. The date on top, the gap and the line's
   break carry the day; the bars and circles carry what each row is.
 
@@ -525,6 +525,7 @@ To-dos view are drawn inside the card, so card-mod reaches them as it reaches th
 | `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                         |
 | `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                        |
 | `.day-line`          | `ha-card` while it draws the [day line](/features/todos#the-day-line), as `::before` and `::after` on each `.event` and to-do row |
+| `.events-tinted`     | beside `.day-line`, on `ha-card` and the day's panel rows, while the events they draw are tinted                                  |
 | `.day-heading`       | a List day's date while the day line is drawn, a heading; Columns' is its `.column-date-content`                                  |
 | `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                              |
 | `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                             |

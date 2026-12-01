@@ -279,11 +279,12 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   drawn.push({ name: 'lists alone', card: alone });
   // The calendar's days: List's rows, its overdue entry and "+N more"; a wide month's lines, its
   // entry on a free track, a "+N more" of to-dos and the date-row mark; a narrow month's Day List
-  // and its entry. On lists of their own, so the errands reach no render above.
+  // and its entry. On lists of their own, so the errands reach no render above. List's events are
+  // tinted, so its day line takes the tinted form the theming page names (.events-tinted).
   const busy = home();
   const closed = { ...mixed, todos: { sidebar: 'closed' } };
   const list = await mount(
-    { ...closed, view: 'list', days_to_show: 3 },
+    { ...closed, view: 'list', days_to_show: 3, event_background_opacity: 20 },
     busy,
     1200,
     SATURDAY_ERRANDS,
