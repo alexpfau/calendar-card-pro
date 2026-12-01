@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { fillLists, fillToday, fillWithMore, room } from '../src/todos/fill';
+import { fillLists, fillWithMore, room } from '../src/todos/fill';
 
 /** A seeded generator, so a failing case can be run again (mulberry32). */
 function random(seed: number): () => number {
@@ -126,49 +126,6 @@ describe('Lists mode', () => {
       fillLists(held, minimum, fits + 1, false).rows.forEach((count, at) =>
         expect(count, where).toBeGreaterThanOrEqual(rows[at]),
       );
-    }
-  });
-});
-
-describe('Today mode', () => {
-  it.each([
-    ['board 01’s data', [2, 2, 7], 9, [2, 2, 5], false],
-    ['a busy day at 760 px', [6, 5, 9], 7, [6, 5, 0], true],
-    ['nothing overdue', [0, 6, 9], 7, [0, 6, 0], false],
-    ['everything fits', [1, 1, 3], 9, [1, 1, 3], false],
-    ['Coming Up empty', [2, 2, 0], 9, [2, 2, 0], false],
-    ['Coming Up at its minimum exactly', [2, 2, 7], 6, [2, 2, 2], false],
-    ['Coming Up holding less than the minimum', [2, 2, 1], 5, [2, 2, 1], false],
-  ])('%s', (_name, [overdue, today, comingUp], fits, rows, scrolls) => {
-    expect(fillToday(overdue, today, comingUp, 2, fits, false)).toEqual({
-      overdue: rows[0],
-      today: rows[1],
-      comingUp: rows[2],
-      scrolls,
-    });
-  });
-
-  it('scrolls where the chrome alone overflows', () => {
-    expect(fillToday(0, 0, 3, 2, 9, true).scrolls).toBe(true);
-  });
-
-  it('never cuts Overdue or Today before Coming Up, for any counts and room', () => {
-    const next = random(0x70da7);
-    for (let run = 0; run < 4000; run += 1) {
-      const [overdue, today, comingUp] = [0, 0, 0].map(() => Math.floor(next() * 15));
-      const minimum = 1 + Math.floor(next() * 10);
-      const fits = Math.floor(next() * 30);
-      const fill = fillToday(overdue, today, comingUp, minimum, fits, false);
-      const where = `${overdue},${today},${comingUp} minimum ${minimum} fits ${fits}`;
-      expect(fill.overdue, where).toBe(overdue);
-      expect(fill.today, where).toBe(today);
-      expect(fill.comingUp, where).toBeLessThanOrEqual(comingUp);
-      // Coming Up draws nothing, or at least its minimum or all it holds.
-      if (fill.comingUp > 0) {
-        expect(fill.comingUp, where).toBeGreaterThanOrEqual(Math.min(minimum, comingUp));
-      }
-      expect(fill.scrolls, where).toBe(overdue + today > fits);
-      if (!fill.scrolls) expect(overdue + today + fill.comingUp, where).toBeLessThanOrEqual(fits);
     }
   });
 });

@@ -992,7 +992,7 @@
   "todos.sidebar_mode.option.today.label": "Šiandien",
   "todos.sidebar_mode.aliases": "režimas, pradinis režimas, rodinys",
   "todos.sidebar_min_rows": "Mažiausiai eilučių",
-  "todos.sidebar_min_rows.helper": "Režimu „Sąrašai“ kiekvienas sąrašas turi bent tiek eilučių; režimu „Šiandien“ tiek jų turi „Netrukus“, kai yra vietos.",
+  "todos.sidebar_min_rows.helper": "Režimu „Sąrašai“ kiekvienas sąrašas, o režimu „Šiandien“ kiekviena skiltis turi bent tiek eilučių, ir tik tada šoninę juostą galima slinkti.",
   "todos.sidebar_min_rows.aliases": "eilutės, elementai sąraše, kiek",
   "todos.show_completed": "Rodyti baigtas užduotis",
   "todos.show_completed.helper": "Atliktos užduotys lieka savo dienoje, pritemdytos.",

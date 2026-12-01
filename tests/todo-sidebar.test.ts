@@ -431,19 +431,35 @@ describe('the sidebar', () => {
     );
     await press(card, `[data-block-key="list:${SHOPPING}"] > .todo-sb-more`);
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: `list:${SHOPPING}` });
+  });
 
-    // Today mode cuts Coming Up alone, and its line opens Scheduled: 400 px less three headers
-    // leaves 4 two-line rows of 60 px, Overdue's one and Today's two leaving one, under Coming
-    // Up's minimum of 2, so it keeps its heading and says both are there.
-    await press(card, '.view-switcher-segment[data-view="month"]');
+  it('shares Today mode’s room as Lists mode does, cutting any section (559)', async () => {
+    // Five overdue to-dos, two today, two coming up: 600 px less three 45 px headers leaves seven
+    // two-line rows of 60 px. Each section keeps its minimum of 2, Overdue takes the one left, and
+    // with its "+N more" line taken out of the room it still has three: "+2 more".
+    const overdue = [15, 16, 17, 18, 19].map((day) =>
+      pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+    );
+    const chores = [
+      ...overdue,
+      pushed('t1', 'Take out the recycling', { due: '2026-11-20T18:00:00Z' }),
+      pushed('b1', 'Bins out', { due: '2026-11-20' }),
+      pushed('v1', 'Vacuum', { due: '2026-11-21' }),
+      pushed('p1', 'Paint the fence', { due: '2026-11-24' }),
+    ];
+    const card = await mount(CARD, home(), 1200, { chores });
     await press(card, '.todo-sb-segment[data-mode="today"]');
-    await measure(card, { height: 400 });
-    expect(drawn(card, 'coming')).toEqual([]);
-    expect(text(line('coming'))).toBe('+2 more');
-    expect(line('overdue')).toBeNull();
+    await measure(card, { height: 600 });
+    const line = (key: string) => $(card, `[data-block-key="${key}"] > .todo-sb-more`);
+    expect(drawn(card, 'overdue')).toEqual(['o15', 'o16', 'o17']);
+    expect(text(line('overdue'))).toBe('+2 more');
+    expect(drawn(card, 'today')).toEqual(['b1', 't1']);
+    expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
     expect(line('today')).toBeNull();
-    await press(card, '[data-block-key="coming"] > .todo-sb-more');
-    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'scheduled' });
+    expect(line('coming')).toBeNull();
+    // Overdue's line opens Today, as its heading does.
+    await press(card, '[data-block-key="overdue"] > .todo-sb-more');
+    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'today' });
   });
 
   it('keeps a list’s "+N more" line while held, empty once nothing is hidden', async () => {

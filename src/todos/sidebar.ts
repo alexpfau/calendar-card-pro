@@ -22,7 +22,7 @@ import type { TemplateResult } from 'lit';
 
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { NO_DUE } from './due';
-import { fillLists, fillToday, fillWithMore, room } from './fill';
+import { fillLists, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
@@ -360,7 +360,9 @@ export function createSidebar(
 
   /**
    * How many item rows each block draws: at each list's minimum until the sidebar is measured,
-   * then the fill.
+   * then the fill, one rule in both modes: Today's sections share the room as Lists' lists do,
+   * each keeping its minimum and the longer ones the rest, so either mode fits without scrolling
+   * and every section cut short says "+N more" (backlog item 559).
    *
    * @param blocks - The blocks
    * @param mode - The mode
@@ -379,23 +381,7 @@ export function createSidebar(
         mode === 'today' || twoLine ? measured.row2 : measured.row,
         measured.status,
       );
-      if (mode === 'lists') return [...fillLists(counts, minimum, space.rows, space.over).rows];
-      const held = (key: string) => blocks.find((block) => block.key === key)?.rows.length ?? 0;
-      const today = fillToday(
-        held('overdue'),
-        held('today'),
-        held('coming'),
-        minimum,
-        space.rows,
-        space.over,
-      );
-      return blocks.map((block) =>
-        block.key === 'overdue'
-          ? today.overdue
-          : block.key === 'today'
-            ? today.today
-            : today.comingUp,
-      );
+      return [...fillLists(counts, minimum, space.rows, space.over).rows];
     };
     // Every block cut short draws "+N more" under its rows, which the room has to hold too.
     return fillWithMore(counts, fit, measured.more);

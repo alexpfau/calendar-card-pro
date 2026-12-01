@@ -998,7 +998,7 @@
   "todos.sidebar_mode.option.today.label": "今日",
   "todos.sidebar_mode.aliases": "モード, 初期モード, 表示モード",
   "todos.sidebar_min_rows": "最小行数",
-  "todos.sidebar_min_rows.helper": "「リスト」モードでは、各リストが少なくともこの行数を確保します。「今日」モードでは、余裕があれば「近日中」がこの行数を確保します。",
+  "todos.sidebar_min_rows.helper": "「リスト」モードでは各リストが、「今日」モードでは各セクションが、サイドバーがスクロールする前に少なくともこの行数を確保します。",
   "todos.sidebar_min_rows.aliases": "行, 行数, リストごとの項目数, 件数",
   "todos.show_completed": "完了したToDoを表示",
   "todos.show_completed.helper": "完了したToDoは、その日に薄く表示されたまま残ります。",

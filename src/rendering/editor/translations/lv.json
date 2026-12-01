@@ -992,7 +992,7 @@
   "todos.sidebar_mode.option.today.label": "Šodien",
   "todos.sidebar_mode.aliases": "režīms, sākuma režīms, skats",
   "todos.sidebar_min_rows": "Mazākais rindu skaits",
-  "todos.sidebar_min_rows.helper": "Režīmā „Saraksti“ katram sarakstam ir vismaz tik rindu; režīmā „Šodien“ tik rindu ir sadaļai „Drīzumā“, ja ir vieta.",
+  "todos.sidebar_min_rows.helper": "Režīmā „Saraksti“ katram sarakstam un režīmā „Šodien“ katrai sadaļai ir vismaz tik rindu, pirms sānjoslu var ritināt.",
   "todos.sidebar_min_rows.aliases": "rindas, vienumi sarakstā, cik daudz",
   "todos.show_completed": "Rādīt pabeigtos uzdevumus",
   "todos.show_completed.helper": "Paveiktie uzdevumi paliek savā dienā, aptumšoti.",

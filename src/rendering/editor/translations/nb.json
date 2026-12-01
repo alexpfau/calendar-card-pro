@@ -994,7 +994,7 @@
   "todos.sidebar_mode.option.today.label": "I dag",
   "todos.sidebar_mode.aliases": "modus, startmodus",
   "todos.sidebar_min_rows": "Minste antall rader",
-  "todos.sidebar_min_rows.helper": "I modusen «Lister» beholder hver liste minst så mange rader; i modusen «I dag» gjelder det «Kommende» når det er plass.",
+  "todos.sidebar_min_rows.helper": "I modusen «Lister» beholder hver liste, og i modusen «I dag» hver seksjon, minst så mange rader før sidepanelet ruller.",
   "todos.sidebar_min_rows.aliases": "rader, gjøremål per liste, elementer per liste, hvor mange",
   "todos.show_completed": "Vis fullførte gjøremål",
   "todos.show_completed.helper": "Fullførte gjøremål blir stående nedtonet på dagen sin.",
