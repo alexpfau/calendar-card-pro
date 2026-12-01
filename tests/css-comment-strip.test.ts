@@ -279,8 +279,15 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(286_000);
-    // A calendar's label inside the all-day title pill moved the ceiling last, from 282,000 to
+    expect(saved).toBeLessThan(292_000);
+    // Hovers harmonized moved the ceiling last, from 286,000 to 292,000 (backlog item 558): the
+    // notes on why every control answers with one step of the accent over what it rests on, why a
+    // switcher's segment takes that step over its track rather than the fill, which drew the gray
+    // twice, why the month's button and a menu's rows wash, and how the toolbar's fills compose
+    // with the wash they now share. The reading went to 286,489 with it merged onto
+    // feature/v7.0 at de03375f, taken with stripComments after the last comment was written.
+    //
+    // A calendar's label inside the all-day title pill moved the ceiling before that, from 282,000 to
     // 286,000 (backlog item 432): the notes on an icon cut out of a circle in the pill's own two
     // colors, on the copy of it drawn underneath for a wash that is not opaque, on the text
     // source's ground and the fallback without color-mix(), and on the icon turning black or

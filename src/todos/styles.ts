@@ -887,9 +887,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-ring-tint: var(--cell);
     }
 
-    dialog.light .cell:hover,
-    dialog.dark .cell:hover {
-      --todo-ring-tint: var(--cell-hover);
+    @media (hover: hover) {
+      dialog.light .cell:hover,
+      dialog.dark .cell:hover {
+        --todo-ring-tint: var(--cell-hover);
+      }
     }
 
     dialog.light .todo-ring,
@@ -1706,12 +1708,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @media (hover: hover) {
       .todo-clear:not([disabled]):hover::before {
-        background: var(--calendar-card-toolbar-fill-hover);
+        background: var(--todo-row-wash-hover);
       }
     }
 
     .todo-clear:not([disabled]):active::before {
-      background: var(--calendar-card-toolbar-fill-pressed);
+      background: var(--todo-row-wash-pressed);
     }
 
     .todo-clear:focus-visible {
@@ -2102,8 +2104,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       ::before, so its focus ring can sit just outside it), and the + a 24px circle inside a 36px by
       44px target, the toolbar's width, which leaves 6px between the last count and the circle
       without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
-      which with the title's color and chevron is what tells a touch that they are pressable. Both in
-      the toolbar's own fills, the theme's accent over its gray (todo-styles.ts).
+      which with the title's color and chevron is what tells a touch that they are pressable. Both
+      wash as the rows under them do, the theme's accent over nothing: they rest on nothing, and the
+      toolbar's fills, made for a control on a gray of its own, drew them about three times as
+      strong as a row (backlog item 558).
     */
 
     .todo-sb-head .todo-route,
@@ -2192,24 +2196,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head button.todo-route:hover::before,
       .todo-card-head button.todo-route:hover::before,
       .todo-fold:hover::before {
-        background: var(--calendar-card-toolbar-fill-hover);
+        background: var(--todo-row-wash-hover);
       }
 
       .todo-sb-head .todo-add-to:hover::before,
       .todo-card-head .todo-add-to:hover::before {
-        background: var(--calendar-card-toolbar-fill-hover);
+        background: var(--todo-row-wash-hover);
       }
     }
 
     .todo-sb-head button.todo-route:active::before,
     .todo-card-head button.todo-route:active::before,
     .todo-fold:active::before {
-      background: var(--calendar-card-toolbar-fill-pressed);
+      background: var(--todo-row-wash-pressed);
     }
 
     .todo-sb-head .todo-add-to:active::before,
     .todo-card-head .todo-add-to:active::before {
-      background: var(--calendar-card-toolbar-fill-pressed);
+      background: var(--todo-row-wash-pressed);
     }
 
     .todo-sb-head button.todo-route:focus-visible,
@@ -3777,14 +3781,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* ===== Hover & Press (backlog item 511) =====
+    /* ===== Hover & Press (backlog items 511 and 558) =====
        Every to-do control answers the pointer and a press in the card's own colors, the theme's
-       accent, never a gray of its own. A control of the toolbar's kind, a tile, a list's row in the
-       rail, the sidebar's Today and Lists, a button and an (i), takes the toolbar's fills; a link,
-       "+N more" and Open To-dos, washes as the card's own "+N more" does; a Month line, a Grid pill
-       or marker and an overdue entry that open something wash over their own tint as an event does.
-       Grid's and Month's "+N more" are the card's own, and answer as they do on every card. Hover only where
-       there is a real pointer; pressed everywhere. */
+       accent, never a gray of its own, and by one step over what it rests on, so neighbors answer
+       alike. A control with a fill of its own, a tile and a button, takes the toolbar's fills;
+       an add row's date, time and list pickers lay the step over theirs, gray or chosen; the
+       sidebar's Today and Lists, a segment, the toolbar's step over its track, as the view
+       switcher does; and everything that rests on nothing washes as a to-do's row and an event
+       do: a list's row in the rail, an (i), "+N more" and Open To-dos, and a heading's title, +
+       and fold above. An add row's menu choices are a menu's rows; one that cannot be chosen
+       stays still. A Month line, a Grid pill or marker and an overdue entry that open
+       something wash over their own tint as an event does. Grid's and Month's "+N more" are the
+       card's own, and answer as they do on every card. Hover only where there is a real pointer;
+       pressed everywhere. */
 
     /* The washes a row, a line and an entry read are set on ha-card by the seams' stylesheet, where
        the card's accent is. The Day Panel draws its rows in a root of its own, outside ha-card,
@@ -3804,14 +3813,28 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @media (hover: hover) {
       .todo-tile:not(.selected):hover,
-      .todo-rail-row:not(.selected):hover,
-      .todo-sb-segment:not([aria-pressed='true']):hover,
-      .todo-button:not([disabled]):hover,
-      .todo-info:hover,
-      .todo-add-info:hover {
+      .todo-button:not([disabled]):hover {
         background: var(--calendar-card-toolbar-fill-hover);
       }
 
+      .todo-sb-segment:not([aria-pressed='true']):hover {
+        background: var(--calendar-card-toolbar-step-hover);
+      }
+
+      button.todo-picker:hover {
+        background-image: linear-gradient(
+          var(--calendar-card-toolbar-step-hover),
+          var(--calendar-card-toolbar-step-hover)
+        );
+      }
+
+      .todo-add-choice[aria-disabled='true']:hover {
+        background: transparent;
+      }
+
+      .todo-rail-row:not(.selected):hover,
+      .todo-info:hover,
+      .todo-add-info:hover,
       button.todo-sb-more:hover,
       .todo-more:hover,
       .todo-sb-foot .todo-route:hover {
@@ -3828,18 +3851,56 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-tile:not(.selected):active,
-    .todo-rail-row:not(.selected):active,
-    .todo-sb-segment:not([aria-pressed='true']):active,
-    .todo-button:not([disabled]):active,
-    .todo-info:active,
-    .todo-add-info:active {
+    .todo-button:not([disabled]):active {
       background: var(--calendar-card-toolbar-fill-pressed);
     }
 
+    .todo-sb-segment:not([aria-pressed='true']):active {
+      background: var(--calendar-card-toolbar-step-pressed);
+    }
+
+    button.todo-picker:active {
+      background-image: linear-gradient(
+        var(--calendar-card-toolbar-step-pressed),
+        var(--calendar-card-toolbar-step-pressed)
+      );
+    }
+
+    .todo-add-choice[aria-disabled='true']:active {
+      background: transparent;
+    }
+
+    .todo-rail-row:not(.selected):active,
+    .todo-info:active,
+    .todo-add-info:active,
     button.todo-sb-more:active,
     .todo-more:active,
     .todo-sb-foot .todo-route:active {
       background-color: var(--todo-row-wash-pressed);
+    }
+
+    /* The confirming button is in the error ink, and answers in it, as a control in a color of its
+       own does: the same steps over its gray, in its ink rather than the accent. */
+    @media (hover: hover) {
+      .todo-button.todo-danger:not([disabled]):hover {
+        background: color-mix(in srgb, var(--todo-error-ink) 8%, var(--calendar-card-toolbar-fill));
+      }
+    }
+
+    .todo-button.todo-danger:not([disabled]):active {
+      background: color-mix(in srgb, var(--todo-error-ink) 16%, var(--calendar-card-toolbar-fill));
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .todo-button.todo-danger:not([disabled]):hover {
+          background: var(--calendar-card-toolbar-fill-hover);
+        }
+      }
+
+      .todo-button.todo-danger:not([disabled]):active {
+        background: var(--calendar-card-toolbar-fill-pressed);
+      }
     }
 
     .todo-line[role='button']:active,

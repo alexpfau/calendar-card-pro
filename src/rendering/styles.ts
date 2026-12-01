@@ -431,30 +431,57 @@ const GRID_RULE_GRADIENTS = css`
 `;
 
 /**
- * The toolbar's three fills, described where `.card-toolbar` sets them (below), and shared with the
- * To-dos view's title menu, which is drawn outside the toolbar and styled as the month's button is
- * (`todo-styles.ts`). The inside of a rule, written as it is indented in the rule that interpolates
- * it, so the card's stylesheet keeps the bytes it had and a card without lists adopts exactly what
- * it always did; Prettier would reindent it.
+ * The card's wash under a real pointer and while pressed: one step of its accent over nothing,
+ * described at TAPPABLE EVENTS below. What an untinted event draws, and every control that rests on
+ * nothing of its own: a day that adds, a "+N more", the month's button, a menu's row, and a to-do's
+ * row, line, title and + (`todo-styles.ts`, `todos/styles.ts`), so neighbors answer alike (backlog
+ * item 558). Beside them the event's keyboard focus ring. Each is a value alone, interpolated where
+ * a rule writes it.
+ */
+export const EVENT_WASH_HOVER = css`color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent)`;
+export const EVENT_WASH_PRESSED = css`color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)`;
+export const EVENT_WASH_HOVER_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.08)`;
+export const EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.16)`;
+export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-line-color-vertical)`;
+
+/**
+ * The toolbar's fills, described where `.card-toolbar` sets them (below), and shared with the
+ * sidebar and the To-dos view, which are drawn outside the toolbar (`todo-styles.ts`). The inside of
+ * a rule, written as it is indented in the rule that interpolates it; Prettier would reindent it.
+ *
+ * A control with a fill answers by the wash's step laid over its gray, the same 8% and 16% of the
+ * accent an event and a to-do's row take over nothing, so every control steps alike (backlog item
+ * 558). The two steps are the wash itself: a segment of a switcher lays them over its track, which
+ * is the gray already, so it draws what a button beside it draws rather than the gray twice. Mixing
+ * into transparent composes as laying over, so a step over the gray is exactly the fill. Their
+ * shares must stay the fills' (`tests/hover-harmony.test.ts`).
  */
 // prettier-ignore
 export const TOOLBAR_FILLS = css`--calendar-card-toolbar-fill: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
     --calendar-card-toolbar-fill-hover: color-mix(
       in srgb,
-      var(--ha-ripple-hover-color) 12%,
+      var(--ha-ripple-hover-color) 8%,
       var(--calendar-card-toolbar-fill)
     );
     --calendar-card-toolbar-fill-pressed: color-mix(
       in srgb,
-      var(--ha-ripple-pressed-color) 20%,
+      var(--ha-ripple-pressed-color) 16%,
       var(--calendar-card-toolbar-fill)
-    );`;
+    );
+    --calendar-card-toolbar-step-hover: ${EVENT_WASH_HOVER};
+    --calendar-card-toolbar-step-pressed: ${EVENT_WASH_PRESSED};`;
 
-/** The fills' gray floor, for a browser without color-mix(). */
+/**
+ * The fills' gray floor, for a browser without color-mix(). The steps are the wash's gray, which
+ * laid over the resting gray draws the hover's and the press's: 1 − 0.85 × 0.92 ≈ 0.22,
+ * 1 − 0.85 × 0.84 ≈ 0.29.
+ */
 // prettier-ignore
 export const TOOLBAR_FILLS_WITHOUT_COLOR_MIX = css`--calendar-card-toolbar-fill: rgba(128, 128, 128, 0.15);
-      --calendar-card-toolbar-fill-hover: rgba(128, 128, 128, 0.24);
-      --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.32);`;
+      --calendar-card-toolbar-fill-hover: rgba(128, 128, 128, 0.22);
+      --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.29);
+      --calendar-card-toolbar-step-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      --calendar-card-toolbar-step-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};`;
 
 /**
  * The view switcher's selected segment's color, described where `.card-toolbar` sets it (below),
@@ -480,18 +507,6 @@ export const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected:
 
 /** The shadow a selected segment is raised out of its track with, a value alone. */
 export const SELECTED_SEGMENT_SHADOW = css`0 1px 3px rgba(0, 0, 0, 0.25)`;
-
-/**
- * An untinted event's wash under a real pointer and while pressed, and its keyboard focus ring,
- * described at TAPPABLE EVENTS below: what a List view event draws, and what a to-do's row in the
- * sidebar and the To-dos view draws too (`todo-styles.ts`), so a row answers as an event does.
- * Each is a value alone, interpolated where a rule writes it.
- */
-export const EVENT_WASH_HOVER = css`color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent)`;
-export const EVENT_WASH_PRESSED = css`color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)`;
-export const EVENT_WASH_HOVER_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.08)`;
-export const EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.16)`;
-export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-line-color-vertical)`;
 
 /** Base styles for the card component. */
 export const cardStyles = css`
@@ -1101,11 +1116,12 @@ export const cardStyles = css`
      36px tall, with a 44px touch target around it (below). The wash is mixed into transparent
      rather than named, so it follows any card background a theme sets.
 
-     A control under the pointer or pressed takes the card's own hover color, the accent
-     its ripple and an untinted event wash in, laid over the gray at 12% and 20% so the
-     control stays at least as solid as its neighbors. Mixed into transparent instead, the
-     add button would turn paler than the bar on hover in a light theme. Resting, the bar
-     stays neutral, and the selected view stays raised rather than tinted.
+     A control with a fill under the pointer or pressed takes the card's own hover color, the
+     accent its ripple and an untinted event wash in, laid over the gray at the wash's 8% and 16%
+     so the control stays at least as solid as its neighbors. Mixed into transparent instead, the
+     add button would turn paler than the bar on hover in a light theme. A control without a
+     fill washes as an event does instead (Hover only where there is a real pointer, below).
+     Resting, the bar stays neutral, and the selected view stays raised rather than tinted.
 
      The toolbar's own custom properties are set here rather than on the card, and only
      while there is a toolbar: none of this costs a card without one anything. Both rows are
@@ -1840,27 +1856,62 @@ export const cardStyles = css`
   }
 
   /* Hover only where there is a real pointer: on touch a hover state sticks after the
-     tap. Pressed applies everywhere, and only for as long as the press lasts. */
+     tap. Pressed applies everywhere, and only for as long as the press lasts.
+
+     Every control answers with one step of the accent over what it rests on, so neighbors
+     answer alike (backlog item 558). A control with a fill of its own takes the fills above; a
+     segment takes the step over its track, which is the gray already; and the month's button
+     and a menu's row, which rest on nothing, wash as an event does. Given the fill instead, they
+     jumped from nothing to the gray and the accent at once, about three times an event's step. */
   @media (hover: hover) {
     .toolbar-button:hover,
-    .view-switcher-segment:not(.selected):hover,
     .date-navigation-segment:hover,
+    .legend-menu-action:not(.unavailable):hover {
+      background: var(--calendar-card-toolbar-fill-hover);
+    }
+
+    .view-switcher-segment:not(.selected):hover {
+      background: var(--calendar-card-toolbar-step-hover);
+    }
+
     .custom-menu-row:hover,
     .layout-menu-row:not(.selected):hover,
-    .legend-menu-action:not(.unavailable):hover,
     .toolbar-month-button:hover {
-      background: var(--calendar-card-toolbar-fill-hover);
+      background: ${EVENT_WASH_HOVER};
     }
   }
 
   .toolbar-button:active,
-  .view-switcher-segment:not(.selected):active,
   .date-navigation-segment:active,
+  .legend-menu-action:not(.unavailable):active {
+    background: var(--calendar-card-toolbar-fill-pressed);
+  }
+
+  .view-switcher-segment:not(.selected):active {
+    background: var(--calendar-card-toolbar-step-pressed);
+  }
+
   .custom-menu-row:active,
   .layout-menu-row:not(.selected):active,
-  .legend-menu-action:not(.unavailable):active,
   .toolbar-month-button:active {
-    background: var(--calendar-card-toolbar-fill-pressed);
+    background: ${EVENT_WASH_PRESSED};
+  }
+
+  /* Without color-mix() the wash is invalid, and its gray stands in at the same strengths. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    @media (hover: hover) {
+      .custom-menu-row:hover,
+      .layout-menu-row:not(.selected):hover,
+      .toolbar-month-button:hover {
+        background: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      }
+    }
+
+    .custom-menu-row:active,
+    .layout-menu-row:not(.selected):active,
+    .toolbar-month-button:active {
+      background: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
   }
 
   /* A shown calendar's chip or row deepens its own tint under the pointer and while pressed;
@@ -7107,15 +7158,23 @@ export const cardStyles = css`
 
   @media (hover: hover) {
     .grid-more:hover {
-      background-color: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+      background-color: ${EVENT_WASH_HOVER};
     }
+  }
+
+  .grid-more:active {
+    background-color: ${EVENT_WASH_PRESSED};
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
       .grid-more:hover {
-        background-color: rgba(128, 128, 128, 0.08);
+        background-color: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       }
+    }
+
+    .grid-more:active {
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
   }
 
@@ -9539,8 +9598,12 @@ export const cardStyles = css`
 
   @media (hover: hover) {
     .month-more:hover {
-      background-color: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+      background-color: ${EVENT_WASH_HOVER};
     }
+  }
+
+  .month-more:active {
+    background-color: ${EVENT_WASH_PRESSED};
   }
 
   .month-more:focus {
@@ -9589,6 +9652,10 @@ export const cardStyles = css`
       .month-more:hover {
         background-color: rgba(128, 128, 128, 0.08);
       }
+    }
+
+    .month-more:active {
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
   }
 
@@ -9998,8 +10065,12 @@ export const cardStyles = css`
 
   @media (hover: hover) {
     .month-day-list-more:hover {
-      background-color: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+      background-color: ${EVENT_WASH_HOVER};
     }
+  }
+
+  .month-day-list-more:active {
+    background-color: ${EVENT_WASH_PRESSED};
   }
 
   .month-day-list-more:focus {
@@ -10035,6 +10106,10 @@ export const cardStyles = css`
       .month-day-list-more:hover {
         background-color: rgba(128, 128, 128, 0.08);
       }
+    }
+
+    .month-day-list-more:active {
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
 
     .month-day-list[data-add-pressed] > .month-day-list-header {
