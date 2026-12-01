@@ -1309,6 +1309,7 @@
   "todo_list.lane_mode.option.none.label": "Żadnego z nich",
   "todo_list.link_calendar": "Kalendarz",
   "todo_list.link_calendar.helper": "Jeden z kalendarzy tej karty. Etykieta lub kolor ustawione niżej dla listy zastępują te z kalendarza.",
+  "todo_list.link_calendar.off_card": "Kalendarza {calendar} nie ma na karcie, więc lista nic od niego nie przejmuje.",
   "todo_list.color": "Kolor",
   "todo_list.color.helper": "Kolor pierścieni, kropek i nagłówka listy. „Automatyczny” wybiera kolor wyraźnie inny niż kolory kalendarzy.",
   "todo_list.label_icon_source": "Źródło ikony",

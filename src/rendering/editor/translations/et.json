@@ -1310,6 +1310,7 @@
   "todo_list.lane_mode.option.none.label": "Mitte kummalegi",
   "todo_list.link_calendar": "Kalender",
   "todo_list.link_calendar.helper": "Üks selle kaardi kalendritest. Allpool loendile määratud silt või värv asendab kalendri oma.",
+  "todo_list.link_calendar.off_card": "Kalendrit {calendar} pole kaardil, nii et loend ei saa sellelt midagi.",
   "todo_list.color": "Värv",
   "todo_list.color.helper": "Loendi rõngaste, täppide ja pealkirja värv. „Automaatne“ valib värvi, mis kalendritest eristub.",
   "todo_list.label_icon_source": "Ikooni allikas",

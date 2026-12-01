@@ -121,7 +121,9 @@ todo_lists:
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
   color take the place of the calendar's. One naming that same lane, by its name or the calendar's
   ID, changes nothing, and the visual editor says the name isn't needed.
-- A calendar the card does not show links nothing, with a warning in the browser's console.
+- A calendar the card does not show links nothing, with a warning in the browser's console. The
+  visual editor's **Calendar** offers only the card's calendars, and a note under it says when one
+  written in YAML links nothing.
 - In the [visual editor](/features/editor#to-do-lists) it is **Belongs To** on the list's page,
   offered once the card has a calendar: **A calendar** asks for the **Calendar** to follow, **A lane
   of its own** for a lane's name, and **Neither** for nothing. Each choice writes only its own

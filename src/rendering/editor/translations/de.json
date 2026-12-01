@@ -1310,6 +1310,7 @@
   "todo_list.lane_mode.option.none.label": "Keinem von beiden",
   "todo_list.link_calendar": "Kalender",
   "todo_list.link_calendar.helper": "Einer der Kalender dieser Karte. Ein Label oder eine Farbe, die du unten für die Liste festlegst, ersetzt die des Kalenders.",
+  "todo_list.link_calendar.off_card": "{calendar} ist nicht auf der Karte, daher übernimmt die Liste nichts davon.",
   "todo_list.color": "Farbe",
   "todo_list.color.helper": "Die Farbe der Ringe, Punkte und Überschrift der Liste. „Automatisch“ wählt eine, die sich von den Kalendern abhebt.",
   "todo_list.label_icon_source": "Symbolquelle",

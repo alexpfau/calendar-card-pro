@@ -1331,6 +1331,137 @@ describe('a list linked to a calendar (backlog item 481)', () => {
   });
 });
 
+describe('Calendar offers the card’s own calendars (backlog item 548)', () => {
+  /** The calendars Calendar's picker is handed, and the domain it filters by. */
+  const picker = (editor: Editor) => {
+    const form = editor.shadowRoot!.querySelector<
+      HTMLElement & { schema: ReadonlyArray<{ selector?: { entity?: Record<string, unknown> } }> }
+    >('[data-field="todo_list:link_calendar"] ha-form');
+    const entity = form?.schema[0]?.selector?.entity;
+    return { include: entity?.include_entities, filter: entity?.filter };
+  };
+
+  /** Calendar's setting text, whitespace folded. */
+  const calendar = (editor: Editor) =>
+    editor
+      .shadowRoot!.querySelector('[data-setting="todo_list:link_calendar"]')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim() ?? '';
+
+  /** Home Assistant with Anna's, Ben's and a Work calendar, Work on no card here. */
+  const withWork = () =>
+    hass({
+      states: {
+        ...hass().states,
+        'calendar.work': { state: 'off', attributes: { friendly_name: 'Work' } },
+      },
+    });
+
+  /** A card showing Anna's calendar twice and Ben's, with one list. */
+  const twice = (list: unknown) =>
+    card({
+      entities: ['calendar.anna', { entity: 'calendar.ben', lane: 'Kids' }, 'calendar.anna'],
+      todo_lists: [list],
+    });
+
+  it('hands the picker the card’s calendars, each once, and one written that the card does not show', async () => {
+    const editor = await mountEditor(
+      twice({ entity: 'todo.chores', link_calendar: 'calendar.anna' }),
+      { hass: withWork() },
+    );
+    await press(editor, 'todo-row:0');
+    expect(picker(editor)).toEqual({
+      include: ['calendar.anna', 'calendar.ben'],
+      filter: { domain: 'calendar' },
+    });
+    expect(calendar(editor)).not.toContain('on the card');
+
+    const off = await mountEditor(
+      twice({ entity: 'todo.chores', link_calendar: 'calendar.work' }),
+      {
+        hass: withWork(),
+      },
+    );
+    await press(off, 'todo-row:0');
+    expect(picker(off).include).toEqual(['calendar.anna', 'calendar.ben', 'calendar.work']);
+    expect(calendar(off)).toContain('Work isn’t on the card, so the list takes nothing from it.');
+    // Picking one of the card's takes the other out of the choices, and the note with it.
+    await changeList(off, 'link_calendar', 'calendar.ben');
+    expect(written(off)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.ben' }]);
+    expect(picker(off).include).toEqual(['calendar.anna', 'calendar.ben']);
+    expect(calendar(off)).not.toContain('on the card');
+  });
+
+  it('says a link the card reads as none links nothing, by Home Assistant’s name or as written', async () => {
+    const cases: Array<[string, string | undefined]> = [
+      ['calendar.work', 'Work'],
+      ['calendar.ghost', 'calendar.ghost'],
+      ['Household', 'Household'],
+      ['calendar.ben', undefined],
+      // The card trims a link before it reads it, so this one is Ben's.
+      [' calendar.ben ', undefined],
+    ];
+    for (const [link, name] of cases) {
+      const editor = await mountEditor(twice({ entity: 'todo.chores', link_calendar: link }), {
+        hass: withWork(),
+      });
+      await press(editor, 'todo-row:0');
+      if (name === undefined) expect(calendar(editor), link).not.toContain('on the card');
+      else {
+        expect(calendar(editor), link).toContain(
+          `${name} isn’t on the card, so the list takes nothing from it.`,
+        );
+      }
+    }
+    // Its Reset takes the link off, and the note with it; the choice stays for another pick.
+    const editor = await mountEditor(
+      twice({ entity: 'todo.chores', link_calendar: 'calendar.ghost' }),
+      { hass: withWork() },
+    );
+    await press(editor, 'todo-row:0');
+    await press(editor, 'reset:todo_list:link_calendar');
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(calendar(editor)).not.toContain('on the card');
+    expect(picker(editor).include).toEqual(['calendar.anna', 'calendar.ben']);
+  });
+
+  it('offers a calendar exactly where the card would link it', () => {
+    const config = card({
+      entities: [
+        'calendar.anna',
+        { entity: 'calendar.ben', lane: 'Kids' },
+        'calendar.anna',
+        { entity: 123 },
+        { label: 'no entity' },
+        ' calendar.spaced',
+        'calendar.Upper',
+        'todo.groceries',
+      ],
+    }) as unknown as Types.Config;
+    const offered = TodoList.linkChoices('todo.chores', config);
+    expect(offered).toEqual(['calendar.anna', 'calendar.ben']);
+    // Every value the card's calendars name, offered where a list linking it links it, else not.
+    const named = (config.entities ?? []).flatMap((each) => {
+      const id = typeof each === 'object' && each !== null ? each.entity : each;
+      return typeof id === 'string' ? [id] : [];
+    });
+    expect(named.length).toBeGreaterThan(offered.length);
+    for (const id of named) {
+      const links =
+        TodoList.offCardLink({ entity: 'todo.chores', link_calendar: id }, config) === undefined;
+      expect(offered.includes(id), id).toBe(links);
+    }
+  });
+
+  it('redraws for a new name of a calendar a list links', () => {
+    const ids = editorEntityIds({
+      entities: ['calendar.anna'],
+      todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.work' }, 'todo.inbox'],
+    } as unknown as Types.Config);
+    expect([...ids]).toEqual(['calendar.anna', 'todo.chores', 'todo.inbox', 'calendar.work']);
+  });
+});
+
 describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 504)', () => {
   /** The settings a list's page draws, by id. */
   const settings = (editor: Editor) =>
