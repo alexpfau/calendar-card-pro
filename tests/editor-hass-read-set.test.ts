@@ -371,7 +371,11 @@ describe('what the editor reads of hass while it renders', () => {
     const config = {
       config_version: Config.CURRENT_CONFIG_VERSION,
       entities: ['calendar.anna'],
-      todo_lists: ['todo.chores', { entity: 'todo.groceries', name: 'Shopping' }],
+      todo_lists: [
+        'todo.chores',
+        // A link to a calendar the card does not show, which the list's page names.
+        { entity: 'todo.groceries', name: 'Shopping', link_calendar: 'calendar.work' },
+      ],
       toolbar: { show: true },
     };
     const editor = (await mountEditor(config, { hass: recordedHass() })) as Editor;
@@ -398,6 +402,7 @@ describe('what the editor reads of hass while it renders', () => {
     for (const member of TODO_HASS_MEMBERS) expect(recorder.members).toContain(member);
     expect(recorder.states).toContain('todo.chores');
     expect(recorder.states).toContain('todo.groceries');
+    expect(recorder.states).toContain('calendar.work');
     expect([...recorder.members].filter((member) => !allowed.has(member))).toEqual([]);
     expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
   }, 30_000);

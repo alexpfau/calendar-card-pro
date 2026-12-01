@@ -11639,6 +11639,7 @@ class CalendarCardPro extends LitElement {
         (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
+      ...(this._todoSetup.kind === 'mixed' && { addLeads: true }),
       reset: this._resetButton(),
       refresh: this._refreshButton(),
       search: this._searchButton(),

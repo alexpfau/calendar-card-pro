@@ -1308,6 +1308,7 @@
   "todo_list.lane_mode.option.none.label": "둘 다 아님",
   "todo_list.link_calendar": "캘린더",
   "todo_list.link_calendar.helper": "이 카드의 캘린더 중 하나입니다. 아래에서 목록에 레이블이나 색상을 정하면 캘린더의 것 대신 쓰입니다.",
+  "todo_list.link_calendar.off_card": "{calendar} 캘린더는 카드에 없으므로 목록이 이 캘린더에서 아무것도 가져오지 않습니다.",
   "todo_list.color": "색상",
   "todo_list.color.helper": "목록의 고리, 점, 제목에 쓰이는 색상입니다. ‘자동’은 캘린더와 구별되는 색상을 고릅니다.",
   "todo_list.label_icon_source": "아이콘 소스",

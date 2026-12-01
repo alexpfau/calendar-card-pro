@@ -114,6 +114,7 @@ import {
   LANE_MODE,
   LANE_MODES,
   LANE_MODE_NAME,
+  LINK_CALENDAR,
   SHOW_IN_CALENDAR,
   buildTodoListSchema,
 } from './schemas/todo-list';
@@ -4273,22 +4274,23 @@ export class CalendarCardProEditor extends LitElement {
       ctx,
       why ?? 'essential',
     );
-    // A lane written by hand where it is a calendar's says whose (backlog items 504 and 535).
-    const note = field.id === LANE ? TodoList.laneNote(entry, this._config!) : undefined;
+    // A lane written by hand where it is a calendar's says whose (backlog items 504 and 535), and a
+    // calendar written by hand that the card links nothing from says so (backlog item 548).
+    const lane = field.id === LANE ? TodoList.laneNote(entry, this._config!) : undefined;
+    const offCard =
+      field.id === LINK_CALENDAR ? TodoList.offCardLink(entry, this._config!) : undefined;
+    const note =
+      lane !== undefined
+        ? this._string(ctx, LANE_NOTE_KEYS[lane.kind], {
+            calendar: this._calendarName(lane.calendar),
+          })
+        : offCard !== undefined
+          ? this._string(ctx, 'todo_list.link_calendar.off_card', {
+              calendar: this._calendarName(offCard),
+            })
+          : undefined;
     if (note !== undefined) {
-      return {
-        ...show,
-        line: ShownView.fieldLine({
-          notes: [
-            {
-              text: this._string(ctx, LANE_NOTE_KEYS[note.kind], {
-                calendar: this._calendarName(note.calendar),
-              }),
-            },
-          ],
-          actions: [],
-        }),
-      };
+      return { ...show, line: ShownView.fieldLine({ notes: [{ text: note }], actions: [] }) };
     }
     const entity = String(TodoList.entityOf(entry) ?? '');
     if (field.id !== SHOW_IN_CALENDAR || TodoList.takesDates(entity, this.hass ?? undefined)) {
@@ -11603,7 +11605,25 @@ export class CalendarCardProEditor extends LitElement {
       show?.words,
       show?.describedBy === undefined && Entities.showsHelper(parseFieldId(field.id).name, data),
     );
-    const schema = this._intern(slot, field.lifted);
+    // Calendar offers the card's own calendars, since a link to any other links nothing (backlog
+    // item 548): kept while they stay the same, so the picker updates only when they change.
+    const choices =
+      field.id === LINK_CALENDAR
+        ? TodoList.linkChoices(this._todoListEntry(key), this._config!)
+        : undefined;
+    const schema = this._intern(
+      slot,
+      choices === undefined
+        ? field.lifted
+        : field.lifted.map((node) =>
+            'selector' in node && 'entity' in node.selector
+              ? {
+                  ...node,
+                  selector: { entity: { ...node.selector.entity, include_entities: choices } },
+                }
+              : node,
+          ),
+    );
     const own = this._intern(`${slot}.data`, Routing.formDataFor(data, schema));
     const [hass, feed] = this._feed(schema, ctx.language);
     const workspace = ctx.workspace ?? ctx.view;

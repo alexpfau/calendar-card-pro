@@ -1311,6 +1311,7 @@
   "todo_list.lane_mode.option.none.label": "Ingen av delene",
   "todo_list.link_calendar": "Kalender",
   "todo_list.link_calendar.helper": "En av kortets kalendere. En etikett eller farge som angis nedenfor for listen, erstatter kalenderens.",
+  "todo_list.link_calendar.off_card": "{calendar} er ikke på kortet, så listen får ingenting fra den.",
   "todo_list.color": "Farge",
   "todo_list.color.helper": "Fargen på listens ringer, prikker og overskrift. «Automatisk» velger en som skiller seg fra kalenderne.",
   "todo_list.label_icon_source": "Ikonkilde",

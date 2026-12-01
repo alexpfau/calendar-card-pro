@@ -299,13 +299,18 @@ the card's whole body.
   controller. Destinations and lists mount `PAGE_ROWS` rows at a time, and each list card on the
   All board holds `BOARD_ROWS` and a **+N more**, or every row where one more would show them all
   (`boardRows`). A card with calendars holds its height across a switch between the
-  bodies (`_todoHold`).
+  bodies (`_todoHold`). The rail and the pane scroll on their own and hand a scroll that reaches
+  either end on to the page, as the card's events do, but in the overlay, whose page stays put. The
+  selected tile or list is raised as the sidebar's shown mode and the view switcher's selected view
+  are, so the accent's wash under the pointer is never taken for it.
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
   details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
   the row washes under the pointer and takes the keyboard's ring as a List view event does, in the
   values the card's stylesheet names once (`styles.ts` › `EVENT_WASH_HOVER`, handed on by
-  `todo-styles.ts`). A list's ring takes its own color, or the next of an automatic palette of
+  `todo-styles.ts`). The Day Panel draws its rows in a root of its own, which `todo-styles.ts`
+  never reaches, so `todos.js` gives `.day-panel-rows` the same two washes, held to them by value
+  in `tests/todo-seams.test.ts`. A list's ring takes its own color, or the next of an automatic palette of
   theme colors kept clear of the card's calendars (`colors.ts` › `listColors`).
 - **Motion** (backlog item 459). In the sidebar's scroller and the To-dos view's pane, a block that
   left (a row, or the section, fold or line that went with it) is put back where it sat as an

@@ -1308,6 +1308,7 @@
   "todo_list.lane_mode.option.none.label": "Nessuno dei due",
   "todo_list.link_calendar": "Calendario",
   "todo_list.link_calendar.helper": "Uno dei calendari di questa scheda. Un’etichetta o un colore impostati qui sotto per la lista prendono il posto di quelli del calendario.",
+  "todo_list.link_calendar.off_card": "{calendar} non è nella scheda, quindi la lista non ne prende nulla.",
   "todo_list.color": "Colore",
   "todo_list.color.helper": "Il colore degli anelli, dei punti e dell’intestazione della lista. «Automatico» ne sceglie uno che si distingue dai calendari.",
   "todo_list.label_icon_source": "Origine dell’icona",
