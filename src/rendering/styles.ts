@@ -6428,7 +6428,7 @@ export const cardStyles = css`
     align-self: stretch;
   }
 
-  /* The first week's number, over the dates in the row naming the lanes (renderLaneMatrix),
+  /* The first week's number, over the dates in the row naming the lanes (renderLaneWeekNumber),
      placed outright as that row is. A date's width and inline paddings keep the date column as
      wide as it was and center the number over the dates; the bottom padding, the row's 8px and
      a header's 2px, sets it level with the names. A press beside it reaches the corner. It
