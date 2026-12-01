@@ -2285,14 +2285,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-block: var(--calendar-card-event-spacing, 4px);
     }
 
-    /* With 0.2em above its first line, the room above an event's title. */
+    /* 0.2em above its first line, the room above an event's title, less the row's ink shift. */
     .day-table td.todo-cell .todo-title,
     .month-day-table td.todo-cell .todo-title,
     .column-events > .todo-cell .todo-title {
-      margin-block-start: -0.175em;
+      margin-block-start: calc(-0.175em - var(--todo-ink-shift, 0em));
       font-weight: 500;
       line-height: 1.2;
       color: var(--calendar-card-color-event, var(--primary-text-color));
+    }
+
+    /* An event with rows under its title moves 0.13em of the room above the title under its rows,
+       so its text sits on its bar by its ink (the card's --calendar-card-event-ink-shift). A to-do
+       whose time line ends its row does the same (backlog item 561), so between two boxes its text
+       sits as an event's sits in its box: with all of the title's room above it and none under its
+       time, it sat about 2px low, farther from the box above than from the box below. Its ring
+       stands higher than the title's capitals, so the shift is at most half the row's padding: a
+       row with none keeps the room above its ring it had. A title alone, or one a check-off's
+       status follows, keeps its room, its foot already holding as much below as above. The room
+       moves under the time line in the next rule. */
+    .day-table td.todo-cell:not(.todo-time-beside):has(.todo-text > .todo-meta:last-child),
+    .month-day-table td.todo-cell:not(.todo-time-beside):has(.todo-text > .todo-meta:last-child),
+    .column-events > .todo-cell:not(.todo-time-beside):has(.todo-text > .todo-meta:last-child) {
+      --todo-ink-shift: min(0.13em, var(--calendar-card-event-spacing, 4px) / 2);
     }
 
     /* And 0.15em of the title's size under the title's line where that line is the row's last
@@ -2318,7 +2333,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* A time line under the title, the event's own time row, ends with the room it needs, unless a
-       check-off's status follows it. */
+       check-off's status follows it: its foot is the room the ink shift took from above. */
     .day-table td.todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after,
     .month-day-table
       td.todo-cell:not(.todo-time-beside)
@@ -2326,7 +2341,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .column-events
       > .todo-cell:not(.todo-time-beside)
       .todo-text:has(> .todo-meta:last-child)::after {
-      display: none;
+      block-size: var(--todo-ink-shift);
     }
 
     /* The Day List keeps its row to one line, where a line of its own cannot be had: the title's
@@ -2703,8 +2718,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        baseline (Rings Beside Words) and where that falls depends on the font's metrics. A Columns
        row too narrow for its check draws its ring before its title, and that ring is the anchor
        there. Where anchors are not supported, they end where a check's ring's box is in the event's
-       font, its top the event's padding plus 0.225em, its size 1.15em: within half a pixel of the
-       2px for a check's ring, and 0.15em more for the narrow ring, which is 0.85em.
+       font, its top the event's padding plus 0.225em, less the row's ink shift, its size 1.15em:
+       within half a pixel of the 2px for a check's ring, and 0.15em more for the narrow ring,
+       which is 0.85em.
 
        Its color is 20% of the text color (backlog item 538), about 1.5:1 against the card in
        light mode and 1.7:1 in dark: a guide that stays behind the bars, the rings and the text.
@@ -2716,8 +2732,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         color-mix(in srgb, var(--primary-text-color) 20%, transparent)
       );
       --day-line-ring-gap: 2px;
-      --day-line-ring-top: calc(var(--calendar-card-event-spacing, 4px) + 0.225em);
-      --day-line-ring-end: calc(var(--calendar-card-event-spacing, 4px) + 1.375em);
+    }
+
+    /* Where anchors are not supported, a ring's box in its row, raised with its text by the row's
+       ink shift (Calendar days, above). */
+    .day-line .todo-cell {
+      --day-line-ring-top: calc(
+        var(--calendar-card-event-spacing, 4px) + 0.225em - var(--todo-ink-shift, 0em)
+      );
+      --day-line-ring-end: calc(
+        var(--calendar-card-event-spacing, 4px) + 1.375em - var(--todo-ink-shift, 0em)
+      );
     }
 
     @supports not (color: color-mix(in srgb, red, blue)) {
@@ -2824,11 +2849,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        - Below a ring, the line runs on into the next to-do's where one follows. Otherwise it is a
          stem with a round end that ends at the same place in its own row whatever follows it and
          whatever event_gap says, so it never reaches into a gap the events keep: 4px above the
-         row's end, the bar's inset, where a line under the title holds its time; otherwise half
-         an em above the end of its text, which is more than a title of one line reaches below its
-         ring (about 0.2em, whatever the padding), so that ring stands bare, and a title that wraps
-         gets a stem. Where anchors are not supported, the row's padding and 0.4em above its end
-         stand in for the text's.
+         row's end, the bar's inset, as a bar ends in its box, beside the row's last line whether
+         that holds its time or the end of a title that wraps (backlog item 561). A title of one
+         line with no time under it reaches about 0.2em below its ring, whatever the padding, so
+         where the text ends within half an em of the ring there is no stem and the ring stands
+         bare: its end is then pushed past the ring, which leaves it no length. Where anchors
+         are not supported, the row's height stands in for the text's: under 1.875em of text,
+         between one line's 1.55em and two lines' 2.75em, is one line.
        - It meets the ring's edge, the gap at the ring 0. On keyboard focus it steps back 5px, clear
          of the focus ring's 2px outline 2px out, and rounds that end too.
        - A ring in the Day Panel stands on 2px of the glass's backing (backlog item 513), painted
@@ -2892,20 +2919,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       pointer-events: none;
       position-anchor: --todo-day-ring;
       inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap))
-        calc(var(--calendar-card-event-spacing, 4px) + 0.4em);
+        max(
+          var(--calendar-card-event-accent-bar-inset, 4px),
+          (1.875em + 2 * var(--calendar-card-event-spacing, 4px) - 100%) * 1000
+        );
       inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
-      inset-block-end: calc(anchor(--todo-day-text bottom) + 0.5em);
+      inset-block-end: max(
+        var(--calendar-card-event-accent-bar-inset, 4px),
+        (anchor(--todo-day-text bottom) + 0.5em - anchor(--todo-day-ring bottom)) * 1000
+      );
       border-end-start-radius: 999px;
       border-end-end-radius: 999px;
     }
 
-    /* Each to-do cell holds one text, the anchor a stem ends by where no time line is under it. */
+    /* Each to-do cell holds one text, by which a stem tells a title of one line from more. */
     .day-line.events-tinted .day-table td.todo-cell .todo-text,
     .day-line.events-tinted .month-day-table td.todo-cell .todo-text,
     .day-line.events-tinted .column-events > .todo-cell .todo-text {
       anchor-name: --todo-day-text;
     }
 
+    /* A time line under the title always gets its stem, however large the title above it. */
     .day-line.events-tinted
       .day-table
       td.todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after,
