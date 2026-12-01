@@ -45,7 +45,17 @@ import {
 import { encodeId } from './row';
 import type { Session } from './session';
 import type { TodoStrings } from './strings';
-import { dayName, daysFrom, dueText, fill, relativeDay, shortDate, timeText } from './text';
+import {
+  dayName,
+  daysFrom,
+  dueDay,
+  dueText,
+  fill,
+  relativeDay,
+  shortDate,
+  timeText,
+  weekdayDay,
+} from './text';
 import { addData } from './writes';
 import type { MenuParts } from '../rendering/menu';
 
@@ -65,6 +75,13 @@ interface Draft {
   readonly title: string;
   readonly notes: string;
   readonly due: DueDraft;
+  /**
+   * A Today section's draft: the list it was begun on, so nothing it holds goes to another list
+   * unless the viewer chooses one (backlog item 546).
+   */
+  readonly listId?: string;
+  /** Whether the viewer chose its time, which a time passing never makes stale. */
+  readonly timeChosen?: boolean;
 }
 
 /** How a row is drawn in one view, which no other view shares. */
@@ -86,6 +103,36 @@ export interface AddRowPlace {
   /** The due a fresh draft starts with, which counts as nothing chosen; none where omitted. */
   readonly due?: Due;
 }
+
+/** A list a Today section's row offers, and why it cannot take the section's to-dos. */
+export interface SectionList {
+  readonly list: ListModel;
+  /** Why not, in words ("Groceries doesn't keep dates."); undefined where it can. */
+  readonly reason?: string;
+}
+
+/**
+ * A Today section's add row (backlog item 546): the section sets the day, and a chip the list,
+ * which the card remembers for every section's row for as long as the page.
+ */
+export interface SectionPlace {
+  /** Tells the row apart from the view's others. */
+  readonly key: string;
+  /** The section's name, which ends the field's: "Add item, Afternoon". */
+  readonly name: string;
+  /**
+   * Today, at the period's next time or with no time for Any Time; none once a period has no full
+   * hour left, where only a draft still drawn has a row.
+   */
+  readonly due?: Due;
+  /** Whether its to-dos have a time: Any Time's have none, and its row offers no time. */
+  readonly timed: boolean;
+  /** Every list that can add, in the rail's order, each with why it cannot take the section's. */
+  readonly lists: readonly SectionList[];
+}
+
+/** Why a section's draft is not sent as it stands: its time or day passed, or its list left. */
+type Stale = 'time' | 'day' | 'list';
 
 /** The days the date menu names, as local dates. */
 export interface Presets {
@@ -118,6 +165,11 @@ const MENU_PARTS: MenuParts = {
 const drafts = new Map<string, Draft>();
 /** What draws each card's add rows again, by card id, so a draft typed in one shows in the other. */
 const redraws = new Map<string, Set<() => void>>();
+/**
+ * The list each card's Today section rows last chose or sent to, by card id, for as long as the
+ * page: the list every section's row starts on where it takes the section's to-dos.
+ */
+const remembered = new Map<string, string>();
 
 /**
  * The days of a language's weekend, 0 for Sunday, from the browser's week data where it has it,
@@ -184,6 +236,13 @@ export interface AddRowParts {
 export interface AddRows {
   /** A list's add row, with its pending rows under it. */
   render(list: ListModel, place?: AddRowPlace): TemplateResult;
+  /**
+   * A Today section's add row, on the list its draft was begun on, else the one the card's
+   * section rows last chose, else the first that takes the section's; none where no list can.
+   */
+  section(place: SectionPlace): TemplateResult | undefined;
+  /** Whether a row holds a draft or focus, which keeps it drawn past its section's last hour. */
+  busy(rowKey: string): boolean;
   /** Drops the pending rows left uncertain once the lists changed past them (spec §3.5). */
   prune(changes: number): void;
   /** Sizes the rows' fields to their words, where the browser cannot (`grow`). */
@@ -204,6 +263,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const { html, nothing } = kit.lit;
   const states = new Map<string, RowState>();
   const seeds = new Map<string, DueDraft>();
+  /** The list each section's row was last drawn on, by row, which a draft begun there keeps. */
+  const sectionLists = new Map<string, string>();
+  /** Why each section's draft is not sent as it stands, as last drawn. */
+  const staleOf = new Map<string, Stale>();
   const pending = new Map<string, Pending[]>();
   /** Where a row opening or closing in this draw stood before it, its glide's start. */
   const glideFrom = new Map<string, { readonly height: number; readonly margin: string }>();
@@ -256,6 +319,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const holds = (rowKey: string, draft = draftOfRow(rowKey)) =>
     !!(draft.title || draft.notes || !sameDraft(draft.due, seedOf(rowKey)));
 
+  /** Draws the card's add rows again, here and in its other views. */
+  const redrawAll = () => {
+    host.requestUpdate();
+    for (const other of redraws.get(host.cardId) ?? []) if (other !== redraw) other();
+  };
+
   /**
    * Changes a row's draft and draws it again, here and in the card's other views; a draft back to
    * nothing is let go.
@@ -264,11 +333,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param change - What changes
    */
   const write = (rowKey: string, change: Partial<Draft>) => {
-    const next = { ...draftOfRow(rowKey), ...change };
+    let next: Draft = { ...draftOfRow(rowKey), ...change };
+    const begunOn = sectionLists.get(rowKey);
+    if (begunOn && !next.listId) next = { ...next, listId: begunOn };
     if (holds(rowKey, next)) drafts.set(keyOf(rowKey), next);
     else drafts.delete(keyOf(rowKey));
-    host.requestUpdate();
-    for (const other of redraws.get(host.cardId) ?? []) if (other !== redraw) other();
+    redrawAll();
   };
   const clear = (rowKey: string) => {
     write(rowKey, { title: '', notes: '', due: seedOf(rowKey) });
@@ -366,8 +436,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
     });
   };
 
-  /** Opens a row's date or time menu once the card drew, as a key on its button does. */
-  const openLater = (rowKey: string, which: 'date' | 'time') => {
+  /** Opens a row's date, time or list menu once the card drew, as a key on its button does. */
+  const openLater = (rowKey: string, which: 'date' | 'time' | 'list') => {
     void Promise.resolve().then(() =>
       rowOf(rowKey)?.querySelector<HTMLElement>(`.todo-picker[data-picker="${which}"]`)?.click(),
     );
@@ -438,6 +508,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
       focusLater(rowKey);
       return;
     }
+    // A section's draft whose time or day passed, or whose list stopped taking it, waits for the
+    // viewer to choose again: its note says why, and its chip opens (backlog item 546).
+    const stale = staleOf.get(rowKey);
+    if (stale) {
+      state.touched = true;
+      host.requestUpdate();
+      if (stale === 'day') focusLater(rowKey, '.todo-add-info');
+      else openLater(rowKey, stale);
+      return;
+    }
     const due = dueFrom(draft.due, list);
     if (due === null) {
       state.touched = true;
@@ -445,6 +525,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       openLater(rowKey, 'time');
       return;
     }
+    if (sectionLists.has(rowKey)) remembered.set(host.cardId, list.id);
     const notes = list.keeps.notes ? draft.notes.trim() : '';
     const { data, bits } = addData(due, notes || null);
     const s = session.strings();
@@ -593,7 +674,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param which - Which menu
    * @param run - What the row does
    */
-  const pick = (ev: MouseEvent, rowKey: string, which: 'date' | 'time', run: () => void) => {
+  const pick = (
+    ev: MouseEvent,
+    rowKey: string,
+    which: 'date' | 'time' | 'list',
+    run: () => void,
+  ) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
     if (dialog) kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
@@ -628,7 +714,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * A menu around its rows: a native `<dialog>`, as the card's toolbar menus are. Once it closed,
    * and the card's menus put focus where it goes after one, the row closes if focus is elsewhere.
    */
-  const menu = (rowKey: string, which: 'date' | 'time', label: string, rows: TemplateResult) =>
+  const menu = (
+    rowKey: string,
+    which: 'date' | 'time' | 'list',
+    label: string,
+    rows: TemplateResult,
+  ) =>
     html`<dialog
       class="layout-menu todo-add-menu"
       data-menu=${which}
@@ -727,7 +818,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const own = !!chosen && !hours.some((each) => each.value === chosen);
     const set = (time: string) => () => {
       stateOf(rowKey).touched = false;
-      write(rowKey, { due: { ...draftOfRow(rowKey).due, timeOn: true, time } });
+      write(rowKey, {
+        due: { ...draftOfRow(rowKey).due, timeOn: true, time },
+        timeChosen: true,
+      });
     };
     return menu(
       rowKey,
@@ -738,7 +832,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
             ? nothing
             : html`${choice(!chosen, nothing, s.noTime, '', (ev) =>
                   pick(ev, rowKey, 'time', () =>
-                    write(rowKey, { due: { ...draftOfRow(rowKey).due, timeOn: false, time: '' } }),
+                    write(rowKey, {
+                      due: { ...draftOfRow(rowKey).due, timeOn: false, time: '' },
+                      timeChosen: true,
+                    }),
                   ),
                 )}<span class="todo-add-sep" role="separator"></span>`
         }${hours.map(({ value, hour, word }) =>
@@ -821,7 +918,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const state = stateOf(rowKey);
     state.picking = undefined;
     state.touched = false;
-    write(rowKey, { due: { ...draftOfRow(rowKey).due, timeOn: true, time: value } });
+    write(rowKey, {
+      due: { ...draftOfRow(rowKey).due, timeOn: true, time: value },
+      timeChosen: true,
+    });
   };
 
   /**
@@ -900,14 +1000,26 @@ export function createAddRows(parts: AddRowParts): AddRows {
       }}
     />`;
 
-  /** The date and time buttons, and "Required" while a list that needs a time has none. */
-  const pickers = (list: ListModel, rowKey: string, draft: Draft, state: RowState) => {
+  /**
+   * The date and time buttons, and "Required" while a list that needs a time has none. A Today
+   * section's row draws no date button, since the section sets the day, and Any Time's no time
+   * button (backlog item 546).
+   */
+  const pickers = (
+    list: ListModel,
+    rowKey: string,
+    draft: Draft,
+    state: RowState,
+    section?: SectionPlace,
+    stale?: Stale,
+  ) => {
     const s = session.strings();
     const dueLabel = session.ha('ui.components.todo.item.due', 'Due date');
     const dated = draft.due.on;
     const date = dated ? dateWords(draft.due.date) : undefined;
-    const dateButton =
-      state.picking === 'date'
+    const dateButton = section
+      ? nothing
+      : state.picking === 'date'
         ? nativeField(list, rowKey, 'date', dueLabel)
         : pickerButton(
             rowKey,
@@ -919,7 +1031,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           );
     // One template whatever is drawn, so the date button stays the element a menu it opened gives
     // focus back to, as its first date is picked or cleared.
-    const timed = dated && list.keeps.time;
+    const timed = dated && list.keeps.time && (!section || section.timed);
     const required = timed && needsTime(list);
     const time = timed ? setTime(draft.due, list) : '';
     const error = required && !time && state.touched;
@@ -931,7 +1043,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
         : pickerButton(
             rowKey,
             'time',
-            time ? 'todo-picker is-set' : error ? 'todo-picker is-error' : 'todo-picker',
+            time
+              ? `todo-picker is-set${stale === 'time' ? ' todo-overdue' : ''}`
+              : error
+                ? 'todo-picker is-error'
+                : 'todo-picker',
             ICON_CLOCK,
             time ? timeWords(time) : s.addTime,
             {
@@ -949,6 +1065,115 @@ export function createAddRows(parts: AddRowParts): AddRows {
           >`
         : nothing
     }`;
+  };
+
+  /** Home Assistant's name for a to-do list, which names the list chip and its menu. */
+  const listWord = () => session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list');
+
+  /** A list's dot in its color, as the add form's list picker draws one. */
+  const dot = (list: ListModel) =>
+    html`<span class="todo-add-dot" style="background:${list.color}" aria-hidden="true"></span>`;
+
+  /**
+   * Chooses a section row's list: every section's row starts on it from now on, where it takes the
+   * section's to-dos, and a draft goes to it.
+   *
+   * @param rowKey - The row
+   * @param listId - The list
+   */
+  const chooseList = (rowKey: string, listId: string) => {
+    remembered.set(host.cardId, listId);
+    stateOf(rowKey).touched = false;
+    if (holds(rowKey)) write(rowKey, { listId });
+    else redrawAll();
+  };
+
+  /**
+   * A section row's list chip: the list's dot and name, opening a menu of every list that can add
+   * where there is more than one (backlog item 546).
+   */
+  const listChip = (list: ListModel, rowKey: string, section: SectionPlace, stale?: Stale) => {
+    const words = html`${dot(list)}<span class="todo-picker-words" dir="auto">${list.name}</span>`;
+    if (section.lists.length < 2 && stale !== 'list') {
+      return html`<span class="todo-picker is-set todo-add-list">${words}</span>`;
+    }
+    return html`<button
+      type="button"
+      class=${stale === 'list' ? 'todo-picker is-error todo-add-list' : 'todo-picker is-set todo-add-list'}
+      data-picker="list"
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      aria-label=${session.inDirection(`${listWord()}, ${list.name}`)}
+      @click=${(ev: MouseEvent) => {
+        const dialog = rowOf(rowKey)?.querySelector<HTMLDialogElement>('dialog[data-menu="list"]');
+        if (dialog) kit.menu.press(ev, dialog, host.inert(), MENU_PARTS);
+      }}
+    >
+      ${words}${svg(ICON_MENU, 'todo-icon todo-caret')}
+    </button>`;
+  };
+
+  /**
+   * A section row's list menu: every list that can add, in the rail's order; one that cannot take
+   * the section's to-dos is listed but cannot be chosen, and says why.
+   */
+  const listMenu = (list: ListModel, rowKey: string, section: SectionPlace) =>
+    menu(
+      rowKey,
+      'list',
+      listWord(),
+      html`${section.lists.map(({ list: each, reason }) =>
+        reason
+          ? html`<button
+              type="button"
+              class="layout-menu-row todo-add-choice"
+              aria-disabled="true"
+              aria-label=${reason}
+              @click=${(ev: Event) => ev.stopPropagation()}
+            >
+              ${dot(each)}<span class="layout-menu-label">${reason}</span
+              ><span class="todo-add-mark"></span>
+            </button>`
+          : choice(each.id === list.id, dot(each), each.name, '', (ev) =>
+              pick(ev, rowKey, 'list', () => chooseList(rowKey, each.id)),
+            ),
+      )}`,
+    );
+
+  /**
+   * Why a section's draft is not sent as it stands, and the words that say so beside it: the list
+   * it was begun on no longer takes the section's to-dos, or a time or day it did not choose has
+   * passed. Nothing is sent to another list, or at a past time, unless the viewer chooses it.
+   */
+  const staleFor = (
+    list: ListModel,
+    rowKey: string,
+    draft: Draft,
+    section: SectionPlace,
+  ): { readonly kind: Stale; readonly text: string } | undefined => {
+    if (!holds(rowKey, draft)) return undefined;
+    const s = session.strings();
+    const begunOn = draft.listId;
+    if (begunOn && !section.lists.some((each) => each.list.id === begunOn && !each.reason)) {
+      const listed = section.lists.find((each) => each.list.id === begunOn)?.reason;
+      const left = session.model().lists.find((each) => each.id === begunOn);
+      const text =
+        listed ??
+        (left
+          ? session.inDirection(`${left.name} · ${left.available ? s.readOnly : s.unavailable}`)
+          : s.unavailable);
+      return { kind: 'list', text };
+    }
+    const due = dueFrom(draft.due, list);
+    if (!due || due.kind === 'none' || draft.timeChosen) return undefined;
+    const clock = session.clock();
+    if (!dueState(due, true, clock.now).overdue) return undefined;
+    return due.kind === 'datetime'
+      ? { kind: 'time', text: fill(s.timePassed, { when: timeText(due.at, clock) }) }
+      : {
+          kind: 'day',
+          text: fill(s.timePassed, { when: weekdayDay(dueDay(due)!, clock.language) }),
+        };
   };
 
   /** A pending send's line: its due where it has one, then how it stands. */
@@ -977,15 +1202,26 @@ export function createAddRows(parts: AddRowParts): AddRows {
 
   // An empty field reads left to right under `dir="auto"`, its placeholder included, so each of
   // the row's fields takes the card's direction until it holds text, then the text's own.
-  const render = (list: ListModel, place: AddRowPlace = {}): TemplateResult => {
-    const rowKey = place.key ?? list.id;
-    const seed = place.due ? draftOf(place.due, new Date()) : undefined;
+  const draw = (
+    list: ListModel,
+    rowKey: string,
+    seedDue: Due | undefined,
+    section?: SectionPlace,
+  ): TemplateResult => {
+    const seed = seedDue ? draftOf(seedDue, new Date()) : undefined;
     if (seed) seeds.set(rowKey, seed);
-    else seeds.delete(rowKey);
+    // A section's row drawn past its period's last hour keeps the time it last started at, so a
+    // title typed there now is stale rather than sent with no day at all (backlog item 546).
+    else if (!section) seeds.delete(rowKey);
+    if (section) sectionLists.set(rowKey, list.id);
+    else sectionLists.delete(rowKey);
     const s = session.strings();
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
     const open = state.open || holds(rowKey, draft);
+    const stale = section ? staleFor(list, rowKey, draft, section) : undefined;
+    if (stale) staleOf.set(rowKey, stale.kind);
+    else staleOf.delete(rowKey);
     // Its room glides open or closed as rows arriving and leaving do (backlog item 459), which the
     // rows' motion leaves to a grid such as this row: where it stood is read now, before the draw,
     // and only on a draw that opens or closes it.
@@ -1000,9 +1236,21 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }
     state.drawn = open;
     const describe = `todo-add-${encodeId(rowKey)}`;
+    const staleId = `todo-add-stale-${encodeId(rowKey)}`;
     const placeholder = session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item');
     const more = s.moreOptions;
-    const classes = ['todo-add-row', open && 'open', open && list.keeps.notes && 'has-notes'];
+    // A section's row says where an add lands: its time, or today, and its list (backlog item 546).
+    const sent = section ? dueFrom(draft.due, list) : undefined;
+    const when =
+      sent?.kind === 'datetime'
+        ? timeText(sent.at, session.clock())
+        : relativeDay(host.language(), 0);
+    const classes = [
+      'todo-add-row',
+      open && 'open',
+      open && list.keeps.notes && 'has-notes',
+      section && !open && 'has-where',
+    ];
     return html`<div
         class=${classes.filter(Boolean).join(' ')}
         data-list=${list.id}
@@ -1054,8 +1302,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
           dir=${draft.title ? 'auto' : nothing}
           .value=${draft.title}
           placeholder=${placeholder}
-          aria-label=${placeholder}
-          aria-describedby=${describe}
+          aria-label=${section ? session.inDirection(`${placeholder}, ${section.name}`) : placeholder}
+          aria-describedby=${stale ? `${describe} ${staleId}` : describe}
           @input=${(ev: Event) => {
             state.open = true;
             write(rowKey, { title: oneLine(ev.target as HTMLTextAreaElement) });
@@ -1068,8 +1316,19 @@ export function createAddRows(parts: AddRowParts): AddRows {
           }}
         ></textarea>
         <span class="todo-visually-hidden" id=${describe}
-          >${session.inDirection(`${placeholder}, ${list.name}`)}</span
+          >${session.inDirection(`${section ? when : placeholder}, ${list.name}`)}</span
         >
+        ${
+          section && !open
+            ? html`<span class="todo-add-where" aria-hidden="true"
+                ><bdi class="todo-add-where-list" dir="auto">${list.name}</bdi>${
+                  section.timed && sent?.kind === 'datetime'
+                    ? html`<span class="todo-add-where-time">&nbsp;· <bdi>${when}</bdi></span>`
+                    : nothing
+                }</span
+              >`
+            : nothing
+        }
         ${
           open
             ? html`${
@@ -1092,7 +1351,17 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 }
                 <div class="todo-add-controls">
                   <div class="todo-add-pickers">
-                    ${list.keeps.date ? pickers(list, rowKey, draft, state) : nothing}
+                    ${section ? listChip(list, rowKey, section, stale?.kind) : nothing}${
+                      list.keeps.date
+                        ? pickers(list, rowKey, draft, state, section, stale?.kind)
+                        : nothing
+                    }${
+                      stale
+                        ? html`<span class="todo-add-stale todo-error" id=${staleId}
+                            >${stale.text}</span
+                          >`
+                        : nothing
+                    }
                   </div>
                   <div class="todo-add-actions">
                     <button
@@ -1138,8 +1407,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 >
                   ${svg(ICON_INFO)}
                 </button>
-                ${list.keeps.date ? dateMenu(list, rowKey, draft) : nothing}
-                ${list.keeps.date && list.keeps.time && draft.due.on ? timeMenu(list, rowKey, draft) : nothing}`
+                ${
+                  section
+                    ? section.lists.length > 1 || stale?.kind === 'list'
+                      ? listMenu(list, rowKey, section)
+                      : nothing
+                    : list.keeps.date
+                      ? dateMenu(list, rowKey, draft)
+                      : nothing
+                }
+                ${list.keeps.date && list.keeps.time && draft.due.on && (!section || section.timed) ? timeMenu(list, rowKey, draft) : nothing}`
             : nothing
         }
       </div>
@@ -1186,8 +1463,33 @@ export function createAddRows(parts: AddRowParts): AddRows {
       </div>`;
   };
 
+  const render = (list: ListModel, place: AddRowPlace = {}): TemplateResult =>
+    draw(list, place.key ?? list.id, place.due);
+
+  const section = (place: SectionPlace): TemplateResult | undefined => {
+    const begunOn = drafts.get(keyOf(place.key))?.listId;
+    const takes = place.lists.filter((each) => !each.reason).map((each) => each.list);
+    const list =
+      (begunOn === undefined
+        ? undefined
+        : (place.lists.find((each) => each.list.id === begunOn)?.list ??
+          session.model().lists.find((each) => each.id === begunOn))) ??
+      takes.find((each) => each.id === remembered.get(host.cardId)) ??
+      takes[0];
+    return list ? draw(list, place.key, place.due, place) : undefined;
+  };
+
   return {
     render,
+    section,
+    busy(rowKey) {
+      if (holds(rowKey)) return true;
+      const row = rowOf(rowKey);
+      return (
+        !!states.get(rowKey)?.open &&
+        !!row?.contains((row.getRootNode() as ShadowRoot).activeElement)
+      );
+    },
     prune(changes: number) {
       for (const [rowKey, rows] of pending) {
         const left = rows.filter(
