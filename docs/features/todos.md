@@ -162,8 +162,10 @@ todos:
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
   leaves it out as it leaves out an event's, keeping **Overdue**. Its circle stands where an event's
-  colored bar stands. The day's panel and a narrow month's list under its weeks draw their to-dos
-  the same way, each to-do's time at the end of its title's line, where those events put theirs.
+  colored bar stands. With its time under its title, its text sits in its row as an event's sits
+  in its box, so between two events it keeps about as much room above its title as below its
+  time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
+  each to-do's time at the end of its title's line, where those events put theirs.
 - List and Columns show every to-do of a day beside all of its events, as many as the day holds,
   and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
@@ -252,9 +254,10 @@ column:
   count on the date and a day's **No events** get none.
 - Where `event_background_opacity` tints the events, the line keeps out of their boxes and the
   gaps between them, as their bars do. Each circle carries it below as a stem with a rounded end,
-  and two to-dos in a row share one line from circle to circle. A to-do with a time ends its stem
-  4px above the end of its row, a title that wraps ends it beside its last line, and a to-do of
-  one line stands as a bare circle. A stem ends there whatever `event_gap` is.
+  and two to-dos in a row share one line from circle to circle. A stem ends 4px above the end of
+  its row, where a bar ends in its box, beside the to-do's last line, whether that holds its time
+  or the end of a title that wraps. A to-do of one line with no time stands as a bare circle. A
+  stem ends there whatever `event_gap` is.
 - It is as wide as the bars, `vertical_line_width`, so `none` hides it with them. Its color is
   `--calendar-card-day-line-color`; see [To-do Colors](/features/theming#to-do-colors).
 - Set it at the top level, or in `list:` or `column:` for one layout; a layout's own value wins.
