@@ -9572,10 +9572,12 @@ export const cardStyles = css`
   }
 
   /* A month's 1st under start: week names its month (renderNarrowDay): the short month over the
-     number, both in the number's box, so the row keeps its height. Both are set smaller to fit,
-     the month at a label's weight so it still reads at that size, and a long name widens the box,
-     with the mark or tile around it, rather than running past them. Each is a line of its own,
-     on today's tile too, which is a block where the browser trims its text. */
+     number, both in the number's box, so the row keeps its height. Both are set smaller to fit:
+     the number here, from day_font_size, and the month inline, from month_font_size and capped
+     so it still fits beside the number (NARROW_FIRST_MONTH_CAP in month.ts). The month is at a
+     label's weight so it still reads at that size, and a long name widens the box, with the mark
+     or tile around it, rather than running past them. Each is a line of its own, on today's tile
+     too, which is a block where the browser trims its text. */
   .month-narrow .month-date > .day.month-first {
     flex-direction: column;
     width: auto;
@@ -9589,7 +9591,6 @@ export const cardStyles = css`
   }
 
   .month-narrow .month-date > .day.month-first > .month-date-month {
-    font-size: 0.625em;
     font-weight: 600;
     white-space: nowrap;
   }

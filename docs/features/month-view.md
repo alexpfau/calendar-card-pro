@@ -114,8 +114,8 @@ Which Events.
   lined up with home, that holds the day; a layout switch opens the weeks from the day it carries.
 - **No day is dimmed:** the weeks are not one month, so each 1st keeps its month's name, such as
   "1 Dec", to show where a month begins. On a [narrow month](#the-narrow-month) the short month sits
-  over the 1st's number, inside its box, so the week keeps its height. `show_month: false` leaves
-  both out.
+  over the 1st's number, inside its box, so the week keeps its height; both are set smaller to fit
+  (see [Text Sizes](#text-sizes)). `show_month: false` leaves both out.
 - **The heading names the month of the first day shown**, the one at the top left, so four
   weeks from November 23 read "November 2026", and its tooltip gives the exact dates. The date
   picker opens on that day. The home button is called "Today" while home holds today, and
@@ -458,7 +458,9 @@ In the visual editor they are **Weekend Shading** and **Today Shading** on Month
 titles and 10px times, so a day a seventh of the card wide keeps more of each title and more of
 its events. A day's number takes `day_font_size` and the month named on a 1st `month_font_size`,
 as a list's dates do, and the month's own defaults for them, the weekday names and the week
-numbers are sized with its titles.
+numbers are sized with its titles. Where a narrow month's coming weeks name a month over its 1st,
+both are set smaller to fit the number's box: the number at seven eighths of `day_font_size`, and
+the month at five eighths of `month_font_size`, never more than three quarters of `day_font_size`.
 
 ```yaml
 view: month
@@ -468,14 +470,14 @@ month:
   day_font_size: 18px
 ```
 
-| Option                         | Type   | Default  | Description                                                                                   |
-| ------------------------------ | ------ | -------- | --------------------------------------------------------------------------------------------- |
-| `month → cell_event_font_size` | string | `12px`   | A line's title and calendar label, a bar's title, and a day's "+N more", in the wide month    |
-| `month → cell_time_font_size`  | string | `10px`   | A line's time, and a bar's times and length, in the wide month                                |
-| `day_font_size`                | string | `16px`   | Each day's number, in both forms; Month's own default, which only `month:` changes            |
-| `weekday_font_size`            | string | `16px`   | The weekday names over the columns and a day list's heading; Month's own default              |
-| `week_number_font_size`        | string | `13.5px` | The week numbers, in the first day's corner or the narrow month's gutter; Month's own default |
-| `month_font_size`              | string | `16px`   | The month named beside the number on a 1st, at the number's size; Month's own default         |
+| Option                         | Type   | Default  | Description                                                                                                                                         |
+| ------------------------------ | ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month → cell_event_font_size` | string | `12px`   | A line's title and calendar label, a bar's title, and a day's "+N more", in the wide month                                                          |
+| `month → cell_time_font_size`  | string | `10px`   | A line's time, and a bar's times and length, in the wide month                                                                                      |
+| `day_font_size`                | string | `16px`   | Each day's number, in both forms; Month's own default, which only `month:` changes                                                                  |
+| `weekday_font_size`            | string | `16px`   | The weekday names over the columns and a day list's heading; Month's own default                                                                    |
+| `week_number_font_size`        | string | `13.5px` | The week numbers, in the first day's corner or the narrow month's gutter; Month's own default                                                       |
+| `month_font_size`              | string | `16px`   | The month named beside the number on a 1st, at the number's size, and over it in a narrow month's coming weeks, smaller to fit; Month's own default |
 
 In the visual editor the two cell sizes are **Event Font Size in Wide Month** and **Time Font Size
 in Wide Month** on Month's Event Appearance, beside the sizes the Day List and the Day Panel take.

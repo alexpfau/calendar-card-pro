@@ -523,6 +523,28 @@ describe('the narrow form', () => {
     expect(named(await mount({ show_month: false }, 360))).toEqual([]);
     expect(named(await mount({ month: { start: 'month' } }, 360))).toEqual([]);
   });
+
+  it('sizes the month on a 1st from month_font_size, capped to fit over the number', async () => {
+    const size = async (month_font_size?: string) => {
+      document.body.replaceChildren();
+      const card = await mount(
+        { month: { ...FOUR_WEEKS, ...(month_font_size ? { month_font_size } : {}) } },
+        360,
+      );
+      // Read from the attribute Lit writes: happy-dom parses no min(), so the style object
+      // drops it.
+      const style = root(card)
+        .querySelector('.month-narrow .month-date-month')!
+        .getAttribute('style');
+      return /font-size:\s*([^;]+)/.exec(style ?? '')?.[1];
+    };
+    // Month's own 16px gives 10px over the number's 14px, and the cap of three quarters of the
+    // number's box size keeps a larger one from crowding it out.
+    expect(await size()).toBe('min(10px, 0.75em)');
+    expect(await size('0.75rem')).toBe('min(0.46875rem, 0.75em)');
+    expect(await size('1.5em')).toBe('min(0.9375em, 0.75em)');
+    expect(await size('120%')).toBe('min(0.75em, 0.75em)');
+  });
 });
 
 describe('hide_when_empty', () => {

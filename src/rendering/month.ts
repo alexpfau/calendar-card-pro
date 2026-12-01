@@ -1290,6 +1290,15 @@ function renderMarks(
 }
 
 /**
+ * How a narrow month's 1st sizes the month over its number under `month → start: week`: from
+ * `month_font_size`, by the share that gives Month's 16px the 10px that fits over the number's
+ * 14px (`.month-first` in the stylesheet sets the number to 0.875em of `day_font_size`), and
+ * never more than the box leaves it beside the number, 0.75em of `day_font_size`.
+ */
+const NARROW_FIRST_MONTH_SCALE = 0.625;
+const NARROW_FIRST_MONTH_CAP = '0.75em';
+
+/**
  * One narrow day: its number and its capsule. The selected day's number sits on a neutral
  * mark, today's on the today tile, and both at once on the tile filled. Where today_indicator
  * draws no tile, today is drawn as any other day, selected or not. A tap selects the day
@@ -1345,7 +1354,8 @@ function renderNarrowDay(
   // shows where the next one begins: its 1st names its month, as every 1st does on the wide form.
   // The card's short month sits over the number, both inside the number's box, which widens for a
   // long name rather than letting the row grow. On a mark it takes the mark's ink, as the number
-  // does; elsewhere the month's color, stepping back on a weekend as the number does.
+  // does; elsewhere the month's color, stepping back on a weekend as the number does. Its size
+  // comes from month_font_size (NARROW_FIRST_MONTH_SCALE).
   const monthName =
     headerMonth === null && date.getDate() === 1 && config.show_month
       ? TextDirection.inLanguageDirection(
@@ -1363,7 +1373,12 @@ function renderNarrowDay(
   const number =
     monthName === null
       ? date.getDate()
-      : html`<span class="month-date-month" style=${Leaves.datePartStyle({ color: monthInk })}
+      : html`<span
+            class="month-date-month"
+            style=${Leaves.datePartStyle({
+              color: monthInk,
+              'font-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
+            })}
             >${monthName}</span
           ><span>${date.getDate()}</span>`;
 
