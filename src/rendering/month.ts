@@ -1341,6 +1341,31 @@ function renderNarrowDay(
         (isWeekendDay
           ? config.weekend_day_color || 'var(--secondary-text-color)'
           : Leaves.inlineCardValue(config.day_color));
+  // Under `month → start: week` no day is dimmed and the heading names one month, so nothing else
+  // shows where the next one begins: its 1st names its month, as every 1st does on the wide form.
+  // The card's short month sits over the number, both inside the number's box, which widens for a
+  // long name rather than letting the row grow. On a mark it takes the mark's ink, as the number
+  // does; elsewhere the month's color, stepping back on a weekend as the number does.
+  const monthName =
+    headerMonth === null && date.getDate() === 1 && config.show_month
+      ? TextDirection.inLanguageDirection(
+          Localize.getTranslations(language).months[date.getMonth()],
+          TextDirection.languageMark(language, hass),
+        )
+      : null;
+  const monthInk =
+    todayTile || selected
+      ? 'inherit'
+      : own.month ||
+        (isWeekendDay ? 'var(--secondary-text-color)' : Leaves.inlineCardValue(config.month_color));
+  const tileClass = todayTile ? 'day today-tile' : 'day';
+  const dayClass = monthName === null ? tileClass : `${tileClass} month-first`;
+  const number =
+    monthName === null
+      ? date.getDate()
+      : html`<span class="month-date-month" style=${Leaves.datePartStyle({ color: monthInk })}
+            >${monthName}</span
+          ><span>${date.getDate()}</span>`;
 
   return html`<div
     class=${classMap({
@@ -1362,9 +1387,9 @@ function renderNarrowDay(
   >
     <span class="month-date"
       ><span
-        class=${todayTile ? 'day today-tile' : 'day'}
+        class=${dayClass}
         style=${Leaves.datePartStyle({ color: ink, 'font-weight': weight, opacity })}
-        >${date.getDate()}</span
+        >${number}</span
       ></span
     >
     ${renderMarks(events, config)}

@@ -481,6 +481,48 @@ describe('the narrow form', () => {
     await press(card, 'previous');
     expect(listed(card)).toContain('November 18');
   });
+
+  /** Each day whose number names its month: the day, the month and the number. */
+  const named = (card: CardUnderTest) =>
+    [...root(card).querySelectorAll('.month-narrow .month-day')].flatMap((cell) => {
+      const month = cell.querySelector('.month-date > .day > .month-date-month');
+      return month ? [[cellDay(cell), text(month), text(month.nextElementSibling)]] : [];
+    });
+
+  it('names the month on its 1st, inside the number’s box, and on no other day', async () => {
+    const card = await mount({}, 360);
+    // The heading names November, and no day is dimmed: the 1st is all that shows December.
+    expect(named(card)).toEqual([['2026-12-01', 'Dec', '1']]);
+    const label = root(card).querySelector<HTMLElement>('.month-narrow .month-date-month')!;
+    expect(label.parentElement!.className).toBe('day month-first');
+    // Off a mark it takes the month's color from the stylesheet; on the selected day's mark, the
+    // mark's ink, as the number does.
+    expect(label.style.color).toBe('');
+    const first = [...root(card).querySelectorAll('.month-narrow .month-day')].find(
+      (cell) => cellDay(cell) === '2026-12-01',
+    )!;
+    for (const type of ['pointerdown', 'pointerup']) {
+      first.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, composed: true }), {
+          pointerId: 1,
+          button: 0,
+          isPrimary: true,
+          pointerType: 'touch',
+        }),
+      );
+    }
+    first.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle(card);
+    expect(listed(card)).toContain('December 1');
+    expect(
+      root(card).querySelector<HTMLElement>('.month-narrow .month-date-month')!.style.color,
+    ).toBe('inherit');
+
+    // Controls: the same card without month names, and a calendar month's narrow form, which dims
+    // the next month's days, name none.
+    expect(named(await mount({ show_month: false }, 360))).toEqual([]);
+    expect(named(await mount({ month: { start: 'month' } }, 360))).toEqual([]);
+  });
 });
 
 describe('hide_when_empty', () => {

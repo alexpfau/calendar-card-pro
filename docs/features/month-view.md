@@ -113,7 +113,9 @@ Which Events.
   days, and so does a swipe, or Page Up and Page Down. The date picker and search open the page,
   lined up with home, that holds the day; a layout switch opens the weeks from the day it carries.
 - **No day is dimmed:** the weeks are not one month, so each 1st keeps its month's name, such as
-  "1 Dec", to show where a month begins.
+  "1 Dec", to show where a month begins. On a [narrow month](#the-narrow-month) the short month sits
+  over the 1st's number, inside its box, so the week keeps its height. `show_month: false` leaves
+  both out.
 - **The heading names the month of the first day shown**, the one at the top left, so four
   weeks from November 23 read "November 2026", and its tooltip gives the exact dates. The date
   picker opens on that day. The home button is called "Today" while home holds today, and
