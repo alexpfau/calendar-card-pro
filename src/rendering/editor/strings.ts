@@ -804,6 +804,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.link_calendar': 'Calendar',
   'todo_list.link_calendar.helper':
     'One of this card’s calendars. A label or color set below for the list takes the place of the calendar’s.',
+  // Under Calendar where the calendar written there is not one of the card's.
+  'todo_list.link_calendar.off_card':
+    '{calendar} isn’t on the card, so the list takes nothing from it.',
   'todo_list.color': 'Color',
   'todo_list.color.helper':
     'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',

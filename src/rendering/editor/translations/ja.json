@@ -1312,6 +1312,7 @@
   "todo_list.lane_mode.option.none.label": "どちらでもない",
   "todo_list.link_calendar": "カレンダー",
   "todo_list.link_calendar.helper": "このカードのカレンダーの1つです。下でリストにラベルや色を設定すると、カレンダーのものの代わりに使われます。",
+  "todo_list.link_calendar.off_card": "{calendar}はカードにないため、リストはそこから何も引き継ぎません。",
   "todo_list.color": "色",
   "todo_list.color.helper": "リストのリング、ドット、見出しの色です。「自動」ではカレンダーと区別しやすい色が選ばれます。",
   "todo_list.label_icon_source": "アイコンの取得元",
