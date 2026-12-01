@@ -40,7 +40,7 @@ import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors
 import { listLane, normalizeTodoLists, resolveLinks } from '../../todos/config';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
 import * as Helpers from '../../utils/helpers';
-import { canonicalEntries, laneKey } from '../../utils/lanes';
+import { buildLanes, canonicalEntries, laneKey, listLanes } from '../../utils/lanes';
 
 /** The lists as stored: `todo_lists`, each entry as written, and a key per entry. */
 export interface TodoListState {
@@ -255,16 +255,16 @@ export type LaneNoteKind = 'replaces' | 'redundant' | 'joins';
 /**
  * What a list's page says under its lane's name where that lane is a calendar's (backlog item 504):
  * where the entry links a calendar the card shows, that the lane takes the place of the one the list
- * takes from that calendar, or, where it is that same lane, that the list joins it anyway (backlog
+ * takes from that calendar, or, where it is that same lane, that the list takes it anyway (backlog
  * item 535); and where it links none the card shows, that the list joins the calendar's lane it
  * names. Each is read as the card reads it: the entry by `todos/config.ts` › `normalizeTodoLists`
- * and `resolveLinks`, a lane by `listLane`, over the calendars as `normalizeEntities` keeps them.
- * A lane naming a calendar the card does not show puts the list in none, so it says nothing of one.
- * A note beside a link names whose lane it is: the linked calendar's where that calendar draws in
- * it, else that of the calendar that does, as where another calendar's `lane` is written as the
- * linked calendar's id; the same lane no calendar draws in, from a malformed entry, says nothing.
- * Each is written by hand: Belongs To writes one of the two members and never both, and a lane of
- * its own by a name no calendar's lane uses.
+ * and `resolveLinks`, a lane by `listLane`, over the calendars as `normalizeEntities` keeps them,
+ * and only a lane the card draws (`buildLanes`, `listLanes`) is claimed: one naming a calendar the
+ * card does not show puts the list in none, and so does one only a malformed entry names. The two
+ * notes beside a link speak of the lane the list takes from that calendar rather than of the
+ * calendar's lane, since a calendar listed twice can have two. Each is written by hand: Belongs To
+ * writes one of the two members and never both, and a lane of its own by a name no calendar's lane
+ * uses.
  *
  * @param entry - The entry as written
  * @param config - The card's configuration, for its calendars' lanes
@@ -279,23 +279,17 @@ export function laneNote(
   if (lane === undefined) return undefined;
   const entities = normalizeEntities([...(config.entities ?? [])]);
   const here = listLane(lane, entities);
-  if (here === undefined) return undefined;
-  const entries = canonicalEntries(entities);
+  const drawn = [
+    ...buildLanes(entities),
+    ...listLanes([{ entity: list.entity, lane }], entities),
+  ].some((each) => each.key === here);
+  if (!drawn) return undefined;
   const { linked, lane: taken } = resolveLinks([{ ...list, lane: undefined }], entities)[0];
   if (linked !== undefined) {
-    const ownerOf = (key: string | undefined): string | undefined => {
-      const draws = (each: Types.EntityConfig) => laneKey(each) === key;
-      return entries.some((each) => each.entity === linked.entity && draws(each))
-        ? linked.entity
-        : entries.find(draws)?.entity;
-    };
-    const inherited = listLane(taken, entities);
-    if (inherited !== here) {
-      return { kind: 'replaces', calendar: ownerOf(inherited) ?? linked.entity };
-    }
-    const owner = ownerOf(here);
-    return owner === undefined ? undefined : { kind: 'redundant', calendar: owner };
+    const kind = listLane(taken, entities) === here ? 'redundant' : 'replaces';
+    return { kind, calendar: linked.entity };
   }
+  const entries = canonicalEntries(entities);
   const calendar =
     entries.find((each) => laneKey(each) === lane) ?? entries.find((each) => each.entity === lane);
   return calendar === undefined ? undefined : { kind: 'joins', calendar: calendar.entity };

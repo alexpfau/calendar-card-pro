@@ -1479,7 +1479,9 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
       'todo_list:link_calendar',
       'todo_list:lane',
     ]);
-    expect(setting(editor, 'lane')).toContain('The list goes in this lane rather than Anna’s.');
+    expect(setting(editor, 'lane')).toContain(
+      'The list goes in this lane rather than the one it would take from Anna.',
+    );
     // A lane of its own keeps the lane the YAML already names, and takes the calendar off.
     await changeList(editor, 'lane_mode', 'own');
     expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Household' }]);
@@ -1487,16 +1489,20 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
   });
 
   it('says a lane written beside a calendar takes its place only where it is another lane', async () => {
-    // [link_calendar, lane, what the note says]: the calendar's own lane, by its id or its name,
-    // is where the list goes without it; another calendar's lane, or one of its own, is not.
+    // [link_calendar, lane, what the note says]: the lane the list takes from the calendar, by the
+    // lane's name or the calendar's id, is where it goes without one; another lane is not.
+    const takes = (name: string) =>
+      `This is the lane the list takes from ${name} anyway, so the name`;
+    const rather = (name: string) =>
+      `The list goes in this lane rather than the one it would take from ${name}.`;
     const cases: Array<[string, string, string]> = [
-      ['calendar.anna', 'calendar.anna', 'This is Anna’s lane, which the list joins anyway'],
-      ['calendar.ben', 'Kids', 'This is Ben’s lane, which the list joins anyway'],
-      ['calendar.ben', 'calendar.ben', 'This is Ben’s lane, which the list joins anyway'],
-      ['calendar.anna', 'Kids', 'The list goes in this lane rather than Anna’s.'],
-      ['calendar.anna', 'calendar.ben', 'The list goes in this lane rather than Anna’s.'],
-      ['calendar.ben', 'calendar.anna', 'The list goes in this lane rather than Ben’s.'],
-      ['calendar.anna', 'Household', 'The list goes in this lane rather than Anna’s.'],
+      ['calendar.anna', 'calendar.anna', takes('Anna')],
+      ['calendar.ben', 'Kids', takes('Ben')],
+      ['calendar.ben', 'calendar.ben', takes('Ben')],
+      ['calendar.anna', 'Kids', rather('Anna')],
+      ['calendar.anna', 'calendar.ben', rather('Anna')],
+      ['calendar.ben', 'calendar.anna', rather('Ben')],
+      ['calendar.anna', 'Household', rather('Anna')],
     ];
     for (const [link, lane, note] of cases) {
       const editor = await mountEditor(
@@ -1520,6 +1526,11 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
       await press(editor, 'todo-row:0');
       return setting(editor, 'lane') ?? '';
     };
+    /** Any of the three notes. */
+    const NOTE = /rather than|anyway|joins it/;
+    const takes = (name: string) => `This is the lane the list takes from ${name} anyway`;
+    const rather = (name: string) =>
+      `The list goes in this lane rather than the one it would take from ${name}.`;
     const anna = 'calendar.anna';
     const ben = 'calendar.ben';
     const laned = ['calendar.anna', { entity: ben, lane: 'Kids' }];
@@ -1531,45 +1542,41 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
         lane: 'calendar.ghost',
       }),
     ).toContain('This is Anna’s lane, so the list joins it.');
-    const invalid = await noteOf(laned, { link_calendar: 'Household', lane: 'Household' });
-    expect(invalid).not.toContain('isn’t needed');
-    expect(invalid).not.toContain('rather than');
-    // A lane for a calendar the card does not show puts the list in none, so it claims none.
-    expect(await noteOf(laned, { link_calendar: anna, lane: 'calendar.ghost' })).not.toContain(
-      'rather than',
+    expect(await noteOf(laned, { link_calendar: 'Household', lane: 'Household' })).not.toMatch(
+      NOTE,
     );
-    // Ben's id written as Anna's lane: the list goes in Anna's lane either way, and Ben's own lane
-    // takes the place of Anna's rather than of Ben's.
+    // A lane for a calendar the card does not show puts the list in none, so it claims none.
+    expect(await noteOf(laned, { link_calendar: anna, lane: 'calendar.ghost' })).not.toMatch(NOTE);
+    // Ben's id written as Anna's lane: Ben's link takes the list there, so that lane is the one it
+    // takes from Ben, and Ben's own lane takes its place.
     const crossed = [
       { entity: anna, lane: ben },
       { entity: ben, lane: 'Kids' },
     ];
-    expect(await noteOf(crossed, { link_calendar: ben, lane: ben })).toContain(
-      'This is Anna’s lane, which the list joins anyway',
-    );
-    expect(await noteOf(crossed, { link_calendar: ben, lane: 'Kids' })).toContain(
-      'The list goes in this lane rather than Anna’s.',
-    );
-    // An entry naming no calendar draws no lane, so the one it names is no one's to claim.
-    expect(
-      await noteOf([{ entity: 123, lane: ben }, ...crossed.slice(1)], {
-        link_calendar: ben,
-        lane: ben,
-      }),
-    ).not.toContain('lane, which');
-    // A calendar in two lanes gives a list its first; the second is another lane.
+    expect(await noteOf(crossed, { link_calendar: ben, lane: ben })).toContain(takes('Ben'));
+    expect(await noteOf(crossed, { link_calendar: ben, lane: 'Kids' })).toContain(rather('Ben'));
+    // A lane only an entry naming no calendar names is drawn nowhere, so no note claims it.
+    for (const lane of [ben, 'calendar.ghost']) {
+      expect(
+        await noteOf([{ entity: 123, lane }, ...crossed.slice(1)], { link_calendar: ben, lane }),
+        lane,
+      ).not.toMatch(NOTE);
+    }
+    // A calendar in two lanes gives a list its first; the second is another lane, though Anna's.
     const twice = [
       { entity: anna, lane: 'Work' },
       { entity: anna, lane: 'School' },
     ];
     for (const lane of ['Work', anna]) {
-      expect(await noteOf(twice, { link_calendar: anna, lane }), lane).toContain(
-        'This is Anna’s lane, which the list joins anyway',
-      );
+      expect(await noteOf(twice, { link_calendar: anna, lane }), lane).toContain(takes('Anna'));
     }
-    expect(await noteOf(twice, { link_calendar: anna, lane: 'School' })).toContain(
-      'The list goes in this lane rather than Anna’s.',
-    );
+    expect(await noteOf(twice, { link_calendar: anna, lane: 'School' })).toContain(rather('Anna'));
+    expect(
+      await noteOf([...crossed.slice(0, 1), { entity: anna, lane: 'School' }, crossed[1]], {
+        link_calendar: ben,
+        lane: 'School',
+      }),
+    ).toContain(rather('Ben'));
   });
 
   it('says whose lane a lane written as a calendar’s is', async () => {
