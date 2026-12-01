@@ -1120,7 +1120,7 @@ describe('the seams’ stylesheet', () => {
 
   it('says a pressed to-do control and the overdue dot in forced colors, where fills are dropped', () => {
     // The controls whose pressed state is a fill alone, and the dot that is one, in either sheet.
-    const pressed = /todos-button|todos-entry|todo-sb-segment/;
+    const pressed = /todos-button|todos-entry|todo-sb-segment|todo-tile-dot/;
     const forced = [...seams, ...declarations(todoStyles(css).cssText)]
       .filter((decl) => decl.at.includes('@media (forced-colors: active)'))
       .filter((decl) => decl.selectors.some((selector) => pressed.test(selector)))
@@ -1139,12 +1139,12 @@ describe('the seams’ stylesheet', () => {
       ['.todos-button.overdue::after', 'forced-color-adjust', 'none'],
       ['.todos-button.overdue::after', 'background', 'Mark'],
       ['.todos-button.overdue::after', 'box-shadow', '0 0 0 1px CanvasText'],
-      [
-        ".todo-sb-segment[aria-pressed='true']:not(:focus-visible)",
-        'outline',
-        '2px solid Highlight',
-      ],
-      [".todo-sb-segment[aria-pressed='true']:not(:focus-visible)", 'outline-offset', '-2px'],
+      // Today's overdue dot on its tile, as ◧'s (backlog item 559).
+      ['.todo-tile-dot', 'forced-color-adjust', 'none'],
+      ['.todo-tile-dot', 'background', 'Mark'],
+      ['.todo-tile-dot', 'box-shadow', '0 0 0 1px CanvasText'],
+      // The sidebar's shown mode is underlined, not filled, and keeps its line.
+      [".todo-sb-segment[aria-pressed='true']", 'text-decoration-color', 'ButtonText'],
     ]);
   });
 
@@ -1366,6 +1366,9 @@ describe('the seams’ stylesheet', () => {
         .filter((decl) => decl.selectors.includes(selector))
         .map((decl) => [decl.property, decl.value]);
     expect(of('.todo-pane-heading')).toEqual([
+      // A list's mark at a pane title's size (backlog item 559).
+      ['--todo-mark', '28px'],
+      ['--todo-mark-dot', '16px'],
       ['display', 'flex'],
       ['align-items', 'baseline'],
       ['gap', '0.3333em'],
@@ -1425,8 +1428,8 @@ describe('the seams’ stylesheet', () => {
         .filter((decl) => decl.selectors.includes(selector))
         .map((decl) => [decl.property, decl.value]);
     // A count too wide for its cell spills toward the disc, not past the end: a flex row packed at
-    // its end, in a column that may shrink below it. Never on two lines, and the mark's taller
-    // fallback glyph adds no height, so Today's digits sit where the others' do.
+    // its end, in a column that may shrink below it. Never on two lines; Today's overdue is a dot
+    // on its icon, so its digits sit where the others' do (backlog item 559).
     expect(of('.todo-tile')).toContainEqual(['grid-template-columns', 'auto minmax(0, 1fr)']);
     expect(of('.todo-tile-count')).toEqual(
       expect.arrayContaining([
@@ -1436,7 +1439,7 @@ describe('the seams’ stylesheet', () => {
         ['white-space', 'nowrap'],
       ]),
     );
-    expect(of('.todo-tile-count > .todo-overdue-mark')).toEqual([['line-height', '1']]);
+    expect(of('.todo-tile-count > .todo-overdue-mark')).toEqual([]);
   });
 
   it('draws the title menu as the month’s button, which reads none of the toolbar’s fills', () => {
@@ -2051,9 +2054,7 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     for (const control of [
       '.todo-sb-head button.todo-route',
       '.todo-sb-head .todo-add-to',
-      ".todo-sb-segment:not([aria-pressed='true'])",
       'button.todo-sb-more',
-      '.todo-sb-foot .todo-route',
       '.todo-tile:not(.selected)',
       '.todo-rail-row:not(.selected)',
       '.todo-card-head button.todo-route',
@@ -2073,6 +2074,21 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     ]) {
       expect(hovered, control).toContain(control);
     }
+    // The sidebar's tabs answer as a tab does, not with a fill: the other one is underlined under
+    // a pointer (backlog item 559).
+    expect(
+      todo
+        .filter(
+          (decl) =>
+            decl.at.includes('@media (hover: hover)') &&
+            decl.selectors.includes(".todo-sb-segment:not([aria-pressed='true']):hover"),
+        )
+        .map((decl) => `${decl.property}: ${decl.value}`),
+    ).toEqual([
+      'color: var(--primary-text-color)',
+      'text-decoration: underline',
+      'text-underline-offset: 0.35em',
+    ]);
   });
 
   it('gives the sidebar and the To-dos view the toolbar’s fills, and the card the event’s washes', () => {
@@ -2165,42 +2181,29 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     ).toEqual([]);
   });
 
-  it('raises the selected tile and list as the sidebar raises its shown mode (544)', () => {
-    // A tint of the accent was a shade from the pointer's wash beside it; the raised segment is
-    // the card's own word for "chosen", the view switcher's and the sidebar's.
-    const segment = ".todo-sb-segment[aria-pressed='true']";
-    const of = (selector: string, at: string) =>
+  it('marks where the view is by a tint and a line, in the rail and the title menu alike (559)', () => {
+    // The primary color's tint over nothing, no gray under it, and a thin line in the chosen ink:
+    // one look for the selected tile and list wherever they are drawn, the title menu included.
+    const of = (selector: string, at = '') =>
       todo
         .filter((decl) => decl.selectors.includes(selector) && decl.at.join(' ') === at)
         .map((decl) => `${decl.property}: ${decl.value}`);
-    const ats = [
-      ...new Set(
-        todo.filter((decl) => decl.selectors.includes(segment)).map((decl) => decl.at.join(' ')),
-      ),
+    const marked = [
+      'background: var(--todo-current)',
+      'color: var(--primary-text-color)',
+      'box-shadow: inset 0 0 0 1px var(--todo-chosen-ink)',
     ];
-    expect(ats).toHaveLength(2);
-    for (const at of ats) {
-      for (const selected of ['.todo-tile.selected', '.todo-rail-row.selected']) {
-        expect(of(selected, at), `${selected} ${at}`).toEqual(of(segment, at));
-      }
-    }
-    expect(of(segment, '')).toContain('box-shadow: var(--todo-selected-shadow)');
+    expect(of('.todo-tile.selected')).toEqual(marked);
+    expect(of('.todo-rail-row.selected')).toEqual(marked);
     expect(
-      todo.filter(
-        (decl) =>
-          decl.selectors.some((selector) => /\.todo-(tile|rail-row)\.selected$/.test(selector)) &&
-          decl.value.includes('--todo-selected)'),
+      todo.filter((decl) =>
+        decl.selectors.some((selector) => selector.startsWith('.todo-menu .todo-rail-row')),
       ),
     ).toEqual([]);
-    // In the title menu, on the menu's own surface, a raised list would be that surface's color:
-    // there it takes the fill the toolbar's menus give their chosen row.
-    const chosen = card
-      .filter(
-        (decl) => decl.at.length === 0 && decl.selectors.includes('.layout-menu-row.selected'),
-      )
-      .map((decl) => `${decl.property}: ${decl.value}`);
-    expect(chosen).toEqual(['background: var(--calendar-card-toolbar-fill)']);
-    expect(of('.todo-menu .todo-rail-row.selected', '')).toEqual([...chosen, 'box-shadow: none']);
+    const current = todo.filter((decl) => decl.property === '--todo-current' && !decl.at.length);
+    expect(current.map((decl) => decl.value)).toEqual([
+      'color-mix(in srgb, var(--primary-color) 16%, transparent)',
+    ]);
   });
 
   it('sets My Lists’ rows as the toolbar’s menus set theirs, so two never touch (544)', () => {

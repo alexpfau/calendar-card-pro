@@ -14,6 +14,7 @@ import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import { sidebarWidth } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { ringColor } from '../src/todos/colors';
@@ -330,16 +331,58 @@ describe('the To-dos view', () => {
     expect(choices()).toEqual([expect.objectContaining({ destination: 'today' })]);
   });
 
+  it('gives the rail the docked sidebar’s width, so the left column keeps it (559)', async () => {
+    // The sidebar's own figure, 29% of the card, clamped: 29% of the view, which is narrower than
+    // the card, drew the rail 9 px narrower than the sidebar beside the calendar.
+    for (const width of [960, 1200]) {
+      const card = await mount(LIST_CARD, home(), width);
+      await press(card, '[data-view="todos"]');
+      const haCard = $(card, 'ha-card') as HTMLElement;
+      expect(haCard.style.getPropertyValue('--todo-rail-size')).toBe(`${sidebarWidth(width)}px`);
+      card.remove();
+    }
+    expect([sidebarWidth(960), sidebarWidth(1200)]).toEqual([278, 320]);
+    const rail = declarations(todoStyles(css).cssText).filter(
+      (decl) =>
+        !decl.at.length && decl.selectors.includes('.todo-rail') && decl.property === 'inline-size',
+    );
+    expect(rail.map((decl) => decl.value)).toEqual([
+      'var(--todo-rail-size, clamp(256px, 29%, 320px))',
+    ]);
+  });
+
+  it('names each list in its own ink on the rail and the board, with its overdue badge (573)', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    const row = $(card, `.todo-rail-row[data-at="list:${CHORES}"]`) as HTMLElement;
+    const head = $$(card, '.todo-card-head .todo-route').find((each) =>
+      text(each).includes('Chores'),
+    ) as HTMLElement;
+    for (const named of [row, head]) {
+      // The ring's color on the name's line, which the heading ink is mixed from, as the sidebar's.
+      expect(named.style.getPropertyValue('--calendar-card-todo-ring')).not.toBe('');
+      expect(named.querySelector('.todo-list-name')?.classList).toContain('todo-list-heading');
+    }
+    expect(row.style.getPropertyValue('--calendar-card-todo-ring')).toBe(
+      head.style.getPropertyValue('--calendar-card-todo-ring'),
+    );
+    expect(head.querySelector('.todo-chevron')?.classList).toContain('todo-list-heading');
+    // Its overdue badge, as the sidebar's header draws it, and both counts in its name.
+    expect(text(row.querySelector('.todo-counts .todo-badge'))).toBe('⊙ 1');
+    expect(row.getAttribute('aria-label')).toBe('Chores, 4, 1 overdue');
+  });
+
   it('counts open to-dos on the rail, overdue and due today together', async () => {
     const card = await mount(LIST_CARD, home());
     await press(card, '[data-view="todos"]');
     const tile = (destination: string) =>
       text($(card, `.todo-tile[data-at="${destination}"] .todo-tile-count`));
-    expect(tile('today')).toBe('⊙2');
-    // The mark goes before the count, so every tile's count ends at the same edge.
-    const today = $(card, '.todo-tile[data-at="today"] .todo-tile-count')!;
-    expect(today.firstElementChild?.className).toBe('todo-overdue-mark');
-    expect(today.lastChild?.textContent).toBe('2');
+    // "Has overdue" is a dot on Today's icon, so "⊙ N" always counts overdue to-dos where it shows
+    // (backlog item 559); a tile with none overdue draws no dot.
+    expect(tile('today')).toBe('2');
+    expect($(card, '.todo-tile[data-at="today"] .todo-tile-disc > .todo-tile-dot')).not.toBeNull();
+    expect($$(card, '.todo-tile-dot')).toHaveLength(1);
     expect(tile('scheduled')).toBe('3');
     expect(tile('all')).toBe('6');
     expect(tile('completed')).toBe('');
@@ -1203,9 +1246,14 @@ describe('the To-dos view kept for the full-size card (backlog item 464)', () =>
       plain.remove();
       const card = await mount({ ...LIST_CARD, toolbar, todos: { view_in: 'full_size' } }, at);
       expect($(card, '[data-view="todos"]'), JSON.stringify(toolbar)).toBeNull();
-      // Its to-dos stay on its days and in its sidebar.
+      // Its to-dos stay on its days and in its sidebar, whose headers route nowhere on the card,
+      // and to the view on the full-size card, the sidebar's only routes (backlog item 559).
       expect($(card, '.todo-sb')).not.toBeNull();
+      const routes = '.todo-sb-block[data-block-key] .todo-sb-head button.todo-route';
+      expect($(card, '.todo-sb-block[data-block-key]')).not.toBeNull();
+      expect($(card, routes)).toBeNull();
       const inner = await fullSize(card, at);
+      expect($(inner, routes)).not.toBeNull();
       await press(inner, '[data-view="todos"]');
       expect($(inner, '.todo-view-surface')).not.toBeNull();
       inner.remove();
@@ -2289,10 +2337,15 @@ describe('the To-dos view’s groups', () => {
     };
     expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
     const sections = () => $$(card, '.todo-pane section.todo-group');
-    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual(['Today', 'Tuesday']);
+    // An earlier day's to-do under Overdue (backlog item 559), today's under Today.
+    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual([
+      'Overdue',
+      'Today',
+      'Tuesday',
+    ]);
     const place = sections().indexOf(before.section);
-    expect(place).toBe(1);
-    // Today leaves: its overdue to-do and today's are gone.
+    expect(place).toBe(2);
+    // Overdue and Today leave: their to-dos are gone.
     at.fake.push(
       CHORES,
       CHORE_ITEMS.filter((item) => item.uid !== 'w1' && item.uid !== 'b1'),

@@ -107,9 +107,11 @@ export function listBlocks(lists: readonly ListModel[]): SidebarBlock[] {
 
 /**
  * Today mode's sections (spec §6.5), over the shown lists Home Assistant reports available:
- * Overdue, oldest first, left out when empty; Today, date-only before timed, kept when empty;
- * Coming Up, from tomorrow through today + 7, left out when empty, reading Tomorrow when every
- * to-do in it is due tomorrow. While a list is still loading, one loading row.
+ * Overdue, from earlier days, oldest first, left out when empty; Today, everything due today, a
+ * time already passed first, kept when empty; Coming Up, from tomorrow through today + 7, left
+ * out when empty, reading Tomorrow when every to-do in it is due tomorrow. While a list is still
+ * loading, one loading row. A time passed today is under Today, as the To-dos view's Today keeps it
+ * in its period: "Overdue" means an earlier day on both (backlog item 559).
  *
  * @param lists - The shown lists
  * @param now - The moment
@@ -124,8 +126,9 @@ export function todayBlocks(lists: readonly ListModel[], now: number): SidebarBl
     .flatMap((list) => list.rows)
     .filter((row) => !row.done)
     .sort(byDue);
-  const overdue = open.filter((row) => row.due.overdue);
-  const today = open.filter((row) => row.due.dueToday);
+  const earlier = (row: RowModel) => daysFrom(dueDay(row.item.due)!, now) < 0;
+  const overdue = open.filter((row) => row.due.overdue && earlier(row));
+  const today = open.filter((row) => row.due.dueToday || (row.due.overdue && !earlier(row)));
   const coming = open.filter((row) => row.due.dueSoon);
   const blocks: SidebarBlock[] = [];
   if (overdue.length) blocks.push({ key: 'overdue', rows: overdue, count: overdue.length });

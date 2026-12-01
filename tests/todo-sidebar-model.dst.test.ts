@@ -115,6 +115,24 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       expect(blocks[2].tomorrow).toBe(false);
     });
 
+    it('keeps a time passed today under Today, not Overdue (backlog item 559)', () => {
+      // Late in the day: noon today has passed, as has yesterday's 23:30.
+      const now = firstMoment(plusDays(date, 1)) - 60_000;
+      const passed = parseDue(`${date}T12:00:00`);
+      const yesterday = parseDue(`${plusDays(date, -1)}T23:30:00`);
+      const later = parseDue(date);
+      const blocks = todayBlocks(
+        [list([row(later, 0, now), row(passed, 1, now), row(yesterday, 2, now)])],
+        now,
+      );
+      const uids = (key: string) =>
+        blocks.find((block) => block.key === key)?.rows.map((each) => each.item.uid);
+      expect(blocks[1].rows[0].due.overdue).toBe(true);
+      expect(uids('overdue')).toEqual(['u2']);
+      // The time passed first, as a list's rows put it (byDue).
+      expect(uids('today')).toEqual(['u1', 'u0']);
+    });
+
     it.each(moments)(
       'reads Coming Up as Tomorrow when all it holds is tomorrow, at %s',
       (_, now) => {
@@ -139,6 +157,15 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       expect(word(2)).toBe(written(plusDays(date, 2), { weekday: 'short' }));
       expect(word(6)).toBe(written(plusDays(date, 6), { weekday: 'short' }));
       expect(word(7)).toBe(written(plusDays(date, 7), { month: 'short', day: 'numeric' }));
+      // A time within the week, as Today mode says it (backlog item 559); none beyond it.
+      const timed = (days: number) => {
+        const due = parseDue(`${plusDays(date, days)}T15:00:00`);
+        return shortDue(due, dueState(due, true, now), clock, 'Overdue', false);
+      };
+      expect(timed(1)).toBe('Tomorrow, 15:00');
+      expect(timed(2)).toBe(`${written(plusDays(date, 2), { weekday: 'short' })} 15:00`);
+      expect(timed(6)).toBe(`${written(plusDays(date, 6), { weekday: 'short' })} 15:00`);
+      expect(timed(7)).toBe(written(plusDays(date, 7), { month: 'short', day: 'numeric' }));
       // Another year: the year written out, or numeric in a narrow sidebar.
       const far = plusDays(date, 400);
       const due = parseDue(far);

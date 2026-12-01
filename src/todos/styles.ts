@@ -58,6 +58,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         var(--primary-color) 16%,
         var(--calendar-card-toolbar-fill, transparent)
       );
+      /* Where the view is, its tile or list chosen in the rail and the title menu: the primary
+         color at twice the wash a row takes under the pointer, over nothing, so a list's name in
+         its ink keeps 4.5:1 on it in a dark theme, where a gray under it lowered that. */
+      --todo-current: color-mix(in srgb, var(--primary-color) 16%, transparent);
       /* A chosen date or time on the add row's button, on the selected fill. */
       --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
       /* Add's text on its fill, the theme's primary color: black or white, whichever reads better
@@ -79,8 +83,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       );
     }
 
+    /* One grid for a list's name wherever it is named (backlog item 559). Its mark, a picture, an
+       icon or its dot, is centered on the axis a row's ring stands on, 22px from where the row
+       starts, and its words start where a row's title does, 40px from it; static headings, a
+       status line and "+N more" start 12px in, where a ring's edge is. A mark is 24px beside a
+       list's name, in a header, a rail row and a Completed group, and 28px beside a pane's title;
+       a dot 12px and 16px. */
+    .todo-surface {
+      --todo-axis: 22px;
+      --todo-lead: 40px;
+      --todo-edge: 12px;
+      --todo-mark: 24px;
+      --todo-mark-dot: 12px;
+    }
+
+    .todo-pane-heading {
+      --todo-mark: 28px;
+      --todo-mark-dot: 16px;
+    }
+
     /* The overdue dot's ink, on the card, whose ◧ draws the dot (the seams' stylesheet) and
-       whose Today tile's mark takes it too; brighter than the overdue text's, as a mark is small.
+       whose Today tile's dot takes it too; brighter than the overdue text's, as a mark is small.
        A theme's --calendar-card-todo-overdue paints the dot instead. */
     :host {
       --todo-dot-ink: color-mix(
@@ -105,6 +128,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-heading-ink: var(--primary-text-color);
         --todo-tint: rgba(127, 127, 127, 0.06);
         --todo-selected: rgba(127, 127, 127, 0.16);
+        --todo-current: rgba(127, 127, 127, 0.16);
         --todo-chosen-ink: var(--primary-text-color);
       }
     }
@@ -228,12 +252,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: row;
     }
 
-    /* The rail takes the sidebar's width, so the left column keeps it across a switch. It scrolls
-       on its own, and a scroll that reaches its end goes on to the page, as the card's events and
-       the sidebar do (backlog item 541); in the overlay it stays in the rail, below. */
+    /* The rail takes the sidebar's width, so the left column keeps it across a switch: the card
+       writes the sidebar's own figure (--todo-rail-size), 29% of the card rather than of the view
+       (backlog item 559), and the same rule stands in until it has. It is the sidebar's panel too.
+       It scrolls on its own, and a scroll that reaches its end goes on to the page, as the card's
+       events and the sidebar do (backlog item 541); in the overlay it stays in the rail, below. */
     .todo-rail {
       flex: none;
-      inline-size: clamp(256px, 29%, 320px);
+      inline-size: var(--todo-rail-size, clamp(256px, 29%, 320px));
       box-sizing: border-box;
       overflow-y: auto;
       padding: 8px;
@@ -316,6 +342,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-inline-start: -8px;
     }
 
+    /* The keyboard's ring is drawn inside the pill, which is exactly the title's line tall: outside
+       it, as the month's is, it crossed the title over it (backlog item 559). */
+    .todo-pane-heading .todo-title-menu:focus-visible {
+      outline-offset: -2px;
+    }
+
     /* The name, a list's tag and the count on one baseline, spaced as the heading sets them. */
     .todo-title-words {
       display: flex;
@@ -368,7 +400,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       align-items: center;
       gap: 6px 8px;
       min-block-size: 56px;
-      padding: 8px 10px;
+      padding: 8px var(--todo-edge);
       border: 0;
       border-radius: 12px;
       background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.08));
@@ -379,6 +411,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-tile-disc {
+      position: relative;
       grid-area: disc;
       display: grid;
       place-items: center;
@@ -389,9 +422,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--text-primary-color, #fff);
     }
 
-    /* Every count keeps the end edge: Today's overdue mark goes before its count, never after,
-       and never on a line of its own, which would move the count down. A count too wide for a
-       narrow tile spills toward the disc, not past the edge. */
+    /* Today's "has overdue" is a dot on its icon, as ◧ carries one, in the dot's ink (spec 17.1),
+       so a "⊙ N" always counts overdue to-dos where it shows (backlog item 559). Ringed in the
+       card's background, so it stands off the disc in any color. */
+    .todo-tile-dot {
+      position: absolute;
+      inset-block-start: -1px;
+      inset-inline-end: -1px;
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
+      box-shadow: 0 0 0 2px var(--card-background-color, var(--ha-card-background, #fff));
+    }
+
+    /* Every count keeps the end edge. A count too wide for a narrow tile spills toward the disc,
+       not past the edge. */
     .todo-tile-count {
       grid-area: count;
       display: flex;
@@ -403,39 +449,40 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
-    /* The mark's glyph comes from a fallback font with a taller line, which would lift Today's
-       count off the others' line; on the count's baseline, it adds no height. */
-    .todo-tile-count > .todo-overdue-mark {
-      line-height: 1;
-    }
-
     .todo-tile-name {
       grid-area: name;
       font-weight: 500;
     }
 
-    .todo-rail-heading {
-      margin: 16px 4px 4px;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
     /* A row of My Lists, 40px with 4px between, as the toolbar's menus set theirs, so a selected row
-       and a hovered one beside it never touch (backlog item 544). */
+       and a hovered one beside it never touch (backlog item 544). Its list's name is a list's title
+       on the one grid (backlog item 559): its mark on the rings' axis, its name in the list's ink,
+       and its overdue badge and count at the end, as a header draws them. */
     .todo-rail-row {
       display: flex;
       align-items: center;
-      gap: 10px;
       inline-size: 100%;
       min-block-size: 40px;
-      padding-inline: 8px;
+      padding-inline: 0 var(--todo-edge);
       border: 0;
       border-radius: 10px;
       background: none;
       color: inherit;
       font: inherit;
+      font-size: 16px;
+      font-weight: 600;
       text-align: start;
       cursor: pointer;
+    }
+
+    /* The name hugs its words, so a left-to-right name stays beside its mark in a right-to-left
+       card, where dir="auto" would set a growing box's words at its far end. */
+    .todo-rail-row > .todo-list-name {
+      flex: 0 1 auto;
+    }
+
+    .todo-rail-row > .todo-counts {
+      padding-inline-start: 8px;
     }
 
     /* The title menu's choices are a column already 4px apart. */
@@ -494,11 +541,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
-    /* The Today tile's mark takes the dot's ink (spec 17.1), defined on the card above. */
-    .todo-overdue-mark {
-      color: var(--calendar-card-todo-overdue, var(--todo-dot-ink, var(--todo-overdue-ink)));
-    }
-
     .todo-dot {
       flex: none;
       inline-size: 10px;
@@ -537,11 +579,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* In a list's dot's place where the list is named, drawn as a lane's header draws its label:
        a picture round, an icon in the list's color. A lane's picture is ringed in its color, which
        tells lanes apart at a glance; beside a list's name, which is in that color, a ring only
-       framed the face (backlog item 497). */
+       framed the face (backlog item 497). The mark's size wherever it is (backlog item 559): a
+       picture and an icon fill it, the icon's own padding keeping it as large to the eye, and a
+       label of several parts grows past it. */
     .todo-head-label {
       display: inline-flex;
       flex: none;
       align-items: center;
+      justify-content: center;
+      min-inline-size: var(--todo-mark);
+      block-size: var(--todo-mark);
       color: var(--calendar-card-todo-ring);
     }
 
@@ -549,24 +596,60 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: inline-flex;
       align-items: center;
       gap: 2px;
-      --calendar-card-label-image-size: 1.5em;
+      --calendar-card-label-image-size: var(--todo-mark);
     }
 
     .todo-head-label .label-image {
-      inline-size: 1.5em;
+      inline-size: var(--todo-mark);
+      block-size: var(--todo-mark);
       object-fit: cover;
       margin: 0;
       border-radius: 50%;
     }
 
     .todo-head-label .label-icon {
-      --mdc-icon-size: 1.25em;
+      --mdc-icon-size: var(--todo-mark);
       margin: 0;
     }
 
     .todo-head-label .calendar-label {
       margin: 0;
-      font-size: 1.15em;
+      font-size: calc(var(--todo-mark) * 0.8);
+    }
+
+    /* Where a list's name leads a line, a header's route, a rail row and a Completed group's
+       heading: its mark centered on the rings' axis and its name on the titles' column, by the
+       mark's margins (backlog item 559). The line starts at the rows' start and puts no gap of its
+       own between the two. */
+    .todo-route > .todo-head-label,
+    .todo-rail-row > .todo-head-label,
+    .todo-group-heading > .todo-head-label {
+      margin-inline: calc(var(--todo-axis) - var(--todo-mark) / 2)
+        calc(var(--todo-lead) - var(--todo-axis) - var(--todo-mark) / 2);
+    }
+
+    .todo-route > .todo-dot,
+    .todo-rail-row > .todo-dot,
+    .todo-group-heading > .todo-dot {
+      inline-size: var(--todo-mark-dot);
+      block-size: var(--todo-mark-dot);
+      margin-inline: calc(var(--todo-axis) - var(--todo-mark-dot) / 2)
+        calc(var(--todo-lead) - var(--todo-axis) - var(--todo-mark-dot) / 2);
+    }
+
+    /* A route with no mark, a section of the sidebar's Today mode, starts its word 12px in, where a
+       static heading's does. */
+    .todo-route > .todo-list-name:first-child {
+      margin-inline-start: var(--todo-edge);
+    }
+
+    /* The name's tag and chevron keep their own spaces, as the route puts none between its parts. */
+    .todo-route > .todo-tag {
+      margin-inline-start: 0.3em;
+    }
+
+    .todo-route > .todo-chevron {
+      margin-inline-start: 2px;
     }
 
     /* Beside a pill's or a marker's title, which gives way first; in a marker too narrow for both,
@@ -583,28 +666,60 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-shrink: 1000;
     }
 
-    /* In a pane's title, the label is as big as the title's type, as a calendar's label is beside
-       an event's title (renderLabel), not half as big again as a header's: at the title's size that
-       drew a face taller than the line (backlog item 500). Centered on the title's line rather
-       than set on its baseline, which sat it above the words. */
-    .todo-pane-heading .todo-head-label {
+    /* In a pane's title, a list's mark is its own size (--todo-mark), centered on the title's line
+       rather than set on its baseline, which sat it above the words (backlog item 500), and its
+       name starts on the titles' column, as the rows' titles under it do (backlog item 559). The
+       mark starts the line, so the dot, smaller, is centered in a mark's room. */
+    .todo-pane-heading > .todo-head-label,
+    .todo-title-words > .todo-head-label {
       align-self: center;
+      margin-inline: 0 calc(var(--todo-lead) - var(--todo-mark) - 0.3333em);
     }
 
-    .todo-pane-heading .todo-head-label .todo-label {
-      --calendar-card-label-image-size: 1em;
+    .todo-pane-heading > .todo-dot,
+    .todo-title-words > .todo-dot {
+      align-self: center;
+      inline-size: var(--todo-mark-dot);
+      block-size: var(--todo-mark-dot);
+      margin-inline: calc((var(--todo-mark) - var(--todo-mark-dot)) / 2)
+        calc(var(--todo-lead) - (var(--todo-mark) + var(--todo-mark-dot)) / 2 - 0.3333em);
     }
 
-    .todo-pane-heading .todo-head-label .label-image {
-      inline-size: 1em;
+    /* Where rows of several lists meet, in the To-dos view's Today and Scheduled and the sidebar's
+       Today mode, a row's list's label leads the line under its title, beside the list's name,
+       so every title starts on the titles' column (backlog item 559): a picture round, an icon in
+       the list's color, at 14px, centered on the line as a title's label is on its own. */
+    .todo-meta > .todo-label {
+      display: inline-flex;
+      align-items: center;
+      margin-inline-end: 4px;
+      color: var(--calendar-card-todo-ring);
+      vertical-align: middle;
+      --calendar-card-label-image-size: 14px;
     }
 
-    .todo-pane-heading .todo-head-label .label-icon {
-      --mdc-icon-size: 1em;
+    @supports (block-size: 1lh) {
+      .todo-meta > .todo-label {
+        block-size: 1lh;
+        vertical-align: top;
+      }
     }
 
-    .todo-pane-heading .todo-head-label .calendar-label {
-      font-size: 1em;
+    .todo-meta > .todo-label .label-image {
+      inline-size: 14px;
+      block-size: 14px;
+      margin: 0;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .todo-meta > .todo-label .label-icon {
+      --mdc-icon-size: 14px;
+      margin: 0;
+    }
+
+    .todo-meta > .todo-label .calendar-label {
+      margin: 0;
     }
 
     .todo-grid-label .label-image,
@@ -1000,15 +1115,51 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: column;
     }
 
-    .todo-group-heading {
-      margin: 12px 0 4px;
+    /* A static heading, a group's and the rail's My Lists, in one style that starts where a
+       ring's edge is, 44px tall as a header is (backlog item 559). */
+    .todo-group-heading,
+    .todo-rail-heading {
+      display: flex;
+      align-items: center;
+      min-block-size: 44px;
+      margin: 0;
+      padding-inline-start: var(--todo-edge);
+      color: var(--secondary-text-color);
       font-size: 14px;
       font-weight: 600;
-      color: var(--secondary-text-color);
     }
 
+    .todo-rail-heading {
+      margin-block-start: 8px;
+    }
+
+    .todo-group + .todo-group,
+    .todo-today-column + .todo-today-column {
+      margin-block-start: 8px;
+    }
+
+    /* A Completed group's heading is its list's name: a list's title on the one grid, in its ink,
+       cut short with an ellipsis, its mark on the name's line. */
     .todo-group-heading.todo-list-heading {
+      display: block;
+      flex: 1 1 auto;
+      overflow: hidden;
+      padding-inline-start: 0;
       color: var(--todo-heading-ink);
+      font-size: 16px;
+      line-height: var(--todo-mark);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-group-heading.todo-list-heading > .todo-head-label,
+    .todo-group-heading.todo-list-heading > .todo-dot {
+      display: inline-flex;
+      vertical-align: top;
+    }
+
+    .todo-group-heading.todo-list-heading > .todo-dot {
+      margin-block-start: calc((var(--todo-mark) - var(--todo-mark-dot)) / 2);
     }
 
     /* ===== Today in sections (spec 7.4, backlog item 546) ===== */
@@ -1046,6 +1197,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         column-gap: 24px;
       }
 
+      .todo-today-column + .todo-today-column {
+        margin-block-start: 0;
+      }
+
       .todo-idle {
         display: flex;
       }
@@ -1071,8 +1226,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border: 0;
       border-radius: 10px;
       background: none;
-      color: var(--primary-color);
+      color: var(--todo-chosen-ink);
       font: inherit;
+      font-weight: 500;
       cursor: pointer;
     }
 
@@ -1093,7 +1249,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: flex;
       flex-direction: column;
       min-inline-size: 0;
-      padding: 4px 8px 8px;
+      padding: 0 8px 4px;
       border-radius: 12px;
       background: var(--todo-tint);
     }
@@ -1125,10 +1281,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: flex;
       flex: 1 1 auto;
       align-items: center;
-      gap: 8px;
       min-inline-size: 0;
       min-block-size: 44px;
-      padding-inline: 4px;
+      padding-inline: 0 8px;
       border: 0;
       border-radius: 10px;
       background: none;
@@ -1611,6 +1766,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
+    /* The fold is a static heading too, in its style (backlog item 559). */
     .todo-fold {
       display: flex;
       align-items: center;
@@ -1620,8 +1776,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline: 8px;
       border: 0;
       background: none;
-      color: inherit;
+      color: var(--secondary-text-color);
       font: inherit;
+      font-size: 14px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -1937,81 +2094,59 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* The mode control: two segments sized by their words, truncating only as a last resort. */
+    /* The mode control: the panel's heading, Today and Lists as tabs in it (backlog item 559), the
+       shown one underlined in the chosen ink and the other in the secondary, at 13px, a step under
+       the view switcher's 14px, with no fill or track of its own, so it reads as the sidebar's
+       heading rather than as a second switcher beside the toolbar's. Each is a 44px target at
+       least, sized by its words, truncating only as a last resort. */
     .todo-sb-mode {
       display: flex;
-      gap: 2px;
-      margin: 8px 8px 4px;
-      padding: 2px;
-      border-radius: 18px;
-      background: var(--todo-tint);
+      align-self: flex-start;
+      gap: 12px;
+      max-inline-size: calc(100% - 32px);
+      margin: 0 16px 8px;
     }
 
     .todo-sb-segment {
-      flex: 1 1 auto;
-      min-inline-size: 0;
-      min-block-size: 32px;
-      padding-inline: 12px;
+      flex: 0 1 auto;
+      min-inline-size: 44px;
+      min-block-size: 36px;
+      padding-inline: 4px 6px;
       overflow: hidden;
       border: 0;
-      border-radius: 16px;
+      border-radius: 4px;
       background: none;
       color: var(--secondary-text-color);
       font: inherit;
-      font-weight: 500;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: start;
       text-overflow: ellipsis;
       white-space: nowrap;
       cursor: pointer;
     }
 
-    /* The shown mode raised out of the track as the view switcher's selected view is, in the
-       color and shadow the seams' stylesheet hands the surface (backlog item 528): the card's
-       background in a light scheme, a lighter mix in a dark one, where the card's own background
-       is darker than the track and read as pressed in. Laid over the theme's page color and that
-       over the scheme's own canvas, as the view switcher lays it where the card's background is
-       see-through (paintSelectedView), so a wallpaper never shows through it; over an opaque color
-       nothing under it shows. The To-dos view's selected tile and list are raised the same way, so
-       the accent's wash under the pointer is never taken for them (backlog item 544). */
-    .todo-sb-segment[aria-pressed='true'],
+    .todo-sb-segment[aria-pressed='true'] {
+      color: var(--primary-text-color);
+      text-decoration: underline solid var(--todo-chosen-ink) 2px;
+      text-underline-offset: 0.35em;
+      text-decoration-skip-ink: none;
+    }
+
+    /* Where the view is in the rail and the title menu, its tile or its list: the primary color's
+       tint and a thin line in the chosen ink, so it reads on the rail's panel and on the menu's
+       surface alike, and the pointer's wash is never taken for it (backlog items 544, 559). */
     .todo-tile.selected,
     .todo-rail-row.selected {
-      background-color: Canvas;
-      background-image:
-        linear-gradient(
-          var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)),
-          var(--calendar-card-toolbar-selected, var(--card-background-color, #fff))
-        ),
-        linear-gradient(
-          var(--primary-background-color, transparent),
-          var(--primary-background-color, transparent)
-        );
+      background: var(--todo-current);
       color: var(--primary-text-color);
-      box-shadow: var(--todo-selected-shadow);
+      box-shadow: inset 0 0 0 1px var(--todo-chosen-ink);
     }
 
-    /* Under both, the backing the view switcher's own reads from the text rather than the scheme:
-       black under light text, white under dark, the luminance split at its midpoint as
-       opaqueSurface does, so a theme whose text contradicts its scheme still reads. */
-    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
-      (width: round(1px, 1px)) {
-      .todo-sb-segment[aria-pressed='true'],
-      .todo-tile.selected,
-      .todo-rail-row.selected {
-        background-color: rgb(
-          from var(--primary-text-color)
-            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)
-            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)
-            clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255) / 1
-        );
-      }
-    }
-
-    /* In the title menu the lists are a menu's rows, on the menu's own surface, where a raised row
-       would be the surface's own color: the chosen list takes the fill the toolbar's menus mark
-       their chosen row with (.layout-menu-row.selected), the pointer's wash the accent over it. */
-    .todo-menu .todo-rail-row.selected {
-      background: var(--calendar-card-toolbar-fill);
-      box-shadow: none;
+    /* The keyboard's ring stands inside the selection's line rather than on it. */
+    .todo-tile.selected:focus-visible,
+    .todo-rail-row.selected:focus-visible {
+      outline-offset: -4px;
     }
 
     .todo-sb-segment:focus-visible {
@@ -2021,21 +2156,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @media (pointer: coarse) {
       .todo-sb-segment {
-        min-block-size: 40px;
+        min-block-size: 44px;
       }
     }
 
+    /* Where Today is not offered, the panel's heading is a word, where the tabs' words stand. */
     .todo-sb-title {
       display: flex;
       align-items: center;
       min-block-size: 36px;
-      margin: 8px 12px 4px;
-      font-size: 14px;
+      margin: 0 20px 8px;
+      font-size: 13px;
       font-weight: 600;
     }
 
-    /* The scroller fills what the mode control and the foot leave; its gutter is kept, so a
-       scrollbar coming never narrows the rows. */
+    /* The scroller fills what the mode control leaves; its gutter is kept, so a scrollbar coming
+       never narrows the rows. */
     .todo-sb-scroll {
       position: relative;
       flex: 1 1 0;
@@ -2065,11 +2201,23 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
-    /* Every block has the same chrome, its header, padding and border, which the fill counts. */
+    /* Every block is a card on the panel, as the board's are (backlog item 559), and has the same
+       chrome, its header, padding and the gap under it, which the fill counts: the probe that
+       measures a header holds a block whole, margin included. */
     .todo-sb-block {
-      padding-inline: 8px;
+      margin: 0 8px 8px;
       padding-block-end: 4px;
-      border-block-end: 1px solid var(--divider-color, rgba(127, 127, 127, 0.2));
+      border-radius: 12px;
+      background: var(--todo-tint);
+    }
+
+    .todo-sb-measure {
+      display: flow-root;
+    }
+
+    /* A section's header has no + at its end, so its count keeps a gap from the card's edge. */
+    .todo-sb-block:not([data-block-key^='list:']) > .todo-sb-head {
+      padding-inline-end: 8px;
     }
 
     .todo-sb-head {
@@ -2083,7 +2231,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 1 1 auto;
       min-inline-size: 0;
       margin: 0;
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 600;
     }
 
@@ -2092,11 +2240,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* A header's chevron takes its title's ink: a list's, or a section's word, which reads in the
-       route's own; the foot's is quiet. */
-    .todo-sb .todo-chevron {
-      color: var(--secondary-text-color);
-    }
-
+       route's own. */
     .todo-sb-head .todo-chevron {
       color: inherit;
     }
@@ -2148,7 +2292,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-fold {
       position: relative;
       isolation: isolate;
-      padding-inline: 8px;
+      padding-inline: 0 8px;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -2195,29 +2339,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
       background: transparent;
       transition: background-color 120ms ease;
-    }
-
-    /* A sidebar heading's title, counts and + sit 2px low in their 44px targets, so its rows read
-       as a block under it (backlog item 529); the first row still sits farther under the title
-       than the next row under it. The targets keep their size and place, and so does every row,
-       so a press lands where it did and the fill counts the same height. The pills move with
-       what they hold. */
-    .todo-sb-head .todo-route {
-      box-sizing: border-box;
-      padding-block: 4px 0;
-    }
-
-    .todo-sb-head .todo-add-to,
-    .todo-sb-head .todo-counts {
-      padding-block-start: 4px;
-    }
-
-    .todo-sb-head button.todo-route::before {
-      inset-block: 11px 7px;
-    }
-
-    .todo-sb-head .todo-add-to::before {
-      inset-block: 12px 8px;
     }
 
     @media (hover: hover) {
@@ -2382,20 +2503,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-sb .todo-notice {
       margin: 4px 12px;
-    }
-
-    .todo-sb-foot {
-      flex: none;
-      padding-inline: 8px;
-    }
-
-    .todo-sb-open {
-      flex: none;
-      color: var(--primary-color);
-    }
-
-    .todo-sb-open .todo-list-name {
-      color: inherit;
     }
 
     /* ===== Calendar days (spec 4): rows, the overdue entry, "+N more", dense lines, marks ===== */
@@ -3796,7 +3903,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        an add row's date, time and list pickers lay the step over theirs, gray or chosen; the
        sidebar's Today and Lists, a segment, the toolbar's step over its track, as the view
        switcher does; and everything that rests on nothing washes as a to-do's row and an event
-       do: a list's row in the rail, an (i), "+N more" and Open To-dos, and a heading's title, +
+       do: a list's row in the rail, an (i), "+N more", and a heading's title, +
        and fold above. An add row's menu choices are a menu's rows; one that cannot be chosen
        stays still. A Month line, a Grid pill or marker and an overdue entry that open
        something wash over their own tint as an event does. Grid's and Month's "+N more" are the
@@ -3826,7 +3933,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
 
       .todo-sb-segment:not([aria-pressed='true']):hover {
-        background: var(--calendar-card-toolbar-step-hover);
+        color: var(--primary-text-color);
+        text-decoration: underline;
+        text-underline-offset: 0.35em;
       }
 
       button.todo-picker:hover {
@@ -3844,8 +3953,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-info:hover,
       .todo-add-info:hover,
       button.todo-sb-more:hover,
-      .todo-more:hover,
-      .todo-sb-foot .todo-route:hover {
+      .todo-more:hover {
         background-color: var(--todo-row-wash-hover);
       }
 
@@ -3864,7 +3972,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb-segment:not([aria-pressed='true']):active {
-      background: var(--calendar-card-toolbar-step-pressed);
+      color: var(--primary-text-color);
     }
 
     button.todo-picker:active {
@@ -3882,8 +3990,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-info:active,
     .todo-add-info:active,
     button.todo-sb-more:active,
-    .todo-more:active,
-    .todo-sb-foot .todo-route:active {
+    .todo-more:active {
       background-color: var(--todo-row-wash-pressed);
     }
 
@@ -3988,11 +4095,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-shadow: inset 0 0 0 2px var(--primary-color);
     }
 
-    /* A sidebar list's block, square and edge to edge, takes the rows' rounding while it is one. */
-    .todo-sb-block[data-drop-over] {
-      border-radius: 10px;
-    }
-
     .todo-rail-row[data-drop-over] {
       color: var(--primary-color);
     }
@@ -4041,12 +4143,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         outline: 1px solid Highlight;
       }
       /* A heading's word takes the system's text color here, so its chevron gives up its ink. */
-      .todo-sb-head .todo-chevron.todo-list-heading,
+      .todo-route > .todo-chevron.todo-list-heading,
       .todo-sb-head .todo-chevron.todo-sb-section-overdue {
         color: inherit;
       }
       .todo-ring::before {
         background: Highlight;
+      }
+      /* Today's overdue dot, which its fill drew, in the system's mark color. */
+      .todo-tile-dot {
+        forced-color-adjust: none;
+        background: Mark;
+        box-shadow: 0 0 0 1px CanvasText;
       }
       .todo-tile,
       .todo-rail-row {
@@ -4056,10 +4164,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row.selected {
         outline: 2px solid Highlight;
       }
-      /* The sidebar's mode, which its fill says pressed; the keyboard's ring takes its place there. */
-      .todo-sb-segment[aria-pressed='true']:not(:focus-visible) {
-        outline: 2px solid Highlight;
-        outline-offset: -2px;
+      /* The sidebar's shown mode keeps its underline, in the system's text color. */
+      .todo-sb-segment[aria-pressed='true'] {
+        text-decoration-color: ButtonText;
       }
       /* The add form's switch: its track and its shown mode, which their fills drew, as the
          sidebar's mode is drawn. */

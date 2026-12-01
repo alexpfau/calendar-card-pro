@@ -43,7 +43,6 @@ import {
 } from './sidebar-model';
 import {
   countText,
-  daysFrom,
   dueDay,
   dueText,
   fill,
@@ -820,16 +819,21 @@ export function createSidebar(
     const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
     let word: TemplateResult | string = '';
     if (key === 'overdue') {
+      // Every to-do here is from an earlier day (todayBlocks), so its day says when.
       const day = dueDay(due);
-      const text =
-        day && daysFrom(day, clock.now) === 0 && time
-          ? time
-          : day
-            ? weekdayDay(day, clock.language)
-            : '';
-      word = html`<bdi class="todo-overdue-word">${text}</bdi>`;
+      word = html`<bdi class="todo-overdue-word"
+        >${day ? weekdayDay(day, clock.language) : ''}</bdi
+      >`;
     } else if (key === 'today' || tomorrow) {
-      word = time ? html`<bdi>${time}</bdi>` : '';
+      // A time passed today says so under Today, in the overdue ink, as a period of the To-dos
+      // view's Today says it: "Overdue, 14:00" (backlog item 559). Not by ink alone.
+      word = row.due.overdue
+        ? html`<bdi class="todo-overdue-word"
+            >${dueText(due, row.due, clock, strings().overdue)}</bdi
+          >`
+        : time
+          ? html`<bdi>${time}</bdi>`
+          : '';
     } else {
       word = html`<bdi>${dueText(due, row.due, clock, strings().overdue)}</bdi>`;
     }
@@ -935,6 +939,7 @@ export function createSidebar(
                   label: labeled
                     ? session.label(model.lists.find((list) => list.id === slot.listId)!)
                     : undefined,
+                  labelInMeta: true,
                   press: (ev) => press(ev, slot),
                   open: (anchor, ev) => {
                     if (motion.moving(anchor, ev)) return;
@@ -955,8 +960,9 @@ export function createSidebar(
   };
 
   /**
-   * The hidden probes the sidebar is measured by: a header, each kind of row, and every due word
-   * Lists mode would draw, laid out as the real ones are and never planned. A one-line row is
+   * The hidden probes the sidebar is measured by: a header, in a block whole with the gap under it
+   * (a block's chrome), each kind of row, and every due word Lists mode would draw, laid out as the
+   * real ones are and never planned. A one-line row is
    * measured with a due word beside its title, which a large time size makes the taller, and its
    * title's room on a row of its own, with none. Each is built of the
    * elements the real one is, buttons included: a button is drawn border-box, so a span in its
@@ -971,13 +977,15 @@ export function createSidebar(
     const head = labeled ? session.mark(labeled) : nothing;
     const lead = labeled ? session.label(labeled) : nothing;
     return html`<div class="todo-sb-probes" aria-hidden="true" inert>
-      <section class="todo-sb-block" data-measure="head">
-        <div class="todo-sb-head">
-          <h3 class="todo-sb-heading">
-            <button type="button" class="todo-route">${head}M</button>
-          </h3>
-        </div>
-      </section>
+      <div class="todo-sb-measure" data-measure="head">
+        <section class="todo-sb-block">
+          <div class="todo-sb-head">
+            <h3 class="todo-sb-heading">
+              <button type="button" class="todo-route">${head}M</button>
+            </h3>
+          </div>
+        </section>
+      </div>
       <div class="todo-sb-block">
         <div class="todo-row todo-sb-one" data-measure="row">
           <span class="todo-check"></span
@@ -1259,19 +1267,6 @@ export function createSidebar(
         </div>
         ${old ? html`<p class="todo-notice">${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
         ${rowDrag.notice() !== undefined ? html`<p class="todo-notice todo-drop-notice">${rowDrag.notice()}</p>` : nothing}
-        ${
-          reachable
-            ? html`<div class="todo-sb-foot">
-                <button
-                  type="button"
-                  class="todo-route todo-sb-open"
-                  @click=${() => route(mode === 'today' ? 'today' : 'all')}
-                >
-                  <span class="todo-list-name">${s.openTodos}</span>${chevron()}
-                </button>
-              </div>`
-            : nothing
-        }
       </div>`;
     },
 

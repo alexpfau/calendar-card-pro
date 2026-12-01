@@ -297,7 +297,7 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
     { page: 'todos', heading: 'heading.todos_sidebar', field: 'card:todos.sidebar_mode' },
   ],
   [
-    '.todo-sb-foot, .todo-sidebar',
+    '.todo-sidebar',
     { page: 'todos', heading: 'heading.todos_sidebar', field: 'card:todos.sidebar' },
   ],
   [

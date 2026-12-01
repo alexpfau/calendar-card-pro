@@ -34,6 +34,13 @@ export interface RowOptions {
    */
   readonly label?: unknown;
   /**
+   * Whether the label leads the line under the title, beside the list's name that line starts with,
+   * rather than the title (backlog item 559): in the To-dos view's and the sidebar's lists of
+   * several lists, so every title there starts on the titles' column. Among events it leads the
+   * title, as a calendar's label leads an event's.
+   */
+  readonly labelInMeta?: boolean;
+  /**
    * Whether the row draws an (i) at its end that opens its details as its body does (backlog item
    * 502): for a pointer that hovers, while the row is hovered or holds focus, and never in the Tab
    * order, since the body is the same control there. The To-dos view's rows draw it.
@@ -109,10 +116,11 @@ export function rowTemplate(
     : nothing;
   // The (i) joins the description's one binding, so a row without it keeps the markup it had.
   const tail = info === nothing ? about : html`${info}${about}`;
+  const inMeta = !!options.labelInMeta && !!meta && label !== nothing;
   const body = html`<span class="todo-title" dir="auto"
-      >${label === nothing ? item.summary : html`${label}${item.summary}`}</span
+      >${label === nothing || inMeta ? item.summary : html`${label}${item.summary}`}</span
     >
-    ${meta ? html`<span class="todo-meta">${meta}</span>` : nothing}
+    ${meta ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>` : nothing}
     ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
   // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns
   // row too narrow for its check draws before its title, which once drew in the primary color.

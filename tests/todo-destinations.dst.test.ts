@@ -150,18 +150,18 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
 
     it.each(moments)('groups Scheduled by day through 13 days, then by month, at %s', (_, now) => {
       const group = (days: number, time = '') =>
-        scheduledGroup(parseDue(`${plusDays(date, days)}${time}`), false, now);
+        scheduledGroup(parseDue(`${plusDays(date, days)}${time}`), now);
       expect(group(0)).toBe(`day:${date}`);
       expect(group(1)).toBe(`day:${plusDays(date, 1)}`);
       expect(group(13)).toBe(`day:${plusDays(date, 13)}`);
       expect(group(14)).toBe(`month:${plusDays(date, 14).slice(0, 7)}`);
       expect(group(13, 'T23:30')).toBe(`day:${plusDays(date, 13)}`);
       expect(group(14, 'T00:30')).toBe(`month:${plusDays(date, 14).slice(0, 7)}`);
-      // Overdue ones sit in today's group, wherever their own day was.
-      const overdue = parseDue(plusDays(date, -3));
-      expect(scheduledGroup(overdue, dueState(overdue, true, now).overdue, now)).toBe(
-        `day:${date}`,
-      );
+      // An earlier day's sit under Overdue, wherever their own day was (backlog item 559); one
+      // timed earlier today stays in today's group, overdue there.
+      expect(group(-3)).toBe('overdue');
+      expect(group(-1, 'T23:30')).toBe('overdue');
+      expect(group(0, 'T00:00')).toBe(`day:${date}`);
     });
 
     it.each(moments)('heads Scheduled’s groups by their distance from today, at %s', (_, now) => {

@@ -278,7 +278,7 @@ describe('the sidebar’s rows, dragged', () => {
     expect(drawn(card, CHORES)).toEqual(['t1', 'u3', 'u1', 'u2']);
   });
 
-  it('puts a reorder back and says so, above its foot, where Home Assistant refuses', async () => {
+  it('puts a reorder back and says so, under its lists, where Home Assistant refuses', async () => {
     const { at, card, draw } = await sidebar();
     layOut(card);
     await pointer(card, body(card, CHORES, 'u3'), { x: 10, y: 50 });
@@ -288,7 +288,7 @@ describe('the sidebar’s rows, dragged', () => {
     expect(drawn(card, CHORES)).toEqual(['t1', 'u1', 'u2', 'u3']);
     expect(text($(card, '.todo-sb .todo-drop-notice'))).toBe('Laundry: Not saved: Refused');
     expect(text($(card, '.todo-status'))).toBe('Laundry: Not saved: Refused');
-    expect($(card, '.todo-sb .todo-drop-notice + .todo-sb-foot')).not.toBeNull();
+    expect($(card, '.todo-sb-scroll + .todo-drop-notice')).not.toBeNull();
     // The next press in the sidebar takes the line away.
     $(card, '.todo-sb-scroll')!.dispatchEvent(
       new PointerEvent('pointerdown', { bubbles: true, composed: true }),

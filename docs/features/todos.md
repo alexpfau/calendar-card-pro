@@ -75,8 +75,9 @@ todo_lists:
   [To-dos view](#the-to-dos-view)'s cards, in its rail, over a list's own page and over
   Completed's groups. A to-do's details and the add form name the list by its dot, as they name a
   calendar.
-- It leads a to-do's title on [calendar days](#on-calendar-days) in every layout, and in the rows of
-  the sidebar's Today and the To-dos view's Today and Scheduled, where several lists meet. A list's
+- It leads a to-do's title on [calendar days](#on-calendar-days) in every layout. In the rows of
+  the sidebar's Today and the To-dos view's Today and Scheduled, where several lists meet, it leads
+  the line under the title, beside the list's name, so every title starts in one column. A list's
   own rows under its header carry none.
 - A picture is drawn at the text's height beside a title, and round in a header.
 
@@ -381,11 +382,13 @@ opens it, except on a Month card under about 1,000 px; authors can choose Open o
 toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
 
-- **Today** shows what is **Overdue**, what is due **Today**, and what is **Coming Up** in the week
-  ahead, or **Tomorrow** when that is all it holds. It is offered once a list keeps due dates or
-  holds a dated to-do.
+- **Today** shows what is **Overdue** from earlier days, what is due **Today**, and what is
+  **Coming Up** in the week ahead, or **Tomorrow** when that is all it holds. A to-do timed earlier
+  today stays under Today, marked **Overdue** with its time, as in the To-dos view. It is offered
+  once a list keeps due dates or holds a dated to-do.
 - **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
-  ones in the list's own order, each with a short due word such as **Tomorrow** or **Fri**.
+  ones in the list's own order, each with a short due word such as **Fri**, and its time within the
+  week, such as **Tomorrow, 15:00**.
 - Rows fill the room the sidebar has, with no fixed number: each list keeps at least
   `sidebar_min_rows` of them, a short list takes only what it holds, and the longer lists share the
   rest. A list that shows fewer than it holds says **+N more** under its rows, which opens the
@@ -393,8 +396,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - Its text keeps the card's own `event_font_size` and `time_font_size` in every layout, as the
   To-dos view's does: a size set for one layout, such as Grid's smaller titles, stays in that
   layout's calendar.
-- A list's header, a Today heading and **Open To-dos** open the [To-dos view](#the-to-dos-view) on
-  that list, on Today or on Scheduled; the **+** beside a list's header adds to it.
+- A list's header and a Today heading open the [To-dos view](#the-to-dos-view) on that list, on
+  Today or on Scheduled; the **+** beside a list's header adds to it.
 - In Lists mode, [drag a to-do](#drag-drop) up or down to reorder its list, or onto another list's
   block to move it there.
 - While you check something off, keep a finger on the sidebar, use the keyboard in it or have a
@@ -428,7 +431,8 @@ view: todos
 ```
 
 - **Today** shows what is overdue and what is due today, [in sections](#today-in-sections),
-  **Scheduled** every dated to-do by day, **All** each list as a card of its next to-dos, and
+  **Scheduled** every dated to-do by day, those from earlier days first under **Overdue**, **All**
+  each list as a card of its next to-dos, and
   **Completed** what was checked off, by list. A list under **My Lists** opens on its own, with
   [a field at the top](#adding-from-a-list) to add to it.
 - Under All, each list's card shows at least its next five to-dos, or all six where it holds six,
@@ -548,7 +552,7 @@ toolbar:
 
 - The view switcher offers the layouts alone, and without a toolbar the card draws no small
   switcher.
-- The sidebar's headers and headings open nothing, and it has no **Open To-dos**. Today's overdue
+- The sidebar's headers and headings open nothing. Today's overdue
   count opens the sidebar where it shows or its button can open it, and is plain text elsewhere.
 - A to-do without a due date shows only in the sidebar, so a card too narrow for one does not
   show it at all. The [visual editor](/features/editor#to-do-lists) says so, and offers **Add
@@ -838,7 +842,7 @@ up or down to put a list in your own order, or onto another list to move it ther
   they are until the sidebar fills its room again, and a drop among them goes back.
 - The calendar's layouts don't drag.
 - If Home Assistant refuses a new order, the to-do goes back and the card says why: under the
-  title in the To-dos view, above **Open To-dos** in the sidebar. Nothing on screen animates, whatever the system's reduced motion setting.
+  title in the To-dos view, under the lists in the sidebar. Nothing on screen animates, whatever the system's reduced motion setting.
   :::
 
 ## 🔎 Searching To-dos

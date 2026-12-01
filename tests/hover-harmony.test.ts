@@ -205,10 +205,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover | wash',
       // A ring's own color previews its check.
       'todos | .todo-checkable > .todo-line-ring:not(.done):hover | radial-gradient( circle, color-mix( in srgb, var(--calendar-card-todo-ring, var(--secondary-text-color)) 50%, transparent ) 0 30%, transparent 32% )',
-      // A tile and a button rest on the gray; Today and Lists is a segment over its track.
+      // A tile and a button rest on the gray. Today and Lists are tabs with no fill, which
+      // answer by their underline (todo-seams.test.ts).
       'todos | .todo-tile:not(.selected):hover | fill',
       'todos | .todo-button:not([disabled]):hover | fill',
-      "todos | .todo-sb-segment:not([aria-pressed='true']):hover | step",
       'todos | button.todo-picker:hover | step',
       "todos | .todo-add-choice[aria-disabled='true']:hover | clear",
       'todos | .todo-rail-row:not(.selected):hover | wash',
@@ -216,7 +216,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-add-info:hover | wash',
       'todos | button.todo-sb-more:hover | wash',
       'todos | .todo-more:hover | wash',
-      'todos | .todo-sb-foot .todo-route:hover | wash',
       "todos | .todo-line[role='button']:hover | wash",
       'todos | button.todo-grid-pill:hover | wash',
       'todos | button.todo-grid-marker:hover | wash',
@@ -224,7 +223,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-grid-overdue:hover | wash',
       'todos | .todo-tile:not(.selected):active | fill',
       'todos | .todo-button:not([disabled]):active | fill',
-      "todos | .todo-sb-segment:not([aria-pressed='true']):active | step",
       'todos | button.todo-picker:active | step',
       "todos | .todo-add-choice[aria-disabled='true']:active | clear",
       'todos | .todo-rail-row:not(.selected):active | wash',
@@ -232,7 +230,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-add-info:active | wash',
       'todos | button.todo-sb-more:active | wash',
       'todos | .todo-more:active | wash',
-      'todos | .todo-sb-foot .todo-route:active | wash',
       // The confirming button steps its own error ink over its gray.
       'todos | .todo-button.todo-danger:not([disabled]):hover | color-mix(in srgb, var(--todo-error-ink) 8%, var(--calendar-card-toolbar-fill))',
       'todos | .todo-button.todo-danger:not([disabled]):active | color-mix(in srgb, var(--todo-error-ink) 16%, var(--calendar-card-toolbar-fill))',

@@ -4144,67 +4144,44 @@ describe('what the to-do stylesheet keeps', () => {
     expect(withoutAnchors).toBeLessThan(text(2));
   });
 
-  it('raises the sidebar’s shown mode as the view switcher raises the selected view (528)', () => {
+  it('draws the sidebar’s mode as tabs in its heading, under the view switcher’s size (559)', () => {
     // Each custom property a rule declares, by selector and at-rule, from a sheet.
-    const declared = (sheet: string, at: string, selector: string, property: string) =>
+    const declared = (sheet: string, selector: string, property: string) =>
       rules(sheet)
-        .filter((rule) => rule.selector === selector && rule.at === at)
+        .filter((rule) => rule.selector === selector)
         .flatMap((rule) => rule.declarations)
         .filter((declaration) => declaration.startsWith(`${property}:`));
-    const lightDark = '@supports (color: light-dark(#000, #fff))';
-    const card = cardStyles.cssText;
-    const seams = todoSeamStyles.cssText;
-    // The sidebar's surface takes the toolbar's selected color as the toolbar declares it, in a
-    // light scheme and where light-dark() lifts it in a dark one...
-    for (const at of ['', lightDark]) {
-      const toolbar = declared(card, at, '.card-toolbar', '--calendar-card-toolbar-selected');
-      expect(toolbar).toHaveLength(1);
-      expect(declared(seams, at, '.todo-surface', '--calendar-card-toolbar-selected')).toEqual(
-        toolbar,
-      );
-    }
-    expect(toolbar(card)).toContain('light-dark(');
-    // ...and the selected view's shadow.
-    const shadow = declared(card, '', '.view-switcher-segment.selected', 'box-shadow');
-    expect(shadow).toHaveLength(1);
-    expect(declared(seams, '', '.todo-surface', '--todo-selected-shadow')).toEqual([
-      shadow[0].replace('box-shadow:', '--todo-selected-shadow:'),
-    ]);
-    // The pressed segment reads both, never the card's own background, which a dark scheme draws
-    // darker than the track; laid over the page color and the scheme's opaque canvas, so a
-    // see-through card or page background never shows the track through it, as paintSelectedView
-    // keeps the toolbar's.
-    const pressed = rules()
-      .filter((rule) => rule.selector === ".todo-sb-segment[aria-pressed='true']" && !rule.at)
-      .flatMap((rule) => rule.declarations);
-    expect(pressed).toEqual([
-      'background-color: Canvas',
-      'background-image: linear-gradient( var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)), var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)) ), linear-gradient( var(--primary-background-color, transparent), var(--primary-background-color, transparent) )',
-      'color: var(--primary-text-color)',
-      'box-shadow: var(--todo-selected-shadow)',
-    ]);
-
-    // Under both, white or black by the text's luminance, as opaqueSurface picks the toolbar's,
-    // where relative colors are safe (relative-color-gate.test.ts); Canvas elsewhere.
-    const channel = 'clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)';
-    expect(
+    const of = (selector: string) =>
       rules()
-        .filter(
-          (rule) =>
-            rule.selector === ".todo-sb-segment[aria-pressed='true']" &&
-            rule.at.startsWith('@supports (color: oklch(from red l c h))'),
-        )
-        .flatMap((rule) => rule.declarations),
-    ).toEqual([
-      `background-color: rgb( from var(--primary-text-color) ${channel} ${channel} ${channel} / 1 )`,
+        .filter((rule) => rule.selector === selector && !rule.at)
+        .flatMap((rule) => rule.declarations);
+    // No fill and no track: the shown mode is underlined in the chosen ink, the other secondary.
+    expect(of(".todo-sb-segment[aria-pressed='true']")).toEqual([
+      'color: var(--primary-text-color)',
+      'text-decoration: underline solid var(--todo-chosen-ink) 2px',
+      'text-underline-offset: 0.35em',
+      'text-decoration-skip-ink: none',
     ]);
-
-    function toolbar(sheet: string) {
-      return declared(sheet, lightDark, '.card-toolbar', '--calendar-card-toolbar-selected')[0];
-    }
+    const segment = of('.todo-sb-segment');
+    expect(segment).toContain('background: none');
+    expect(segment).toContain('color: var(--secondary-text-color)');
+    expect(of('.todo-sb-mode').some((each) => each.startsWith('background'))).toBe(false);
+    // A step under the view switcher's words, so it never reads as a second switcher.
+    const size = (each: string) => Number(/(\d+)px\)?$/.exec(each)![1]);
+    const switcher = rules(cardStyles.cssText)
+      .filter((rule) => rule.selector === '.view-switcher-segment' && !rule.at)
+      .flatMap((rule) => rule.declarations)
+      .filter((declaration) => declaration.startsWith('font-size:'));
+    expect(switcher).toEqual(['font-size: var(--ha-font-size-m, 14px)']);
+    expect(segment).toContain('font-size: 13px');
+    expect(13).toBeLessThan(size(switcher[0]));
+    // The raised segment's color and shadow are no longer handed to the surface.
+    const seams = todoSeamStyles.cssText;
+    expect(declared(seams, '.todo-surface', '--calendar-card-toolbar-selected')).toEqual([]);
+    expect(declared(seams, '.todo-surface', '--todo-selected-shadow')).toEqual([]);
   });
 
-  it('sits a sidebar heading 2px low in its unchanged 44px targets, the rows where they were (529)', () => {
+  it('centers a sidebar heading in its 44px targets, inside its card (529, 559)', () => {
     const of = (selector: string) =>
       rules()
         .filter((rule) => rule.selector === selector && !rule.at)
@@ -4213,22 +4190,15 @@ describe('what the to-do stylesheet keeps', () => {
     expect(of('.todo-sb-head')).toEqual([
       ['display: flex', 'align-items: center', 'min-block-size: 44px'],
     ]);
-    // Each target keeps its 44px, its content 4px of padding above it and none below: 2px low.
     expect(of('.todo-route')[0]).toContain('min-block-size: 44px');
     expect(of('.todo-add-to')[0]).toContain('block-size: 44px');
-    expect(of('.todo-sb-head .todo-route')).toContainEqual([
-      'box-sizing: border-box',
-      'padding-block: 4px 0',
-    ]);
-    expect(of('.todo-sb-head .todo-add-to')).toContainEqual(['padding-block-start: 4px']);
-    expect(of('.todo-sb-head .todo-counts')).toEqual([['padding-block-start: 4px']]);
-    // The pills move 2px with what they hold, keeping their 26px and 24px.
-    expect(of('.todo-sb-head button.todo-route::before').slice(-1)[0]).toEqual([
+    // A card frames its rows now, so its heading no longer sits low to read as their block's.
+    expect(of('.todo-sb-head .todo-route')).toEqual([['flex: 0 1 auto']]);
+    expect(of('.todo-sb-head .todo-counts')).toEqual([]);
+    expect(of('.todo-sb-head button.todo-route::before').flat()).toContain('inset-block: 9px');
+    expect(of('.todo-sb-head button.todo-route::before').flat()).not.toContain(
       'inset-block: 11px 7px',
-    ]);
-    expect(of('.todo-sb-head .todo-add-to::before').slice(-1)[0]).toEqual([
-      'inset-block: 12px 8px',
-    ]);
+    );
   });
 
   it('hides the overdue entry’s words from sight only, so assistive technology still reads them', async () => {
