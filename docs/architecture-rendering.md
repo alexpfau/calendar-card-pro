@@ -217,9 +217,12 @@ arrives, takes the renderer's own path, untouched.
   its events the card adds `.events-tinted` beside `.day-line` (`DayPanelSource.tinted` for the
   panel's rows), and under it the line keeps out of the boxes and their gaps: a to-do's `::before`
   draws only after another to-do, and its `::after` is a stem from its ring, meeting it, that ends
-  in its own row (the bar's inset above the row's end under a time line, half an em above the end
-  of its text, `--todo-day-text`, otherwise), so it never reads `event_gap`. List and Columns dates
-  are headings while the line is drawn (`dayLineDate`, `renderSharedDayHeader`).
+  in its own row, the bar's inset above the row's end, so it never reads `event_gap`. Without a
+  time line, a text ending within half an em of its ring (`--todo-day-text`), one line, pushes
+  that end past the ring and leaves it bare. A to-do row whose time line ends it moves the card's
+  ink shift, 0.13em of the room above its title, under the time line (`--todo-ink-shift`), as an
+  event row does, at most half its padding. List and Columns dates are headings while the line is
+  drawn (`dayLineDate`, `renderSharedDayHeader`).
 - **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
   leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
