@@ -24,7 +24,7 @@ import { type PressResult, deepActive, inClosedDialog, modality } from './checko
 import { NO_DUE } from './due';
 import { fillLists, fillToday, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
-import type { TodoSurfaceHandle } from './kit';
+import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { addSession, checkoffText, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
@@ -89,6 +89,16 @@ interface Readings {
   readonly width: number;
 }
 
+/**
+ * What each card's sidebar last measured, and whether its rows took two lines: a sidebar made
+ * again for the card starts from them. It is made again on the way back from the To-dos view, and
+ * after a reset or a reconnect; starting unmeasured, it drew its blocks unseen for a frame beside
+ * a calendar already whole, its pictures and names gone and back (backlog item 547). Kept by the
+ * card's host, which outlives the session a disconnect releases; a reading that has gone stale is
+ * corrected by the observer's first report.
+ */
+const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolean }>();
+
 /** A block as last planned: its rows by key, kept while the sidebar is held. */
 interface PlannedBlock {
   readonly key: string;
@@ -143,8 +153,15 @@ export function createSidebar(
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
-  let readings: Readings | undefined;
-  let twoLine = false;
+  let readings: Readings | undefined = lastReadings.get(host)?.readings;
+  let twoLine = lastReadings.get(host)?.twoLine ?? false;
+  /**
+   * Whether this sidebar has taken a reading of its own. Until then a plan drawn from the card's
+   * last reading is provisional, so the first reading always replaces it, held or not: opened on
+   * the overdue entry's heading, the focus holds it at once, and the dashboard may have changed
+   * size while it was closed.
+   */
+  let measuredHere = false;
   let plan: Plan | undefined;
   let pointerDown = false;
   let popoverOpen = false;
@@ -402,7 +419,7 @@ export function createSidebar(
       plan = {
         mode,
         shown,
-        provisional: !readings,
+        provisional: !readings || !measuredHere,
         one,
         rowPx: readings && (one ? readings.row : readings.row2),
         blocks: fresh.map((block, at) => ({
@@ -1016,7 +1033,12 @@ export function createSidebar(
       ),
     );
     const next: Readings = { height, header, row, row2, status, more, room: roomPx, due, width };
+    // This sidebar's first reading is drawn even where it is the one it was made with, so the plan
+    // stops being provisional and a hold keeps it from here on.
+    const first = !measuredHere;
+    measuredHere = true;
     if (
+      !first &&
       readings &&
       (Object.keys(next) as Array<keyof Readings>).every((key) => next[key] === readings![key])
     ) {
@@ -1027,6 +1049,7 @@ export function createSidebar(
     twoLine = twoLine
       ? titleRoom < TWO_LINE_BELOW + TWO_LINE_HYSTERESIS
       : titleRoom < TWO_LINE_BELOW;
+    lastReadings.set(host, { readings, twoLine });
     host.requestUpdate();
   };
 
