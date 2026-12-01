@@ -184,8 +184,8 @@ As the card narrows the bar gives way in a fixed order, keeping one line per row
 
 1. The switcher's words become pictograms.
 2. The start group folds into a three-dot menu from its end, the configuration's buttons first, then
-   add. Its first control never folds, nor, while ◧ leads, the control after it (`pinnedCount`),
-   and a menu never holds one control.
+   add. The filter never folds, which the menu has no row for, nor anything before it, nor, while ◧
+   leads, the control after it (`pinnedCount`), and a menu never holds one control.
 3. The switcher collapses into one button, once the start group is at its narrowest
    (`collapseBelow`): 396px for the filter, add, four layouts and all three end controls. The
    start group then stays at its narrowest, so nothing comes back as the card narrows.
@@ -237,16 +237,22 @@ adds the count (`TodoChrome.overdueText`). In the To-dos body it toggles the rai
 fits (`railButton`).
 
 - **First, and pinned.** It leads the start group (`startControls`), and while it does the planner
-  pins two controls rather than one (`utils/toolbar-fold.ts` › `pinnedCount`), so the folded
-  filter after it, which the menu has no row for, never folds away.
+  pins two controls rather than one (`utils/toolbar-fold.ts` › `pinnedCount`). On a card with lists
+  the add button comes next and the filter after it (`addLeads`), and the planner pins every control
+  up to the filter, which the menu has no row for, so it never folds away.
 - **Its room kept.** Where the calendar body draws no ◧ but the To-dos view may, from
   `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
   `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
-  (`_todosBodyToolbar`): the filter stays an empty slot of its width, since it never acts on the
+  (`_todosBodyToolbar`): the filter keeps a room of its width, since it never acts on the
   To-dos view, the magnifier finds the to-dos, the heading row holds the title alone, and + adds a
   to-do (`todoAdd`). A card that has no calendar to write to
-  keeps +'s room in the calendar body (`addSlot`) for the To-dos view's +.
+  keeps +'s room in the calendar body (`addSlot`) for the To-dos view's +. Such a room goes at the
+  start group's end, after the menu button (`renderStartGroup`), where it reads as the space
+  before the switcher rather than a gap between two buttons. The group keeps its width, so the
+  switcher stays where it is, and so does + wherever both bodies draw it; the configuration's own
+  buttons and the menu button after the room close up by one place, which a gap would otherwise
+  hold.
 
 ### The To-dos Entry
 
