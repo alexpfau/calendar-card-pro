@@ -495,6 +495,41 @@ describe('columns drawing lanes', () => {
     expect(week.style.gridColumn).toBe('2');
   });
 
+  it('draws the rule under a day’s header in the header’s row, not a lane’s', async () => {
+    // Backlog item 514: each lane's cell is placed in its row, so the rule, left to
+    // auto-placement, found no row free past the header's and was drawn in the last lane's. The
+    // header and its rule are placed in the day's first row, the rule at its end. Placement is the
+    // stylesheet's, which happy-dom does not lay out; Chromium and WebKit draw the rule where a
+    // single stack of events draws it, to the pixel.
+    const { card } = await mount({ view: 'column', column: { day_header_separator_width: '2px' } });
+    const rules: CSSStyleRule[] = [];
+    const walk = (list: CSSRuleList) => {
+      for (const each of [...list]) {
+        if ('selectorText' in each) rules.push(each as CSSStyleRule);
+        if ('cssRules' in each) walk((each as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of card.shadowRoot!.adoptedStyleSheets) walk(sheet.cssRules);
+    /** The last value a property takes on an element from the rules that match it. */
+    const placed = (element: Element, property: string) =>
+      rules
+        .filter((each) => element.matches(each.selectorText))
+        .map((each) => each.style.getPropertyValue(property).replace(/\s/g, ''))
+        .filter(Boolean)
+        .pop();
+    const days = $$(card, '.column-grid.with-lanes > .day-column');
+    expect(days).toHaveLength(2);
+    for (const day of days) {
+      const own = [...day.children].filter((child) => !child.classList.contains('column-lanes'));
+      expect(own.map((child) => child.className)).toEqual([
+        'column-day-header',
+        'column-header-separator',
+      ]);
+      expect(own.map((child) => placed(child, 'grid-area'))).toEqual(['1/1', '1/1']);
+      expect(placed(own[1], 'align-self')).toBe('end');
+    }
+  });
+
   it('starts an event pressed in a lane’s empty part in that lane’s calendar', async () => {
     const { card, dialogs } = await mount({
       view: 'column',

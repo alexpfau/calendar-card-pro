@@ -111,9 +111,15 @@ export function rowTemplate(
     >
     ${meta ? html`<span class="todo-meta">${meta}</span>` : nothing}
     ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
+  // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns
+  // row too narrow for its check draws before its title, which once drew in the primary color.
   if (!row.checkable) {
     const state = item.noStatus ? s.noStatus : row.done ? s.completed : s.open;
-    return html`<div class=${`${classes} todo-read-only`} data-key=${row.key}>
+    return html`<div
+      class=${`${classes} todo-read-only`}
+      data-key=${row.key}
+      style="--calendar-card-todo-ring:${list.ring}"
+    >
       <button
         type="button"
         class="todo-body todo-body-whole"
@@ -123,21 +129,22 @@ export function rowTemplate(
         @click=${(ev: Event) => options.open(ev.currentTarget as Element)}
       >
         <span class="todo-check"
-          ><span
-            class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}
-            style="--calendar-card-todo-ring:${list.color}"
-          ></span></span
+          ><span class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}></span></span
         ><span class="todo-text">${body}</span>
       </button>
       ${tail}
     </div>`;
   }
-  return html`<div class=${classes} data-key=${row.key} aria-busy=${busy ? 'true' : nothing}>
+  return html`<div
+    class=${classes}
+    data-key=${row.key}
+    aria-busy=${busy ? 'true' : nothing}
+    style="--calendar-card-todo-ring:${list.ring}"
+  >
     <label class="todo-check"
       ><input
         type="checkbox"
         class="todo-ring"
-        style="--calendar-card-todo-ring:${list.color}"
         .checked=${row.done}
         aria-label=${name}
         aria-describedby=${described}
