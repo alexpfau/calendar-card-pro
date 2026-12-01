@@ -12,6 +12,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -969,6 +970,26 @@ describe('sending', () => {
     ]);
   });
 
+  it('sends an undated to-do from a list that keeps a date only with a time', async () => {
+    const at = home();
+    const card = await onList(TIMED, at);
+    await open(card);
+    // No date chosen, so no time is asked for: Return, Add and Ctrl+Return each send it undated.
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    await type(card, field(card), 'Mop');
+    $(card, '.todo-add-send')!.click();
+    await settle([card]);
+    await open(card);
+    await type(card, field(card), 'Dust');
+    await key(card, field(card), 'Enter', { ctrlKey: true });
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Bins in' }],
+      ['add_item', { item: 'Mop' }],
+      ['add_item', { item: 'Dust' }],
+    ]);
+  });
+
   it('sends notes and a date on a locked card, where adding stays', async () => {
     const at = home();
     const card = await onList(CHORES, at, { todos: { allow_edit: false, allow_delete: false } });
@@ -1571,12 +1592,13 @@ describe('Notes, in every to-do form (backlog item 505)', () => {
 });
 
 /**
- * Today in sections (backlog item 546): Overdue for earlier days, Any Time, then Morning,
- * Afternoon and Tonight, each but Overdue ending with an add row while a list takes its to-dos: the
- * section sets the day, a chip the list, which the card remembers, and a period starts a to-do at
- * its next time, so none is overdue as it lands. A draft whose time passed or whose list stopped
- * taking it says so and sends nothing until the viewer chooses again. The clock is UTC here; the
- * zones are `todo-today.dst.test.ts`'s.
+ * Today in sections (backlog items 546 and 575): Overdue for earlier days, Any Time, then Morning,
+ * Afternoon and Tonight, each but Overdue ending with an add row while a list takes its to-dos,
+ * empty or not, on every width: the section sets the day, a chip the list, which the card
+ * remembers, and a period starts a to-do at its next time, so none is overdue as it lands, or asks
+ * for one once it has no full hour left. A draft whose time passed or whose list stopped taking it
+ * says so and sends nothing until the viewer chooses again. The clock is UTC here; the zones are
+ * `todo-today.dst.test.ts`'s.
  */
 describe('Today in sections (backlog item 546)', () => {
   /** A card on Today at a moment, Chores and Tasks holding the to-dos given. */
@@ -1604,9 +1626,7 @@ describe('Today in sections (backlog item 546)', () => {
   ];
 
   const sections = (card: Card) =>
-    $$(card, 'section.todo-section').map(
-      (each) => `${each.dataset.section}${each.classList.contains('todo-idle') ? ' (idle)' : ''}`,
-    );
+    $$(card, 'section.todo-section').map((each) => each.dataset.section);
   const rowsOf = (card: Card, section: string) =>
     $$(card, `.todo-rows[data-group="today:${section}"] .todo-row`).map((row) => [
       text(row.querySelector('.todo-title')),
@@ -1757,29 +1777,89 @@ describe('Today in sections (backlog item 546)', () => {
     expect(said(card, 'anyTime')[1]).toBe('Today, Chores');
   });
 
-  it('drops a period’s add row at the hour none is left, and a passed empty period from one column', async () => {
-    const card = await onToday(home(), '2026-11-20T10:40:00Z');
-    expect(addRow(card, 'morning')).not.toBeNull();
+  /** What a section's open row draws among its pickers, by their words. */
+  const pickersOf = (card: Card, section: string) =>
+    [...addRow(card, section)!.querySelectorAll('.todo-add-pickers > *')].map((each) =>
+      text(each.querySelector('.todo-picker-words') ?? each),
+    );
+
+  it('keeps a period’s add row once no full hour is left, asking for a time (backlog item 575)', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    expect(said(card, 'morning')[2]).toBe('Chores · 11:00');
     // Nothing else draws the card at 11:00: the view's own hour does.
     await vi.advanceTimersByTimeAsync(20 * 60_000 + 1);
     await settle([card]);
-    expect(addRow(card, 'morning')).toBeNull();
     expect(rowsOf(card, 'morning')).toHaveLength(1);
+    // At rest it names its list alone, the time being the viewer's to choose.
+    expect(said(card, 'morning')).toEqual(['Add item, Morning', 'Today, Chores', 'Chores']);
     expect(said(card, 'afternoon')[2]).toBe('Chores · 12:00');
+    await openRow(card, 'morning');
+    expect(pickersOf(card, 'morning')).toEqual(['Chores', 'Add Time', 'Required']);
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await key(card, fieldOf(card, 'morning'), 'Enter');
+    // Nothing goes without a time, which would put it under Any Time: the time menu opens instead.
+    expect(calls(at)).toEqual([]);
+    const time = addRow(card, 'morning')!.querySelector<HTMLDialogElement>(
+      'dialog[data-menu="time"]',
+    )!;
+    expect(time.open).toBe(true);
+    expect(
+      [...time.querySelectorAll('.layout-menu-label')].map((each) => text(each)),
+    ).not.toContain('No time');
+    expect(addRow(card, 'morning')!.querySelector('.todo-add-required.todo-error')).not.toBeNull();
+    // A time the viewer chooses is theirs, even one already passed.
+    await pickTime(card, 'morning', 'Morning');
+    await key(card, fieldOf(card, 'morning'), 'Enter');
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Buy stamps', due_datetime: '2026-11-20T09:00:00+00:00' }],
+    ]);
+  });
 
-    const later = await onToday(
+  it('draws every section with its add row, empty or not, on every width (backlog item 575)', async () => {
+    const card = await onToday(
       home(),
       '2026-11-20T12:30:00Z',
       TODAY_CHORES.filter((item) => item.uid !== 'm1'),
     );
-    expect(sections(later)).toEqual([
-      'overdue',
-      'anyTime',
-      'morning (idle)',
-      'afternoon',
-      'tonight',
+    expect(sections(card)).toEqual(['overdue', 'anyTime', 'morning', 'afternoon', 'tonight']);
+    expect(rowsOf(card, 'morning')).toEqual([]);
+    expect($$(card, '.todo-add-row').map((row) => row.dataset.row)).toEqual([
+      'today:anyTime',
+      'today:morning',
+      'today:afternoon',
+      'today:tonight',
     ]);
-    expect(said(later, 'afternoon')[2]).toBe('Chores · 13:00');
+    expect(said(card, 'afternoon')[2]).toBe('Chores · 13:00');
+    // Nothing in the stylesheet hides a section or its column, at any width.
+    const hiding = declarations(todoStyles(css).cssText).filter(
+      (each) =>
+        (each.property === 'display' && each.value === 'none') ||
+        (each.property === 'visibility' && each.value === 'hidden'),
+    );
+    const today = $$(card, 'section.todo-section, .todo-today-column, .todo-today-columns');
+    expect(today.length).toBeGreaterThan(5);
+    for (const element of today) {
+      for (const each of hiding) {
+        for (const selector of each.selectors) {
+          if (selector.includes(':host')) continue;
+          expect(element.matches(selector), `${selector} hides ${element.className}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('leaves out a period no list can add to while it holds nothing', async () => {
+    vi.setSystemTime(new Date('2026-11-20T10:40:00Z'));
+    const at = home();
+    const card = await onList(TASKS, at, { todo_lists: [TASKS] });
+    at.fake.push(TASKS, [pushed('k1', 'Pick up the parcel', { due: '2026-11-20' })]);
+    await settle([card]);
+    $(card, '.todo-tile[data-at="today"]')!.click();
+    await settle([card]);
+    // Tasks keeps no times, so no part of the day can be added to or hold a to-do.
+    expect(sections(card)).toEqual(['anyTime']);
+    expect($$(card, '.todo-add-row').map((row) => row.dataset.row)).toEqual(['today:anyTime']);
   });
 
   it('keeps a draft whose time passed, says so, and sends it only at a time chosen', async () => {
@@ -1812,17 +1892,17 @@ describe('Today in sections (backlog item 546)', () => {
     ]);
   });
 
-  it('keeps an empty row still in use past its period’s last hour, at the time it started at', async () => {
+  it('asks an empty row left open past its period’s last hour for a time, never 11:00', async () => {
     const at = home();
     const card = await onToday(at, '2026-11-20T10:40:00Z');
     await openRow(card, 'morning');
+    expect(pickersOf(card, 'morning')).toEqual(['Chores', '11:00']);
     await vi.advanceTimersByTimeAsync(20 * 60_000 + 30_000);
     await settle([card]);
-    expect(addRow(card, 'morning')).not.toBeNull();
+    // Nothing was typed or chosen before the hour, so nothing passed: it asks for a time.
+    expect(pickersOf(card, 'morning')).toEqual(['Chores', 'Add Time', 'Required']);
     await type(card, fieldOf(card, 'morning'), 'Buy stamps');
-    expect(text(addRow(card, 'morning')!.querySelector('.todo-add-stale'))).toBe(
-      '11:00 has passed.',
-    );
+    expect(addRow(card, 'morning')!.querySelector('.todo-add-stale')).toBeNull();
     await key(card, fieldOf(card, 'morning'), 'Enter');
     expect(calls(at)).toEqual([]);
   });
@@ -1890,7 +1970,7 @@ describe('Today in sections (backlog item 546)', () => {
     await settle([card]);
   }
 
-  it('keeps a row past its last hour while Escape leaves focus in it, and lets it go after', async () => {
+  it('keeps a row past its last hour while Escape leaves focus in it, and after', async () => {
     const card = await onToday(home(), '2026-11-20T10:50:00Z');
     await openRow(card, 'morning');
     await type(card, fieldOf(card, 'morning'), 'Buy stamps');
@@ -1902,8 +1982,9 @@ describe('Today in sections (backlog item 546)', () => {
     expect(addRow(card, 'morning')).not.toBeNull();
     expect(addRow(card, 'morning')!.classList.contains('open')).toBe(false);
     expect(card.shadowRoot!.activeElement).toBe(fieldOf(card, 'morning'));
+    // Once focus leaves, the row stays, as every section's does, its time the viewer's to choose.
     await leaveRow(card, 'morning');
-    expect(addRow(card, 'morning')).toBeNull();
+    expect(said(card, 'morning')[2]).toBe('Chores');
   });
 
   it('keeps a row past its last hour while a keyed Cancel puts focus back in its title', async () => {

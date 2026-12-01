@@ -1031,12 +1031,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    /* A period with nothing left goes from one column, and keeps its heading in columns, so no
-       column moves as the clock passes 12:00 and 17:00. */
-    .todo-idle {
-      display: none;
-    }
-
     @container todo-today (width >= 1150px) {
       .todo-today-columns {
         display: grid;
@@ -1044,10 +1038,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         grid-auto-columns: minmax(0, 1fr);
         align-items: start;
         column-gap: 24px;
-      }
-
-      .todo-idle {
-        display: flex;
       }
 
       /* A title takes two lines in a column rather than ending at its width. */
