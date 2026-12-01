@@ -15,7 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { render as litRender } from 'lit';
+import { css, render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stripComments } from '../rollup.config.mjs';
@@ -27,6 +27,7 @@ import * as Column from '../src/rendering/column';
 import * as Grid from '../src/rendering/grid';
 import * as Render from '../src/rendering/render';
 import * as Styles from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 
 // Wednesday 17 June 2026, 08:00 UTC; the unit project runs under TZ=UTC.
@@ -235,17 +236,47 @@ describe('the stylesheet', () => {
    * Every innermost rule, with its declarations as an ordered list of [property, value].
    * Innermost so the rules inside `@supports` and `@container` blocks are read too.
    */
-  const innermost = [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, prelude, body]) => ({
-    selector: norm(prelude),
-    declarations: body
-      .split(';')
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => {
-        const colon = part.indexOf(':');
-        return [part.slice(0, colon).trim(), norm(part.slice(colon + 1))] as [string, string];
-      }),
-  }));
+  const rulesOf = (sheet: string) =>
+    [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, prelude, body]) => ({
+      selector: norm(prelude),
+      declarations: body
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => {
+          const colon = part.indexOf(':');
+          return [part.slice(0, colon).trim(), norm(part.slice(colon + 1))] as [string, string];
+        }),
+    }));
+  const innermost = rulesOf(rules);
+
+  const CORNERS = [
+    'border-start-start-radius',
+    'border-start-end-radius',
+    'border-end-start-radius',
+    'border-end-end-radius',
+  ];
+
+  /**
+   * A bar radius as px, with the tint's inset property set to `inset` or left to its fallback.
+   * Reads only the forms the bar rules write: a length, `var()` of the inset, and `calc()` of a
+   * product or `min()` over those; anything else throws, so a new form cannot pass unread.
+   */
+  function resolveLength(value: string, inset: string | undefined): string {
+    const read = (text: string): number => {
+      const expression = text.trim();
+      const length = /^(-?[\d.]+)(px)?$/.exec(expression);
+      if (length) return Number(length[1]);
+      const variable = /^var\(--calendar-card-event-accent-bar-inset, ([^)]+)\)$/.exec(expression);
+      if (variable) return read(inset ?? variable[1]);
+      const product = /^calc\((.+) \* ([\d.]+)\)$/.exec(expression);
+      if (product) return read(product[1]) * Number(product[2]);
+      const least = /^min\((.+), ([^,]+)\)$/.exec(expression);
+      if (least) return Math.min(read(least[1]), read(least[2]));
+      throw new Error(`unread radius: ${expression}`);
+    };
+    return `${read(value)}px`;
+  }
 
   /** The declarations of the one rule whose selector list is exactly `selector`. */
   function declarations(selector: string): Record<string, string> {
@@ -269,8 +300,9 @@ describe('the stylesheet', () => {
       // drop a background and keep a border.
       'border-inline-start':
         'var(--calendar-card-line-width-vertical) solid var(--calendar-card-event-accent-bar-color)',
-      // Round where it is inset, square where it joins its neighbor, so the line has no notch.
-      'border-radius': 'calc(var(--calendar-card-event-accent-bar-inset, 0px) * 999)',
+      // Round where it is inset, square where it joins its neighbor, so the line has no notch:
+      // 999px, the radius every other round end takes, so no corner outweighs another.
+      'border-radius': 'calc(min(var(--calendar-card-event-accent-bar-inset, 0px), 1px) * 999)',
       // No z-index: a positive one would show through a raised grid block drawn over it.
       'pointer-events': 'none',
     });
@@ -295,6 +327,63 @@ describe('the stylesheet', () => {
       'inset-block': CORNER,
       'border-radius': '999px',
     });
+  });
+
+  it('gives every rounded corner of a list or column bar one radius, so no end draws square', () => {
+    // Where two curves of a box would overlap, the browser shrinks all four radii by the one
+    // factor the largest pair needs, and a bar is narrow enough that every pair overlaps. So a
+    // bar whose corners differ draws its smaller ones square: the tinted day's first and last
+    // bars did, at 3,996px against 999px (backlog item 540). Every rule that sets a radius on a
+    // list or column bar is reconciled here, in both sheets, and each combination of the
+    // classes that select them is resolved, tinted and not.
+    const radiusRules = [...innermost, ...rulesOf(stripComments(todoStyles(css).cssText))].filter(
+      (rule) =>
+        rule.selector.includes('.event-accent-bar') &&
+        !/grid-|month-line/.test(rule.selector) &&
+        rule.declarations.some(([property]) => property.endsWith('radius')),
+    );
+    expect(radiusRules.map((rule) => rule.selector)).toEqual([
+      '.event-accent-bar',
+      '.event-first > .event-accent-bar',
+      '.event-last > .event-accent-bar',
+      '.with-event-gap .event > .event-accent-bar',
+    ]);
+    // In that order the later rule wins wherever two set one corner: the gap rule is the most
+    // specific, and the first and last rules set opposite ends.
+    const [base, first, last, gapped] = radiusRules;
+
+    for (const inset of [undefined, '4px']) {
+      for (const picked of [[], [first], [last], [first, last], [gapped], [first, last, gapped]]) {
+        const corners: Record<string, string> = {};
+        for (const rule of [base, ...picked]) {
+          for (const [property, value] of rule.declarations) {
+            if (property === 'border-radius') {
+              for (const corner of CORNERS) corners[corner] = resolveLength(value, inset);
+            } else if (CORNERS.includes(property)) corners[property] = resolveLength(value, inset);
+          }
+        }
+        const rounded = new Set(Object.values(corners).filter((length) => parseFloat(length) > 0));
+        expect(
+          rounded.size,
+          `inset ${inset ?? 'unset'}, ${picked.map((rule) => rule.selector).join(' + ') || 'base'}: ${JSON.stringify(corners)}`,
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('writes the radius in a form the test renderer keeps', () => {
+    // happy-dom drops a value that starts with min(), so a bar radius written that way would
+    // vanish from every stylesheet the suite records, and the zero-impact records would pin a
+    // card without it.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(Styles.cardStyles.cssText);
+    const bar = [...sheet.cssRules].find(
+      (rule): rule is CSSStyleRule =>
+        rule instanceof CSSStyleRule && rule.selectorText === '.event-accent-bar',
+    );
+    expect(bar?.style.getPropertyValue('border-radius')).toBe(
+      'calc(min(var(--calendar-card-event-accent-bar-inset, 0px), 1px) * 999)',
+    );
   });
 
   it('insets a grid bar 3px whatever the tint, and runs it square to a clipped edge', () => {
