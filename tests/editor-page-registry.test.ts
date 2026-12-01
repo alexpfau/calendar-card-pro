@@ -736,15 +736,19 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:show_weather A LCGM',
     ],
   ],
-  // A list's page (spec §18.2): who the list is first, its label as a calendar's page offers one
-  // (backlog item 481), then where it appears: on calendar days, and in which lane (spec §5). What This List Can Do draws facts and no field, so it holds no row here.
+  // A list's page (spec §18.2): who the list is first, whom it belongs to, a calendar it follows or
+  // a lane of its own, with the one its choice calls for (backlog item 504), its label as a
+  // calendar's page offers one (backlog item 481), then where it appears: on calendar days. What
+  // This List Can Do draws facts and no field, so it holds no row here.
   [
     'To-do List',
     'Name & Look',
     '',
     [
       'todo_list:name E',
-      'todo_list:link_calendar E',
+      'todo_list:lane_mode E',
+      'todo_list:link_calendar W',
+      'todo_list:lane W',
       'todo_list:color E',
       'todo_list:label_type E',
       'todo_list:label_icon_source W',
@@ -753,7 +757,7 @@ const APPROVED_MAP: ReadonlyArray<
       'todo_list:label_icon_color A',
     ],
   ],
-  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E', 'todo_list:lane E']],
+  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E']],
 ];
 
 /** Every heading in the registry, entry groups and a to-do list's included. */
@@ -781,8 +785,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(287);
-    expect(PLACED).toHaveLength(287);
+    expect(BUILT.size).toBe(288);
+    expect(PLACED).toHaveLength(288);
   });
 
   it('has no field built but unplaced', () => {
@@ -990,7 +994,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(26);
+    expect(modes).toHaveLength(28);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(

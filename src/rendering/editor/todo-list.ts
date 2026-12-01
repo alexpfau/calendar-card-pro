@@ -24,7 +24,13 @@ import {
   labelIconSourceOf,
   labelImageSourceOf,
 } from './schemas/entity';
-import { todoListSchemaFor } from './schemas/todo-list';
+import {
+  LANE_MODES,
+  LANE_MODE_NAME,
+  type LaneMode,
+  laneFieldsFor,
+  todoListSchemaFor,
+} from './schemas/todo-list';
 import type { ListsBefore } from './todo-yaml';
 import { deepEqual } from './value';
 import { todoListIds } from '../../config/todo-config';
@@ -33,6 +39,7 @@ import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors
 import { normalizeTodoLists, resolveLinks } from '../../todos/config';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
 import * as Helpers from '../../utils/helpers';
+import { canonicalEntries, laneKey } from '../../utils/lanes';
 
 /** The lists as stored: `todo_lists`, each entry as written, and a key per entry. */
 export interface TodoListState {
@@ -239,22 +246,84 @@ export function inheritedLabel(
 }
 
 /**
+ * What a list's page says under its lane's name where that lane is a calendar's (backlog item 504):
+ * that it takes the place of the lane of the calendar the list follows, where the entry writes both,
+ * or that the list joins a calendar's lane, where it names one by the lane's name or the calendar's
+ * id, as `todos/config.ts` › `listLane` reads it. Either is written by hand: Belongs To writes one
+ * of the two members and never both, and a lane of its own by a name no calendar's lane uses.
+ *
+ * @param entry - The entry as written
+ * @param config - The card's configuration, for its calendars' lanes
+ * @returns The note's kind and the calendar it names; undefined for a lane of the list's own
+ */
+export function laneNote(
+  entry: unknown,
+  config: Readonly<Types.Config>,
+): { readonly kind: 'replaces' | 'joins'; readonly calendar: string } | undefined {
+  if (!Helpers.isConfigBlock(entry)) return undefined;
+  const lane = typeof entry.lane === 'string' ? entry.lane.trim() : '';
+  if (lane === '') return undefined;
+  const link = entry.link_calendar;
+  if (typeof link === 'string' && link.trim() !== '') {
+    return { kind: 'replaces', calendar: link.trim() };
+  }
+  const entries = canonicalEntries(config.entities);
+  const calendar =
+    entries.find((each) => laneKey(each) === lane) ?? entries.find((each) => each.entity === lane);
+  return calendar === undefined ? undefined : { kind: 'joins', calendar: calendar.entity };
+}
+
+/**
+ * What a list's page holds of Belongs To this session (`element.ts` › `_laneModes`): the choice on
+ * the page, and whether the lane's name stays drawn beside a calendar once the lane written there
+ * is emptied or reset, so the field is not taken from under the cursor.
+ */
+export interface LaneHold {
+  readonly mode: LaneMode;
+  readonly keepsLane: boolean;
+}
+
+/**
+ * Whom a list belongs to (backlog item 504): a calendar where its entry writes `link_calendar`, a
+ * lane of its own where it writes `lane` alone, and otherwise the choice made on its page this
+ * session and not yet written, else neither. A choice with nothing to write yet, such as A Calendar
+ * before one is picked, or a lane's name emptied to type anew, is held by the editor rather than
+ * stored, so the field it draws stays under the cursor.
+ *
+ * @param entry - The entry as written
+ * @param held - What the editor holds for the list, if anything
+ * @returns The choice
+ */
+export function laneModeOf(entry: unknown, held?: LaneHold): LaneMode {
+  const own = Helpers.isConfigBlock(entry) ? entry : {};
+  const written = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
+  if (written(own.link_calendar)) return 'calendar';
+  if (written(own.lane)) return 'own';
+  return held?.mode ?? 'none';
+}
+
+/**
  * A list's form data: its name, color and lane where written, whether it shows on calendar days,
- * on unless written off, and its label as a calendar's page binds one: its shape and sources read
- * off the value as stored, or off its linked calendar's where it writes none (`inheritedLabel`).
+ * on unless written off, whom it belongs to (`laneModeOf`), and its label as a calendar's page
+ * binds one: its shape and sources read off the value as stored, or off its linked calendar's where
+ * it writes none (`inheritedLabel`).
  *
  * @param entry - The entry as written
  * @param config - The card's configuration, for the label a linked list inherits
+ * @param held - What the editor holds of the list's Belongs To, if anything: a lane's name kept
+ *   beside a calendar reads as empty rather than absent, so its field stays drawn
  * @returns The data, by field name
  */
 export function listFormData(
   entry: unknown,
   config?: Readonly<Types.Config>,
+  held?: LaneHold,
 ): Record<string, unknown> {
   const own = Helpers.isConfigBlock(entry) ? entry : {};
   const text = (value: unknown): string | undefined =>
     typeof value === 'string' && value !== '' ? value : undefined;
   const inherited = inheritedLabel(entry, config);
+  const mode = laneModeOf(entry, held);
   const label = asLabel(
     inherited === undefined
       ? own
@@ -264,7 +333,8 @@ export function listFormData(
     name: text(own.name),
     color: text(own.color),
     show_in_calendar: own.show_in_calendar !== false,
-    lane: text(own.lane),
+    lane: text(own.lane) ?? (mode === 'calendar' && held?.keepsLane ? '' : undefined),
+    [LANE_MODE_NAME]: mode,
     link_calendar: text(own.link_calendar),
     [LABEL_TYPE]: labelTypeOf(label),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(label.label),
@@ -275,38 +345,44 @@ export function listFormData(
 }
 
 /**
- * The shape and sources a list's label is drawn for, from its form data, which pick its label
- * fields (`field-index.ts` › `todoListFieldIndex`).
+ * The shape and sources a list's label is drawn for, and which of Belongs To's fields it draws,
+ * from its form data, which pick its fields (`field-index.ts` › `todoListFieldIndex`).
  *
  * @param data - The list's form data ({@link listFormData})
- * @returns The shape and sources
+ * @returns The shape and sources, and Belongs To's fields
  */
 export function labelShape(data: Readonly<Record<string, unknown>>): {
   readonly type: string;
   readonly iconSource: string;
   readonly imageSource: string;
+  readonly lanes: ReadonlyArray<string>;
 } {
+  const mode = LANE_MODES.find((each) => each === data[LANE_MODE_NAME]) ?? 'none';
   return {
     type: String(data[LABEL_TYPE]),
     iconSource: String(data[LABEL_ICON_SOURCE]),
     imageSource: String(data[LABEL_IMAGE_SOURCE]),
+    lanes: laneFieldsFor(mode, data.lane),
   };
 }
 
 /**
- * A list's schema as its own label calls for it.
+ * A list's schema as its own label and Belongs To call for it.
  *
  * @param declared - The schema as declared (`schemas/todo-list.ts` › `buildTodoListSchema`)
  * @param entry - The list's entry as written
+ * @param config - The card's configuration, for the label a linked list inherits
+ * @param held - What the editor holds of the list's Belongs To, if anything
  * @returns The schema the list draws
  */
 export function listSchema(
   declared: ReadonlyArray<HaFormSchema>,
   entry: unknown,
   config?: Readonly<Types.Config>,
+  held?: LaneHold,
 ): HaFormSchema[] {
-  const shape = labelShape(listFormData(entry, config));
-  return todoListSchemaFor(declared, shape.type, shape.iconSource, shape.imageSource);
+  const shape = labelShape(listFormData(entry, config, held));
+  return todoListSchemaFor(declared, shape.type, shape.iconSource, shape.imageSource, shape.lanes);
 }
 
 /**
@@ -361,6 +437,18 @@ export function writeList(
     ? { ...entry }
     : { entity: entry };
   let moved = false;
+  // Belongs To writes only what its choice needs: a calendar to follow takes the list's lane off,
+  // a lane of its own its calendar, and neither both, so the YAML never holds a choice the page
+  // does not show. What the new choice draws is written by its own field, once filled.
+  const mode = LANE_MODES.find((each) => each === data[LANE_MODE_NAME]);
+  if (mode !== undefined && mode !== before[LANE_MODE_NAME]) {
+    for (const key of ['link_calendar', 'lane']) {
+      const kept = mode === 'calendar' ? 'link_calendar' : mode === 'own' ? 'lane' : undefined;
+      if (key === kept || !Helpers.hasOwn(own, key)) continue;
+      delete own[key];
+      moved = true;
+    }
+  }
   for (const key of LIST_FIELDS) {
     if (data[key] === before[key]) continue;
     moved = true;

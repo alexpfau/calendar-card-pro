@@ -360,6 +360,54 @@ describe('a press in a list’s own lane', () => {
     expect(requests.map((each) => each.dialogParams.calendarId)).toEqual([BEN]);
     expect(last().dialogParams.shared).toBeUndefined();
   });
+
+  it('adds a to-do for the card’s own add-event in the lane alone, where no calendar takes an event', async () => {
+    const at = home(false);
+    const card = await mount(
+      { ...CARD, day_tap_action: 'none', tap_action: { action: 'add-event' } },
+      at,
+    );
+    const haCard = card.shadowRoot!.querySelector('ha-card')!;
+    // Nothing advertises the card as pressable: the action runs in the lane alone.
+    expect(haCard.getAttribute('role')).not.toBe('button');
+    await tap(card, laneCell(card, BEN));
+    expect(requests).toEqual([]);
+    await tap(card, laneCell(card, 'Household'));
+    const params = last().dialogParams;
+    expect(params.shared).toBeUndefined();
+    expect(params.todo).toBeDefined();
+    expect(listOf((await shown(card, at)).shadowRoot!).chosen).toBe(CHORES);
+  });
+
+  it('adds one for a hold there too, and nothing for a hold elsewhere', async () => {
+    const at = home(false);
+    const card = await mount(
+      { ...CARD, day_tap_action: 'none', hold_action: { action: 'add-event' } },
+      at,
+    );
+    const hold = async (target: Element) => {
+      pointer(target, 'pointerdown');
+      vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
+      pointer(target, 'pointerup');
+      await settle([card]);
+    };
+    await hold(laneCell(card, BEN));
+    expect(requests).toEqual([]);
+    await hold(laneCell(card, 'Household'));
+    expect(last().dialogParams.todo).toBeDefined();
+  });
+
+  it('adds none there for the card’s own add-event while the card is edited', async () => {
+    const at = home(false);
+    const card = await mount(
+      { ...CARD, day_tap_action: 'none', tap_action: { action: 'add-event' } },
+      at,
+    );
+    card.editMode = true;
+    await settle([card]);
+    await tap(card, laneCell(card, 'Household'));
+    expect(requests).toEqual([]);
+  });
 });
 
 describe('a tap in a list’s own slice of Grid', () => {
@@ -476,6 +524,20 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(due(root, 'time')).toBe('10:15');
   });
 
+  it('adds a to-do for the card’s own add-event in the slice, at the quarter hour pressed', async () => {
+    const at = home(false);
+    const { card, plane } = await grid(at, {
+      day_tap_action: 'none',
+      tap_action: { action: 'add-event' },
+    });
+    await tap(card, plane, X[BEN], Y(10, 20));
+    expect(requests).toEqual([]);
+    await tap(card, plane, X.Household, Y(10, 20));
+    const root = (await shown(card, at)).shadowRoot!;
+    expect(listOf(root).chosen).toBe(CHORES);
+    expect(due(root, 'time')).toBe('10:15');
+  });
+
   it('leaves a lane whose lists take no to-do to the card’s tap, where no calendar takes an event', async () => {
     const at = home(false);
     const { card, plane } = await grid(at, {
@@ -499,6 +561,25 @@ describe('a tap in a list’s own slice of Grid', () => {
     Object.assign(card.shadowRoot!, { elementFromPoint: () => plane });
     await tap(card, football, X.Household, Y(10, 20), 'touch');
     expect(last().dialogParams.todo).toBeDefined();
+  });
+
+  it('adds one for the card’s own add-event where a finger in the lane was handed the event beside it', async () => {
+    for (const writable of [false, true]) {
+      requests = [];
+      const at = home(writable);
+      const { card, plane } = await grid(at, {
+        day_tap_action: 'none',
+        tap_action: { action: 'add-event' },
+      });
+      const football = plane.querySelector<HTMLElement>('.grid-event[data-lane]')!;
+      Object.assign(card.shadowRoot!, { elementFromPoint: () => plane });
+      await tap(card, football, X.Household, Y(10, 20), 'touch');
+      // The to-do form alone, or the shared form in To-do mode where a calendar takes events too.
+      const params = last()?.dialogParams;
+      if (writable) expect(params?.shared?.mode).toBe('todo');
+      else expect(params?.todo).toBeDefined();
+      document.body.replaceChildren();
+    }
   });
 
   it('adds an event in a calendar’s slice, as it always did', async () => {
