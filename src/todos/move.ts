@@ -676,13 +676,16 @@ class Move implements MoveOperation {
    * copy added as ever.
    *
    * @param payload - The payload
-   * @returns Whether it was taken up, or that something else holds it
+   * @returns Whether it was taken up, or why the move ends with nothing sent
    */
-  private reuse(payload: MovePayload): boolean | 'busy' {
+  private reuse(payload: MovePayload): boolean | Reason {
     const { ops, source, uid, target } = this.request;
     const kept = ops.rememberedCopy(source, uid, target);
     if (kept === undefined) return false;
     const list = ops.list(target);
+    // Never against a target as it stood before a reconnect, which may lack a deletion meanwhile:
+    // a copy is never added to one either. The copy stays remembered for a later move.
+    if (list?.behind) return 'lease';
     const there = list?.items.filter((item) => item.uid === kept) ?? [];
     if (!list || there.length !== 1 || !there[0].identity || !matchesPayload(there[0], payload)) {
       ops.forgetCopy(source, uid, target);
@@ -790,7 +793,7 @@ class Move implements MoveOperation {
     // A copy an earlier move of the item left in this target, its delete refused or unconfirmed
     // (spec §12.5): used again rather than added twice, where the target still holds it.
     const reused = this.reuse(payload);
-    if (reused === 'busy') return notStarted('busy');
+    if (typeof reused === 'string') return notStarted(reused);
     if (!reused) {
       // 5. The target's baseline, immediately before the send.
       const list = ops.list(target)!;

@@ -1659,6 +1659,28 @@ describe('another writer at the same moment (spec §12.5)', () => {
   });
 
   describe('a move again after its delete was refused', () => {
+    const ERRANDS = 'todo.errands';
+
+    /** A card holding Chores, Groceries and Errands, all delivered. */
+    async function threeLists(): Promise<World> {
+      const fake = fakeTodoHass({
+        lists: Object.fromEntries(
+          [CHORES, GROCERIES, ERRANDS].map((id) => [
+            id,
+            { attributes: { supported_features: 127 } },
+          ]),
+        ),
+      });
+      const store = createTodoStore(Logger);
+      const card = store.consume(() => {});
+      card.update(fake.hass, [CHORES, GROCERIES, ERRANDS]);
+      await settle();
+      fake.push(CHORES, [FERNS]);
+      fake.push(GROCERIES, [MILK]);
+      fake.push(ERRANDS, []);
+      return { fake, store, card, ops: card.ops! };
+    }
+
     /** A move whose copy was confirmed and whose delete Home Assistant refused. */
     async function refused(world: World, target = GROCERIES, copy = 'c1'): Promise<void> {
       const moving = move(world, { target });
@@ -1733,23 +1755,7 @@ describe('another writer at the same moment (spec §12.5)', () => {
     }
 
     it('remembers a copy in each target it was left in', async () => {
-      const ERRANDS = 'todo.errands';
-      const fake = fakeTodoHass({
-        lists: Object.fromEntries(
-          [CHORES, GROCERIES, ERRANDS].map((id) => [
-            id,
-            { attributes: { supported_features: 127 } },
-          ]),
-        ),
-      });
-      const store = createTodoStore(Logger);
-      const card = store.consume(() => {});
-      card.update(fake.hass, [CHORES, GROCERIES, ERRANDS]);
-      await settle();
-      fake.push(CHORES, [FERNS]);
-      fake.push(GROCERIES, [MILK]);
-      fake.push(ERRANDS, []);
-      const world: World = { fake, store, card, ops: card.ops! };
+      const world = await threeLists();
       await refused(world);
       await refused(world, ERRANDS, 'e1');
       const again = move(world);
@@ -1760,6 +1766,21 @@ describe('another writer at the same moment (spec §12.5)', () => {
       ]);
       expect([again.step, again.target]).toEqual(['checking', GROCERIES]);
       expect(world.ops.rememberedCopy(CHORES, 'a', ERRANDS)).toBe('e1');
+    });
+
+    it('forgets only the copy that can no longer be used', async () => {
+      const world = await threeLists();
+      await refused(world);
+      await refused(world, ERRANDS, 'e1');
+      world.fake.push(GROCERIES, [MILK]);
+      await settle();
+      move(world);
+      await settle();
+      expect(adds(world.fake)).toHaveLength(3);
+      expect([GROCERIES, ERRANDS].map((id) => world.ops.rememberedCopy(CHORES, 'a', id))).toEqual([
+        undefined,
+        'e1',
+      ]);
     });
 
     it('and still deletes nothing where a second matching item appears meanwhile', async () => {
@@ -1783,29 +1804,68 @@ describe('another writer at the same moment (spec §12.5)', () => {
       expect(next.calls).toEqual([]);
     });
 
-    it('never uses it through a connection that may reach another Home Assistant', async () => {
-      // The first connection names no Home Assistant, so its ledger is counted with every other.
-      const world = await setup({ url: null });
+    it('never uses it against a target that may predate a reconnect, and keeps it', async () => {
+      const world = await setup();
       await refused(world);
-      const next = home({}, 'http://elsewhere.local:8123');
-      const other = world.store.consume(() => {});
-      other.update(next.hass, [CHORES, GROCERIES]);
+      // The copy may have gone while the connection was down.
+      world.fake.emit('disconnected');
+      world.fake.emit('ready');
+      world.fake.push(CHORES, [FERNS]);
       await settle();
-      next.push(CHORES, [FERNS]);
-      next.push(GROCERIES, [MILK, COPY]);
+      const end = await ended(world, move(world));
+      expect([end.outcome, end.reason]).toEqual(['notStarted', 'lease']);
+      expect([adds(world.fake), removes(world.fake)].map((sent) => sent.length)).toEqual([1, 1]);
+      // Groceries answers, still holding it: the next move uses it.
+      world.fake.push(GROCERIES, [MILK, COPY]);
       await settle();
-      const again = startMove({
-        ops: other.ops!,
-        source: CHORES,
-        uid: 'a',
-        target: GROCERIES,
-        draft: { summary: 'Water the ferns', due: { kind: 'none' }, description: null },
-        readFresh: (listId) => other.readFresh(listId),
-        gate: () => null,
-      });
+      const again = move(world);
       await settle();
-      expect([adds(next).length, again.step]).toEqual([1, 'confirming']);
+      expect([adds(world.fake).length, again.step]).toEqual([1, 'checking']);
     });
+
+    it('keeps it while Groceries is let go and taken again', async () => {
+      const world = await setup();
+      await refused(world);
+      world.card.update(world.fake.hass, [CHORES]);
+      await vi.advanceTimersByTimeAsync(LINGER);
+      expect(world.fake.live(GROCERIES)).toEqual([]);
+      world.card.update(world.fake.hass, [CHORES, GROCERIES]);
+      await settle();
+      world.fake.push(GROCERIES, [MILK, COPY]);
+      await settle();
+      const again = move(world);
+      await settle();
+      expect([adds(world.fake).length, again.step]).toEqual([1, 'checking']);
+    });
+
+    for (const [name, url] of [
+      ['naming another Home Assistant', 'http://elsewhere.local:8123'],
+      ['naming none either', null],
+    ] as const) {
+      it(`never uses it through a connection that may reach another Home Assistant, ${name}`, async () => {
+        // The first connection names no Home Assistant, so its ledger is counted with every other.
+        const world = await setup({ url: null });
+        await refused(world);
+        const next = home({}, url);
+        const other = world.store.consume(() => {});
+        other.update(next.hass, [CHORES, GROCERIES]);
+        await settle();
+        next.push(CHORES, [FERNS]);
+        next.push(GROCERIES, [MILK, COPY]);
+        await settle();
+        const again = startMove({
+          ops: other.ops!,
+          source: CHORES,
+          uid: 'a',
+          target: GROCERIES,
+          draft: { summary: 'Water the ferns', due: { kind: 'none' }, description: null },
+          readFresh: (listId) => other.readFresh(listId),
+          gate: () => null,
+        });
+        await settle();
+        expect([adds(next).length, again.step]).toEqual([1, 'confirming']);
+      });
+    }
 
     for (const [name, groceries] of [
       ['gone', [MILK]],
