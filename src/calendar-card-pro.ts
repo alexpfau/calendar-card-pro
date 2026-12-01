@@ -850,7 +850,12 @@ class CalendarCardPro extends LitElement {
    * the right, `-1` from the left. Physical rather than logical: the days arrive from where the
    * finger came from, in either reading direction.
    */
-  private _swipeArrival: { page: string | null; from: -1 | 1 } | null = null;
+  private _swipeArrival: { page: string | null; from: -1 | 1; step?: true } | null = null;
+  /**
+   * Whether the next update fades in the days: a layout a viewer picked, or what Reset brought
+   * back, as a switch between the calendar and the To-dos view does (backlog item 556).
+   */
+  private _layoutFade = false;
   /**
    * The `click` a browser owes the pointer gesture that just ended, and until when.
    *
@@ -7214,6 +7219,7 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
     this._syncVisibilityWatch();
     this._syncSwipeArrival();
+    this._syncLayoutFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
     // draws re-measures neither, and neither does a clock repaint. A resize reaches
     // the cascade through the width observer.
@@ -10085,6 +10091,11 @@ class CalendarCardPro extends LitElement {
    * rejection is caught where the animation starts: otherwise a swipe that interrupts the last
    * one's spring-back, or an arrival that follows it, reports an unhandled rejection.
    *
+   * It also ends any transition left on the days' opacity. Days waiting for another page dim
+   * through one (`.page-pending`), set and cleared around the update that starts an arrival, and
+   * once a script animation runs on the same property it outlives its class, in Chromium and
+   * WebKit alike: the days dropped to half opacity for 50 to 75 ms as the arrival ended.
+   *
    * @param element - The content container
    * @param keyframes - Where the motion starts and ends
    * @param duration - How long it takes, in milliseconds
@@ -10097,6 +10108,9 @@ class CalendarCardPro extends LitElement {
     const motion = element.animate(keyframes, { duration, easing: 'ease-out' });
     motion.finished?.catch(() => undefined);
     this._swipeMotion = motion;
+    for (const running of element.getAnimations?.() ?? []) {
+      if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
+    }
   }
 
   /**
@@ -10116,7 +10130,8 @@ class CalendarCardPro extends LitElement {
   private _syncSwipeArrival(): void {
     const arrival = this._swipeArrival;
     if (!arrival) return;
-    if (!this._swipeAvailable) {
+    // A page the arrows asked for slides in wherever they do, a crammed grid's included.
+    if (arrival.step ? this._isBeingEdited : !this._swipeAvailable) {
       this._swipeArrival = null;
       return;
     }
@@ -10126,14 +10141,52 @@ class CalendarCardPro extends LitElement {
     const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
     if (!element) return;
 
-    const offset = arrival.from * Constants.UI.SWIPE_ARRIVAL_OFFSET;
+    const offset =
+      arrival.from *
+      (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
     this._startSwipeMotion(
       element,
       [
-        { transform: `translateX(${offset}px)`, opacity: 0 },
+        { transform: `translateX(${offset}px)`, opacity: Constants.UI.ARRIVAL_OPACITY },
         { transform: 'translateX(0)', opacity: 1 },
       ],
       Constants.TIMING.SWIPE_ARRIVAL,
+    );
+  }
+
+  /**
+   * Has the body fade in once the next update draws it (`_syncLayoutFade`), in place of a page's
+   * slide asked for on the way: the days of a layout picked, or what Reset brought back.
+   */
+  private _fadeInLayout(): void {
+    this._swipeArrival = null;
+    this._layoutFade = true;
+  }
+
+  /**
+   * Fades in the days a layout or Reset just drew, or the To-dos view Reset brought back, before
+   * they paint: they rise `LAYOUT_FADE_RISE` from `ARRIVAL_OPACITY` over `LAYOUT_FADE`, the motion
+   * a switch between the calendar and the To-dos view makes (backlog item 556). The toolbar stays
+   * where it is. Nothing while the card is edited, or where the system asks for less motion
+   * (`_startSwipeMotion`).
+   */
+  private _syncLayoutFade(): void {
+    if (!this._layoutFade) return;
+    this._layoutFade = false;
+    const element = this.renderRoot.querySelector<HTMLElement>(
+      this._todosShown ? 'ha-card > .todo-view' : '.content-container',
+    );
+    if (!element || this._isBeingEdited) return;
+    this._startSwipeMotion(
+      element,
+      [
+        {
+          transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
+          opacity: Constants.UI.ARRIVAL_OPACITY,
+        },
+        { transform: 'translateY(0)', opacity: 1 },
+      ],
+      Constants.TIMING.LAYOUT_FADE,
     );
   }
 
@@ -12462,11 +12515,28 @@ class CalendarCardPro extends LitElement {
       pickerValue: Paging.pageKey(this._headerMonth(page)),
       // Only while the card is still home: paging away ends it at once.
       homeConfirming: this._homeConfirming && this._pageRequested === null,
-      onPrevious: () => this._stepPage(-1),
-      onHome: () => this._pressHome(),
-      onNext: () => this._stepPage(1),
-      onPick: (date) => this._pickDate(date),
+      onPrevious: () => this._slidePage(() => this._stepPage(-1)),
+      onHome: () => this._slidePage(() => this._pressHome()),
+      onNext: () => this._slidePage(() => this._stepPage(1)),
+      onPick: (date) => this._slidePage(() => this._pickDate(date)),
     };
+  }
+
+  /**
+   * Turns the page as `turn` does, and has the page it asks for slide in once drawn, as a swipe's
+   * does (`_syncSwipeArrival`): from the inline end going forward in time, from the inline start
+   * going back, so the side it comes from says which way the card went (backlog item 556).
+   *
+   * @param turn - What turns the page: an arrow, home or the date picker
+   */
+  private _slidePage(turn: () => void): void {
+    const before = this._pageRequested;
+    const was = this._pageRange(before).start.getTime();
+    turn();
+    const page = this._pageRequested;
+    if (page === before) return;
+    const forward = this._pageRange(page).start.getTime() > was;
+    this._swipeArrival = { page, from: forward !== this._cardRightToLeft ? 1 : -1, step: true };
   }
 
   /**
@@ -14032,7 +14102,9 @@ class CalendarCardPro extends LitElement {
       return;
     }
     // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
-    // chosen as ever, the one already asked for included.
+    // chosen as ever, the one already asked for included. The body fades in then (`_showTodos`),
+    // so the layout does not fade on top of it.
+    const fromTodos = this._todosShown;
     if (view === 'todos' || this._todosShown) {
       if (!this._switcherEntries.includes(view)) return;
       this._showTodos(view === 'todos');
@@ -14060,6 +14132,8 @@ class CalendarCardPro extends LitElement {
     this._effectiveView = fit.view;
     this._columnCount = fit.columns;
     if (fit.view !== before) this._openOnDate(carried);
+    // A layout drawn in place of another fades in; a pick the width still draws as List does not.
+    if (fit.view !== before && !fromTodos) this._fadeInLayout();
     // Another layout may dock where this one did not, or the other way round.
     this._reconcileDock();
     this.requestUpdate();
@@ -14299,6 +14373,8 @@ class CalendarCardPro extends LitElement {
     if (!this._canReset) return;
 
     Logger.debug('Resetting to the configuration');
+    // What the days were, to fade them in where Reset brings back another layout, page or body.
+    const was = { view: this._effectiveView, page: this._pageRequested, todos: this._todosShown };
     if (this._configFingerprint !== null) {
       this._hiddenMatchesStorage = ViewChoice.forgetChoice(this._configFingerprint);
       // The to-do choices go with it: the body, the sidebar, the hidden lists (spec §8.8).
@@ -14350,6 +14426,15 @@ class CalendarCardPro extends LitElement {
     this._monthFocusDay = null;
     this._carriedDay = null;
     this._goToPage(null);
+    // Reset switches the body without the motion a press makes, so the body it draws anew fades
+    // in here: another body, or the calendar on another layout or page. The calendars it shows
+    // again alone do not.
+    if (
+      this._todosShown !== was.todos ||
+      (!this._todosShown && (this._effectiveView !== was.view || this._pageRequested !== was.page))
+    ) {
+      this._fadeInLayout();
+    }
     // The check belongs to the button; a card reset by its action alone has none to show it.
     if (this._wantsReset) this._confirmReset();
     this.requestUpdate();

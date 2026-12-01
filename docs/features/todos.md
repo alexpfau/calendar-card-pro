@@ -647,9 +647,11 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   at once.
 - Nothing jumps. A to-do that moves to Completed fades where it stood, then the to-dos below glide
   up into its place; a new one opens its own room, and so does a list's add row as it opens and
-  closes. **◧** slides the sidebar or the rail in and out,
-  with the calendar or the list beside it, while the arrows stay where they are. With the system's
-  reduce motion setting on, every change happens at once instead.
+  closes. To-dos on the calendar's days do the same in List, Columns and a narrow month's day
+  list, while the Day Panel, Grid and a wide month change at once. **◧** slides the sidebar or the
+  rail in and out, with the calendar or the list beside it, while the arrows stay where they are,
+  and the page you pick in the To-dos view's rail fades in. With the system's reduce motion
+  setting on, every change happens at once instead.
 
 ::: details When a Change Does Not Save
 **Not saved** says why Home Assistant refused a change, and **Not confirmed yet** means it did not

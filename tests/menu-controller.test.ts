@@ -9,7 +9,7 @@
  * can be opened by hand.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as Menu from '../src/rendering/menu';
 
@@ -301,5 +301,109 @@ describe('focus after a menu closes', () => {
       expect(moves, reason).toEqual([]);
       document.body.innerHTML = '';
     }
+  });
+});
+
+describe('a menu opening (backlog item 556)', () => {
+  interface Grown {
+    readonly keyframes: Keyframe[];
+    readonly options: KeyframeAnimationOptions;
+  }
+  let grown: Grown[];
+  let reduce: boolean;
+
+  beforeEach(() => {
+    grown = [];
+    reduce = false;
+    vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      grown.push({
+        keyframes: keyframes as Keyframe[],
+        options: options as KeyframeAnimationOptions,
+      });
+      return { finished: Promise.resolve(), cancel: () => {} } as unknown as Animation;
+    });
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: reduce && query.includes('prefers-reduced-motion: reduce'),
+    }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** A menu 200 × 120, below or above a 40 × 36 button at (100, top), in a 1000 × 800 window. */
+  function placed(top: number) {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const { opener, dialog } = addMenu(root, LEGEND);
+    vi.spyOn(opener, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, top, 40, 36));
+    vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => {
+      const left = parseFloat(dialog.style.left) || 0;
+      const y = parseFloat(dialog.style.top) || 0;
+      return new DOMRect(left, y, 200, 120);
+    });
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    return { opener, dialog };
+  }
+
+  it('grows out of the edge nearest its button, under its middle, opaque from the start', () => {
+    const below = placed(100);
+    below.opener.click();
+    expect(below.dialog.open).toBe(true);
+    expect(grown).toHaveLength(1);
+    // The button's middle is 20px past the menu's start; below the button, the menu's top.
+    expect(grown[0].keyframes).toEqual([
+      { transform: `scale(${Menu.MENU_GROW_FROM})`, transformOrigin: '20px 0px' },
+      { transform: 'scale(1)', transformOrigin: '20px 0px' },
+    ]);
+    expect(grown[0].options).toEqual({
+      duration: Menu.MENU_GROW_MS,
+      easing: Menu.MENU_GROW_EASING,
+    });
+    // Nothing of the menu fades: what is under it never shows through.
+    expect(grown[0].keyframes.some((frame) => 'opacity' in frame)).toBe(false);
+    Menu.closeMenus(document.body);
+
+    // Above its button, near the window's foot, it grows from its bottom edge.
+    const above = placed(740);
+    above.opener.click();
+    expect(grown[1].keyframes[0]).toEqual({
+      transform: `scale(${Menu.MENU_GROW_FROM})`,
+      transformOrigin: '20px 120px',
+    });
+  });
+
+  it('is placed by its size as laid out while its grow still plays', () => {
+    const { opener, dialog } = placed(100);
+    opener.click();
+    const left = dialog.style.left;
+    // Placed again mid-grow, it is drawn at 95%: read as laid out, it stays where it is.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          transform: `matrix(${Menu.MENU_GROW_FROM}, 0, 0, ${Menu.MENU_GROW_FROM}, 0, 0)`,
+        }) as CSSStyleDeclaration,
+    );
+    vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 140, 200 * Menu.MENU_GROW_FROM, 120 * Menu.MENU_GROW_FROM),
+    );
+    vi.spyOn(opener, 'getBoundingClientRect').mockReturnValue(new DOMRect(860, 100, 40, 36));
+    Menu.repositionMenus(document.body);
+    // Its button now ends 100px from the window's edge: a 200px menu is held 8px inside it.
+    expect(dialog.style.left).toBe(`${1000 - 8 - 200}px`);
+    expect(left).toBe('100px');
+  });
+
+  it('opens at once where the system asks for less motion', () => {
+    reduce = true;
+    const { opener, dialog } = placed(100);
+    opener.click();
+    expect(dialog.open).toBe(true);
+    expect(grown).toEqual([]);
   });
 });

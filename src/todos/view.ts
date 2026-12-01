@@ -54,6 +54,7 @@ import { type AddSeed, addSession, checkoffText, itemSession } from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow } from './row-drag';
 import type { Session } from './session';
+import { fadeIn } from './slide';
 import {
   countText,
   dueDay,
@@ -182,6 +183,14 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   /** Whether a handoff asked for the pane's title to take focus once drawn (spec §8.7). */
   let focusTitle = false;
   let restoreScroll = true;
+  /**
+   * Whether the pane fades in once drawn: where to look changed in a view already drawn, from the
+   * rail, the title menu or a list's heading (backlog item 556). Not on a handoff from the sidebar,
+   * which switches the body, and the body fades in whole.
+   */
+  let fadePane = false;
+  /** The pane's fade playing, which a quick second choice takes over from. */
+  let paneFade: Animation | undefined;
   let changes = 0;
   const kept = new Map<string, KeptRow>();
   const unfolded = new Set<string>();
@@ -258,6 +267,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       // A new pane is drawn where the viewer looked, not shifted under a press (R3-02).
       positions.clear();
       movedAt.clear();
+      fadePane = true;
     }
     if (remember) host.store({ destination: next });
     if (announce) {
@@ -1683,7 +1693,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     toggleRail,
     add: addHere,
     handoff: (next) => {
-      if (known(next)) handoff(next, false);
+      if (!known(next)) return;
+      handoff(next, false);
+      fadePane = false;
     },
     canAdd: () => session.model().lists.some((list) => list.can.add),
 
@@ -1851,6 +1863,12 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
+      const pane = fadePane ? surface?.querySelector<HTMLElement>('.todo-pane') : undefined;
+      fadePane = false;
+      if (pane) {
+        paneFade?.cancel();
+        paneFade = fadeIn(pane);
+      }
       if (!surface) {
         // The body switched away: the observer goes, and settled kept rows with it (spec §7.7).
         observer?.disconnect();
@@ -1954,6 +1972,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       observer = undefined;
       cancelRedraw();
       motion.dispose();
+      paneFade?.cancel();
+      paneFade = undefined;
       rowDrag.dispose();
       addRows.dispose();
       session.watchers.delete(watch);

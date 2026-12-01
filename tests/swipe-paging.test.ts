@@ -929,7 +929,10 @@ describe('the motion of a swipe', () => {
     expect(asked).toHaveLength(2);
     expect(asked[1].element).toBe(content(card));
     expect(asked[1].keyframes).toEqual([
-      { transform: `translateX(${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`, opacity: 0 },
+      {
+        transform: `translateX(${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
+        opacity: Constants.UI.ARRIVAL_OPACITY,
+      },
       { transform: 'translateX(0)', opacity: 1 },
     ]);
     expect(asked[1].options.duration).toBe(Constants.TIMING.SWIPE_ARRIVAL);
@@ -944,7 +947,7 @@ describe('the motion of a swipe', () => {
     await settle(card);
     expect(asked[asked.length - 1].keyframes[0]).toEqual({
       transform: `translateX(-${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
-      opacity: 0,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
     });
   });
 
@@ -962,10 +965,105 @@ describe('the motion of a swipe', () => {
     expect(springBack.keyframes[1]).toEqual({ transform: 'translateX(0)' });
     expect(arrival.keyframes[0]).toEqual({
       transform: `translateX(-${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
-      opacity: 0,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
     });
     expect(springBack.cancel).toHaveBeenCalled();
     expect(arrival.cancel).not.toHaveBeenCalled();
+  });
+
+  /** A switcher and Reset beside the arrows. */
+  const SWITCHER: Partial<Types.Config> = {
+    toolbar: { ...NAVIGATION_ONLY, view_switcher: true, reset: true },
+    column: { min_days_to_show: 7 },
+  };
+  const LAYOUT_FADE = [
+    {
+      transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    },
+    { transform: 'translateY(0)', opacity: 1 },
+  ];
+  /** Picks a layout from the switcher, or from its menu where the card is too narrow for it. */
+  const pick = async (card: CardUnderTest, view: string) => {
+    root(card)
+      .querySelector<HTMLButtonElement>(
+        `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
+      )!
+      .click();
+    await settle(card);
+  };
+
+  it('fades in the days of a layout picked, as the To-dos view fades in (backlog item 556)', async () => {
+    const card = await mount(SWITCHER);
+    await measure(card, 1400);
+    await pick(card, 'month');
+    expect(card.effectiveView).toBe('month');
+    expect(asked).toHaveLength(1);
+    expect(asked[0].element).toBe(content(card));
+    expect(asked[0].keyframes).toEqual(LAYOUT_FADE);
+    expect(asked[0].options.duration).toBe(Constants.TIMING.LAYOUT_FADE);
+
+    // The layout already drawn changes nothing, and fades nothing.
+    await pick(card, 'month');
+    expect(asked).toHaveLength(1);
+
+    // Reset brings List back, and fades it in the same way.
+    root(card).querySelector<HTMLButtonElement>('.reset-button')!.click();
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
+    expect(asked).toHaveLength(2);
+    expect(asked[1].keyframes).toEqual(LAYOUT_FADE);
+  });
+
+  it('fades nothing for a Reset that only hides a calendar again', async () => {
+    const card = await mount({
+      entities: ['calendar.anna', 'calendar.ben'],
+      toolbar: { ...NAVIGATION_ONLY, legend: 'chips', reset: true },
+    });
+    await measure(card, 1400);
+    root(card)
+      .querySelector<HTMLButtonElement>('.legend-chip[data-calendar="calendar.ben"]')!
+      .click();
+    await settle(card);
+    expect(root(card).querySelector('.reset-button')).not.toBeNull();
+    root(card).querySelector<HTMLButtonElement>('.reset-button')!.click();
+    await settle(card);
+    expect(asked).toEqual([]);
+  });
+
+  it('fades nothing for a pick the width still draws as List, nor where less motion is asked', async () => {
+    const card = await mount(SWITCHER);
+    await measure(card, 400);
+    await pick(card, 'column');
+    expect(card.effectiveView).toBe('list');
+    expect(asked).toEqual([]);
+
+    reduceMotion(true);
+    await pick(card, 'month');
+    expect(card.effectiveView).toBe('month');
+    expect(asked).toEqual([]);
+  });
+
+  it("ends the waiting days' dim under its motion, which would show once the arrival ends", async () => {
+    // Days waiting for another page dim through a transition (`.page-pending`), set and cleared
+    // around the update that starts an arrival. In Chromium and WebKit that transition outlived
+    // its class once the arrival animated the same opacity, and dropped the days to half opacity
+    // for 50 to 75 ms as the arrival ended. happy-dom runs no transition, so one stands in for it.
+    const card = await mount();
+    swipe(content(card), ...LEFT);
+    await settle(card);
+    const days = content(card);
+    const dim = { transitionProperty: 'opacity', cancel: vi.fn() };
+    const other = { transitionProperty: 'color', cancel: vi.fn() };
+    days.getAnimations = () => [dim, other] as unknown as Animation[];
+    const before = asked.length;
+
+    swipe(days, ...RIGHT);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+    expect(asked.slice(before).map((a) => a.element)).toEqual([days, days]);
+    expect(dim.cancel).toHaveBeenCalled();
+    expect(other.cancel).not.toHaveBeenCalled();
   });
 
   it('slides nothing in once the card no longer swipes, home included', async () => {
@@ -1010,13 +1108,85 @@ describe('the motion of a swipe', () => {
     expect(asked).toHaveLength(1);
   });
 
-  it('slides nothing in for a page the arrows turned to', async () => {
+  it('slides a page the arrows or home turned to in from the way it went, less far than a swipe', async () => {
+    // Backlog item 556: the arrows page as a swipe does, from the inline end going forward and
+    // the inline start going back, readable from the first frame.
+    const card = await mount();
+    const arrow = (which: 0 | 1 | 2) =>
+      root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[which].click();
+    const from = (dx: number) => ({
+      transform: `translateX(${dx}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
+
+    arrow(2);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].element).toBe(content(card));
+    expect(asked[0].keyframes).toEqual([
+      from(Constants.UI.STEP_ARRIVAL_OFFSET),
+      { transform: 'translateX(0)', opacity: 1 },
+    ]);
+    expect(asked[0].options.duration).toBe(Constants.TIMING.SWIPE_ARRIVAL);
+
+    // Home, going back in time, comes from the inline start.
+    arrow(1);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+    expect(asked).toHaveLength(2);
+    expect(asked[1].keyframes[0]).toEqual(from(-Constants.UI.STEP_ARRIVAL_OFFSET));
+    expect(Constants.UI.STEP_ARRIVAL_OFFSET).toBeLessThan(Constants.UI.SWIPE_ARRIVAL_OFFSET);
+
+    // Home with the card already home turns no page, and slides none in.
+    arrow(1);
+    await settle(card);
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.HOME_CONFIRMATION);
+    await settle(card);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('slides nothing in for a page the arrows turned to where less motion is asked for', async () => {
+    reduceMotion(true);
     const card = await mount();
     root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
     await settle(card);
     expect(range(card)).toBe(NEXT);
     expect(asked).toEqual([]);
   });
+
+  it('slides a page the arrows turned to in from the other side reading right to left', async () => {
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      return element.localName === 'ha-card'
+        ? ({ ...style, direction: 'rtl' } as CSSStyleDeclaration)
+        : style;
+    });
+    const card = await mount();
+    root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(asked[0].keyframes[0]).toEqual({
+      transform: `translateX(-${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
+  });
+
+  it('slides a page the arrows turned to in on a crammed grid, which takes no swipe', async () => {
+    const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
+    const card = await mount({ view: 'grid', time_grid: crammed });
+    await measure(card, 300);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+    root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].keyframes[0]).toEqual({
+      transform: `translateX(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
+  }, 30_000);
 
   it('lets a page asked for since take the arrival with it', async () => {
     const card = await mount();
@@ -1035,8 +1205,12 @@ describe('the motion of a swipe', () => {
     await settle(card);
     expect(range(card)).toBe(NEXT);
     expect(internals(card)._pageShown).not.toBeNull();
-    // The swipe's spring-back, and nothing for the pages the arrows asked for.
-    expect(asked).toHaveLength(1);
+    // The swipe's spring-back, then one arrival, the last arrow's: back, from the inline start.
+    expect(asked).toHaveLength(2);
+    expect(asked[1].keyframes[0]).toEqual({
+      transform: `translateX(-${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
   });
 
   it('moves nothing under reduced motion, and still pages', async () => {
