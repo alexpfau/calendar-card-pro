@@ -312,7 +312,13 @@ the card's whole body.
   fill it (`board-plan.ts`): one grid row gets the pane's height, several share it max-min fairly
   where every floor fits, each row counted at its probe's height, and every list takes one grid row
   wherever its card keeps `ONE_ROW_MIN`. The plan is held as the sidebar's is, and `FOLD_IDLE_MS`
-  after the last press it is made again. A card with calendars holds its height across a switch
+  after the last press it is made again. Today is drawn in sections (`today.ts`): Overdue for
+  earlier days, Any Time, then the periods split at 12:00 and 17:00 on the wall clock, a time
+  earlier today kept in its period. Each section but Overdue ends with a section add row
+  (`add-row.ts` › `section`), which starts a period's to-do at `presetAt` on the list the card's
+  section rows last chose (`remembered`), and the view draws Today again at each full hour
+  (`watchHours`). A container query on `.todo-today` lays the sections out as one column or a
+  column per period. A card with calendars holds its height across a switch
   between the bodies (`_todoHold`). The rail and the pane scroll on their own and hand a scroll that reaches
   either end on to the page, as the card's events do, but in the overlay, whose page stays put. The
   selected tile or list is raised as the sidebar's shown mode and the view switcher's selected view
@@ -353,5 +359,6 @@ the card's whole body.
   which spans its rows, is shown once, in the first copy holding one, spanning every row after it
   (`fitSpans`), and Lit's own is put back as the last copy goes (`restoreSpans`). A row of the
   same title in place of one that left moves nothing, as elsewhere, but two titles cannot overlap
-  to cross-fade, so one closes and the other opens. An event-gap row leaves with its row. The Day Panel draws in an
-  update of its own, and a wide month's lines and Grid hold no rows, so all three change at once.
+  to cross-fade, so one closes and the other opens. An event-gap row leaves with its row. The Day
+  Panel draws in an update of its own, and a wide month's lines and Grid hold no rows, so all three
+  change at once.

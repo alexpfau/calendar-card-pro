@@ -19,9 +19,10 @@
 import type { TemplateResult } from 'lit';
 
 import { sharedAdd } from './add';
-import { createAddRows } from './add-row';
+import { type SectionList, createAddRows } from './add-row';
 import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } from './board-plan';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import type { Due } from './due';
 import {
   ICON_ALL,
   ICON_CHEVRON,
@@ -46,7 +47,6 @@ import {
   railCounts,
   scheduledRows,
   settled,
-  todayRows,
 } from './model';
 import { createRowMotion } from './motion';
 import type { AddOperation } from './ops';
@@ -57,6 +57,7 @@ import type { Session } from './session';
 import { fadeIn } from './slide';
 import {
   countText,
+  dueDay,
   dueText,
   fill,
   monthDay,
@@ -64,9 +65,11 @@ import {
   scheduledGroup,
   scheduledHeading,
   timeText,
+  weekdayDay,
 } from './text';
+import { PERIODS, type Period, presetAt, todaySections, untilNextHour } from './today';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
-import { type ClearProgress, clearCompleted } from './writes';
+import { type ClearProgress, FEATURE, clearCompleted } from './writes';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { MenuParts } from '../rendering/menu';
 
@@ -168,6 +171,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   /** Until when the board's plan stays held after the viewer last pressed, typed or dragged. */
   let quietUntil = 0;
   let quiet: ReturnType<typeof setTimeout> | undefined;
+  /** Draws Today again at the next full hour (backlog item 546). */
+  let hourly: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   /** The rail's one Tab stop where the arrows left it; the selected choice until they move it. */
   let railStop: Destination | undefined;
@@ -753,25 +758,166 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     return due ? html`<bdi dir="auto">${name}</bdi> · ${due}` : html`<bdi dir="auto">${name}</bdi>`;
   };
 
-  /** Today (spec §7.4): overdue first with no heading, a hairline, then today's. */
+  /**
+   * Today (spec §7.4, backlog item 546), in sections (`today.ts`): Overdue, for earlier days; Any
+   * Time, today's with no time; then Morning, Afternoon and Tonight, where a to-do timed earlier
+   * today stays, overdue there. Every section but Overdue ends with an add row while a list takes
+   * its to-dos: Any Time's with no time, a period's at its next time while it has a full hour
+   * left. One column, or from a wide pane a column per period beside Overdue and Any Time
+   * (`styles.ts`), where a period with nothing left keeps its heading, so no column moves as the
+   * clock passes 12:00 and 17:00; in one column it goes.
+   */
   const renderToday = (model: Model): TemplateResult => {
     const s = strings();
     if (!offersDates(model)) return html`<p class="todo-empty">${s.noDueDates}</p>`;
     if (!settled(model)) return spinner();
-    const { overdue, today } = todayRows(model, kept);
-    if (!overdue.length && !today.length) return html`<p class="todo-empty">${s.nothingToday}</p>`;
+    const now = model.now;
+    const sections = todaySections(model, kept);
     const clock = session.clock();
-    const todayMeta = (row: RowModel) =>
+    const adding = model.lists.filter((list) => list.can.add);
+    /** A section's lists: every list that can add, each with why it cannot take the section's. */
+    const offered = (timed: boolean): SectionList[] =>
+      adding.flatMap((list): SectionList[] => {
+        if (!list.keeps.date) return [{ list, reason: fill(s.dateNotKept, { list: list.name }) }];
+        if (timed && !list.keeps.time) {
+          return [{ list, reason: fill(s.timeNotKept, { list: list.name }) }];
+        }
+        // A list that keeps a day only with a time takes nothing Any Time adds.
+        return timed || list.mask & FEATURE.date ? [{ list }] : [];
+      });
+    /** A section's add row, while a list takes its to-dos at a time left, or while it is in use. */
+    const addRow = (key: string, name: string, timed: boolean, due: Due | undefined) => {
+      const lists = offered(timed);
+      const takes = due !== undefined && lists.some((each) => !each.reason);
+      return takes || addRows.busy(key)
+        ? addRows.section({ key, name, timed, due, lists })
+        : undefined;
+    };
+    const today = new Date(now);
+    const anyTimeAdd = addRow('today:anyTime', s.anyTime, false, {
+      kind: 'date',
+      y: today.getFullYear(),
+      m: today.getMonth() + 1,
+      d: today.getDate(),
+    });
+    const periods = PERIODS.map(({ id }) => {
+      const name = periodName(id);
+      const preset = presetAt(id, now);
+      const due: Due | undefined = preset === null ? undefined : { kind: 'datetime', at: preset };
+      return { id, name, rows: sections[id], add: addRow(`today:${id}`, name, true, due) };
+    });
+    if (
+      !sections.overdue.length &&
+      !sections.anyTime.length &&
+      !anyTimeAdd &&
+      periods.every((period) => !period.rows.length && !period.add)
+    ) {
+      return html`<p class="todo-empty">${s.nothingToday}</p>`;
+    }
+    // Under Overdue's heading a row says its day alone; in a period, an earlier time says Overdue.
+    const overdueMeta = (row: RowModel) => {
+      const day = dueDay(row.item.due);
+      return listMeta(
+        model,
+        row,
+        day
+          ? html`<bdi class=${row.done ? '' : 'todo-overdue-word'}
+              >${weekdayDay(day, host.language())}</bdi
+            >`
+          : '',
+      );
+    };
+    const periodMeta = (row: RowModel) =>
       listMeta(
         model,
         row,
-        row.item.due.kind === 'datetime'
-          ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
-          : '',
+        row.due.overdue && !row.done
+          ? dueMeta(row)
+          : row.item.due.kind === 'datetime'
+            ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
+            : '',
       );
-    return html`${renderRows(model, overdue, 'today:overdue', (row) => listMeta(model, row, dueMeta(row)))}
-    ${overdue.length && today.length ? html`<hr class="todo-hairline" />` : nothing}
-    ${renderRows(model, today, 'today:today', todayMeta)}`;
+    const section = (
+      key: string,
+      name: string,
+      rows: readonly RowModel[],
+      meta: (row: RowModel) => TemplateResult | string,
+      add: TemplateResult | undefined,
+      heading = 'todo-group-heading',
+    ) =>
+      html`<section
+        class=${rows.length || add ? 'todo-group todo-section' : 'todo-group todo-section todo-idle'}
+        data-section=${key}
+      >
+        <h3 class=${heading}>${name}</h3>
+        ${rows.length ? renderRows(model, rows, `today:${key}`, meta) : nothing}${add ?? nothing}
+      </section>`;
+    const first = [
+      ...(sections.overdue.length
+        ? [
+            {
+              key: 'overdue',
+              body: section(
+                'overdue',
+                s.overdue,
+                sections.overdue,
+                overdueMeta,
+                undefined,
+                'todo-group-heading todo-overdue-heading',
+              ),
+            },
+          ]
+        : []),
+      ...(sections.anyTime.length || anyTimeAdd
+        ? [
+            {
+              key: 'anyTime',
+              body: section(
+                'anyTime',
+                s.anyTime,
+                sections.anyTime,
+                (row: RowModel) => listMeta(model, row, ''),
+                anyTimeAdd,
+              ),
+            },
+          ]
+        : []),
+    ];
+    const columns = [
+      ...(first.length
+        ? [
+            {
+              key: 'first',
+              body: html`${repeat(
+                first,
+                (each) => each.key,
+                (each) => each.body,
+              )}`,
+            },
+          ]
+        : []),
+      ...periods.map((period) => ({
+        key: period.id,
+        body: section(period.id, period.name, period.rows, periodMeta, period.add),
+      })),
+    ];
+    // Keyed by section, so a section coming or going leaves the others, their rows and the list
+    // pictures those draw, where they are (backlog items 459, 547).
+    return html`<div class="todo-today">
+      <div class="todo-today-columns">
+        ${repeat(
+          columns,
+          (column) => column.key,
+          (column) => html`<div class="todo-today-column">${column.body}</div>`,
+        )}
+      </div>
+    </div>`;
+  };
+
+  /** A period's name, as its heading says it. */
+  const periodName = (period: Period) => {
+    const s = strings();
+    return period === 'morning' ? s.morning : period === 'afternoon' ? s.afternoon : s.tonight;
   };
 
   /** Scheduled (spec §7.4): a group per day through 13 days ahead, then per month. */
@@ -1415,6 +1561,26 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     target.focus();
   };
 
+  /**
+   * Draws Today again at each full hour while it shows (backlog item 546): a period's next time
+   * moves, a period ends at 12:00 or 17:00, and a draft's time can pass. Midnight and a due's own
+   * moment reach the view through the store's boundary.
+   *
+   * @param today - Whether Today shows
+   */
+  const watchHours = (today: boolean) => {
+    if (!today || disposed) {
+      clearTimeout(hourly);
+      hourly = undefined;
+      return;
+    }
+    if (hourly !== undefined) return;
+    hourly = setTimeout(() => {
+      hourly = undefined;
+      host.requestUpdate();
+    }, untilNextHour(Date.now()));
+  };
+
   //---------------------------------------------------------------------------
   // MEASURING THE BOARD (backlog item 545)
   //---------------------------------------------------------------------------
@@ -1695,6 +1861,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       rowDrag.updated();
       addRows.updated();
       const surface = root();
+      watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
       const pane = fadePane ? surface?.querySelector<HTMLElement>('.todo-pane') : undefined;
       fadePane = false;
@@ -1793,6 +1960,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       disposed = true;
       clearTimeout(idle);
       clearTimeout(quiet);
+      watchHours(false);
       cancelBoardFrame?.();
       cancelBoardFrame = undefined;
       boardObserver?.disconnect();
