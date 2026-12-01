@@ -822,15 +822,9 @@ export class SearchPanel extends Shell.PopoverShell {
       gap: 8px;
       padding: 6px 6px 6px 12px;
     }
+    /* The popover's ring, the accent as ink, which holds 3:1 on the glass (backlog item 558). */
     .field:focus-within {
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
-    }
-    /* Without color-mix() (Safari before 16.2) the ring above is no ring at all, as the
-       popover's focus rings are not; a thinner one in the solid accent stands in, as there. */
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      .field:focus-within {
-        box-shadow: 0 0 0 2px var(--accent);
-      }
+      box-shadow: 0 0 0 2px var(--accent-ink);
     }
     /* The magnifier, and in its place, once the year has been loading for a second, a spinner.
        A load that ends sooner, as most do, shows the magnifier alone: until then the search
@@ -918,6 +912,15 @@ export class SearchPanel extends Shell.PopoverShell {
       color: var(--text);
       cursor: pointer;
     }
+    /* ✕ answers as the popover's buttons do, the accent's wash over its fill. */
+    @media (hover: hover) {
+      .field-close:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    .field-close:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
     .field-close svg {
       width: 16px;
       height: 16px;
@@ -965,7 +968,7 @@ export class SearchPanel extends Shell.PopoverShell {
     @supports not (color: color-mix(in srgb, red, blue)) {
       .result[aria-selected='true'] {
         background: var(--cell);
-        box-shadow: inset 0 0 0 2px var(--accent);
+        box-shadow: inset 0 0 0 2px var(--accent-ink);
       }
     }
     .past .result > * {
