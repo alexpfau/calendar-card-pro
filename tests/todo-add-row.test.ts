@@ -1523,6 +1523,59 @@ describe('Today in sections (backlog item 546)', () => {
     expect(calls(at)).toEqual([]);
   });
 
+  /** Picks a row of a section row's time menu, by its words, as a press does. */
+  async function pickTime(card: Card, section: string, words: string): Promise<void> {
+    const time = addRow(card, section)!.querySelector<HTMLDialogElement>(
+      'dialog[data-menu="time"]',
+    )!;
+    if (!time.open) {
+      addRow(card, section)!.querySelector<HTMLElement>('[data-picker="time"]')!.click();
+      await settle([card]);
+    }
+    const row = [...time.querySelectorAll<HTMLElement>('.layout-menu-row')].find(
+      (each) => text(each.querySelector('.layout-menu-label')) === words,
+    )!;
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+  }
+
+  it('moves a draft left overnight onto today once its time is chosen again', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T22:30:00Z');
+    await openRow(card, 'tonight');
+    await type(card, fieldOf(card, 'tonight'), 'Feed the fish');
+    await vi.advanceTimersByTimeAsync(9.5 * 3_600_000);
+    await settle([card]);
+    expect(text(addRow(card, 'tonight')!.querySelector('.todo-add-stale'))).toBe(
+      'Fri 20 has passed.',
+    );
+    await key(card, fieldOf(card, 'tonight'), 'Enter');
+    expect(calls(at)).toEqual([]);
+    await pickTime(card, 'tonight', 'Evening');
+    expect(addRow(card, 'tonight')!.querySelector('.todo-add-stale')).toBeNull();
+    await key(card, fieldOf(card, 'tonight'), 'Enter');
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Feed the fish', due_datetime: '2026-11-21T18:00:00+00:00' }],
+    ]);
+  });
+
+  it('sends a stale draft at a time typed in its own field with Cmd+Return', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    await openRow(card, 'morning');
+    await type(card, fieldOf(card, 'morning'), 'Buy stamps');
+    await vi.advanceTimersByTimeAsync(20 * 60_000 + 30_000);
+    await settle([card]);
+    await pickTime(card, 'morning', 'Pick a Time…');
+    const box = addRow(card, 'morning')!.querySelector<HTMLInputElement>('.todo-add-time')!;
+    box.value = '11:30';
+    box.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await key(card, box, 'Enter', { metaKey: true });
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Buy stamps', due_datetime: '2026-11-20T11:30:00+00:00' }],
+    ]);
+  });
+
   it('keeps a draft on the list it was begun on, and asks again once that list stops taking it', async () => {
     const at = home();
     const card = await onToday(at, '2026-11-20T10:40:00Z');

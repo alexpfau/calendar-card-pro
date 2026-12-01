@@ -48,7 +48,6 @@ import type { TodoStrings } from './strings';
 import {
   dayName,
   daysFrom,
-  dueDay,
   dueText,
   fill,
   relativeDay,
@@ -265,8 +264,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const seeds = new Map<string, DueDraft>();
   /** The list each section's row was last drawn on, by row, which a draft begun there keeps. */
   const sectionLists = new Map<string, string>();
-  /** Why each section's draft is not sent as it stands, as last drawn. */
-  const staleOf = new Map<string, Stale>();
+  /** Each section's row as last drawn, which a send reads its draft against. */
+  const sectionPlaces = new Map<string, SectionPlace>();
   const pending = new Map<string, Pending[]>();
   /** Where a row opening or closing in this draw stood before it, its glide's start. */
   const glideFrom = new Map<string, { readonly height: number; readonly margin: string }>();
@@ -443,6 +442,22 @@ export function createAddRows(parts: AddRowParts): AddRows {
     );
   };
 
+  /**
+   * A row's due with a time chosen, or none; a Today section's row sets the day, so its draft moves
+   * onto today, where one left from an earlier day would otherwise go there (backlog item 546).
+   *
+   * @param rowKey - The row
+   * @param timeOn - Whether it has a time
+   * @param time - The time, `HH:MM`, or empty
+   * @returns The due
+   */
+  const timedOn = (rowKey: string, timeOn: boolean, time: string): DueDraft => ({
+    ...draftOfRow(rowKey).due,
+    timeOn,
+    time,
+    ...(sectionPlaces.has(rowKey) && { on: true, date: dateValue(new Date()) }),
+  });
+
   /** Whether a list keeps a date only with a time (mask 103). */
   const needsTime = (list: ListModel) => list.keeps.time && !(list.mask & 16);
 
@@ -510,7 +525,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }
     // A section's draft whose time or day passed, or whose list stopped taking it, waits for the
     // viewer to choose again: its note says why, and its chip opens (backlog item 546).
-    const stale = staleOf.get(rowKey);
+    const place = sectionPlaces.get(rowKey);
+    const stale = place && staleFor(list, rowKey, draft, place)?.kind;
     if (stale) {
       state.touched = true;
       host.requestUpdate();
@@ -818,10 +834,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const own = !!chosen && !hours.some((each) => each.value === chosen);
     const set = (time: string) => () => {
       stateOf(rowKey).touched = false;
-      write(rowKey, {
-        due: { ...draftOfRow(rowKey).due, timeOn: true, time },
-        timeChosen: true,
-      });
+      write(rowKey, { due: timedOn(rowKey, true, time), timeChosen: true });
     };
     return menu(
       rowKey,
@@ -832,10 +845,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             ? nothing
             : html`${choice(!chosen, nothing, s.noTime, '', (ev) =>
                   pick(ev, rowKey, 'time', () =>
-                    write(rowKey, {
-                      due: { ...draftOfRow(rowKey).due, timeOn: false, time: '' },
-                      timeChosen: true,
-                    }),
+                    write(rowKey, { due: timedOn(rowKey, false, ''), timeChosen: true }),
                   ),
                 )}<span class="todo-add-sep" role="separator"></span>`
         }${hours.map(({ value, hour, word }) =>
@@ -918,10 +928,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const state = stateOf(rowKey);
     state.picking = undefined;
     state.touched = false;
-    write(rowKey, {
-      due: { ...draftOfRow(rowKey).due, timeOn: true, time: value },
-      timeChosen: true,
-    });
+    write(rowKey, { due: timedOn(rowKey, true, value), timeChosen: true });
   };
 
   /**
@@ -1164,16 +1171,21 @@ export function createAddRows(parts: AddRowParts): AddRows {
           : s.unavailable);
       return { kind: 'list', text };
     }
-    const due = dueFrom(draft.due, list);
-    if (!due || due.kind === 'none' || draft.timeChosen) return undefined;
     const clock = session.clock();
-    if (!dueState(due, true, clock.now).overdue) return undefined;
-    return due.kind === 'datetime'
-      ? { kind: 'time', text: fill(s.timePassed, { when: timeText(due.at, clock) }) }
-      : {
-          kind: 'day',
-          text: fill(s.timePassed, { when: weekdayDay(dueDay(due)!, clock.language) }),
-        };
+    // The section sets the day: a draft begun on an earlier one waits whatever its time, until a
+    // time chosen moves it onto today (`timedOn`).
+    if (draft.due.on && draft.due.date !== dateValue(new Date(clock.now))) {
+      const [y, m, d] = draft.due.date.split('-').map(Number);
+      return {
+        kind: section.timed ? 'time' : 'day',
+        text: fill(s.timePassed, { when: weekdayDay(new Date(y, m - 1, d), clock.language) }),
+      };
+    }
+    const due = dueFrom(draft.due, list);
+    if (due?.kind !== 'datetime' || draft.timeChosen || !dueState(due, true, clock.now).overdue) {
+      return undefined;
+    }
+    return { kind: 'time', text: fill(s.timePassed, { when: timeText(due.at, clock) }) };
   };
 
   /** A pending send's line: its due where it has one, then how it stands. */
@@ -1213,15 +1225,18 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // A section's row drawn past its period's last hour keeps the time it last started at, so a
     // title typed there now is stale rather than sent with no day at all (backlog item 546).
     else if (!section) seeds.delete(rowKey);
-    if (section) sectionLists.set(rowKey, list.id);
-    else sectionLists.delete(rowKey);
+    if (section) {
+      sectionLists.set(rowKey, list.id);
+      sectionPlaces.set(rowKey, section);
+    } else {
+      sectionLists.delete(rowKey);
+      sectionPlaces.delete(rowKey);
+    }
     const s = session.strings();
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
     const open = state.open || holds(rowKey, draft);
     const stale = section ? staleFor(list, rowKey, draft, section) : undefined;
-    if (stale) staleOf.set(rowKey, stale.kind);
-    else staleOf.delete(rowKey);
     // Its room glides open or closed as rows arriving and leaving do (backlog item 459), which the
     // rows' motion leaves to a grid such as this row: where it stood is read now, before the draw,
     // and only on a draw that opens or closes it.
