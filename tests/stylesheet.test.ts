@@ -2676,6 +2676,19 @@ describe('card stylesheet', () => {
           minWidth: null,
           selectors: ['.grid-event-disclosure:where(.grid-time-fits) .time'],
         },
+        // Location, description and event weather open with the title too, and for the
+        // same reason as the time: the measuring pass fits them. Through v6.1 they waited
+        // for 72px, so a 90-minute block at the defaults hid a one-line location it had
+        // 18px to spare for (GitHub #1084).
+        {
+          minHeight: 19,
+          minWidth: null,
+          selectors: [
+            '.grid-event-disclosure .description',
+            '.grid-event-disclosure .event-weather',
+            '.grid-event-disclosure .location',
+          ],
+        },
         {
           minHeight: 36,
           minWidth: null,
@@ -2711,13 +2724,7 @@ describe('card stylesheet', () => {
         {
           minHeight: 72,
           minWidth: null,
-          selectors: [
-            '.grid-event-disclosure .description',
-            '.grid-event-disclosure .event-title',
-            '.grid-event-disclosure .event-weather',
-            '.grid-event-disclosure .location',
-            '.grid-event-disclosure .summary',
-          ],
+          selectors: ['.grid-event-disclosure .event-title', '.grid-event-disclosure .summary'],
         },
         {
           minHeight: 96,
