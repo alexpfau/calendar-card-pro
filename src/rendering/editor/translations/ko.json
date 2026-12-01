@@ -1319,6 +1319,7 @@
   "todo_list.lane.helper": "목록의 레인 맨 위에 표시되며, 캘린더 레인 다음에 놓입니다. 이름이 같은 목록은 레인 하나를 함께 씁니다.",
   "todo_list.lane.joins": "이 레인은 {calendar}의 레인이므로 목록이 여기에 들어갑니다.",
   "todo_list.lane.replaces": "목록은 {calendar}의 레인 대신 이 레인에 들어갑니다.",
+  "todo_list.lane.redundant": "이 레인은 {calendar}의 레인이고 목록은 어차피 여기에 들어가므로 이름이 필요 없습니다.",
   "todo_list.fact.add": "추가",
   "todo_list.fact.check_off": "완료로 표시",
   "heading.where_it_appears": "표시 위치",

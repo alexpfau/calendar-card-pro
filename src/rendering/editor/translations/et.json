@@ -1321,6 +1321,7 @@
   "todo_list.lane.helper": "On loendi raja päises, kalendrite radade järel. Sama nimega loendid jagavad üht rada.",
   "todo_list.lane.joins": "See on kalendri {calendar} rada, nii et loend liitub sellega.",
   "todo_list.lane.replaces": "Loend läheb sellele rajale, mitte kalendri {calendar} rajale.",
+  "todo_list.lane.redundant": "See on kalendri {calendar} rada, millega loend nagunii liitub, nii et nime pole vaja.",
   "heading.where_it_appears": "Kus see ilmub",
   "heading.what_list_can_do": "Mida see loend võimaldab",
   "todo_list.fact.delete": "Kustuta",

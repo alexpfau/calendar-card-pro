@@ -1319,6 +1319,7 @@
   "todo_list.lane.helper": "Intesta la corsia della lista, dopo le corsie dei calendari. Le liste con lo stesso nome ne condividono una.",
   "todo_list.lane.joins": "Questa è la corsia di {calendar}, quindi la lista vi si unisce.",
   "todo_list.lane.replaces": "La lista va in questa corsia invece che in quella di {calendar}.",
+  "todo_list.lane.redundant": "Questa è la corsia di {calendar}, a cui la lista si unisce comunque, quindi il nome non serve.",
   "heading.where_it_appears": "Dove compare",
   "heading.what_list_can_do": "Cosa può fare questa lista",
   "todo_list.fact.delete": "Elimina",

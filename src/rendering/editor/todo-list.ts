@@ -36,7 +36,7 @@ import { deepEqual } from './value';
 import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors';
-import { normalizeTodoLists, resolveLinks } from '../../todos/config';
+import { listLane, normalizeTodoLists, resolveLinks } from '../../todos/config';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
 import * as Helpers from '../../utils/helpers';
 import { canonicalEntries, laneKey } from '../../utils/lanes';
@@ -246,11 +246,19 @@ export function inheritedLabel(
 }
 
 /**
+ * What the note under a list's lane name says (`laneNote`): that the lane takes the place of the
+ * linked calendar's, that it is that calendar's own lane, or that the list joins a calendar's lane.
+ */
+export type LaneNoteKind = 'replaces' | 'redundant' | 'joins';
+
+/**
  * What a list's page says under its lane's name where that lane is a calendar's (backlog item 504):
- * that it takes the place of the lane of the calendar the list follows, where the entry writes both,
- * or that the list joins a calendar's lane, where it names one by the lane's name or the calendar's
- * id, as `todos/config.ts` › `listLane` reads it. Either is written by hand: Belongs To writes one
- * of the two members and never both, and a lane of its own by a name no calendar's lane uses.
+ * where the entry writes both, that it takes the place of the lane of the calendar the list follows,
+ * or, where it names that calendar's own lane by the lane's name or the calendar's id, that the list
+ * joins that lane anyway (backlog item 535); and where it writes the lane alone, that the list joins
+ * the calendar's lane it names. Lanes are read as `todos/config.ts` › `listLane` reads them. Each is
+ * written by hand: Belongs To writes one of the two members and never both, and a lane of its own
+ * by a name no calendar's lane uses.
  *
  * @param entry - The entry as written
  * @param config - The card's configuration, for its calendars' lanes
@@ -259,15 +267,19 @@ export function inheritedLabel(
 export function laneNote(
   entry: unknown,
   config: Readonly<Types.Config>,
-): { readonly kind: 'replaces' | 'joins'; readonly calendar: string } | undefined {
+): { readonly kind: LaneNoteKind; readonly calendar: string } | undefined {
   if (!Helpers.isConfigBlock(entry)) return undefined;
   const lane = typeof entry.lane === 'string' ? entry.lane.trim() : '';
   if (lane === '') return undefined;
+  const entries = canonicalEntries(config.entities);
   const link = entry.link_calendar;
   if (typeof link === 'string' && link.trim() !== '') {
-    return { kind: 'replaces', calendar: link.trim() };
+    const calendar = link.trim();
+    const linked = listLane(calendar, entries);
+    const kind =
+      linked !== undefined && listLane(lane, entries) === linked ? 'redundant' : 'replaces';
+    return { kind, calendar };
   }
-  const entries = canonicalEntries(config.entities);
   const calendar =
     entries.find((each) => laneKey(each) === lane) ?? entries.find((each) => each.entity === lane);
   return calendar === undefined ? undefined : { kind: 'joins', calendar: calendar.entity };

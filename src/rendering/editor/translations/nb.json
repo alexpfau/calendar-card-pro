@@ -1322,6 +1322,7 @@
   "todo_list.lane.helper": "Står øverst på listens bane, etter kalendernes baner. Lister med samme navn deler én.",
   "todo_list.lane.joins": "Dette er banen til {calendar}, så listen havner der.",
   "todo_list.lane.replaces": "Listen havner i denne banen i stedet for banen til {calendar}.",
+  "todo_list.lane.redundant": "Dette er banen til {calendar}, der listen havner uansett, så navnet trengs ikke.",
   "heading.where_it_appears": "Hvor den vises",
   "heading.what_list_can_do": "Hva denne listen kan",
   "todo_list.fact.delete": "Slett",

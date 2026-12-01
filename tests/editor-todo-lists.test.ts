@@ -1486,6 +1486,31 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
     expect(setting(editor, 'lane')).not.toContain('rather than');
   });
 
+  it('says a lane written beside a calendar takes its place only where it is another lane', async () => {
+    // [link_calendar, lane, what the note says]: the calendar's own lane, by its id or its name,
+    // is where the list goes without it; another calendar's lane, or one of its own, is not.
+    const cases: Array<[string, string, string]> = [
+      ['calendar.anna', 'calendar.anna', 'This is Anna’s lane, which the list joins anyway'],
+      ['calendar.ben', 'Kids', 'This is Ben’s lane, which the list joins anyway'],
+      ['calendar.ben', 'calendar.ben', 'This is Ben’s lane, which the list joins anyway'],
+      ['calendar.anna', 'Kids', 'The list goes in this lane rather than Anna’s.'],
+      ['calendar.anna', 'calendar.ben', 'The list goes in this lane rather than Anna’s.'],
+      ['calendar.ben', 'calendar.anna', 'The list goes in this lane rather than Ben’s.'],
+      ['calendar.anna', 'Household', 'The list goes in this lane rather than Anna’s.'],
+    ];
+    for (const [link, lane, note] of cases) {
+      const editor = await mountEditor(
+        laned({ entity: 'todo.chores', link_calendar: link, lane }),
+        { hass: hass() },
+      );
+      await press(editor, 'todo-row:0');
+      expect(mode(editor), `${link} ${lane}`).toBe('calendar');
+      const text = setting(editor, 'lane');
+      expect(text, `${link} ${lane}`).toContain(note);
+      if (note.startsWith('This is')) expect(text, `${link} ${lane}`).not.toContain('rather than');
+    }
+  });
+
   it('says whose lane a lane written as a calendar’s is', async () => {
     for (const [lane, name] of [
       ['calendar.anna', 'Anna'],

@@ -1321,6 +1321,7 @@
   "todo_list.lane.helper": "Steht über der Spur der Liste, nach den Spuren der Kalender. Listen mit demselben Namen teilen sich eine.",
   "todo_list.lane.joins": "Das ist die Spur von {calendar}, daher reiht sich die Liste dort ein.",
   "todo_list.lane.replaces": "Die Liste kommt in diese Spur statt in die von {calendar}.",
+  "todo_list.lane.redundant": "Das ist die Spur von {calendar}, in die sich die Liste ohnehin einreiht, daher ist der Name nicht nötig.",
   "heading.where_it_appears": "Wo sie erscheint",
   "heading.what_list_can_do": "Was diese Liste kann",
   "todo_list.fact.delete": "Löschen",

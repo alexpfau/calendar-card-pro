@@ -1321,6 +1321,7 @@
   "todo_list.lane.helper": "Står överst på listans bana, efter kalendrarnas banor. Listor med samma namn delar en bana.",
   "todo_list.lane.joins": "Det här är banan för {calendar}, så listan hamnar där.",
   "todo_list.lane.replaces": "Listan hamnar i den här banan i stället för i banan för {calendar}.",
+  "todo_list.lane.redundant": "Det här är banan för {calendar}, där listan hamnar ändå, så namnet behövs inte.",
   "heading.where_it_appears": "Var den visas",
   "heading.what_list_can_do": "Vad den här listan kan",
   "todo_list.fact.delete": "Radera",
