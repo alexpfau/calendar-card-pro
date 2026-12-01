@@ -144,7 +144,7 @@ describe('to-dos on calendar days in a zone off UTC', () => {
       hidden: new Set(),
     }).get('2026-01-15')!;
     const order = mergeDay([event], [early, late], '2026-01-15', false).map((item) =>
-      item.kind === 'event' ? 'event' : item.kind === 'todo' ? item.todo.minute : item.kind,
+      item.kind === 'event' ? 'event' : item.todo.minute,
     );
     expect(order).toEqual([480, 'event', 600]);
   });

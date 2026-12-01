@@ -28,6 +28,28 @@ const LINE_VIEWS: ReadonlySet<Types.EffectiveView> = new Set<Types.EffectiveView
 export const TINTED_LINE_GAP = '4px';
 
 /**
+ * The class the line takes its stem form under, beside `day-line` (backlog items 539, 553): it
+ * stays out of the events and joins only the to-dos, ring to ring. List and Columns take it while
+ * their events are tinted; a Month day's rows always do.
+ */
+export const DAY_STEMS_CLASS = 'day-stems';
+
+/**
+ * The classes a Month day's rows take for the line, the Day Panel's and a narrow month's Day
+ * List's: none where it is not drawn, else its stem form whether tinted or not, since one day's
+ * rows need no line to say which day they are, and `events-tinted` beside it while the rows'
+ * events are tinted, as on the card.
+ *
+ * @param line - Whether the line is drawn (`drawsDayLine` for List)
+ * @param tinted - Whether the rows' events are tinted
+ * @returns The classes, space-separated, or an empty string
+ */
+export function dayRowsLineClasses(line: boolean, tinted: boolean): string {
+  if (!line) return '';
+  return tinted ? `day-line ${DAY_STEMS_CLASS} events-tinted` : `day-line ${DAY_STEMS_CLASS}`;
+}
+
+/**
  * A `day_line` value, or undefined for one the card does not read.
  *
  * @param value - The value as written

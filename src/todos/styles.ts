@@ -2494,11 +2494,28 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-top: 0;
     }
 
-    /* "Overdue" runs on with the time, in the line the clamp cuts, rather than as the box the
-       card's .time span rule makes every span of an event's time row. */
-    .todo-meta .time .todo-overdue-word {
-      display: inline;
-      vertical-align: baseline;
+    /* An overdue to-do's time line (backlog item 553): the overdue mark where an event's clock is,
+       or before the time where it is beside the title, at the clock's size, and the time in the
+       overdue ink; the word is the row's name's and description's (calendar.ts, meta). */
+    .todo-cell .todo-row.todo-overdue .todo-meta,
+    .todo-cell .todo-row.todo-overdue .todo-meta .time {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-cell .todo-overdue-glyph {
+      flex: none;
+      inline-size: 1.15em;
+      block-size: 1.15em;
+      margin-inline-end: 0.25em;
+      vertical-align: -0.2em;
+      fill: currentColor;
+    }
+
+    .todo-cell .todo-meta .time .todo-overdue-glyph {
+      inline-size: var(--calendar-card-icon-size-time, 14px);
+      block-size: var(--calendar-card-icon-size-time, 14px);
+      margin-inline-end: 4px;
+      vertical-align: top;
     }
 
     /* time_position: title: the time without its clock at the end of the title's line, or of a
@@ -2608,42 +2625,36 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* The overdue entry: overdue ink on a 12% warning tint, its words given up for its count
-       where they do not fit, kept in its name. Its own box is what is measured, since a table
-       cell takes no containment; the compact form sizes to its words, so it is not one. */
-    .todo-entry:not(.todo-entry-compact):not(.todo-entry-date) {
-      container: todo-entry / inline-size;
-    }
-
+    /* Today's overdue entry, "⊙ N" in a small pill on a 12% warning tint, in overdue ink, its words
+       out of sight and in its name: on today's date in List and Columns (backlog item 493), under
+       the date in List's date column, at the end of a Columns day's header on its date's line, the
+       header keeping room for it; beside the day's title in the Day Panel and the Day List
+       (backlog item 553). */
     .todo-entry {
+      position: relative;
+      z-index: 2;
       box-sizing: border-box;
       display: flex;
       align-items: center;
-      gap: 6px;
-      inline-size: 100%;
-      min-block-size: 44px;
+      gap: 2px;
+      inline-size: max-content;
+      min-block-size: 24px;
       margin: 0;
-      padding-inline: 8px;
+      padding-block: 0;
+      padding-inline: 6px;
       border: 0;
-      border-radius: 10px;
+      border-radius: 999px;
       background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
       font: inherit;
+      font-size: 12px;
       font-weight: 500;
+      line-height: 1;
       text-align: start;
     }
 
     button.todo-entry {
       cursor: pointer;
-    }
-
-    /* In a Day List's header row, no taller than the day's title, so the entry costs the list no
-       room for its rows (spec 4.6). */
-    .todo-entry-compact {
-      inline-size: auto;
-      min-block-size: 24px;
-      padding-block: 2px;
-      padding-inline: 8px;
     }
 
     .todo-entry-glyph {
@@ -2653,54 +2664,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       fill: currentColor;
     }
 
-    .todo-entry .todo-chevron {
-      margin-inline-start: auto;
-    }
-
-    .todo-entry-count {
-      display: none;
-    }
-
-    /* The words go out of sight, never out of the entry: where it is no button, they are all
-       assistive technology reads of it, its count and glyph being hidden from it. */
-    @container todo-entry (width < 9em) {
-      .todo-entry-words {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .todo-entry-count {
-        display: inline;
-      }
-    }
-
-    /* Today's overdue entry on its date in List and Columns (backlog item 493): "⊙ N" in a small
-       pill on its tint, its words out of sight and in its name. Under the date in List's date
-       column; at the end of a Columns day's header, on its date's line, the header keeping room
-       for it. */
-    .todo-entry.todo-entry-date {
-      position: relative;
-      z-index: 2;
-      display: flex;
-      gap: 2px;
-      inline-size: max-content;
-      min-block-size: 24px;
-      padding-block: 0;
-      padding-inline: 6px;
-      border-radius: 999px;
-      font-size: 12px;
-      line-height: 1;
-    }
-
-    .todo-entry-date .todo-entry-glyph {
+    .todo-entry .todo-entry-glyph {
       inline-size: 14px;
       block-size: 14px;
     }
 
-    .todo-entry-date .todo-entry-words {
+    .todo-entry-words {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -2709,8 +2678,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
-    .todo-entry-date .todo-entry-count {
-      display: inline;
+    /* In the Day Panel's head, between its title and its close button. */
+    .day-panel-head > .todo-entry {
+      flex: none;
     }
 
     .date-column > .todo-entry-date {
@@ -2895,28 +2865,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
     }
 
-    /* The Day Panel's overdue entry leads today's rows and draws no line, so the line starts at
-       the item after it, as at a day's first: past the gap row where events stand apart. */
-    .day-line
-      .month-day-table
-      tr:has(> .todo-cell-entry)
-      + tr:not(.event-gap-row)
-      > td.event::before,
-    .day-line
-      .month-day-table
-      tr:has(> .todo-cell-entry)
-      + tr:not(.event-gap-row)
-      > td.todo-cell::before,
-    .day-line .month-day-table tr:has(> .todo-cell-entry) + .event-gap-row + tr > td.event::before,
-    .day-line
-      .month-day-table
-      tr:has(> .todo-cell-entry)
-      + .event-gap-row
-      + tr
-      > td.todo-cell::before {
-      content: none;
-    }
-
     /* ===== The day line among tinted events (backlog item 539) =====
 
        Where events are tinted (events-tinted beside day-line, which the card adds while the
@@ -3054,9 +3002,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-start-end-radius: 999px;
     }
 
-    /* The ring on the line: its check target centered on the bar's axis. */
+    /* The ring on the line: its check target centered on the bar's axis. The Day Panel's and the
+       Day List's rows have an axis of their own, with or without the line (below). */
     .day-line .day-table td.todo-cell > .todo-row,
-    .day-line .month-day-table td.todo-cell > .todo-row,
     .day-line .column-events > .todo-cell > .todo-row {
       margin-inline-start: calc(
         var(--calendar-card-event-accent-bar-inset, 0px) +
@@ -3148,6 +3096,67 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         var(--calendar-card-event-accent-bar-inset, 0px),
         calc(var(--calendar-card-event-accent-side-radius, 0px) - 4px)
       );
+    }
+
+    /* ===== The Day Panel's and the Day List's rows (backlog item 553) =====
+
+       One axis down the rows, whatever the day holds and whether the card draws the day line: each
+       to-do's ring centered on it, its start edge on the rows' start edge, where the day's title
+       starts; each event's accent bar centered on it too, in its box where events are tinted; and
+       every title, an event's, a to-do's and "+N more"'s, 13px past it, half a check target. The
+       line, where the card draws it, is only the to-dos' stems (day-stems, config/day-line.ts):
+       nothing runs between events, or from an event to a to-do, so each bar keeps its own
+       calendar's color. The staged copy the Day List is fitted from takes the same rules, so the
+       rows it measures are the rows it draws. */
+    .day-panel-rows,
+    .month-day-list,
+    .month-day-list-probe {
+      --todo-day-axis: calc(0.575 * var(--calendar-card-font-size-event, 14px));
+    }
+
+    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
+      .month-day-table
+      td.event:not(.todo-cell) {
+      padding-inline-start: calc(var(--todo-day-axis) + 13px);
+    }
+
+    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
+      .month-day-table
+      td.event:not(.todo-cell)
+      > .event-accent-bar {
+      inset-inline-start: calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2);
+    }
+
+    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
+      .month-day-table
+      td.todo-cell
+      > .todo-row {
+      margin-inline-start: calc(var(--todo-day-axis) - 13px);
+    }
+
+    /* A to-do of one line stands as tall as an event of one line, so the rows keep one pitch
+       however the day mixes them. */
+    :is(.day-panel-rows, .month-day-list, .month-day-list-probe)
+      .month-day-table
+      td.todo-cell-todo
+      > .todo-row {
+      min-block-size: calc(
+        2 * var(--calendar-card-event-spacing, 4px) + 1.6 *
+          var(--calendar-card-font-size-event, 14px)
+      );
+    }
+
+    .day-line:is(.day-panel-rows, .month-day-list, .month-day-list-probe)
+      .month-day-table
+      td.todo-cell-todo::before,
+    .day-line:is(.day-panel-rows, .month-day-list, .month-day-list-probe)
+      .month-day-table
+      td.todo-cell-todo::after {
+      inset-inline-start: calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2);
+    }
+
+    :is(.month-day-list, .month-day-list-probe) .month-day-list-more {
+      padding-inline-start: calc(var(--todo-day-axis) + 13px);
     }
 
     /* A wide month's to-do line: the event line's own box, a ring where its bar would be. */
@@ -3326,7 +3335,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        and takes no room until the entry moves to it. */
     .month-day-list:has(> .todo-dl-after) {
       --todo-dl-gap: 8px;
-      container: todo-dl-head / inline-size;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-rows: auto auto minmax(0, 1fr);
@@ -3349,7 +3357,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Under the title where the title, at its least, and the entry do not share the line, as the
-       to-dos measure them, its words and count as wide as they draw (calendar.ts, placeBeside). */
+       to-dos measure them, the entry as wide as it draws (calendar.ts, placeBeside). */
     .month-day-list > .todo-dl-after[data-under] {
       grid-area: 2 / 1 / auto / -1;
       justify-self: start;
@@ -3364,78 +3372,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       grid-area: 3 / 1 / auto / -1;
     }
 
-    /* Where the title and the entry cannot share the line, the entry gives up its words for its
-       count first (spec 4.6), and moves under the title only where even its count does not fit.
-       The widths are English's: the title's least, 7em, the entry 7.2em and "Today ·" 3.3em more,
-       with the gap. A language with longer words keeps them, and the entry moves under the title
-       sooner, as it is measured. */
-    @container todo-dl-head (width < 15em) {
-      .todo-dl-after .todo-entry-words {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .todo-dl-after .todo-entry-count {
-        display: inline;
-      }
-    }
-
-    @container todo-dl-head (width < 19em) {
-      .todo-dl-today .todo-entry-words {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .todo-dl-today .todo-entry-count {
-        display: inline;
-      }
-    }
-
-    /* A header that adds an event keeps 6px inside at either end for its ring (the card's
-       .month-day-list-header.day-add-button), so its list's thresholds are 12px wider. */
-    .month-day-list:has(> .todo-dl-after):has(> .month-day-list-header.day-add-button) {
-      container-name: todo-dl-head-add;
-    }
-
-    @container todo-dl-head-add (width < calc(15em + 12px)) {
-      .todo-dl-after .todo-entry-words {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .todo-dl-after .todo-entry-count {
-        display: inline;
-      }
-    }
-
-    @container todo-dl-head-add (width < calc(19em + 12px)) {
-      .todo-dl-today .todo-entry-words {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .todo-dl-today .todo-entry-count {
-        display: inline;
-      }
-    }
-
     .todo-dl-today {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       color: var(--secondary-text-color);
+    }
+
+    /* "Today ·" before the count on another day, at the size of a time, the count's own. */
+    .todo-dl-today-word {
+      font-size: var(--calendar-card-font-size-time, 12px);
     }
 
     /* The Day Panel's own status region, read and not shown. */
