@@ -2772,8 +2772,18 @@ export const cardStyles = css`
    * The insets come from one property the card writes only while events are tinted,
    * --calendar-card-event-accent-bar-inset, read with the untinted values as fallbacks, so an
    * untinted card keeps its inline style. An end where two events touch is round exactly when
-   * it is inset, which is when the card is tinted: the radius there is that inset scaled up,
-   * which makes 4px fully round and leaves 0 square, so the joined line has no notches.
+   * it is inset, which is when the card is tinted: the radius there is 999px wherever the bar
+   * is inset and 0 where it is not (the inset, at most 1px, times 999), so the joined line has
+   * no notches.
+   *
+   * 999px is the radius every other round end of a bar takes, and it has to be. Where two
+   * curves of a box would overlap, the browser shrinks all four of its radii by one factor,
+   * the one the largest pair needs, and on a bar as narrow as this every pair overlaps. When
+   * the radius here was the inset times 999, the tinted 3,996px beside the 999px of a day's
+   * first or last event set that factor, and the 999px end came out a quarter of a pixel
+   * round: square at the day's two ends (backlog item 540). With one radius on every round
+   * corner, the factor leaves each at half the width. The min() sits inside the calc()
+   * because happy-dom, which the tests render in, drops a value that starts with min().
    *
    * Joined, each bar also reaches 1px past its event's bottom into the next one. Two bars that
    * only meet leave a lighter row at the join wherever the boundary falls inside a device
@@ -2814,7 +2824,7 @@ export const cardStyles = css`
     width: 0;
     border-inline-start: var(--calendar-card-line-width-vertical) solid
       var(--calendar-card-event-accent-bar-color);
-    border-radius: calc(var(--calendar-card-event-accent-bar-inset, 0px) * 999);
+    border-radius: calc(min(var(--calendar-card-event-accent-bar-inset, 0px), 1px) * 999);
     pointer-events: none;
   }
 
