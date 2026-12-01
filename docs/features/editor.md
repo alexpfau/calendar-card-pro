@@ -764,7 +764,7 @@ one.
 Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls. Where a layout
 switcher written without To-dos leaves the card no To-dos view, the To-dos page and the To-do
 Lists block say so and offer **Add To-dos to Switcher**; under **Full Size Only** they say
-nothing, since the card leaves it out by choice.
+nothing, since the card leaves it out by choice, and the To-dos row's radio cannot be picked.
 
 ::: details What the Editor Points Out
 

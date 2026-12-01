@@ -196,6 +196,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.defaults': 'Layout Defaults',
   // A layout row's button, which opens the layout's page.
   'layouts.settings_named': '{layout} Settings',
+  'layouts.todos_full_size_only': 'Offered full size only, so the card cannot open in it',
   // Under a layout's name on its page, and the line there.
   'layouts.layout': 'Layout',
   'layouts.page_note': "This layout's own settings. Opening them changes nothing on the card.",

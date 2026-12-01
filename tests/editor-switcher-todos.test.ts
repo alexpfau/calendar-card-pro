@@ -12,9 +12,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { goPage, lastConfig, mountEditor, reportsOf } from './helpers/editor-host';
+import { goOverview, goPage, lastConfig, mountEditor, reportsOf } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
+import { resolveTodoSetup } from '../src/config/todo-config';
 import { VIEWS } from '../src/config/views';
 import {
   SWITCHER_LAYOUTS_FIELD,
@@ -29,6 +30,7 @@ import {
   pressLayout,
 } from '../src/rendering/editor/chips';
 import { addTodoList, removeTodoList, withSwitcher } from '../src/rendering/editor/todo-yaml';
+import { startingView } from '../src/rendering/editor/routing';
 import { todoSetupOf } from '../src/rendering/editor/todos';
 import * as Value from '../src/rendering/editor/value';
 
@@ -654,6 +656,54 @@ describe('the switcher line with the To-dos view kept full size (backlog item 46
     const kept = await mountEditor(mixed({ ...list, todos: { view_in: 'full_size' } }));
     await goPage(kept, 'todos');
     expect(kept.shadowRoot!.querySelector(hint)).toBeNull();
+    kept.remove();
+  });
+
+  it('reads view: todos as the layout the card opens in instead', () => {
+    const raw = mixed({
+      view: 'todos',
+      todos: { view_in: 'full_size' },
+      toolbar: { view_switcher_layouts: ['month'] },
+    });
+    const config = held(raw);
+    const setup = todoSetupOf(config, raw);
+    // The card writes `view` over with the setup's layout (`calendar-card-pro.ts` › `setConfig`).
+    const card = resolveTodoSetup(raw, config).returnLayout;
+    expect([card, startingView(config)]).toEqual(['month', 'month']);
+    const state = cardSwitcher(config, setup);
+    expect([state.layouts, state.starting, state.returnsToFirst]).toEqual([
+      ['month'],
+      'month',
+      true,
+    ]);
+    // Month alone is pressed, and kept as the layout the card opens in.
+    expect(
+      layoutChips(state.layouts, startingView(config))
+        .filter(({ pressed }) => pressed)
+        .map(({ view, kept }) => `${view}:${kept}`),
+    ).toEqual(['month:starting']);
+  });
+
+  it('offers To-dos no radio among the starting layouts, its row still opening its page', async () => {
+    const radio = 'input[name="view"][value="todos"]';
+    const plain = await mountEditor(mixed());
+    await goOverview(plain);
+    // The control: To-dos is a start the card can open in.
+    expect(plain.shadowRoot!.querySelector<HTMLInputElement>(radio)!.disabled).toBe(false);
+    plain.remove();
+    const kept = await mountEditor(mixed({ todos: { view_in: 'full_size' } }));
+    await goOverview(kept);
+    const input = kept.shadowRoot!.querySelector<HTMLInputElement>(radio)!;
+    expect(input.disabled).toBe(true);
+    const reason = kept.shadowRoot!.getElementById(input.getAttribute('aria-describedby')!)!;
+    expect(reason.textContent!.trim()).toBe(
+      'Offered full size only, so the card cannot open in it',
+    );
+    kept.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:todos"]')!.click();
+    await kept.updateComplete;
+    expect(
+      kept.shadowRoot!.querySelector('.page-group[data-heading="heading.todos_view"]'),
+    ).not.toBeNull();
     kept.remove();
   });
 });

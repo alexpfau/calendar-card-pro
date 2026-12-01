@@ -6201,6 +6201,8 @@ export class CalendarCardProEditor extends LitElement {
     const node = chassis.displayView[0] as { selector: { select: { options: unknown } } };
     const options = node.selector.select.options as ReadonlyArray<Overview.DisplayChoice>;
     const value = this._viewForConfig(this._config!);
+    // Under `todos.view_in: full_size` the card never opens in To-dos, so its radio is not offered.
+    const fullSizeOnly = viewFullSizeOnly(this._config!);
     // On a card with to-do lists and a calendar, To-dos is one of the starts (spec §18.1).
     const starting = this._startsOnTodos() ? 'todos' : value;
     const t = this._t(ctx);
@@ -6235,6 +6237,9 @@ export class CalendarCardProEditor extends LitElement {
           settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
           // To-dos' row opens the To-dos page, a page as Whole Card's rows open theirs.
           ...(choice.value === 'todos' ? { focus: `nav:${Todos.TODOS_PAGE}` } : {}),
+          ...(choice.value === 'todos' && fullSizeOnly
+            ? { disabled: true, description: t('layouts.todos_full_size_only') }
+            : {}),
         })),
         starting,
         EditorLocalize.lookup(ctx.language, 'view.helper'),

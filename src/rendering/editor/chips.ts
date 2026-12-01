@@ -372,18 +372,16 @@ function namedLayouts(written: ReadonlyArray<unknown> | undefined): Types.Effect
  */
 export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): SwitcherState {
   const written = setup.rawSwitcher;
-  const layout = setup.startsOnTodos
-    ? setup.returnLayout
-    : VIEWS.includes(config.view)
-      ? config.view
-      : 'list';
+  // `view: todos` names the first layout the list writes, whether or not the card starts on To-dos.
+  const onTodos = setup.kind === 'mixed' && (config.view as string) === 'todos';
+  const layout = onTodos ? setup.returnLayout : VIEWS.includes(config.view) ? config.view : 'list';
   return {
     ...(written === undefined ? {} : { written }),
     layouts: VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
     todos: setup.kind === 'mixed' && setup.reachable,
     todosOption: setup.kind === 'mixed' && !viewFullSizeOnly(config),
     starting: setup.startsOnTodos ? 'todos' : layout,
-    returnsToFirst: setup.startsOnTodos,
+    returnsToFirst: onTodos,
     unwrittenOffersTodos: true,
   };
 }
