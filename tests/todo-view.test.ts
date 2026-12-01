@@ -15,7 +15,7 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
-import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { ringColor } from '../src/todos/colors';
 import { SEND_TIMEOUT } from '../src/todos/ops';
 import { grow, oneLine } from '../src/todos/popover';
@@ -1878,5 +1878,148 @@ describe('Clear, at the end of a Completed heading', () => {
     expect(forced.map((each) => [each.property, each.value])).toEqual([
       ['outline', '1px solid Highlight'],
     ]);
+  });
+});
+
+describe('All on a card with room (backlog item 545)', () => {
+  const frames = { request: window.requestAnimationFrame, cancel: window.cancelAnimationFrame };
+
+  beforeEach(() => {
+    modality.keyboard = false;
+    // A frame on the fake clock: happy-dom's runs on the real one, whenever Node gets to it.
+    window.requestAnimationFrame = (callback) =>
+      setTimeout(() => callback(Date.now()), 16) as unknown as number;
+    window.cancelAnimationFrame = (id) => clearTimeout(id);
+  });
+
+  afterEach(() => {
+    window.requestAnimationFrame = frames.request;
+    window.cancelAnimationFrame = frames.cancel;
+  });
+
+  /** Twelve dated chores and ten undated groceries: both lists hold more than the floor. */
+  async function many(config: Record<string, unknown>): Promise<Card> {
+    const at = home();
+    const card = await mount(config, at);
+    at.fake.push(
+      CHORES,
+      Array.from({ length: 12 }, (_, n) =>
+        pushed(`c${n}`, `Chore ${n}`, { due: `2026-11-${String(21 + n).padStart(2, '0')}` }),
+      ),
+    );
+    at.fake.push(
+      SHOPPING,
+      Array.from({ length: 10 }, (_, n) => pushed(`s${n}`, `Item ${n}`)),
+    );
+    await settle([card]);
+    return card;
+  }
+
+  /** Hands the board's observer the pane's size and its probes', and lets it commit them. */
+  async function measure(card: Card, room = 600, width = 1100): Promise<void> {
+    deliverWidth($(card, '.todo-pane-body')!, width, room);
+    for (const [name, height] of [
+      ['board-head', 56],
+      ['board-row1', 44],
+      ['board-row2', 49.6],
+      ['board-row3', 70],
+      ['board-more', 44],
+      ['board-state', 44],
+    ] as const) {
+      deliverWidth($(card, `[data-measure="${name}"]`)!, 280, height);
+    }
+    await vi.advanceTimersByTimeAsync(20);
+    await settle([card]);
+  }
+
+  /** The rows each tile draws. */
+  const drawn = (card: Card) =>
+    $$(card, '.todo-board-card').map((tile) => tile.querySelectorAll('.todo-row').length);
+
+  it('fills a card of fixed height, each list in a column of its own', async () => {
+    const card = await many({ ...LIST_CARD, view: 'todos', card_height: '700px' });
+    // Unmeasured, the floor and the stylesheet's columns.
+    expect(drawn(card)).toEqual([5, 5]);
+    expect($(card, '.todo-board')!.getAttribute('style')).toBeNull();
+    await measure(card);
+    // 600 px: ten chores and "+2 more", every grocery.
+    expect(drawn(card)).toEqual([10, 10]);
+    expect(text($(card, '.todo-board-card .todo-more'))).toBe('+2 more');
+    expect($(card, '.todo-board')!.getAttribute('style')).toBe(
+      'grid-template-columns: repeat(2, minmax(0, 1fr))',
+    );
+    // The probes are drawn nowhere a viewer or a screen reader meets.
+    const probes = $(card, '.todo-board-probes')!;
+    expect(probes.getAttribute('aria-hidden')).toBe('true');
+    expect(probes.hasAttribute('inert')).toBe(true);
+  });
+
+  it('keeps the floor on a card whose height is its content', async () => {
+    const card = await many({
+      entities: [],
+      todo_lists: [CHORES, SHOPPING],
+      toolbar: { show: true },
+    });
+    await measure(card, 2000);
+    expect(drawn(card)).toEqual([5, 5]);
+  });
+
+  it('keeps its plan while a pointer is down in the pane and for 5 s after', async () => {
+    const card = await many({ ...LIST_CARD, view: 'todos', card_height: '700px' });
+    await measure(card);
+    expect(drawn(card)).toEqual([10, 10]);
+    const row = $(card, '.todo-board-card .todo-body')!;
+    row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    // The room shrinks under the press: nothing moves.
+    await measure(card, 300);
+    expect(drawn(card)).toEqual([10, 10]);
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS - 100);
+    await settle([card]);
+    expect(drawn(card)).toEqual([10, 10]);
+    // Quiet for 5 s: made anew for the room there is.
+    await vi.advanceTimersByTimeAsync(200);
+    await settle([card]);
+    expect(drawn(card)).toEqual([5, 5]);
+  });
+
+  it('draws a to-do added to an empty list while the plan is held', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, view: 'todos', card_height: '700px' }, at);
+    at.fake.push(SHOPPING, []);
+    await settle([card]);
+    await measure(card);
+    expect(text($$(card, '.todo-board-card')[1].querySelector('.todo-empty'))).toBe('All done');
+    $(card, '.todo-board-card .todo-body')!.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
+    );
+    at.fake.push(SHOPPING, [pushed('m1', 'Milk')]);
+    await settle([card]);
+    const shopping = $$(card, '.todo-board-card')[1];
+    expect(shopping.querySelector('.todo-empty')).toBeNull();
+    expect(shopping.querySelectorAll('.todo-row')).toHaveLength(1);
+  });
+
+  it('makes its plan anew 5 s after the press that came back to All', async () => {
+    const card = await many({ ...LIST_CARD, view: 'todos', card_height: '700px' });
+    await measure(card);
+    expect(drawn(card)).toEqual([10, 10]);
+    /** A press on a destination, as a pointer makes it. */
+    const choose = async (at: string) => {
+      const target = $(card, `.todo-rail [data-at="${at}"]`)!;
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      target.click();
+      await settle([card]);
+    };
+    await choose('today');
+    await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS + 100);
+    await choose('all');
+    // The room shrinks while the press still holds the plan.
+    await measure(card, 300);
+    expect(drawn(card)).toEqual([10, 10]);
+    await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS);
+    await settle([card]);
+    expect(drawn(card)).toEqual([5, 5]);
   });
 });

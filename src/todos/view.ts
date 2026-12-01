@@ -20,6 +20,7 @@ import type { TemplateResult } from 'lit';
 
 import { sharedAdd } from './add';
 import { createAddRows } from './add-row';
+import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } from './board-plan';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { type DragSource, type Drop, attachDrag } from './drag';
 import {
@@ -97,6 +98,20 @@ const MENU_PARTS: MenuParts = {
   page: 'layout-menu-page',
 };
 
+/** What the All board measures, from its pane and its probes (backlog item 545). */
+interface BoardReadings extends BoardMetrics {
+  /** The pane's height, which the board has where the card's height is its own. */
+  readonly room: number;
+  /** The pane's width, its scrollbar included, so one appearing never changes the columns. */
+  readonly width: number;
+  /** The board's gap between columns. */
+  readonly columnGap: number;
+  /** A row of one line, of two (its due), and of three (a status line under them). */
+  readonly row1: number;
+  readonly row2: number;
+  readonly row3: number;
+}
+
 /** The To-dos view's handle, with what `◧` and the toolbar's + reach. */
 export interface ViewSurface extends TodoSurfaceHandle {
   /** Where the pane is. */
@@ -142,6 +157,28 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   let redrawFrame: number | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let popoverOpen = false;
+  /** What the All board last measured: kept across bodies, so a return draws its plan at once. */
+  let boardReadings: BoardReadings | undefined;
+  /** The board's plan as last drawn, held while the viewer works in the pane (backlog item 545). */
+  let boardPlan:
+    | {
+        readonly lists: string;
+        readonly columns: number;
+        readonly counts: ReadonlyMap<string, number>;
+      }
+    | undefined;
+  /** The sizes the board's observer last reported, by what each element measures. */
+  const boardSizes = new Map<Element, { inline: number; block: number }>();
+  let boardObserver: ResizeObserver | undefined;
+  const boardObserved = new Set<Element>();
+  /** Cancels the board's reading asked for in the next frame, by the API that asked for it. */
+  let cancelBoardFrame: (() => void) | undefined;
+  /** Whether a pointer is down in the view, which holds the board's plan. */
+  let pointerDown = false;
+  /** Until when the board's plan stays held after the viewer last pressed, typed or dragged. */
+  let quietUntil = 0;
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  let disposed = false;
   /** The rail's one Tab stop where the arrows left it; the selected choice until they move it. */
   let railStop: Destination | undefined;
   let confirming: { listId: string; uids: string[] } | undefined;
@@ -250,6 +287,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     if (next !== destination) {
       releaseSettled(model);
       destination = next;
+      boardPlan = undefined;
       restoreScroll = true;
       notice = undefined;
       if (grab) putBack(false);
@@ -509,12 +547,53 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   // THE FOLD TIMER (spec §7.7)
   //---------------------------------------------------------------------------
 
-  /** Something happened in the pane: the fold waits for 5 s of quiet again. */
+  /**
+   * Something happened in the pane: the fold waits for 5 s of quiet again, and so does the board's
+   * plan, which is made anew once they pass.
+   */
   function touch(): void {
+    if (disposed) return;
+    quietUntil = Date.now() + FOLD_IDLE_MS;
+    clearTimeout(quiet);
+    // Whatever the press chose, All included: the plan held until then is made anew after.
+    quiet = setTimeout(() => {
+      quiet = undefined;
+      if (destination === 'all') host.requestUpdate();
+    }, FOLD_IDLE_MS);
     clearTimeout(idle);
     if (!kept.size) return;
     idle = setTimeout(fold, FOLD_IDLE_MS);
   }
+
+  /** The pointer down in the view is up: the board's plan waits 5 s more. */
+  const stopPointer = () => {
+    if (!pointerDown) return;
+    pointerDown = false;
+    document.removeEventListener('pointerup', stopPointer, true);
+    document.removeEventListener('pointercancel', stopPointer, true);
+    touch();
+  };
+
+  /**
+   * Whether the board's plan is held, as the sidebar's is (spec §6.6): a pointer down, keyboard
+   * focus in the pane, a popover, a drag, a row kept in place, or less than 5 s since the last of
+   * them. Focus a tap left behind does not hold it.
+   *
+   * @returns Whether it is
+   */
+  const boardHeld = () => {
+    const active = deepActive();
+    const pane = root()?.querySelector('.todo-pane');
+    return (
+      pointerDown ||
+      popoverOpen ||
+      dragging ||
+      !!grab ||
+      kept.size > 0 ||
+      (modality.keyboard && !!active && !!pane?.contains(active)) ||
+      Date.now() < quietUntil
+    );
+  };
 
   /** The pane was quiet: settled kept rows fold, unless their group holds the viewer's work. */
   function fold(): void {
@@ -1294,44 +1373,172 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     </header>`;
   };
 
+  /**
+   * Whether the card's height is its own, which the view fills, rather than its content's (spec
+   * §7.9): the card says so by giving the view a flex basis of nothing (`--calendar-card-content-flex`).
+   *
+   * @returns Whether it is
+   */
+  const fillsHeight = () =>
+    host
+      .root()
+      ?.querySelector<HTMLElement>('ha-card')
+      ?.style.getPropertyValue('--calendar-card-content-flex')
+      .trim() === '1 1 0';
+
+  /**
+   * A row's height on the board, as its probe measured it: one line, two with its due, three with
+   * a status line under them.
+   *
+   * @param row - The row
+   * @param measured - What the board measured
+   * @returns Its height
+   */
+  const boardRowHeight = (row: RowModel, measured: BoardReadings) => {
+    const lines =
+      1 + (row.item.due.kind === 'none' ? 0 : 1) + (checkoffText(row.intent, strings()) ? 1 : 0);
+    return lines === 1 ? measured.row1 : lines === 2 ? measured.row2 : measured.row3;
+  };
+
+  /**
+   * The board's columns and each tile's rows (backlog item 545, `board-plan.ts`): the floor until
+   * the board is measured; then the plan, held while the viewer works in the pane, and made anew
+   * when the lists change, the hold ends, or the width can no longer keep its columns.
+   *
+   * @param model - The model
+   * @param orders - Each list's open rows, as its tile orders them
+   * @returns The columns, undefined for the stylesheet's, and each tile's rows
+   */
+  const planAll = (model: Model, orders: ReadonlyArray<readonly RowModel[]>) => {
+    const measured = boardReadings;
+    if (!measured) {
+      return { columns: undefined, counts: orders.map((rows) => boardFloor(rows.length)) };
+    }
+    const lists = model.lists.map((list) => list.id).join('\n');
+    const held = boardPlan;
+    if (
+      held?.lists === lists &&
+      boardHeld() &&
+      columnsFit(held.columns, measured.width, measured.columnGap)
+    ) {
+      // Never under the floor of the rows a list holds now: a to-do added to an empty list while
+      // the plan is held is drawn, not counted under an "All done" that is no longer true.
+      return {
+        columns: held.columns,
+        counts: model.lists.map((list, at) =>
+          Math.max(held.counts.get(list.id) ?? 0, boardFloor(orders[at].length)),
+        ),
+      };
+    }
+    const fixed = fillsHeight();
+    const columns = boardColumns(model.lists.length, measured.width, measured.columnGap, fixed);
+    const counts = planBoard(
+      model.lists.map((list, at) => ({
+        rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
+      })),
+      columns,
+      fixed ? measured.room : null,
+      measured,
+      PAGE_ROWS,
+    );
+    boardPlan = {
+      lists,
+      columns,
+      counts: new Map(model.lists.map((list, at) => [list.id, counts[at]])),
+    };
+    return { columns, counts };
+  };
+
+  /**
+   * The hidden probes the board is measured by: a tile's header, a row of one, two and three
+   * lines, a "+N more" line and a state line, built of the elements the real ones are and never
+   * planned. A list with a label draws it in its header, so the header probe carries one where any
+   * list has one: a picture may stand taller than its text.
+   *
+   * @param model - The model
+   * @returns The probes
+   */
+  const boardProbes = (model: Model) => {
+    const labeled = model.lists.find((list) => session.label(list) !== nothing);
+    return html`<div class="todo-board-probes" aria-hidden="true" inert>
+      <div class="todo-board-probe" data-measure="board-head">
+        <header class="todo-card-head">
+          <h3 class="todo-card-heading">
+            <button type="button" class="todo-route" tabindex="-1">
+              ${labeled ? session.mark(labeled) : nothing}<span class="todo-list-name">M</span>
+            </button>
+          </h3>
+        </header>
+      </div>
+      <div class="todo-board-probe">
+        <div class="todo-rows">
+          ${[1, 2, 3].map(
+            (lines) =>
+              html`<div class="todo-row" data-measure=${`board-row${lines}`}>
+                <label class="todo-check"
+                  ><input type="checkbox" class="todo-ring" tabindex="-1"
+                /></label>
+                <button type="button" class="todo-body" tabindex="-1">
+                  <span class="todo-text"
+                    ><span class="todo-title">M</span
+                    >${lines > 1 ? html`<span class="todo-meta">M</span>` : nothing}${lines > 2 ? html`<span class="todo-line-status">M</span>` : nothing}</span
+                  >
+                </button>
+              </div>`,
+          )}
+        </div>
+        <button type="button" class="todo-more todo-link" tabindex="-1" data-measure="board-more">
+          M ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+        </button>
+        <p class="todo-empty" data-measure="board-state">M</p>
+      </div>
+    </div>`;
+  };
+
   /** All (spec §7.5): a board of list cards, in configuration order. */
   const renderAll = (model: Model): TemplateResult => {
     const s = strings();
-    return html`<div class="todo-board">
-      ${repeat(
-        model.lists,
-        (list) => list.id,
-        (list) => {
-          const state = listState(list);
-          const { rows, more } = boardRows(drawnOrder(list, openRows(list, kept)));
-          return html`<section
-            class="todo-board-card"
-            aria-label=${list.name}
-            data-group=${`board:${list.id}`}
-          >
-            ${boardHeader(list)}
-            ${
-              state ??
-              (rows.length
-                ? html`${renderRows(model, rows, `board:${list.id}`, dueMeta)}
-                  ${
-                    more
-                      ? html`<button
-                          type="button"
-                          class="todo-more todo-link"
-                          @click=${() => handoff(`list:${list.id}`)}
-                        >
-                          ${session.inDirection(fill(session.t().moreEvents, { count: more }))}
-                          ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
-                        </button>`
-                      : nothing
-                  }`
-                : html`<p class="todo-empty">${s.allDone}</p>`)
-            }
-          </section>`;
-        },
-      )}
-    </div>`;
+    const orders = model.lists.map((list) => drawnOrder(list, openRows(list, kept)));
+    const { columns, counts } = planAll(model, orders);
+    return html`<div
+        class="todo-board"
+        style=${columns ? `grid-template-columns: repeat(${columns}, minmax(0, 1fr))` : nothing}
+      >
+        ${repeat(
+          model.lists,
+          (list) => list.id,
+          (list, at) => {
+            const state = listState(list);
+            const { rows, more } = boardRows(orders[at], counts[at]);
+            return html`<section
+              class="todo-board-card"
+              aria-label=${list.name}
+              data-group=${`board:${list.id}`}
+            >
+              ${boardHeader(list)}
+              ${
+                state ??
+                (rows.length
+                  ? html`${renderRows(model, rows, `board:${list.id}`, dueMeta)}
+                    ${
+                      more
+                        ? html`<button
+                            type="button"
+                            class="todo-more todo-link"
+                            @click=${() => handoff(`list:${list.id}`)}
+                          >
+                            ${session.inDirection(fill(session.t().moreEvents, { count: more }))}
+                            ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+                          </button>`
+                        : nothing
+                    }`
+                  : html`<p class="todo-empty">${s.allDone}</p>`)
+              }
+            </section>`;
+          },
+        )}
+      </div>
+      ${boardProbes(model)}`;
   };
 
   /** Remove Completed Items, its confirmation and its progress, for one list (spec §3.7). */
@@ -1689,6 +1896,111 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     target.focus();
   };
 
+  //---------------------------------------------------------------------------
+  // MEASURING THE BOARD (backlog item 545)
+  //---------------------------------------------------------------------------
+
+  /** Reads what the board's observer reported, together, and commits a changed reading once. */
+  const commitBoard = () => {
+    cancelBoardFrame = undefined;
+    if (disposed) return;
+    const surface = root();
+    const probes = surface?.querySelector('.todo-board-probes');
+    if (!surface || !probes) return;
+    const pane = surface.querySelector('.todo-pane-body');
+    const size = (element: Element | null | undefined, side: 'inline' | 'block') =>
+      element ? boardSizes.get(element)?.[side] : undefined;
+    const probe = (name: string) => size(probes.querySelector(`[data-measure="${name}"]`), 'block');
+    const values = [
+      size(pane, 'block'),
+      size(pane, 'inline'),
+      probe('board-head'),
+      probe('board-row1'),
+      probe('board-row2'),
+      probe('board-row3'),
+      probe('board-more'),
+      probe('board-state'),
+    ];
+    if (values.some((value) => value === undefined || !(value > 0))) return;
+    const [room, width, head, row1, row2, row3, more, state] = values as number[];
+    const board = surface.querySelector('.todo-board');
+    const style = board ? getComputedStyle(board) : undefined;
+    const px = (value: string | undefined) => {
+      const parsed = Number.parseFloat(value ?? '');
+      return Number.isFinite(parsed) ? parsed : 12;
+    };
+    const next: BoardReadings = {
+      room,
+      width,
+      head,
+      row1,
+      row2,
+      row3,
+      more,
+      state,
+      gap: px(style?.rowGap),
+      columnGap: px(style?.columnGap),
+    };
+    const was = boardReadings;
+    if (
+      was &&
+      (Object.keys(next) as Array<keyof BoardReadings>).every((at) => next[at] === was[at])
+    ) {
+      return;
+    }
+    boardReadings = next;
+    host.requestUpdate();
+  };
+
+  /** Asks for one reading of the board in the next frame. */
+  const scheduleBoard = () => {
+    if (cancelBoardFrame || disposed) return;
+    // A frame and a timer are numbered apart, so each is canceled only by its own API.
+    if (typeof requestAnimationFrame === 'function') {
+      const id = requestAnimationFrame(commitBoard);
+      cancelBoardFrame = () => cancelAnimationFrame(id);
+    } else {
+      const id = setTimeout(commitBoard, 0);
+      cancelBoardFrame = () => clearTimeout(id);
+    }
+  };
+
+  /**
+   * Watches what the board is measured by while it is drawn: the pane, for its height and its
+   * width with the scrollbar, and every probe; nothing while another destination shows.
+   *
+   * @param surface - The view's surface, or null once the body switched away
+   */
+  const observeBoard = (surface: HTMLElement | null) => {
+    const probes = surface?.querySelector('.todo-board-probes');
+    const pane = surface?.querySelector('.todo-pane-body');
+    const watched = probes && pane ? [pane, ...probes.querySelectorAll('[data-measure]')] : [];
+    if (watched.length && !boardObserver && typeof ResizeObserver === 'function') {
+      boardObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const box = entry.borderBoxSize?.[0];
+          const isPane = entry.target.classList.contains('todo-pane-body');
+          boardSizes.set(entry.target, {
+            inline: box?.inlineSize ?? entry.contentRect.width,
+            block: isPane ? entry.contentRect.height : (box?.blockSize ?? entry.contentRect.height),
+          });
+        }
+        scheduleBoard();
+      });
+    }
+    for (const element of [...boardObserved]) {
+      if (element.isConnected && watched.includes(element)) continue;
+      boardObserver?.unobserve(element);
+      boardObserved.delete(element);
+      boardSizes.delete(element);
+    }
+    for (const element of watched) {
+      if (boardObserved.has(element)) continue;
+      boardObserved.add(element);
+      boardObserver?.observe(element);
+    }
+  };
+
   return {
     destination: () => destination,
     railFits,
@@ -1751,6 +2063,12 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           if (notice !== undefined) {
             notice = undefined;
             host.requestUpdate();
+          }
+          // A pointer down holds the board's plan until it is up (backlog item 545).
+          if (!pointerDown) {
+            pointerDown = true;
+            document.addEventListener('pointerup', stopPointer, true);
+            document.addEventListener('pointercancel', stopPointer, true);
           }
           touch();
         }}
@@ -1884,6 +2202,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         observed = undefined;
         if (kept.size) releaseSettled(session.model());
         if (grab) putBack(false);
+        boardPlan = undefined;
+        observeBoard(null);
         kit.menu.closeMenus(host.root() ?? document, 'todos');
         restoreScroll = true;
         return;
@@ -1902,6 +2222,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           }),
         };
       }
+      observeBoard(surface);
       // A held row whose run changed under it, an item added or gone, is put back; otherwise it
       // stays where the keyboard put it, whatever the render drew.
       if (grab) {
@@ -1999,7 +2320,16 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     },
 
     dispose(): void {
+      disposed = true;
       clearTimeout(idle);
+      clearTimeout(quiet);
+      cancelBoardFrame?.();
+      cancelBoardFrame = undefined;
+      boardObserver?.disconnect();
+      boardObserver = undefined;
+      boardObserved.clear();
+      document.removeEventListener('pointerup', stopPointer, true);
+      document.removeEventListener('pointercancel', stopPointer, true);
       observer?.disconnect();
       observer = undefined;
       cancelRedraw();

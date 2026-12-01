@@ -8,6 +8,7 @@
  * acknowledged is done at once, in its counts too, and a cancel or failure restores it.
  */
 
+import { boardFloor } from './board-plan';
 import type { Intent } from './checkoff';
 import { linkedColor, listColors, ringColor } from './colors';
 import { type ResolvedTodos, listLabel } from './config';
@@ -362,18 +363,20 @@ export function completedRows(list: ListModel, kept: Kept): RowModel[] {
     .sort((a, b) => at(b) - at(a) || a.item.providerIndex - b.item.providerIndex);
 }
 
-/** How many rows a board card draws, and the line after them (spec §7.5). */
-export const BOARD_ROWS = 5;
-
 /**
- * A board card's rows: up to five, six where that is all, else five and "+N more".
+ * A board card's rows: as many as its plan gives it (`board-plan.ts`), and how many "+N more"
+ * counts. Unplanned, the floor: up to five, six where that is all, else five and "+N more".
  *
  * @param rows - The list's open rows, in order
+ * @param count - The rows it draws
  * @returns The rows drawn, and how many are not
  */
-export function boardRows(rows: readonly RowModel[]): { rows: readonly RowModel[]; more: number } {
-  if (rows.length <= BOARD_ROWS + 1) return { rows, more: 0 };
-  return { rows: rows.slice(0, BOARD_ROWS), more: rows.length - BOARD_ROWS };
+export function boardRows(
+  rows: readonly RowModel[],
+  count = boardFloor(rows.length),
+): { rows: readonly RowModel[]; more: number } {
+  if (rows.length <= count) return { rows, more: 0 };
+  return { rows: rows.slice(0, count), more: rows.length - count };
 }
 
 /** The numbers the rail and the title menu show (spec §3.6). */
