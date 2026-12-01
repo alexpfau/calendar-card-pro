@@ -26,7 +26,7 @@ export const ICON_CHEVRON = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.5
 /** Add. */
 export const ICON_PLUS = 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z';
 
-/** The title menu's button. */
+/** A button that opens a menu: the title menu's, and the add row's date and time. */
 export const ICON_MENU = 'M7,10L12,15L17,10H7Z';
 
 /** The overdue entry's glyph (`mdiAlertCircleOutline`, spec §4.1). */
@@ -37,14 +37,21 @@ export const ICON_OVERDUE =
 export const ICON_CLOCK =
   'M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z';
 
-/** A date chip, and Pick a Date… (mdi calendar-blank-outline's frame with a day marked). */
+/** The add row's date button (mdi calendar). */
 export const ICON_DATE =
   'M19 19H5V8H19M16 1V3H8V1H6V3H5C3.89 3 3 3.89 3 5V19A2 2 0 0 0 5 21H19A2 2 0 0 0 21 19V5C21 3.89 20.1 3 19 3H18V1M17 12H12V17H17V12Z';
+
+/** The frame a date menu's row writes its day number in: mdi calendar without its marked day. */
+export const ICON_DAY =
+  'M19 19H5V8H19M16 1V3H8V1H6V3H5C3.89 3 3 3.89 3 5V19A2 2 0 0 0 5 21H19A2 2 0 0 0 21 19V5C21 3.89 20.1 3 19 3H18V1Z';
+
+/** A menu's chosen row (mdi check). */
+export const ICON_CHECK = 'M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z';
+
+/** A menu's row that opens the browser's own picker (mdi dots-horizontal). */
+export const ICON_DOTS =
+  'M16,12A2,2 0 0,1 18,10A2,2 0 0,1 20,12A2,2 0 0,1 18,14A2,2 0 0,1 16,12M10,12A2,2 0 0,1 12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12M4,12A2,2 0 0,1 6,10A2,2 0 0,1 8,12A2,2 0 0,1 6,14A2,2 0 0,1 4,12Z';
 
 /** The details of a to-do or a draft (mdi information-outline). */
 export const ICON_INFO =
   'M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z';
-
-/** A chip's × (mdi close). */
-export const ICON_CLEAR =
-  'M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z';

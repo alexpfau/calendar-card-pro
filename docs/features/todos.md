@@ -439,19 +439,27 @@ view: todos
 ### Adding From a List
 
 A list's page in the To-dos view starts with **Add item**, so a to-do goes on the list in one line
-with no form to open. Press it and it opens under the title: a **Notes** line, and the days
-**Today**, **Tomorrow**, **This Weekend**, **Next Week** and **Pick a Date…**, for a quick due date.
+with no form to open. Press it and it opens under the title: a **Notes** line, then **Add Date**,
+which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 
-- It offers only what the list keeps: notes where it keeps them, the days where it keeps dates, and
-  **Add Time** once a day is set where it keeps times. A list that keeps a date only with a time
-  asks for one. A shopping list that keeps titles alone shows **Add** and its **ⓘ** alone.
-- **Return** adds it and keeps the field open, empty, for the next one; **Shift+Return** starts a
-  new line in the notes. **Escape** first clears what was typed, then closes the field.
-- What you typed stays when you leave the field, until you add it or clear it.
+- The date menu offers **Today**, **Tomorrow**, **This Weekend** and **Next Week**, each with its
+  date, then **Pick a Date…** for any other. **No date** takes the date away again.
+- Once a day is set, **Add Time** opens the times **Morning**, **Noon**, **Afternoon**,
+  **Evening** and **Night** (9:00, 12:00, 15:00, 18:00 and 21:00, in the card's clock), and
+  **Pick a Time…**.
+- It offers only what the list keeps: notes where it keeps them, a date where it keeps dates, and a
+  time where it keeps times. A list that keeps a date only with a time opens the times as soon as a
+  day is picked. A shopping list that keeps titles alone shows **Cancel**, **Add** and its **ⓘ**.
+- **Return** in the title adds it and keeps the field open, empty, for the next one. In the notes,
+  **Return** starts a new line and **Ctrl+Return** (**⌘+Return** on a Mac) adds.
+- **Cancel** throws away what you typed and closes the field. **Escape** first clears what was
+  typed, then closes the field.
+- What you typed stays when you press somewhere else, until you add it or cancel it. It stays while
+  you look at another list or layout, and when you close the card opened full size.
 - **This Weekend** is the next day of the weekend, or today on a weekend, and **Next Week** the
   first day of next week, as the card's
   [`first_day_of_week`](/reference/configuration#week-numbers-horizontal-separators) counts weeks.
-- The **ⓘ** beside **Add** opens the full form with everything typed, for another list.
+- The **ⓘ** at the end of the title opens the full form with everything typed, for another list.
 - With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details as a
   press on the to-do does. On a touch screen, press the to-do.
 

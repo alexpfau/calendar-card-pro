@@ -1356,6 +1356,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     updated(): void {
       cancelRedraw();
       rowDrag.updated();
+      addRows.updated();
       const surface = root();
       if (!surface) {
         // The body switched away: the observer goes, and settled kept rows with it (spec §7.7).
@@ -1447,6 +1448,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       observer = undefined;
       cancelRedraw();
       rowDrag.dispose();
+      addRows.dispose();
       session.watchers.delete(watch);
       stopModality();
     },

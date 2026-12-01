@@ -1,29 +1,54 @@
 /**
- * A list's add row in the To-dos view (spec §7.6, backlog item 502): a field that opens into a
- * small inline form while it has focus or holds a draft. Under the title it offers what the list
- * keeps and nothing else: a Notes line (bit 64), and date chips (bit 16 or 32): Today, Tomorrow,
- * This Weekend, Next Week and Pick a Date…, then Add Time once a date is set where the list keeps
- * times (bit 32), or a required time where it keeps no date alone (mask 103). Add and the draft's
- * (i), which carries the draft into the full add form, end the chips' line.
+ * A list's add row in the To-dos view (spec §7.6, backlog items 502 and 543): a field that opens
+ * into a small inline form while it has focus or holds a draft. Under the title, which wraps and
+ * grows as the notes do, it offers what the list keeps and nothing else: a Notes line (bit 64), and
+ * on one line a date button (bit 16 or 32) and, once a day is set where the list keeps times (bit
+ * 32), a time button, each opening the card's own menu of presets; then Cancel and Add. The draft's
+ * (i), which carries the draft into the full add form, ends the title's line.
  *
- * Only Return or Add sends (Return in the notes too, Shift+Return starts a line there); blur
- * neither sends nor discards. After a send the row stays open, emptied, its title focused, for the
- * next one. Escape steps back: an open date or time field first, then the draft, then the row.
+ * Only Return in the title, Ctrl or Cmd+Return anywhere in the row, or Add sends; Return in the
+ * notes starts a line. A press elsewhere neither sends nor discards: a draft stays in view, its
+ * outline quieter, and an empty row closes. Cancel discards the draft and closes the row. After a
+ * send the row stays open, emptied, its title focused, for the next one. Escape steps back: a
+ * native picker first, then the draft, then the row; an open menu closes itself first.
+ *
+ * Drafts outlive the view: they are kept by card and row for as long as the page, so a draft
+ * survives switching list, destination or layout, and the overlay's card, which shares its opener's
+ * id, hands its drafts back to the card when it closes (backlog item 543).
  */
 
 import type { TemplateResult } from 'lit';
 
 import { type Due, NO_DUE, dueState } from './due';
-import { ICON_CLEAR, ICON_CLOCK, ICON_DATE, ICON_INFO } from './icons';
+import {
+  ICON_CHECK,
+  ICON_CLOCK,
+  ICON_DATE,
+  ICON_DAY,
+  ICON_DOTS,
+  ICON_INFO,
+  ICON_MENU,
+} from './icons';
 import type { ListModel } from './model';
 import type { AddOperation } from './ops';
-import { type AddSeed, type DueDraft, dateValue, draftOf, dueFrom, reasonText } from './popover';
+import {
+  type AddSeed,
+  type DueDraft,
+  dateValue,
+  draftOf,
+  dueFrom,
+  grow,
+  oneLine,
+  reasonText,
+} from './popover';
 import { encodeId } from './row';
 import type { Session } from './session';
-import { dayName, dueText, fill, relativeDay } from './text';
+import type { TodoStrings } from './strings';
+import { dayName, daysFrom, dueText, fill, relativeDay, shortDate, timeText } from './text';
 import { addData } from './writes';
+import type { MenuParts } from '../rendering/menu';
 
-/** A send from a list's add row, drawn under its field until it lands (spec §3.5). */
+/** A send from an add row, drawn under its field until it lands (spec §3.5). */
 interface Pending {
   readonly title: string;
   readonly notes: string;
@@ -34,26 +59,62 @@ interface Pending {
   uncertainAt?: number;
 }
 
-/** What a list's row holds while it is typed into. */
+/** What a draft holds: what was typed and chosen. */
 interface Draft {
-  title: string;
-  notes: string;
-  due: DueDraft;
+  readonly title: string;
+  readonly notes: string;
+  readonly due: DueDraft;
+}
+
+/** How a row is drawn in one view, which no other view shares. */
+interface RowState {
   /** Whether the row is open: it took focus and was not closed since. */
   open: boolean;
-  /** Which native field a chip opened, until it is set or left. */
+  /** Which native field a menu's last row opened, until it is set or left. */
   picking?: 'date' | 'time';
-  /** Whether Add was pressed while a required time was empty, which shows its error ink. */
+  /** Whether a send was tried while a required time was empty, which shows its error ink. */
   touched: boolean;
 }
 
-/** The days the date chips name, as local dates. */
+/** Where a view draws an add row, for a view that draws more than one for a list. */
+export interface AddRowPlace {
+  /** Tells two rows of one list in one view apart; the list's id where omitted. */
+  readonly key?: string;
+  /** The due a fresh draft starts with, which counts as nothing chosen; none where omitted. */
+  readonly due?: Due;
+}
+
+/** The days the date menu names, as local dates. */
 export interface Presets {
   readonly today: Date;
   readonly tomorrow: Date;
   readonly weekend: Date;
   readonly nextWeek: Date;
 }
+
+/** The hours the time menu names, with the word for each (Apple Reminders' set). */
+export const TIME_PRESETS = [
+  [9, 'morning'],
+  [12, 'noon'],
+  [15, 'afternoon'],
+  [18, 'evening'],
+  [21, 'night'],
+] as const satisfies ReadonlyArray<readonly [number, keyof TodoStrings]>;
+
+/** The card's menus, which the add row's date and time menus are. */
+const MENU_PARTS: MenuParts = {
+  kind: 'todos',
+  surface: 'layout-menu-surface',
+  page: 'layout-menu-page',
+};
+
+/**
+ * Every card's drafts on the page, by card id and row. The overlay's card takes its opener's id,
+ * so a draft typed in either is the other's too; nothing is stored, so a reload ends them.
+ */
+const drafts = new Map<string, Draft>();
+/** What draws each card's add rows again, by card id, so a draft typed in one shows in the other. */
+const redraws = new Map<string, Set<() => void>>();
 
 /**
  * The days of a language's weekend, 0 for Sunday, from the browser's week data where it has it,
@@ -77,9 +138,9 @@ export function weekendDays(locale: string): number[] {
 }
 
 /**
- * The days the chips name on a day (Apple Reminders' set): today, tomorrow, the weekend's first
- * day, or today within it, and the first day of next week. Days are counted on the calendar, so a
- * clock change between them moves nothing.
+ * The days the date menu names on a day (Apple Reminders' set): today, tomorrow, the weekend's
+ * first day, or today within it, and the first day of next week. Days are counted on the
+ * calendar, so a clock change between them moves nothing.
  *
  * @param now - The moment
  * @param firstDay - The day weeks start on, 0 for Sunday
@@ -101,6 +162,12 @@ export function presets(now: Date, firstDay: number, weekend: readonly number[])
   };
 }
 
+/** Whether two drafts of a due say the same: both undated, or the same day and time. */
+function sameDraft(a: DueDraft, b: DueDraft): boolean {
+  if (!a.on || !b.on) return a.on === b.on;
+  return a.date === b.date && a.timeOn === b.timeOn && (!a.timeOn || a.time === b.time);
+}
+
 /** What the row needs of the view it sits in. */
 export interface AddRowParts {
   readonly session: Session;
@@ -113,9 +180,13 @@ export interface AddRowParts {
 /** A view's add rows. */
 export interface AddRows {
   /** A list's add row, with its pending rows under it. */
-  render(list: ListModel): TemplateResult;
+  render(list: ListModel, place?: AddRowPlace): TemplateResult;
   /** Drops the pending rows left uncertain once the lists changed past them (spec §3.5). */
   prune(changes: number): void;
+  /** Sizes the rows' fields to their words, where the browser cannot (`grow`). */
+  updated(): void;
+  /** Stops drawing again for the card's other views. */
+  dispose(): void;
 }
 
 /**
@@ -126,80 +197,137 @@ export interface AddRows {
  */
 export function createAddRows(parts: AddRowParts): AddRows {
   const { session } = parts;
-  const { host } = session;
-  const { html, nothing } = session.kit.lit;
-  const drafts = new Map<string, Draft>();
+  const { host, kit } = session;
+  const { html, nothing } = kit.lit;
+  const states = new Map<string, RowState>();
+  const seeds = new Map<string, DueDraft>();
+  const pending = new Map<string, Pending[]>();
   /** Set while the row puts focus back itself after closing, which must not open it again. */
   let quietFocus = false;
   /**
    * Set from a pointer's press in a row until just after its click. WebKit focuses no button
-   * pressed, so a press on a chip blurs the title with nothing named to take focus; a row closed
-   * then would draw the chip away before its click lands.
+   * pressed, so a press on a button blurs the title with nothing named to take focus; a row closed
+   * then would draw the button away before its click lands.
    */
   let pressing = false;
-  const pending = new Map<string, Pending[]>();
+
+  const cardId = host.cardId;
+  const redraw = () => host.requestUpdate();
+  if (!redraws.has(cardId)) redraws.set(cardId, new Set());
+  redraws.get(cardId)!.add(redraw);
 
   const empty = (): DueDraft => draftOf(NO_DUE, new Date());
-  const draftOfList = (listId: string): Draft => {
-    let draft = drafts.get(listId);
-    if (!draft) {
-      draft = { title: '', notes: '', due: empty(), open: false, touched: false };
-      drafts.set(listId, draft);
+  const seedOf = (rowKey: string) => seeds.get(rowKey) ?? empty();
+  const keyOf = (rowKey: string) => `${host.cardId}\n${rowKey}`;
+  const draftOfRow = (rowKey: string): Draft =>
+    drafts.get(keyOf(rowKey)) ?? { title: '', notes: '', due: seedOf(rowKey) };
+  const stateOf = (rowKey: string): RowState => {
+    let state = states.get(rowKey);
+    if (!state) {
+      state = { open: false, touched: false };
+      states.set(rowKey, state);
     }
-    return draft;
+    return state;
   };
   /** Whether a draft holds anything a viewer typed or chose. */
-  const holds = (draft: Draft) => !!(draft.title || draft.notes || draft.due.on);
-  const clear = (draft: Draft) => {
-    draft.title = '';
-    draft.notes = '';
-    draft.due = empty();
-    draft.picking = undefined;
-    draft.touched = false;
+  const holds = (rowKey: string, draft = draftOfRow(rowKey)) =>
+    !!(draft.title || draft.notes || !sameDraft(draft.due, seedOf(rowKey)));
+
+  /**
+   * Changes a row's draft and draws it again, here and in the card's other views; a draft back to
+   * nothing is let go.
+   *
+   * @param rowKey - The row
+   * @param change - What changes
+   */
+  const write = (rowKey: string, change: Partial<Draft>) => {
+    const next = { ...draftOfRow(rowKey), ...change };
+    if (holds(rowKey, next)) drafts.set(keyOf(rowKey), next);
+    else drafts.delete(keyOf(rowKey));
+    host.requestUpdate();
+    for (const other of redraws.get(host.cardId) ?? []) if (other !== redraw) other();
   };
+  const clear = (rowKey: string) => {
+    write(rowKey, { title: '', notes: '', due: seedOf(rowKey) });
+    const state = stateOf(rowKey);
+    state.picking = undefined;
+    state.touched = false;
+  };
+
+  const svg = (path: string, cls = 'todo-icon') =>
+    html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d=${path}></path>
+    </svg>`;
+  /** A date menu row's calendar, the day of the month written in it. */
+  const dayIcon = (day: number) =>
+    html`<svg
+      class="todo-icon todo-add-day"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d=${ICON_DAY}></path>
+      <text x="12" y="17.6" text-anchor="middle">${day}</text>
+    </svg>`;
+  /** A time menu row's clock, its hour hand on the hour. */
+  const clockIcon = (hour: number) => {
+    const angle = ((hour % 12) / 12) * 2 * Math.PI;
+    const x = (12 + 4.6 * Math.sin(angle)).toFixed(1);
+    const y = (12 - 4.6 * Math.cos(angle)).toFixed(1);
+    return html`<svg
+      class="todo-icon todo-add-clock"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="12" r="8.6"></circle>
+      <path d=${`M12 12V5.8M12 12L${x} ${y}`}></path>
+    </svg>`;
+  };
+
+  /** The row's element for a key, once drawn. */
+  const rowOf = (rowKey: string) =>
+    host.root()?.querySelector<HTMLElement>(`.todo-add-row[data-row="${CSS.escape(rowKey)}"]`) ??
+    null;
 
   /**
    * Writes a draft's title and notes into the row's fields, where they are drawn. Lit sets a field
    * only when the value it drew last changes, and text typed and sent before the card drew again
    * never was drawn, so emptying the draft alone would leave it in the field.
    *
-   * @param listId - The list
+   * @param rowKey - The row
    */
-  const fillFields = (listId: string) => {
-    const draft = draftOfList(listId);
-    const row = rowOf(listId);
-    const title = row?.querySelector<HTMLInputElement>('.todo-add-field');
+  const fillFields = (rowKey: string) => {
+    const draft = draftOfRow(rowKey);
+    const row = rowOf(rowKey);
+    const title = row?.querySelector<HTMLTextAreaElement>('.todo-add-field');
     const notes = row?.querySelector<HTMLTextAreaElement>('.todo-add-notes');
-    if (title) title.value = draft.title;
-    if (notes) notes.value = draft.notes;
+    if (title) {
+      title.value = draft.title;
+      grow(title);
+    }
+    if (notes) {
+      notes.value = draft.notes;
+      grow(notes);
+    }
   };
 
-  const svg = (path: string) =>
-    html`<svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d=${path}></path>
-    </svg>`;
-
-  /** The row's element for a list, once drawn. */
-  const rowOf = (listId: string) =>
-    host.root()?.querySelector<HTMLElement>(`.todo-add-row[data-list="${CSS.escape(listId)}"]`) ??
-    null;
-
   /**
-   * Puts focus on a part of a list's row once the card drew: its title field by default.
+   * Puts focus on a part of a row once the card drew: its title field by default.
    *
-   * @param listId - The list
+   * @param rowKey - The row
    * @param selector - The part
    * @param picker - Whether to open the field's picker too, where the browser offers one
+   * @param quiet - Whether the row stays closed as focus lands, as after Escape or Cancel
    */
   const focusLater = (
-    listId: string,
+    rowKey: string,
     selector = '.todo-add-field',
     picker = false,
     quiet = false,
   ) => {
     void Promise.resolve().then(() => {
-      const target = rowOf(listId)?.querySelector<HTMLInputElement>(selector);
-      // A row Escape closed takes focus back without opening again.
+      const target = rowOf(rowKey)?.querySelector<HTMLInputElement>(selector);
       quietFocus = quiet;
       target?.focus();
       quietFocus = false;
@@ -207,50 +335,86 @@ export function createAddRows(parts: AddRowParts): AddRows {
       try {
         target?.showPicker?.();
       } catch {
-        // Without a user's press or support, the field alone takes the date.
+        // Without a user's press or support, the field alone takes the value.
       }
     });
   };
 
-  /** A draft's due as the list keeps it, dated whatever its time, for the chip that shows it. */
-  const shownDue = (draft: Draft, list: ListModel): Due => {
-    const [y, m, d] = draft.due.date.split('-').map(Number);
-    if (!y) return NO_DUE;
-    const timed = list.keeps.time && (draft.due.timeOn || needsTime(list));
-    if (timed && /^\d{2}:\d{2}$/.test(draft.due.time)) {
-      const [hh, mm] = draft.due.time.split(':').map(Number);
-      return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm).getTime() };
-    }
-    return { kind: 'date', y, m, d };
+  /** Opens a row's date or time menu once the card drew, as a key on its button does. */
+  const openLater = (rowKey: string, which: 'date' | 'time') => {
+    void Promise.resolve().then(() =>
+      rowOf(rowKey)?.querySelector<HTMLElement>(`.todo-picker[data-picker="${which}"]`)?.click(),
+    );
   };
 
   /** Whether a list keeps a date only with a time (mask 103). */
   const needsTime = (list: ListModel) => list.keeps.time && !(list.mask & 16);
 
-  /** A due's words, as a row says them, and whether it is overdue. */
-  const words = (due: Due) => {
-    const now = Date.now();
-    const state = dueState(due, true, now);
-    return { text: dueText(due, state, session.clock(), session.strings().overdue), state };
+  /** A draft's time as set, `HH:MM`, or empty. */
+  const setTime = (due: DueDraft, list: ListModel) =>
+    list.keeps.time && (due.timeOn || needsTime(list)) && /^\d{2}:\d{2}$/.test(due.time)
+      ? due.time
+      : '';
+
+  /** A draft's due as the list keeps it, dated whatever its time, for the form it carries into. */
+  const shownDue = (draft: Draft, list: ListModel): Due => {
+    const [y, m, d] = draft.due.date.split('-').map(Number);
+    if (!y || !draft.due.on) return NO_DUE;
+    const time = setTime(draft.due, list);
+    if (time) {
+      const [hh, mm] = time.split(':').map(Number);
+      return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm).getTime() };
+    }
+    return { kind: 'date', y, m, d };
+  };
+
+  /** A day's words on the date button: Today, Tomorrow, "Sat, Dec 5", or Overdue and the day. */
+  const dateWords = (date: string) => {
+    const [y, m, d] = date.split('-').map(Number);
+    const due: Due = { kind: 'date', y, m, d };
+    const clock = session.clock();
+    const state = dueState(due, true, clock.now);
+    if (state.overdue) {
+      return { text: dueText(due, state, clock, session.strings().overdue), overdue: true };
+    }
+    const day = new Date(y, m - 1, d);
+    const days = daysFrom(day, clock.now);
+    const text =
+      days === 0 || days === 1
+        ? relativeDay(clock.language, days)
+        : shortDate(day, clock.language, clock.now);
+    return { text, overdue: false };
+  };
+
+  /** A time of day, `HH:MM`, in the card's hour cycle. */
+  const timeWords = (time: string) => {
+    const [hh, mm] = time.split(':').map(Number);
+    return timeText(new Date(2026, 0, 1, hh, mm).getTime(), session.clock());
   };
 
   /**
-   * Sends a list's draft (spec §7.6): the title, and its notes and due where the list keeps them;
+   * Sends a row's draft (spec §7.6): the title, and its notes and due where the list keeps them;
    * the row is emptied and stays open, its title focused, a pending row under it until the item
-   * lands. Nothing where the title is empty, or a required time is.
+   * lands. Nothing where the title is empty; where a required time is, its menu opens instead.
    *
    * @param list - The list
+   * @param rowKey - The row
    */
-  const send = (list: ListModel) => {
-    const draft = draftOfList(list.id);
+  const send = (list: ListModel, rowKey: string) => {
+    const draft = draftOfRow(rowKey);
+    const state = stateOf(rowKey);
     const title = draft.title.trim();
     const ops = session.consumer.ops;
-    if (!title || !ops || host.inert() || !list.can.add) return;
+    if (!ops || host.inert() || !list.can.add) return;
+    if (!title) {
+      focusLater(rowKey);
+      return;
+    }
     const due = dueFrom(draft.due, list);
     if (due === null) {
-      draft.touched = true;
+      state.touched = true;
       host.requestUpdate();
-      focusLater(list.id, '.todo-add-time');
+      openLater(rowKey, 'time');
       return;
     }
     const notes = list.keeps.notes ? draft.notes.trim() : '';
@@ -258,7 +422,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = { title, notes: draft.notes, due: draft.due };
-    pending.set(list.id, [...(pending.get(list.id) ?? []), entry]);
+    pending.set(rowKey, [...(pending.get(rowKey) ?? []), entry]);
     ops.add({
       listId: list.id,
       title,
@@ -266,9 +430,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
       bits,
       gate: session.gate(list.id),
       onChange: (add) => {
-        const left = (pending.get(list.id) ?? []).filter((each) => each !== entry);
+        const left = (pending.get(rowKey) ?? []).filter((each) => each !== entry);
         if (add.uid !== undefined || add.outcome === 'confirmed') {
-          pending.set(list.id, left);
+          pending.set(rowKey, left);
         } else if (add.outcome === 'rejected' || add.outcome === 'blocked') {
           entry.failed = reasonText(add.reason, session.strings());
           host.announce(
@@ -284,215 +448,393 @@ export function createAddRows(parts: AddRowParts): AddRows {
       },
     });
     if (entry.failed === undefined) host.announce(session.inDirection(`${title}: ${s.adding}`));
-    clear(draft);
-    draft.open = true;
-    fillFields(list.id);
-    host.requestUpdate();
-    focusLater(list.id);
+    clear(rowKey);
+    state.open = true;
+    fillFields(rowKey);
+    focusLater(rowKey);
   };
 
   /**
-   * Return in a field of the row: sends, except while an input method composes, and in the notes
-   * with Shift, which starts a line.
+   * Closes a row and lets its draft go, as Cancel does. Focus goes back to the closed title for a
+   * key, quietly; a press leaves it where the press put it.
    *
-   * @param list - The list
-   * @param ev - The key
+   * @param rowKey - The row
+   * @param keyed - Whether a key rather than a press asked for it
    */
-  const sendOnReturn = (list: ListModel, ev: KeyboardEvent) => {
-    if (ev.key !== 'Enter' || ev.isComposing) return;
-    if (ev.shiftKey && (ev.target as Element).matches('textarea')) return;
-    ev.preventDefault();
-    send(list);
+  const cancel = (rowKey: string, keyed: boolean) => {
+    clear(rowKey);
+    stateOf(rowKey).open = false;
+    fillFields(rowKey);
+    if (keyed) focusLater(rowKey, undefined, false, true);
   };
 
   /**
-   * Escape anywhere in the row steps back one level: an open date or time field, then the draft,
-   * then the row. Past that it goes on to whatever holds the row.
+   * Keys anywhere in the row but its menus: Ctrl or Cmd+Return sends, and Escape steps back one
+   * level, a native picker first, then the draft, then the row; past that it goes on to whatever
+   * holds the row. A menu's keys are its own (`menuKeys`).
    *
    * @param list - The list
+   * @param rowKey - The row
    * @param ev - The key
    */
-  const escape = (list: ListModel, ev: KeyboardEvent) => {
+  const rowKeys = (list: ListModel, rowKey: string, ev: KeyboardEvent) => {
+    if ((ev.target as Element).closest?.('dialog')) return;
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ev.isComposing) {
+      ev.preventDefault();
+      send(list, rowKey);
+      return;
+    }
     if (ev.key !== 'Escape') return;
-    const draft = draftOfList(list.id);
+    const state = stateOf(rowKey);
     let closed = false;
-    if (draft.picking) {
-      // A time field left empty goes with it, as the date's does.
-      if (draft.picking === 'time' && !draft.due.time) draft.due = { ...draft.due, timeOn: false };
-      draft.picking = undefined;
-    } else if (holds(draft)) {
-      clear(draft);
-      fillFields(list.id);
-    } else if (draft.open) {
-      draft.open = false;
+    if (state.picking) {
+      state.picking = undefined;
+    } else if (holds(rowKey)) {
+      clear(rowKey);
+      fillFields(rowKey);
+    } else if (state.open) {
+      state.open = false;
       closed = true;
     } else return;
     ev.preventDefault();
     ev.stopPropagation();
     host.requestUpdate();
-    focusLater(list.id, undefined, false, closed);
+    focusLater(rowKey, undefined, false, closed);
   };
 
   /**
-   * Closes a row focus has left, unless a pointer is still pressing in it. A draft is drawn open
-   * whatever this says, so leaving one keeps it in view.
+   * A menu's keys: the arrows, Home and End move between its rows, wrapping, as the card's layout
+   * menu does; Escape is the dialog's own, and goes no further, so nothing around the row also
+   * steps back.
+   *
+   * @param ev - The key
+   */
+  const menuKeys = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape') {
+      ev.stopPropagation();
+      return;
+    }
+    const rows = [
+      ...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.layout-menu-row'),
+    ];
+    const at = rows.indexOf(ev.target as HTMLElement);
+    let next: number;
+    switch (ev.key) {
+      case 'ArrowDown':
+        next = at < 0 ? 0 : (at + 1) % rows.length;
+        break;
+      case 'ArrowUp':
+        next = at < 0 ? rows.length - 1 : (at - 1 + rows.length) % rows.length;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = rows.length - 1;
+        break;
+      default:
+        return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    rows[next]?.focus();
+  };
+
+  /**
+   * Closes a row focus has left, unless a pointer is still pressing in it or one of its menus is
+   * open. A draft is drawn open whatever this says, so leaving one keeps it in view.
    *
    * @param row - The row
-   * @param draft - Its draft
+   * @param state - How it is drawn
    */
-  const leave = (row: HTMLElement, draft: Draft) => {
-    if (pressing || !draft.open) return;
+  const leave = (row: HTMLElement, state: RowState) => {
+    if (pressing || !state.open) return;
     if (row.contains((row.getRootNode() as ShadowRoot).activeElement)) return;
-    draft.open = false;
+    // A menu of the row's own is open, whatever focus says.
+    if (row.querySelector('dialog[open]')) return;
+    state.open = false;
     host.requestUpdate();
   };
 
-  /** Sets a draft's date, its time kept, and returns focus to the title. */
-  const setDate = (list: ListModel, draft: Draft, date: string) => {
-    draft.due = { ...draft.due, on: true, date };
-    draft.picking = undefined;
-    host.requestUpdate();
-    focusLater(list.id);
+  /**
+   * Picks a menu's row: the menu closes as the card's do, and a key's pick puts focus back on the
+   * button that opened it once the card drew.
+   *
+   * @param ev - The row's click
+   * @param rowKey - The add row
+   * @param which - Which menu
+   * @param run - What the row does
+   */
+  const pick = (ev: MouseEvent, rowKey: string, which: 'date' | 'time', run: () => void) => {
+    ev.stopPropagation();
+    const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
+    if (dialog) kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
+    run();
+    if (ev.detail === 0 && !stateOf(rowKey).picking) {
+      focusLater(rowKey, `.todo-picker[data-picker="${which}"]`);
+    }
   };
 
-  /** The date chips while no date is set: the four days, then Pick a Date…, or its field. */
-  const dateChoices = (list: ListModel, draft: Draft): TemplateResult => {
+  /** A menu's row: its icon, its word, what it means at its end, and a check where chosen. */
+  const choice = (
+    chosen: boolean,
+    icon: TemplateResult | typeof nothing,
+    word: string,
+    hint: string,
+    onPick: (ev: MouseEvent) => void,
+    name = word,
+  ) =>
+    html`<button
+      type="button"
+      class=${chosen ? 'layout-menu-row todo-add-choice selected' : 'layout-menu-row todo-add-choice'}
+      aria-pressed=${chosen ? 'true' : 'false'}
+      aria-label=${name}
+      ?autofocus=${chosen}
+      @click=${onPick}
+    >
+      ${icon}<span class="layout-menu-label">${word}</span><span class="todo-add-hint">${hint}</span
+      ><span class="todo-add-mark">${chosen ? svg(ICON_CHECK, 'layout-menu-check') : nothing}</span>
+    </button>`;
+
+  /** A menu around its rows: a native `<dialog>`, as the card's toolbar menus are. */
+  const menu = (which: 'date' | 'time', label: string, rows: TemplateResult) =>
+    html`<dialog
+      class="layout-menu todo-add-menu"
+      data-menu=${which}
+      tabindex="-1"
+      aria-label=${label}
+      @pointerdown=${(ev: Event) => ev.stopPropagation()}
+      @click=${kit.menu.closeOnPressOutside}
+      @keydown=${menuKeys}
+    >
+      <div class="layout-menu-list" role="group" aria-label=${label}>${rows}</div>
+      <span class="layout-menu-surface" aria-hidden="true"></span>
+      <span class="layout-menu-page" aria-hidden="true"></span>
+    </dialog>`;
+
+  /** Sets a draft's date, its time kept; a list that needs a time opens its time menu next. */
+  const setDate = (list: ListModel, rowKey: string, date: string) => {
+    const draft = draftOfRow(rowKey);
+    stateOf(rowKey).picking = undefined;
+    write(rowKey, { due: { ...draft.due, on: true, date } });
+    if (needsTime(list) && !setTime(draft.due, list)) openLater(rowKey, 'time');
+  };
+
+  /** The date menu: No date, the four days, then Pick a Date…, the chosen one checked. */
+  const dateMenu = (list: ListModel, rowKey: string, draft: Draft) => {
     const s = session.strings();
     const language = host.language();
-    const days = presets(new Date(), host.firstDayOfWeek(), weekendDays(language));
-    const chip = (word: string, day: Date) =>
-      html`<button
-        type="button"
-        class="todo-chip"
-        aria-label=${session.inDirection(`${word}, ${dayName(day, language)}`)}
-        @click=${() => setDate(list, draft, dateValue(day))}
-      >
-        ${word}
-      </button>`;
-    return html`${chip(relativeDay(language, 0), days.today)}${chip(relativeDay(language, 1), days.tomorrow)}${chip(s.thisWeekend, days.weekend)}${chip(s.nextWeek, days.nextWeek)}${
-      draft.picking === 'date'
-        ? html`<input
-            type="date"
-            class="todo-chip todo-add-date"
-            aria-label=${session.ha('ui.components.todo.item.due', 'Due date')}
-            @change=${(ev: Event) => {
-              const value = (ev.target as HTMLInputElement).value;
-              if (/^\d{4}-\d{2}-\d{2}$/.test(value)) setDate(list, draft, value);
-            }}
-            @blur=${(ev: FocusEvent) => {
-              if ((ev.target as HTMLInputElement).value) return;
-              draft.picking = undefined;
+    const now = Date.now();
+    const days = presets(new Date(now), host.firstDayOfWeek(), weekendDays(language));
+    const named = [
+      [relativeDay(language, 0), days.today],
+      [relativeDay(language, 1), days.tomorrow],
+      [s.thisWeekend, days.weekend],
+      [s.nextWeek, days.nextWeek],
+    ] as const;
+    const chosen = draft.due.on ? draft.due.date : '';
+    const own = !!chosen && !named.some(([, day]) => dateValue(day) === chosen);
+    const [y, m, d] = chosen.split('-').map(Number);
+    return menu(
+      'date',
+      session.ha('ui.components.todo.item.due', 'Due date'),
+      html`${choice(!chosen, nothing, s.noDate, '', (ev) =>
+          pick(ev, rowKey, 'date', () =>
+            write(rowKey, {
+              due: { ...draftOfRow(rowKey).due, on: false, timeOn: false, time: '' },
+            }),
+          ),
+        )}<span class="todo-add-sep" role="separator"></span>${named.map(([word, day]) =>
+          choice(
+            dateValue(day) === chosen,
+            dayIcon(day.getDate()),
+            word,
+            shortDate(day, language, now),
+            (ev) => pick(ev, rowKey, 'date', () => setDate(list, rowKey, dateValue(day))),
+            session.inDirection(`${word}, ${dayName(day, language)}`),
+          ),
+        )}<span class="todo-add-sep" role="separator"></span>${choice(
+          own,
+          svg(ICON_DOTS),
+          s.pickDate,
+          own ? shortDate(new Date(y, m - 1, d), language, now) : '',
+          (ev) =>
+            pick(ev, rowKey, 'date', () => {
+              stateOf(rowKey).picking = 'date';
               host.requestUpdate();
-            }}
-          />`
-        : html`<button
-            type="button"
-            class="todo-chip"
-            @click=${() => {
-              draft.picking = 'date';
-              host.requestUpdate();
-              focusLater(list.id, '.todo-add-date', true);
-            }}
-          >
-            ${svg(ICON_DATE)}<span>${s.pickDate}</span>
-          </button>`
-    }`;
+              focusLater(rowKey, '.todo-add-date', true);
+            }),
+        )}`,
+    );
   };
 
-  /** The set date as one chip with its ×, then the time where the list keeps one. */
-  const dateSet = (list: ListModel, draft: Draft): TemplateResult => {
+  /** The time menu: No time where the time may go, the five hours, then Pick a Time…. */
+  const timeMenu = (list: ListModel, rowKey: string, draft: Draft) => {
     const s = session.strings();
-    const dueLabel = session.ha('ui.components.todo.item.due', 'Due date');
-    const clearLabel = session.ha('ui.common.clear', 'Clear');
-    const shown = words(shownDue(draft, list));
-    const dated = words(
-      (() => {
-        const [y, m, d] = draft.due.date.split('-').map(Number);
-        return { kind: 'date', y, m, d } as Due;
-      })(),
+    const chosen = setTime(draft.due, list);
+    const hours = TIME_PRESETS.map(([hour, word]) => ({
+      value: `${String(hour).padStart(2, '0')}:00`,
+      hour,
+      word: s[word] as string,
+    }));
+    const own = !!chosen && !hours.some((each) => each.value === chosen);
+    const set = (time: string) => () => {
+      stateOf(rowKey).touched = false;
+      write(rowKey, { due: { ...draftOfRow(rowKey).due, timeOn: true, time } });
+    };
+    return menu(
+      'time',
+      s.time,
+      html`${
+          needsTime(list)
+            ? nothing
+            : html`${choice(!chosen, nothing, s.noTime, '', (ev) =>
+                  pick(ev, rowKey, 'time', () =>
+                    write(rowKey, { due: { ...draftOfRow(rowKey).due, timeOn: false, time: '' } }),
+                  ),
+                )}<span class="todo-add-sep" role="separator"></span>`
+        }${hours.map(({ value, hour, word }) =>
+          choice(
+            value === chosen,
+            clockIcon(hour),
+            word,
+            timeWords(value),
+            (ev) => pick(ev, rowKey, 'time', set(value)),
+            session.inDirection(`${word}, ${timeWords(value)}`),
+          ),
+        )}<span class="todo-add-sep" role="separator"></span>${choice(
+          own,
+          svg(ICON_DOTS),
+          s.pickTime,
+          own ? timeWords(chosen) : '',
+          (ev) =>
+            pick(ev, rowKey, 'time', () => {
+              stateOf(rowKey).picking = 'time';
+              host.requestUpdate();
+              focusLater(rowKey, '.todo-add-time', true);
+            }),
+        )}`,
     );
-    const required = needsTime(list);
-    const timed = list.keeps.time && (draft.due.timeOn || required);
-    const timeField = html`<input
-      type="time"
-      class=${draft.touched && !draft.due.time ? 'todo-chip todo-add-time todo-error' : 'todo-chip todo-add-time'}
-      aria-label=${s.time}
-      aria-required=${required ? 'true' : nothing}
-      aria-invalid=${draft.touched && !draft.due.time ? 'true' : nothing}
-      .value=${draft.due.time}
+  };
+
+  /** A button that opens a row's menu: its icon, its words, and the menu's caret. */
+  const pickerButton = (
+    rowKey: string,
+    which: 'date' | 'time',
+    cls: string,
+    icon: string,
+    words: string,
+    extra: { label?: string; invalid?: boolean; describedBy?: string } = {},
+  ) =>
+    html`<button
+      type="button"
+      class=${cls}
+      data-picker=${which}
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      aria-label=${extra.label ?? nothing}
+      aria-invalid=${extra.invalid ? 'true' : nothing}
+      aria-describedby=${extra.describedBy ?? nothing}
+      @click=${(ev: MouseEvent) => {
+        const dialog = rowOf(rowKey)?.querySelector<HTMLDialogElement>(
+          `dialog[data-menu="${which}"]`,
+        );
+        if (dialog) kit.menu.press(ev, dialog, host.inert(), MENU_PARTS);
+      }}
+    >
+      ${svg(icon)}<span class="todo-picker-words">${words}</span
+      >${svg(ICON_MENU, 'todo-icon todo-caret')}
+    </button>`;
+
+  /** A native field a menu's last row opened, in its button's place, until it is set or left. */
+  const nativeField = (
+    rowKey: string,
+    which: 'date' | 'time',
+    label: string,
+    set: (value: string) => void,
+  ) =>
+    html`<input
+      type=${which}
+      class=${which === 'date' ? 'todo-picker todo-add-date' : 'todo-picker todo-add-time'}
+      aria-label=${label}
       @change=${(ev: Event) => {
-        draft.due = { ...draft.due, timeOn: true, time: (ev.target as HTMLInputElement).value };
-        draft.picking = undefined;
-        draft.touched = false;
+        const value = (ev.target as HTMLInputElement).value;
+        if (which === 'date' ? /^\d{4}-\d{2}-\d{2}$/.test(value) : /^\d{2}:\d{2}$/.test(value)) {
+          set(value);
+          focusLater(rowKey, `.todo-picker[data-picker="${which}"]`);
+        }
+      }}
+      @blur=${(ev: FocusEvent) => {
+        if ((ev.target as HTMLInputElement).value) return;
+        stateOf(rowKey).picking = undefined;
         host.requestUpdate();
       }}
     />`;
-    return html`<span
-        class=${dated.state.overdue ? 'todo-chip todo-chip-set todo-overdue' : 'todo-chip todo-chip-set'}
-        role="group"
-        aria-label=${session.inDirection(`${dueLabel}, ${shown.text}`)}
-        >${svg(ICON_DATE)}<span>${dated.text}</span
-        ><button
-          type="button"
-          class="todo-chip-clear"
-          aria-label=${clearLabel}
-          @click=${() => {
-            draft.due = empty();
-            draft.picking = undefined;
-            draft.touched = false;
-            host.requestUpdate();
-            focusLater(list.id);
-          }}
-        >
-          ${svg(ICON_CLEAR)}
-        </button></span
-      >${
-        timed
-          ? required
-            ? timeField
-            : html`<span class="todo-chip todo-chip-set" role="group" aria-label=${s.time}
-                >${timeField}<button
-                  type="button"
-                  class="todo-chip-clear"
-                  aria-label=${clearLabel}
-                  @click=${() => {
-                    draft.due = { ...draft.due, timeOn: false, time: '' };
-                    draft.picking = undefined;
-                    host.requestUpdate();
-                    focusLater(list.id);
-                  }}
-                >
-                  ${svg(ICON_CLEAR)}
-                </button></span
-              >`
-          : list.keeps.time
-            ? html`<button
-                type="button"
-                class="todo-chip"
-                @click=${() => {
-                  draft.due = { ...draft.due, timeOn: true };
-                  draft.picking = 'time';
-                  host.requestUpdate();
-                  focusLater(list.id, '.todo-add-time', true);
-                }}
-              >
-                ${svg(ICON_CLOCK)}<span>${s.addTime}</span>
-              </button>`
-            : nothing
-      }${
-        required && !draft.due.time
-          ? html`<span class=${draft.touched ? 'todo-add-required todo-error' : 'todo-add-required'}
-              >${session.ha('ui.common.error_required', 'Required')}</span
-            >`
-          : nothing
-      }`;
+
+  /** The date and time buttons, and "Required" while a list that needs a time has none. */
+  const pickers = (list: ListModel, rowKey: string, draft: Draft, state: RowState) => {
+    const s = session.strings();
+    const dueLabel = session.ha('ui.components.todo.item.due', 'Due date');
+    const dated = draft.due.on;
+    const date = dated ? dateWords(draft.due.date) : undefined;
+    const dateButton =
+      state.picking === 'date'
+        ? nativeField(rowKey, 'date', dueLabel, (value) => setDate(list, rowKey, value))
+        : pickerButton(
+            rowKey,
+            'date',
+            date ? `todo-picker is-set${date.overdue ? ' todo-overdue' : ''}` : 'todo-picker',
+            ICON_DATE,
+            date?.text ?? s.addDate,
+            date ? { label: session.inDirection(`${dueLabel}, ${date.text}`) } : {},
+          );
+    if (!dated || !list.keeps.time) return dateButton;
+    const required = needsTime(list);
+    const time = setTime(draft.due, list);
+    const error = required && !time && state.touched;
+    const describe = `todo-add-req-${encodeId(rowKey)}`;
+    const timeButton =
+      state.picking === 'time'
+        ? nativeField(rowKey, 'time', s.time, (value) => {
+            stateOf(rowKey).picking = undefined;
+            stateOf(rowKey).touched = false;
+            write(rowKey, { due: { ...draftOfRow(rowKey).due, timeOn: true, time: value } });
+          })
+        : pickerButton(
+            rowKey,
+            'time',
+            time ? 'todo-picker is-set' : error ? 'todo-picker is-error' : 'todo-picker',
+            ICON_CLOCK,
+            time ? timeWords(time) : s.addTime,
+            {
+              ...(time && { label: session.inDirection(`${s.time}, ${timeWords(time)}`) }),
+              invalid: error,
+              ...(required && !time && { describedBy: describe }),
+            },
+          );
+    return html`${dateButton}${timeButton}${
+      required && !time
+        ? html`<span
+            class=${error ? 'todo-add-required todo-error' : 'todo-add-required'}
+            id=${describe}
+            >${session.ha('ui.common.error_required', 'Required')}</span
+          >`
+        : nothing
+    }`;
   };
 
   /** A pending send's line: its due where it has one, then how it stands. */
   const pendingMeta = (list: ListModel, entry: Pending) => {
     const s = session.strings();
     const due = dueFrom(entry.due, list);
-    const said = due && due.kind !== 'none' ? words(due) : undefined;
+    const said =
+      due && due.kind !== 'none'
+        ? (() => {
+            const clock = session.clock();
+            const state = dueState(due, true, clock.now);
+            return { text: dueText(due, state, clock, s.overdue), overdue: state.overdue };
+          })()
+        : undefined;
     const status =
       entry.failed !== undefined
         ? fill(s.saveFailed, { reason: entry.failed })
@@ -501,26 +843,33 @@ export function createAddRows(parts: AddRowParts): AddRows {
           : s.adding;
     return {
       text: said ? session.inDirection(`${said.text} · ${status}`) : status,
-      overdue: !!said?.state.overdue,
+      overdue: !!said?.overdue,
     };
   };
 
   // An empty field reads left to right under `dir="auto"`, its placeholder included, so each of
   // the row's fields takes the card's direction until it holds text, then the text's own.
-  const render = (list: ListModel): TemplateResult => {
+  const render = (list: ListModel, place: AddRowPlace = {}): TemplateResult => {
+    const rowKey = place.key ?? list.id;
+    const seed = place.due ? draftOf(place.due, new Date()) : undefined;
+    if (seed) seeds.set(rowKey, seed);
+    else seeds.delete(rowKey);
     const s = session.strings();
-    const draft = draftOfList(list.id);
-    const open = draft.open || holds(draft);
-    const describe = `todo-add-${encodeId(list.id)}`;
+    const draft = draftOfRow(rowKey);
+    const state = stateOf(rowKey);
+    const open = state.open || holds(rowKey, draft);
+    const describe = `todo-add-${encodeId(rowKey)}`;
     const placeholder = session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item');
     const more = s.moreOptions;
+    const classes = ['todo-add-row', open && 'open', open && list.keeps.notes && 'has-notes'];
     return html`<div
-        class=${open ? 'todo-add-row open' : 'todo-add-row'}
+        class=${classes.filter(Boolean).join(' ')}
         data-list=${list.id}
-        @keydown=${(ev: KeyboardEvent) => escape(list, ev)}
+        data-row=${rowKey}
+        @keydown=${(ev: KeyboardEvent) => rowKeys(list, rowKey, ev)}
         @focusin=${() => {
-          if (draft.open || quietFocus || host.inert()) return;
-          draft.open = true;
+          if (state.open || quietFocus || host.inert()) return;
+          state.open = true;
           host.requestUpdate();
         }}
         @pointerdown=${(ev: PointerEvent) => {
@@ -532,7 +881,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             // After the click, which comes after the pointer is let go.
             setTimeout(() => {
               pressing = false;
-              leave(row, draft);
+              leave(row, state);
             }, 0);
           };
           document.addEventListener('pointerup', done, true);
@@ -543,41 +892,42 @@ export function createAddRows(parts: AddRowParts): AddRows {
           const next = ev.relatedTarget as Node | null;
           if (next && row.contains(next)) return;
           // A part the row redraws away takes focus with it; the title gets it back meanwhile.
-          void Promise.resolve().then(() => leave(row, draft));
+          void Promise.resolve().then(() => leave(row, state));
         }}
       >
-        <div class="todo-add-line">
-          <span class="todo-check"
-            ><span
-              class="todo-ring dotted"
-              aria-hidden="true"
-              style="--calendar-card-todo-ring:${list.ring}"
-            ></span
-          ></span>
-          <input
-            type="text"
-            class="todo-add-field"
-            enterkeyhint="enter"
-            dir=${draft.title ? 'auto' : nothing}
-            .value=${draft.title}
-            placeholder=${placeholder}
-            aria-label=${placeholder}
-            aria-describedby=${describe}
-            @input=${(ev: Event) => {
-              draft.title = (ev.target as HTMLInputElement).value;
-              draft.open = true;
-              host.requestUpdate();
-            }}
-            @keydown=${(ev: KeyboardEvent) => sendOnReturn(list, ev)}
-          />
-          <span class="todo-visually-hidden" id=${describe}
-            >${session.inDirection(`${placeholder}, ${list.name}`)}</span
-          >
-        </div>
+        <span class="todo-check"
+          ><span
+            class="todo-ring dotted"
+            aria-hidden="true"
+            style="--calendar-card-todo-ring:${list.ring}"
+          ></span
+        ></span>
+        <textarea
+          class="todo-add-field"
+          rows="1"
+          enterkeyhint="enter"
+          dir=${draft.title ? 'auto' : nothing}
+          .value=${draft.title}
+          placeholder=${placeholder}
+          aria-label=${placeholder}
+          aria-describedby=${describe}
+          @input=${(ev: Event) => {
+            state.open = true;
+            write(rowKey, { title: oneLine(ev.target as HTMLTextAreaElement) });
+          }}
+          @keydown=${(ev: KeyboardEvent) => {
+            if (ev.key !== 'Enter' || ev.isComposing || ev.ctrlKey || ev.metaKey) return;
+            // A title holds no line breaks, so Shift+Return sends too.
+            ev.preventDefault();
+            send(list, rowKey);
+          }}
+        ></textarea>
+        <span class="todo-visually-hidden" id=${describe}
+          >${session.inDirection(`${placeholder}, ${list.name}`)}</span
+        >
         ${
           open
-            ? html`<div class="todo-add-more">
-                ${
+            ? html`${
                   list.keeps.notes
                     ? html`<textarea
                         class="todo-add-notes"
@@ -588,60 +938,68 @@ export function createAddRows(parts: AddRowParts): AddRows {
                         placeholder=${s.notes}
                         aria-label=${s.notes}
                         @input=${(ev: Event) => {
-                          const had = !!draft.notes;
-                          draft.notes = (ev.target as HTMLTextAreaElement).value;
-                          if (had !== !!draft.notes) host.requestUpdate();
+                          const box = ev.target as HTMLTextAreaElement;
+                          grow(box);
+                          write(rowKey, { notes: box.value });
                         }}
-                        @keydown=${(ev: KeyboardEvent) => sendOnReturn(list, ev)}
                       ></textarea>`
                     : nothing
                 }
-                <div class="todo-add-chips">
-                  ${list.keeps.date ? (draft.due.on ? dateSet(list, draft) : dateChoices(list, draft)) : nothing}
-                  <span class="todo-add-end"
+                <div class="todo-add-controls">
+                  <div class="todo-add-pickers">
+                    ${list.keeps.date ? pickers(list, rowKey, draft, state) : nothing}
+                  </div>
+                  <div class="todo-add-actions">
+                    <button
+                      type="button"
+                      class="todo-add-cancel"
+                      @click=${(ev: MouseEvent) => cancel(rowKey, ev.detail === 0)}
+                    >
+                      ${session.ha('ui.common.cancel', 'Cancel')}</button
                     ><button
                       type="button"
-                      class="todo-button todo-add-send"
+                      class="todo-add-send"
                       ?disabled=${!draft.title.trim()}
-                      @click=${() => send(list)}
+                      @click=${() => send(list, rowKey)}
                     >
-                      ${session.ha('ui.common.add', 'Add')}</button
-                    ><button
-                      type="button"
-                      class="todo-add-info"
-                      aria-label=${more}
-                      title=${more}
-                      @click=${(ev: Event) => {
-                        const due = dueFrom(draft.due, list);
-                        parts.openAdd(
-                          {
-                            listId: list.id,
-                            // A day picked on a list that needs a time goes with it; the form
-                            // asks for the time.
-                            due: due ?? shownDue(draft, list),
-                            title: draft.title,
-                            notes: draft.notes,
-                            seeded: draft.due.on,
-                          },
-                          ev.currentTarget as Element,
-                          () => {
-                            clear(draft);
-                            fillFields(list.id);
-                            host.requestUpdate();
-                          },
-                        );
-                      }}
-                    >
-                      ${svg(ICON_INFO)}
-                    </button></span
-                  >
+                      ${session.ha('ui.common.add', 'Add')}
+                    </button>
+                  </div>
                 </div>
-              </div>`
+                <button
+                  type="button"
+                  class="todo-add-info"
+                  aria-label=${more}
+                  title=${more}
+                  @click=${(ev: Event) => {
+                    const due = dueFrom(draft.due, list);
+                    parts.openAdd(
+                      {
+                        listId: list.id,
+                        // A day picked on a list that needs a time goes with it; the form asks for
+                        // the time.
+                        due: due ?? shownDue(draft, list),
+                        title: draft.title,
+                        notes: draft.notes,
+                        seeded: draft.due.on,
+                      },
+                      ev.currentTarget as Element,
+                      () => {
+                        clear(rowKey);
+                        fillFields(rowKey);
+                      },
+                    );
+                  }}
+                >
+                  ${svg(ICON_INFO)}
+                </button>
+                ${list.keeps.date ? dateMenu(list, rowKey, draft) : nothing}
+                ${list.keeps.date && list.keeps.time && draft.due.on ? timeMenu(list, rowKey, draft) : nothing}`
             : nothing
         }
       </div>
       <div class="todo-pending">
-        ${(pending.get(list.id) ?? []).map((entry) => {
+        ${(pending.get(rowKey) ?? []).map((entry) => {
           const meta = pendingMeta(list, entry);
           const ring = html`<span class="todo-check"
             ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span
@@ -652,18 +1010,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 class="todo-row todo-pending-row todo-failed"
                 @click=${() => {
                   pending.set(
-                    list.id,
-                    (pending.get(list.id) ?? []).filter((each) => each !== entry),
+                    rowKey,
+                    (pending.get(rowKey) ?? []).filter((each) => each !== entry),
                   );
-                  if (!holds(draft)) {
-                    draft.title = entry.title;
-                    draft.notes = entry.notes;
-                    draft.due = entry.due;
-                    draft.open = true;
-                    fillFields(list.id);
+                  if (!holds(rowKey)) {
+                    write(rowKey, { title: entry.title, notes: entry.notes, due: entry.due });
+                    state.open = true;
+                    fillFields(rowKey);
                   }
                   host.requestUpdate();
-                  focusLater(list.id);
+                  focusLater(rowKey);
                 }}
               >
                 ${ring}
@@ -688,12 +1044,23 @@ export function createAddRows(parts: AddRowParts): AddRows {
   return {
     render,
     prune(changes: number) {
-      for (const [listId, rows] of pending) {
+      for (const [rowKey, rows] of pending) {
         const left = rows.filter(
           (row) => row.uncertainAt === undefined || row.uncertainAt >= changes,
         );
-        if (left.length !== rows.length) pending.set(listId, left);
+        if (left.length !== rows.length) pending.set(rowKey, left);
       }
+    },
+    updated() {
+      host
+        .root()
+        ?.querySelectorAll<HTMLTextAreaElement>('.todo-add-field, .todo-add-notes')
+        .forEach(grow);
+    },
+    dispose() {
+      const own = redraws.get(cardId);
+      own?.delete(redraw);
+      if (own?.size === 0) redraws.delete(cardId);
     },
   };
 }

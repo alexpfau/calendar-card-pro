@@ -476,10 +476,11 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-tiles ⊃ svg.todo-icon',
         // A list's add row and a pending add, which name no list `todos.js` marks: the view.
         '.todo-view ⊃ div.todo-pending',
-        '.todo-view ⊃ input.todo-add-field',
         '.todo-view ⊃ span',
         '.todo-view ⊃ span.todo-ring.dotted',
         '.todo-view ⊃ span.todo-visually-hidden',
+        // Its title wraps, so it is a text area (backlog item 543).
+        '.todo-view ⊃ textarea.todo-add-field',
         '.todos-button ⊃ svg.toolbar-button-icon',
         '.todos-entry ⊃ span.toolbar-button-label',
         '.todos-entry ⊃ span.view-switcher-probe',

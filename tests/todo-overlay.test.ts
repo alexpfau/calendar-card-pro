@@ -638,4 +638,53 @@ describe('the full-size card of a card with lists', () => {
     expect(at.created).toHaveLength(1);
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBe(before);
   });
+
+  it('hands a draft typed in its add row back to its opener when it closes (backlog item 543)', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [CHORES],
+        view: 'todos',
+        toolbar: { show: true },
+        overlay: { view: 'todos' },
+      },
+      at,
+    );
+    const onChores = async (host: Card) => {
+      host
+        .shadowRoot!.querySelector<HTMLElement>(`.todo-rail-row[data-at="list:${CHORES}"]`)!
+        .click();
+      await quiet(host, card);
+    };
+    const field = (host: Card) =>
+      host.shadowRoot!.querySelector<HTMLTextAreaElement>('.todo-add-field')!;
+    await onChores(card);
+    const inner = await overlay(card, at);
+    await onChores(inner);
+    field(inner).focus();
+    field(inner).value = 'Bins in';
+    field(inner).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await quiet(inner, card);
+    // The opener draws it at once, the overlay over it; and it outlives the overlay.
+    expect(field(card).value).toBe('Bins in');
+    document.body
+      .querySelector<HTMLElement & { closeDialog(): boolean }>(OVERLAY_TAG)!
+      .closeDialog();
+    document.body.querySelector(OVERLAY_TAG)?.remove();
+    await quiet(card);
+    expect(field(card).value).toBe('Bins in');
+    expect(card.shadowRoot!.querySelector('.todo-add-row')!.classList.contains('open')).toBe(true);
+    // Sending it there lets it go for both.
+    field(card).dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await quiet(card);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([{ item: 'Bins in' }]);
+    expect(field(card).value).toBe('');
+  });
 });
