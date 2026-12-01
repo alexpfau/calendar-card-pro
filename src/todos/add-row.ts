@@ -92,6 +92,8 @@ interface RowState {
   picking?: 'date' | 'time';
   /** What that field opened holding, fixed as it opened, so a draw never writes over typing. */
   start?: string;
+  /** Whether that field was typed in or picked from since it opened (backlog item 562). */
+  edited?: boolean;
   /** Whether a send was tried while a required time was empty, which shows its error ink. */
   touched: boolean;
   /** Whether the last draw drew it open; undefined before its first. */
@@ -223,6 +225,26 @@ export function presets(now: Date, firstDay: number, weekend: readonly number[])
 function sameDraft(a: DueDraft, b: DueDraft): boolean {
   if (!a.on || !b.on) return a.on === b.on;
   return a.date === b.date && a.timeOn === b.timeOn && (!a.timeOn || a.time === b.time);
+}
+
+/**
+ * The time Pick a Time… opens on where the draft has none, as the to-do popover's Time switch
+ * starts (backlog items 552 and 562): the next full hour where that is still on the due day, so a
+ * to-do due today is not overdue the moment it gets a time; otherwise the current hour on that day.
+ * So one due today after 23:00 keeps its day, at 23:00, and one due tomorrow gets midnight. An hour
+ * a clock change skips moves to the first one that exists.
+ *
+ * @param date - The due day, `YYYY-MM-DD`
+ * @param now - The moment, in epoch milliseconds
+ * @returns `HH:mm`
+ */
+export function startTime(date: string, now: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const next = new Date(now);
+  next.setMinutes(60, 0, 0);
+  const at = dateValue(next) === date ? next : new Date(y, m - 1, d, new Date(now).getHours());
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 /** What the row needs of the view it sits in. */
@@ -478,11 +500,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
     which === 'date' ? /^\d{4}-\d{2}-\d{2}$/.test(value) : /^\d{2}:\d{2}$/.test(value);
 
   /**
-   * What a native field opens holding: the draft's day or time where it has one, else today or the
-   * next full hour. WebKit keeps a field's value empty, with no `input`, until every part of it is
-   * set, and draws the parts not set as a placeholder: a time typed into an empty field read
-   * "09:30 PM" with its PM never set, and was never taken (measured in Safari 27.2). A field that
-   * opens whole stays whole whatever is typed into it.
+   * What a native field opens holding: the draft's day or time where it has one, else today, or the
+   * hour `startTime` gives on the draft's day. WebKit keeps a field's value empty, with no `input`,
+   * until every part of it is set, and draws the parts not set as a placeholder: a time typed into
+   * an empty field read "09:30 PM" with its PM never set, and was never taken (measured in Safari
+   * 27.2). A field that opens whole stays whole whatever is typed into it.
    *
    * @param list - The list
    * @param rowKey - The row
@@ -491,9 +513,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
    */
   const startOf = (list: ListModel, rowKey: string, which: 'date' | 'time') => {
     const due = draftOfRow(rowKey).due;
-    const now = new Date();
-    if (which === 'date') return due.on && whole('date', due.date) ? due.date : dateValue(now);
-    return setTime(due, list) || `${String((now.getHours() + 1) % 24).padStart(2, '0')}:00`;
+    const now = Date.now();
+    const day = due.on && whole('date', due.date) ? due.date : dateValue(new Date(now));
+    if (which === 'date') return day;
+    return setTime(due, list) || startTime(day, now);
   };
 
   /** A draft's due as the list keeps it, dated whatever its time, for the form it carries into. */
@@ -544,7 +567,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param close - How Add or Ctrl+Return asked to close the row; it stays open where omitted
    */
   const send = (list: ListModel, rowKey: string, close?: 'key' | 'press') => {
-    // Ctrl or Cmd+Return in a native field sends what it holds, as leaving it would.
+    // A native field still open is sent as it shows, whether or not anything was typed in it.
     takeTyped(list, rowKey);
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
@@ -849,6 +872,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
               const state = stateOf(rowKey);
               state.picking = 'date';
               state.start = startOf(list, rowKey, 'date');
+              state.edited = false;
               host.requestUpdate();
               focusLater(rowKey, '.todo-add-date', true);
             }),
@@ -901,6 +925,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
               const state = stateOf(rowKey);
               state.picking = 'time';
               state.start = startOf(list, rowKey, 'time');
+              state.edited = false;
               host.requestUpdate();
               focusLater(rowKey, '.todo-add-time', true);
             }),
@@ -982,11 +1007,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * taken at once, its button focused, as a menu's row is. WebKit fires `change` only as focus
    * leaves, which leaving takes anyway.
    *
-   * It opens whole (`startOf`), and is marked blank while its value is not: WebKit draws an empty
-   * field with a time or today's date in a gray derived from the text color, which on the field's
-   * see-through fill reads as the text color, so a part cleared would look set. The mark is the
-   * field's own, set as it changes; Lit leaves a class it drew once alone, and the value it opened
-   * with, which does not change while it is open.
+   * It opens whole (`startOf`), on a value nobody chose yet: Return takes it, and Add or Ctrl+Return
+   * sends what it shows, but focus leaving a field nobody typed in or picked from backs out of it,
+   * so a press elsewhere never gives a draft a time or a day it was not meant to have (backlog item
+   * 562).
+   *
+   * It is marked blank while its value is not whole: WebKit draws an empty field with a time or
+   * today's date in a gray derived from the text color, which on the field's see-through fill reads
+   * as the text color, so a part cleared would look set. The mark is the field's own, set as it
+   * changes; Lit leaves a class it drew once alone, and the value it opened with, which does not
+   * change while it is open.
    */
   const nativeField = (list: ListModel, rowKey: string, which: 'date' | 'time', label: string) => {
     const start = stateOf(rowKey).start ?? '';
@@ -998,6 +1028,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       aria-label=${label}
       @input=${(ev: Event) => {
         const field = ev.currentTarget as HTMLInputElement;
+        stateOf(rowKey).edited = true;
         field.classList.toggle('todo-blank', !whole(which, field.value));
       }}
       @keydown=${{
@@ -1030,7 +1061,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         const state = stateOf(rowKey);
         if (state.picking !== which) return;
         const value = (ev.currentTarget as HTMLInputElement).value;
-        if (whole(which, value)) {
+        if (whole(which, value) && (state.edited || value !== state.start)) {
           take(list, rowKey, which, value, false);
           return;
         }
