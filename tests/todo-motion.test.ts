@@ -608,6 +608,40 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(on($(card, '.toolbar-heading-end'))).toEqual([]);
   });
 
+  it('slides an opening sidebar once, and plays nothing on one drawn again', async () => {
+    const card = await mount(home());
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    played.length = 0;
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    expect(on($(card, '.todo-sidebar'))).toHaveLength(1);
+    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(true);
+
+    // Docked again after the card narrowed: the same sidebar, drawn again, plays nothing.
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    played.length = 0;
+    deliverWidth(card, 600);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todo-sidebar')).toBeNull();
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    expect($(card, '.todo-sidebar')).not.toBeNull();
+    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
+    expect(played).toEqual([]);
+
+    // Back from the To-dos view, the new body fades as a whole; the sidebar plays nothing of its own.
+    await pressFrame(card, '[data-view="todos"]');
+    played.length = 0;
+    await pressFrame(card, '[data-view="month"]');
+    expect(on($(card, '.todo-sidebar'))).toEqual([]);
+    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
+    expect(played.map((each) => each.target.className)).toEqual(['todo-dock']);
+  });
+
   it('slides the rail with the pane, its title inside it, in the To-dos view', async () => {
     const card = await mount(home());
     await pressFrame(card, '[data-view="todos"]');

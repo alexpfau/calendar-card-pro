@@ -700,7 +700,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       const key = scheduledGroup(row.item.due, due.overdue, model.now);
       groups.set(key, [...(groups.get(key) ?? []), row]);
     }
-    // Keyed, so a group keeps its element when one before it goes (backlog item 459).
+    // Keyed by group, so a group coming or going leaves the others' sections, and the list
+    // pictures their rows draw, where they are (backlog item 547), and plays out in its own place
+    // (backlog item 459).
     return html`${repeat(
       [...groups],
       ([key]) => key,
@@ -977,6 +979,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         ? spinner()
         : html`<p class="todo-empty">${s.noCompleted}</p>`;
     }
+    // Keyed by list: by place, a list leaving the page handed its heading, picture and all, to the
+    // next list's, its picture loaded again (backlog item 547).
     return html`${repeat(
       groups,
       ({ list }) => list.id,

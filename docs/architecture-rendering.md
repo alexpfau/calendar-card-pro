@@ -289,6 +289,10 @@ the card's whole body.
   Lists mode shares it max-min fairly, each list keeping at least `todos.sidebar_min_rows`
   (`fillLists`); Today mode fills by priority, Overdue and Today never cut and Coming Up taking what
   is left (`fillToday`). Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
+  A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
+  reconnect, starts from the card's last reading and draws its plan in its first frame; only a
+  card's first sidebar waits a frame, unseen, for its reading. It fades in only as a viewer opens
+  it, by ◧ or the overdue entry, which mark its region `opening` until it is next not drawn.
 - **Held still.** While a viewer works in it (a press, keyboard focus, an open popover or a
   check-off in flight), every block keeps its rows by key, a row that leaves keeps a placeholder of
   its height, and anything new waits; `HOLD_IDLE_MS` after the last, the room is shared out again,

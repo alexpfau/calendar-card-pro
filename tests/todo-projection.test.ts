@@ -2166,6 +2166,8 @@ describe('the overdue entry', () => {
     expect($(card, '.todo-sb')).toBeNull();
     await press(card);
     expect($(card, '.todo-sb')).not.toBeNull();
+    // A viewer opened it: it fades in, as from ◧ (backlog item 547).
+    expect($(card, '.todo-sidebar')!.classList.contains('opening')).toBe(true);
     const focused = card.shadowRoot!.activeElement;
     expect(
       focused?.closest('.todo-sb-head')?.querySelector('.todo-sb-section-overdue'),
