@@ -800,6 +800,49 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-width: 1px;
     }
 
+    /* A ring on a panel's glass (the Day Panel's rows, a to-do's Completed row) stands on the glass
+       as it shows over the card, solid inside and for 2px around (backlog item 513). The glass lets
+       through whatever is under it, the card's text, a filled event or another panel, and nothing
+       a ring's color does holds 3:1 against all of that; against this backing it holds as it does on
+       the card. Layered as the glass is: the cell's tint where the ring is in a cell, the glass,
+       a sheet's dim, the theme's card background, and Canvas under a translucent one. Over a plain
+       card the backing is the color around it already. */
+    dialog.light,
+    dialog.dark {
+      --todo-ring-dim: transparent;
+      --todo-ring-ground: var(--ha-card-background, var(--card-background-color, Canvas));
+    }
+
+    dialog.sheet.light,
+    dialog.sheet.dark {
+      --todo-ring-dim: rgba(0, 0, 0, 0.25);
+    }
+
+    dialog.light .cell,
+    dialog.dark .cell {
+      --todo-ring-tint: var(--cell);
+    }
+
+    dialog.light .cell:hover,
+    dialog.dark .cell:hover {
+      --todo-ring-tint: var(--cell-hover);
+    }
+
+    dialog.light .todo-ring,
+    dialog.dark .todo-ring {
+      background:
+        linear-gradient(var(--todo-ring-tint, transparent) 0 0),
+        linear-gradient(var(--pop-bg) 0 0),
+        linear-gradient(var(--todo-ring-dim) 0 0),
+        linear-gradient(var(--todo-ring-ground) 0 0) Canvas;
+      box-shadow:
+        0 0 0 2px var(--todo-ring-tint, transparent),
+        0 0 0 2px var(--pop-bg),
+        0 0 0 2px var(--todo-ring-dim),
+        0 0 0 2px var(--todo-ring-ground),
+        0 0 0 2px Canvas;
+    }
+
     .todo-ring.dotted {
       border-style: dotted;
     }
@@ -3326,6 +3369,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     @media (forced-colors: active) {
       .todo-ring {
         border-color: CanvasText;
+      }
+      /* The system's colors replace the glass, so a ring there needs no backing. */
+      dialog.light .todo-ring,
+      dialog.dark .todo-ring {
+        background: none;
       }
       /* The fills that show a heading's controls pressed are dropped here, so an outline does. */
       .todo-sb-head button.todo-route:active::before,

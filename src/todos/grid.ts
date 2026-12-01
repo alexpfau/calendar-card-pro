@@ -271,7 +271,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     return html`<button
       type="button"
       class=${classesOf('todo-grid-pill', todo)}
-      style=${`grid-column: ${column + 2}; grid-row: ${row}; --calendar-card-todo-ring: ${todo.list.color}`}
+      style=${`grid-column: ${column + 2}; grid-row: ${row}; --calendar-card-todo-ring: ${todo.list.ring}`}
       aria-label=${h.denseName(session, todo)}
       data-todo-day=${day.key}
       data-todo-focus="grid"
@@ -394,7 +394,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   ) => {
     const { session } = day;
     const first = todos.get(placed.ids[0])!;
-    const style = `--calendar-card-todo-ring: ${first.todo.list.color}`;
+    const style = `--calendar-card-todo-ring: ${first.todo.list.ring}`;
     if (placed.ids.length === 1) {
       return html`<button
         type="button"

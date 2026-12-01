@@ -60,10 +60,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nc7">
+        <div class="todo-row" data-key="uid\ntodo.chores\nc7" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Renew the car insurance" aria-describedby="todo-list-2026-06-23-uid_a_todo_2e_chores_a_c7-about">
+            <input type="checkbox" class="todo-ring" aria-label="Renew the car insurance" aria-describedby="todo-list-2026-06-23-uid_a_todo_2e_chores_a_c7-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -160,10 +160,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nsat">
+        <div class="todo-row" data-key="uid\ntodo.chores\nsat" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Change the bed sheets" aria-describedby="todo-list-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
+            <input type="checkbox" class="todo-ring" aria-label="Change the bed sheets" aria-describedby="todo-list-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -746,10 +746,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nc5">
+        <div class="todo-row" data-key="uid\ntodo.chores\nc5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Pack the swim bag" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
+            <input type="checkbox" class="todo-ring" aria-label="Pack the swim bag" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -790,10 +790,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt0">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt0" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 1" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 1" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -831,10 +831,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt1">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 2" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 2" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -872,10 +872,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt2">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 3" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 3" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -913,10 +913,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt3">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 4" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 4" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -954,10 +954,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt4">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt4" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 5" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 5" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -995,10 +995,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt5">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 6" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 6" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -1036,10 +1036,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt6">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt6" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 7" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 7" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -1077,10 +1077,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt7">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt7" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 8" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 8" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -1118,10 +1118,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt8">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt8" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 9" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 9" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -1159,10 +1159,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nt9">
+        <div class="todo-row" data-key="uid\ntodo.chores\nt9" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Errand 10" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
+            <input type="checkbox" class="todo-ring" aria-label="Errand 10" aria-describedby="todo-list-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -1340,10 +1340,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nc2">
+        <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Take out the recycling" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+            <input type="checkbox" class="todo-ring" aria-label="Take out the recycling" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
               @checked false
               @value "on"
               @indeterminate false
@@ -1476,10 +1476,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3">
+        <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Empty the dishwasher" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+            <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
               @checked true
               @value "on"
               @indeterminate false
@@ -1526,10 +1526,10 @@
         #text "\n            "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <div class="todo-row" data-key="uid\ntodo.chores\nc1">
+        <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
           #text "\n    "
           <label class="todo-check">
-            <input type="checkbox" class="todo-ring" style="--calendar-card-todo-ring: var(--purple-color)" aria-label="Call the dentist" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+            <input type="checkbox" class="todo-ring" aria-label="Call the dentist" aria-describedby="todo-list-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
               @checked false
               @value "on"
               @indeterminate false
