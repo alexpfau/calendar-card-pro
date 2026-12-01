@@ -54,6 +54,11 @@ import {
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
+/**
+ * How long after the overdue entry's press the sidebar may still move focus to its Overdue heading,
+ * once it is drawn (backlog item 559).
+ */
+export const OVERDUE_FOCUS_MS = 2_000;
 /** How long the sidebar stays held after the last press, keyboard focus or popover (spec §6.6). */
 export const HOLD_IDLE_MS = 5_000;
 /** How long after its send a check-off made here still holds the sidebar (spec §6.6). */
@@ -189,6 +194,8 @@ export function createSidebar(
   let disposed = false;
   /** Whether focus goes to the Overdue heading once it is drawn. */
   let toOverdue = false;
+  /** Until when the overdue entry's press may still move focus to the Overdue heading. */
+  let toOverdueUntil = 0;
   const stopModality = session.trackModality();
   const stopPointer = () => {
     if (!pointerDown) return;
@@ -1085,7 +1092,11 @@ export function createSidebar(
     }
   };
 
-  /** Today mode from the overdue entry, a press, and focus on its Overdue heading. */
+  /**
+   * Today mode from the overdue entry, a press, and focus on its Overdue heading, drawn by then:
+   * only for a moment after the press, so a heading that comes later, as at midnight, never takes
+   * focus from whatever holds it then (backlog item 559).
+   */
   const showOverdue = () => {
     if (host.inert()) return;
     if (modeOf(session.model()) !== 'today') {
@@ -1094,6 +1105,7 @@ export function createSidebar(
       release();
     }
     toOverdue = true;
+    toOverdueUntil = Date.now() + OVERDUE_FOCUS_MS;
     host.requestUpdate();
   };
   if (overdue) showOverdue();
@@ -1275,6 +1287,7 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
+      if (toOverdue && Date.now() > toOverdueUntil) toOverdue = false;
       if (toOverdue) {
         const heading = [...surface.querySelectorAll<HTMLElement>('.todo-sb-section-overdue')].find(
           (each) => !leaving(each),

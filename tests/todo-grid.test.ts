@@ -1099,13 +1099,15 @@ describe('a press on a Grid pill or marker', () => {
 
   it('asks no band row for an entry a reopen brings until it is confirmed, so nothing moves', async () => {
     unlayOut = layOutGrid();
+    // Yesterday's, on a grid that starts then, so the entry on today counts it: a time passed
+    // today is overdue on its own marker and in no entry (backlog item 559).
     const wipe = pushed('w', 'Wipe the counters', {
-      due: '2026-06-17T08:30:00Z',
+      due: '2026-06-16T08:30:00Z',
       status: 'completed',
     });
     const swim = CHORE_ITEMS.find((item) => item.uid === 'g6')!;
     lists = { [CHORES]: [wipe, swim], [SHOPPING]: [] };
-    const card = await mount();
+    const card = await mount({ start_date: '2026-06-16' });
     const calls = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
     const band = () => [$(card, '.grid-allday-band')!.style.gridTemplateRows, ...pills(card)];
     const marker = () =>
@@ -1115,7 +1117,7 @@ describe('a press on a Grid pill or marker', () => {
         )!,
       );
     const before = { band: band(), top: topOf(marker()) };
-    expect(before.band.slice(1)).toEqual(['3/1 Pack the swim bag']);
+    expect(before.band.slice(1)).toEqual(['4/1 Pack the swim bag']);
     expect(mores(card)).toEqual([]);
     pressLine(marker(), 'mouse', ON_RING);
     await play(card, 100);
@@ -1132,16 +1134,17 @@ describe('a press on a Grid pill or marker', () => {
     ]);
     expect({ band: band(), top: topOf(marker()) }).toEqual(before);
     await push(card, CHORES, [{ ...wipe, status: 'needs_action' }, swim]);
-    expect(pills(card)).toEqual(['2/1 1 overdue', '3/1 Pack the swim bag']);
+    expect(pills(card)).toEqual(['3/1 1 overdue', '4/1 Pack the swim bag']);
   });
 
   it('holds the overdue part of today’s mark, unseen, until the check-off of its last one is confirmed', async () => {
     unlayOut = layOutGrid();
-    const wipe = pushed('w', 'Wipe the counters', { due: '2026-06-17T08:30:00Z' });
+    // Yesterday's, on a grid that starts then, as above.
+    const wipe = pushed('w', 'Wipe the counters', { due: '2026-06-16T08:30:00Z' });
     const swim = CHORE_ITEMS.find((item) => item.uid === 'g6')!;
     lists = { [CHORES]: [wipe, swim], [SHOPPING]: [] };
     // With the sidebar open, today's overdue number is in its mark.
-    const card = await mount({ todos: { sidebar: 'open' } }, 1600);
+    const card = await mount({ start_date: '2026-06-16', todos: { sidebar: 'open' } }, 1600);
     const part = () => $(card, '.todo-grid-mark .todo-grid-overdue');
     expect(part()?.classList.contains('todo-grid-held')).toBe(false);
     const marker = layOutLine(
