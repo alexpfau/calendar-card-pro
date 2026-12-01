@@ -81,10 +81,12 @@ function family(value: string): string {
     return 'wash';
   }
   // A popover's button lays a layer over its own fill: the accent's wash, the color away from the
-  // text of a button filled with the accent, or a destructive one's red.
+  // text of a button filled with the accent, or a destructive one's red. The add row's Add is
+  // filled with the primary as Save is, and lays the color away from its text the same way
+  // (backlog item 562).
   const layer = /^linear-gradient\( ?var\(--([\w-]+)\), var\(--\1\) ?\)$/.exec(v)?.[1];
   if (layer === 'hover-wash' || layer === 'press-wash') return 'wash';
-  if (layer === 'accent-hover' || layer === 'accent-press') return 'away from its text';
+  if (/^(accent|todo-add)-(hover|press)$/.test(layer ?? '')) return 'away from its text';
   if (layer === 'danger-hover' || layer === 'danger-press') return 'own red';
   if (/^var\(--calendar-card-toolbar-fill-(hover|pressed)\)$/.test(v)) return 'fill';
   if (
@@ -184,6 +186,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-row:has(> .todo-body:active) | wash',
       'todos | .todo-row > .todo-body:hover | clear',
       'todos | .todo-row > .todo-body:active | clear',
+      // The add row's Add, filled with the primary, as a popover's Save.
+      'todos | .todo-add-send:not([disabled]):hover | away from its text',
+      'todos | .todo-add-send:not([disabled]):active | away from its text',
       'todos | .todo-clear:not([disabled]):hover::before | wash',
       'todos | .todo-clear:not([disabled]):active::before | wash',
       'todos | .todo-sb-head button.todo-route:hover::before | wash',
