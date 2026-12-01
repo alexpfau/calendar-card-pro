@@ -127,7 +127,7 @@ export interface SectionPlace {
   readonly name: string;
   /**
    * Today, at the period's next time or with no time for Any Time; none once a period has no full
-   * hour left, where only a draft still drawn has a row.
+   * hour left, where the row starts today and asks for a time (backlog item 575).
    */
   readonly due?: Due;
   /** Whether its to-dos have a time: Any Time's have none, and its row offers no time. */
@@ -470,6 +470,29 @@ export function createAddRows(parts: AddRowParts): AddRows {
   /** Whether a list keeps a date only with a time (mask 103). */
   const needsTime = (list: ListModel) => list.keeps.time && !(list.mask & 16);
 
+  /**
+   * Whether a row is a Today period's past the period's last full hour, which has no time of its
+   * own to start at, so its to-do needs one chosen or it would land under Any Time (backlog item
+   * 575).
+   *
+   * @param rowKey - The row
+   * @returns Whether it is
+   */
+  const pastLastHour = (rowKey: string) => {
+    const place = sectionPlaces.get(rowKey);
+    return !!place?.timed && place.due === undefined;
+  };
+
+  /**
+   * Whether a dated draft's time menu asks for a time, offering no "No time", and says so with
+   * Required: its list keeps a date only with a time, or the row is past its last full hour.
+   *
+   * @param list - The row's list
+   * @param rowKey - The row
+   * @returns Whether it does
+   */
+  const asksTime = (list: ListModel, rowKey: string) => needsTime(list) || pastLastHour(rowKey);
+
   /** A draft's time as set, `HH:MM`, or empty. */
   const setTime = (due: DueDraft, list: ListModel) =>
     list.keeps.time && (due.timeOn || needsTime(list)) && /^\d{2}:\d{2}$/.test(due.time)
@@ -570,8 +593,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
       else openLater(rowKey, stale);
       return;
     }
+    // A list that keeps a date only with a time asks for one only once a day is set (`dueFrom`
+    // returns null); undated, its to-do is sent with no due, as any list's is.
     const due = dueFrom(draft.due, list);
-    if (due === null) {
+    if (due === null || (pastLastHour(rowKey) && due.kind !== 'datetime')) {
       state.touched = true;
       host.requestUpdate();
       openLater(rowKey, 'time');
@@ -880,7 +905,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       'time',
       s.time,
       html`${
-          needsTime(list)
+          asksTime(list, rowKey)
             ? nothing
             : html`${choice(!chosen, nothing, s.noTime, '', (ev) =>
                   pick(ev, rowKey, 'time', () =>
@@ -1084,7 +1109,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // One template whatever is drawn, so the date button stays the element a menu it opened gives
     // focus back to, as its first date is picked or cleared.
     const timed = dated && list.keeps.time && (!section || section.timed);
-    const required = timed && needsTime(list);
+    const required = timed && asksTime(list, rowKey);
     const time = timed ? setTime(draft.due, list) : '';
     const error = required && !time && state.touched;
     const describe = `todo-add-req-${encodeId(rowKey)}`;
@@ -1265,10 +1290,15 @@ export function createAddRows(parts: AddRowParts): AddRows {
     seedDue: Due | undefined,
     section?: SectionPlace,
   ): TemplateResult => {
-    const seed = seedDue ? draftOf(seedDue, new Date()) : undefined;
+    // A Today period's row past the period's last full hour starts today with a time to choose
+    // (backlog item 575). One holding a draft keeps the time it last started at, so a title typed
+    // before the hour passed is stale rather than sent at a time no one chose (backlog item 546).
+    const seed = seedDue
+      ? draftOf(seedDue, new Date())
+      : section?.timed && !drafts.has(keyOf(rowKey))
+        ? { ...draftOf(NO_DUE, new Date()), on: true, timeOn: true }
+        : undefined;
     if (seed) seeds.set(rowKey, seed);
-    // A section's row drawn past its period's last hour keeps the time it last started at, so a
-    // title typed there now is stale rather than sent with no day at all (backlog item 546).
     else if (!section) seeds.delete(rowKey);
     if (section) {
       sectionLists.set(rowKey, list.id);
