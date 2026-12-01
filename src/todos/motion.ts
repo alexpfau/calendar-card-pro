@@ -158,6 +158,11 @@ export interface RowMotion {
   /** Plays nothing on the next draw: a new pane, mode or measurement, not a change in one. */
   skip(): void;
   /**
+   * Ends at once everything playing: every copy of a block that left goes, and every block arriving
+   * stands at its full room.
+   */
+  settle(): void;
+  /**
    * Whether a pointer's press on an element may have missed: the element is moving, as a block
    * arriving holds it or one before it is closing or opening its room. A press from the keyboard or
    * assistive technology, a click whose `detail` is 0, lands on the focused control wherever it is
@@ -174,11 +179,14 @@ export interface RowMotion {
  * @param quiet - Whether nothing should play now, as while the card is edited
  * @param itemsSelector - What its rows are made of: the to-do surfaces' `ITEMS`, or a calendar
  *   day's to-do cells
+ * @param outside - Where else an item is not one, past `OUTSIDE`: for a calendar's days, a copy
+ *   the card draws to measure its rows by
  * @returns The motion
  */
 export function createRowMotion(
   quiet: () => boolean = () => false,
   itemsSelector: string = ITEMS,
+  outside?: string,
 ): RowMotion {
   let snapshot: Snapshot | undefined;
   let skipping = false;
@@ -192,9 +200,12 @@ export function createRowMotion(
   const timers = new Set<ReturnType<typeof setTimeout>>();
   /** The animations this motion started on each element, which a later one replaces. */
   const started = new WeakMap<Element, Animation[]>();
+  /** The copies of blocks that left standing in the page now. */
+  const standing = new Set<Element>();
+  const notItems = outside ? `${OUTSIDE}, ${outside}` : OUTSIDE;
 
   const items = (root: Element): Element[] =>
-    [...root.querySelectorAll(itemsSelector)].filter((each) => !each.closest(OUTSIDE));
+    [...root.querySelectorAll(itemsSelector)].filter((each) => !each.closest(notItems));
   /**
    * Each table a row on its way out stands in: its date cells as Lit drew them, and the span set on
    * each, put back once the last such row has gone.
@@ -348,6 +359,7 @@ export function createRowMotion(
   const drop = (ghost: Element) => {
     cancelOwn(ghost);
     playing.delete(ghost);
+    standing.delete(ghost);
     const table = ghost.localName === 'tr' ? ghost.parentElement?.closest('table') : null;
     ghost.remove();
     if (table) restoreSpans(table);
@@ -507,6 +519,7 @@ export function createRowMotion(
       next = previous ? previous.nextSibling : parent.firstChild;
     }
     parent.insertBefore(ghost, next);
+    standing.add(ghost);
     retire(ghost);
     Object.assign((ghost as HTMLElement).style, { pointerEvents: 'none', overflow: 'hidden' });
   };
@@ -798,6 +811,15 @@ export function createRowMotion(
     }
   };
 
+  /** Ends everything playing at once (`RowMotion.settle`). */
+  const settle = () => {
+    for (const timer of timers) clearTimeout(timer);
+    timers.clear();
+    for (const ghost of [...standing]) drop(ghost);
+    for (const block of [...playing.keys()]) cancelOwn(block);
+    playing.clear();
+  };
+
   return {
     skip() {
       skipping = true;
@@ -858,14 +880,10 @@ export function createRowMotion(
       return false;
     },
 
+    settle,
+
     dispose() {
-      for (const timer of timers) clearTimeout(timer);
-      timers.clear();
-      for (const block of [...playing.keys()]) {
-        if (block.hasAttribute('data-motion')) drop(block);
-        else cancelOwn(block);
-      }
-      playing.clear();
+      settle();
       snapshot = undefined;
       lastRoot = null;
     },

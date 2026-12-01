@@ -19,7 +19,7 @@ import { createGrid } from './grid';
 import { ICON_CHEVRON, ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
 import { type Model, type RowModel, settled as listsSettled } from './model';
-import { MOUNT_QUIET_MS, type RowMotion, createRowMotion } from './motion';
+import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { checkoffText, itemSession } from './popover';
 import {
   type DayItem,
@@ -258,7 +258,9 @@ export function createCalendar(
     if (!state) {
       state = {
         // A List, Columns or Day List row; the Day Panel is a root of its own, drawn on its own.
-        motion: createRowMotion(() => session.host.inert(), '.todo-cell'),
+        // Never one of the inert copy a narrow month measures its Day List by
+        // (`renderListStaging`): its rows are read as drawn.
+        motion: createRowMotion(() => session.host.inert(), '.todo-cell', '[inert]'),
         quietUntil: 0,
       };
       dayMotions.set(session, state);
@@ -1282,6 +1284,14 @@ export function createCalendar(
       before.find((element) => dayOf(element) === previousDay) ??
       focusable(live(was.itself) ?? label?.closest<HTMLElement>('.date-column') ?? undefined) ??
       session.focusTarget();
+    // A List day's date, and its add button with it, is drawn in a copy of its first row while that
+    // plays its way out, the date Lit draws hidden (`motion.ts` › `fitSpans`): its rows draw at
+    // once then, so focus lands on what is drawn.
+    if (next.closest('.date-column')) {
+      const motion = dayMotions.get(session)?.motion;
+      motion?.settle();
+      motion?.skip();
+    }
     next.focus({ preventScroll: true });
   };
 
@@ -1309,9 +1319,12 @@ export function createCalendar(
     return now[Math.min(was.index, now.length - 1)];
   };
 
-  /** An element still drawn, else undefined. */
+  /**
+   * An element still drawn, else undefined. Never one in a copy playing its way out, which a day's
+   * add button or date, read before a draw, may be while the day's first row plays out.
+   */
   const live = (element: HTMLElement | null | undefined) =>
-    element?.isConnected ? element : undefined;
+    element?.isConnected && !leaving(element) ? element : undefined;
 
   /** An element focus can be moved to, given `tabindex="-1"` where it takes none of its own. */
   const focusable = (element: HTMLElement | undefined) => {
@@ -1520,13 +1533,14 @@ export function createCalendar(
       const session = sessionOf(host);
       if (!session) return;
       grid.measure(session);
-      playDays(session);
       const was = focused.get(session);
       focused.delete(session);
       const active = activeIn(host.root());
-      // A focused to-do left with its row: focus follows the chain, never to the page.
+      // A focused to-do left with its row: focus follows the chain, never to the page. Read before
+      // the rows play, which puts back a copy of what left, the focused control in it.
       const lost = was && !was.element.isConnected && (!active || active === host.root()?.host);
       if (lost) chain(session, was);
+      playDays(session);
     },
     previewed(host) {
       const session = sessionOf(host);

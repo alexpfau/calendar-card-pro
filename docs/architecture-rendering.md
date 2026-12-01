@@ -362,6 +362,10 @@ the card's whole body.
   which spans its rows, is shown once, in the first copy holding one, spanning every row after it
   (`fitSpans`), and Lit's own is put back as the last copy goes (`restoreSpans`). A row of the
   same title in place of one that left moves nothing, as elsewhere, but two titles cannot overlap
-  to cross-fade, so one closes and the other opens. An event-gap row leaves with its row. The Day
+  to cross-fade, so one closes and the other opens. An event-gap row leaves with its row. Focus
+  that left with a row is handed down its chain before the rows play, since the copy put back
+  holds the control that had it; where the chain ends on a List day's date or add button, which a
+  copy of the day's first row hides, the rows draw at once (`RowMotion.settle`). The inert copy a
+  narrow month measures its Day List by never moves, so its fit reads the rows as drawn. The Day
   Panel draws in an update of its own, and a wide month's lines and Grid hold no rows, so all three
   change at once.

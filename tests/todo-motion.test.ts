@@ -68,7 +68,7 @@ const ITEMS = [
   pushed('c1', 'Clean the windows', { status: 'completed' }),
 ];
 
-function home(lists: Record<string, unknown> = LISTS) {
+function home(lists: Record<string, unknown> = LISTS, events: unknown[] = []) {
   const fake = fakeTodoHass({ lists: lists as typeof LISTS });
   const hass = {
     ...fake.hass,
@@ -85,7 +85,7 @@ function home(lists: Record<string, unknown> = LISTS) {
     language: 'en',
     config: { time_zone: 'UTC', version: '2026.11.0' },
     entities: {},
-    callApi: () => Promise.resolve([]),
+    callApi: () => Promise.resolve(events),
     callService: () => {},
   } as unknown as Types.Hass;
   return { fake, hass };
@@ -979,6 +979,13 @@ describe('rows on calendar days (backlog item 556)', () => {
   const TWO_TODAY = [...ITEMS, pushed('k1', 'Kettle descale', { due: '2026-11-20' })];
   const inDays = (card: Card, uid: string) =>
     $(card, `.content-container td[data-key="${CSS.escape(key(uid))}"]`);
+  /** A to-do's cell on its day in any layout, never in a copy drawn to be measured. */
+  const cellOf = (card: Card, uid: string) =>
+    [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>(
+        `.content-container .todo-cell[data-key="${CSS.escape(key(uid))}"]`,
+      ),
+    ].find((each) => !each.closest('[inert]')) ?? null;
 
   /** A List card hiding completed to-dos, today holding two, settled past the quiet start. */
   async function listCard(at: Home, more: Record<string, unknown> = {}): Promise<Card> {
@@ -1176,6 +1183,116 @@ describe('rows on calendar days (backlog item 556)', () => {
     expect(on(other.querySelector('.todo-cell'))[0].keyframes[0]).toMatchObject({ height: '0px' });
     motion.dispose();
     root.remove();
+  });
+
+  /** The element focus is on in the card, through its shadow roots. */
+  const focusOf = (card: Card) => {
+    let active = card.shadowRoot!.activeElement as HTMLElement | null;
+    while (active?.shadowRoot?.activeElement)
+      active = active.shadowRoot.activeElement as HTMLElement;
+    return active;
+  };
+
+  it.each([
+    ['List', { view: 'list', days_to_show: 7 }, 1200],
+    ['Columns', { view: 'column', days_to_show: 3 }, 1200],
+  ])(
+    'hands focus to the next to-do in %s before a focused one that left plays its way out',
+    async (_name, layout, width) => {
+      const at = home();
+      const card = await mount(at, {
+        ...layout,
+        todos: { show_completed: false, sidebar: 'closed' },
+      });
+      deliverWidth(card, width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      at.fake.push(CHORES, TWO_TODAY);
+      await settle([card]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settle([card]);
+      played.length = 0;
+
+      // Done on another device while its details hold focus.
+      cellOf(card, 'b1')!.querySelector<HTMLElement>('.todo-body')!.focus();
+      at.fake.push(
+        CHORES,
+        TWO_TODAY.map((item) => (item.uid === 'b1' ? { ...item, status: 'completed' } : item)),
+      );
+      await settle([card]);
+      // The row plays its way out, and focus is on the next to-do's details, never on the copy.
+      expect($(card, '.content-container [data-motion]')).not.toBeNull();
+      const now = focusOf(card);
+      expect(now).toBe(cellOf(card, 'k1')!.querySelector('.todo-body'));
+      expect(now!.closest('[data-motion]')).toBeNull();
+    },
+  );
+
+  it.each([
+    ['first', 'b1', 'k1'],
+    ['second', 'k1', 'b1'],
+  ])(
+    "draws a List day's rows at once where focus goes to its date from its %s to-do, which a copy would hide",
+    async (_which, focused, first) => {
+      // Today's two to-dos and an event, nothing overdue: once both have gone, the next stop on
+      // the day is its add button, in the date cell Lit draws in the event's row.
+      const today = [
+        pushed('b1', 'Bins out', { due: '2026-11-20' }),
+        pushed('k1', 'Kettle descale', { due: '2026-11-20' }),
+      ];
+      const event = {
+        summary: 'Dentist',
+        start: { dateTime: '2026-11-20T14:00:00Z' },
+        end: { dateTime: '2026-11-20T15:00:00Z' },
+      };
+      const at = home(LISTS, [event]);
+      const card = await mount(at, {
+        view: 'list',
+        days_to_show: 7,
+        day_tap_action: { action: 'add-event' },
+        todos: { show_completed: false, sidebar: 'closed' },
+      });
+      at.fake.push(CHORES, today);
+      await settle([card]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settle([card]);
+      cellOf(card, focused)!.querySelector<HTMLElement>('.todo-body')!.focus();
+
+      // Done on another device, one after the other: the first one's copy still stands, the day's
+      // date in it where it was the day's first row.
+      at.fake.push(
+        CHORES,
+        today.filter((item) => item.uid !== first),
+      );
+      await settle([card]);
+      expect($(card, '.content-container [data-motion]')).not.toBeNull();
+      at.fake.push(CHORES, []);
+      await settle([card]);
+
+      const now = focusOf(card)!;
+      expect(now.classList.contains('day-add-button')).toBe(true);
+      expect(now.isConnected).toBe(true);
+      expect(now.closest<HTMLElement>('td.date-column')!.style.display).toBe('');
+      expect($(card, '.content-container [data-motion]')).toBeNull();
+    },
+  );
+
+  it('plays nothing in the copy a narrow month measures its Day List by', async () => {
+    const at = home();
+    const card = await mount(at, { todos: { show_completed: false, sidebar: 'closed' } });
+    deliverWidth(card, 375);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    at.fake.push(CHORES, TWO_TODAY);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    const staged = $(card, '.month-day-list-probe');
+    expect(staged?.querySelector('td.todo-cell')).not.toBeNull();
+    played.length = 0;
+
+    await checkedOff(card, at, 'b1');
+    expect($(card, '.month-day-list [data-motion]')).not.toBeNull();
+    expect(staged!.querySelector('[data-motion]')).toBeNull();
+    expect(played.filter((each) => staged!.contains(each.target))).toEqual([]);
   });
 
   it('opens the room of a row that arrived on a day, through its cells', async () => {
