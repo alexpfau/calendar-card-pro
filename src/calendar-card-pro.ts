@@ -10050,6 +10050,11 @@ class CalendarCardPro extends LitElement {
    * rejection is caught where the animation starts: otherwise a swipe that interrupts the last
    * one's spring-back, or an arrival that follows it, reports an unhandled rejection.
    *
+   * It also ends any transition left on the days' opacity. Days waiting for another page dim
+   * through one (`.page-pending`), set and cleared around the update that starts an arrival, and
+   * once a script animation runs on the same property it outlives its class, in Chromium and
+   * WebKit alike: the days dropped to half opacity for 50 to 75 ms as the arrival ended.
+   *
    * @param element - The content container
    * @param keyframes - Where the motion starts and ends
    * @param duration - How long it takes, in milliseconds
@@ -10062,6 +10067,9 @@ class CalendarCardPro extends LitElement {
     const motion = element.animate(keyframes, { duration, easing: 'ease-out' });
     motion.finished?.catch(() => undefined);
     this._swipeMotion = motion;
+    for (const running of element.getAnimations?.() ?? []) {
+      if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
+    }
   }
 
   /**
