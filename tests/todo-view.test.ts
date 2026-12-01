@@ -1829,6 +1829,91 @@ describe('the to-do popover', () => {
     ]);
   });
 
+  /**
+   * Home Assistant with a list given other features, its state replaced rather than edited: the
+   * attributes are the file's own `LISTS`, which every test shares.
+   *
+   * @param listId - The list
+   * @param features - Its `supported_features`
+   * @returns Home Assistant
+   */
+  function withFeatures(listId: string, features: number): Home {
+    const at = home();
+    const state = at.hass.states[listId];
+    at.hass.states[listId] = {
+      ...state,
+      attributes: { ...state.attributes, supported_features: features },
+    };
+    return at;
+  }
+
+  /** Chores taking a due only with a time (mask 103), so it has no Time switch. */
+  const timedChores = () => withFeatures(CHORES, 103);
+
+  it('starts the time a list requires as its date turns on, at the next full hour today', async () => {
+    const at = timedChores();
+    const { card, root, enter } = await addForm(at, 'Bins in');
+    expect(root.querySelector('.todo-due input[type="time"]')).toBeNull();
+    await flip(card, root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!, true);
+    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+    expect([time.getAttribute('aria-required'), time.value]).toEqual(['true', '11:00']);
+    expect(root.querySelector('.todo-required')).toBeNull();
+    enter();
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'Bins in', due_datetime: '2026-11-20T11:00:00+00:00' },
+    ]);
+  });
+
+  it('starts the time a list requires as the add form switches to it', async () => {
+    const at = withFeatures(SHOPPING, 103);
+    const { card, root, enter } = await addForm(at, 'Bins in');
+    await flip(card, root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!, true);
+    expect(root.querySelector('.todo-due input[type="time"]')).toBeNull();
+    const select = root.querySelector<HTMLSelectElement>('select')!;
+    select.value = SHOPPING;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([card]);
+    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+    expect([time.getAttribute('aria-required'), time.value]).toEqual(['true', '11:00']);
+    enter();
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'Bins in', due_datetime: '2026-11-20T11:00:00+00:00' },
+    ]);
+  });
+
+  it('opens the add form on a list that requires a time with that time started', async () => {
+    const at = timedChores();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="today"]');
+    await press(card, '.toolbar-start .add-event-button');
+    const root = await popover(card, at);
+    const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+    expect([time.getAttribute('aria-required'), time.value]).toEqual(['true', '11:00']);
+  });
+
+  it('starts the time a list requires as a dated to-do’s due is opened', async () => {
+    const at = timedChores();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    const root = await popover(card, at);
+    expect(button(root, 'Save')).toBeUndefined();
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await settle([card]);
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!.value).toBe(
+      '11:00',
+    );
+    button(root, 'Save')!.click();
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'b1', due_datetime: '2026-11-20T11:00:00+00:00' },
+    ]);
+  });
+
   it('adds from the add row’s (i), its title carried and no day seeded', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

@@ -418,6 +418,31 @@ describe('the add form shared with a to-do', () => {
     expect(date()?.value).toBe('2026-11-25');
   });
 
+  it('starts the time a list requires once the event’s day dates the to-do', async () => {
+    const at = home();
+    // Replaced rather than edited: the attributes are the file's own `LISTS`, which every test shares.
+    const chores = at.hass.states[CHORES];
+    at.hass.states[CHORES] = {
+      ...chores,
+      attributes: { ...chores.attributes, supported_features: 103 },
+    };
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.toolbar-start .add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    expect(root.querySelector('.todo-due input[type="time"]')).toBeNull();
+    modeButton(root, 'Event').click();
+    await settle([popover, card]);
+    await setEventStart(popover, card, '2026-11-25');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    // Five days out at 10:00: this hour, on that day.
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')?.value).toBe(
+      '10:00',
+    );
+  });
+
   it('keeps a due date turned off after the event’s day was carried once', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
