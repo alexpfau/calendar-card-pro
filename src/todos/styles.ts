@@ -1880,6 +1880,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--todo-error-ink);
     }
 
+    /* A date or a time field with no value, in the secondary ink (dueEditor). Safari draws an empty
+       time as one ("12:30 PM") in an ink it derives from the text and the background, and on the
+       popover's translucent field that is the text's own, so a blank time read as set. Three
+       classes, so it outweighs the popover's own field rule whichever sheet comes last. */
+    .todo-due.open input.todo-blank {
+      color: var(--dim);
+    }
+
     .todo-status-line {
       padding-inline: 14px;
     }

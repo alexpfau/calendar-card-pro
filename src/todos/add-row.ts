@@ -42,6 +42,7 @@ import {
   grow,
   oneLine,
   reasonText,
+  startTime,
 } from './popover';
 import { encodeId } from './row';
 import type { Session } from './session';
@@ -225,26 +226,6 @@ export function presets(now: Date, firstDay: number, weekend: readonly number[])
 function sameDraft(a: DueDraft, b: DueDraft): boolean {
   if (!a.on || !b.on) return a.on === b.on;
   return a.date === b.date && a.timeOn === b.timeOn && (!a.timeOn || a.time === b.time);
-}
-
-/**
- * The time Pick a Time… opens on where the draft has none, as the to-do popover's Time switch
- * starts (backlog items 552 and 562): the next full hour where that is still on the due day, so a
- * to-do due today is not overdue the moment it gets a time; otherwise the current hour on that day.
- * So one due today after 23:00 keeps its day, at 23:00, and one due tomorrow gets midnight. An hour
- * a clock change skips moves to the first one that exists.
- *
- * @param date - The due day, `YYYY-MM-DD`
- * @param now - The moment, in epoch milliseconds
- * @returns `HH:mm`
- */
-export function startTime(date: string, now: number): string {
-  const [y, m, d] = date.split('-').map(Number);
-  const next = new Date(now);
-  next.setMinutes(60, 0, 0);
-  const at = dateValue(next) === date ? next : new Date(y, m - 1, d, new Date(now).getHours());
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 /** What the row needs of the view it sits in. */
