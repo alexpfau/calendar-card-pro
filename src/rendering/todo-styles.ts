@@ -293,13 +293,15 @@ export const todoSeamStyles: CSSResult = css`
     white-space: nowrap;
   }
 
-  /* A list's chip carries an 8px ring in its start padding, which tells it from a calendar. */
+  /* A list's chip carries an 8px ring in its start padding, which tells it from a calendar. The
+     ring is drawn on ::after: a chip's ::before is its invisible touch area, 44px tall, and a
+     ring drawn there took it, so a list's chip answered a press only 24px tall. */
   .legend-chip.todo-list {
     position: relative;
     padding-inline-start: 18px;
   }
 
-  .legend-chip.todo-list::before {
+  .legend-chip.todo-list::after {
     content: '';
     position: absolute;
     top: 50%;

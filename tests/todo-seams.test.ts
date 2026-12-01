@@ -1085,6 +1085,30 @@ describe('the seams’ stylesheet', () => {
     seams.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
       ?.value;
 
+  it('draws a list chip’s ring on ::after, leaving every chip’s touch area on ::before', () => {
+    // A chip's ::before reaches 10px above and below its 24px, so it answers a press 44px tall
+    // (stylesheet.test.ts). A list chip's ring drawn on ::before took that box, and the chip
+    // answered only 24px tall: Chromium and WebKit hit the chips' box 15px off a list chip's
+    // middle, and the chip itself off a calendar chip's.
+    const touchArea = /\.legend-chip[^\s,]*::before/;
+    expect(seams.filter((decl) => decl.selectors.some((s) => touchArea.test(s)))).toEqual([]);
+    expect(value('.legend-chip.todo-list::after', 'content')).toBe("''");
+    expect(value('.legend-chip.todo-list::after', 'width')).toBe('8px');
+    expect(value('.legend-chip.todo-list::after', 'border')).toBe(
+      '1.5px solid var(--calendar-card-legend-color)',
+    );
+    // The area itself, from the card's own sheet, which reaches a list chip too.
+    const card = declarations(cardStyles.cssText).filter(
+      (decl) => decl.at.length === 0 && decl.selectors.includes('.legend-chip::before'),
+    );
+    expect(card.map((decl) => [decl.property, decl.value])).toEqual(
+      expect.arrayContaining([
+        ['content', "''"],
+        ['inset-block', '-10px'],
+      ]),
+    );
+  });
+
   it('says a pressed to-do control and the overdue dot in forced colors, where fills are dropped', () => {
     // The controls whose pressed state is a fill alone, and the dot that is one, in either sheet.
     const pressed = /todos-button|todos-entry|todo-sb-segment/;
