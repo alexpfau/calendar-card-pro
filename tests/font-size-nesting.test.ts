@@ -1350,6 +1350,7 @@ describe('every piece of text is sized by its own option', () => {
       'toolbar-range-text in toolbar-month': ['title_font_size'],
       'weather-temp-high in weather': ['weather.date.font_size'],
       'week-number in column-week-number': ['week_number_font_size'],
+      'week-number in lane-week-number': ['week_number_font_size'],
       'week-number in week-number-cell': ['week_number_font_size'],
       'weekday in column-date-content': ['weekday_font_size'],
       'weekday in date-column': ['weekday_font_size'],

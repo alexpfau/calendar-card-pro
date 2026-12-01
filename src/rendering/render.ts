@@ -1108,6 +1108,24 @@ function renderLaneMatrix(
 }
 
 /**
+ * The first week's number in a list drawing lanes, which stands in the row naming the lanes, over
+ * the dates and level with the names (backlog item 554). The plain list gives it a row of its own
+ * above the first day, which under the lanes' names left a blank band as tall as the number
+ * between them and that day.
+ *
+ * Drawn where the first day's rule would be, the matrix's first child after the row naming the
+ * lanes, and placed in that row by the stylesheet (`.lane-week-number`). It is no part of that
+ * row, so where the row stays at the top of a scrolling area, the number scrolls away with the
+ * first days rather than stay there for later weeks.
+ *
+ * @param weekNumber - The first week's number
+ * @returns The number
+ */
+function renderLaneWeekNumber(weekNumber: number): TemplateResult {
+  return html`<div class="lane-week-number"><div class="week-number">${weekNumber}</div></div>`;
+}
+
+/**
  * Whether a heading names the month a day falls in.
  *
  * @param heading - A day in the month the heading names, or undefined for no heading
@@ -1188,10 +1206,21 @@ export function renderGroupedEvents(
       ) {
         separator = renderMonthSeparator(config, monthLabel);
       } else if (isNewWeek) {
-        if (isFirstWeek && config.show_week_numbers !== null && !config.show_current_week_number) {
-          separator = monthLabel
+        // Under lanes the first week's number stands in the row naming them, so the first week
+        // takes the path it takes where that number is off, and the number is drawn where its
+        // rule would be (renderLaneWeekNumber).
+        if (
+          isFirstWeek &&
+          config.show_week_numbers !== null &&
+          (!config.show_current_week_number || laneHeads)
+        ) {
+          const rule = monthLabel
             ? renderMonthSeparator(config, monthLabel, true)
             : renderWeekSeparator(config, isFirstWeek);
+          separator =
+            laneHeads && config.show_current_week_number && weekNumber !== null
+              ? html`${renderLaneWeekNumber(weekNumber)}${rule}`
+              : rule;
         } else if (config.show_week_numbers !== null) {
           separator = renderWeekRow(
             weekNumber,
