@@ -476,6 +476,38 @@ toolbar:
   To-dos to Switcher**.
 - `view: todos` gives the card its To-dos view whatever the list says, and starts it there.
 
+### The To-dos View Full Size Only
+
+`todos → view_in: full_size` keeps the To-dos view for the card opened
+[full size](#opening-the-card-full-size), so a small card on a dashboard offers no To-dos in its
+switcher and draws no small switcher for it, while the full-size card has every to-do surface.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+todos:
+  view_in: full_size
+tap_action:
+  action: overlay
+```
+
+| Option            | Type   | Default | Description                                                                                       |
+| ----------------- | ------ | ------- | ------------------------------------------------------------------------------------------------- |
+| `todos → view_in` | string | `card`  | Where the To-dos view is offered: `card`, on the card and full size; `full_size`, full size alone |
+
+- The card keeps its to-dos on its days and in its sidebar, as a card
+  [without a To-dos view](#without-a-to-dos-view) does, and `view: todos` starts it on its layout.
+- The full-size card offers To-dos whatever the card's own `view_switcher_layouts` lists, unless
+  `overlay → toolbar → view_switcher_layouts` leaves it out.
+- Without a way to open the card full size, such as a `tap_action` or the toolbar's
+  [full-size button](/features/header-toolbar#opening-the-card-full-size), the card has no To-dos view.
+- A card of lists alone is its To-dos view, so the option does nothing there.
+- In the [visual editor](/features/editor#to-do-lists) it is **Offered On** under **To-dos View**
+  on the To-dos page.
+
 ## ➕ Adding Events & To-dos
 
 On a card with to-do lists, **+** adds a to-do as well as an event. Where the card can add both, its
@@ -786,8 +818,8 @@ tap_action:
   does not.
 - `overlay → view` names a layout. `todos`, or anything else, opens Grid with a warning in the
   browser's console; it starts on To-dos only where the card shows them.
-- It offers To-dos where the card does, unless `overlay → toolbar → view_switcher_layouts` says
-  otherwise.
+- It offers To-dos where the card does, or where `todos → view_in: full_size` keeps the view for it,
+  unless `overlay → toolbar → view_switcher_layouts` says otherwise.
 - Its sidebar docks where the full-size card has room for one, which on a phone, where it fills the
   screen, it has not.
 - A check-off made there is the card's, and nothing chosen there is kept. Its add form opens on the

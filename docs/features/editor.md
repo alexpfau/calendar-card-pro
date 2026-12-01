@@ -756,15 +756,17 @@ Rename · Delete · Due dates**.
 ### The To-dos Page
 
 The **To-dos** page holds what applies to every list: how the sidebar starts (**Sidebar**,
-**Show** and **Minimum Rows**), **Show Completed To-dos** on calendar days, and the lock, **Allow
-Editing To-dos** and **Allow Deleting To-dos**. On a card with a calendar it opens from the
+**Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), **Show Completed
+To-dos** on calendar days, and the lock, **Allow Editing To-dos** and **Allow Deleting To-dos**. On a
+card with a calendar it opens from the
 **To-dos** row of the Layouts block, whose radio makes To-dos the layout the card opens in. On a
 card of lists alone it is under **Whole Card**, and the settings that act on a calendar wait for
 one.
 
 Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls. Where a layout
 switcher written without To-dos leaves the card no To-dos view, the To-dos page and the To-do
-Lists block say so and offer **Add To-dos to Switcher**.
+Lists block say so and offer **Add To-dos to Switcher**; under **Full Size Only** they say
+nothing, since the card leaves it out by choice, and the To-dos row's radio cannot be picked.
 
 ::: details What the Editor Points Out
 

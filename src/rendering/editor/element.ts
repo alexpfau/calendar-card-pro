@@ -162,7 +162,7 @@ import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
-import type { TodoSetup } from '../../config/todo-config';
+import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
@@ -6290,6 +6290,8 @@ export class CalendarCardProEditor extends LitElement {
     const node = chassis.displayView[0] as { selector: { select: { options: unknown } } };
     const options = node.selector.select.options as ReadonlyArray<Overview.DisplayChoice>;
     const value = this._viewForConfig(this._config!);
+    // Under `todos.view_in: full_size` the card never opens in To-dos, so its radio is not offered.
+    const fullSizeOnly = viewFullSizeOnly(this._config!);
     // On a card with to-do lists and a calendar, To-dos is one of the starts (spec §18.1).
     const starting = this._startsOnTodos() ? 'todos' : value;
     const t = this._t(ctx);
@@ -6324,6 +6326,9 @@ export class CalendarCardProEditor extends LitElement {
           settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
           // To-dos' row opens the To-dos page, a page as Whole Card's rows open theirs.
           ...(choice.value === 'todos' ? { focus: `nav:${Todos.TODOS_PAGE}` } : {}),
+          ...(choice.value === 'todos' && fullSizeOnly
+            ? { disabled: true, description: t('layouts.todos_full_size_only') }
+            : {}),
         })),
         starting,
         EditorLocalize.lookup(ctx.language, 'view.helper'),
@@ -9900,7 +9905,9 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderSwitcherHint(ctx: SchemaCtx, where: 'overview' | 'page'): unknown {
     const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
+    // Under `todos.view_in: full_size` the card offers no To-dos by choice, not by its list.
     if (setup.kind !== 'mixed' || setup.reachable) return nothing;
+    if (viewFullSizeOnly(this._config!)) return nothing;
     return CalendarView.hintLine(
       this._string(ctx, 'hint.todos_not_in_switcher'),
       false,

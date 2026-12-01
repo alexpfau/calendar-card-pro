@@ -61,6 +61,9 @@ export const TODO_SIDEBAR_VALUES = ['auto', 'open', 'closed'] as const;
 /** The mode the to-do sidebar starts in (`todos.sidebar_mode`). */
 export const TODO_SIDEBAR_MODE_VALUES = ['lists', 'today'] as const;
 
+/** Where the To-dos view is offered (`todos.view_in`). */
+export const TODO_VIEW_VALUES = ['card', 'full_size'] as const;
+
 /**
  * Builds the Card & Header panel schema: the title and the card's own background, then the
  * toolbar's switches, the first of which turns the whole toolbar on or off; only while it is on
@@ -126,6 +129,7 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
                     name: 'sidebar_min_rows',
                     selector: { number: { min: 1, max: 10, step: 1, mode: 'box' as const } },
                   },
+                  select(ctx.language, 'view_in', TODO_VIEW_VALUES, 'todos.view_in'),
                   bool('show_completed'),
                 ]
               : []),

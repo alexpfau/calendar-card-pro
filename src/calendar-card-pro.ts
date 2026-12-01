@@ -10621,7 +10621,8 @@ class CalendarCardPro extends LitElement {
   private _overlayTodos(): TodoConfig.OverlayTodos {
     const lists = new Set(this._todoSetup.lists);
     // The overlay offers To-dos as an `overlay.toolbar.view_switcher_layouts` the author wrote
-    // says, else exactly where this card does; its own `view` never starts it there (spec §8.6).
+    // says, else where this card does, or where `todos.view_in` keeps it for the full-size card; its
+    // own `view` never starts it there (spec §8.6).
     const overlay = this._rawConfig.overlay;
     const written =
       Helpers.isConfigBlock(overlay) && Helpers.isConfigBlock(overlay.toolbar)
@@ -10633,7 +10634,9 @@ class CalendarCardPro extends LitElement {
         ...this._todoSetup,
         startsOnTodos: false,
         rawSwitcher: authored,
-        reachable: authored ? authored.includes('todos') : this._todoSetup.reachable,
+        reachable: authored
+          ? authored.includes('todos')
+          : TodoConfig.fullSizeReachable(this.config, this._todoSetup),
       },
       openerCardId: this._todoHost.cardId,
       surface: this._todosShown ? 'todos' : 'calendar',
