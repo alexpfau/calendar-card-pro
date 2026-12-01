@@ -31,7 +31,13 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import * as Shell from './popover-shell';
-import { cardStyles } from './styles';
+import {
+  EVENT_WASH_HOVER,
+  EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
+  EVENT_WASH_PRESSED,
+  EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  cardStyles,
+} from './styles';
 import * as Constants from '../config/constants';
 import type * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
@@ -611,6 +617,13 @@ export class DayPanel extends Shell.PopoverShell {
     const day = html`<span id="day-panel-day" lang=${language}
       >${params.source.title?.() ?? params.title}</span
     >`;
+    // The card's custom properties reach the rows alone, read once for both; the title's washes are
+    // the rows', so it takes the card's hover and press colors they mix.
+    const card = params.source.styles();
+    const headStyle = {
+      '--ha-ripple-hover-color': card['--ha-ripple-hover-color'],
+      '--ha-ripple-pressed-color': card['--ha-ripple-pressed-color'],
+    };
 
     return html`
       <dialog
@@ -625,7 +638,7 @@ export class DayPanel extends Shell.PopoverShell {
       >
         <div class="panel day-panel" style=${panelStyle} ?inert=${this._closing}>
           ${Shell.renderGrabber(this._sheet)}
-          <div class="day-panel-head">
+          <div class="day-panel-head" style=${styleMap(headStyle)}>
             <h2
               class="day-panel-title"
               id="day-panel-title"
@@ -667,7 +680,7 @@ export class DayPanel extends Shell.PopoverShell {
                 : 'day-panel-rows'
             }
             lang=${language}
-            style=${styleMap(params.source.styles())}
+            style=${styleMap(card)}
             @click=${this._onRowClick}
             @keydown=${this._onRowKey}
             @pointerdown=${this._onRowPointerDown}
@@ -740,7 +753,8 @@ export class DayPanel extends Shell.PopoverShell {
         color: var(--text);
       }
       /* While a tap on a day runs something, the title is a button that runs it on the day, as the
-         narrow month's day name is: the title as it is, with the press feedback of the name. */
+         narrow month's day name is: the title as it is, with the name's washes, which are the
+         rows' under it too (backlog item 558). Without color-mix() the wash's gray stands in. */
       .day-panel-add {
         display: block;
         width: 100%;
@@ -757,11 +771,21 @@ export class DayPanel extends Shell.PopoverShell {
       }
       @media (hover: hover) {
         .day-panel-add:hover {
-          background-color: var(--button);
+          background-color: ${EVENT_WASH_HOVER};
         }
       }
       .day-panel-add:active {
-        background-color: var(--button);
+        background-color: ${EVENT_WASH_PRESSED};
+      }
+      @supports not (color: color-mix(in srgb, red, blue)) {
+        @media (hover: hover) {
+          .day-panel-add:hover {
+            background-color: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+          }
+        }
+        .day-panel-add:active {
+          background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+        }
       }
       .day-panel-close {
         flex: none;
@@ -776,6 +800,15 @@ export class DayPanel extends Shell.PopoverShell {
         background: var(--button);
         color: var(--text);
         cursor: pointer;
+      }
+      /* Close answers as the popover's buttons do, the accent's wash over its fill. */
+      @media (hover: hover) {
+        .day-panel-close:hover {
+          background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+        }
+      }
+      .day-panel-close:active {
+        background-image: linear-gradient(var(--press-wash), var(--press-wash));
       }
       .day-panel-close svg {
         width: 16px;

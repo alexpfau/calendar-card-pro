@@ -1958,13 +1958,13 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .day.on {
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-on);
     }
     .done {
       align-self: flex-end;
       border: 0;
       background: transparent;
-      color: var(--accent);
+      color: var(--accent-ink);
       font: inherit;
       font-size: 13px;
       cursor: pointer;
@@ -2045,11 +2045,14 @@ export class EventPopover extends Shell.PopoverShell {
       white-space: pre-line;
     }
     a {
-      color: var(--accent);
+      color: var(--accent-ink);
       text-decoration: none;
     }
-    a:hover {
-      text-decoration: underline;
+    @media (hover: hover) {
+      a:hover,
+      .done:hover {
+        text-decoration: underline;
+      }
     }
     .map {
       position: relative;
@@ -2163,10 +2166,39 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .btn.primary {
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-on);
     }
     .btn.danger {
       color: var(--danger);
+    }
+    /* A button answers the pointer and a press as the card's controls do (backlog item 558): the
+       accent's wash laid over its own fill; one filled with the accent with the color away from its
+       text, so the text keeps its contrast; a destructive one in its own red. */
+    @media (hover: hover) {
+      .btn:hover,
+      .day:hover,
+      .pin:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+      .btn.primary:hover,
+      .day.on:hover {
+        background-image: linear-gradient(var(--accent-hover), var(--accent-hover));
+      }
+      .btn.danger:hover {
+        background-image: linear-gradient(var(--danger-hover), var(--danger-hover));
+      }
+    }
+    .btn:active,
+    .day:active,
+    .pin:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    .btn.primary:active,
+    .day.on:active {
+      background-image: linear-gradient(var(--accent-press), var(--accent-press));
+    }
+    .btn.danger:active {
+      background-image: linear-gradient(var(--danger-press), var(--danger-press));
     }
     @media (prefers-reduced-motion: reduce) {
       .switch::after {
