@@ -3324,23 +3324,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-pressed);
     }
 
-    /* ===== Drag & Drop (backlog item 460) =====
-       A row lifted by a pointer stays in place, dimmed, and a copy of it follows the pointer; a
-       line marks where it would land among its run, and a list that would take it is tinted as
-       the rail's selection is. Nothing here moves on its own: the copy goes where the pointer is,
-       and every mark comes and goes at once, so there is nothing for reduced motion to stop. A
-       finger held on a row opens no callout, which would take the hold. */
-    .todo-view-surface .todo-body {
+    /* ===== Drag & Drop (backlog items 460 and 551) =====
+       In the To-dos view and the sidebar. A row lifted by a pointer stays in place, dimmed, and a
+       copy of it follows the pointer; a line marks where it would land among its run, and a list
+       that would take it is tinted as the rail's selection is. Nothing here moves on its own: the
+       copy goes where the pointer is, and every mark comes and goes at once, so there is nothing
+       for reduced motion to stop. A finger held on a row opens no callout, which would take the
+       hold. */
+    .todo-view-surface .todo-body,
+    .todo-sb .todo-body {
       -webkit-touch-callout: none;
     }
 
-    .todo-view-surface[data-drag] {
+    .todo-view-surface[data-drag],
+    .todo-sb[data-drag] {
       cursor: grabbing;
       -webkit-user-select: none;
       user-select: none;
     }
 
-    .todo-view-surface[data-drag] .todo-body {
+    .todo-view-surface[data-drag] .todo-body,
+    .todo-sb[data-drag] .todo-body {
       cursor: grabbing;
     }
 
@@ -3383,9 +3387,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-rail-row[data-drop-over],
-    .todo-board-card[data-drop-over] {
+    .todo-board-card[data-drop-over],
+    .todo-sb-block[data-drop-over] {
       background: var(--todo-selected);
       box-shadow: inset 0 0 0 2px var(--primary-color);
+    }
+
+    /* A sidebar list's block, square and edge to edge, takes the rows' rounding while it is one. */
+    .todo-sb-block[data-drop-over] {
+      border-radius: 10px;
     }
 
     .todo-rail-row[data-drop-over] {
@@ -3516,6 +3526,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       .todo-rail-row[data-drop-over],
       .todo-board-card[data-drop-over],
+      .todo-sb-block[data-drop-over],
       .todo-row[data-grabbed] {
         outline: 2px solid Highlight;
         outline-offset: -2px;
