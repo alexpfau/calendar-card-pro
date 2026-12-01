@@ -369,7 +369,10 @@ the card's whole body.
   is a grid, which the rows' motion leaves to the grid, so it glides its own room open and closed
   as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
   `updated`); where it stood is read only on a draw that opens or closes it. A destination chosen
-  in the To-dos view fades its pane in (`slide.ts` › `fadeIn`), the motion a layout picked makes.
+  in the To-dos view fades its to-dos in, the motion a layout picked makes, part by part
+  (`slide.ts` › `fadeInParts`): its headings, a board card's header with its list's picture and
+  the fold and Completed heads are drawn at once (`view.ts` › `STILL_PARTS`), so a picture the
+  rail shows steady beside them never reads as loading again (backlog item 572).
 - **Motion on calendar days** (backlog item 556). The same row motion runs over the `.todo-cell`
   blocks of List, Columns and a narrow month's Day List (`calendar.ts` › `playDays`). A day's rows
   draw in the card's update, so they are noted at the end of each one (`TodoCalendar.updated`)

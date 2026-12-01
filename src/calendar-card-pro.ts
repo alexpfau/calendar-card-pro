@@ -404,6 +404,15 @@ export function fittedGridDetailLines(
  * `-webkit-line-clamp`, so setting it inline on the row cascades to the text span and reuses
  * the shipped clamp — including the ellipsis it draws on the last visible line.
  *
+ * `overflowProperty` names the property that decides whether that span cuts at its bottom
+ * edge, and the pass sets it to `hidden` beside every clamp it writes. Without a configured
+ * `*_max_lines` it is `visible`, so the marks some scripts stack above and below a line are
+ * drawn whole, and a clamp under a visible overflow shortens the box while its hidden lines
+ * still paint below it and still overflow the block. Every location and description with no
+ * limit, which is the default, was then withdrawn whole wherever shortening it would have
+ * fitted. Hidden is what a configured limit already writes, so a clamped row draws exactly
+ * as it would under `location_max_lines` set to that count.
+ *
  * Only the two rows whose content is a paragraph carry one. `.time` is `white-space: nowrap`
  * inside a grid block and so is one line by construction: there is no line count left to
  * reduce, which is why it is all-or-nothing here. What that single line does horizontally is
@@ -413,12 +422,24 @@ export function fittedGridDetailLines(
  * `weather.event.max_lines` is set, so a line count alone would not bind. `.progress-bar-row`
  * has no text at all. Those three remain all-or-nothing.
  */
-export const GRID_DETAIL_ROWS: ReadonlyArray<{ selector: string; lineProperty: string | null }> = [
-  { selector: '.description', lineProperty: '--calendar-card-description-max-lines' },
-  { selector: '.location', lineProperty: '--calendar-card-location-max-lines' },
-  { selector: '.event-weather', lineProperty: null },
-  { selector: '.progress-bar-row', lineProperty: null },
-  { selector: '.time', lineProperty: null },
+export const GRID_DETAIL_ROWS: ReadonlyArray<{
+  selector: string;
+  lineProperty: string | null;
+  overflowProperty: string | null;
+}> = [
+  {
+    selector: '.description',
+    lineProperty: '--calendar-card-description-max-lines',
+    overflowProperty: '--calendar-card-description-overflow',
+  },
+  {
+    selector: '.location',
+    lineProperty: '--calendar-card-location-max-lines',
+    overflowProperty: '--calendar-card-location-overflow',
+  },
+  { selector: '.event-weather', lineProperty: null, overflowProperty: null },
+  { selector: '.progress-bar-row', lineProperty: null, overflowProperty: null },
+  { selector: '.time', lineProperty: null, overflowProperty: null },
 ];
 
 //-----------------------------------------------------------------------------
@@ -6534,18 +6555,17 @@ class CalendarCardPro extends LitElement {
         const content = block.querySelector<HTMLElement>('.grid-event-disclosure .event-content');
         if (!content) return [];
         const detailRows = GRID_DETAIL_ROWS.map((row) => ({
-          lineProperty: row.lineProperty,
+          ...row,
           element: content.querySelector<HTMLElement>(row.selector),
         })).filter(
-          (row): row is { lineProperty: string | null; element: HTMLElement } =>
+          (row): row is (typeof GRID_DETAIL_ROWS)[number] & { element: HTMLElement } =>
             row.element !== null,
         );
 
         for (const row of detailRows) {
           row.element.classList.remove('grid-event-detail-clipped');
-          if (row.lineProperty) {
-            row.element.style.removeProperty(row.lineProperty);
-          }
+          if (row.lineProperty) row.element.style.removeProperty(row.lineProperty);
+          if (row.overflowProperty) row.element.style.removeProperty(row.overflowProperty);
         }
         return [{ block, content, detailRows, withdrawn: [] as HTMLElement[] }];
       });
@@ -6583,7 +6603,9 @@ class CalendarCardPro extends LitElement {
       // by ordering care.
       const unaffordable = transactions.flatMap((transaction) => {
         const spent = spending.get(transaction.block);
-        return spent && gridContentOverflows(transaction.content) ? [spent] : [];
+        return spent && gridContentOverflows(transaction.content)
+          ? [{ transaction, ...spent }]
+          : [];
       });
       for (const { target, fallback } of unaffordable) {
         GridTimeFit.demoteGridTimeFit(target, fallback);
@@ -6604,6 +6626,8 @@ class CalendarCardPro extends LitElement {
         for (const { row, lines } of choices) {
           if (row.lineProperty && lines > 0) {
             row.element.style.setProperty(row.lineProperty, String(lines));
+            // The lines a clamp hides must stop painting too; see GRID_DETAIL_ROWS.
+            if (row.overflowProperty) row.element.style.setProperty(row.overflowProperty, 'hidden');
           }
         }
         const withdrawals = choices.filter(
@@ -6611,10 +6635,28 @@ class CalendarCardPro extends LitElement {
         );
         for (const { transaction, row } of withdrawals) {
           if (row.lineProperty) row.element.style.removeProperty(row.lineProperty);
+          if (row.overflowProperty) row.element.style.removeProperty(row.overflowProperty);
           row.element.classList.add('grid-event-detail-clipped');
           transaction.withdrawn.push(row.element);
         }
       }
+      // The demotion above was charged for every row the block could draw, and the loop may
+      // since have withdrawn some of them whole: an event's weather, which has no lines to give,
+      // or a location whose first line never fitted. Their line then stood empty under a time
+      // that had given up its end for it. So offer the wrap or the flowing words again wherever
+      // the block now fits, and take them back wherever it overflows with them. The rows that
+      // stayed were fitted under the fallback, so a line the time regains is never one a row
+      // that is drawn needed.
+      const regained = unaffordable.filter(
+        ({ transaction, target }) =>
+          !gridContentOverflows(transaction.content) &&
+          !target.time.classList.contains('grid-event-detail-clipped'),
+      );
+      for (const { target, fit } of regained) GridTimeFit.restoreGridTimeFit(target, fit);
+      const refused = regained.filter(({ transaction }) =>
+        gridContentOverflows(transaction.content),
+      );
+      for (const { target, fallback } of refused) GridTimeFit.demoteGridTimeFit(target, fallback);
       // A too-tall title cannot be repaired by sacrificing details. Restore them if the
       // transaction did not fit; title rescue below makes its own, separate decision.
       const rollbacks = transactions.filter(({ content }) => gridContentOverflows(content));
@@ -6681,13 +6723,16 @@ class CalendarCardPro extends LitElement {
    *
    * @param blocks - The timed grid blocks being fitted
    * @returns Each block whose decision spends a line a narrower rung would save, with that
-   *   fallback, for the height pass to withdraw where the block cannot pay
+   *   decision and its fallback, for the height pass to withdraw where the block cannot pay
+   *   and give back where it can once the rows are settled
    */
-  private _applyGridTimeFit(
-    blocks: ReadonlyArray<HTMLElement>,
-  ): ReadonlyMap<
+  private _applyGridTimeFit(blocks: ReadonlyArray<HTMLElement>): ReadonlyMap<
     HTMLElement,
-    { target: GridTimeFit.GridTimeTarget; fallback: GridTimeFit.GridTimeFit }
+    {
+      target: GridTimeFit.GridTimeTarget;
+      fit: GridTimeFit.GridTimeFit;
+      fallback: GridTimeFit.GridTimeFit;
+    }
   > {
     const pairs = blocks
       .map((block) => ({ block, target: GridTimeFit.gridTimeTarget(block) }))
@@ -6697,7 +6742,11 @@ class CalendarCardPro extends LitElement {
       );
     const spending = new Map<
       HTMLElement,
-      { target: GridTimeFit.GridTimeTarget; fallback: GridTimeFit.GridTimeFit }
+      {
+        target: GridTimeFit.GridTimeTarget;
+        fit: GridTimeFit.GridTimeFit;
+        fallback: GridTimeFit.GridTimeFit;
+      }
     >();
     if (pairs.length === 0) return spending;
 
@@ -6722,7 +6771,7 @@ class CalendarCardPro extends LitElement {
     pairs.forEach(({ block, target }, index) => {
       GridTimeFit.applyGridTimeFit(target, fits[index]);
       const fallback = GridTimeFit.gridTimeFallback(costs[index], fits[index]);
-      if (fallback) spending.set(block, { target, fallback });
+      if (fallback) spending.set(block, { target, fit: fits[index], fallback });
     });
 
     return spending;

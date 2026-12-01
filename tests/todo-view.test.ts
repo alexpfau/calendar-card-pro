@@ -357,7 +357,7 @@ describe('the To-dos view', () => {
     await press(card, '.todo-tile[data-at="all"]');
     const row = $(card, `.todo-rail-row[data-at="list:${CHORES}"]`) as HTMLElement;
     const head = $$(card, '.todo-card-head .todo-route').find((each) =>
-      text(each).includes('Chores'),
+      (text(each) ?? '').includes('Chores'),
     ) as HTMLElement;
     for (const named of [row, head]) {
       // The ring's color on the name's line, which the heading ink is mixed from, as the sidebar's.

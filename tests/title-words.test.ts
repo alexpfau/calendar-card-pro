@@ -89,12 +89,7 @@ describe('splitTitleWords', () => {
     // left it alone on the first line. As a word of its own it is narrowed beside the label.
     expect(words('ประชุมทีมประจำสัปดาห์')).toEqual(['word:ประชุม', 'text:ทีมประจำสัปดาห์']);
     expect(words('ประชุม')).toEqual(['word:ประชุม']);
-    expect(words('ประชุมทีม Review')).toEqual([
-      'word:ประชุม',
-      'text:ทีม',
-      'space: ',
-      'word:Review',
-    ]);
+    expect(words('ประชุมทีม Review')).toEqual(['word:ประชุม', 'text:ทีม', 'space: ', 'word:Review']);
     // Only the run the title opens with: one further along is not where the title starts.
     expect(words('Review ประชุมทีม')).toEqual(['word:Review', 'space: ', 'text:ประชุมทีม']);
     // Han and kana already break between any two characters, so they fill a label's line.
