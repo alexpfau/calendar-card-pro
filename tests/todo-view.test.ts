@@ -609,6 +609,32 @@ describe('the To-dos view', () => {
     expect($(card, '[aria-controls="todo-rail"]')?.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('draws one pane or two for the body’s height in the next frame, never inside the observer’s delivery', async () => {
+    // Drawing inside it changed the card's own height, which the card watches above the body,
+    // and the browser ended the load with a "ResizeObserver loop" error (backlog item 533).
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    const body = $(card, '.todo-view-surface')!.parentElement!;
+    let height = 0;
+    body.getBoundingClientRect = () => ({ height }) as DOMRect;
+    const pending = () => (card as Card & { isUpdatePending: boolean }).isUpdatePending;
+    expect($(card, '.todo-rail')).not.toBeNull();
+
+    for (const [to, rail] of [
+      [200, false],
+      [500, true],
+    ] as const) {
+      height = to;
+      expect(deliverWidth(body, 936, to), `${to}px`).toBe(1);
+      expect(pending(), `${to}px`).toBe(false);
+      await settle([card]);
+      expect($(card, '.todo-rail') !== null, `${to}px, before the frame`).toBe(!rail);
+      vi.advanceTimersToNextFrame();
+      await settle([card]);
+      expect($(card, '.todo-rail') !== null, `${to}px, after the frame`).toBe(rail);
+    }
+  });
+
   it('fills a Sections slot rather than growing it, and leaves a card of its own height alone', async () => {
     const flex = (card: Card) =>
       $(card, 'ha-card')!.style.getPropertyValue('--calendar-card-content-flex');
