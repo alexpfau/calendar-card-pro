@@ -199,7 +199,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // A tile and a button rest on the gray; Today and Lists is a segment over its track.
       'todos | .todo-tile:not(.selected):hover | fill',
       'todos | .todo-button:not([disabled]):hover | fill',
-      'todos | button.todo-chip:hover | fill',
       "todos | .todo-sb-segment:not([aria-pressed='true']):hover | step",
       'todos | .todo-rail-row:not(.selected):hover | wash',
       'todos | .todo-info:hover | wash',
@@ -214,7 +213,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-grid-overdue:hover | wash',
       'todos | .todo-tile:not(.selected):active | fill',
       'todos | .todo-button:not([disabled]):active | fill',
-      'todos | button.todo-chip:active | fill',
       "todos | .todo-sb-segment:not([aria-pressed='true']):active | step",
       'todos | .todo-rail-row:not(.selected):active | wash',
       'todos | .todo-info:active | wash',

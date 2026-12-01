@@ -476,6 +476,72 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
   });
 });
 
+describe('the add row’s room (backlog items 459 and 543)', () => {
+  /** Paints the add row one line tall closed and its form's height open, and the rest as before. */
+  function addRowHeights(): void {
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.matches('.todo-add-row')) {
+        return new DOMRect(32, 160, 520, this.classList.contains('open') ? 117 : 44);
+      }
+      return rectOf(this);
+    });
+  }
+
+  async function focusTitle(card: Card): Promise<HTMLTextAreaElement> {
+    const field = $<HTMLTextAreaElement>(card, '.todo-add-field')!;
+    field.focus();
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    await settle([card]);
+    return field;
+  }
+
+  it('glides open and closed, laid out as it ends, and plays nothing while it stays either', async () => {
+    addRowHeights();
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    const field = await focusTitle(card);
+    const addRow = $(card, '.todo-add-row')!;
+    const [open] = on(addRow);
+    expect(open.keyframes.map((frame) => frame.height)).toEqual(['44px', '117px']);
+    for (const frame of open.keyframes) {
+      expect(frame).toMatchObject({
+        minHeight: '0px',
+        overflow: 'hidden',
+        gridAutoRows: 'max-content',
+        alignContent: 'start',
+      });
+    }
+    expect(open.options).toMatchObject({ duration: GLIDE_MS, easing: GLIDE_EASING });
+
+    played.length = 0;
+    field.value = 'Mop';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    expect(on(addRow)).toEqual([]);
+
+    const cancel = $(card, '.todo-add-cancel')!;
+    cancel.focus();
+    cancel.click();
+    await settle([card]);
+    expect(addRow.classList.contains('open')).toBe(false);
+    expect(on(addRow).map((each) => each.keyframes.map((frame) => frame.height))).toEqual([
+      ['117px', '44px'],
+    ]);
+  });
+
+  it('plays nothing where the system asks for less motion', async () => {
+    reduce = true;
+    addRowHeights();
+    const at = home();
+    const card = await mount(at);
+    await opened(card, `list:${CHORES}`);
+    await focusTitle(card);
+    expect($(card, '.todo-add-row.open')).not.toBeNull();
+    expect(played).toEqual([]);
+  });
+});
+
 describe('a surface’s rows side by side (backlog item 459)', () => {
   /**
    * Two list cards in a grid, three rows each, under a root: the board's shape. Side by side, the

@@ -1681,6 +1681,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     updated(): void {
       cancelRedraw();
       rowDrag.updated();
+      addRows.updated();
       const surface = root();
       motion.after(paneBody());
       if (!surface) {
@@ -1786,6 +1787,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       cancelRedraw();
       motion.dispose();
       rowDrag.dispose();
+      addRows.dispose();
       session.watchers.delete(watch);
       stopModality();
     },

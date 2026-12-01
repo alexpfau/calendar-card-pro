@@ -479,7 +479,6 @@ describe('Pick From Preview’s to-do parts', () => {
         // them the All board's probes (backlog item 545): a tile's header, rows of one to three
         // lines, "+N more" and a state line, which no pointer meets.
         '.todo-view ⊃ div.todo-pending',
-        '.todo-view ⊃ input.todo-add-field',
         '.todo-view ⊃ input.todo-ring',
         '.todo-view ⊃ p.todo-empty',
         '.todo-view ⊃ span',
@@ -490,6 +489,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-view ⊃ span.todo-title',
         '.todo-view ⊃ span.todo-visually-hidden',
         '.todo-view ⊃ svg.todo-icon.todo-chevron',
+        // Its title wraps, so it is a text area (backlog item 543).
+        '.todo-view ⊃ textarea.todo-add-field',
         '.todos-button ⊃ svg.toolbar-button-icon',
         '.todos-entry ⊃ span.toolbar-button-label',
         '.todos-entry ⊃ span.view-switcher-probe',

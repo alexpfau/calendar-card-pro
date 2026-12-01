@@ -120,6 +120,27 @@ export function dayName(day: Date, language: string): string {
 }
 
 /**
+ * A day as a date menu's row names it beside its word, and as the add row's date button shows a
+ * day it has no word for: "Sat, Dec 5", the year as well beyond this one.
+ *
+ * @param day - The day
+ * @param language - The card's language
+ * @param now - The moment, whose year needs no saying
+ * @returns The text
+ */
+export function shortDate(day: Date, language: string, now: number): string {
+  return upperFirst(
+    format(language, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      ...(day.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }),
+    }).format(day),
+    language,
+  );
+}
+
+/**
  * "Today" or "Tomorrow" in the card's language, capitalized as it stands alone.
  *
  * @param language - The card's language

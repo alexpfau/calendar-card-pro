@@ -58,6 +58,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         var(--primary-color) 16%,
         var(--calendar-card-toolbar-fill, transparent)
       );
+      /* A chosen date or time on the add row's button, on the selected fill; and Add's fill, the
+         primary color darkened until white reads on it at 4.5:1 in the default themes. */
+      --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
+      --todo-add-fill: color-mix(in srgb, var(--primary-color) 70%, #000);
     }
 
     .todo-list-heading,
@@ -95,6 +99,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-heading-ink: var(--primary-text-color);
         --todo-tint: rgba(127, 127, 127, 0.06);
         --todo-selected: rgba(127, 127, 127, 0.16);
+        --todo-chosen-ink: var(--primary-text-color);
+        --todo-add-fill: var(--primary-color);
       }
     }
 
@@ -119,6 +125,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           var(--error-color, #db4437) 45%,
           var(--primary-text-color)
         );
+        --todo-chosen-ink: color-mix(in oklab, var(--primary-color) 45%, var(--primary-text-color));
       }
       .todo-list-heading,
       .todo-clear {
@@ -147,6 +154,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
         --todo-error-ink: oklab(
           from color-mix(in oklab, var(--error-color, #db4437) 45%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+        --todo-chosen-ink: oklab(
+          from color-mix(in oklab, var(--primary-color) 45%, var(--primary-text-color)) l
             calc(a * 2.2) calc(b * 2.2)
         );
       }
@@ -695,7 +706,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The words a ring stands beside, and a check cell beside a field, on one baseline. */
     .todo-cell .todo-body > .todo-text,
-    .todo-add-line > .todo-check,
+    .todo-add-row > .todo-check,
     .todo-add-field,
     .todo-done-row > span:not(.todo-ring),
     .todo-line > .month-line-title,
@@ -734,11 +745,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* The whole cell checks its box, not the ring alone (spec 4.1). */
     label.todo-check {
       cursor: pointer;
-    }
-
-    /* An add row's ring is drawn in its field's font. */
-    .todo-add-line > .todo-check {
-      font-size: inherit;
     }
 
     /* In the sidebar and the To-dos view, a to-do's text starts 4px closer to its ring, about as
@@ -1046,35 +1052,92 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== A list (spec 7.6) ===== */
 
-    /* The add row (spec 7.6, backlog item 502): its title's line, and once open, the notes and
-       the chips' line under the title, tinted as one block. */
+    /* The add row (spec 7.6, backlog items 502 and 543): the to-do rows' columns, its check cell
+       and title on their first line's baseline (Rings Beside Words), so its ring, title, notes
+       and buttons start where every row's do. Open, its title's line holds the draft's (i) at its
+       end, and the notes and the buttons' line run under the title, tinted as one block and
+       outlined: in the primary color while focus is inside it, quieter once focus left a draft. */
     .todo-add-row {
-      border-radius: 10px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      border-radius: 12px;
     }
 
     .todo-add-row.open {
+      margin-block-end: 6px;
       background: var(--todo-tint);
+      box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127, 127, 127, 0.3));
     }
 
-    .todo-add-line {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      min-block-size: 44px;
+    .todo-add-row.open:focus-within {
+      box-shadow: inset 0 0 0 1.5px var(--primary-color);
     }
 
+    .todo-add-row > .todo-check {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    /* Last in the Tab order, as it hands the draft on, and drawn at the title's end. */
+    .todo-add-row > .todo-add-info {
+      grid-column: 3;
+      grid-row: 1;
+      align-self: start;
+    }
+
+    /* The title and the notes wrap and grow with their words, then scroll; nothing to drag, and
+       no line under either. A title's first line is centered in the row's 44 px. */
     .todo-add-field,
     .todo-add-notes {
-      flex: 1 1 auto;
+      box-sizing: border-box;
+      display: block;
+      inline-size: 100%;
       min-inline-size: 0;
+      margin: 0;
+      padding-inline: 0;
       border: 0;
+      border-radius: 0;
       background: none;
       color: inherit;
       font: inherit;
+      resize: none;
+      overflow-y: auto;
+      field-sizing: content;
     }
 
     .todo-add-field {
-      padding-block: 10px;
+      grid-column: 2 / -1;
+      grid-row: 1;
+      max-block-size: 12em;
+      padding-block: max(6px, calc((44px - 1.4em) / 2));
+      font-size: var(--calendar-card-font-size-event, inherit);
+      line-height: 1.4;
+    }
+
+    .todo-add-row.open > .todo-add-field {
+      grid-column: 2;
+    }
+
+    .todo-add-notes {
+      grid-column: 2 / -1;
+      max-block-size: 8lh;
+      padding-block: 0 6px;
+      padding-inline-end: 12px;
+      font-size: var(--calendar-card-font-size-time, 0.9em);
+      line-height: 1.45;
+      color: color-mix(in srgb, var(--primary-text-color) 68%, var(--secondary-text-color));
+    }
+
+    /* Safari zooms the page into a field whose text is under 16 px as it takes focus, on iOS and
+       iPadOS alike, which are the browsers that know this property. */
+    @supports (-webkit-touch-callout: none) {
+      .todo-add-field {
+        font-size: max(16px, var(--calendar-card-font-size-event, 1em));
+      }
+      .todo-add-notes {
+        font-size: max(16px, var(--calendar-card-font-size-time, 0.9em));
+      }
     }
 
     .todo-add-field::placeholder,
@@ -1086,121 +1149,156 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-add-field:focus-visible,
     .todo-add-notes:focus-visible {
       outline: none;
-      box-shadow: inset 0 -2px 0 var(--primary-color);
     }
 
-    .todo-add-more {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding-block-end: 8px;
-      padding-inline: 44px 8px;
-    }
-
-    .todo-add-notes {
-      box-sizing: border-box;
-      min-block-size: 32px;
-      max-block-size: 8lh;
-      padding-block: 6px;
-      padding-inline: 0;
-      font-size: var(--calendar-card-font-size-time, 0.9em);
-      resize: none;
-      field-sizing: content;
-    }
-
-    .todo-add-chips {
+    /* The date and time buttons at the line's start, Cancel and Add at its end; on a narrow card
+       the two pairs wrap apart, each kept together. */
+    .todo-add-controls {
+      grid-column: 2 / -1;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 8px 6px;
+      padding-block: 4px 10px;
+      padding-inline-end: 10px;
     }
 
-    .todo-chip {
+    .todo-add-pickers {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .todo-add-actions {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 6px;
+      margin-inline-start: auto;
+    }
+
+    /* A date or time button: its icon, its words and the menu's caret, in the toolbar's gray; a
+       chosen value in the selected fill and the chosen ink. Its native field, while a menu's last
+       row has one open, takes its place in its shape. */
+    .todo-picker {
       box-sizing: border-box;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       min-block-size: 36px;
-      padding-inline: 12px;
+      padding-inline: 10px 6px;
       border: 1px solid transparent;
       border-radius: 18px;
       background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12));
       color: inherit;
       font: inherit;
-      font-size: var(--calendar-card-font-size-time, 0.9em);
+      font-size: var(--ha-font-size-m, 14px);
+      font-weight: var(--ha-font-weight-medium, 500);
+      line-height: 1.2;
+      white-space: nowrap;
       cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    .todo-chip .todo-icon {
-      inline-size: 18px;
-      block-size: 18px;
-      color: var(--primary-color);
-    }
-
-    /* A set date or time: one chip, its value and its ×, in the selected fill. */
-    .todo-chip-set {
-      padding-inline-end: 0;
-      background: var(--todo-selected);
-      cursor: default;
-    }
-
-    .todo-chip-set.todo-overdue {
-      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
-    }
-
-    .todo-chip-set > input.todo-chip {
-      padding: 0;
-      border: 0;
-      background: none;
-    }
-
-    input.todo-chip {
+    input.todo-picker {
+      padding-inline: 12px;
       color-scheme: inherit;
     }
 
-    .todo-chip-clear {
-      display: grid;
-      place-items: center;
-      inline-size: 36px;
-      block-size: 36px;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: none;
+    /* A native field with nothing whole in it, which WebKit fills with a time or today's date in a
+       gray it derives from the text color: on the toolbar's see-through fill that gray is the text
+       color itself, so the field is drawn in the secondary text color until its value is whole, as
+       the row's placeholders are. */
+    input.todo-picker.todo-blank {
+      color: var(--secondary-text-color);
+    }
+
+    .todo-picker .todo-icon {
+      inline-size: 18px;
+      block-size: 18px;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-picker .todo-caret {
+      margin-inline-start: -2px;
+    }
+
+    .todo-picker.is-set {
+      background: var(--todo-selected);
+      color: var(--todo-chosen-ink);
+    }
+
+    .todo-picker.is-set .todo-icon,
+    .todo-picker.is-error .todo-icon,
+    .todo-picker.todo-overdue .todo-icon {
       color: inherit;
-      cursor: pointer;
     }
 
-    .todo-chip-clear .todo-icon {
-      inline-size: 16px;
-      block-size: 16px;
-      color: inherit;
+    .todo-picker.todo-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    .todo-chip:focus-visible,
-    .todo-chip-clear:focus-visible {
-      outline: 2px solid var(--primary-color);
-      outline-offset: 1px;
-    }
-
-    .todo-add-time.todo-error {
+    .todo-picker.is-error {
       border-color: var(--todo-error-ink);
+      color: var(--todo-error-ink);
+    }
+
+    .todo-picker[aria-expanded='true'] {
+      box-shadow: inset 0 0 0 1.5px var(--primary-color);
     }
 
     .todo-add-required {
       font-size: var(--calendar-card-font-size-time, 0.85em);
       color: var(--secondary-text-color);
+      white-space: nowrap;
     }
 
     .todo-add-required.todo-error {
       color: var(--todo-error-ink);
     }
 
-    .todo-add-end {
+    /* Cancel in words alone; Add filled in the primary color darkened until white reads on it,
+       grayed with no fill to give while the title is empty. */
+    .todo-add-cancel,
+    .todo-add-send {
+      box-sizing: border-box;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      margin-inline-start: 4px;
+      justify-content: center;
+      min-block-size: 36px;
+      padding-inline: 12px;
+      border: 0;
+      border-radius: 18px;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-size: var(--ha-font-size-m, 14px);
+      font-weight: var(--ha-font-weight-medium, 500);
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-add-send {
+      padding-inline: 16px;
+      background: var(--todo-add-fill);
+      color: var(--text-primary-color, #fff);
+    }
+
+    .todo-add-send[disabled] {
+      background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12));
+      color: var(--secondary-text-color);
+      cursor: default;
+    }
+
+    .todo-picker:focus-visible,
+    .todo-add-cancel:focus-visible,
+    .todo-add-send:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
     }
 
     .todo-add-info .todo-icon,
@@ -1208,25 +1306,73 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--primary-color);
     }
 
-    /* A finger needs 44 px, a × included (spec 4.1). */
+    /* A finger needs 44 px (spec 4.1). */
     @media (pointer: coarse) {
-      .todo-chip {
-        min-block-size: 44px;
-        border-radius: 22px;
-        padding-inline: 14px;
-      }
-      .todo-chip-set {
-        padding-inline-end: 0;
-      }
-      .todo-chip-clear {
-        inline-size: 44px;
-        block-size: 44px;
-      }
-      /* Two classes, to win over .todo-button, which comes later. */
-      .todo-button.todo-add-send {
+      .todo-picker,
+      .todo-add-cancel,
+      .todo-add-send {
         min-block-size: 44px;
         border-radius: 22px;
       }
+    }
+
+    /* The date and time menus: the card's own menu, each row its icon, its word, what it means at
+       its end in the secondary ink, and the chosen one's check in a column of its own, so the ends
+       line up. The date's icon writes the day of the month in a calendar. */
+    .todo-add-menu {
+      min-inline-size: 240px;
+    }
+
+    .todo-add-menu .layout-menu-list {
+      gap: 2px;
+    }
+
+    .todo-add-choice .todo-icon {
+      inline-size: 20px;
+      block-size: 20px;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-add-choice.selected .todo-icon {
+      color: inherit;
+    }
+
+    .todo-add-day text {
+      font-size: 9px;
+      font-weight: 700;
+      fill: currentColor;
+    }
+
+    .todo-add-clock circle,
+    .todo-add-clock path {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+    }
+
+    .todo-add-hint {
+      flex: none;
+      font-size: var(--ha-font-size-s, 12px);
+      font-weight: var(--ha-font-weight-normal, 400);
+      color: var(--secondary-text-color);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .todo-add-mark {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 20px;
+      block-size: 20px;
+    }
+
+    .todo-add-sep {
+      display: block;
+      block-size: 1px;
+      margin: 2px 10px;
+      background: var(--divider-color, rgba(127, 127, 127, 0.3));
     }
 
     /* The draft's (i) and a row's: a 44 px round button, its icon in the primary color. */
@@ -3446,11 +3592,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* ===== Hover & Press (backlog items 511 and 558) =====
        Every to-do control answers the pointer and a press in the card's own colors, the theme's
        accent, never a gray of its own, and by one step over what it rests on, so neighbors answer
-       alike. A control with a fill of its own, a tile, a button and the add row's chips, takes the
-       toolbar's fills; the sidebar's Today and Lists, a segment, the toolbar's step over its track,
-       as the view switcher does; and everything that rests on nothing washes as a to-do's row and
-       an event do: a list's row in the rail, an (i), "+N more" and Open To-dos, and a heading's
-       title, + and fold above. A Month line, a Grid pill or marker and an overdue entry that open
+       alike. A control with a fill of its own, a tile and a button, takes the toolbar's fills;
+       the sidebar's Today and Lists, a segment, the toolbar's step over its track, as the view
+       switcher does; and everything that rests on nothing washes as a to-do's row and an event
+       do: a list's row in the rail, an (i), "+N more" and Open To-dos, and a heading's title, +
+       and fold above. A Month line, a Grid pill or marker and an overdue entry that open
        something wash over their own tint as an event does. Grid's and Month's "+N more" are the
        card's own, and answer as they do on every card. Hover only where there is a real pointer;
        pressed everywhere. */
@@ -3473,8 +3619,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @media (hover: hover) {
       .todo-tile:not(.selected):hover,
-      .todo-button:not([disabled]):hover,
-      button.todo-chip:hover {
+      .todo-button:not([disabled]):hover {
         background: var(--calendar-card-toolbar-fill-hover);
       }
 
@@ -3501,8 +3646,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-tile:not(.selected):active,
-    .todo-button:not([disabled]):active,
-    button.todo-chip:active {
+    .todo-button:not([disabled]):active {
       background: var(--calendar-card-toolbar-fill-pressed);
     }
 
@@ -3713,10 +3857,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-line-ring {
         border-color: CanvasText;
       }
-      /* The add row's tint and its chips' fills are dropped here, so borders draw them, and a
-         field's underline, a shadow, becomes an outline. */
+      /* The add row's tint, its outline and its buttons' fills are dropped here, so borders draw
+         them: the row's in the highlight while focus is inside it, and a focused field outlined. */
       .todo-add-row.open {
         outline: 1px solid CanvasText;
+      }
+      .todo-add-row.open:focus-within {
+        outline: 2px solid Highlight;
       }
       /* The confirmation's box and its two buttons, which their fills drew. */
       .todo-confirm {
@@ -3725,17 +3872,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-confirm .todo-button {
         border: 1px solid ButtonText;
       }
-      .todo-chip,
+      .todo-picker,
+      .todo-add-cancel,
       .todo-add-send {
         border: 1px solid ButtonText;
       }
       /* Their icons take the system's text color, as every other control's does here. */
-      .todo-chip .todo-icon,
+      .todo-picker .todo-icon,
+      .todo-add-choice .todo-icon,
       .todo-add-info .todo-icon,
       .todo-info .todo-icon {
         color: inherit;
       }
-      .todo-chip-set {
+      .todo-picker.is-set {
         border-color: Highlight;
       }
       .todo-add-field:focus-visible,

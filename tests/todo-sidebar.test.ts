@@ -1867,7 +1867,7 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     // The words they stand beside.
     for (const words of [
       '.todo-cell .todo-body > .todo-text',
-      '.todo-add-line > .todo-check',
+      '.todo-add-row > .todo-check',
       '.todo-add-field',
       '.todo-done-row > span:not(.todo-ring)',
       '.todo-line > .month-line-title',
@@ -1921,7 +1921,13 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       'inline-size: inherit',
     ]);
     expect(of('.todo-row')).toContain('position: relative');
-    expect(of('.todo-add-line > .todo-check')).toContain('font-size: inherit');
+    // The add row's ring is the rows', in the title's font, which its field now takes too (backlog
+    // item 543): its cell only takes its place.
+    expect(of('.todo-add-row > .todo-check')).toEqual([
+      'align-self: baseline',
+      'grid-column: 1',
+      'grid-row: 1',
+    ]);
     expect(of('.todo-line > .todo-line-ring')).toEqual([
       '--todo-ring-size: 1.1em',
       'font-size: var(--calendar-card-font-size-event)',
