@@ -514,7 +514,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     state.moreMoved = state.moreRowsDrawn !== undefined && state.moreRows !== state.moreRowsDrawn;
     const bandItems: Array<readonly [string, TemplateResult]> = [];
     const marks: TemplateResult[] = [];
-    const layers: TemplateResult[] = [];
+    const layers: Array<readonly [string, TemplateResult]> = [];
     days.forEach((day, column) => {
       if (!day) return;
       const plan = band.columns[column]!;
@@ -534,7 +534,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       if (day.entryPlace && plan.entryRow === undefined) marks.push(mark(day, column, state.head));
       if (times.slotted.length === 0) return;
       const byId = new Map(times.slotted.map((slot) => [slot.todo.row.key, slot] as const));
-      layers.push(
+      layers.push([
+        day.key,
         html`<div
           class="todo-grid-day"
           data-column=${column}
@@ -553,7 +554,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
             (each) => marker(day, column, each, byId, input),
           )}
         </div>`,
-      );
+      ]);
     });
     return {
       bandRows: band.rows,
@@ -563,7 +564,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         ([, item]) => item,
       ),
       head: marks,
-      plane: layers,
+      // By day: by place, a day gaining or losing its timed to-dos handed every later day's layer,
+      // markers and pictures with it, to another day (backlog item 547).
+      plane: repeat(
+        layers,
+        ([key]) => key,
+        ([, layer]) => layer,
+      ),
       more: band.columns.map((column) => column?.more),
       reserve: band.columns.flatMap((column, index) => (column?.reserve ? [index] : [])),
     };

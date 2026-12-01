@@ -1878,3 +1878,72 @@ describe('Clear, at the end of a Completed heading', () => {
     ]);
   });
 });
+
+/**
+ * A group on Scheduled and Completed is kept by what it is, not by its place: a group that comes
+ * or goes leaves every other group's section, its rows and their list's picture where they are
+ * (backlog item 547).
+ */
+describe('the To-dos view’s groups', () => {
+  const LABELED = {
+    ...LIST_CARD,
+    todo_lists: [
+      { entity: CHORES, label: '/local/anna.png' },
+      { entity: SHOPPING, label: '/local/ben.png' },
+    ],
+  };
+
+  it('keeps a Scheduled group, its rows and their pictures, as an earlier group leaves', async () => {
+    const at = home();
+    const card = await mount(LABELED, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="scheduled"]');
+    const row = () => $(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"]`)!;
+    const before = {
+      row: row(),
+      section: row().closest('section')!,
+      picture: row().querySelector('.todo-label img')!,
+    };
+    expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
+    const sections = () => $$(card, '.todo-pane section.todo-group');
+    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual(['Today', 'Tuesday']);
+    const place = sections().indexOf(before.section);
+    expect(place).toBe(1);
+    // Today leaves: its overdue to-do and today's are gone.
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'w1' && item.uid !== 'b1'),
+    );
+    await settle([card]);
+    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual(['Tuesday']);
+    expect(sections().indexOf(row().closest('section')!)).toBe(0);
+    expect(row().closest('section')).toBe(before.section);
+    expect(row()).toBe(before.row);
+    expect(row().querySelector('.todo-label img')).toBe(before.picture);
+  });
+
+  it('keeps a list’s Completed group and its picture as an earlier list’s group leaves', async () => {
+    const at = home();
+    const shopping = [...SHOPPING_ITEMS, pushed('k1', 'Bread', { status: 'completed' })];
+    const card = await mount(LABELED, at);
+    at.fake.push(SHOPPING, shopping);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="completed"]');
+    const group = () => $(card, `[data-group="completed:${SHOPPING}"]`);
+    const picture = () => group()?.querySelector('.todo-group-heading .todo-label img');
+    const before = { group: group()!, picture: picture()! };
+    expect(before.picture.getAttribute('src')).toBe('/local/ben.png');
+    expect($(card, `[data-group="completed:${CHORES}"]`)).not.toBeNull();
+    // Chores' one completed to-do is gone, and its group with it.
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'c1'),
+    );
+    await settle([card]);
+    expect($(card, `[data-group="completed:${CHORES}"]`)).toBeNull();
+    expect(group()).toBe(before.group);
+    expect(picture()).toBe(before.picture);
+    expect(picture()!.getAttribute('src')).toBe('/local/ben.png');
+  });
+});

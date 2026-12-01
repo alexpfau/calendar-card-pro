@@ -582,6 +582,10 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   all, folded or not, after asking. It counts them as it goes, such as **Removed 3 of 7**.
 - A check-off still waiting when the card goes away, such as on a switch of dashboard view, is sent
   at once.
+- Nothing jumps. A to-do that moves to Completed fades where it stood, then the to-dos below glide
+  up into its place; a new one opens its own room. **◧** slides the sidebar or the rail in and out,
+  with the calendar or the list beside it, while the arrows stay where they are. With the system's
+  reduce motion setting on, every change happens at once instead.
 
 ::: details When a Change Does Not Save
 **Not saved** says why Home Assistant refused a change, and **Not confirmed yet** means it did not
