@@ -627,7 +627,7 @@ describe('the full-size card of a card with lists', () => {
     const sheet = await shown(inner, at);
     mode(sheet.shadowRoot!, 'Event').click();
     await settle([sheet, inner]);
-    const eventTitle = sheet.shadowRoot!.querySelector<HTMLInputElement>('input.cell.title')!;
+    const eventTitle = sheet.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     eventTitle.value = 'Swimming';
     eventTitle.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     await settle([sheet, inner]);

@@ -822,7 +822,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Heads the list’s lane, after the calendars’ lanes. Lists with the same name share one.',
   // Under the lane's name where a lane written by hand is a calendar's.
   'todo_list.lane.joins': 'This is {calendar}’s lane, so the list joins it.',
-  'todo_list.lane.replaces': 'The list goes in this lane rather than {calendar}’s.',
+  'todo_list.lane.replaces':
+    'The list goes in this lane rather than the one it would take from {calendar}.',
+  'todo_list.lane.redundant':
+    'This is the lane the list takes from {calendar} anyway, so the name isn’t needed.',
   // What a list can do, read from Home Assistant: only what the card uses.
   'todo_list.fact.add': 'Add',
   'todo_list.fact.check_off': 'Check off',

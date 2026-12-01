@@ -23,6 +23,7 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
@@ -1260,6 +1261,33 @@ const COLUMNS = { view: 'column', todos: { sidebar: 'closed' } };
 const drewColumns = (card: Card) => $$(card, '.day-column').length > 0;
 
 describe('Columns', () => {
+  it('draws a row too narrow for its check in its list’s ring color, not the theme’s primary', async () => {
+    // Backlog item 513: a Columns row under 140px draws its ring before its title, by its body's
+    // ::before, which reads the ring color from the body's ancestors. Only the check's ring carried
+    // it, so that ring drew in the primary color whatever the list's. The row carries it now, and
+    // its rings take it from there: a list's own color, mixed apart where a ring needs 3:1.
+    const card = await mount(
+      { ...COLUMNS, days_to_show: 4, todo_lists: [{ entity: CHORES, color: '#ff9800' }, LISTS[1]] },
+      900,
+    );
+    expect(drewColumns(card)).toBe(true);
+    const bodies = $$(card, '.day-column .todo-cell .todo-body');
+    expect(bodies.length).toBeGreaterThan(2);
+    const rings = bodies.map((body) =>
+      body
+        .closest<HTMLElement>('[style*="--calendar-card-todo-ring"]')
+        ?.style.getPropertyValue('--calendar-card-todo-ring'),
+    );
+    expect(new Set(rings)).toEqual(
+      new Set(['color-mix(in srgb, #ff9800 58%, var(--primary-text-color))']),
+    );
+    // The check's ring inherits it from the row, and sets none of its own.
+    for (const ring of $$(card, '.day-column .todo-cell .todo-ring')) {
+      expect(ring.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
+      expect(ring.closest('.todo-row')!.getAttribute('style')).toContain('#ff9800 58%');
+    }
+  });
+
   it('puts the entry beside today’s date in its header and merges the rest by time', async () => {
     const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
     expect(drewColumns(card)).toBe(true);
@@ -1441,7 +1469,7 @@ describe('Columns', () => {
           ).toBe(true);
         }
         if (day.querySelector(':scope > .todo-entry-date')) {
-          for (const child of own.filter((each) => !each.matches('.column-header-separator'))) {
+          for (const child of own) {
             const area = matching(rules, child)
               .map((rule) => rule.style.getPropertyValue('grid-area'))
               .filter(Boolean);
@@ -2870,6 +2898,48 @@ describe('what the to-do stylesheet keeps', () => {
     }
     return out;
   };
+
+  it('backs a ring on a panel’s glass with the glass as it shows over the card (backlog item 513)', () => {
+    const all = rules();
+    const of = (selector: string, at = '') =>
+      all
+        .filter((rule) => rule.selector === selector && rule.at === at)
+        .flatMap((rule) => rule.declarations);
+    const layers = [
+      'var(--todo-ring-tint, transparent)',
+      'var(--pop-bg)',
+      'var(--todo-ring-dim)',
+      'var(--todo-ring-ground)',
+    ];
+    for (const palette of ['light', 'dark']) {
+      // Inside and for 2px around, the cell's tint over the glass over a sheet's dim over the card,
+      // and Canvas under all of it, so the backing is opaque whatever the theme's card is.
+      expect(of(`dialog.${palette} .todo-ring`)).toEqual([
+        `background: ${layers.map((layer) => `linear-gradient(${layer} 0 0)`).join(', ')} Canvas`,
+        `box-shadow: ${[...layers, 'Canvas'].map((layer) => `0 0 0 2px ${layer}`).join(', ')}`,
+      ]);
+      expect(of(`dialog.${palette}`)).toEqual([
+        '--todo-ring-dim: transparent',
+        '--todo-ring-ground: var(--ha-card-background, var(--card-background-color, Canvas))',
+      ]);
+      expect(of(`dialog.${palette} .cell`)).toEqual(['--todo-ring-tint: var(--cell)']);
+      expect(of(`dialog.${palette} .cell:hover`)).toEqual(['--todo-ring-tint: var(--cell-hover)']);
+      expect(of(`dialog.sheet.${palette}`)).toEqual([
+        `--todo-ring-dim: ${/dialog\.sheet::backdrop\s*\{\s*background:\s*([^;]+);/.exec(shellStyles.cssText)![1]}`,
+      ]);
+      // The system's colors replace the glass in forced colors, where the ring needs none.
+      expect(of(`dialog.${palette} .todo-ring`, '@media (forced-colors: active)')).toEqual([
+        'background: none',
+      ]);
+      // What it layers is the shell's own glass and cells, in each palette.
+      const block = new RegExp(`\\.${palette}\\s*\\{([^}]*)\\}`).exec(
+        shellStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, ''),
+      )![1];
+      for (const name of ['pop-bg', 'cell', 'cell-hover']) {
+        expect(block, `${palette} --${name}`).toMatch(new RegExp(`--${name}:\\s*rgba\\(`));
+      }
+    }
+  });
 
   it('draws the day line in segments on the bar’s axis, at its width, short of every ring', () => {
     const all = rules();

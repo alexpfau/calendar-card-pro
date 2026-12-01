@@ -27,6 +27,10 @@ todo_lists:
   for a list such as groceries that has no dates worth showing there.
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
+- A list's circles stay at least 3:1 against what they are drawn on in Home Assistant's default
+  light and dark themes, as a control's outline should, under the pointer and pressed too. So
+  they draw its color mixed a little toward the text color: darker on a light theme, lighter on a
+  dark one. A color you set stays as written on the list's dot, name and lane.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
   its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
@@ -115,7 +119,8 @@ todo_lists:
   its palette color.
 - **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`. A `lane`
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
-  color take the place of the calendar's.
+  color take the place of the calendar's. One naming that same lane, by its name or the calendar's
+  ID, changes nothing, and the visual editor says the name isn't needed.
 - A calendar the card does not show links nothing, with a warning in the browser's console.
 - In the [visual editor](/features/editor#to-do-lists) it is **Belongs To** on the list's page,
   offered once the card has a calendar: **A calendar** asks for the **Calendar** to follow, **A lane

@@ -66,10 +66,8 @@
       #text "\n            "
       <div class="stack">
         #comment "?lit$#$"
-        <input class="cell title" placeholder="Summary" aria-label="Summary">
-          @checked false
+        <textarea class="cell title" rows="1" placeholder="Summary" aria-label="Summary">
           @value ""
-          @indeterminate false
         #text " "
         #comment "?lit$#$"
         <button class="cell time" aria-expanded="false">

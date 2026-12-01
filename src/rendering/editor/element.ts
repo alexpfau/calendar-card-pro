@@ -624,6 +624,13 @@ const CARD: PlanOwner = { kind: 'card' };
 /** The toolbar's Open Full Size chip, which leads to what it opens the card with while pressed. */
 const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
 
+/** The string each note under a list's lane name says (`todo-list.ts` › `laneNote`). */
+const LANE_NOTE_KEYS: Readonly<Record<TodoList.LaneNoteKind, string>> = {
+  replaces: 'todo_list.lane.replaces',
+  redundant: 'todo_list.lane.redundant',
+  joins: 'todo_list.lane.joins',
+};
+
 /** Below this width of its own, the editor draws its narrow layout. */
 const NARROW_WIDTH = 440;
 
@@ -4251,7 +4258,7 @@ export class CalendarCardProEditor extends LitElement {
       ctx,
       why ?? 'essential',
     );
-    // A lane written by hand where it is a calendar's says whose (backlog item 504).
+    // A lane written by hand where it is a calendar's says whose (backlog items 504 and 535).
     const note = field.id === LANE ? TodoList.laneNote(entry, this._config!) : undefined;
     if (note !== undefined) {
       return {
@@ -4259,11 +4266,9 @@ export class CalendarCardProEditor extends LitElement {
         line: ShownView.fieldLine({
           notes: [
             {
-              text: this._string(
-                ctx,
-                note.kind === 'joins' ? 'todo_list.lane.joins' : 'todo_list.lane.replaces',
-                { calendar: this._calendarName(note.calendar) },
-              ),
+              text: this._string(ctx, LANE_NOTE_KEYS[note.kind], {
+                calendar: this._calendarName(note.calendar),
+              }),
             },
           ],
           actions: [],

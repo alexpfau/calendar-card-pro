@@ -962,7 +962,7 @@ export function createCalendar(
           id=${id}
           role="button"
           tabindex="-1"
-          style=${`${at(track)}; --calendar-card-todo-ring: ${todo.list.color}`}
+          style=${`${at(track)}; --calendar-card-todo-ring: ${todo.list.ring}`}
           aria-label=${denseName(session, todo)}
           data-todo-day=${day.key}
           data-key=${todo.row.key}
