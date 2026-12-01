@@ -629,7 +629,8 @@ meeting in a busy lane can be tall enough for a time and far too narrow for one.
 not fit is left out whole, never cut part way.
 
 - A title needs room for one full line, the time for a full title line plus a full time line,
-  and location for one more line.
+  and location for one more line. A location or description longer than the room left stops at
+  the last line that fits, ending in "…".
 - A long title stops at the last line that fits whole, ending in "…" when more follows.
   `title_max_lines` above `0` stops it sooner; grid draws at most three title lines however high
   you set it, and fewer on a short block. A scrolling title
