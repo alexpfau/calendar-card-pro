@@ -13,9 +13,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { goOverview, goPage, lastConfig, mountEditor, reportsOf } from './helpers/editor-host';
+import { searchIndex } from './helpers/search-index';
 import * as Config from '../src/config/config';
-import type * as Types from '../src/config/types';
 import { resolveTodoSetup } from '../src/config/todo-config';
+import type * as Types from '../src/config/types';
 import { VIEWS } from '../src/config/views';
 import {
   SWITCHER_LAYOUTS_FIELD,
@@ -29,8 +30,8 @@ import {
   pressEntry,
   pressLayout,
 } from '../src/rendering/editor/chips';
-import { addTodoList, removeTodoList, withSwitcher } from '../src/rendering/editor/todo-yaml';
 import { startingView } from '../src/rendering/editor/routing';
+import { addTodoList, removeTodoList, withSwitcher } from '../src/rendering/editor/todo-yaml';
 import { todoSetupOf } from '../src/rendering/editor/todos';
 import * as Value from '../src/rendering/editor/value';
 
@@ -682,6 +683,11 @@ describe('the switcher line with the To-dos view kept full size (backlog item 46
         .filter(({ pressed }) => pressed)
         .map(({ view, kept }) => `${view}:${kept}`),
     ).toEqual(['month:starting']);
+    // Search's Starting Layout names it too.
+    const row = searchIndex(config, { raw }).find(
+      (entry) => entry.target.kind === 'overview' && entry.target.block === 'starting_layout',
+    );
+    expect(row?.value).toBe('Month');
   });
 
   it('offers To-dos no radio among the starting layouts, its row still opening its page', async () => {

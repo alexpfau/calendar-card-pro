@@ -1043,10 +1043,11 @@ function startingLayoutRow(ctx: SearchCtx): SearchEntry {
   const views: ReadonlyArray<Types.SwitcherEntry> = todos
     ? [...ViewConfig.VIEWS, 'todos']
     : ViewConfig.VIEWS;
+  // Else the layout the overview checks, `view: todos` read as the card reads it.
   const shown =
     todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
       ? 'todos'
-      : (ViewConfig.VIEWS.find((view) => view === ctx.config.view) ?? 'list');
+      : Routing.startingView(ctx.config);
   return {
     target: { kind: 'overview', block: 'starting_layout' },
     label,

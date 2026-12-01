@@ -786,8 +786,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(288);
-    expect(PLACED).toHaveLength(288);
+    expect(BUILT.size).toBe(289);
+    expect(PLACED).toHaveLength(289);
   });
 
   it('has no field built but unplaced', () => {
