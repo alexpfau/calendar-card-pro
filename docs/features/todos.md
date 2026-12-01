@@ -86,7 +86,9 @@ to-dos as one marker, such as **Feed the cat · +1 more**, the marker carries no
 ### Linking a List to a Calendar
 
 `link_calendar` ties a list to a calendar on the card, so a person's list takes the label and color
-of their calendar without writing them twice, and stands in that calendar's lane.
+of their calendar without writing them twice, and stands in that calendar's lane. It is the first
+choice for a list that belongs to someone; a list no calendar fits, such as the household's, takes
+a [lane of its own](#in-a-calendars-lane) instead.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -111,10 +113,14 @@ todo_lists:
   `accent_color`, or the color Home Assistant holds for it where the calendar or the card follows
   Home Assistant. A list's own `color` wins; a calendar with no color of its own leaves the list
   its palette color.
-- **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`.
+- **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`. A `lane`
+  written beside `link_calendar` takes the place of the calendar's, as the list's own label and
+  color take the place of the calendar's.
 - A calendar the card does not show links nothing, with a warning in the browser's console.
-- In the [visual editor](/features/editor#to-do-lists) it is **Linked Calendar** on the list's page,
-  offered once the card has a calendar. The page's label settings then show the calendar's label:
+- In the [visual editor](/features/editor#to-do-lists) it is **Belongs To** on the list's page,
+  offered once the card has a calendar: **A calendar** asks for the **Calendar** to follow, **A lane
+  of its own** for a lane's name, and **Neither** for nothing. Each choice writes only its own
+  option and takes the other off. The page's label settings then show the calendar's label:
   changing one gives the list a label of its own, and **None** writes `label_type: none`.
 
 ## 📅 On Calendar Days
@@ -260,8 +266,11 @@ themes, the line is left out and the circles keep their outlines.
 
 ### In a Calendar's Lane
 
-On a card with [calendar lanes](/features/lanes), `lane` puts a list's to-dos in one lane, so
-Anna's chores stand beside Anna's events, and a household list can have a lane of its own.
+On a card with [calendar lanes](/features/lanes), each list's dated to-dos stand in one lane: a
+person's list in that person's calendar's lane, so Anna's chores stand beside Anna's events, and a
+list no calendar fits in a lane of its own. A list
+[linked to a calendar](#linking-a-list-to-a-calendar) takes that calendar's lane; `lane` names one
+of its own.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -271,23 +280,27 @@ entities:
 lanes: true
 todo_lists:
   - entity: todo.anna_chores
-    lane: calendar.anna
+    link_calendar: calendar.anna
   - entity: todo.household
     lane: Household
 ```
 
-| Option              | Type   | Default | Description                                                                                   |
-| ------------------- | ------ | ------- | --------------------------------------------------------------------------------------------- |
-| `todo_lists → lane` | string | -       | The lane the list's to-dos are drawn in: a lane's name, a calendar's ID, or a lane of its own |
+| Option              | Type   | Default | Description                                                                                                |
+| ------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `todo_lists → lane` | string | -       | The lane the list's to-dos are drawn in: a lane of its own by name, or a calendar's lane by its name or ID |
 
-- `lane` takes a lane's name, as a calendar's own `lane` writes it, or a calendar's entity ID,
-  which means the lane that calendar is drawn in.
 - A name no calendar's lane carries, such as `Household`, gives the list a lane of its own, after
   the calendars' lanes, so to-dos that belong to no one person need no calendar to stand in for
   them. Its header shows that name, the [label](#showing-whose-list-it-is) of its first list with
   one, and the color of its first list. Lists naming the same name share the lane, and the
   [filter](#hiding-lists-with-the-filter) drops it once it hides each of them.
+- `lane` also takes a calendar's lane, by the lane's name as a calendar's own `lane` writes it or
+  by the calendar's entity ID, for a list that stands there but keeps its own label and color.
+  Beside `link_calendar`, it takes the place of that calendar's lane.
 - A calendar's ID the card does not show names no lane, with a warning in the browser's console.
+- In the [visual editor](/features/editor#to-do-lists), **Belongs To**'s **A lane of its own** on
+  the list's page asks for **Lane Name**, once a layout draws lanes. A lane written as a calendar's
+  says under its name whose it is.
 - In List and Columns the list's to-dos sit among that lane's events, by time. In Grid, a to-do
   with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
   band, which the lanes share.
@@ -300,8 +313,8 @@ With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-eve
 list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,
 on the lane's first list, due on the day tapped. In Grid it is due at the quarter hour tapped on any
 list you pick that keeps times, and it adds a to-do there even where no calendar takes new events.
-`add-event` in `tap_action` or `hold_action` does the same in the lane, where a calendar takes new
-events.
+`add-event` in `tap_action` or `hold_action` does the same in the lane, even on a card where no
+calendar takes new events and the action adds nothing anywhere else.
 
 - Where several lists share the lane, the form starts on the first one the
   [filter](#hiding-lists-with-the-filter) shows, and its list picker offers the others.

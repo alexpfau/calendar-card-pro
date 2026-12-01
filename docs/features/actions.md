@@ -422,7 +422,7 @@ The custom integration [CalDAV Complete](https://github.com/ivenos/ha_caldav) co
 :::
 
 ::: details When No Calendar Accepts New Events
-On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day stays a tap on the card, and `add-event` does nothing and offers no tap or hold. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
+On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day stays a tap on the card, and `add-event` does nothing and offers no tap or hold. In a [to-do list's own lane](/features/todos#in-a-calendars-lane), a tap on a day with `day_tap_action: add-event` and the `add-event` action still add a to-do to that list. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
 :::
 
 ::: details Checking What a Calendar Declares
@@ -676,7 +676,8 @@ hold_action:
 A hold on an event starts it on the event's day, and one anywhere without a day, such as the
 title, on the date the add button uses. Otherwise the day, the hour and the calendar follow
 [the rules for tapping a day](#which-day-hour-calendar), the grid's quarter hour and all-day band
-included. It needs a calendar that [accepts new events](#what-each-integration-allows).
+included. It needs a calendar that [accepts new events](#what-each-integration-allows), but in a
+[to-do list's own lane](/features/todos#in-a-calendars-lane), where it adds a to-do to that list.
 
 To add with a tap on a day while a tap elsewhere on the card does something else, use
 [`day_tap_action`](#tapping-a-day-to-add-an-event) instead.

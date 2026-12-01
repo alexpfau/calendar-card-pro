@@ -1007,13 +1007,14 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
 ];
 
 /**
- * A to-do list's page (spec §18.2). Who the list is comes first, its name and then its color, both
- * drawn on every list's page since every list has both, then its label as a calendar's page offers
- * one, the fields its shape calls for (`schemas/todo-list.ts` › `todoListSchemaFor`); then where
- * its dated to-dos go: whether they appear on calendar days, which a card with lists alone
- * withholds, and the lane they are drawn in, which a card whose layouts draw no lanes withholds
- * (spec §5); then what the list can do, which no setting here changes, so it holds facts rather
- * than fields.
+ * A to-do list's page (spec §18.2). Who the list is comes first: its name, then whom it belongs to
+ * (backlog item 504), a calendar it follows or a lane of its own, with that calendar or the lane's
+ * name, which its choice calls for, both withheld on a card with lists alone and the lane's name
+ * where no layout draws lanes (spec §5); then its color, drawn on every list's page since every list
+ * has one, then its label as a calendar's page offers one, the fields its shape calls for
+ * (`schemas/todo-list.ts` › `todoListSchemaFor`); then whether its dated to-dos appear on calendar
+ * days, which a card with lists alone withholds; then what the list can do, which no setting here
+ * changes, so it holds facts rather than fields.
  */
 export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
   {
@@ -1023,8 +1024,12 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
     // the value, an icon's color.
     fields: [
       ['todo_list:name', E],
-      // Before the color and the label, which it fills where the list sets none.
-      ['todo_list:link_calendar', E],
+      // Before the color and the label, which a calendar it follows fills where the list sets
+      // none: the choice, then the calendar or the lane's name it calls for, as the label's shape
+      // comes before what that shape needs.
+      ['todo_list:lane_mode', E],
+      ['todo_list:link_calendar', withMode('todo_list:lane_mode')],
+      ['todo_list:lane', withMode('todo_list:lane_mode')],
       ['todo_list:color', E],
       ['todo_list:label_type', E],
       ['todo_list:label_icon_source', withMode('todo_list:label_type')],
@@ -1035,10 +1040,7 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
   },
   {
     key: 'heading.where_it_appears',
-    fields: [
-      ['todo_list:show_in_calendar', E],
-      ['todo_list:lane', E],
-    ],
+    fields: [['todo_list:show_in_calendar', E]],
   },
   { key: 'heading.what_list_can_do', fields: [], extras: ['todo-facts'] },
 ];

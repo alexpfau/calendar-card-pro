@@ -739,10 +739,12 @@ search finds it too, since such a card keeps its size without a layout.
   it leaves puts the list back.
 - **A list missing from Home Assistant** reads **Not found in Home Assistant** on its row.
 
-A list's page holds its **Name**, its **Linked Calendar** once the card has a calendar, its
-**Color**, its
-[label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, **Show on
-Calendar Days** and, once a layout draws [lanes](/features/lanes), its **Lane**. Color reads
+A list's page holds its **Name**; once the card has a calendar, **Belongs To**: **A calendar**
+asks for the **Calendar** whose label, color and lane the list
+[takes](/features/todos#linking-a-list-to-a-calendar), **A lane of its own** for the **Lane Name**
+once a layout draws [lanes](/features/lanes), and **Neither** for nothing. Then its **Color**, its
+[label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, and **Show on
+Calendar Days**. Color reads
 **Automatic** with the color the card picks for it until you choose one. **Label Type** picks the
 label's shape, and the fields after it follow it, as on a calendar's page: **Icon Source** with
 **Follow Home Assistant** takes the list's own icon. Under them, **What This

@@ -105,6 +105,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's
     // and the full-size card's: what pressing on writes, not what is stored.
     '_legendForms',
+    // Each list's Belongs To choice with nothing written for it yet, which its page forgets when
+    // left: what its page draws, not what is stored, so Undo leaves it and reads the YAML first.
+    '_laneModes',
   ],
   // Keys never go back, so a restored entry's key is never handed to another.
   counters: ['_nextEntryKey', '_nextButtonKey', '_nextTodoListKey', '_reads'],
