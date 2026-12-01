@@ -347,7 +347,7 @@ describe('the To-dos view', () => {
 
     await press(card, '.todo-tile[data-at="today"]');
     expect(uids(card, 'today:overdue')).toEqual(['w1']);
-    expect(uids(card, 'today:today')).toEqual(['b1']);
+    expect(uids(card, 'today:anyTime')).toEqual(['b1']);
   });
 
   it('keeps a checked row in place, sends it after the cancel window, and folds it once quiet', async () => {

@@ -38,7 +38,7 @@ export const LATE_MS = 1_000;
 
 /** What a surface's rows are made of, each a block that can leave or arrive. */
 const ITEMS =
-  '[data-key], [data-slot], .todo-pending-row, .todo-empty, .todo-more, .todo-sb-more, .todo-sb-status, .todo-hairline, .todo-fold-row';
+  '[data-key], [data-slot], .todo-pending-row, .todo-empty, .todo-more, .todo-sb-more, .todo-sb-status, .todo-fold-row';
 /** Where an item is not one: a block on its way out, a probe, a drag's copy, a menu. */
 const OUTSIDE = '[data-motion], [data-measure], .todo-sb-probes, .todo-drag-ghost, dialog';
 /** What a block that left keeps none of, so nothing finds it by them. */
