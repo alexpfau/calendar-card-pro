@@ -475,12 +475,21 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-tiles ⊃ span.todo-tile-count',
         '.todo-tiles ⊃ span.todo-tile-name',
         '.todo-tiles ⊃ svg.todo-icon',
-        // A list's add row and a pending add, which name no list `todos.js` marks: the view.
+        // A list's add row and a pending add, which name no list `todos.js` marks: the view. With
+        // them the All board's probes (backlog item 545): a tile's header, rows of one to three
+        // lines, "+N more" and a state line, which no pointer meets.
         '.todo-view ⊃ div.todo-pending',
         '.todo-view ⊃ input.todo-add-field',
+        '.todo-view ⊃ input.todo-ring',
+        '.todo-view ⊃ p.todo-empty',
         '.todo-view ⊃ span',
+        '.todo-view ⊃ span.todo-line-status',
+        '.todo-view ⊃ span.todo-list-name',
+        '.todo-view ⊃ span.todo-meta',
         '.todo-view ⊃ span.todo-ring.dotted',
+        '.todo-view ⊃ span.todo-title',
         '.todo-view ⊃ span.todo-visually-hidden',
+        '.todo-view ⊃ svg.todo-icon.todo-chevron',
         '.todos-button ⊃ svg.toolbar-button-icon',
         '.todos-entry ⊃ span.toolbar-button-label',
         '.todos-entry ⊃ span.view-switcher-probe',

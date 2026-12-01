@@ -966,21 +966,34 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    /* ===== All: the board (spec 7.5) ===== */
+    /* ===== All: the board (spec 7.5, backlog item 545) ===== */
 
+    /* Until the board is measured, as many 280px columns as fit and no empty one; once measured,
+       the view writes its own count (board-plan.ts), every list in one row where each tile keeps
+       240px on a card of fixed height. */
     .todo-board {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
       gap: 12px;
     }
 
-    .todo-board-card {
+    /* The probe tile is a tile's box, so the header and rows it holds measure as a tile's do. */
+    .todo-board-card,
+    .todo-board-probe {
       display: flex;
       flex-direction: column;
       min-inline-size: 0;
       padding: 4px 8px 8px;
       border-radius: 12px;
       background: var(--todo-tint);
+    }
+
+    /* What the board is measured by: laid out after it, drawn nowhere and taking no room. */
+    .todo-board-probes {
+      block-size: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
     }
 
     .todo-card-head {

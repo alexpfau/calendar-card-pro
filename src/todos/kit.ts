@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 26;
+export const KIT_VERSION = 27;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -153,6 +153,12 @@ export interface TodoHost {
   width(): number | null;
   /** Whether the card is being edited, when every to-do control is drawn and does nothing. */
   inert(): boolean;
+  /**
+   * Whether the To-dos view fills a height the card has, rather than growing it (spec §7.9): the
+   * card's answer for the draw being made, which the flex basis it writes on `ha-card` gives only
+   * once that draw is committed.
+   */
+  fillsHeight(): boolean;
   /** The card's shadow root, where its surfaces are drawn. */
   root(): ShadowRoot | null;
   /** What this device chose for the card's to-dos, the members asked for. */
