@@ -3424,8 +3424,12 @@ class CalendarCardPro extends LitElement {
       const cap = this.config.card_max_height;
       if (cap && cap !== 'none') style['--todo-cap'] = cap;
     }
-    // The day line's stylesheet, in `todos.js`, draws only under this class (`DayLine`).
-    if (this.effectiveConfig._dayLine) classes.push('day-line');
+    // The day line's stylesheet, in `todos.js`, draws only under this class (`DayLine`), and its
+    // tinted form under the second, which follows the tint the custom properties are written for.
+    if (this.effectiveConfig._dayLine) {
+      classes.push('day-line');
+      if (this.effectiveConfig.event_background_opacity > 0) classes.push('events-tinted');
+    }
     return {
       style,
       className: classes.join(' '),
@@ -6334,6 +6338,9 @@ class CalendarCardPro extends LitElement {
           (this.effectiveView === 'month'
             ? DayLine.drawsDayLine(this._rawConfig, 'list', this._todoSetup)
             : this.effectiveConfig._dayLine !== undefined),
+        // The rows' tint, from the configuration they draw with: Month's, which reads month:
+        // and the top level but never list: or column:.
+        tinted: () => config().event_background_opacity > 0,
         titleColor: () => {
           const color = this.effectiveConfig.weekday_color;
           return color === Config.DEFAULT_CONFIG.weekday_color ? undefined : color;

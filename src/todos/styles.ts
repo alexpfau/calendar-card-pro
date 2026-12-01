@@ -2558,11 +2558,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        row too narrow for its check draws its ring before its title, and that ring is the anchor
        there. Where anchors are not supported, they end where a check's ring's box is in the event's
        font, its top the event's padding plus 0.225em, its size 1.15em: within half a pixel of the
-       2px for a check's ring, and 0.15em more for the narrow ring, which is 0.85em. */
+       2px for a check's ring, and 0.15em more for the narrow ring, which is 0.85em.
+
+       Its color is 20% of the text color (backlog item 538), about 1.5:1 against the card in
+       light mode and 1.7:1 in dark: a guide that stays behind the bars, the rings and the text.
+       Without color-mix() it is a gray at a third, its share of the 50% the gray stood at when
+       the line was 30% of the text. */
     .day-line {
       --day-line-color: var(
         --calendar-card-day-line-color,
-        color-mix(in srgb, var(--primary-text-color) 30%, transparent)
+        color-mix(in srgb, var(--primary-text-color) 20%, transparent)
       );
       --day-line-ring-gap: 2px;
       --day-line-ring-top: calc(var(--calendar-card-event-spacing, 4px) + 0.225em);
@@ -2571,7 +2576,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @supports not (color: color-mix(in srgb, red, blue)) {
       .day-line {
-        --day-line-color: var(--calendar-card-day-line-color, rgba(128, 128, 128, 0.5));
+        --day-line-color: var(--calendar-card-day-line-color, rgba(128, 128, 128, 0.33));
       }
     }
 
@@ -2657,6 +2662,143 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       + tr
       > td.todo-cell::before {
       content: none;
+    }
+
+    /* ===== The day line among tinted events (backlog item 539) =====
+
+       Where events are tinted (events-tinted beside day-line, which the card adds while the
+       layout's event_background_opacity is above 0), an event is a box with its bar inset in it,
+       round at both ends and clear of the box's edges. The line keeps the same manner: it stays out
+       of the boxes and the gaps between them, and each to-do's ring carries it as a stem, as a box
+       carries its bar.
+
+       - Above a ring, a segment only where a to-do comes before it, joining the two rings into one
+         line across the gap between them where there is one. After an event, or first in its day,
+         a ring stands on the axis alone.
+       - Below a ring, the line runs on into the next to-do's where one follows. Otherwise it is a
+         stem with a round end that ends at the same place in its own row whatever follows it and
+         whatever event_gap says, so it never reaches into a gap the events keep: 4px above the
+         row's end, the bar's inset, where a line under the title holds its time; otherwise half
+         an em above the end of its text, which is more than a title of one line reaches below its
+         ring (about 0.2em, whatever the padding), so that ring stands bare, and a title that wraps
+         gets a stem. Where anchors are not supported, the row's padding and 0.4em above its end
+         stand in for the text's.
+       - It meets the ring's edge, the gap at the ring 0. On keyboard focus it steps back 5px, clear
+         of the focus ring's 2px outline 2px out, and rounds that end too.
+       - A ring in the Day Panel stands on 2px of the glass's backing (backlog item 513), painted
+         with it, so the segment above it is lifted over the row there, as the one below already is
+         by coming after it. Elsewhere it stays under the row, beneath the lanes' pinned dates.
+
+       Every segment keeps the line's color, width and axis, and forced colors still hide them all
+       (the rules there reach these pseudo-elements by their base selectors). */
+    .day-line.events-tinted {
+      --day-line-ring-gap: 0px;
+    }
+
+    .day-line.events-tinted .todo-cell-todo:has(.todo-ring:focus-visible) {
+      --day-line-ring-gap: 5px;
+    }
+
+    .day-line.events-tinted .day-table td.event:not(.todo-cell)::before,
+    .day-line.events-tinted .month-day-table td.event:not(.todo-cell)::before,
+    .day-line.events-tinted .column-events > .event::before,
+    .day-line.events-tinted .day-table td.todo-cell-todo::before,
+    .day-line.events-tinted .month-day-table td.todo-cell-todo::before,
+    .day-line.events-tinted .column-events > .todo-cell-todo::before {
+      content: none;
+    }
+
+    .day-line.events-tinted .day-table tr:has(> td.todo-cell-todo) + tr > td.todo-cell-todo::before,
+    .day-line.events-tinted
+      .day-table
+      tr:has(> td.todo-cell-todo)
+      + .event-gap-row
+      + tr
+      > td.todo-cell-todo::before,
+    .day-line.events-tinted
+      .month-day-table
+      tr:has(> td.todo-cell-todo)
+      + tr
+      > td.todo-cell-todo::before,
+    .day-line.events-tinted
+      .month-day-table
+      tr:has(> td.todo-cell-todo)
+      + .event-gap-row
+      + tr
+      > td.todo-cell-todo::before,
+    .day-line.events-tinted .column-events > .todo-cell-todo + .todo-cell-todo::before {
+      content: '';
+    }
+
+    .day-line.events-tinted .month-day-table td.todo-cell-todo::before {
+      z-index: 1;
+    }
+
+    .day-line.events-tinted .day-table td.todo-cell-todo::after,
+    .day-line.events-tinted .month-day-table td.todo-cell-todo::after,
+    .day-line.events-tinted .column-events > .todo-cell-todo::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: var(--calendar-card-event-accent-bar-inset, 0px);
+      inline-size: 0;
+      border-inline-start: var(--calendar-card-line-width-vertical) solid var(--day-line-color);
+      font-size: var(--calendar-card-font-size-event, inherit);
+      pointer-events: none;
+      position-anchor: --todo-day-ring;
+      inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap))
+        calc(var(--calendar-card-event-spacing, 4px) + 0.4em);
+      inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
+      inset-block-end: calc(anchor(--todo-day-text bottom) + 0.5em);
+      border-end-start-radius: 999px;
+      border-end-end-radius: 999px;
+    }
+
+    /* Each to-do cell holds one text, the anchor a stem ends by where no time line is under it. */
+    .day-line.events-tinted .day-table td.todo-cell .todo-text,
+    .day-line.events-tinted .month-day-table td.todo-cell .todo-text,
+    .day-line.events-tinted .column-events > .todo-cell .todo-text {
+      anchor-name: --todo-day-text;
+    }
+
+    .day-line.events-tinted
+      .day-table
+      td.todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after,
+    .day-line.events-tinted
+      .month-day-table
+      td.todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after,
+    .day-line.events-tinted
+      .column-events
+      > .todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after {
+      inset-block-end: var(--calendar-card-event-accent-bar-inset, 4px);
+    }
+
+    .day-line.events-tinted .day-table tr:has(+ tr > td.todo-cell-todo) > td.todo-cell-todo::after,
+    .day-line.events-tinted
+      .day-table
+      tr:has(+ .event-gap-row + tr > td.todo-cell-todo)
+      > td.todo-cell-todo::after,
+    .day-line.events-tinted
+      .month-day-table
+      tr:has(+ tr > td.todo-cell-todo)
+      > td.todo-cell-todo::after,
+    .day-line.events-tinted
+      .month-day-table
+      tr:has(+ .event-gap-row + tr > td.todo-cell-todo)
+      > td.todo-cell-todo::after,
+    .day-line.events-tinted .column-events > .todo-cell-todo:has(+ .todo-cell-todo)::after {
+      inset-block-end: 0;
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    .day-line.events-tinted .todo-cell-todo:has(.todo-ring:focus-visible)::before {
+      border-end-start-radius: 999px;
+      border-end-end-radius: 999px;
+    }
+
+    .day-line.events-tinted .todo-cell-todo:has(.todo-ring:focus-visible)::after {
+      border-start-start-radius: 999px;
+      border-start-end-radius: 999px;
     }
 
     /* The ring on the line: its check target centered on the bar's axis. */
