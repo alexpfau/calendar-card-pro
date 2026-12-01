@@ -5404,7 +5404,9 @@ class CalendarCardPro extends LitElement {
       // by ordering care.
       const unaffordable = transactions.flatMap((transaction) => {
         const spent = spending.get(transaction.block);
-        return spent && gridContentOverflows(transaction.content) ? [spent] : [];
+        return spent && gridContentOverflows(transaction.content)
+          ? [{ transaction, ...spent }]
+          : [];
       });
       for (const { target, fallback } of unaffordable) {
         GridTimeFit.demoteGridTimeFit(target, fallback);
@@ -5439,6 +5441,23 @@ class CalendarCardPro extends LitElement {
           transaction.withdrawn.push(row.element);
         }
       }
+      // The demotion above was charged for every row the block could draw, and the loop may
+      // since have withdrawn some of them whole: an event's weather, which has no lines to give,
+      // or a location whose first line never fitted. Their line then stood empty under a time
+      // that had given up its end for it. So offer the wrap or the flowing words again wherever
+      // the block now fits, and take them back wherever it overflows with them. The rows that
+      // stayed were fitted under the fallback, so a line the time regains is never one a row
+      // that is drawn needed.
+      const regained = unaffordable.filter(
+        ({ transaction, target }) =>
+          !gridContentOverflows(transaction.content) &&
+          !target.time.classList.contains('grid-event-detail-clipped'),
+      );
+      for (const { target, fit } of regained) GridTimeFit.restoreGridTimeFit(target, fit);
+      const refused = regained.filter(({ transaction }) =>
+        gridContentOverflows(transaction.content),
+      );
+      for (const { target, fallback } of refused) GridTimeFit.demoteGridTimeFit(target, fallback);
       // A too-tall title cannot be repaired by sacrificing details. Restore them if the
       // transaction did not fit; title rescue below makes its own, separate decision.
       const rollbacks = transactions.filter(({ content }) => gridContentOverflows(content));
@@ -5505,13 +5524,16 @@ class CalendarCardPro extends LitElement {
    *
    * @param blocks - The timed grid blocks being fitted
    * @returns Each block whose decision spends a line a narrower rung would save, with that
-   *   fallback, for the height pass to withdraw where the block cannot pay
+   *   decision and its fallback, for the height pass to withdraw where the block cannot pay
+   *   and give back where it can once the rows are settled
    */
-  private _applyGridTimeFit(
-    blocks: ReadonlyArray<HTMLElement>,
-  ): ReadonlyMap<
+  private _applyGridTimeFit(blocks: ReadonlyArray<HTMLElement>): ReadonlyMap<
     HTMLElement,
-    { target: GridTimeFit.GridTimeTarget; fallback: GridTimeFit.GridTimeFit }
+    {
+      target: GridTimeFit.GridTimeTarget;
+      fit: GridTimeFit.GridTimeFit;
+      fallback: GridTimeFit.GridTimeFit;
+    }
   > {
     const pairs = blocks
       .map((block) => ({ block, target: GridTimeFit.gridTimeTarget(block) }))
@@ -5521,7 +5543,11 @@ class CalendarCardPro extends LitElement {
       );
     const spending = new Map<
       HTMLElement,
-      { target: GridTimeFit.GridTimeTarget; fallback: GridTimeFit.GridTimeFit }
+      {
+        target: GridTimeFit.GridTimeTarget;
+        fit: GridTimeFit.GridTimeFit;
+        fallback: GridTimeFit.GridTimeFit;
+      }
     >();
     if (pairs.length === 0) return spending;
 
@@ -5546,7 +5572,7 @@ class CalendarCardPro extends LitElement {
     pairs.forEach(({ block, target }, index) => {
       GridTimeFit.applyGridTimeFit(target, fits[index]);
       const fallback = GridTimeFit.gridTimeFallback(costs[index], fits[index]);
-      if (fallback) spending.set(block, { target, fallback });
+      if (fallback) spending.set(block, { target, fit: fits[index], fallback });
     });
 
     return spending;

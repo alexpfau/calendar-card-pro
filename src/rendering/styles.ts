@@ -8070,10 +8070,12 @@ export const cardStyles = css`
 
      _applyGridDisclosureSafety settles these rows as it settles the time: it clamps a row to
      the lines the block has left, then withdraws it, description first, then location, then
-     weather, and the time last of all, so an extra row never costs the time its place. The
-     title is cut against the block and never against the rows under it, so revealing them
-     earlier cannot shorten it either. The fit moves with event_font_size, hour_height, the
-     theme and every *_max_lines, which is why it is measured rather than written here. */
+     weather, and the time last of all, so an extra row never costs the time its place. A
+     wrapped end time gives way only to a row that is then drawn: one withdrawn anyway hands
+     the line back. The title is cut against the block and never against the rows under it,
+     so revealing them earlier cannot shorten it either. The fit moves with event_font_size,
+     hour_height, the theme and every *_max_lines, which is why it is measured rather than
+     written here. */
   @container calendar-card-grid-event (min-height: 19px) {
     .grid-event-disclosure .location,
     .grid-event-disclosure .description,

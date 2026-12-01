@@ -1154,9 +1154,16 @@ describe('grid disclosure wrapped time rung', () => {
    * @param lane Content-box width of the time row
    * @param clientHeight Height the disclosed content has
    * @param baseScrollHeight Height the content needs with the time row on one line
+   * @param rows An event weather row's height, if the block draws one, and whether the location
+   *   is drawn at all
    * @returns The card, its nodes, and the pass under test
    */
-  function block(lane: number, clientHeight: number, baseScrollHeight: number) {
+  function block(
+    lane: number,
+    clientHeight: number,
+    baseScrollHeight: number,
+    rows: { weather?: number; location?: boolean } = {},
+  ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
       _applyGridDisclosureSafety(): void;
     };
@@ -1168,16 +1175,20 @@ describe('grid disclosure wrapped time rung', () => {
           <div class="event-content">
             <div class="time"><span class="time-actual"><ha-icon></ha-icon><span>10:00<span class="time-end"> - 12:00</span></span></span></div>
             <div class="location"><span>Office</span></div>
+            <div class="event-weather"><span>17°</span></div>
           </div>
         </div>
       </div>
     `;
+    if (rows.location === false) root.querySelector('.location')!.remove();
+    if (rows.weather === undefined) root.querySelector('.event-weather')!.remove();
     const disclosure = root.querySelector<HTMLElement>('.grid-event-disclosure')!;
     const content = root.querySelector<HTMLElement>('.event-content')!;
     const time = root.querySelector<HTMLElement>('.time')!;
     const icon = root.querySelector<HTMLElement>('ha-icon')!;
     const end = root.querySelector<HTMLElement>('.time-end')!;
-    const location = root.querySelector<HTMLElement>('.location')!;
+    const location = root.querySelector<HTMLElement>('.location');
+    const weather = root.querySelector<HTMLElement>('.event-weather');
 
     const wrapping = () => disclosure.classList.contains('grid-time-wrap');
     const rect = (width: number) => () => ({ width, height: 0 }) as DOMRect;
@@ -1187,7 +1198,8 @@ describe('grid disclosure wrapped time rung', () => {
     end.getBoundingClientRect = rect(END);
     Object.defineProperty(time, 'clientWidth', { value: lane });
 
-    for (const row of [time, location]) {
+    for (const row of [time, location, weather]) {
+      if (!row) continue;
       row.getClientRects = () =>
         row.classList.contains('grid-event-detail-clipped')
           ? ({} as DOMRectList)
@@ -1198,14 +1210,19 @@ describe('grid disclosure wrapped time rung', () => {
       scrollHeight: {
         get: () => {
           const withdrawn = [time, location].filter((row) =>
-            row.classList.contains('grid-event-detail-clipped'),
+            row?.classList.contains('grid-event-detail-clipped'),
           ).length;
-          return baseScrollHeight + (wrapping() ? LINE : 0) - withdrawn * LINE;
+          // Event weather is all or nothing, as in the card: drawn whole or withdrawn.
+          const weatherHeight =
+            rows.weather && !weather?.classList.contains('grid-event-detail-clipped')
+              ? rows.weather
+              : 0;
+          return baseScrollHeight + (wrapping() ? LINE : 0) - withdrawn * LINE + weatherHeight;
         },
       },
     });
 
-    return { card, disclosure, content, location };
+    return { card, disclosure, content, location: location!, weather: weather! };
   }
 
   const rungOf = (disclosure: HTMLElement) =>
@@ -1238,6 +1255,40 @@ describe('grid disclosure wrapped time rung', () => {
       location.classList.contains('grid-event-detail-clipped'),
       'the location must not pay for a line the time row asked for',
     ).toBe(false);
+    expect(gridContentOverflows(content)).toBe(false);
+  });
+
+  it('gives the second line back once a row it was charged for is withdrawn anyway', () => {
+    // A narrow 80-minute block with event weather: the weather wraps to two lines in the lane
+    // and does not fit under a one-line time either, so the loop withdraws it whole. The wrap
+    // was taken away because of it, and stayed away over the empty line it left.
+    const { card, disclosure, content, weather } = block(46, 60, 40, {
+      location: false,
+      weather: 2 * LINE,
+    });
+
+    card._applyGridDisclosureSafety();
+
+    expect(weather.classList.contains('grid-event-detail-clipped')).toBe(true);
+    expect(
+      rungOf(disclosure),
+      'a row that is not drawn must not keep the end time off its line',
+    ).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-wrap']);
+    expect(gridContentOverflows(content)).toBe(false);
+  });
+
+  it('keeps a drawn weather row ahead of the wrap', () => {
+    // The same block with room for the weather beside a one-line time, and not for both it and
+    // a second time line. The weather is drawn, so the line stays its.
+    const { card, disclosure, content, weather } = block(46, 60, 36, {
+      location: false,
+      weather: LINE,
+    });
+
+    card._applyGridDisclosureSafety();
+
+    expect(weather.classList.contains('grid-event-detail-clipped')).toBe(false);
+    expect(rungOf(disclosure)).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-no-end']);
     expect(gridContentOverflows(content)).toBe(false);
   });
 
