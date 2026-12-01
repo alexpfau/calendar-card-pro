@@ -30,6 +30,11 @@ export const GLIDE_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
 export const MOST_BLOCKS = 12;
 /** How long a new surface fills itself before its rows move. */
 export const MOUNT_QUIET_MS = 600;
+/**
+ * How long past its end a copy waits for its animation to say it finished before it goes anyway:
+ * generous, so a slow device's late frames never cut one short.
+ */
+export const LATE_MS = 1_000;
 
 /** What a surface's rows are made of, each a block that can leave or arrive. */
 const ITEMS =
@@ -37,18 +42,40 @@ const ITEMS =
 /** Where an item is not one: a block on its way out, a probe, a drag's copy, a menu. */
 const OUTSIDE = '[data-motion], [data-measure], .todo-sb-probes, .todo-drag-ghost, dialog';
 /** What a block that left keeps none of, so nothing finds it by them. */
-const NAMES = ['id', 'data-key', 'data-slot', 'data-group', 'data-block-key', 'data-at'];
+const NAMES = [
+  'id',
+  'data-key',
+  'data-slot',
+  'data-group',
+  'data-block-key',
+  'data-at',
+  'data-list',
+];
 
 /**
- * Whether motion plays: the browser can animate, and the system does not ask for less motion.
+ * Whether motion plays: the browser can animate and can make an element inert, which is what keeps
+ * a copy on its way out out of reach (Safari before 15.5 and Chromium before 102 cannot), and the
+ * system does not ask for less motion.
  *
  * @returns Whether it does
  */
 export function motionAllowed(): boolean {
   return (
     typeof Element.prototype.animate === 'function' &&
+    'inert' in HTMLElement.prototype &&
     !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   );
+}
+
+/**
+ * Whether an element is on its way out: a copy, or inside one. A surface's own queries by class
+ * pass over it with this.
+ *
+ * @param element - The element
+ * @returns Whether it is
+ */
+export function leaving(element: Element | null): boolean {
+  return !!element?.closest('[data-motion]');
 }
 
 /**
@@ -145,6 +172,36 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
 
   const hold = (element: Element, ms: number) => {
     playing.set(element, Date.now() + ms);
+  };
+
+  /** Forgets what has stopped playing or left the page, so nothing holds a gone row. */
+  const prune = () => {
+    const time = Date.now();
+    for (const [block, until] of [...playing]) {
+      if (until <= time || !block.isConnected) playing.delete(block);
+    }
+  };
+
+  /**
+   * Whether a change of height in one block moves another after it: they stack in one flow, the
+   * nearest element holding both and every element between it and the block laid out as blocks or
+   * a column, never a grid or a row, where blocks stand side by side.
+   *
+   * @param block - The block that changes height
+   * @param element - The element after it
+   * @returns Whether it moves
+   */
+  const follows = (block: Element, element: Element): boolean => {
+    if (!(block.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+    for (let at = block.parentElement; at; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      const side =
+        style.display.endsWith('grid') ||
+        (style.display.endsWith('flex') && !style.flexDirection.startsWith('column'));
+      if (side) return false;
+      if (at.contains(element)) return true;
+    }
+    return false;
   };
 
   /** Takes a block that left out of the page, once it has played. */
@@ -328,6 +385,8 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
         if (stays.has(arrival)) return false;
         const a = read.get(arrival)!.rect;
         return (
+          Math.abs(a.left - g.left) < 1.5 &&
+          Math.abs(a.width - g.width) < 2 &&
           Math.abs(a.height - g.height) <= 2 &&
           (Math.abs(g.bottom - a.top) < 1.5 || Math.abs(a.bottom - g.top) < 1.5)
         );
@@ -360,6 +419,10 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
       });
       own(taken, [fadeIn]);
       hold(taken, LEAVE_MS);
+      fadeIn.finished.then(
+        () => playing.delete(taken),
+        () => playing.delete(taken),
+      );
     }
 
     const closing = ghosts.filter(([ghost]) => !replaced.has(ghost));
@@ -404,6 +467,10 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
       });
       own(arrival, [open, fade]);
       hold(arrival, roomDelay + Math.max(GLIDE_MS, ARRIVE_DELAY_MS + ARRIVE_MS));
+      void Promise.allSettled([open.finished, fade.finished]).then(() => {
+        playing.delete(arrival);
+        started.delete(arrival);
+      });
     }
 
     // However an animation ends, or fails to, what left is gone once it would have.
@@ -413,7 +480,7 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
           timers.delete(timer);
           for (const [ghost] of ghosts) if (ghost.isConnected) drop(ghost);
         },
-        GLIDE_DELAY_MS + GLIDE_MS + 200,
+        GLIDE_DELAY_MS + GLIDE_MS + LATE_MS,
       );
       timers.add(timer);
     }
@@ -453,6 +520,7 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     after(root) {
       const was = snapshot;
       snapshot = undefined;
+      prune();
       if (skipping) {
         skipping = false;
         lastRoot = root;
@@ -470,20 +538,10 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     },
 
     moving(element) {
-      if (!element || !playing.size) return false;
-      const time = Date.now();
-      for (const [block, until] of [...playing]) {
-        if (until <= time || !block.isConnected) {
-          playing.delete(block);
-          continue;
-        }
-        if (
-          block === element ||
-          block.contains(element) ||
-          block.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
-        ) {
-          return true;
-        }
+      prune();
+      if (!element) return false;
+      for (const block of playing.keys()) {
+        if (block.contains(element) || follows(block, element)) return true;
       }
       return false;
     },

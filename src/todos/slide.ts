@@ -12,7 +12,7 @@
  */
 
 import type { TodoHost } from './kit';
-import { motionAllowed, retire } from './motion';
+import { LATE_MS, motionAllowed, retire } from './motion';
 
 /** How long the left column takes to open, and to close. */
 export const OPEN_MS = 300;
@@ -41,7 +41,12 @@ interface Painted {
   readonly card: HTMLElement;
   /** Each part beside the column by what it is, where it is anchored (`anchorOf`). */
   readonly parts: Map<string, number>;
-  readonly left?: { readonly element: HTMLElement; readonly rect: DOMRect };
+  readonly left?: {
+    readonly element: HTMLElement;
+    readonly rect: DOMRect;
+    /** What held it, which its inherited colors come from. */
+    readonly parent: HTMLElement | null;
+  };
 }
 
 /** One host's slide and fade. */
@@ -143,7 +148,9 @@ export function createSlide(host: TodoHost): Slide {
     return {
       card: at,
       parts,
-      ...(element && { left: { element, rect: element.getBoundingClientRect() } }),
+      ...(element && {
+        left: { element, rect: element.getBoundingClientRect(), parent: element.parentElement },
+      }),
     };
   };
 
@@ -200,10 +207,11 @@ export function createSlide(host: TodoHost): Slide {
       return;
     }
     if (!closing || !was.left) return;
-    // The column itself slides out, laid over the card where it was painted, out of reach.
-    const { element, rect } = was.left;
+    // The column itself slides out, laid where it was painted, out of reach: back in what held it
+    // where that is still drawn, as the rail's surface is, so it keeps the colors it inherits there;
+    // else over the card.
+    const { element, rect, parent } = was.left;
     cancelOwn(element);
-    const box = at.getBoundingClientRect();
     const width = rect.width + 16;
     const dx = shift ?? (rtl(at) ? -width : width);
     retire(element);
@@ -213,14 +221,16 @@ export function createSlide(host: TodoHost): Slide {
     }
     Object.assign(element.style, {
       position: 'absolute',
-      top: `${rect.top - box.top - at.clientTop}px`,
-      left: `${rect.left - box.left - at.clientLeft}px`,
       width: `${rect.width}px`,
       height: `${rect.height}px`,
       margin: '0',
       pointerEvents: 'none',
     });
-    at.appendChild(element);
+    (parent?.isConnected && at.contains(parent) ? parent : at).appendChild(element);
+    const origin = (element.offsetParent as HTMLElement | null) ?? at;
+    const box = origin.getBoundingClientRect();
+    element.style.top = `${rect.top - box.top - origin.clientTop + origin.scrollTop}px`;
+    element.style.left = `${rect.left - box.left - origin.clientLeft + origin.scrollLeft}px`;
     ghosts.add(element);
     const out = element.animate(
       [{ transform: 'translateX(0px)' }, { transform: `translateX(${-dx}px)` }],
@@ -233,7 +243,7 @@ export function createSlide(host: TodoHost): Slide {
     );
     setTimeout(() => {
       if (ghosts.has(element)) drop(element);
-    }, CLOSE_MS + 200);
+    }, CLOSE_MS + LATE_MS);
   };
 
   /** Fades in the body just switched to. */

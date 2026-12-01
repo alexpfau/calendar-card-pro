@@ -18,7 +18,14 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
-import { GLIDE_DELAY_MS, GLIDE_EASING, GLIDE_MS, LEAVE_MS } from '../src/todos/motion';
+import {
+  GLIDE_DELAY_MS,
+  GLIDE_EASING,
+  GLIDE_MS,
+  LEAVE_MS,
+  MOUNT_QUIET_MS,
+  createRowMotion,
+} from '../src/todos/motion';
 import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from '../src/todos/slide';
 import { todoStyles } from '../src/todos/styles';
 import { FOLD_IDLE_MS } from '../src/todos/view';
@@ -373,6 +380,106 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
   });
 });
 
+describe('a surface’s rows side by side (backlog item 459)', () => {
+  /**
+   * Two list cards side by side in a grid, three rows each, under a root: the board's shape. Every
+   * row is 300 × 44, the second card's 320 px to the right, each card's rows one under another.
+   */
+  function board() {
+    const root = document.createElement('div');
+    root.innerHTML = `<div class="board" style="display:grid">${['a', 'b']
+      .map(
+        (card) =>
+          `<section class="card" style="display:flex;flex-direction:column"><div class="rows" style="display:flex;flex-direction:column">${[
+            1, 2, 3,
+          ]
+            .map(
+              (n) =>
+                `<div class="todo-row" data-key="${card}${n}"><span class="todo-title">${card}${n}</span></div>`,
+            )
+            .join('')}</div></section>`,
+      )
+      .join('')}</div>`;
+    document.body.append(root);
+    const rows = (card: string) =>
+      root.querySelector(`.card:nth-child(${card === 'a' ? 1 : 2}) .rows`)!;
+    const place = (element: Element): DOMRect => {
+      const row = element.closest('[data-key]');
+      if (!row) return new DOMRect(0, 0, 640, 200);
+      const left = row.closest('.card') === root.querySelector('.card') ? 0 : 320;
+      const index = [...row.parentElement!.children].indexOf(row);
+      return new DOMRect(left, index * 44, 300, 44);
+    };
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return place(this);
+    });
+    const row = (key: string) => root.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+    return { root, rows, row };
+  }
+
+  /** A motion over the root, past its first quiet. */
+  function motionOver(root: Element) {
+    const motion = createRowMotion();
+    motion.before(root);
+    motion.after(root);
+    vi.advanceTimersByTime(MOUNT_QUIET_MS);
+    return motion;
+  }
+
+  it('ignores presses only where a closing room moves things: after it in its own card', () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    const [a1, a2, a3, b3] = [row('a1'), row('a2'), row('a3'), row('b3')];
+    motion.before(root);
+    a2.remove();
+    motion.after(root);
+    expect(rows('a').querySelector('[data-motion="leave"]')).not.toBeNull();
+    expect(motion.moving(a3)).toBe(true);
+    expect(motion.moving(a1)).toBe(false);
+    // The card beside it stands still.
+    expect(motion.moving(b3)).toBe(false);
+  });
+
+  it('takes no row in the card beside one that left for its replacement', () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    motion.before(root);
+    row('a2').remove();
+    const added = document.createElement('div');
+    added.className = 'todo-row';
+    added.dataset.key = 'b4';
+    added.innerHTML = '<span class="todo-title">b4</span>';
+    rows('b').append(added);
+    // Where the fake layout draws it: in the second card, level with where a2 was.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.closest('[data-key="b4"]')) return new DOMRect(320, 88, 300, 44);
+      if (this.closest('[data-motion]')) return new DOMRect(0, 44, 300, 44);
+      return new DOMRect(0, 0, 640, 200);
+    });
+    motion.after(root);
+    const ghost = rows('a').querySelector('[data-motion="leave"]')!;
+    // Each plays on its own: the copy closes its room, the new row opens its own.
+    expect(on(ghost).some((each) => last(each.keyframes).height === '0px')).toBe(true);
+    expect(on(added).some((each) => each.keyframes[0].height === '0px')).toBe(true);
+  });
+
+  it('lets go of a row that arrived once its room has opened', async () => {
+    const { root, rows } = board();
+    const motion = motionOver(root);
+    motion.before(root);
+    const added = document.createElement('div');
+    added.className = 'todo-row';
+    added.dataset.key = 'a4';
+    rows('a').append(added);
+    motion.after(root);
+    expect(motion.moving(added)).toBe(true);
+    for (const each of on(added)) each.finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(motion.moving(added)).toBe(false);
+  });
+});
+
 describe('the left column slides, the body fades (backlog item 459)', () => {
   /** The horizontal offset an animation starts or ends at. */
   const shift = (frame: Keyframe | undefined) =>
@@ -415,7 +522,12 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     played.length = 0;
 
     await pressFrame(card, '[aria-controls="todo-rail"]');
-    expect($(card, 'ha-card > .todo-rail[data-motion="leave"]')).not.toBeNull();
+    // Back in its surface, which its colors come from, and out of reach.
+    const ghost = $(card, '.todo-view-surface > .todo-rail[data-motion="leave"]')!;
+    expect(ghost).not.toBeNull();
+    expect(ghost.inert).toBe(true);
+    expect(ghost.style.position).toBe('absolute');
+    expect(ghost.querySelector('[data-at], [id]')).toBeNull();
     const [moved] = on($(card, '.todo-pane'));
     expect([shift(moved.keyframes[0]), shift(moved.keyframes[1])]).toEqual([272, 0]);
     // The title rides in the pane.

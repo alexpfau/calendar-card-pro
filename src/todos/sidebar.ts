@@ -21,7 +21,7 @@ import { fillLists, fillToday, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
-import { createRowMotion } from './motion';
+import { createRowMotion, leaving } from './motion';
 import { addSession, checkoffText, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
@@ -1157,7 +1157,9 @@ export function createSidebar(
       motion.after(scroller());
       if (!surface) return;
       if (toOverdue) {
-        const heading = surface.querySelector<HTMLElement>('.todo-sb-section-overdue');
+        const heading = [...surface.querySelectorAll<HTMLElement>('.todo-sb-section-overdue')].find(
+          (each) => !leaving(each),
+        );
         if (heading) {
           toOverdue = false;
           const target =
@@ -1202,7 +1204,8 @@ export function createSidebar(
         const block = surface.querySelector<HTMLElement>(
           `[data-block-key="${CSS.escape(moreFocus)}"]`,
         );
-        if (!block?.querySelector(':scope > button.todo-sb-more')) {
+        const more = [...(block?.querySelectorAll(':scope > button.todo-sb-more') ?? [])];
+        if (!more.some((each) => !leaving(each))) {
           const active = deepActive();
           if (!active || active === document.body || active === session.focusTarget()) {
             const target =
