@@ -58,10 +58,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         var(--primary-color) 16%,
         var(--calendar-card-toolbar-fill, transparent)
       );
-      /* A chosen date or time on the add row's button, on the selected fill; and Add's fill, the
-         primary color darkened until white reads on it at 4.5:1 in the default themes. */
+      /* A chosen date or time on the add row's button, on the selected fill. */
       --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
-      --todo-add-fill: color-mix(in srgb, var(--primary-color) 70%, #000);
+      /* Add's text on its fill, the theme's primary color: black or white, whichever reads better
+         on it, as the popovers' Save (backlog item 558), so it holds 4.5:1 on any primary.
+         --todo-add-away is the other, which Add's hover and press lay over the fill, away from its
+         text. Worked out from the primary below where the browser can; white where it cannot. */
+      --todo-add-on: #fff;
+      --todo-add-away: #000;
+      --todo-add-hover: rgba(0, 0, 0, 0.08);
+      --todo-add-press: rgba(0, 0, 0, 0.16);
     }
 
     .todo-list-heading,
@@ -100,7 +106,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-tint: rgba(127, 127, 127, 0.06);
         --todo-selected: rgba(127, 127, 127, 0.16);
         --todo-chosen-ink: var(--primary-text-color);
-        --todo-add-fill: var(--primary-color);
       }
     }
 
@@ -126,6 +131,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           var(--primary-text-color)
         );
         --todo-chosen-ink: color-mix(in oklab, var(--primary-color) 45%, var(--primary-text-color));
+        --todo-add-hover: color-mix(in srgb, var(--todo-add-away) 8%, transparent);
+        --todo-add-press: color-mix(in srgb, var(--todo-add-away) 16%, transparent);
       }
       .todo-list-heading,
       .todo-clear {
@@ -172,6 +179,38 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
             )
             l calc(a * 2.2) calc(b * 2.2)
         );
+      }
+    }
+
+    /* Add's text from the primary's luminance, where contrast-color() is unknown: in XYZ, y is the
+       relative luminance WCAG 2 reads, and 0.179 is where black and white hold the same contrast,
+       so below it the text is white, written in XYZ as D65's white, and above it black. Behind
+       content-visibility and round() as every relative color here, since the primary may be a
+       color-mix() (#731, #742). */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-surface,
+      .todo-panel,
+      .todo-cal {
+        --todo-add-on: color(
+          from var(--primary-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
+        );
+        --todo-add-away: color(
+          from var(--primary-color) xyz-d65
+            calc(0.9505 - 0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            calc(1 - clamp(0, (0.179 - y) * 100000, 1))
+            calc(1.089 - 1.089 * clamp(0, (0.179 - y) * 100000, 1))
+        );
+      }
+    }
+
+    @supports (color: contrast-color(red)) {
+      .todo-surface,
+      .todo-panel,
+      .todo-cal {
+        --todo-add-on: contrast-color(var(--primary-color));
+        --todo-add-away: contrast-color(var(--todo-add-on));
       }
     }
 
@@ -1366,8 +1405,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-time, 0.85em);
     }
 
-    /* Cancel in words alone; Add filled in the primary color darkened until white reads on it,
-       grayed with no fill to give while the title is empty. */
+    /* Cancel in words alone; Add filled in the theme's primary color, its text black or white,
+       whichever reads better on it, grayed with no fill to give while the title is empty. */
     .todo-add-cancel,
     .todo-add-send {
       box-sizing: border-box;
@@ -1391,8 +1430,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-add-send {
       padding-inline: 16px;
-      background: var(--todo-add-fill);
-      color: var(--text-primary-color, #fff);
+      background: var(--primary-color);
+      color: var(--todo-add-on);
+    }
+
+    /* Add answers the pointer and a press with the color away from its text over its fill, so the
+       text keeps its contrast. */
+    @media (hover: hover) {
+      .todo-add-send:not([disabled]):hover {
+        background-image: linear-gradient(var(--todo-add-hover), var(--todo-add-hover));
+      }
+    }
+
+    .todo-add-send:not([disabled]):active {
+      background-image: linear-gradient(var(--todo-add-press), var(--todo-add-press));
     }
 
     .todo-add-send[disabled] {
