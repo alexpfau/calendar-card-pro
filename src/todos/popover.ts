@@ -72,15 +72,15 @@ export function draftOf(due: Due, fallback: Date): DueDraft {
 }
 
 /**
- * The time Time starts at once switched on, and a time a list requires once it is asked for, which
- * amends spec L3, S18 and 12.2, where none was ever seeded (backlog item 552): the next full hour
- * where that is still on the due day, so a to-do due today is not overdue the moment it gets a
- * time; otherwise the current hour, as an event switched off All day starts at. So a to-do due
- * today after 23:00 keeps its day, at 23:00, and one due tomorrow gets midnight. An hour a clock
- * change skips moves to the first one that exists.
+ * The time Time starts at once switched on, a time a list requires once it is asked for, and the
+ * time the add row's Pick a Time… opens on, which amends spec L3, S18 and 12.2, where none was ever
+ * seeded (backlog items 552 and 562): the next full hour where that is still on the due day, so a
+ * to-do due today is not overdue the moment it gets a time; otherwise the current hour, as an event
+ * switched off All day starts at. So a to-do due today after 23:00 keeps its day, at 23:00, and one
+ * due tomorrow gets midnight. An hour a clock change skips moves to the first one that exists.
  *
  * @param date - The due day, `YYYY-MM-DD`
- * @param now - The moment it is switched on, in epoch milliseconds
+ * @param now - The moment, in epoch milliseconds
  * @returns `HH:mm`, or empty without a due day
  */
 export function startTime(date: string, now: number): string {
