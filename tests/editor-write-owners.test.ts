@@ -11,8 +11,9 @@
  * it, over the owner as it stands when the change arrives (`write-frames.ts`). The calendar list's
  * Remove takes its row, and the strip it was pressed on, with it, so Remove puts focus back itself.
  * A configuration from outside the editor used to hand the keys out by place again, so a page left
- * open across it could show, and a late edit from it write to, another calendar. One that changes
- * the calendars at all now gives every entry a new key, so every key retires with its page.
+ * open across it could show, and a late edit from it write to, another calendar, and a button's row
+ * another button. One that changes the calendars at all now gives every entry a new key, and one
+ * that changes the toolbar's buttons every button, so every key retires with its page or its row.
  *
  * Each test fails with a defect it exists for planted, against an unmutated control: the pages and
  * panels drawn by place, an owner resolved by the index it had when drawn (for a change sent before
@@ -20,9 +21,9 @@
  * never reset by a render, an action compared as the same object rather than an equal one, a
  * changed action merged into the one it replaces, a change written alone through `writeEntity`,
  * a moved calendar taking a new key, a key leaking into the configuration, focus left nowhere
- * after Remove, or moved where it was not, and on a change from outside to the calendars, a key
- * kept by place, by calendar, by content or by content read loosely. They read what reached Home
- * Assistant whole, keys and all.
+ * after Remove, or moved where it was not, and on a change from outside to the calendars or the
+ * buttons, a key kept by place, by calendar, by content or by content read loosely, or retired
+ * where nothing changed. They read what reached Home Assistant whole, keys and all.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -1001,6 +1002,120 @@ describe('a configuration from outside the editor', () => {
     await late(editor, first, { label: 'Late' });
     expect(reports).toHaveLength(written);
   });
+
+  describe("to the toolbar's buttons", () => {
+    /** Whether a button's row is open, its forms drawn. */
+    const rowOpen = (editor: EditorElement, key: number) =>
+      editor.shadowRoot!.querySelector(
+        `.button-row[data-button-key="${key}"] ha-form.button-form`,
+      ) !== null;
+
+    /** The toolbar, showing these buttons. */
+    const toolbar = (buttons: unknown[], rest: Record<string, unknown> = {}) => ({
+      toolbar: { show: true, ...rest, buttons },
+    });
+
+    it.each([
+      { when: 'it swaps two buttons', before: [HOME, LIGHTS], after: [LIGHTS, HOME] },
+      { when: 'it replaces the button', before: [HOME, LIGHTS], after: [HOME, FAN] },
+      {
+        when: 'it edits the button',
+        before: [HOME, LIGHTS],
+        after: [HOME, { ...LIGHTS, name: 'Hall' }],
+      },
+      {
+        when: 'it removes a button above and adds one after',
+        before: [HOME, LIGHTS],
+        after: [LIGHTS, FAN],
+      },
+    ])(
+      'gives every button a new key when $when: its row closes, and a late edit writes nothing',
+      async ({ before, after }) => {
+        const { editor, reports } = await mount({ entities: [ANNA], ...toolbar(before) });
+        await openPageOf(editor, 'button:name', button(1));
+        const keys = keysOf(editor, 'button');
+        const form = formOf(editor, 'button:name', button({ key: keys[1] }))!;
+        expect(rowOpen(editor, keys[1])).toBe(true);
+
+        await fromOutside(editor, [ANNA], toolbar(after));
+
+        const now = keysOf(editor, 'button');
+        expect(now).toHaveLength(after.length);
+        for (const key of now) {
+          expect(keys).not.toContain(key);
+          expect(rowOpen(editor, key)).toBe(false);
+        }
+        await late(editor, form, { name: 'Late' });
+        expect(reports).toEqual([]);
+      },
+    );
+
+    it('keeps every key and an open row when it changes the toolbar but not its buttons', async () => {
+      const { editor, reports } = await mount({ entities: [ANNA], ...toolbar([HOME, LIGHTS]) });
+      await openPageOf(editor, 'button:name', button(1));
+      const keys = keysOf(editor, 'button');
+      const form = formOf(editor, 'button:name', button({ key: keys[1] }))!;
+
+      await fromOutside(editor, [ANNA], toolbar([HOME, LIGHTS], { refresh: false }));
+
+      expect(keysOf(editor, 'button')).toEqual(keys);
+      expect(rowOpen(editor, keys[1])).toBe(true);
+      await late(editor, form, { name: 'Hall lights' });
+      expect(reports[reports.length - 1]).toEqual({
+        config_version: VERSION,
+        entities: [ANNA],
+        ...toolbar([HOME, { ...LIGHTS, name: 'Hall lights' }], { refresh: false }),
+      });
+    });
+
+    it('takes nothing for the button a row was opened for when it puts back what two buttons held', async () => {
+      const one = { ...HOME, name: 'one' };
+      const two = { ...HOME, name: 'two' };
+      const { editor, reports } = await mount({ entities: [ANNA], ...toolbar([one, two]) });
+      for (const at of [0, 1]) await openPageOf(editor, 'button:name', button(at));
+      const keys = keysOf(editor, 'button');
+      // The editor swaps what the two hold, each where it stands.
+      await changeField(editor, 'button:name', 'two', button({ key: keys[0] }));
+      await changeField(editor, 'button:name', 'one', button({ key: keys[1] }));
+      expect(lastConfig(editor)).toMatchObject(toolbar([two, one]));
+      expect(keysOf(editor, 'button')).toEqual(keys);
+      const first = formOf(editor, 'button:name', button({ key: keys[0] }))!;
+      const written = reports.length;
+
+      // As Home Assistant's own Undo puts the card back as it was.
+      await fromOutside(editor, [ANNA], toolbar([one, two]));
+
+      for (const key of keysOf(editor, 'button')) expect(keys).not.toContain(key);
+      await late(editor, first, { name: 'Late' });
+      expect(reports).toHaveLength(written);
+    });
+
+    it('reads a late echo of an earlier write as a change from outside, so the row writes nothing', async () => {
+      const editor = await mountEditor(
+        { config_version: VERSION, entities: [ANNA], ...toolbar([HOME, LIGHTS]) },
+        { every: true },
+      );
+      const sent: Array<Record<string, unknown>> = [];
+      editor.addEventListener('config-changed', (event) => {
+        const config = (event as CustomEvent<{ config: Record<string, unknown> }>).detail.config;
+        sent.push(structuredClone(config));
+      });
+      await openPageOf(editor, 'button:name', button(1));
+      const keys = keysOf(editor, 'button');
+      const form = formOf(editor, 'button:name', button({ key: keys[1] }))!;
+      for (const name of ['Hall', 'Attic']) {
+        emitChange(form, { 'button:name': name });
+        await editor.updateComplete;
+      }
+      expect(sent).toHaveLength(2);
+
+      await fromOutside(editor, [ANNA], sent[0]);
+
+      for (const key of keysOf(editor, 'button')) expect(keys).not.toContain(key);
+      await late(editor, form, { name: 'Late' });
+      expect(sent).toHaveLength(2);
+    });
+  });
 });
 
 describe('a configuration that matches a write the editor sent', () => {
@@ -1127,7 +1242,7 @@ describe('a configuration that matches a write the editor sent', () => {
   });
 });
 
-describe('write-frames.ts › entryKeysFromOutside', () => {
+describe('write-frames.ts › keysFromOutside', () => {
   let next = 100;
   const mint = () => next++;
 
@@ -1165,7 +1280,7 @@ describe('write-frames.ts › entryKeysFromOutside', () => {
   ])('$when', ({ before, after, keys }) => {
     next = 100;
     expect(
-      WriteFrames.entryKeysFromOutside(
+      WriteFrames.keysFromOutside(
         before as Array<string | Types.EntityConfig>,
         [0, 1, 2].slice(0, before.length),
         after as Array<string | Types.EntityConfig>,
@@ -1176,9 +1291,7 @@ describe('write-frames.ts › entryKeysFromOutside', () => {
 
   it('gives new keys where the keys it was handed do not cover the list', () => {
     next = 100;
-    expect(WriteFrames.entryKeysFromOutside([ANNA, BEN], [0], [ANNA, BEN], mint)).toEqual([
-      100, 101,
-    ]);
+    expect(WriteFrames.keysFromOutside([ANNA, BEN], [0], [ANNA, BEN], mint)).toEqual([100, 101]);
   });
 
   it('carries an entry naming no calendar through an echo, which hands back a copy', () => {

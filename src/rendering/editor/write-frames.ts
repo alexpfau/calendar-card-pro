@@ -300,7 +300,7 @@ export function withValue(
 
 /**
  * Keys for a list whose length moved where nothing moved its keys with it, a fallback no write or
- * adopted configuration takes (`entryKeysFromOutside` serves a change from outside): each place keeps
+ * adopted configuration takes (`keysFromOutside` serves a change from outside): each place keeps
  * the key it had, and a place the list did not have before takes a new one.
  *
  * @param keys - The keys as they were
@@ -362,25 +362,26 @@ function calendarOf(entry: string | Types.EntityConfig): string {
 }
 
 /**
- * Keys for an entry list after a configuration from outside the editor, as YAML edited elsewhere,
- * another tab or Home Assistant's own Undo hands it over. Such a change says nothing of which entry
- * is which: an entry moved cannot be told from two edited in place, an entry edited from one
- * replaced, nor one entry from another holding the same, and a revert can hand an entry back what
- * another held a moment before. So a list left exactly as it was, written the same way, keeps every
- * key, and any other takes a new key for every entry: each key retires, closing its page, and a
- * late edit from that page writes nothing. Closing a page is always safe; writing onto an entry
- * the page was not opened for is not.
+ * Keys for the calendar entries or the toolbar buttons after a configuration from outside the
+ * editor, as YAML edited elsewhere, another tab or Home Assistant's own Undo hands it over. Such a
+ * change says nothing of which entry or button is which: one moved cannot be told from two edited
+ * in place, one edited from one replaced, nor one from another holding the same, and a revert can
+ * hand one back what another held a moment before. So a list left exactly as it was, written the
+ * same way, keeps every key, and any other takes a new key for each of its members: each key
+ * retires, closing an entry's page or a button's row, and a late edit from it writes nothing.
+ * Closing a page or a row is always safe; writing onto an entry or a button it was not opened for
+ * is not.
  *
  * @param before - The list as it was
- * @param keys - A key per entry of `before`
+ * @param keys - A key per member of `before`
  * @param after - The list as it is now
  * @param mint - Makes a new key
- * @returns A key per entry of `after`, in order
+ * @returns A key per member of `after`, in order
  */
-export function entryKeysFromOutside(
-  before: ReadonlyArray<string | Types.EntityConfig>,
+export function keysFromOutside(
+  before: ReadonlyArray<unknown>,
   keys: ReadonlyArray<number>,
-  after: ReadonlyArray<string | Types.EntityConfig>,
+  after: ReadonlyArray<unknown>,
   mint: () => number,
 ): number[] {
   if (keys.length === before.length && deepEqual(before, after)) return [...keys];
