@@ -484,6 +484,36 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     expect(motion.moving(row('c1'))).toBe(false);
   });
 
+  it('lets a real row open the rest of the room its pending row was opening, where it stood', () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    const pending = document.createElement('div');
+    pending.className = 'todo-row todo-pending-row';
+    pending.innerHTML = '<span class="todo-title">Butter</span>';
+    motion.before(root);
+    rows('a').insertBefore(pending, row('a2'));
+    motion.after(root);
+    // Home Assistant answers while it is still 20 px tall: the real row comes in its place.
+    const real = document.createElement('div');
+    real.className = 'todo-row';
+    real.dataset.key = 'butter';
+    real.innerHTML = '<span class="todo-title">Butter</span>';
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.closest('[data-motion]')) return new DOMRect(0, 44, 300, 20);
+      if (this.closest('[data-key="butter"]')) return new DOMRect(0, 64, 300, 44);
+      return new DOMRect(0, 0, 640, 300);
+    });
+    motion.before(root);
+    pending.remove();
+    rows('a').insertBefore(real, row('a2'));
+    played.length = 0;
+    motion.after(root);
+    expect(root.querySelector('[data-motion]')).toBeNull();
+    const [open] = on(real);
+    expect(open.keyframes[0].height).toBe('20px');
+    expect(last(open.keyframes).height).toBe('44px');
+  });
+
   it('keeps holding what follows a row that left before its room had opened', async () => {
     const { root, rows, row } = board();
     const motion = motionOver(root);

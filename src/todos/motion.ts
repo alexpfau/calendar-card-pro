@@ -407,23 +407,27 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     const arrivals = [...arriving].filter((block) => stacked(block.parentNode));
 
     // Read together, once: each block's box as painted, a ghost's with what it was playing.
-    const read = new Map<Element, { rect: DOMRect; box: Box; opacity: number }>();
+    const read = new Map<Element, { rect: DOMRect; box: Box; opacity: number; growing: boolean }>();
     for (const block of [...ghosts.map(([ghost]) => ghost), ...arrivals]) {
       const rect = block.getBoundingClientRect();
       read.set(block, {
         rect,
         box: boxOf(block, rect.height),
         opacity: parseFloat(getComputedStyle(block).opacity) || 0,
+        // Still opening its room: a pending row Home Assistant answered for at once.
+        growing: started.has(block),
       });
     }
     for (const [ghost] of ghosts) cancelOwn(ghost);
 
     // A row that took the place of one that left, in the same room: a pending row turned real, a
-    // slot's placeholder. Of one title, nothing moves; else the two cross-fade there.
+    // slot's placeholder. Of one title, nothing moves, or, where the one that left was still
+    // opening its room, the new one opens the rest of it; else the two cross-fade there.
     const replaced = new Set<Element>();
     const stays = new Set<Element>();
     for (const [ghost] of ghosts) {
-      const g = read.get(ghost)!.rect;
+      const was = read.get(ghost)!;
+      const g = was.rect;
       if (g.height < 1) continue;
       const taken = arrivals.find((arrival) => {
         if (stays.has(arrival)) return false;
@@ -431,7 +435,7 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
         return (
           Math.abs(a.left - g.left) < 1.5 &&
           Math.abs(a.width - g.width) < 2 &&
-          Math.abs(a.height - g.height) <= 2 &&
+          (Math.abs(a.height - g.height) <= 2 || (was.growing && g.height < a.height)) &&
           (Math.abs(g.bottom - a.top) < 1.5 || Math.abs(a.bottom - g.top) < 1.5)
         );
       });
@@ -441,6 +445,21 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
       const title = titleOf(ghost);
       if (title !== undefined && title === titleOf(taken)) {
         drop(ghost);
+        const now = read.get(taken)!;
+        if (now.rect.height - g.height < 1) continue;
+        // The rest of the room the pending row was opening, from where it stood.
+        const left = GLIDE_MS * (1 - g.height / now.rect.height);
+        const open = taken.animate(roomFrames({ ...was.box }, { ...now.box }), {
+          duration: left,
+          easing: GLIDE_EASING,
+        });
+        const fade = taken.animate([{ opacity: was.opacity }, { opacity: 1 }], {
+          duration: left,
+          easing: 'ease-out',
+        });
+        own(taken, [open, fade]);
+        const play = hold(taken, left);
+        void Promise.allSettled([open.finished, fade.finished]).then(() => ended(taken, play));
         continue;
       }
       const style = (ghost as HTMLElement).style;
