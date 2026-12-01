@@ -2501,9 +2501,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The row or "+N more" of a narrow month's list that had focus as the update began, which a
-   * new fit can take away (`_keepMonthListFocus`).
+   * new fit can take away (`_keepMonthListFocus`), and the day the list was drawn for then.
    */
-  private _monthListFocus: HTMLElement | null = null;
+  private _monthListFocus: { readonly part: HTMLElement; readonly day: string | null } | null =
+    null;
 
   /**
    * Watches a wide month's three probes, which change size when a font loads or a theme changes
@@ -5854,15 +5855,28 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Gives focus a place to go when the render just made took away the row or "+N more" that had it,
-   * as a new fit of a narrow month's list can: the list's "+N more", which now stands for that
-   * row, else the selected day's cell, without scrolling. Nothing else moves focus, and focus left
-   * where it was is left alone.
+   * Whether the render just made took away the row or "+N more" of a narrow month's list that had
+   * focus, leaving focus nowhere in the card, as a new fit or a to-do that leaves can; and whether
+   * the list still lists the day it did then. Read before the to-dos' rows play, which put back a
+   * copy of a row that left.
+   *
+   * @returns Null where it was not taken
    */
-  private _keepMonthListFocus(): void {
+  private _monthListFocusTaken(): { readonly sameDay: boolean } | null {
     const before = this._monthListFocus;
     this._monthListFocus = null;
-    if (!before || before.isConnected || this.shadowRoot?.activeElement) return;
+    if (!before || before.part.isConnected || this.shadowRoot?.activeElement) return null;
+    return { sameDay: before.day !== null && before.day === this._monthListDrawn?.day };
+  }
+
+  /**
+   * Gives focus a place to go once the render just made took away the row or "+N more" of a narrow
+   * month's list that had it (`_monthListFocusTaken`): the list's "+N more", which now stands for
+   * that row, else the selected day's cell, without scrolling. Nothing when anything in the card
+   * holds focus, as a to-do's chain may have given it on the day still listed (spec §13.3).
+   */
+  private _keepMonthListFocus(): void {
+    if (this.shadowRoot?.activeElement) return;
     const more = this.renderRoot.querySelector<HTMLElement>(
       '.month-day-list > .month-day-list-rows > .month-day-list-more',
     );
@@ -7117,7 +7131,10 @@ class CalendarCardPro extends LitElement {
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcherFocusBefore = this._focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
-    this._monthListFocus = this._focusedMonthListPart();
+    const listPart = this._focusedMonthListPart();
+    this._monthListFocus = listPart
+      ? { part: listPart, day: this._monthListDrawn?.day ?? null }
+      : null;
 
     if (
       changedProps.has('hass') ||
@@ -7252,7 +7269,11 @@ class CalendarCardPro extends LitElement {
     }
     if (calendarShown) this._syncMonthCapacity();
     this._watchMonthProbes();
-    this._keepMonthListFocus();
+    // Where a to-do left the day a narrow month's list still lists, focus goes down its chain
+    // first (spec §13.3); the list's own place for it is what is left after.
+    const listFocusTaken = this._monthListFocusTaken();
+    const todosPlaceListFocus = listFocusTaken?.sameDay === true && this._todoDays;
+    if (listFocusTaken && !todosPlaceListFocus) this._keepMonthListFocus();
     this._keepMonthFormFocus();
     if (calendarShown) this._syncMonthListFit();
     // An open day panel draws its rows from what this update drew from: the events, the
@@ -7262,6 +7283,7 @@ class CalendarCardPro extends LitElement {
     this._dayPanel?.changed();
     // Focus a to-do route moved, or a to-do that left had (spec §8.7, §13.3).
     if (this._todoDays) this._todos?.calendarUpdated?.(this._todoHost);
+    if (todosPlaceListFocus) this._keepMonthListFocus();
 
     const hassJustAvailable = changedProps.has('hass') && this.hass && !changedProps.get('hass');
 
