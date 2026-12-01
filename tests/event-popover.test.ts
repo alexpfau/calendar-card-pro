@@ -648,6 +648,47 @@ describe('saving and closing', () => {
       rrule: expect.stringMatching(/^FREQ=WEEKLY;BYDAY=TU;UNTIL=20261229T\d{6}Z$/),
     });
   });
+
+  it.each([
+    // Friday Dec 25, the last Friday, typed to Dec 31 by way of Dec 3, which has no last weekday:
+    // rebased from Dec 3, it came out on day 31, skipping every shorter month.
+    ['FREQ=MONTHLY;BYDAY=-1FR', '20261225T160000Z', ['2026-12-03', '2026-12-31'], 'BYDAY=-1TH'],
+    // Thursdays from a Friday, typed to Saturday by way of a Thursday: rebased from that Thursday,
+    // the rule followed it to Saturday, where a single move leaves Thursdays alone.
+    ['FREQ=WEEKLY;BYDAY=TH', '20261225T160000Z', ['2026-12-03', '2026-12-26'], 'BYDAY=TH'],
+  ])(
+    'moves %s with the start once, however many values typing it passes through',
+    async (rrule, recurrence, typed, kept) => {
+      const { el, root, writes, press, button } = await open({
+        entry: {
+          ...SWIM,
+          dtstart: '2026-12-25T16:00:00+00:00',
+          dtend: '2026-12-25T17:00:00+00:00',
+          rrule,
+          recurrence_id: recurrence,
+        },
+      });
+      await press(root.querySelector('button.time')!);
+      const start = root.querySelector<HTMLInputElement>('.time.open input[type="date"]')!;
+      start.dispatchEvent(new Event('focus'));
+      // Each key a value of its own, `input` then the `change` Chromium sends with it.
+      for (const value of typed) {
+        start.value = value;
+        start.dispatchEvent(new Event('input'));
+        start.dispatchEvent(new Event('change'));
+        await el.updateComplete;
+      }
+      start.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      save(el);
+      await el.updateComplete;
+      await press(button('This and all future events'));
+      expect(writes()[0].event).toMatchObject({
+        rrule: rrule.replace(/BYDAY=.*$/, kept),
+        dtstart: `${typed[typed.length - 1]}T16:00:00Z`,
+      });
+    },
+  );
 });
 
 describe('a repeating event', () => {

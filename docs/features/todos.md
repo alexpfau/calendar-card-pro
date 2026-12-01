@@ -569,6 +569,10 @@ day_tap_action:
 - A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from
   **+**, or the day pressed. Pick another list in the form; one that cannot keep a date, notes or a
   time says so, and keeps them in the form for a list that can.
+- Turning on **Time**, here or in a to-do's details, starts it at the next full hour where that is
+  still on the to-do's due day, and otherwise at the current hour, as an event's time does when
+  **All day** turns off. A list that requires a time has no switch, and its time stays empty until
+  you choose one.
 
 ::: details Where Only Events Are Added
 In Grid, a press in the time area or the all-day band and drawing an event add events only, as do

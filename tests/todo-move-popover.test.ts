@@ -103,7 +103,7 @@ describe('before Save', () => {
   });
 
   it('asks for the time a list requires, Save waiting for it', async () => {
-    const { root, pick } = await details('b1');
+    const { root, pick, draw } = await details('b1');
     await pick(REPAIRS);
     const time = root.querySelector<HTMLInputElement>('input[type="time"]')!;
     expect(time.getAttribute('aria-required')).toBe('true');
@@ -111,6 +111,11 @@ describe('before Save', () => {
       (each) => text(each) === 'Save',
     )!;
     expect(save.disabled).toBe(true);
+    // Left blank, it says so in the error ink, and stays blank.
+    time.dispatchEvent(new Event('blur'));
+    await draw();
+    expect(text(root.querySelector('.todo-required.todo-error'))).toBe('Required');
+    expect([time.value, time.className]).toEqual(['', 'todo-blank']);
   });
 
   it('warns a repeating to-do may stop repeating, on Todoist alone here', async () => {

@@ -72,6 +72,27 @@ export function draftOf(due: Due, fallback: Date): DueDraft {
 }
 
 /**
+ * The time Time starts at once switched on, which amends spec L3 for the switch alone (backlog
+ * item 552): the next full hour where that is still on the due day, so a to-do due today is not
+ * overdue the moment it gets a time; otherwise the current hour, as an event switched off All day
+ * starts at. So a to-do due today after 23:00 keeps its day, at 23:00, and one due tomorrow gets
+ * midnight. An hour a clock change skips moves to the first one that exists. A time a list requires
+ * (mask 103) has no switch, and stays blank until chosen.
+ *
+ * @param date - The due day, `YYYY-MM-DD`
+ * @param now - The moment it is switched on, in epoch milliseconds
+ * @returns `HH:mm`, or empty without a due day
+ */
+export function startTime(date: string, now: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const next = new Date(now);
+  next.setMinutes(60, 0, 0);
+  const at = dateValue(next) === date ? next : new Date(y, m - 1, d, new Date(now).getHours());
+  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+/**
  * The due a draft names for a list: none, a date, or a date and time. A time inside a clock
  * change's gap resolves forward, as JavaScript does.
  *
@@ -213,10 +234,11 @@ function dueEditor(
   const needsTime = list.keeps.time && !(list.mask & FEATURE.date);
   const strings = parts.session.strings();
   const resolve = (time: string) => {
-    // The field shows a time a clock change moved, before it is added.
+    // The field shows a time a clock change moved, before it is added. Anything but a whole time,
+    // a blank field above all, is left as it is: `''` reads as hour 0 and no minute.
     const [y, m, d] = draft.date.split('-').map(Number);
+    if (!y || !/^\d{2}:\d{2}$/.test(time)) return time;
     const [hh, mm] = time.split(':').map(Number);
-    if (!y || Number.isNaN(hh)) return time;
     const at = new Date(y, m - 1, d, hh, mm);
     return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   };
@@ -288,7 +310,15 @@ function dueEditor(
                       role="switch"
                       class="switch"
                       .checked=${draft.timeOn}
-                      @change=${(ev: Event) => set({ ...draft, timeOn: (ev.target as HTMLInputElement).checked })}
+                      @change=${(ev: Event) => {
+                        const on = (ev.target as HTMLInputElement).checked;
+                        // A time already drafted, typed before Time was turned off, comes back.
+                        const time =
+                          on && !draft.time
+                            ? startTime(draft.date, parts.session.clock().now)
+                            : draft.time;
+                        set({ ...draft, timeOn: on, time });
+                      }}
                     />
                   </label>`
                 : nothing

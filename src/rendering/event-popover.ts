@@ -177,6 +177,15 @@ export class EventPopover extends Shell.PopoverShell {
    * not been timed since it opened, which starts at the hour it is now.
    */
   private _timedBefore?: Times.EventTimes;
+  /**
+   * The times and repeat as they stood when the start's date or time field took focus, which every
+   * value typed there is worked out from until the field is left (`_holdStart`). A browser reports
+   * each key as a value of its own, Chromium's year passing 0002 and 0020 on the way to 2027, and
+   * the repeat rebased from the key before was not the repeat a single move gives: a monthly "last
+   * Friday" on Dec 25, typed to Dec 31, passed Dec 3, which has no last weekday, and came out "on
+   * day 31" rather than "last Thursday".
+   */
+  private _startHeld?: Pick<Model.Draft, 'times' | 'repeat'>;
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
   /**
@@ -220,6 +229,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._draft = undefined;
     this._original = undefined;
     this._timedBefore = undefined;
+    this._startHeld = undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -278,6 +288,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._draft =
       params.mode === 'event' && params.moved ? Model.moveDraft(draft, params.moved) : draft;
     this._timedBefore = undefined;
+    this._startHeld = undefined;
     this._onClosed = params.closed;
     // Nothing is being edited when it opens. A new event opened by mouse or key starts in its
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
@@ -798,26 +809,39 @@ export class EventPopover extends Shell.PopoverShell {
     this._params?.changed?.(this._draft);
   }
 
-  /** Moves the event, and its repeat with it, so the series stays on the day it moved to. */
-  private _setTimes(times: Times.EventTimes): void {
-    const draft = this._draft;
-    if (!draft) return;
+  /**
+   * Moves the event, and its repeat with it, so the series stays on the day it moved to.
+   *
+   * @param times - The new times
+   * @param from - What the repeat was chosen for: the draft, or the start held while it is typed
+   */
+  private _setTimes(
+    times: Times.EventTimes,
+    from: Pick<Model.Draft, 'times' | 'repeat'> | undefined = this._draft,
+  ): void {
+    if (!this._draft || !from) return;
     this._update({
       times,
-      repeat: Model.rebaseRepeat(draft.repeat, draft.times.start, times.start),
+      repeat: Model.rebaseRepeat(from.repeat, from.times.start, times.start),
     });
   }
 
-  private _setStartDate(value: string): void {
+  /** Holds the start as it is while its date or time is typed (`_startHeld`). */
+  private readonly _holdStart = (): void => {
     const draft = this._draft;
-    const start = draft && Times.withDate(draft.times.start, value);
-    if (draft && start) this._setTimes(Times.moveStart(draft.times, start));
+    if (draft) this._startHeld = { times: draft.times, repeat: draft.repeat };
+  };
+
+  private _setStartDate(value: string): void {
+    const from = this._startHeld ?? this._draft;
+    const start = from && Times.withDate(from.times.start, value);
+    if (from && start) this._setTimes(Times.moveStart(from.times, start), from);
   }
 
   private _setStartTime(value: string): void {
-    const draft = this._draft;
-    const start = draft && Times.withTime(draft.times.start, value);
-    if (draft && start) this._setTimes(Times.moveStart(draft.times, start));
+    const from = this._startHeld ?? this._draft;
+    const start = from && Times.withTime(from.times.start, value);
+    if (from && start) this._setTimes(Times.moveStart(from.times, start), from);
   }
 
   private _setEndDate(value: string): void {
@@ -1302,6 +1326,15 @@ export class EventPopover extends Shell.PopoverShell {
     const startTime = time('start');
     const endDate = field((value) => this._setEndDate(value));
     const endTime = time('end');
+    // The start is held while its date or its time is typed (`_startHeld`), and let go once the
+    // field is left, after a time held back until then is taken.
+    const startDateLeft = (): void => {
+      this._startHeld = undefined;
+    };
+    const startTimeLeft = (ev: Event): void => {
+      startTime(ev);
+      this._startHeld = undefined;
+    };
     return html`<div class="cell time open" role="group" aria-label=${span}>
       <label class="row">
         <span class="key">${this._t('allDay')}</span>
@@ -1320,8 +1353,10 @@ export class EventPopover extends Shell.PopoverShell {
             type="date"
             aria-label=${this._t('start')}
             .value=${Times.dateValue(times.start)}
+            @focus=${this._holdStart}
             @input=${startDate}
             @change=${startDate}
+            @blur=${startDateLeft}
           />
           ${
             times.allDay
@@ -1330,9 +1365,10 @@ export class EventPopover extends Shell.PopoverShell {
                   type="time"
                   aria-label=${this._t('start')}
                   .value=${Times.timeValue(times.start)}
+                  @focus=${this._holdStart}
                   @input=${startTime}
                   @change=${startTime}
-                  @blur=${startTime}
+                  @blur=${startTimeLeft}
                 />`
           }
         </span>

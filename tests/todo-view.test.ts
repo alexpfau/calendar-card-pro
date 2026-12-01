@@ -18,7 +18,7 @@ import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { ringColor } from '../src/todos/colors';
 import { SEND_TIMEOUT } from '../src/todos/ops';
-import { grow, oneLine } from '../src/todos/popover';
+import { grow, oneLine, startTime } from '../src/todos/popover';
 import { LINGER } from '../src/todos/store';
 import { todoStyles } from '../src/todos/styles';
 import { FOLD_IDLE_MS, MOVED_GUARD_MS } from '../src/todos/view';
@@ -1546,7 +1546,7 @@ describe('the to-do popover', () => {
     await settle([card]);
   }
 
-  it('offers Save for a time added to a dated to-do as it is typed, and saves it', async () => {
+  it('starts a time added to a dated to-do at the next hour, and takes one typed as it is', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
@@ -1555,23 +1555,54 @@ describe('the to-do popover', () => {
     const root = await popover(card, at);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
+    expect(button(root, 'Save')).toBeUndefined();
     const switches = root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]');
     await flip(card, switches[1], true);
     const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    // Blank, and drawn so: Safari shows a blank time as "12:30 PM", in the ink of a set one.
+    // Due today at 10:00, so the next full hour, shown at once and ready to save.
+    expect([time.value, time.className]).toEqual(['11:00', '']);
+    expect(button(root, 'Save')).toBeDefined();
+    // Cleared, it is blank and drawn so: Safari shows a blank time as "12:30 PM", in a set one's ink.
+    await typeIn(card, time, '');
+    expect(time.className).toBe('todo-blank');
+    // Left blank, it stays blank, never read as midnight and no minute.
+    time.dispatchEvent(new Event('blur'));
+    await settle([card]);
     expect([time.value, time.className]).toEqual(['', 'todo-blank']);
     expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.className).toBe(
       '',
     );
-    expect(button(root, 'Save')).toBeUndefined();
     // Safari sends `change` only once the field is left, which a press outside does as it closes.
     await typeIn(card, time, '18:30');
     expect(time.className).toBe('');
+    // Turned off and on again, the time typed comes back rather than the next hour.
+    await flip(card, switches[1], false);
+    await flip(card, switches[1], true);
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!.value).toBe(
+      '18:30',
+    );
     button(root, 'Save')!.click();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
       { item: 'b1', due_datetime: '2026-11-20T18:30:00+00:00' },
     ]);
+  });
+
+  it('starts Time at the next full hour on the due day, otherwise at the current hour', () => {
+    const at = (iso: string) => Date.parse(`${iso}Z`);
+    expect(
+      [
+        ['2026-11-20', '2026-11-20T14:37'],
+        ['2026-11-20', '2026-11-20T14:00'],
+        // Due today late in the evening: the day stays, at the current hour.
+        ['2026-11-20', '2026-11-20T23:30'],
+        // Due tomorrow, late in the evening: the next full hour is on its day.
+        ['2026-11-21', '2026-11-20T23:30'],
+        ['2026-11-25', '2026-11-20T14:37'],
+        ['2026-11-18', '2026-11-20T14:37'],
+        ['', '2026-11-20T14:37'],
+      ].map(([date, now]) => startTime(date, at(now))),
+    ).toEqual(['15:00', '15:00', '23:00', '00:00', '14:00', '14:00', '']);
   });
 
   it('takes a date and a time key by key as Chromium sends them, never moving what is typed', async () => {

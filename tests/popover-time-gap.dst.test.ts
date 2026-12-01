@@ -13,6 +13,7 @@ import { details, useMoveCard } from './helpers/todo-move-card';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { startTime } from '../src/todos/popover';
 import { localIso } from '../src/todos/writes';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -70,6 +71,15 @@ describe('a time a clock change skips', () => {
     );
     const gap = skipped();
     expect(gap.moved).not.toBe(gap.time);
+  });
+
+  it('is where Time turned on starts when it is the next full hour, or the current one', () => {
+    const gap = skipped();
+    // Half an hour before the clocks skip, on that day: the next full hour is skipped.
+    expect(startTime(gap.date, gap.at - 30 * 60_000)).toBe(gap.moved);
+    // A quarter past the skipped hour on a plain day, for a to-do due on the day it is skipped.
+    const hour = Number(gap.time.slice(0, 2));
+    expect(startTime(gap.date, new Date(2026, 0, 15, hour, 15).getTime())).toBe(gap.moved);
   });
 
   it('is kept as typed in a to-do’s details until the field is left, then shown moved', async () => {
