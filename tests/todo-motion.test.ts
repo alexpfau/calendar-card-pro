@@ -141,9 +141,13 @@ beforeEach(() => {
     options?: number | KeyframeAnimationOptions,
   ) {
     let finish!: () => void;
-    const finished = new Promise((resolve) => {
+    let abort!: (reason: unknown) => void;
+    const finished = new Promise((resolve, reject) => {
       finish = () => resolve(undefined);
+      abort = reject;
     });
+    // As in a browser, a canceled animation's promise rejects.
+    finished.catch(() => undefined);
     const record: Played = {
       target: this,
       keyframes: keyframes as Keyframe[],
@@ -156,6 +160,7 @@ beforeEach(() => {
       finished,
       cancel: () => {
         record.canceled = true;
+        abort(new DOMException('canceled', 'AbortError'));
       },
     } as unknown as Animation;
   });
@@ -382,10 +387,11 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
 
 describe('a surface’s rows side by side (backlog item 459)', () => {
   /**
-   * Two list cards side by side in a grid, three rows each, under a root: the board's shape. Every
-   * row is 300 × 44, the second card's 320 px to the right, each card's rows one under another.
+   * Two list cards in a grid, three rows each, under a root: the board's shape. Side by side, the
+   * second card stands 320 px to the right; stacked, as a narrow board draws them, below the
+   * first. Every row is 300 × 44, a card's rows one under another.
    */
-  function board() {
+  function board(stacked = false) {
     const root = document.createElement('div');
     root.innerHTML = `<div class="board" style="display:grid">${['a', 'b']
       .map(
@@ -404,11 +410,14 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     const rows = (card: string) =>
       root.querySelector(`.card:nth-child(${card === 'a' ? 1 : 2}) .rows`)!;
     const place = (element: Element): DOMRect => {
+      const card = element.closest('.card');
+      if (!card) return new DOMRect(0, 0, 640, 300);
+      const second = card !== root.querySelector('.card');
+      const [left, top] = second ? (stacked ? [0, 144] : [320, 0]) : [0, 0];
       const row = element.closest('[data-key]');
-      if (!row) return new DOMRect(0, 0, 640, 200);
-      const left = row.closest('.card') === root.querySelector('.card') ? 0 : 320;
+      if (!row) return new DOMRect(left, top, 300, 132);
       const index = [...row.parentElement!.children].indexOf(row);
-      return new DOMRect(left, index * 44, 300, 44);
+      return new DOMRect(left, top + index * 44, 300, 44);
     };
     vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
       return place(this);
@@ -438,6 +447,34 @@ describe('a surface’s rows side by side (backlog item 459)', () => {
     expect(motion.moving(a1)).toBe(false);
     // The card beside it stands still.
     expect(motion.moving(b3)).toBe(false);
+  });
+
+  it('ignores presses on the cards a closing room moves down, where the board stacks them', () => {
+    const { root, row } = board(true);
+    const motion = motionOver(root);
+    const b3 = row('b3');
+    motion.before(root);
+    row('a2').remove();
+    motion.after(root);
+    expect(motion.moving(b3)).toBe(true);
+  });
+
+  it('keeps holding what follows a row that left before its room had opened', async () => {
+    const { root, rows, row } = board();
+    const motion = motionOver(root);
+    motion.before(root);
+    const added = document.createElement('div');
+    added.className = 'todo-row';
+    added.dataset.key = 'a2b';
+    rows('a').insertBefore(added, row('a3'));
+    motion.after(root);
+    // It goes again at once, as a pending row does when Home Assistant answers quickly.
+    motion.before(root);
+    added.remove();
+    motion.after(root);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(motion.moving(row('a3'))).toBe(true);
   });
 
   it('takes no row in the card beside one that left for its replacement', () => {

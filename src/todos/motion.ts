@@ -152,8 +152,11 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
   let skipping = false;
   let lastRoot: Element | null = null;
   let quietUntil = 0;
-  /** What plays now, each until it ends: blocks leaving and arriving. */
-  const playing = new Map<Element, number>();
+  /**
+   * What plays now, each until it ends, blocks leaving and arriving, with the play that started
+   * it: an earlier play's end, canceled by a later one, must not end the later one.
+   */
+  const playing = new Map<Element, { readonly until: number; readonly play: object }>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   /** The animations this motion started on each element, which a later one replaces. */
   const started = new WeakMap<Element, Animation[]>();
@@ -170,36 +173,66 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
     started.delete(element);
   };
 
-  const hold = (element: Element, ms: number) => {
-    playing.set(element, Date.now() + ms);
+  /**
+   * Holds an element as playing.
+   *
+   * @param element - The element
+   * @param ms - For how long
+   * @returns The play, which only its own end lets go of
+   */
+  const hold = (element: Element, ms: number): object => {
+    const play = {};
+    playing.set(element, { until: Date.now() + ms, play });
+    return play;
+  };
+
+  /**
+   * Lets go of an element once a play has ended, unless a later one holds it now.
+   *
+   * @param element - The element
+   * @param play - The play that ended
+   */
+  const ended = (element: Element, play: object) => {
+    if (playing.get(element)?.play !== play) return;
+    playing.delete(element);
+    started.delete(element);
   };
 
   /** Forgets what has stopped playing or left the page, so nothing holds a gone row. */
   const prune = () => {
     const time = Date.now();
-    for (const [block, until] of [...playing]) {
+    for (const [block, { until }] of [...playing]) {
       if (until <= time || !block.isConnected) playing.delete(block);
     }
   };
 
   /**
-   * Whether a change of height in one block moves another after it: they stack in one flow, the
-   * nearest element holding both and every element between it and the block laid out as blocks or
-   * a column, never a grid or a row, where blocks stand side by side.
+   * Whether a change of height in one block moves an element after it. Where the nearest element
+   * holding both stacks its children, as blocks or a column, everything after the block moves.
+   * Where it is a grid or a row, its children may stand side by side: only one that starts below
+   * the one holding the block moves, as the board's next row of list cards does, never the card
+   * beside it.
    *
    * @param block - The block that changes height
-   * @param element - The element after it
+   * @param element - The element
    * @returns Whether it moves
    */
   const follows = (block: Element, element: Element): boolean => {
     if (!(block.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
-    for (let at = block.parentElement; at; at = at.parentElement) {
+    for (
+      let holder: Element = block, at = block.parentElement;
+      at;
+      holder = at, at = at.parentElement
+    ) {
+      if (!at.contains(element)) continue;
       const style = getComputedStyle(at);
-      const side =
-        style.display.endsWith('grid') ||
-        (style.display.endsWith('flex') && !style.flexDirection.startsWith('column'));
-      if (side) return false;
-      if (at.contains(element)) return true;
+      const stacked =
+        !style.display.endsWith('grid') &&
+        !(style.display.endsWith('flex') && !style.flexDirection.startsWith('column'));
+      if (stacked) return true;
+      let cell = element;
+      while (cell.parentElement && cell.parentElement !== at) cell = cell.parentElement;
+      return cell.getBoundingClientRect().top >= holder.getBoundingClientRect().bottom - 1;
     }
     return false;
   };
@@ -418,10 +451,10 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
         easing: 'ease-out',
       });
       own(taken, [fadeIn]);
-      hold(taken, LEAVE_MS);
+      const play = hold(taken, LEAVE_MS);
       fadeIn.finished.then(
-        () => playing.delete(taken),
-        () => playing.delete(taken),
+        () => ended(taken, play),
+        () => ended(taken, play),
       );
     }
 
@@ -466,11 +499,8 @@ export function createRowMotion(quiet: () => boolean = () => false): RowMotion {
         fill: 'backwards',
       });
       own(arrival, [open, fade]);
-      hold(arrival, roomDelay + Math.max(GLIDE_MS, ARRIVE_DELAY_MS + ARRIVE_MS));
-      void Promise.allSettled([open.finished, fade.finished]).then(() => {
-        playing.delete(arrival);
-        started.delete(arrival);
-      });
+      const play = hold(arrival, roomDelay + Math.max(GLIDE_MS, ARRIVE_DELAY_MS + ARRIVE_MS));
+      void Promise.allSettled([open.finished, fade.finished]).then(() => ended(arrival, play));
     }
 
     // However an animation ends, or fails to, what left is gone once it would have.
