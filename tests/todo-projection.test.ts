@@ -3063,7 +3063,10 @@ describe('what the to-do stylesheet keeps', () => {
         '--todo-ring-ground: var(--ha-card-background, var(--card-background-color, Canvas))',
       ]);
       expect(of(`dialog.${palette} .cell`)).toEqual(['--todo-ring-tint: var(--cell)']);
-      expect(of(`dialog.${palette} .cell:hover`)).toEqual(['--todo-ring-tint: var(--cell-hover)']);
+      // Under a real pointer only, as the cell's own hover is (backlog item 558).
+      expect(of(`dialog.${palette} .cell:hover`, '@media (hover: hover)')).toEqual([
+        '--todo-ring-tint: var(--cell-hover)',
+      ]);
       expect(of(`dialog.sheet.${palette}`)).toEqual([
         `--todo-ring-dim: ${/dialog\.sheet::backdrop\s*\{\s*background:\s*([^;]+);/.exec(shellStyles.cssText)![1]}`,
       ]);

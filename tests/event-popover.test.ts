@@ -578,6 +578,117 @@ describe('saving and closing', () => {
       dtend: '2026-11-03T19:30:00Z',
     });
   });
+
+  it('reads a time and a date as they are typed, since Safari commits them only once left', async () => {
+    const { el, root, writes, press, button, type } = await open({});
+    await press(root.querySelector('button.time')!);
+    expect(root.querySelector('.foot .btn.primary')).toBeNull();
+    // Nothing but `input`: Safari sends `change` only once the field loses focus, and a press
+    // outside that ends the field also ends the popover.
+    await type('.time.open input[type="time"]', '18:30');
+    expect(root.querySelector('.foot .btn.primary')?.textContent?.trim()).toBe('Save');
+    await type('.time.open input[type="date"]', '2026-11-05');
+    const [, endDate] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+    const [, endTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    for (const [field, value] of [
+      [endTime, '20:15'],
+      [endDate, '2026-11-06'],
+    ] as const) {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    }
+    await press(button('Save'));
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-05T18:30:00Z',
+      dtend: '2026-11-06T20:15:00Z',
+    });
+  });
+
+  it('keeps the year typed into a date, digit by digit, never reading 0002 as 1902', async () => {
+    const { el, root, writes, press } = await open({});
+    await press(root.querySelector('button.time')!);
+    const [start] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+    // A date field passes through these on the way to 2027, firing for each digit as Chromium does,
+    // `input` then `change`, and is given the draft's day back each time: given 1902 or
+    // `202-11-03`, the year typed was lost.
+    for (const typed of ['0002-11-03', '0020-11-03', '0202-11-03', '2027-11-03']) {
+      start.value = typed;
+      start.dispatchEvent(new Event('input'));
+      start.dispatchEvent(new Event('change'));
+      await el.updateComplete;
+      expect(start.value).toBe(typed);
+    }
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2027-11-03T16:00:00Z',
+      dtend: '2027-11-03T17:00:00Z',
+    });
+  });
+
+  it('reads the last day of a repeat as it is typed, as the times are', async () => {
+    const { el, root, writes, press, button } = await open({
+      entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
+    });
+    await press(root.querySelector('button.time')!);
+    const end = Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((select) =>
+      Array.from(select.options).some((option) => option.value === 'on'),
+    )!;
+    end.value = 'on';
+    end.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    const until = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'))[2];
+    until.value = '2026-12-29';
+    until.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    save(el);
+    await el.updateComplete;
+    await press(button('This and all future events'));
+    expect(writes()[0].event).toMatchObject({
+      rrule: expect.stringMatching(/^FREQ=WEEKLY;BYDAY=TU;UNTIL=20261229T\d{6}Z$/),
+    });
+  });
+
+  it.each([
+    // Friday Dec 25, the last Friday, typed to Dec 31 by way of Dec 3, which has no last weekday:
+    // rebased from Dec 3, it came out on day 31, skipping every shorter month.
+    ['FREQ=MONTHLY;BYDAY=-1FR', '20261225T160000Z', ['2026-12-03', '2026-12-31'], 'BYDAY=-1TH'],
+    // Thursdays from a Friday, typed to Saturday by way of a Thursday: rebased from that Thursday,
+    // the rule followed it to Saturday, where a single move leaves Thursdays alone.
+    ['FREQ=WEEKLY;BYDAY=TH', '20261225T160000Z', ['2026-12-03', '2026-12-26'], 'BYDAY=TH'],
+  ])(
+    'moves %s with the start once, however many values typing it passes through',
+    async (rrule, recurrence, typed, kept) => {
+      const { el, root, writes, press, button } = await open({
+        entry: {
+          ...SWIM,
+          dtstart: '2026-12-25T16:00:00+00:00',
+          dtend: '2026-12-25T17:00:00+00:00',
+          rrule,
+          recurrence_id: recurrence,
+        },
+      });
+      await press(root.querySelector('button.time')!);
+      const start = root.querySelector<HTMLInputElement>('.time.open input[type="date"]')!;
+      start.dispatchEvent(new Event('focus'));
+      // Each key a value of its own, `input` then the `change` Chromium sends with it.
+      for (const value of typed) {
+        start.value = value;
+        start.dispatchEvent(new Event('input'));
+        start.dispatchEvent(new Event('change'));
+        await el.updateComplete;
+      }
+      start.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      save(el);
+      await el.updateComplete;
+      await press(button('This and all future events'));
+      expect(writes()[0].event).toMatchObject({
+        rrule: rrule.replace(/BYDAY=.*$/, kept),
+        dtstart: `${typed[typed.length - 1]}T16:00:00Z`,
+      });
+    },
+  );
 });
 
 describe('a repeating event', () => {

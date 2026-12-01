@@ -106,9 +106,9 @@ todo_lists:
     link_calendar: calendar.anna
 ```
 
-| Option                       | Type   | Default | Description                                                                          |
-| ---------------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
-| `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none |
+| Option                       | Type   | Default | Description                                                                                                           |
+| ---------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none, and whose filter chip it shares |
 
 - **Label:** the calendar's `label`, with its `label_type` and `label_icon_color`, wherever the list
   writes no `label` of its own. `home-assistant` there means the calendar's icon. The list's own
@@ -121,6 +121,8 @@ todo_lists:
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
   color take the place of the calendar's. One naming that same lane, by its name or the calendar's
   ID, changes nothing, and the visual editor says the name isn't needed.
+- **Filter:** the calendar's chip in the [filter](#hiding-lists-with-the-filter), which the list
+  shares rather than drawing one of its own, so one press shows or hides the person.
 - A calendar the card does not show links nothing, with a warning in the browser's console. The
   visual editor's **Calendar** offers only the card's calendars, and a note under it says when one
   written in YAML links nothing.
@@ -497,14 +499,19 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 - Once a day is set, **Add Time** opens the times **Morning**, **Noon**, **Afternoon**,
   **Evening** and **Night** (9:00, 12:00, 15:00, 18:00 and 21:00, in the card's clock), and
   **Pick a Time…**.
-- **Pick a Date…** and **Pick a Time…** open your browser's own field in the button's place. What
-  you type or pick there counts once you press **Return** or move on, so 09:30 is never taken as
-  09:03 halfway through. Some browsers hand over a pick from their own calendar at once.
+- **Pick a Date…** and **Pick a Time…** open your browser's own field in the button's place, set to
+  the date or time already chosen, so you only change what differs. Without one, the date starts
+  at today, and the time at the next full hour still on that day, else the current hour.
+- What you type or pick there counts once you press **Return** or move on, so 09:30 is never taken
+  as 09:03 halfway through. **Return** and **Add** also take the field as it opened. Moving on
+  without changing it keeps what you had before. Some browsers hand over a pick from their own
+  calendar at once.
 - It offers only what the list keeps: notes where it keeps them, a date where it keeps dates, and a
   time where it keeps times. A list that keeps a date only with a time opens the times as soon as a
   day is picked. A shopping list that keeps titles alone shows **Cancel**, **Add** and its **ⓘ**.
-- **Return** in the title adds it and keeps the field open, empty, for the next one. In the notes,
-  **Return** starts a new line and **Ctrl+Return** (**⌘+Return** on a Mac) adds.
+- **Add** adds it and closes the field back into **Add item**. **Return** in the title adds it and
+  keeps the field open, empty, for the next one. In the notes, **Return** starts a new line and
+  **Ctrl+Return** (**⌘+Return** on a Mac) adds, as **Add** does.
 - **Cancel** throws away what you typed and closes the field. **Escape** first clears what was
   typed, then closes the field.
 - What you typed stays when you press somewhere else, until you add it or cancel it. It stays while
@@ -609,6 +616,9 @@ day_tap_action:
 - A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from
   **+**, or the day pressed. Pick another list in the form; one that cannot keep a date, notes or a
   time says so, and keeps them in the form for a list that can.
+- Turning on **Time**, here or in a to-do's details, starts it at the next full hour where that is
+  still on the to-do's due day, and otherwise at the current hour, as an event's time does when
+  **All day** turns off. A list that requires a time has no switch; its time starts the same way.
 
 ::: details Where Only Events Are Added
 In Grid, a press in the time area or the all-day band and drawing an event add events only, as do
@@ -869,7 +879,8 @@ toolbar:
 
 The toolbar's [calendar filter](/features/header-toolbar#showing-hiding-calendars) lists the to-do
 lists after the calendars, so each viewer can hide a list from the calendar view on their device,
-such as groceries on a wall tablet.
+such as groceries on a wall tablet. A list that [belongs to a calendar](#linking-a-list-to-a-calendar)
+shares that calendar's chip instead, so each person is one chip.
 
 ```yaml
 toolbar:
@@ -878,12 +889,33 @@ toolbar:
 ```
 
 - In the menu the lists have a heading of their own, **To-do lists**; as chips, a list's chip
-  carries a small ring that tells it from a calendar of the same name.
+  carries a small ring that tells it from a calendar.
+- **A person's chip**, a calendar with the lists linked to it, carries the ring too. A press hides
+  the person, their events and their to-dos, and another shows them all again; one partly shown is
+  shown in full. The chip's tint follows their events and its ring their to-dos, gray while none
+  of them show.
+- **One without the other** is in the filter's menu: the button beside a person opens their
+  **Calendar** and each of their lists by name, **To-dos** for a list named as the person is. It
+  opens by itself while the person is partly shown. On a card with a person's chip, the filter's
+  button stays beside the chips, so the menu is one press away at every width.
 - Hiding a list takes it out of the sidebar and its counts, the sidebar button's overdue dot among
   them. The To-dos view always shows every list.
 - With every list hidden, the sidebar says so, and **Show Lists** brings them all back while hidden
   calendars stay hidden.
 - **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
+
+::: details When a List Keeps a Chip of Its Own
+
+- A list linked to a calendar with no chip here, one
+  [left out of the filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) or one its
+  visibility conditions hide from this viewer, keeps a chip of its own, and so does a list in a
+  calendar's lane through `lane` alone.
+- A calendar that [starts hidden](/features/header-toolbar#starting-a-calendar-hidden) hides only
+  its events at first: its person starts partly shown, their to-dos on the days.
+- Each calendar and list is still hidden on its own, so a device keeps what it hid before a list
+  was linked, its person drawn partly shown.
+
+:::
 
 ## 🖥️ Opening the Card Full Size
 

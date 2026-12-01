@@ -323,7 +323,8 @@ while the editor is open, else as a menu.
 - **The filter button carries a dot** while any calendar is hidden, so a card filtered behind a
   closed menu still says so.
 - **To-do lists come after the calendars** on a card with them, under a heading of their own in the
-  menu; see [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
+  menu, and a list that belongs to a calendar shares its chip; see
+  [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
 
 Each device remembers which calendars it hides, as it remembers its
 [layout](#switching-between-layouts). A change to the card's configuration shows every calendar

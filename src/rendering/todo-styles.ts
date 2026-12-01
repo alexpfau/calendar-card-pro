@@ -22,17 +22,15 @@ import {
 } from './styles';
 
 export const todoSeamStyles: CSSResult = css`
-  /* The sidebar and the To-dos view are drawn outside the toolbar, and their controls are the
-     toolbar's kind: they take the toolbar's fills themselves, which their rest, hover and press
-     read, the theme's accent over its gray (backlog item 511). The view's title menu is the
-     month's button. The sidebar's Today | Lists switch raises its shown mode as the view
-     switcher raises the selected view, in its color and shadow (backlog item 528). */
-  .todo-surface,
-  .todo-title-menu {
-    ${TOOLBAR_FILLS}
-  }
-
+  /* The sidebar and the To-dos view are drawn outside the toolbar, and those of their controls
+     with a fill of their own are the toolbar's kind: they take the toolbar's fills themselves,
+     which their rest, hover and press read, the theme's accent over its gray (backlog item 511),
+     and the steps a segment lays over its track (558). The view's title menu is the month's
+     button, which rests on nothing and washes as the month's does, so it reads none of them. The
+     sidebar's Today | Lists switch raises its shown mode as the view switcher raises the selected
+     view, in its color and shadow (backlog item 528). */
   .todo-surface {
+    ${TOOLBAR_FILLS}
     ${TOOLBAR_SELECTED}
     --todo-selected-shadow: ${SELECTED_SEGMENT_SHADOW};
   }
@@ -44,8 +42,7 @@ export const todoSeamStyles: CSSResult = css`
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .todo-surface,
-    .todo-title-menu {
+    .todo-surface {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
@@ -79,6 +76,24 @@ export const todoSeamStyles: CSSResult = css`
   .todos-button.pressed {
     background: color-mix(in srgb, var(--primary-color) 16%, var(--calendar-card-toolbar-fill));
     color: var(--primary-color);
+  }
+
+  /* Open, it still closes the sidebar on a press, so it answers as the toolbar's controls do: the
+     step over its own fill, which outweighs the toolbar's hover and press (backlog item 558). */
+  @media (hover: hover) {
+    .todos-button.pressed:hover {
+      background-image: linear-gradient(
+        var(--calendar-card-toolbar-step-hover),
+        var(--calendar-card-toolbar-step-hover)
+      );
+    }
+  }
+
+  .todos-button.pressed:active {
+    background-image: linear-gradient(
+      var(--calendar-card-toolbar-step-pressed),
+      var(--calendar-card-toolbar-step-pressed)
+    );
   }
 
   .todos-button:dir(rtl) .toolbar-button-icon {
@@ -293,13 +308,19 @@ export const todoSeamStyles: CSSResult = css`
     white-space: nowrap;
   }
 
-  /* A list's chip carries an 8px ring in its start padding, which tells it from a calendar. */
-  .legend-chip.todo-list {
+  /* A list's chip carries an 8px ring in its start padding, which tells it from a calendar. The
+     ring is drawn on ::after: a chip's ::before is its invisible touch area, 44px tall, and a
+     ring drawn there took it, so a list's chip answered a press only 24px tall. A person's chip,
+     a calendar with the lists that belong to it, carries the ring too, gray while none of their
+     to-dos show; its tint follows their events (backlog item 563). */
+  .legend-chip.todo-list,
+  .legend-chip.person {
     position: relative;
     padding-inline-start: 18px;
   }
 
-  .legend-chip.todo-list::before {
+  .legend-chip.todo-list::after,
+  .legend-chip.person::after {
     content: '';
     position: absolute;
     top: 50%;
@@ -310,6 +331,79 @@ export const todoSeamStyles: CSSResult = css`
     border: 1.5px solid var(--calendar-card-legend-color);
     border-radius: 50%;
     box-sizing: border-box;
+  }
+
+  .legend-chip.person.todos-off::after {
+    border-color: var(--secondary-text-color);
+  }
+
+  /* A person in the filter's menu: their row, a button opening their split beside it, and the
+     split under it, their calendar and each of their lists, indented as the menu's own rows are
+     tall. The button is a 44px square of the menu's neutral fill, as Show all and Hide all are. */
+  .legend-menu-person,
+  .legend-menu-split {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .legend-menu-split {
+    padding-inline-start: 28px;
+  }
+
+  .legend-menu-person-head {
+    display: flex;
+    gap: 4px;
+  }
+
+  .legend-menu-person-head > .legend-menu-row {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .legend-menu-disclose {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: var(--calendar-card-toolbar-fill);
+    color: var(--primary-text-color);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .legend-menu-disclose svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+
+  .legend-menu-disclose[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  @media (hover: hover) {
+    .legend-menu-disclose:hover {
+      background: var(--calendar-card-toolbar-fill-hover);
+    }
+  }
+
+  .legend-menu-disclose:active {
+    background: var(--calendar-card-toolbar-fill-pressed);
+  }
+
+  .legend-menu-disclose:focus {
+    outline: none;
+  }
+
+  .legend-menu-disclose:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
 
   .legend-menu-heading {

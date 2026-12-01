@@ -2130,6 +2130,12 @@ class CalendarCardPro extends LitElement {
   private _legendFold: { signature: string; unfoldAtPx: number } | null = null;
 
   /**
+   * The people whose split the viewer opened or closed in the filter's menu, by calendar id; one
+   * not here is open while partly shown (`renderLegendButton`). Kept while the card lives.
+   */
+  private _legendOpened: ReadonlyMap<string, boolean> = new Map();
+
+  /**
    * The card width the legend's fold is judged at. Kept apart from `_toolbarWidthPx` and
    * moved only by the legend's own pass, a frame after a resize, so a render the resize
    * observer causes never folds or unfolds the legend: that changes the card's height, and a
@@ -11820,7 +11826,7 @@ class CalendarCardPro extends LitElement {
       controls.search ? 'search' : '',
       controls.overlay ? 'overlay' : '',
       controls.close ? 'close' : '',
-      controls.legend?.folded ? 'filter' : '',
+      controls.legend && Legend.drawsFilterButton(controls.legend) ? 'filter' : '',
       `buttons:${controls.customButtons?.length ?? 0}`,
     ].join('\u0000');
   }
@@ -13121,6 +13127,10 @@ class CalendarCardPro extends LitElement {
     );
     const written = (value: unknown) =>
       typeof value === 'string' && value.trim() !== '' ? value : undefined;
+    // A list that belongs to a calendar the legend lists shares its chip, a person's; one whose
+    // calendar has no chip here, left out of the legend or hidden by its conditions, keeps its own
+    // (backlog item 563).
+    const links = new Map<string, string>();
     const lists = ids
       .filter((id) => listIds.has(id))
       .map((id) => {
@@ -13133,6 +13143,8 @@ class CalendarCardPro extends LitElement {
           );
         const entry: Partial<Types.TodoListConfig> =
           typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
+        const link = written(entry.link_calendar);
+        if (link !== undefined) links.set(id, link);
         return {
           id,
           name:
@@ -13145,33 +13157,48 @@ class CalendarCardPro extends LitElement {
       });
     const calendars = ids
       .filter((id) => !listIds.has(id))
-      .map((id) => ({
-        id,
-        name: this._calendarName(id),
-        color: EventUtils.getEntityAccentColorWithOpacity(
+      .map((id) => {
+        const parts = lists.filter((list) => links.get(list.id) === id);
+        return {
           id,
-          this.effectiveConfig,
-          undefined,
-          undefined,
-          registryColors,
-        ),
-        shown: !hidden.has(id),
-      }));
+          name: this._calendarName(id),
+          color: EventUtils.getEntityAccentColorWithOpacity(
+            id,
+            this.effectiveConfig,
+            undefined,
+            undefined,
+            registryColors,
+          ),
+          shown: !hidden.has(id),
+          ...(parts.length > 0 && { parts }),
+        };
+      });
+    const own = lists.filter(
+      (list) => !calendars.some((calendar) => calendar.id === links.get(list.id)),
+    );
 
     return {
       calendars,
       ...(lists.length > 0 && {
-        lists,
+        lists: own,
         listsName: this._haString('panel.todo') ?? 'To-do lists',
+        calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
+        todosLabel: translations.viewTodos,
+        opened: this._legendOpened,
       }),
       name: this._haString('ui.components.calendar.my_calendars'),
       folded:
         !this._wantsLegendChips ||
-        this._legendFoldedFor(this._legendSignature([...calendars, ...lists])),
+        this._legendFoldedFor(this._legendSignature(Legend.legendItems({ calendars, lists: own }))),
       inert: this._isBeingEdited,
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
       onToggle: (id) => this._toggleCalendar(id),
+      onSetMany: (many, shown) => this._showCalendars(many, shown),
+      onDisclose: (id, open) => {
+        this._legendOpened = new Map([...this._legendOpened, [id, open]]);
+        this.requestUpdate();
+      },
       onSetAll: (shown) => this._setAllCalendars(shown),
     };
   }
@@ -13224,7 +13251,8 @@ class CalendarCardPro extends LitElement {
    */
   private _legendMenuMayStayOpen(): boolean {
     if (!this._wantsLegend || this._isBeingEdited || this.hidden) return false;
-    return this._legend()?.folded === true;
+    const legend = this._legend();
+    return legend !== undefined && Legend.drawsFilterButton(legend);
   }
 
   /**
@@ -13242,6 +13270,22 @@ class CalendarCardPro extends LitElement {
       next.add(id);
     }
     this._hideCalendars(next, `${next.has(id) ? 'Hid' : 'Showed'} ${id}`);
+  }
+
+  /**
+   * Shows these calendars and lists on this device, or hides them, and remembers it there: a
+   * person's chip, their calendar and the lists that belong to it.
+   *
+   * @param ids - Entity ids, each one the legend lists
+   * @param shown - True to show them, false to hide them
+   */
+  private _showCalendars(ids: ReadonlyArray<string>, shown: boolean): void {
+    const next = new Set(this._hiddenCalendars);
+    for (const id of ids) {
+      if (shown) next.delete(id);
+      else next.add(id);
+    }
+    this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`);
   }
 
   /**
@@ -13399,7 +13443,7 @@ class CalendarCardPro extends LitElement {
     const fitsFrom = Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN;
     this._legendWidthPx = cardWidth;
     this._legendFold = {
-      signature: this._legendSignature([...legend.calendars, ...(legend.lists ?? [])]),
+      signature: this._legendSignature(Legend.legendItems(legend)),
       unfoldAtPx: Math.max(fitsFrom, (this._legendUnfoldedAtPx ?? 0) + 1),
     };
     this._legendUnfoldedAtPx = null;

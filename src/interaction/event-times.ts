@@ -37,6 +37,25 @@ const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 //-----------------------------------------------------------------------------
 
 /**
+ * A local time built from its parts, so a time a clock change skips lands on the first one that
+ * exists. `new Date(year, …)` reads a year from 0 to 99 as one in the 1900s, and a date field
+ * passes through such years while one is typed, 0002, 0020 and 0202 on the way to 2027: read as
+ * 1902, the field was given 1902 back under the cursor and the year typed was lost.
+ *
+ * @param year - The full year
+ * @param month - The month, from 0
+ * @param day - The day of the month
+ * @param hours - The hour
+ * @param minutes - The minute
+ * @returns The local time
+ */
+function localTime(year: number, month: number, day: number, hours = 0, minutes = 0): Date {
+  const at = new Date(year, month, day, hours, minutes);
+  if (year < 100) at.setFullYear(year);
+  return at;
+}
+
+/**
  * Local midnight of a `YYYY-MM-DD` date. Never `new Date('YYYY-MM-DD')`, which reads it as UTC
  * and lands on the previous day west of Greenwich.
  *
@@ -46,7 +65,7 @@ const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 export function parseDate(value: string): Date | undefined {
   const match = DATE_ONLY.exec(value);
   if (!match) return undefined;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const date = localTime(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
@@ -90,6 +109,18 @@ export function timeValue(date: Date): string {
 }
 
 /**
+ * `YYYY-MM-DD` for a date's local day, as a date input takes it: the year in four digits, since a
+ * field given `202-12-01` while 0202 is typed on the way to 2027 rejects it and empties.
+ *
+ * @param date - A date
+ * @returns The local day
+ */
+export function dateValue(date: Date): string {
+  const pad = (value: number, size = 2) => String(value).padStart(size, '0');
+  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
  * The span as Home Assistant's write commands take it: two dates for an all-day event, the
  * end the day after the last day, or two UTC date-times, to the second.
  *
@@ -121,7 +152,7 @@ export function writeTimes(times: EventTimes): { dtstart: string; dtend: string 
 export function withDate(date: Date, value: string): Date | undefined {
   const day = parseDate(value);
   if (!day) return undefined;
-  return new Date(
+  return localTime(
     day.getFullYear(),
     day.getMonth(),
     day.getDate(),
@@ -145,7 +176,7 @@ export function withTime(date: Date, value: string): Date | undefined {
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
   if (hours > 23 || minutes > 59) return undefined;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes);
+  return localTime(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes);
 }
 
 /**
