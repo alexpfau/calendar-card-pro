@@ -528,18 +528,19 @@ describe('the To-dos view', () => {
   });
 
   it('draws an add row as its field, which opens on typing: Enter adds, Escape clears', async () => {
-    // Backlog item 501 took the row's Add with details away; backlog item 502 opens the row into
-    // notes and date chips, ending in Add and the draft's (i), which opens the full form.
+    // Backlog item 501 took the row's Add with details away; backlog item 502 opened the row into
+    // notes and a date, and backlog item 543 puts the date in a menu, then Cancel, Add and the
+    // draft's (i), which opens the full form.
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
     const row = $(card, '.todo-add-row')!;
-    /** The row's controls in focus order. */
+    /** The row's controls in focus order; a menu's are reached only once it opens. */
     const controls = () =>
-      [...row.querySelectorAll<HTMLElement>('button, input, textarea, [tabindex]')].map(
-        (each) => each.className,
-      );
+      [...row.querySelectorAll<HTMLElement>('button, input, textarea, [tabindex]')]
+        .filter((each) => !each.closest('dialog'))
+        .map((each) => each.className);
     expect(controls()).toEqual(['todo-add-field']);
     const field = $<HTMLInputElement>(card, '.todo-add-field')!;
     const type = async (value: string) => {
@@ -550,12 +551,9 @@ describe('the To-dos view', () => {
     const open = [
       'todo-add-field',
       'todo-add-notes',
-      'todo-chip',
-      'todo-chip',
-      'todo-chip',
-      'todo-chip',
-      'todo-chip',
-      'todo-button todo-add-send',
+      'todo-picker',
+      'todo-add-cancel',
+      'todo-add-send',
       'todo-add-info',
     ];
     await type('Bins in');
