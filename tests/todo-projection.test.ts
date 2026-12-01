@@ -3095,13 +3095,18 @@ describe('what the to-do stylesheet keeps', () => {
         `${afterEntry} .event-gap-row + tr > td.todo-cell::before`,
       ].map(of),
     ).toEqual(Array.from({ length: 4 }, () => [['content: none']]));
-    // One gap, above and below; the stand-in box is the ring's: 1.15em from 0.225em down. The
-    // line is 20% of the text color (backlog item 538), and a gray at a third without color-mix().
+    // One gap, above and below; the stand-in box is the ring's: 1.15em from 0.225em down, raised
+    // with its text by the row's ink shift (backlog item 561). The line is 20% of the text color
+    // (backlog item 538), and a gray at a third without color-mix().
     expect(of('.day-line')[0]).toEqual([
       '--day-line-color: var( --calendar-card-day-line-color, color-mix(in srgb, var(--primary-text-color) 20%, transparent) )',
       '--day-line-ring-gap: 2px',
-      '--day-line-ring-top: calc(var(--calendar-card-event-spacing, 4px) + 0.225em)',
-      '--day-line-ring-end: calc(var(--calendar-card-event-spacing, 4px) + 1.375em)',
+    ]);
+    expect(of('.day-line .todo-cell')).toEqual([
+      [
+        '--day-line-ring-top: calc( var(--calendar-card-event-spacing, 4px) + 0.225em - var(--todo-ink-shift, 0em) )',
+        '--day-line-ring-end: calc( var(--calendar-card-event-spacing, 4px) + 1.375em - var(--todo-ink-shift, 0em) )',
+      ],
     ]);
     expect(
       all.find(
@@ -3168,9 +3173,10 @@ describe('what the to-do stylesheet keeps', () => {
       },
     ]);
 
-    // Below every ring, the last one's too: a stem with a round end, from the ring's own bottom
-    // to half an em above the end of its text (one line reaches about 0.2em below the ring, so
-    // its ring stands bare), or 0.4em and the padding above the row's end without anchors.
+    // Below every ring, the last one's too: a stem with a round end, from the ring's own bottom to
+    // the bar's inset above its row's end, beside the row's last line, timed or not (backlog item
+    // 561). A text ending within half an em of its ring pushes that end past the ring and leaves
+    // the ring bare; without anchors, under 1.875em of text in the row does the same.
     const stems = [
       ...tables.map((table) => `${table} td.todo-cell-todo::after`),
       `${T} .column-events > .todo-cell-todo::after`,
@@ -3186,9 +3192,9 @@ describe('what the to-do stylesheet keeps', () => {
           'font-size: var(--calendar-card-font-size-event, inherit)',
           'pointer-events: none',
           'position-anchor: --todo-day-ring',
-          'inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap)) calc(var(--calendar-card-event-spacing, 4px) + 0.4em)',
+          'inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap)) max( var(--calendar-card-event-accent-bar-inset, 4px), (1.875em + 2 * var(--calendar-card-event-spacing, 4px) - 100%) * 1000 )',
           'inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap))',
-          'inset-block-end: calc(anchor(--todo-day-text bottom) + 0.5em)',
+          'inset-block-end: max( var(--calendar-card-event-accent-bar-inset, 4px), (anchor(--todo-day-text bottom) + 0.5em - anchor(--todo-day-ring bottom)) * 1000 )',
           'border-end-start-radius: 999px',
           'border-end-end-radius: 999px',
         ],
@@ -3200,7 +3206,8 @@ describe('what the to-do stylesheet keeps', () => {
     ]) {
       expect(of(selector)).toEqual([['anchor-name: --todo-day-text']]);
     }
-    // Under a time line, the bar's inset above the row's end, as a bar ends in its box.
+    // Under a time line, the bar's inset above the row's end, as a bar ends in its box, however
+    // large the title, whose text could otherwise end within half an em of its ring.
     const timed = [
       ...tables.map(
         (table) =>
@@ -3480,7 +3487,7 @@ describe('what the to-do stylesheet keeps', () => {
         'padding-block: var(--calendar-card-event-spacing, 4px)',
       ]);
       expect(of(`${cell} .todo-title`)).toEqual([
-        'margin-block-start: -0.175em',
+        'margin-block-start: calc(-0.175em - var(--todo-ink-shift, 0em))',
         'font-weight: 500',
         'line-height: 1.2',
         'color: var(--calendar-card-color-event, var(--primary-text-color))',
@@ -3596,7 +3603,7 @@ describe('what the to-do stylesheet keeps', () => {
       ]);
       expect(+(0.2 - (lineHeight - ring)).toFixed(3)).toBe(0.15);
       // Beside the title, the time leaves the room a line of its own; under it, the time row
-      // ends with the room it needs, so the room is not drawn.
+      // ends with the room it needs, and the foot holds only what the ink shift moved there.
       expect(of(`${cell}.todo-time-beside .todo-text::after`)).toEqual([
         'flex-basis: 100%',
         'margin-block-start: -2px',
@@ -3605,7 +3612,7 @@ describe('what the to-do stylesheet keeps', () => {
       expect(of(`${cell}.todo-time-beside .todo-text`)).toContain('gap: 2px 12px');
       expect(
         of(`${cell}:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after`),
-      ).toEqual(['display: none']);
+      ).toEqual(['block-size: var(--todo-ink-shift)']);
     }
     // The Day List's one-line row, which cannot wrap the room to a line of its own, takes it at
     // the title's foot instead: its -0.2em margin, which keeps the clamp's marks, less 0.15em.
@@ -3613,6 +3620,86 @@ describe('what the to-do stylesheet keeps', () => {
       const beside = `${list} td.todo-cell.todo-time-beside`;
       expect(of(`${beside} .todo-text::after`)).toEqual(['display: none']);
     }
+  });
+
+  it('moves a timed to-do’s room above its title under its time line, as an event does (561)', () => {
+    const all = rules();
+    const of = (selector: string) =>
+      all
+        .filter((rule) => rule.selector === selector && rule.at === '')
+        .flatMap((rule) => rule.declarations);
+    const cells = [
+      '.day-table td.todo-cell',
+      '.month-day-table td.todo-cell',
+      '.column-events > .todo-cell',
+    ];
+    // The card's own ink shift, read from its sheet, so a to-do's text sits in its row as an
+    // event's sits in its box and the two cannot drift apart.
+    const eventShift = new Set(
+      rules(cardStyles.cssText)
+        .flatMap((rule) => rule.declarations)
+        .filter((declaration) => declaration.startsWith('--calendar-card-event-ink-shift:')),
+    );
+    expect([...eventShift]).toEqual(['--calendar-card-event-ink-shift: 0.13em']);
+    const shift = [...eventShift][0].split(': ')[1];
+    // Only where a time line under the title ends the row: never beside it, never above a
+    // check-off's status, never a title alone. At most half the row's padding, so a row without
+    // any keeps the room above its ring.
+    expect(
+      all
+        .filter((rule) => rule.declarations.some((each) => each.startsWith('--todo-ink-shift:')))
+        .map((rule) => [rule.at, rule.selector, rule.declarations]),
+    ).toEqual(
+      cells.map((cell) => [
+        '',
+        `${cell}:not(.todo-time-beside):has(.todo-text > .todo-meta:last-child)`,
+        [`--todo-ink-shift: min(${shift}, var(--calendar-card-event-spacing, 4px) / 2)`],
+      ]),
+    );
+    // Taken from above the title, given back under the time line, so the row keeps its height,
+    // and taken from the stand-in for the ring's box without anchors. Nothing else reads it.
+    const readers = all
+      .filter((rule) => rule.declarations.some((each) => each.includes('var(--todo-ink-shift')))
+      .map((rule) => rule.selector);
+    expect(readers).toEqual([
+      ...cells.map((cell) => `${cell} .todo-title`),
+      ...cells.map(
+        (cell) => `${cell}:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after`,
+      ),
+      '.day-line .todo-cell',
+    ]);
+    for (const cell of cells) {
+      expect(of(`${cell} .todo-title`)).toContain(
+        'margin-block-start: calc(-0.175em - var(--todo-ink-shift, 0em))',
+      );
+    }
+    expect(of('.day-line .todo-cell')).toEqual([
+      '--day-line-ring-top: calc( var(--calendar-card-event-spacing, 4px) + 0.225em - var(--todo-ink-shift, 0em) )',
+      '--day-line-ring-end: calc( var(--calendar-card-event-spacing, 4px) + 1.375em - var(--todo-ink-shift, 0em) )',
+    ]);
+
+    // A stem tells one line from more by the row's own measures: a title of one line ends its
+    // text 0.2em past its ring, two lines 1.4em; a row of one line holds 1.55em of text, of two
+    // 2.75em. Its thresholds, half an em with anchors and 1.875em without, fall between.
+    const ems = (text: string) => [...text.matchAll(/(-?[\d.]+)em/g)].map((m) => +m[1]);
+    const cell = '.day-table td.todo-cell';
+    const title = [...of('.todo-cell .todo-title'), ...of(`${cell} .todo-title`)];
+    const room =
+      ems(title.find((d) => d.startsWith('padding-block:'))!)[0] +
+      ems(title.find((d) => d.startsWith('margin-block-start:'))!)[0];
+    const lineHeight = Number(title.find((d) => d.startsWith('line-height:'))!.split(':')[1]);
+    const foot = ems(of(`${cell} .todo-text::after`).find((d) => d.startsWith('block-size:'))!)[0];
+    const ring = ems(of(`${cell} .todo-check`).find((d) => d.startsWith('--todo-ring-size:'))!)[0];
+    const stem = of('.day-line.events-tinted .day-table td.todo-cell-todo::after');
+    const [withAnchors] = ems(stem.find((d) => d.startsWith('inset-block-end:'))!);
+    const [withoutAnchors] = ems(stem.find((d) => d.startsWith('inset-block:'))!).slice(-1);
+    const reach = (lines: number) => +(lines * lineHeight + foot - ring).toFixed(3);
+    const text = (lines: number) => +(room + lines * lineHeight + foot).toFixed(3);
+    expect([reach(1), reach(2), text(1), text(2)]).toEqual([0.2, 1.4, 1.55, 2.75]);
+    expect(withAnchors).toBeGreaterThan(reach(1));
+    expect(withAnchors).toBeLessThan(reach(2));
+    expect(withoutAnchors).toBeGreaterThan(text(1));
+    expect(withoutAnchors).toBeLessThan(text(2));
   });
 
   it('raises the sidebar’s shown mode as the view switcher raises the selected view (528)', () => {
