@@ -1826,6 +1826,7 @@ class CalendarCardPro extends LitElement {
       openSidebar: () => {
         if (this._sidebarShown) return;
         this._sidebarShown = this._storedSidebar = true;
+        this._sidebarOpening = true;
         this._storeTodoChoice({ sidebarOpen: true });
         this._reconcileDock();
         this.requestUpdate();
@@ -1938,6 +1939,14 @@ class CalendarCardPro extends LitElement {
   /** Whether the sidebar docks at the width measured last, and whether it shows (spec §6.2). */
   private _docked = false;
   private _sidebarShown = false;
+
+  /**
+   * Whether a viewer just opened the sidebar, by `◧` or the overdue entry's route, which is the one
+   * time it fades in (spec §6.9): until it is next not drawn. A sidebar drawn again on the way back
+   * from the To-dos view, docked by a resize, reset or reconnected appears at once (backlog item
+   * 547).
+   */
+  private _sidebarOpening = false;
 
   /** The device's own sidebar choice, read only while `◧` is drawn (spec §6.3). */
   private _storedSidebar?: boolean;
@@ -3405,7 +3414,7 @@ class CalendarCardPro extends LitElement {
       className: classes.join(' '),
       sidebar: this._drawsSidebar
         ? html`<aside
-            class="todo-sidebar"
+            class=${this._sidebarOpening ? 'todo-sidebar opening' : 'todo-sidebar'}
             id="todo-sidebar"
             role="region"
             aria-label=${name}
@@ -3497,6 +3506,9 @@ class CalendarCardPro extends LitElement {
   private _toggleLeft(): void {
     if (this._isBeingEdited) return;
     this._sidebarShown = this._storedSidebar = !this._sidebarShown;
+    // Pressed in the To-dos body, it opens the rail, and the sidebar met on the way back is not
+    // opening: `updated` lets go of this before then.
+    this._sidebarOpening = this._sidebarShown;
     this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
     this._reconcileDock();
     this.requestUpdate();
@@ -3752,6 +3764,7 @@ class CalendarCardPro extends LitElement {
    */
   private _deactivateTodos(): void {
     this._todosShown = false;
+    this._sidebarOpening = false;
     this._storedSidebar = undefined;
     this._heldSidebarMode = undefined;
     this._sidebarDecided = false;
@@ -4445,6 +4458,9 @@ class CalendarCardPro extends LitElement {
     this._stopWidthObserver();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
     this._todoSurfaces.clear();
+    // Back on the page, the sidebar is drawn as it was, not opened: the update that connecting asks
+    // for drops the class before the browser paints, which would otherwise fade it in again.
+    this._sidebarOpening = false;
     // The card goes: the check-offs it made are sent now, once, and its lists let go (spec §13.1).
     this._todos?.release?.(this._todoHost);
     this._stopGridDisclosureObserver();
@@ -7075,6 +7091,7 @@ class CalendarCardPro extends LitElement {
       for (const surface of this._todoSurfaces.values()) surface.updated?.();
       // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
       const sidebar = this._todoSurfaces.get('sidebar');
+      if (!this._drawsSidebar) this._sidebarOpening = false;
       if (sidebar && !this._drawsSidebar) {
         sidebar.dispose();
         this._todoSurfaces.delete('sidebar');
@@ -14094,8 +14111,12 @@ class CalendarCardPro extends LitElement {
         this._storedSidebar !== undefined &&
         this._sidebarShown !==
           TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true)) ||
-      // A mode drawn other than the author's would draw, where the sidebar shows it.
-      (this._drawsSidebar && !!this._todos?.chrome?.(this._todoHost).sidebarDiffers)
+      // A mode drawn other than the author's would draw, where the sidebar shows it. The sidebar
+      // first, as the To-dos view is made before `◧` reads its rail: made again later in the render
+      // that draws it, it was not here to ask, and Reset waited for the next render.
+      (this._drawsSidebar &&
+        this._todoSurfaceOf('sidebar') !== undefined &&
+        !!this._todos?.chrome?.(this._todoHost).sidebarDiffers)
     );
   }
 

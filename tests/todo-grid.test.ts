@@ -1874,4 +1874,31 @@ describe('Grid’s events beside its to-dos', () => {
     expect($$(card, '[class*="todo-grid"]')).toHaveLength(0);
     expect(after.every((element) => element.isConnected)).toBe(true);
   });
+
+  it('keeps a later day’s markers and their pictures as an earlier day loses its timed to-dos', async () => {
+    unlayOut = layOutGrid();
+    const card = await mount({
+      todo_lists: [{ entity: CHORES, label: '/local/anna.png' }, SHOPPING],
+    });
+    const thursday = () => $(card, '.todo-grid-day[data-column="1"]');
+    const marker = () => thursday()?.querySelector<HTMLElement>('.todo-grid-marker');
+    const before = {
+      layer: thursday()!,
+      marker: marker()!,
+      picture: marker()!.querySelector('.todo-label img')!,
+    };
+    expect(text(before.marker)).toBe('Pick up the parcel');
+    expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
+    expect($$(card, '.todo-grid-day')).toHaveLength(2);
+    // Today keeps no timed to-do: its layer goes, and by place Thursday's took its element.
+    await push(
+      card,
+      CHORES,
+      CHORE_ITEMS.filter((item) => !['g2', 'g3', 'g4', 'g5'].includes(item.uid!)),
+    );
+    expect($$(card, '.todo-grid-day')).toHaveLength(1);
+    expect(thursday()).toBe(before.layer);
+    expect(marker()).toBe(before.marker);
+    expect(marker()!.querySelector('.todo-label img')).toBe(before.picture);
+  });
 });

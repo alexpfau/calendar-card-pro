@@ -1537,6 +1537,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: column;
       overflow: hidden;
       border-radius: inherit;
+    }
+
+    /* A viewer opening it, by ◧ or the overdue entry, is the one time it fades in (spec 6.9). The
+       sidebar is drawn again on the way back from the To-dos view, and there it appears at once,
+       as the calendar beside it does: fading in, its pictures and names came back after the
+       calendar's every time (backlog item 547). */
+    .todo-sidebar.opening > .todo-sb {
       animation: todo-sb-in 120ms ease-out;
     }
 
@@ -3361,7 +3368,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         transition: none;
       }
       .todo-spinner,
-      .todo-sb {
+      .todo-sidebar.opening > .todo-sb {
         animation: none;
       }
     }
