@@ -164,6 +164,9 @@ src/
 │   ├── grid.ts                   # Grid's pills, markers and overdue entry, measured
 │   ├── ring.ts                   # A mouse click on a dense line's ring checks it off
 │   ├── row.ts                    # The to-do row every surface draws
+│   ├── drag.ts                   # A row lifted by a pointer: its copy, the marks, edge scrolling
+│   ├── reorder.ts                # Drag and drop as data: where a drop lands, the order shown
+│   ├── row-drag.ts               # A surface's drag: the To-dos view's and the sidebar's alike
 │   ├── sidebar-model.ts          # The sidebar's blocks in Lists and Today mode
 │   ├── fill.ts                   # How many rows each sidebar block draws, pure
 │   ├── sidebar.ts                # The sidebar, held still while a viewer works in it

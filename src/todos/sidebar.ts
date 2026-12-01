@@ -9,6 +9,11 @@
  * rows by key, a row that leaves its list leaves a placeholder in its slot, and anything new waits;
  * 5 s after the last press, keyboard focus or popover, the room is shared out again, once.
  *
+ * In Lists mode its rows drag as the To-dos view's do (backlog item 551, `row-drag.ts`): an undated
+ * open row reorders among the undated rows its list's block draws, which its block shows at once,
+ * and a row Move takes drops onto another list's block. Today mode's sections follow due dates and
+ * hold no list to drop on, so nothing drags there.
+ *
  * Its rows are never measured to plan them: the scroller and a hidden probe of each kind of header
  * and row are, by a `ResizeObserver`, read together in one frame and committed once.
  */
@@ -24,6 +29,7 @@ import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { addSession, checkoffText, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
+import { createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
 import {
   type BlockStatus,
@@ -182,6 +188,23 @@ export function createSidebar(
   const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
   const motion = createRowMotion(() => host.inert());
 
+  // Lists mode's rows drag (backlog item 551): each list's block is somewhere to drop a row.
+  const rowDrag = createRowDrag(session, {
+    root,
+    scroller: '.todo-sb-scroll',
+    targets: '.todo-sb-block[data-block-key^="list:"]',
+    openDetails: (row, anchor, moveTo) =>
+      openPopover(
+        itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo),
+        anchor,
+      ),
+    moved: () => touch(),
+    reordered: (listId) => {
+      resorts.add(listId);
+      host.requestUpdate();
+    },
+  });
+
   /** What a mode draws: Lists where Today is not offered (spec §6.5). */
   const drawnAs = (wanted: SidebarMode, model: Model): SidebarMode =>
     wanted === 'today' && offersToday(model) ? 'today' : 'lists';
@@ -216,6 +239,13 @@ export function createSidebar(
     checkedHere.clear();
     goneHeights.clear();
   };
+
+  /**
+   * The lists a reorder made here went out for or settled in, whose blocks the next draw sorts
+   * again (`resort`). Not at once: a reorder settles while the store is still taking the snapshot
+   * that confirms it, before the session's model shows it.
+   */
+  const resorts = new Set<string>();
 
   /** Whether focus that arrived by keyboard is inside the sidebar; a tap's focus is not. */
   const keyboardInside = () => {
@@ -263,6 +293,43 @@ export function createSidebar(
    */
   const held = (model: Model) =>
     pending(model) || pointerDown || popoverOpen || keyboardInside() || Date.now() < idleUntil;
+
+  /**
+   * A reorder made here went out or settled: its list's block draws its undated rows in the order
+   * the list now has, the reorder on its way applied, though the sidebar is held, since the viewer
+   * moved them. Every other slot keeps its place, a placeholder or a checked row included, and
+   * nothing new comes in.
+   *
+   * @param held - The plan held
+   * @param model - The model the draw uses
+   * @param listId - The list
+   * @returns The plan, its list's block sorted again
+   */
+  const resort = (held: Plan, model: Model, listId: string): Plan => {
+    const list = model.lists.find((each) => each.id === listId);
+    if (!list) return held;
+    const place = new Map(rowDrag.ownOrder(list).map((uid, index) => [uid, index]));
+    const at = (key: string) => place.get(findRow(model, key)?.item.uid ?? '') ?? Infinity;
+    return {
+      ...held,
+      blocks: held.blocks.map((block) => {
+        if (block.key !== `list:${listId}`) return block;
+        const runAt: number[] = [];
+        const run: string[] = [];
+        block.slots.forEach((key, index) => {
+          const row = findRow(model, key);
+          if (row && inRun(row, listId)) {
+            runAt.push(index);
+            run.push(key);
+          }
+        });
+        run.sort((a, b) => at(a) - at(b));
+        const slots = [...block.slots];
+        runAt.forEach((index, n) => (slots[index] = run[n]));
+        return { ...block, slots };
+      }),
+    };
+  };
 
   //---------------------------------------------------------------------------
   // THE PLAN (spec §6.6)
@@ -321,7 +388,15 @@ export function createSidebar(
    * @returns The blocks
    */
   const blocksToDraw = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) => {
-    const fresh = mode === 'today' ? todayBlocks(lists, model.now) : listBlocks(lists);
+    // A reorder made here and still on its way draws as it will be (`row-drag.ts`).
+    const fresh =
+      mode === 'today'
+        ? todayBlocks(lists, model.now)
+        : listBlocks(lists).map((block) =>
+            block.list
+              ? { ...block, rows: rowDrag.drawnOrder(block.list, [...block.rows]) }
+              : block,
+          );
     const shown = lists.map((list) => list.id).join('\n');
     if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
     if (!plan || plan.provisional || !held(model)) {
@@ -343,7 +418,10 @@ export function createSidebar(
           more: counts[at] < block.rows.length,
         })),
       };
+    } else {
+      for (const listId of resorts) plan = resort(plan, model, listId);
     }
+    resorts.clear();
     return plan.blocks.map((planned) => {
       const now = fresh.find((block) => block.key === planned.key);
       return {
@@ -794,6 +872,8 @@ export function createSidebar(
    * @param slots - Its rows, or the keys of those that left
    * @param meta - A row's line
    * @param rowPx - A row's measured height, which a placeholder keeps
+   * @param labeled - Whether each row names its list, as Today mode's do
+   * @param list - The block's list in Lists mode, whose undated rows drag among themselves
    * @returns The rows
    */
   const renderRows = (
@@ -803,8 +883,13 @@ export function createSidebar(
     meta: (row: RowModel) => TemplateResult | string,
     rowPx: number | undefined,
     labeled = false,
+    list?: ListModel,
   ): TemplateResult => {
     const now = Date.now();
+    // Its undated rows, two or more of them, reorder (backlog item 551).
+    const run = list
+      ? slots.filter((slot) => typeof slot !== 'string' && inRun(slot, list.id)).length
+      : 0;
     slots.forEach((slot, index) => {
       if (typeof slot === 'string') return;
       const place = `${blockKey}\n${index}`;
@@ -812,7 +897,7 @@ export function createSidebar(
       if (was !== undefined && was !== place) movedAt.set(slot.key, now);
       positions.set(slot.key, place);
     });
-    return html`<div class="todo-rows">
+    return html`<div class="todo-rows" data-group=${list ? `list:${list.id}` : nothing}>
       ${repeat(
         slots,
         (slot) => (typeof slot === 'string' ? `gone\n${slot}` : slot.key),
@@ -842,6 +927,10 @@ export function createSidebar(
                     );
                   },
                   prefix: 'todo-sb',
+                  keys:
+                    list && run > 1 && rowDrag.reorderable(list, slot)
+                      ? 'Alt+ArrowUp Alt+ArrowDown'
+                      : undefined,
                 },
               ),
       )}
@@ -989,6 +1078,7 @@ export function createSidebar(
 
     render(): TemplateResult {
       motion.before(scroller());
+      rowDrag.beforeRender();
       const s = strings();
       const model = session.model();
       const language = host.language();
@@ -1019,6 +1109,7 @@ export function createSidebar(
         ?inert=${host.inert()}
         @pointerdown=${(ev: Event) => {
           ev.stopPropagation();
+          rowDrag.clearNotice();
           if (!pointerDown) {
             pointerDown = true;
             document.addEventListener('pointerup', stopPointer, true);
@@ -1026,8 +1117,15 @@ export function createSidebar(
           }
         }}
         @click=${(ev: Event) => ev.stopPropagation()}
-        @keydown=${touch}
-        @focusout=${touch}
+        @keydown=${(ev: KeyboardEvent) => {
+          touch();
+          rowDrag.keydown(ev);
+        }}
+        @keyup=${rowDrag.keyup}
+        @focusout=${(ev: FocusEvent) => {
+          touch();
+          rowDrag.focusout(ev);
+        }}
         @focusin=${(ev: FocusEvent) => {
           const target = ev.target as HTMLElement;
           moreFocus = target.classList.contains('todo-sb-more')
@@ -1109,6 +1207,7 @@ export function createSidebar(
                                   : todayMeta(model, row, block.key, !!block.tomorrow),
                               rowPx,
                               mode !== 'lists',
+                              mode === 'lists' ? block.list : undefined,
                             )
                           : nothing
                       }
@@ -1136,6 +1235,7 @@ export function createSidebar(
           }
         </div>
         ${old ? html`<p class="todo-notice">${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
+        ${rowDrag.notice() !== undefined ? html`<p class="todo-notice todo-drop-notice">${rowDrag.notice()}</p>` : nothing}
         ${
           reachable
             ? html`<div class="todo-sb-foot">
@@ -1153,6 +1253,7 @@ export function createSidebar(
     },
 
     updated(): void {
+      rowDrag.updated();
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
@@ -1267,21 +1368,7 @@ export function createSidebar(
       observed.clear();
       stopPointer();
       stopModality();
+      rowDrag.dispose();
     },
   };
-}
-
-/**
- * Finds a row by its key, completed or not.
- *
- * @param model - The model
- * @param key - The row's key
- * @returns The row
- */
-function findRow(model: Model, key: string): RowModel | undefined {
-  for (const list of model.lists) {
-    const row = list.rows.find((each) => each.key === key);
-    if (row) return row;
-  }
-  return undefined;
 }
