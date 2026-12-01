@@ -11,9 +11,13 @@
  *
  * The menu is a native `<dialog>` opened with `showModal()`, placed, painted opaque and closed
  * by the controller every toolbar menu shares (`menu.ts`).
+ *
+ * A to-do list that belongs to a calendar (`link_calendar`) shares that calendar's chip, a
+ * person's: one press shows or hides the person, and the menu splits them into their calendar and
+ * each of their lists (backlog item 563).
  */
 
-import { mdiCalendarFilter } from '@mdi/js';
+import { mdiCalendarFilter, mdiChevronDown } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -36,6 +40,11 @@ export interface LegendCalendar {
   color: string;
   /** False while the legend hides it. */
   shown: boolean;
+  /**
+   * The lists that belong to this calendar (`link_calendar`), which share its chip: the chip is
+   * then a person's, and the menu splits it into this calendar and each of them.
+   */
+  parts?: ReadonlyArray<LegendCalendar>;
 }
 
 /** What the card hands the wrapper when it should draw the legend. */
@@ -54,6 +63,12 @@ export interface CalendarLegend {
   lists?: ReadonlyArray<LegendCalendar>;
   /** "To-do lists": the menu's second heading, and what each list chip is described by. */
   listsName?: string;
+  /** "Calendar": a person's calendar, in the menu's split. */
+  calendarLabel?: string;
+  /** "To-dos": a person's list whose name repeats theirs, in the menu's split. */
+  todosLabel?: string;
+  /** The people whose split the viewer opened or closed in the menu, by calendar id. */
+  opened?: ReadonlyMap<string, boolean>;
   /**
    * True when the legend is a button opening a menu: always under `menu`, and under `chips`
    * while they do not all fit.
@@ -65,6 +80,10 @@ export interface CalendarLegend {
   showAllLabel: string;
   hideAllLabel: string;
   onToggle: (id: string) => void;
+  /** Shows or hides every id of a person's chip together. */
+  onSetMany?: (ids: ReadonlyArray<string>, shown: boolean) => void;
+  /** Opens or closes a person's split in the menu. */
+  onDisclose?: (id: string, open: boolean) => void;
   /** Shows every calendar listed, or hides every one: the menu's Show all and Hide all. */
   onSetAll: (shown: boolean) => void;
 }
@@ -134,11 +153,101 @@ function legendColor(calendar: LegendCalendar) {
 }
 
 /**
+ * Everything a legend lists, in its order: each calendar with the lists that share its chip, then
+ * the lists with chips of their own. The card judges a fold by these (`_legendSignature`), in the
+ * render that draws the legend and in the measurement that folds it alike: the two once judged
+ * different chips, and folded and unfolded the chips on every render.
+ *
+ * @param legend - The legend's calendars and lists
+ * @returns Every item, each once
+ */
+export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>): LegendCalendar[] {
+  return [
+    ...legend.calendars.flatMap((calendar) => [calendar, ...(calendar.parts ?? [])]),
+    ...(legend.lists ?? []),
+  ];
+}
+
+/**
+ * Whether the filter's button is drawn: while the legend is folded, and beside the chips while a
+ * person's chip is among them, so their split in the menu is reachable at every width.
+ *
+ * @param legend - Legend description from the card
+ * @returns True to draw the button
+ */
+export function drawsFilterButton(legend: CalendarLegend): boolean {
+  return legend.folded || legend.calendars.some((calendar) => calendar.parts !== undefined);
+}
+
+/**
+ * How much of a person is shown: all of them, none, or part.
+ *
+ * @param members - Their calendar and their lists
+ * @returns The value of `aria-checked`
+ */
+function checkedOf(members: ReadonlyArray<LegendCalendar>): 'true' | 'false' | 'mixed' {
+  const shown = members.filter((member) => member.shown).length;
+  return shown === members.length ? 'true' : shown === 0 ? 'false' : 'mixed';
+}
+
+/**
+ * A person's calendar and their lists, which their chip and their menu row show and hide together.
+ *
+ * @param calendar - A calendar with parts
+ * @returns The calendar, then its lists
+ */
+function membersOf(calendar: LegendCalendar): LegendCalendar[] {
+  return [calendar, ...(calendar.parts ?? [])];
+}
+
+/**
+ * A chip's classes: gray while hidden, ringed for a list; a person's is ringed too, the ring gray
+ * while none of their lists show.
+ *
+ * @param legend - Legend description from the card
+ * @param calendar - The chip's calendar or list
+ * @returns The class attribute
+ */
+function chipClass(legend: CalendarLegend, calendar: LegendCalendar): string {
+  return (
+    (calendar.shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
+    (legend.lists?.includes(calendar) ? ' todo-list' : '') +
+    (calendar.parts
+      ? calendar.parts.some((part) => part.shown)
+        ? ' person'
+        : ' person todos-off'
+      : '')
+  );
+}
+
+/**
+ * A press on a chip: a calendar's or a list's toggles it; a person's shows all of them unless all
+ * of them show, and then hides all of them, as a checkbox for a group does.
+ *
+ * @param legend - Legend description from the card
+ * @param calendar - The chip's calendar or list
+ */
+function pressChip(legend: CalendarLegend, calendar: LegendCalendar): void {
+  if (legend.inert) return;
+  if (!calendar.parts) {
+    legend.onToggle(calendar.id);
+    return;
+  }
+  const members = membersOf(calendar);
+  legend.onSetMany?.(
+    members.map((member) => member.id),
+    checkedOf(members) !== 'true',
+  );
+}
+
+/**
  * Render the legend's chips: one per calendar, in the middle of the heading row.
  *
  * Each chip is a native toggle button, pressed while its calendar is shown, so it is a tab
  * stop of its own and Enter and Space work without key handling of ours. A hidden calendar's
- * chip stays in place, gray, so a filtered card always shows that it is filtered.
+ * chip stays in place, gray, so a filtered card always shows that it is filtered. A person's chip,
+ * a calendar with the lists that belong to it, is a checkbox instead, mixed while they are partly
+ * shown: `aria-pressed="mixed"` is announced by too few screen readers to carry that.
  *
  * @param legend - Legend description from the card
  * @returns The chips
@@ -158,17 +267,14 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
         (calendar) =>
           html`<button
             type="button"
-            class=${
-              (calendar.shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
-              (legend.lists?.includes(calendar) ? ' todo-list' : '')
-            }
+            role=${calendar.parts ? 'checkbox' : nothing}
+            class=${chipClass(legend, calendar)}
             style=${legendColor(calendar)}
             data-calendar=${calendar.id}
-            aria-pressed=${calendar.shown ? 'true' : 'false'}
+            aria-pressed=${calendar.parts ? nothing : calendar.shown ? 'true' : 'false'}
+            aria-checked=${calendar.parts ? checkedOf(membersOf(calendar)) : nothing}
             aria-description=${legend.lists?.includes(calendar) ? legend.listsName : nothing}
-            @click=${() => {
-              if (!legend.inert) legend.onToggle(calendar.id);
-            }}
+            @click=${() => pressChip(legend, calendar)}
           >
             <span class="legend-chip-label">${calendar.name}</span>
           </button>`,
@@ -236,16 +342,17 @@ function renderSetAllButton(
  */
 export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   const name = legend.name ?? UNLOCALIZED_LEGEND_NAME;
-  const every = [...legend.calendars, ...(legend.lists ?? [])];
+  const every = legendItems(legend);
   const filtered = every.some((calendar) => !calendar.shown);
   const emptied = every.every((calendar) => !calendar.shown);
   // Kept at the indentation it had inline, since the whitespace beside its text is drawn. A list's
   // row is marked as its chip is, so what names a list is never its entity's domain: a `todo.*`
   // entity can be a calendar entry too.
+  // A row of a person's split carries the person, whose split stays open while it is used.
   // prettier-ignore
-  const row = (calendar: LegendCalendar) =>
+  const row = (calendar: LegendCalendar, split?: { label?: string; person: string; list: boolean }) =>
     html`<label
-              class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (legend.lists?.includes(calendar) ? ' todo-list' : '')}
+              class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (legend.lists?.includes(calendar) || split?.list ? ' todo-list' : '')}
               style=${legendColor(calendar)}
               data-calendar=${calendar.id}
             >
@@ -259,16 +366,80 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
                     input.checked = calendar.shown;
                     return;
                   }
+                  if (split) legend.onDisclose?.(split.person, true);
                   legend.onToggle(calendar.id);
                 }}
               />
-              <span class="legend-menu-label">${calendar.name}</span>
+              <span class="legend-menu-label">${split?.label ?? calendar.name}</span>
             </label>`;
-  // With lists, two sections, each a group named by the heading it shows (spec §9.4).
+  // A person: a checkbox for all of them, mixed while partly shown, and a button that opens their
+  // split, their calendar and each of their lists by name. It opens by itself while they are
+  // partly shown, so a device's odd state is never folded away, and stays as the viewer leaves it.
+  const person = (calendar: LegendCalendar) => {
+    if (!calendar.parts) return row(calendar);
+    const members = membersOf(calendar);
+    const checked = checkedOf(members);
+    const open = legend.opened?.get(calendar.id) ?? checked === 'mixed';
+    return html`<div class="legend-menu-person">
+      <div class="legend-menu-person-head">
+        <label
+          class=${checked === 'false' ? 'legend-menu-row hidden-calendar' : 'legend-menu-row'}
+          style=${legendColor(calendar)}
+          data-person=${calendar.id}
+        >
+          <input
+            type="checkbox"
+            class="legend-menu-check"
+            .checked=${checked === 'true'}
+            .indeterminate=${checked === 'mixed'}
+            @change=${(ev: Event) => {
+              const input = ev.currentTarget as HTMLInputElement;
+              if (legend.inert) {
+                input.checked = checked === 'true';
+                input.indeterminate = checked === 'mixed';
+                return;
+              }
+              pressChip(legend, calendar);
+            }}
+          />
+          <span class="legend-menu-label">${calendar.name}</span>
+        </label>
+        <button
+          type="button"
+          class="legend-menu-disclose"
+          aria-label=${calendar.name}
+          aria-expanded=${open ? 'true' : 'false'}
+          @click=${() => {
+            if (!legend.inert) legend.onDisclose?.(calendar.id, !open);
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d=${mdiChevronDown}></path>
+          </svg>
+        </button>
+      </div>
+      ${
+        open
+          ? html`<div class="legend-menu-split" role="group" aria-label=${calendar.name}>
+              ${row(calendar, { label: legend.calendarLabel, person: calendar.id, list: false })}
+              ${calendar.parts.map((part) =>
+                row(part, {
+                  label: part.name === calendar.name ? legend.todosLabel : part.name,
+                  person: calendar.id,
+                  list: true,
+                }),
+              )}
+            </div>`
+          : nothing
+      }
+    </div>`;
+  };
+  // With lists, two sections, each a group named by the heading it shows (spec §9.4). The second
+  // is left out while every list shares a person's chip.
   const section = (heading: string, items: ReadonlyArray<LegendCalendar>) =>
     html`<div class="legend-menu-section" role="group" aria-label=${heading}>
       <div class="legend-menu-heading" aria-hidden="true">${heading}</div>
-      ${items.map(row)}
+      ${items.map((item) => person(item))}
     </div>`;
   const showAll = renderSetAllButton(legend, true, !filtered, filtered);
   const hideAll = renderSetAllButton(legend, false, emptied, !filtered);
@@ -313,8 +484,11 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       >
         ${
           legend.lists
-            ? [section(name, legend.calendars), section(legend.listsName ?? '', legend.lists)]
-            : legend.calendars.map(row)
+            ? [
+                section(name, legend.calendars),
+                legend.lists.length > 0 ? section(legend.listsName ?? '', legend.lists) : nothing,
+              ]
+            : legend.calendars.map((calendar) => row(calendar))
         }
       </div>
       <span class="legend-menu-surface" aria-hidden="true"></span>

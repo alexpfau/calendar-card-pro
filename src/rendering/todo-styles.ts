@@ -310,13 +310,17 @@ export const todoSeamStyles: CSSResult = css`
 
   /* A list's chip carries an 8px ring in its start padding, which tells it from a calendar. The
      ring is drawn on ::after: a chip's ::before is its invisible touch area, 44px tall, and a
-     ring drawn there took it, so a list's chip answered a press only 24px tall. */
-  .legend-chip.todo-list {
+     ring drawn there took it, so a list's chip answered a press only 24px tall. A person's chip,
+     a calendar with the lists that belong to it, carries the ring too, gray while none of their
+     to-dos show; its tint follows their events (backlog item 563). */
+  .legend-chip.todo-list,
+  .legend-chip.person {
     position: relative;
     padding-inline-start: 18px;
   }
 
-  .legend-chip.todo-list::after {
+  .legend-chip.todo-list::after,
+  .legend-chip.person::after {
     content: '';
     position: absolute;
     top: 50%;
@@ -327,6 +331,79 @@ export const todoSeamStyles: CSSResult = css`
     border: 1.5px solid var(--calendar-card-legend-color);
     border-radius: 50%;
     box-sizing: border-box;
+  }
+
+  .legend-chip.person.todos-off::after {
+    border-color: var(--secondary-text-color);
+  }
+
+  /* A person in the filter's menu: their row, a button opening their split beside it, and the
+     split under it, their calendar and each of their lists, indented as the menu's own rows are
+     tall. The button is a 44px square of the menu's neutral fill, as Show all and Hide all are. */
+  .legend-menu-person,
+  .legend-menu-split {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .legend-menu-split {
+    padding-inline-start: 28px;
+  }
+
+  .legend-menu-person-head {
+    display: flex;
+    gap: 4px;
+  }
+
+  .legend-menu-person-head > .legend-menu-row {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .legend-menu-disclose {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: var(--calendar-card-toolbar-fill);
+    color: var(--primary-text-color);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .legend-menu-disclose svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+
+  .legend-menu-disclose[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  @media (hover: hover) {
+    .legend-menu-disclose:hover {
+      background: var(--calendar-card-toolbar-fill-hover);
+    }
+  }
+
+  .legend-menu-disclose:active {
+    background: var(--calendar-card-toolbar-fill-pressed);
+  }
+
+  .legend-menu-disclose:focus {
+    outline: none;
+  }
+
+  .legend-menu-disclose:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
 
   .legend-menu-heading {
