@@ -466,7 +466,7 @@ its element and classes. Select it as `.header-container h1.card-header`;
 | `.toolbar-button-label`    | a view's name on its view switcher segment, while the switcher shows words                                                                                                                                                                                                                                                                                   |
 | `.toolbar-legend`          | the calendar chips, in the middle of the month's row                                                                                                                                                                                                                                                                                                         |
 | `.legend-chip`             | one calendar's chip; `.hidden-calendar` while its events are hidden                                                                                                                                                                                                                                                                                          |
-| `.legend-menu`             | the menu the filter button opens; each calendar in it is a `.legend-menu-row`, also `.hidden-calendar` while hidden                                                                                                                                                                                                                                          |
+| `.legend-menu`             | the menu the filter button opens; each calendar in it is a `.legend-menu-row`, also `.hidden-calendar` while hidden, with its checkbox, `.legend-menu-check`, in the calendar's color                                                                                                                                                                        |
 | `.view-switcher`           | the view switcher's track                                                                                                                                                                                                                                                                                                                                    |
 | `.view-switcher-segment`   | one view in it; `.selected` for the one picked, which a card too narrow for it draws as a list, `.icon-only` while it shows its pictogram rather than its word                                                                                                                                                                                               |
 | `.view-switcher-icon`      | a segment's pictogram                                                                                                                                                                                                                                                                                                                                        |
@@ -478,23 +478,24 @@ one. To tint the menu and still have the card keep it opaque, set `--ha-card-bac
 
 The controls are painted from six custom properties:
 
-| Custom Property                        | Paints                                                         |
-| -------------------------------------- | -------------------------------------------------------------- |
-| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden calendar's chip |
-| `--calendar-card-toolbar-fill-hover`   | a button or a hidden calendar's chip under the pointer         |
-| `--calendar-card-toolbar-fill-pressed` | a button or a hidden calendar's chip while it is pressed       |
-| `--calendar-card-toolbar-step-hover`   | a switcher's segment under the pointer, laid over the track    |
-| `--calendar-card-toolbar-step-pressed` | a switcher's segment while it is pressed, laid over the track  |
-| `--calendar-card-toolbar-selected`     | the switcher's selected segment                                |
+| Custom Property                        | Paints                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden calendar's chip                                                     |
+| `--calendar-card-toolbar-fill-hover`   | a button or a hidden calendar's chip under the pointer                                                             |
+| `--calendar-card-toolbar-fill-pressed` | a button or a hidden calendar's chip while it is pressed                                                           |
+| `--calendar-card-toolbar-step-hover`   | a switcher's segment under the pointer, laid over the track, and the button beside a person in the filter's menu   |
+| `--calendar-card-toolbar-step-pressed` | a switcher's segment while it is pressed, laid over the track, and the button beside a person in the filter's menu |
+| `--calendar-card-toolbar-selected`     | the switcher's selected segment                                                                                    |
 
 A segment's step is what the fill adds to a button, so a segment under the pointer draws what a
-button beside it draws. The month's button and a menu's rows have no fill of their own, and wash
-under the pointer as an event does, in the card's `accent_color`.
+button beside it draws. The month's button, a menu's rows and the filter's **Show all** and
+**Hide all** have no fill of their own, and wash under the pointer as an event does, in the card's
+`accent_color`.
 
 Set them on `.card-toolbar`, with `ha-card` in front so the rule outweighs the card's own; a
 theme or a rule on `ha-card` does not reach them. The chips and the menu take them from the row
-they sit in, and each chip and menu row tints itself from `--calendar-card-legend-color`, its
-calendar's accent:
+they sit in, and each chip tints itself, and each menu row fills its checkbox, from
+`--calendar-card-legend-color`, its calendar's accent:
 
 ```yaml
 type: custom:calendar-card-pro
