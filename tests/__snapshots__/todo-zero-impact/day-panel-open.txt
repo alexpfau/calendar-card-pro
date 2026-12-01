@@ -3366,7 +3366,7 @@ todos: policy and lock: dom 1, activity 1
     "#21 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#19) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
     "#22 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#23 setTimeout(0) by ShadowRoot.PopoverShell._onFocusMove @ src/rendering/popover-shell.ts",
+    "#23 setTimeout(0) by PopoverShell._onFocusMove @ src/rendering/popover-shell.ts",
     "#24 setTimeout(380) by (anonymous) @ src/rendering/popover-shell.ts",
     "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#20) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
