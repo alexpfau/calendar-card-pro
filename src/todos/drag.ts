@@ -1,9 +1,10 @@
 /**
- * The pointer half of drag and drop for to-dos (backlog item 460): a press on a row's body that
- * travels 4 px with a mouse or pen, or a finger held 500 ms without traveling 8 px, lifts the
- * row. A copy of it follows the pointer while the row stays in place, dimmed; over the row's own
- * run a line marks where it would land, and a list that can take it is marked while the pointer is
- * over it. What a drop means, and which rows and lists qualify, is the view's (`DragHooks`).
+ * The pointer half of drag and drop for to-dos (backlog items 460 and 551): a press on a row's
+ * body that travels 4 px with a mouse or pen, or a finger held 500 ms without traveling 8 px,
+ * lifts the row. A copy of it follows the pointer while the row stays in place, dimmed; over the
+ * row's own run a line marks where it would land, and a list that can take it is marked while the
+ * pointer is over it. What a drop means, which rows and lists qualify, and where the surface draws
+ * its lists and scrolls its rows, is the surface's (`DragHooks`, `row-drag.ts`).
  *
  * Nothing is moved in the DOM and nothing Lit binds is touched: the marks are attributes the
  * templates never write, so a render during a drag disturbs nothing. A finger that moves before the
@@ -40,8 +41,12 @@ export type Drop =
   | { readonly kind: 'place'; readonly at: number }
   | { readonly kind: 'list'; readonly listId: string };
 
-/** What the view decides. */
+/** What the surface decides. */
 export interface DragHooks {
+  /** The lists it draws as somewhere to drop a row, each naming its list ({@link targetList}). */
+  readonly targets: string;
+  /** What scrolls its rows: a drag scrolls it near its edges, and lands only inside it. */
+  readonly scroller: string;
   /** What a row pressed can do; undefined where it cannot be dragged. */
   source(row: HTMLElement): DragSource | undefined;
   /** The row was dropped. */
@@ -78,17 +83,15 @@ interface Gesture {
   drop?: Drop;
 }
 
-/** A list a row may be dropped on: a rail row of My Lists, or a board card. */
-const LIST_TARGETS = '.todo-rail-row[data-at^="list:"], .todo-board-card[data-group^="board:"]';
-
 /**
- * The list a target element names.
+ * The list a target element names: a rail row of My Lists by `data-at`, a sidebar list's block by
+ * `data-block-key`, each `list:` and the id, or a board card by `data-group`, `board:` and the id.
  *
- * @param target - A rail row or a board card
+ * @param target - A rail row, a sidebar block or a board card
  * @returns The list's id
  */
 export function targetList(target: Element): string {
-  const at = target.getAttribute('data-at');
+  const at = target.getAttribute('data-at') ?? target.getAttribute('data-block-key');
   return at?.startsWith('list:') ? at.slice(5) : (target.getAttribute('data-group') ?? '').slice(6);
 }
 
@@ -120,7 +123,7 @@ export function attachDrag(
   /** What lies under the pointer: a list that takes the row, or a place in its run. */
   const aim = (g: Gesture): Drop | undefined => {
     const under = root.elementFromPoint?.(g.x, g.y);
-    const target = under?.closest?.(LIST_TARGETS);
+    const target = under?.closest?.(hooks.targets);
     const listId = target && surface.contains(target) ? targetList(target) : undefined;
     if (listId !== undefined && listId !== g.source.listId) {
       return g.source.lists.has(listId) ? { kind: 'list', listId } : undefined;
@@ -131,7 +134,7 @@ export function attachDrag(
     const first = run.rows[0].getBoundingClientRect();
     const last = run.rows[run.rows.length - 1].getBoundingClientRect();
     // Only where the run can be seen: rows scrolled out of the pane are not somewhere to drop.
-    const pane = surface.querySelector('.todo-pane-body')?.getBoundingClientRect();
+    const pane = surface.querySelector(hooks.scroller)?.getBoundingClientRect();
     const top = Math.max(Math.min(box.top, first.top) - first.height / 2, pane?.top ?? -Infinity);
     const bottom = Math.min(
       Math.max(box.bottom, last.bottom) + last.height / 2,
@@ -160,7 +163,7 @@ export function attachDrag(
     unmark();
     if (g.drop?.kind === 'list') {
       const listId = g.drop.listId;
-      for (const target of surface.querySelectorAll<HTMLElement>(LIST_TARGETS)) {
+      for (const target of surface.querySelectorAll<HTMLElement>(hooks.targets)) {
         if (targetList(target) === listId) target.setAttribute('data-drop-over', '');
       }
     } else if (g.drop?.kind === 'place' && g.source.run) {
@@ -171,7 +174,7 @@ export function attachDrag(
     }
   };
 
-  /** Scrolls the pane while the pointer is near its top or bottom edge, a frame at a time. */
+  /** Scrolls the rows while the pointer is near their scroller's top or bottom, a frame at a time. */
   const tick = () => {
     const g = gesture;
     if (!g?.lifted) return;
@@ -179,7 +182,7 @@ export function attachDrag(
       end(false, false);
       return;
     }
-    const pane = surface.querySelector<HTMLElement>('.todo-pane-body');
+    const pane = surface.querySelector<HTMLElement>(hooks.scroller);
     if (pane) {
       const box = pane.getBoundingClientRect();
       const speed = g.x >= box.left && g.x <= box.right ? edgeSpeed(g.y, box.top, box.bottom) : 0;
@@ -206,12 +209,15 @@ export function attachDrag(
     }
     const rect = g.row.getBoundingClientRect();
     g.grip = { x: g.x0 - rect.left, y: g.y0 - rect.top };
-    const ghost = g.row.cloneNode(true) as HTMLElement;
-    for (const each of [ghost, ...ghost.querySelectorAll('[id]')]) each.removeAttribute('id');
-    ghost.removeAttribute('data-key');
+    // The copy in rows of its own, so the rules that lay a surface's rows out reach it as well.
+    const copy = g.row.cloneNode(true) as HTMLElement;
+    for (const each of [copy, ...copy.querySelectorAll('[id]')]) each.removeAttribute('id');
+    copy.removeAttribute('data-key');
+    const ghost = document.createElement('div');
+    ghost.className = 'todo-rows todo-drag-ghost';
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('inert', '');
-    ghost.classList.add('todo-drag-ghost');
+    ghost.append(copy);
     ghost.style.inlineSize = `${rect.width}px`;
     surface.appendChild(ghost);
     // Where a fixed box's origin is: the viewport's, unless an ancestor's transform makes its own.

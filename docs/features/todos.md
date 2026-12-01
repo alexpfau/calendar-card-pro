@@ -373,6 +373,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   layout's calendar.
 - A list's header, a Today heading and **Open To-dos** open the [To-dos view](#the-to-dos-view) on
   that list, on Today or on Scheduled; the **+** beside a list's header adds to it.
+- In Lists mode, [drag a to-do](#drag-drop) up or down to reorder its list, or onto another list's
+  block to move it there.
 - While you check something off, keep a finger on the sidebar, use the keyboard in it or have a
   to-do's details open, nothing in it moves. Once it has been left alone for 5 seconds, it fills
   its room again.
@@ -715,19 +717,20 @@ unlikely, not impossible.
 
 ## ✋ Drag & Drop
 
-In the [To-dos view](#the-to-dos-view), drag a to-do up or down to put a list in your own order,
-or onto another list to move it there.
+In the [To-dos view](#the-to-dos-view) and the [sidebar](#the-sidebar)'s Lists mode, drag a to-do
+up or down to put a list in your own order, or onto another list to move it there.
 
-- **Reorder** on a list's page, or on its card under **All**. A line shows where the to-do will
-  land. Only to-dos without a due date move: dated ones stay in date order, ahead of the rest. The
-  list saves the new order, so every device shows it.
-- **Move** by dropping a to-do on a list under **My Lists**, or on another list's card under
-  **All**. The list is highlighted while the to-do is over it. If that list keeps everything the
-  to-do has, it [moves](#moving-a-to-do) at once. If it would lose a due date, a time or notes, or
-  the to-do repeats, its details open with that list chosen, to check before **Save**.
+- **Reorder** on a list's page, on its card under **All**, or in its block in the sidebar. A line
+  shows where the to-do will land. Only to-dos without a due date move: dated ones stay in date
+  order, ahead of the rest. The list saves the new order, so every device shows it.
+- **Move** by dropping a to-do on a list under **My Lists**, on another list's card under **All**,
+  or on another list's block in the sidebar. The list is highlighted while the to-do is over it. If
+  that list keeps everything the to-do has, it [moves](#moving-a-to-do) at once. If it would lose a
+  due date, a time or notes, or the to-do repeats, its details open with that list chosen, to check
+  before **Save**.
 - **With a mouse**, press a to-do's title and drag it. **On a touch screen**, hold it for half a
   second until it lifts, then drag; a finger that moves straight away scrolls as usual. Near the
-  top or bottom of the list, the list scrolls.
+  top or bottom of the list or the sidebar, it scrolls.
 - **With a keyboard**, press **Alt+↑** or **Alt+↓** on a to-do to pick it up. The arrow keys move
   it, **Home** and **End** take it to either end, **Space** or **Enter** drops it, and **Escape**
   puts it back. A screen reader says where it is at each step. To move a to-do to another list
@@ -742,9 +745,13 @@ or onto another list to move it there.
   ([Locking a Wall Tablet](#locking-a-wall-tablet)).
 - Checked to-dos don't drag. Today and Scheduled keep date order, so their to-dos can only be
   dropped on a list in the rail.
-- The sidebar and the calendar's layouts don't drag.
-- If Home Assistant refuses a new order, the to-do goes back and the card says why under the
-  title. Nothing on screen animates, whatever the system's reduced motion setting.
+- The sidebar's Today mode keeps date order and shows no lists to drop on, so nothing drags there.
+  In Lists mode, a list that shows **+N more** reorders among the to-dos it shows.
+- If a list's order changes on another device while the sidebar holds still, its to-dos stay where
+  they are until the sidebar fills its room again, and a drop among them goes back.
+- The calendar's layouts don't drag.
+- If Home Assistant refuses a new order, the to-do goes back and the card says why: under the
+  title in the To-dos view, above **Open To-dos** in the sidebar. Nothing on screen animates, whatever the system's reduced motion setting.
   :::
 
 ## 🔎 Searching To-dos
