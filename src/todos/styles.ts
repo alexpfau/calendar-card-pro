@@ -1383,6 +1383,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       field-sizing: content;
     }
 
+    /* In the rows' title size on every device (backlog item 599): Home Assistant's viewport says
+       user-scalable=no, which keeps WebKit on iOS from zooming into a field under 16 px as it takes
+       focus, so the field need not be drawn larger than the rows to stop it. */
     .todo-add-field {
       grid-column: 2 / -1;
       grid-row: 1;
@@ -1404,17 +1407,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-time, 0.9em);
       line-height: 1.45;
       color: color-mix(in srgb, var(--primary-text-color) 68%, var(--secondary-text-color));
-    }
-
-    /* Safari zooms the page into a field whose text is under 16 px as it takes focus, on iOS and
-       iPadOS alike, which are the browsers that know this property. */
-    @supports (-webkit-touch-callout: none) {
-      .todo-add-field {
-        font-size: max(16px, var(--calendar-card-font-size-event, 1em));
-      }
-      .todo-add-notes {
-        font-size: max(16px, var(--calendar-card-font-size-time, 0.9em));
-      }
     }
 
     .todo-add-field::placeholder,
@@ -1534,39 +1526,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-add-required.todo-error {
       color: var(--todo-error-ink);
-    }
-
-    /* A Today section's row (backlog item 546). At rest it says where an add lands, its list and a
-       period's time, the list's name giving way first and the whole of it to the title's room;
-       open, a chip names the list, and a draft whose time or list went says so after the chips. */
-    .todo-add-row.has-where {
-      grid-template-columns: auto minmax(6em, 1fr) minmax(0, max-content);
-    }
-
-    .todo-add-row.has-where > .todo-add-field {
-      grid-column: 2;
-    }
-
-    .todo-add-where {
-      grid-column: 3;
-      grid-row: 1;
-      display: flex;
-      min-inline-size: 0;
-      padding-inline-end: 12px;
-      overflow: hidden;
-      font-size: var(--calendar-card-font-size-time, 0.85em);
-      color: var(--secondary-text-color);
-      white-space: nowrap;
-    }
-
-    .todo-add-where-list {
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .todo-add-where-time {
-      flex: none;
     }
 
     .todo-add-dot {
@@ -4079,11 +4038,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       -webkit-touch-callout: none;
     }
 
+    /* Nothing in it is selected while a finger holds a row, before it lifts as well, which WebKit
+       on iOS would do at the moment it lifts (backlog item 606). */
+    .todo-view-surface[data-drag],
+    .todo-sb[data-drag],
+    .todo-view-surface[data-press],
+    .todo-sb[data-press] {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     .todo-view-surface[data-drag],
     .todo-sb[data-drag] {
       cursor: grabbing;
-      -webkit-user-select: none;
-      user-select: none;
     }
 
     .todo-view-surface[data-drag] .todo-body,

@@ -879,6 +879,11 @@ class CalendarCardPro extends LitElement {
    */
   private _layoutFade = false;
   /**
+   * Whether the next update fades in the form a month just took as the sidebar beside it opened or
+   * closed (`_syncFormFade`).
+   */
+  private _formFade = false;
+  /**
    * The `click` a browser owes the pointer gesture that just ended, and until when.
    *
    * A browser follows a pointer gesture with a `click`, and the pointer-up has already
@@ -1862,7 +1867,7 @@ class CalendarCardPro extends LitElement {
         this._sidebarShown = this._storedSidebar = true;
         this._sidebarOpening = true;
         this._storeTodoChoice({ sidebarOpen: true });
-        this._reconcileDock();
+        this._reconcileLeft();
         this.requestUpdate();
       },
       openDay: (date, anchor) => this._openDayPanel(date, anchor, false, true),
@@ -3610,8 +3615,19 @@ class CalendarCardPro extends LitElement {
     // opening: `updated` lets go of this before then.
     this._sidebarOpening = this._sidebarShown;
     this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
-    this._reconcileDock();
+    this._reconcileLeft();
     this.requestUpdate();
+  }
+
+  /**
+   * Decides the dock again after the viewer opened or closed the left column, by `◧` or the
+   * overdue entry, and has a month whose form that changed fade its new form in as the column
+   * slides (`_syncFormFade`, backlog item 607).
+   */
+  private _reconcileLeft(): void {
+    const narrow = this._monthNarrow;
+    this._reconcileDock();
+    if (this._monthNarrow !== narrow && this.effectiveView === 'month') this._formFade = true;
   }
 
   /**
@@ -3750,7 +3766,7 @@ class CalendarCardPro extends LitElement {
       docks &&
       TodoConfig.dockFits(
         widthPx,
-        (calendarPx) => this._layoutKeeps(view, widthPx, calendarPx),
+        (calendarPx) => this._layoutKeeps(view, calendarPx),
         this._docked,
       );
     const toolbar = Config.resolveToolbar(this.config);
@@ -3771,31 +3787,24 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a layout keeps its form at a calendar column this wide (spec §6.2): a month's form, a
-   * list's room, and for Columns and Grid their own form, fitted at the calendar column's width as
-   * the card fits its own width. They may draw fewer days there, as a narrower card does, but
-   * docking never sends either into its fallback: not to List, and not into columns narrower
-   * than `min_day_width` under `min_days_fallback: cramp`. Asked of the layout the card asks for,
-   * never of a fallback it is drawing: a Columns card drawn as a list beside the sidebar would
-   * otherwise read as a list that fits there, and keep the sidebar that made it one. A month
-   * narrow across the card does not dock into it.
+   * Whether a layout keeps its form at a calendar column this wide (spec §6.2): a list's room, and
+   * for Columns and Grid their own form, fitted at the calendar column's width as the card fits
+   * its own width. They may draw fewer days there, as a narrower card does, but docking never sends
+   * either into its fallback: not to List, and not into columns narrower than `min_day_width`
+   * under `min_days_fallback: cramp`. Asked of the layout the card asks for, never of a fallback it
+   * is drawing: a Columns card drawn as a list beside the sidebar would otherwise read as a list
+   * that fits there, and keep the sidebar that made it one. A month keeps it at any width from the
+   * dock's, in the form the calendar column gives it: narrow beside the sidebar where a wide one
+   * would not fit there, wide again once `◧` closes it (backlog item 607).
    *
    * @param view - The layout asked for (`requestedView`), or the configured one while the card is
    *   being edited
-   * @param cardPx - The card's width
    * @param calendarPx - The calendar column's width
    * @returns Whether it keeps its form
    */
-  private _layoutKeeps(view: Types.EffectiveView, cardPx: number, calendarPx: number): boolean {
+  private _layoutKeeps(view: Types.EffectiveView, calendarPx: number): boolean {
     if (view === 'list') return calendarPx >= 400;
-    if (view === 'month') {
-      const weeks =
-        ViewConfig.resolveViewOption(this.config, 'show_week_numbers', 'month') !== null;
-      const minDay = ViewConfig.resolveMonthOption(this.config, 'min_day_width');
-      const narrow = (px: number) =>
-        MonthDay.monthNarrowAt(MonthDay.monthDayWidth(px, weeks), minDay, this._monthNarrow);
-      return !narrow(cardPx) && !narrow(calendarPx);
-    }
+    if (view === 'month') return true;
     // What `_handleWidthMeasured` fits (`_fitAt`); while the card is being edited and draws its
     // configured layout in place of a pick, that layout fitted afresh (`_shownColumnCount`).
     const fit = (px: number): ViewConfig.ColumnFit =>
@@ -7194,11 +7203,11 @@ class CalendarCardPro extends LitElement {
     }
     const docked = this._syncDock(cardPx);
     const widthPx = this._layoutWidth(cardPx);
-    if (docked) {
-      this._syncToolbarLabels(widthPx);
-      this._syncMonthForm(widthPx);
-      this.requestUpdate();
-    }
+    // The toolbar and a month's form follow the calendar column's width whenever it moves, not only
+    // when the dock moves here: `◧`, a layout switch and Reset decide the dock before this runs
+    // (`_reconcileDock`), and a card whose height stays put measures nothing more to catch up.
+    this._syncToolbarLabels(widthPx);
+    if (this._syncMonthForm(widthPx) || docked) this.requestUpdate();
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
     // measurement has confirmed it, as `_chooseView` fitted it; the cold entry rule is the
     // configured view's alone. Otherwise the first measurement undoes a pick the switcher
@@ -7406,6 +7415,7 @@ class CalendarCardPro extends LitElement {
     this._syncVisibilityWatch();
     this._syncSwipeArrival();
     this._syncLayoutFade();
+    this._syncFormFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
     // draws re-measures neither, and neither does a clock repaint. A resize reaches
     // the cascade through the width observer.
@@ -10401,6 +10411,26 @@ class CalendarCardPro extends LitElement {
         },
         { transform: 'translateY(0)', opacity: 1 },
       ],
+      Constants.TIMING.LAYOUT_FADE,
+    );
+  }
+
+  /**
+   * Fades in the form a month just took as the sidebar beside it opened or closed
+   * (`_reconcileLeft`): from `ARRIVAL_OPACITY` over `LAYOUT_FADE`, a layout's fade without its
+   * rise, since the column's slide moves the calendar across as it plays. Opacity alone, so it
+   * plays beside the slide's own animation of the same element, both from the first frame that
+   * paints the new form (backlog item 607). Nothing while the card is edited, or where the system
+   * asks for less motion (`_startSwipeMotion`).
+   */
+  private _syncFormFade(): void {
+    if (!this._formFade) return;
+    this._formFade = false;
+    const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
+    if (!element || this._isBeingEdited) return;
+    this._startSwipeMotion(
+      element,
+      [{ opacity: Constants.UI.ARRIVAL_OPACITY }, { opacity: 1 }],
       Constants.TIMING.LAYOUT_FADE,
     );
   }

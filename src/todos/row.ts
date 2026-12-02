@@ -75,7 +75,11 @@ export function rowTemplate(
   const item = row.item;
   const overdue = row.due.overdue && !row.done;
   const intent = row.intent;
-  const busy = !!item.uid && !intent && !!session.consumer.ops?.busy(row.listId, item.uid);
+  const busy =
+    !!row.moving || (!!item.uid && !intent && !!session.consumer.ops?.busy(row.listId, item.uid));
+  // A to-do a drop is moving here checks and opens nothing until it has landed (backlog item 606).
+  const press = row.moving ? (ev: MouseEvent) => ev.preventDefault() : options.press;
+  const open = row.moving ? () => undefined : options.open;
   const status = checkoffText(intent, s);
   const id = `${options.prefix}-${encodeId(row.key)}`;
   const statusId = status ? `${id}-status` : undefined;
@@ -107,7 +111,7 @@ export function rowTemplate(
         aria-label=${s.moreOptions}
         aria-describedby=${described}
         title=${s.moreOptions}
-        @click=${(ev: MouseEvent) => options.open(ev.currentTarget as Element, ev)}
+        @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
       >
         <svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d=${ICON_INFO}></path>
@@ -129,6 +133,7 @@ export function rowTemplate(
     return html`<div
       class=${`${classes} todo-read-only`}
       data-key=${row.key}
+      aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
     >
       <button
@@ -137,7 +142,7 @@ export function rowTemplate(
         aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
         aria-describedby=${described}
         aria-keyshortcuts=${options.keys ?? nothing}
-        @click=${(ev: MouseEvent) => options.open(ev.currentTarget as Element, ev)}
+        @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
       >
         <span class="todo-check"
           ><span class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}></span></span
@@ -159,8 +164,8 @@ export function rowTemplate(
         .checked=${row.done}
         aria-label=${name}
         aria-describedby=${described}
-        aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
-        @click=${options.press}
+        aria-disabled=${row.moving || intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
+        @click=${press}
     /></label>
     <button
       type="button"
@@ -168,7 +173,7 @@ export function rowTemplate(
       aria-label=${name}
       aria-describedby=${`${options.prefix}-edit ${described}`}
       aria-keyshortcuts=${options.keys ?? nothing}
-      @click=${(ev: MouseEvent) => options.open(ev.currentTarget as Element, ev)}
+      @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
     >
       <span class="todo-text">${body}</span>
     </button>

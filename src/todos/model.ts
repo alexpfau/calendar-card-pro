@@ -74,6 +74,11 @@ export interface RowModel {
   readonly intent?: Intent;
   /** Whether its checkbox can write: an identity, a writable list with bit 4. */
   readonly checkable: boolean;
+  /**
+   * Whether it stands in for a to-do a drop is moving here, drawn where it will land until the
+   * move ends (backlog item 606): busy, and nothing in it can be pressed.
+   */
+  readonly moving?: boolean;
 }
 
 /** Everything a card's to-do surfaces draw. */
