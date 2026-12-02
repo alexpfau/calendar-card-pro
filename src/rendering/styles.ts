@@ -9471,6 +9471,15 @@ export const cardStyles = css`
     margin-inline: calc(-1 * var(--calendar-card-inline-room));
   }
 
+  /* A title running against the dashboard carries its own direction (titleAgainstDashboard in
+     text-direction.ts), so a line too short for it cuts it at its own end: on a Hebrew dashboard
+     an English title read "…rterly report". It carries one only then, so its end is the
+     dashboard's start, and aligning it there keeps it beside its label as every other line's
+     title is. A title that overflows starts at its own start whatever this says. */
+  .month-line-title[dir] {
+    text-align: end;
+  }
+
   .month-line-time {
     flex: none;
     margin-inline-start: 4px;
