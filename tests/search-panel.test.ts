@@ -93,7 +93,7 @@ const ROWS = [
 function stubSource(rows = ROWS, state: { loading?: boolean; failed?: string[] } = {}) {
   const handle: { current?: SearchPanelHandle } = {};
   const gone = vi.fn();
-  const pick = vi.fn<(id: string) => void>();
+  const pick = vi.fn<(id: string, result?: Element) => void>();
   const source: SearchSource & { loading: boolean; failed: string[]; rows: Search.SearchRow[] } = {
     rows,
     loading: state.loading ?? false,
@@ -509,6 +509,30 @@ describe('a press', () => {
 
     expect(panel.pick).toHaveBeenCalledWith('Dentist cleaning@2026-06-10T09:00:00.000Z');
     expect(panel.closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('on a result that opens above it picks it there, keeping the panel and its query (604)', async () => {
+    const panel = await open();
+    const above = 'Dentist cleaning@2026-06-10T09:00:00.000Z';
+    panel.source.stacks = (id) => id === above;
+    await panel.type('dent');
+
+    const option = panel.options()[2];
+    option.click();
+    await panel.el.updateComplete;
+    expect(panel.pick).toHaveBeenCalledWith(above, option);
+    expect(panel.closed).not.toHaveBeenCalled();
+    expect(panel.dialog().open).toBe(true);
+    expect(panel.field().value).toBe('dent');
+
+    // Enter on it does the same, beside the option the keyboard is on.
+    await panel.key('ArrowDown');
+    await panel.key('ArrowDown');
+    await panel.key('ArrowDown');
+    await panel.key('Enter');
+    const selected = panel.root.querySelector('[role="option"][aria-selected="true"]');
+    expect(panel.pick).toHaveBeenLastCalledWith(above, selected);
+    expect(panel.closed).not.toHaveBeenCalled();
   });
 
   it('on the close button closes, and so does Home Assistant’s Back', async () => {

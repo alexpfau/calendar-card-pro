@@ -13,8 +13,8 @@ logs/
 *.log
 npm-debug.log*
 
-# Ignore dependencies
-node_modules/
+# Ignore dependencies, and a link standing in for them in a scratch worktree
+node_modules
 
 # Ignore runtime/process data
 pids/

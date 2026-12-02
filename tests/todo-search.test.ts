@@ -261,6 +261,31 @@ describe('to-dos in a calendar layout’s search', () => {
     expect($(card, '.toolbar-heading')?.textContent).toBe(heading);
   });
 
+  it('opens a picked to-do’s details above the panel, beside its result, the panel staying (604)', async () => {
+    const card = await mount(LIST_CARD, home());
+    const heading = $(card, '.toolbar-heading')?.textContent;
+    const opened = await openSearch(card);
+    const milk = opened.params.source.find('milk').groups[0].hits[0].row;
+    const polo = opened.params.source.find('polo').groups[0].hits[0].row;
+    // A to-do's details open above it; an event's pick pages the card, which closes it first.
+    expect(opened.params.source.stacks?.(milk.id)).toBe(true);
+    expect(opened.params.source.stacks?.(polo.id)).toBe(false);
+
+    const result = document.createElement('div');
+    result.getBoundingClientRect = () => new DOMRect(600, 200, 300, 40);
+    document.body.appendChild(result);
+    opened.params.source.pick(milk.id, result);
+    await settle([card]);
+
+    const popover = requests[requests.length - 1];
+    expect(popover.dialogTag).toBe(EVENT_POPOVER_TAG);
+    const params = popover.dialogParams as { todo?: unknown; anchor?: { rect?: unknown } };
+    expect(params.todo).toBeDefined();
+    expect(params.anchor?.rect).toEqual({ left: 600, top: 200, right: 900, bottom: 240 });
+    expect($(card, '.toolbar-heading')?.textContent).toBe(heading);
+    result.remove();
+  });
+
   it('writes a to-do’s time as the layout searched writes it, after a switch in the same minute (backlog item 594)', async () => {
     const at = home();
     const card = await mount(

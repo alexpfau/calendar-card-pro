@@ -283,8 +283,9 @@ hold, so Enter or Space on an event runs its tap action, or its hold action when
 `none`.
 
 In Month's [Day Panel](/features/month-view#the-day-panel), a hold on an event does what it does
-on the card: it closes the panel and runs `event_hold_action`, or the card's `hold_action` where
-that is `none`. Where neither does anything, a hold there is a tap. A finger that moves while it
+on the card: it runs `event_hold_action`, or the card's `hold_action` where that is `none`, above
+the panel, which stays, as it does for a tap. One that takes you elsewhere, `navigate`, `url`,
+`overlay` or `back`, closes the panel first. Where neither does anything, a hold there is a tap. A finger that moves while it
 holds is scrolling the panel, and holds nothing.
 
 ### Using the Event's Fields in an Action
