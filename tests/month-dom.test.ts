@@ -13,11 +13,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
 import type * as Types from '../src/config/types';
 import * as MonthRender from '../src/rendering/month';
+import { buildEventPresentation } from '../src/rendering/presentation';
 import { cardStyles } from '../src/rendering/styles';
 
 /** Wednesday, November 18, 2026; the unit project runs on UTC. */
@@ -1048,6 +1050,29 @@ describe('a title running against the dashboard', () => {
     expect(lines.length).toBeGreaterThan(0);
     expect(new Set(lines)).toEqual(new Set([null]));
     expect(Object.values(bars)).toEqual(Object.values(bars).map(() => null));
+  });
+
+  it('reads the dashboard’s direction once for an event, its title’s and its mark’s alike', () => {
+    // Each line and bar builds its event's presentation, which reads the direction for the language
+    // mark; the title's direction comes from that reading rather than a second one per title.
+    let reads = 0;
+    const hass = {
+      language: 'he',
+      get translationMetadata() {
+        reads += 1;
+        return { translations: { he: { nativeName: 'עברית', isRTL: true } } };
+      },
+    } as unknown as Types.Hass;
+    const presentation = buildEventPresentation(
+      timed('Quarterly report', '2026-11-18', '09:00', '10:00') as Types.CalendarEventData,
+      buildConfig({ view: 'month' }),
+      'en',
+      hass,
+    );
+
+    expect(presentation.titleDir).toBe('ltr');
+    expect(presentation.contentParts.languageMark).toBe('\u200e');
+    expect(reads).toBe(1);
   });
 
   it('keeps such a title on the dashboard’s side of its line, which is the title’s end', () => {
