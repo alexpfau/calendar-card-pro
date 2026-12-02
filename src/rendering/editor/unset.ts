@@ -8,6 +8,7 @@
  */
 
 import { type FieldId, parseFieldId } from './field-index';
+import type { EditorWorkspace } from './workspace';
 
 /** Resolves one of the editor's own strings by its literal key, with its values. */
 export type Translate = (key: string, values?: Readonly<Record<string, string>>) => string;
@@ -25,6 +26,17 @@ export const FOLLOWS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The progress bar's width while Progress Bar Width is unset, in the layouts where one width
+ * always applies: 80% on the row of its own Columns gives it, all of a Grid block. In List it is
+ * 60px beside the time and 80% on a row of its own under Time Position's title placement, so it
+ * depends on that, as it does in Layout Defaults.
+ */
+const PROGRESS_BAR_WIDTH: Partial<Record<EditorWorkspace, string>> = {
+  column: '80%',
+  grid: '100%',
+};
+
+/**
  * The words for a setting whose value is unset, or `undefined` where the field's own value words
  * are the answer.
  *
@@ -32,6 +44,7 @@ export const FOLLOWS: Readonly<Record<string, string>> = {
  * @param t - The editor's strings
  * @param label - Names a card setting by its option name: "Weekday Color"
  * @param tile - Whether today's date is drawn as a tile, whose digits take the tile's own ink
+ * @param workspace - The layout whose page draws the setting, where its value depends on it
  * @returns The words
  */
 export function unsetWord(
@@ -39,6 +52,7 @@ export function unsetWord(
   t: Translate,
   label: (name: string) => string,
   tile = false,
+  workspace?: EditorWorkspace,
 ): string | undefined {
   const { scope, name } = parseFieldId(id);
   if (name === 'today_day_color' && tile) return t('value.tile_ink');
@@ -83,14 +97,30 @@ export function unsetWord(
       // The entry's calendar's own lane.
       case 'lane':
         return t('value.own_lane');
+      // An icon label without a color of its own is drawn in the text around it.
+      case 'label_icon_color':
+        return t('value.text_color');
       default:
         return undefined;
     }
   }
+  // The weather's text colors, unset: the date's weather in the primary text color, an event's in
+  // the secondary, as the stylesheet falls back to.
+  if (id === 'weather:weather.date.color') return t('color.theme.primary_text');
+  if (id === 'weather:weather.event.color') return t('color.theme.secondary_text');
   switch (name) {
     case 'title_font_size':
     case 'title_color':
       return t('value.theme_default');
+    // Left empty, an event kept from two or more calendars keeps the first one's color.
+    case 'duplicate_accent_color':
+      return t('value.first_calendar_color');
+    // Unset, the bar takes its place's width; see PROGRESS_BAR_WIDTH.
+    case 'progress_bar_width':
+      return (
+        (workspace && PROGRESS_BAR_WIDTH[workspace]) ??
+        t('value.depends_on', { label: label('time_position') })
+      );
     // Month's narrow form follows the card's Card Height and its cap, and so does a compact List.
     case 'narrow_card_height':
     case 'compact_card_height':
