@@ -143,6 +143,33 @@ describe('Add To-do List', () => {
     expect(control(editor, 'add-todo-list')).not.toBeNull();
   });
 
+  it('closes Add To-do List on Escape, focus back on its button, and the dialog stays open', async () => {
+    const editor = await mountEditor(card(), { hass: hass() });
+    await press(editor, 'add-todo-list');
+    const picker = control(editor, 'add-list-picker')!;
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    // Home Assistant's dialog listens beyond the editor: an Escape the editor takes stops here.
+    let reached = false;
+    const beyond = () => (reached = true);
+    document.addEventListener('keydown', beyond);
+    picker.dispatchEvent(escape);
+    document.removeEventListener('keydown', beyond);
+    await editor.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    await editor.updateComplete;
+    expect([reached, escape.defaultPrevented, control(editor, 'add-list-picker')]).toEqual([
+      false,
+      true,
+      null,
+    ]);
+    expect(editor.shadowRoot!.activeElement).toBe(control(editor, 'add-todo-list'));
+  });
+
   it('writes the first list, the switcher’s To-dos with it, as one step, and opens its page', async () => {
     const editor = await mountEditor(
       card({ toolbar: { show: true, view_switcher_layouts: ['list', 'month'] } }),

@@ -6127,6 +6127,7 @@ export class CalendarCardProEditor extends LitElement {
           this._auditEdit !== undefined ||
           this._openStrip !== undefined ||
           this._adding !== undefined ||
+          this._addingList !== undefined ||
           this._split !== undefined),
       onPage:
         wizard !== undefined ||
@@ -6161,6 +6162,7 @@ export class CalendarCardProEditor extends LitElement {
       this._split !== undefined &&
       this._openStrip === undefined &&
       this._adding === undefined &&
+      this._addingList === undefined &&
       this._auditEdit === undefined
     ) {
       // Escape cancels Split This Calendar from any of its steps, as Cancel does.
@@ -6169,14 +6171,19 @@ export class CalendarCardProEditor extends LitElement {
       // The disclosure opened last closes, focus back on what opened it.
       const strip = this._openStrip;
       const edited = this._auditEdit?.line.text;
+      // Add Calendar and Add To-do List each close the other as they open.
+      const list = this._addingList !== undefined;
       const opener =
         edited !== undefined
           ? `more:audit:${edited}`
           : strip !== undefined
             ? `more:${strip}`
-            : 'add-calendar';
+            : list
+              ? 'add-todo-list'
+              : 'add-calendar';
       if (edited !== undefined) this._auditEdit = undefined;
       else if (strip !== undefined) this._openStrip = undefined;
+      else if (list) this._addingList = undefined;
       else this._adding = undefined;
       this._focusSoon([Focus.byFocusKey(opener)]);
     } else if (action === 'back') {
