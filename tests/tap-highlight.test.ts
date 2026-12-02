@@ -41,7 +41,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { declarations } from './helpers/css-declarations';
+import { type Declaration, declarations } from './helpers/css-declarations';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { findDayHit } from '../src/rendering/activation';
@@ -524,6 +524,59 @@ const NOT_ON_TOUCH = /\(hover: ?hover\)|forced-colors|^@supports not\b/;
 const PRESS_SHEETS = new Map<unknown, string[]>();
 
 /**
+ * Every declaration of an element's own stylesheet that a current touch screen reads, in a rule
+ * a press selects.
+ *
+ * @param host - An element with a shadow root
+ * @returns The declarations
+ */
+function pressDeclarationsOf(host: Element): Declaration[] {
+  const type = host.constructor as { elementStyles?: Array<{ cssText?: string }> };
+  const text = (type.elementStyles ?? []).map((style) => style.cssText ?? '').join('\n');
+  return declarations(text).filter(
+    (d) =>
+      d.selectors.some((selector) => PRESS.test(selector)) &&
+      !d.at.some((prelude) => NOT_ON_TOUCH.test(prelude)),
+  );
+}
+
+/**
+ * What a press on a control lays on its own box, by layer: what paints the box itself or its
+ * `::before`, which its positioned children cover, and its `::after`, which paints over them.
+ *
+ * @param control - A control the card or a panel draws
+ * @returns Each layer's declarations, as `selector { property: value }`
+ */
+function pressLayers(control: Element): { under: string[]; over: string[] } {
+  const root = control.getRootNode() as ShadowRoot;
+  const under: string[] = [];
+  const over: string[] = [];
+  const chain: Element[] = [];
+  for (let at: Element | null = control; at; at = at.parentElement) chain.push(at);
+  const base = (selector: string) =>
+    selector
+      .replace(new RegExp(ACTIVE.source, 'g'), `[${PRESSED}]`)
+      .replace(/::?(before|after)$/, '');
+  const rules = pressDeclarationsOf(root.host).flatMap((d) =>
+    d.selectors
+      .filter((selector) => ACTIVE.test(selector) && !matches(control, base(selector)))
+      .map((selector) => ({ d, selector })),
+  );
+  for (const element of chain) element.setAttribute(PRESSED, '');
+  try {
+    for (const { d, selector } of rules) {
+      if (!matches(control, base(selector))) continue;
+      const line = `${selector} { ${d.property}: ${d.value} }`;
+      if (/::?after$/.test(selector)) over.push(line);
+      else if (PAINTS.test(d.property) && !DRAWS_NOTHING.test(d.value)) under.push(line);
+    }
+  } finally {
+    for (const element of chain) element.removeAttribute(PRESSED);
+  }
+  return { under, over };
+}
+
+/**
  * Every selector in an element's own stylesheet that paints a press a touch screen sees, written
  * with {@link PRESSED} in place of `:active`, and without a closing pseudo-element, whose element
  * is the one that answers.
@@ -532,13 +585,11 @@ const PRESS_SHEETS = new Map<unknown, string[]>();
  * @returns The selectors
  */
 function pressSelectorsOf(host: Element): string[] {
-  const type = host.constructor as { elementStyles?: Array<{ cssText?: string }> };
+  const type = host.constructor;
   if (!PRESS_SHEETS.has(type)) {
-    const text = (type.elementStyles ?? []).map((style) => style.cssText ?? '').join('\n');
     const selectors = new Set<string>();
-    for (const d of declarations(text)) {
+    for (const d of pressDeclarationsOf(host)) {
       if (!PAINTS.test(d.property) || DRAWS_NOTHING.test(d.value)) continue;
-      if (d.at.some((prelude) => NOT_ON_TOUCH.test(prelude))) continue;
       for (const selector of d.selectors) {
         if (!PRESS.test(selector)) continue;
         selectors.add(
@@ -626,6 +677,80 @@ function pressStates(root: ParentNode): {
   }
   return { controls, names: [...names], silent: [...silent], doubled: [...doubled] };
 }
+
+/** A repeating event on Ben's calendar, at a place a zone names, with a link in its notes. */
+const REVIEW = {
+  summary: 'Review',
+  dtstart: '2026-06-17T07:00:00+00:00',
+  dtend: '2026-06-17T07:30:00+00:00',
+  location: 'Riverside Pool',
+  description: 'Notes at https://example.com/notes',
+  uid: 'u-review',
+  rrule: 'FREQ=WEEKLY;BYDAY=WE',
+  recurrence_id: '20260617T070000Z',
+};
+/**
+ * Opens the event popover on {@link REVIEW} as Home Assistant's dialog manager does, and waits for
+ * it to draw. Its tile token is answered, so a place a zone names gets a map.
+ *
+ * @param params - What differs from an editable, deletable event
+ * @param states - Home Assistant's states
+ * @returns The popover
+ */
+const show = async (params: Partial<PopoverParams>, states: Record<string, unknown> = {}) => {
+  const surface = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+    hass?: unknown;
+    showDialog(params: PopoverParams): void;
+    readonly updateComplete: Promise<boolean>;
+  };
+  surface.hass = {
+    states,
+    localize: () => '',
+    callWS: vi.fn(async (message: { type: string }) =>
+      message.type === 'map_tiles/access_token' ? { token: 'tok' } : undefined,
+    ),
+  };
+  surface.showDialog({
+    mode: 'event',
+    calendarId: BEN,
+    entry: REVIEW,
+    display: {
+      title: REVIEW.summary,
+      location: REVIEW.location,
+      description: REVIEW.description,
+    },
+    canEdit: true,
+    canDelete: true,
+    color: 'rgb(51, 102, 204)',
+    calendars: [{ id: BEN, name: 'Ben', color: 'rgb(51, 102, 204)' }],
+    language: 'en',
+    hour24: true,
+    dark: false,
+    updated: vi.fn(),
+    ...params,
+  } as PopoverParams);
+  document.body.appendChild(surface);
+  await surface.updateComplete;
+  await surface.updateComplete;
+  return surface;
+};
+
+/** The event popover's own stylesheet. */
+const EVENT_POPOVER_SHEET = () =>
+  (
+    customElements.get(EVENT_POPOVER_TAG) as unknown as { elementStyles: CSSResultLike[] }
+  ).elementStyles
+    .map((style) => style.cssText)
+    .join('\n');
+
+/** A zone named as {@link REVIEW}'s place is, so the popover draws a map. */
+const POOL = {
+  'zone.pool': {
+    entity_id: 'zone.pool',
+    state: '0',
+    attributes: { friendly_name: 'Riverside Pool', latitude: 52.5, longitude: 13.45 },
+  },
+};
 
 /** The panels Home Assistant's dialog manager made for a card in this test, newest last. */
 let surfaces: Array<HTMLElement & { readonly updateComplete?: Promise<boolean> }> = [];
@@ -811,6 +936,30 @@ describe('the tap highlight on what a card opens over the page', () => {
     expect(opening.silent).toEqual([]);
     expect(opening.doubled).toEqual([]);
   });
+  it('washes a pressed map over its tiles, which cover the link the press is on', async () => {
+    const mapped = await show({ canEdit: false, canDelete: false }, POOL);
+    await vi.waitFor(() =>
+      expect(mapped.shadowRoot!.querySelector('a.map-link > img')).not.toBeNull(),
+    );
+    const link = mapped.shadowRoot!.querySelector('a.map-link')!;
+    // The tiles are the link's own children, positioned, so they paint over its background and
+    // its ::before, and only its ::after paints over them.
+    const tiles = declarations(EVENT_POPOVER_SHEET()).filter(
+      (d) => d.selectors.includes('.map img') && d.property === 'position',
+    );
+
+    const { under, over } = pressLayers(link);
+
+    expect(tiles.map((d) => d.value)).toEqual(['absolute']);
+    expect(under).toEqual([]);
+    expect(over).toEqual([
+      ".map-link:active::after { content: '' }",
+      '.map-link:active::after { position: absolute }',
+      '.map-link:active::after { inset: 0 }',
+      '.map-link:active::after { background-image: linear-gradient(var(--press-wash), var(--press-wash)) }',
+    ]);
+  });
+
   it('answers a press on every control of an event popover, in each of its phases', async () => {
     const seen = new Set<string>();
     const check = (surface: HTMLElement) => {
@@ -818,53 +967,6 @@ describe('the tap highlight on what a card opens over the page', () => {
       for (const name of names) seen.add(name);
       expect(silent).toEqual([]);
       expect(doubled).toEqual([]);
-    };
-    const review = {
-      summary: 'Review',
-      dtstart: '2026-06-17T07:00:00+00:00',
-      dtend: '2026-06-17T07:30:00+00:00',
-      location: 'Riverside Pool',
-      description: 'Notes at https://example.com/notes',
-      uid: 'u-review',
-      rrule: 'FREQ=WEEKLY;BYDAY=WE',
-      recurrence_id: '20260617T070000Z',
-    };
-    const show = async (params: Partial<PopoverParams>, states: Record<string, unknown> = {}) => {
-      const surface = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
-        hass?: unknown;
-        showDialog(params: PopoverParams): void;
-        readonly updateComplete: Promise<boolean>;
-      };
-      surface.hass = {
-        states,
-        localize: () => '',
-        callWS: vi.fn(async (message: { type: string }) =>
-          message.type === 'map_tiles/access_token' ? { token: 'tok' } : undefined,
-        ),
-      };
-      surface.showDialog({
-        mode: 'event',
-        calendarId: BEN,
-        entry: review,
-        display: {
-          title: review.summary,
-          location: review.location,
-          description: review.description,
-        },
-        canEdit: true,
-        canDelete: true,
-        color: 'rgb(51, 102, 204)',
-        calendars: [{ id: BEN, name: 'Ben', color: 'rgb(51, 102, 204)' }],
-        language: 'en',
-        hour24: true,
-        dark: false,
-        updated: vi.fn(),
-        ...params,
-      } as PopoverParams);
-      document.body.appendChild(surface);
-      await surface.updateComplete;
-      await surface.updateComplete;
-      return surface;
     };
     const press = async (
       surface: HTMLElement & { readonly updateComplete: Promise<boolean> },
@@ -880,14 +982,7 @@ describe('the tap highlight on what a card opens over the page', () => {
     // Read only: its links, and the pin that opens the place on a map.
     check(await show({ canEdit: false, canDelete: false }));
     // Read only, where a zone names the place: the map's link and its credits.
-    const zone = {
-      'zone.pool': {
-        entity_id: 'zone.pool',
-        state: '0',
-        attributes: { friendly_name: 'Riverside Pool', latitude: 52.5, longitude: 13.45 },
-      },
-    };
-    const mapped = await show({ canEdit: false, canDelete: false }, zone);
+    const mapped = await show({ canEdit: false, canDelete: false }, POOL);
     await vi.waitFor(() => expect(mapped.shadowRoot!.querySelector('a.map-link')).not.toBeNull());
     check(mapped);
     // Editable: the time, then its editor with Done and the weekdays it repeats on, then Save once

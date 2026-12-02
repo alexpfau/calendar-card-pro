@@ -1903,7 +1903,7 @@ export class EventPopover extends Shell.PopoverShell {
     /* A button answers a press as the card's controls do: the accent's wash laid over its own
        fill; one filled with the accent with the color away from its text, so the text keeps its
        contrast; a destructive one in its own red. Done, a word that is a button, and a link take
-       the wash behind their words, and the map's link over the whole map. */
+       the wash behind their words. */
     .btn:active,
     .day:active,
     .pin:active {
@@ -1917,8 +1917,17 @@ export class EventPopover extends Shell.PopoverShell {
       background-image: linear-gradient(var(--danger-press), var(--danger-press));
     }
     .done:active,
-    a:not(.pin):active {
+    a:not(.pin):not(.map-link):active {
       border-radius: 4px;
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    /* The map's link is covered by its own tiles, positioned and opaque, so a wash on its
+       background would be painted under them and never seen. It lays one over the whole map
+       instead, after the tiles and the marker. */
+    .map-link:active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     @media (prefers-reduced-motion: reduce) {
