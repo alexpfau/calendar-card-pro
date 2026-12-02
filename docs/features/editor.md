@@ -368,7 +368,7 @@ which layout they are about, and a calendar's page is about every layout the car
 | **Grid Default: 12px**                                 | after the layout's icon | Under Layout Defaults: Grid stores nothing and uses its own default                                                                                                    |
 | **Uses Grid's Default, Not 15px From Layout Defaults** | after the layout's icon | Under Grid: Layout Defaults stores a value Grid's own default takes over from                                                                                          |
 
-Under a card-wide setting that some calendars set for themselves, such as Event Color, a
+Under a card-wide setting that some calendars set for themselves, such as Accent Color, a
 line reads **Set on Calendars:** with the name of each calendar entry that stores its own value,
 as in **Set on Calendars: Ben, Bin Day**. Under the event parts, each entry is named with the
 parts it sets, as in **Set on Calendars: Ben (Location, Countdown)**. Unlike the facts above,

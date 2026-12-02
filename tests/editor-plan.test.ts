@@ -657,7 +657,8 @@ describe('state words: every row of the stateOf table', () => {
         ].map((id) => [id, calendarsOf(ctx, id as FieldId)]),
       ),
     ).toEqual({
-      'events:event_color': [11],
+      // Grid's banners and the wide month's bars keep the card's Event Color: no replacing.
+      'events:event_color': undefined,
       'events:accent_color': [11],
       'events:accent_color_mode': [11],
       'events:show_countdown': [11],
@@ -720,17 +721,6 @@ describe('the Reset outcome: every row of its table', () => {
     expect(resetOutcome(fieldIn(ctx, 'calendar:show_time'), ctx)).toEqual({
       kind: 'card',
       value: false,
-    });
-  });
-
-  it('on an entry, a color goes back to the card’s Event Color (backlog item 612)', () => {
-    const ctx = entryCtx(
-      { event_color: '#123456', entities: [{ entity: ANNA, color: '#e57373' }] },
-      'shared',
-    );
-    expect(resetOutcome(fieldIn(ctx, 'calendar:color'), ctx)).toEqual({
-      kind: 'card',
-      value: '#123456',
     });
   });
 
