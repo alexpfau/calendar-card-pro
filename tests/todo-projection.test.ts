@@ -2102,14 +2102,16 @@ describe('a press on a wide month line', () => {
 });
 
 describe('a wide month’s lines as a status changes', () => {
-  /** Today's lines, entry and a kept track's strut, each as `title@row`, from the top. */
-  const today = (card: Card) =>
+  /** A day's lines, entry and a kept track's strut, each as `title@row`, from the top. */
+  const linesOn = (card: Card, day: string) =>
     // The only strut in these cards is today's, and a strut is drawn before the day's lines.
-    $$(card, '.todo-month-strut, .month-line.todo-line[data-todo-day="2026-06-17"]').map((line) =>
+    $$(card, `.todo-month-strut, .month-line.todo-line[data-todo-day="${day}"]`).map((line) =>
       line.classList.contains('todo-month-strut')
         ? `${line.getAttribute('aria-hidden') === 'true' ? 'strut' : 'shown strut'}@${line.style.gridRow}`
         : `${text(line.querySelector('.month-line-title'))}@${line.style.gridRow}`,
     );
+  /** Today's lines, as {@link linesOn} reads them. */
+  const today = (card: Card) => linesOn(card, '2026-06-17');
   const lineOf = (card: Card, title: string) =>
     layOutLine(
       $$(card, '.month-line.todo-line').find(
@@ -2262,12 +2264,9 @@ describe('a wide month’s lines as a status changes', () => {
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 100);
     expect($(card, '#month-todo-2026-06-17-mark')).toBeNull();
-    // Walk the dog falls due: overdue on its own line, and no entry comes, as one today's never
-    // counts in it (backlog item 559).
-    vi.advanceTimersByTime(5 * 60 * 60_000 + 60_000);
-    await play(card);
-    expect(today(card)).toEqual(['Walk the dog@5']);
-    expect(lineOf(card, 'Walk the dog').classList.contains('todo-overdue')).toBe(true);
+    // An entry that comes now takes its track: nothing the take-back left holds its place empty.
+    await push(card, SHOPPING, [pushed('s1', 'Milk', { due: '2026-06-15' })]);
+    expect(today(card)).toEqual(['1 overdue@5', 'Walk the dog@6']);
   });
 
   it('keeps no track for an entry gone with a list off the days', async () => {
@@ -2277,6 +2276,18 @@ describe('a wide month’s lines as a status changes', () => {
     expect(today(card)).toEqual(['1 overdue@5', 'Walk the dog@6']);
     await push(card, SHOPPING, []);
     expect(today(card)).toEqual(['Walk the dog@5']);
+  });
+
+  it('gives the entry midnight brings a track, as time’s always has (559)', async () => {
+    // A to-do due today becomes yesterday's at midnight, the one way time brings an entry now:
+    // one timed earlier today is overdue on its own line and in no entry.
+    vi.setSystemTime(new Date('2026-06-17T23:00:00Z'));
+    const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17' }), WALK]);
+    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+    expect(linesOn(card, '2026-06-18')).toEqual([]);
+    vi.advanceTimersByTime(90 * 60_000);
+    await play(card);
+    expect(linesOn(card, '2026-06-18')).toEqual(['2 overdue@7']);
   });
 
   it('brings no entry for a to-do that falls due today, only its own overdue line (559)', async () => {
