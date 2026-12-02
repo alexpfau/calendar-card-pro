@@ -843,9 +843,11 @@ up or down to put a list in your own order, or onto another list to move it ther
   order, ahead of the rest. The list saves the new order, so every device shows it.
 - **Move** by dropping a to-do on a list under **My Lists**, on another list's card under **All**,
   or on another list's block in the sidebar. The list is highlighted while the to-do is over it. If
-  that list keeps everything the to-do has, it [moves](#moving-a-to-do) at once. If it would lose a
-  due date, a time or notes, or the to-do repeats, its details open with that list chosen, to check
-  before **Save**.
+  that list keeps everything the to-do has, it [moves](#moving-a-to-do) at once: it leaves its own
+  list and shows in the new one straight away, dimmed until the move is done, and if the move stops
+  partway, each list shows what it holds again and the card says why. If it would lose a due date, a
+  time or notes, or the to-do repeats, its details open with that list chosen, to check before
+  **Save**.
 - **With a mouse**, press a to-do's title and drag it. **On a touch screen**, hold it for half a
   second until it lifts, then drag; a finger that moves straight away scrolls as usual. Near the
   top or bottom of the list or the sidebar, it scrolls.

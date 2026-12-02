@@ -15,18 +15,21 @@ import {
   $,
   CHORES,
   type Card,
+  ERRANDS,
   type Home,
   LIST_CARD,
+  MILK,
   SHOPPING,
   adds,
   home,
   key,
   mount,
+  removes,
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
 import { deliverWidth, settle } from './helpers/zero-impact';
-import { modality } from '../src/todos/checkoff';
+import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { HOLD_MS } from '../src/todos/drag';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
 
@@ -123,6 +126,10 @@ const body = (card: Card, listId: string, uid: string) =>
 /** A list's block in the sidebar. */
 const block = (card: Card, listId: string) =>
   $(card, `.todo-sb [data-block-key="list:${listId}"]`)!;
+
+/** A list's block's count, as its header shows it. */
+const count = (card: Card, listId: string) =>
+  text($(card, `.todo-sb [data-block-key="list:${listId}"] .todo-count`));
 
 /** Presses a key on an element, as the keyboard does. */
 const press = (element: Element, keyName: string, init: KeyboardEventInit = {}) => {
@@ -318,6 +325,166 @@ describe('the sidebar’s rows, dragged', () => {
     expect(adds(at)[0].message.service_data).toEqual({ item: 'Dust' });
     expect(dialogs).toEqual([]);
     expect($(card, '[data-drop-over], .todo-drag-ghost')).toBeNull();
+  });
+
+  it('draws a dropped to-do in its new list at once, its own block closing up, until it lands', async () => {
+    const { at, card, dialogs, draw } = await sidebar();
+    const shopping = block(card, SHOPPING);
+    layOut(card, (y) => (y > 400 ? shopping : null));
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    // At once, though the drop holds the sidebar still (backlog item 606): no gap where it was,
+    // and in Shopping, where Home Assistant adds it, busy, opening and checking nothing, both
+    // lists' counts moved with it.
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u2', 'u3']);
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 'u1']);
+    const standIn = $(card, `.todo-sb [data-block-key="list:${SHOPPING}"] [aria-busy="true"]`)!;
+    expect(text(standIn.querySelector('.todo-title'))).toBe('Dust');
+    expect(count(card, CHORES)).toBe('3');
+    expect(count(card, SHOPPING)).toBe('2');
+    // Pressed once it has stood still, past the guard on a row that just moved.
+    await vi.advanceTimersByTimeAsync(1_000);
+    const box = standIn.querySelector<HTMLInputElement>('input')!;
+    box.click();
+    expect(box.checked).toBe(false);
+    standIn.querySelector<HTMLElement>('.todo-body')!.click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 1_000);
+    await draw();
+    expect(dialogs).toEqual([]);
+    expect(at.fake.calls.map((call) => call.message.service)).toEqual(['add_item']);
+    // The copy takes its stand-in's slot as Shopping shows it, in the stand-in's own row, so
+    // nothing is drawn away and in again.
+    const copyRow = () => $(card, `.todo-sb [data-key="${CSS.escape(key(SHOPPING, 's1'))}"]`);
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust')]);
+    await draw();
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 's1']);
+    expect(copyRow()).toBe(standIn);
+    expect(count(card, SHOPPING)).toBe('2');
+    at.fake.reads[0].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[0].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORES_NOW.filter((item) => item !== DUST),
+    );
+    await draw();
+    expect(text($(card, '.todo-status'))).toBe('Moved to Shopping');
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u2', 'u3']);
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 's1']);
+    expect($(card, '.todo-sb [aria-busy="true"]')).toBeNull();
+    expect(copyRow()).toBe(standIn);
+    // Nothing moves again once the hold ends.
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
+    await draw();
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u2', 'u3']);
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 's1']);
+    expect(copyRow()).toBe(standIn);
+  });
+
+  it('puts a dropped to-do back, and says so, where its new list refuses it', async () => {
+    const { at, card, draw } = await sidebar();
+    const shopping = block(card, SHOPPING);
+    layOut(card, (y) => (y > 400 ? shopping : null));
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u2', 'u3']);
+    adds(at)[0].reject({ code: 'service_validation_error', message: 'Shopping is full' });
+    await draw();
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u1', 'u2', 'u3']);
+    expect(drawn(card, SHOPPING)).toEqual(['m1']);
+    expect(count(card, CHORES)).toBe('4');
+    expect(count(card, SHOPPING)).toBe('1');
+    expect(text($(card, '.todo-sb .todo-drop-notice'))).toBe(
+      "Couldn't move it. Nothing changed. Shopping is full",
+    );
+  });
+
+  it('draws the original and its copy where the move added one and deleted nothing', async () => {
+    const { at, card, draw } = await sidebar();
+    const shopping = block(card, SHOPPING);
+    layOut(card, (y) => (y > 400 ? shopping : null));
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust')]);
+    await draw();
+    at.fake.reads[0].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u1', 'u2', 'u3']);
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 's1']);
+    expect(text($(card, '.todo-sb .todo-drop-notice'))).toBe(
+      'A copy was added to Shopping. Nothing was deleted from Chores. Refused',
+    );
+  });
+
+  it('keeps each block’s size where both are cut short: the next row takes the dropped one’s slot', async () => {
+    const { at, card, draw } = await sidebar();
+    const errands = ['e1', 'e2', 'e3', 'e4'].map((uid, at) => pushed(uid, `Errand ${at + 1}`));
+    at.fake.push(ERRANDS, errands);
+    await draw();
+    await measure(card, 520);
+    const more = (listId: string) =>
+      text($(card, `.todo-sb [data-block-key="list:${listId}"] .todo-sb-more`));
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+2 more']);
+    expect([drawn(card, ERRANDS), more(ERRANDS)]).toEqual([['e1', 'e2'], '+2 more']);
+    layOut(card, (y) => (y > 400 ? block(card, ERRANDS) : null));
+    // Bins out, dated, lands first among Errands' undated rows.
+    await pointer(card, body(card, CHORES, 't1'), { x: 10, y: 500 });
+    expect(adds(at).map((call) => call.message.target)).toEqual([{ entity_id: ERRANDS }]);
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['u1', 'u2'], '+1 more']);
+    expect([drawn(card, ERRANDS), more(ERRANDS)]).toEqual([['t1', 'e1'], '+3 more']);
+  });
+
+  it('refuses a selection while a finger holds a row, and takes away one made meanwhile', async () => {
+    const { card, draw } = await sidebar();
+    layOut(card);
+    const sidebarRoot = $(card, '.todo-sb')!;
+    const dust = body(card, CHORES, 'u1');
+    const selection = document.getSelection()!;
+    const select = () => {
+      const range = document.createRange();
+      range.selectNodeContents(dust.querySelector('.todo-title')!);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    const starts = () => {
+      const ev = new Event('selectstart', { bubbles: true, cancelable: true });
+      $(card, '.todo-calendar')!.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    // A mouse's press refuses nothing.
+    dust.dispatchEvent(new PointerEvent('pointerdown', { ...init(), clientX: 10, clientY: 66 }));
+    expect([sidebarRoot.hasAttribute('data-press'), starts()]).toEqual([false, false]);
+    dust.dispatchEvent(new PointerEvent('pointerup', { ...init(), clientX: 10, clientY: 66 }));
+    await draw();
+    // A finger's does, from the press, across the card's own root as well as the page (backlog
+    // item 606), before the row lifts.
+    select();
+    dust.dispatchEvent(
+      new PointerEvent('pointerdown', { ...init('touch'), clientX: 10, clientY: 66 }),
+    );
+    expect([sidebarRoot.hasAttribute('data-press'), starts()]).toEqual([true, true]);
+    expect(selection.rangeCount).toBe(1);
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    expect($(card, '.todo-sb > .todo-drag-ghost')).not.toBeNull();
+    expect(selection.rangeCount).toBe(0);
+    select();
+    dust.dispatchEvent(
+      new PointerEvent('pointerup', { ...init('touch'), clientX: 10, clientY: 300 }),
+    );
+    expect(selection.rangeCount).toBe(0);
+    expect([sidebarRoot.hasAttribute('data-press'), starts()]).toEqual([false, false]);
+    // A finger that scrolls before the row lifts selects as it always did once it has gone.
+    dust.dispatchEvent(
+      new PointerEvent('pointerdown', { ...init('touch'), clientX: 10, clientY: 66 }),
+    );
+    dust.dispatchEvent(
+      new PointerEvent('pointermove', { ...init('touch'), clientX: 10, clientY: 100 }),
+    );
+    expect([sidebarRoot.hasAttribute('data-press'), starts()]).toEqual([false, false]);
   });
 
   it('opens a dated to-do’s details with the list chosen where that list keeps no dates', async () => {

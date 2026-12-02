@@ -323,7 +323,11 @@ the card's whole body.
 - **Held still.** While a viewer works in it (a press, keyboard focus, an open popover or a
   check-off in flight), every block keeps its rows by key, a row that leaves keeps a placeholder of
   its height, and anything new waits; `HOLD_IDLE_MS` after the last, the room is shared out again,
-  once.
+  once. What the viewer did there draws at once all the same: a reorder sorts its block's run
+  (`resort`), and a row dropped onto another list (`row-drag.ts` › `project`) leaves its block
+  without a placeholder, the next hidden row taking its slot, and stands in the other list's block
+  where that list will draw it until its move ends, when each block draws what its list holds
+  (`land`, `settleLanding`).
 - **The To-dos view** (`view.ts`) draws a rail of Today, Scheduled, All and Completed above My
   Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,
   or with the rail closed, one pane whose title opens the same choices through the card's menu

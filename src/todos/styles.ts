@@ -4079,11 +4079,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       -webkit-touch-callout: none;
     }
 
+    /* Nothing in it is selected while a finger holds a row, before it lifts as well, which WebKit
+       on iOS would do at the moment it lifts (backlog item 606). */
+    .todo-view-surface[data-drag],
+    .todo-sb[data-drag],
+    .todo-view-surface[data-press],
+    .todo-sb[data-press] {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     .todo-view-surface[data-drag],
     .todo-sb[data-drag] {
       cursor: grabbing;
-      -webkit-user-select: none;
-      user-select: none;
     }
 
     .todo-view-surface[data-drag] .todo-body,

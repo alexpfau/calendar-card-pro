@@ -226,7 +226,10 @@ export function attachDrag(
     g.ghost = ghost;
     g.row.setAttribute('data-dragging', '');
     surface.setAttribute('data-drag', '');
-    if (g.touch) navigator.vibrate?.(10);
+    if (g.touch) {
+      unselect();
+      navigator.vibrate?.(10);
+    }
     hooks.moved?.(true);
     show(g);
     g.frame = requestAnimationFrame(tick);
@@ -250,6 +253,12 @@ export function attachDrag(
     removeEventListener('pointercancel', cancel, true);
     removeEventListener('keydown', escape, true);
     g.body.removeEventListener('lostpointercapture', lost);
+    if (g.touch) {
+      surface.removeAttribute('data-press');
+      for (const each of [root, document]) {
+        each.removeEventListener('selectstart', unselectable, true);
+      }
+    }
     if (!g.lifted) return;
     if (!released) {
       try {
@@ -263,6 +272,7 @@ export function attachDrag(
     g.row.removeAttribute('data-dragging');
     surface.removeAttribute('data-drag');
     unmark();
+    if (g.touch) unselect();
     // Its release clicks what it was pressed on, which would open the row's details.
     if (released) swallowClick();
     hooks.moved?.(false);
@@ -327,7 +337,15 @@ export function attachDrag(
       lifted: false,
     };
     gesture = g;
-    if (touch) g.timer = setTimeout(() => gesture === g && lift(g), HOLD_MS);
+    if (touch) {
+      // A finger held on the row lifts it: nothing on the page is selected meanwhile, which
+      // WebKit on iOS would at the same moment, or after it, wherever the finger goes (backlog
+      // item 606). A finger that moves off to scroll ends this.
+      surface.setAttribute('data-press', '');
+      // `selectstart` does not leave the shadow root a selection starts in.
+      for (const each of [root, document]) each.addEventListener('selectstart', unselectable, true);
+      g.timer = setTimeout(() => gesture === g && lift(g), HOLD_MS);
+    }
     addEventListener('pointermove', move, true);
     addEventListener('pointerup', up, true);
     addEventListener('pointercancel', cancel, true);
@@ -343,6 +361,15 @@ export function attachDrag(
   // A held finger opens no context menu: Android's long press, or a callout.
   const menu = (ev: Event) => {
     if (gesture?.touch) ev.preventDefault();
+  };
+  /** A selection a held finger would start, refused while it holds a row. */
+  const unselectable = (ev: Event) => {
+    if (gesture?.touch) ev.preventDefault();
+  };
+  /** Takes away a selection a held finger made before the card could refuse it. */
+  const unselect = () => {
+    const selection = document.getSelection();
+    if (selection && selection.rangeCount) selection.removeAllRanges();
   };
   /** The next click, made by the release under way, opens nothing. */
   function swallowClick(): void {
