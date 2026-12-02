@@ -215,6 +215,9 @@ export class EventPopover extends Shell.PopoverShell {
   /** The to-do session this popover owns until it ends it (`_endTodo`). */
   private _todo: Model.PopoverParams['todo'];
 
+  /** What the Day Panel below calls once the popover has closed (`PopoverParams.attach`). */
+  private _detachAbove?: () => void;
+
   /** The session handed this popover's root, so it is handed it once. */
   private _todoAttached: Model.PopoverParams['todo'];
 
@@ -230,6 +233,7 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected _clear(): void {
     this._endTodo();
+    this._letGoBelow();
     this._params = undefined;
     this._draft = undefined;
     this._original = undefined;
@@ -273,6 +277,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._place = undefined;
       this._openId++;
       this._wantOpen = true;
+      this._holdBelow(params);
       this.requestUpdate();
       return;
     }
@@ -316,8 +321,27 @@ export class EventPopover extends Shell.PopoverShell {
     this._place = undefined;
     this._openId++;
     this._wantOpen = true;
+    this._holdBelow(params);
     this.requestUpdate();
     void this._loadMap();
+  }
+
+  /**
+   * Tells the Day Panel below, where the popover opened above one, that it is open, so the panel
+   * takes it along as it closes, throwing away what changed as Back does (backlog item 604).
+   *
+   * @param params - What the card handed over
+   */
+  private _holdBelow(params: Model.PopoverParams): void {
+    this._letGoBelow();
+    this._detachAbove = params.attach?.(() => void this._requestClose('discard'));
+  }
+
+  /** Tells the Day Panel below, if any, that the popover has closed. */
+  private _letGoBelow(): void {
+    const detach = this._detachAbove;
+    this._detachAbove = undefined;
+    detach?.();
   }
 
   /**

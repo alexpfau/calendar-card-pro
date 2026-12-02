@@ -22,6 +22,7 @@ import * as DayLine from '../src/config/day-line';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
+import type { PopoverParams } from '../src/interaction/popover-model';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { shellStyles } from '../src/rendering/popover-shell';
@@ -101,6 +102,10 @@ const SHOPPING_ITEMS = [
 ];
 
 let lists: Record<string, unknown[]> = {};
+/** Events deleted since the test began, by title, which Home Assistant no longer returns. */
+let deletedEvents = new Set<string>();
+/** How long Home Assistant takes to answer a calendar fetch, in milliseconds; at once where 0. */
+let fetchDelay = 0;
 /** Each list's subscriber, so a test can push what Home Assistant would. */
 let subscribers = new Map<string, (message: unknown) => void>();
 
@@ -156,11 +161,16 @@ function fakeHass(): Types.Hass {
       const to = Date.parse(params.get('end')!);
       const at = (when: { dateTime?: string; date?: string }) =>
         Date.parse(when.dateTime ?? `${when.date}T00:00:00Z`);
-      return Promise.resolve(
-        EVENTS.filter(
-          (event) => event.calendar === id && at(event.start) < to && at(event.end) > from,
-        ).map(({ calendar: _calendar, ...event }) => structuredClone(event)),
-      );
+      const found = EVENTS.filter(
+        (event) =>
+          event.calendar === id &&
+          at(event.start) < to &&
+          at(event.end) > from &&
+          !deletedEvents.has(event.summary),
+      ).map(({ calendar: _calendar, ...event }) => structuredClone(event));
+      return fetchDelay
+        ? new Promise((resolve) => setTimeout(() => resolve(found), fetchDelay))
+        : Promise.resolve(found);
     },
     localize: (key: string) =>
       ({
@@ -268,6 +278,8 @@ beforeEach(() => {
   unlayOut = layOutMonthList({ room: 400 });
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
   subscribers = new Map();
+  deletedEvents = new Set();
+  fetchDelay = 0;
   document.body.replaceChildren();
 });
 
@@ -2712,6 +2724,56 @@ describe('the Day Panel', () => {
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
     expect(popover._params).toBeUndefined();
+  });
+
+  it('hands focus down its keyed rows when a row leaves after its details have closed (604)', async () => {
+    // On a card with lists the panel keeps its rows by their event, so the row deleted leaves with
+    // focus in it, whenever its refresh is drawn: here a second after its details closed.
+    const card = await mount({ view: 'month', event_tap_action: { action: 'details' } }, 1200);
+    const panel = await openPanelOn(card, '2026-06-18');
+    const root = panel.shadowRoot!;
+    const eventRow = (title: string) =>
+      [...root.querySelectorAll<HTMLElement>('.day-panel-rows .event-button')].find((row) =>
+        text(row).startsWith(title),
+      );
+    const deepFocus = () => {
+      let active = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      return active;
+    };
+    fetchDelay = 1000;
+    const deleteFrom = async (title: string) => {
+      const row = eventRow(title)!;
+      row.focus();
+      row.click();
+      await play(card, 100);
+      const popover = document.body.querySelector<HTMLElement & { _params?: PopoverParams }>(
+        EVENT_POPOVER_TAG,
+      )!;
+      const params = popover._params!;
+      expect(params.entry?.summary).toBe(title);
+      deletedEvents.add(title);
+      params.updated(params.calendarId);
+      popover
+        .shadowRoot!.querySelector('dialog')!
+        .dispatchEvent(new Event('cancel', { cancelable: true }));
+      await play(card, 500);
+      // Home Assistant puts focus back on the row it opened from, which is still drawn, and the
+      // card draws as the refresh begins, rebuilding every row's event.
+      row.focus();
+      await play(card, 100);
+      card.requestUpdate();
+      await play(card, 100);
+      expect(eventRow(title)).toBe(row);
+      expect(deepFocus()).toBe(row);
+      await play(card, fetchDelay + 500);
+      expect(row.isConnected).toBe(false);
+      expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+      return text(deepFocus());
+    };
+    // The row in its place, then the one before it where it was the last.
+    expect(await deleteFrom('Lunch with David')).toMatch(/^Swimming/);
+    expect(await deleteFrom('Book club')).toMatch(/^Piano/);
   });
 
   /** Opens today's Day Panel from a wide month's cell, as Enter on it does. */
