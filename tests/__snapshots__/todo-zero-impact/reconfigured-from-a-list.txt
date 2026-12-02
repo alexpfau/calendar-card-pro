@@ -2908,7 +2908,7 @@ todos: policy and lock: dom 1, activity 1
   "hassReads": {
     "config": 56,
     "config.country": 56,
-    "language": 62,
+    "language": 54,
     "locale": 47,
     "locale.first_weekday": 33,
     "locale.time_format": 14,
@@ -2922,7 +2922,7 @@ todos: policy and lock: dom 1, activity 1
     "states.calendar.ben.attributes": 2,
     "states.calendar.ben.attributes.friendly_name": 1,
     "states.calendar.ben.attributes.supported_features": 1,
-    "translationMetadata": 62
+    "translationMetadata": 54
   },
   "messages": [],
   "requests": [],

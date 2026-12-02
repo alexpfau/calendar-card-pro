@@ -3171,7 +3171,7 @@ todos: policy and lock: dom 1, activity 1
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
-    "language": 74,
+    "language": 66,
     "locale": 101,
     "locale.first_weekday": 83,
     "locale.language": 1,
@@ -3186,7 +3186,7 @@ todos: policy and lock: dom 1, activity 1
     "states.calendar.ben.attributes": 6,
     "states.calendar.ben.attributes.friendly_name": 3,
     "states.calendar.ben.attributes.supported_features": 3,
-    "translationMetadata": 74
+    "translationMetadata": 66
   },
   "messages": [
     "connection.addEventListener \"ready\"",

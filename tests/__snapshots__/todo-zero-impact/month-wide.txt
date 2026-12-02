@@ -2914,7 +2914,7 @@ todos: policy and lock: dom 1, activity 1
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
-    "language": 127,
+    "language": 111,
     "locale": 102,
     "locale.first_weekday": 73,
     "locale.language": 1,
@@ -2929,7 +2929,7 @@ todos: policy and lock: dom 1, activity 1
     "states.calendar.ben.attributes": 6,
     "states.calendar.ben.attributes.friendly_name": 3,
     "states.calendar.ben.attributes.supported_features": 3,
-    "translationMetadata": 127
+    "translationMetadata": 111
   },
   "messages": [
     "connection.addEventListener \"ready\"",
