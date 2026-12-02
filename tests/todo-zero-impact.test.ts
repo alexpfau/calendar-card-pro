@@ -21,7 +21,9 @@
  * `data-focus` is `add-todo-list` and what it holds, before comparing (`withoutAddTodoList`), and
  * a plant below proves any other element added beside it still fails. The records were not
  * rewritten for it. The editor's switcher line is pinned function by function in
- * `tests/editor-switcher-todos.test.ts`.
+ * `tests/editor-switcher-todos.test.ts`. One record was taken later, on purpose: Full-Size
+ * Settings with size lines in `overlay:`, which backlog item 608 marks Not in Use on every card;
+ * its block at the end of this file says what it differed in on the tree before.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
@@ -1507,6 +1509,26 @@ describe('the editor, for a card without a to-do list', () => {
     ].join('\n');
     await expect(activityText).toMatchFileSnapshot(
       './__snapshots__/todo-zero-impact/editor-activity.txt',
+    );
+  });
+});
+
+/** Size lines in `overlay:`, at its top and in a layout's block, which the full-size card drops. */
+const OVERLAY_SIZES = { card_height: '400px', time_grid: { max_height: '600px' } };
+
+describe('the editor, for a card without a to-do list whose overlay: sets a size', () => {
+  // The one record here not taken before to-dos existed: added with backlog item 608, which marks
+  // such a line Not in Use on every card, so the change it makes to a card without lists is on
+  // file. Recorded on feature/v7.0 before that change, the page differed from this record in the
+  // two Not in Use tags and in the page note `editor-page-full-size.txt` holds, and nothing else.
+  it('records Full-Size Settings', { timeout: 120_000 }, async () => {
+    const { places } = await recordEditor((config) => ({ ...config, overlay: OVERLAY_SIZES }));
+    const page = places.get('page full_size');
+    expect(page, 'Full-Size Settings is a page of the overview').toBeDefined();
+    await expect(
+      ['# editor: page full_size, overlay: sets a size', page, ''].join('\n'),
+    ).toMatchFileSnapshot(
+      './__snapshots__/todo-zero-impact/editor-page-full-size-overlay-size.txt',
     );
   });
 });

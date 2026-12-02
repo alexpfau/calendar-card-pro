@@ -647,6 +647,7 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     [
       'actions:overlay.toolbar.show E',
+      'actions:overlay.toolbar.todos T',
       'actions:overlay.toolbar.add_event T',
       'actions:overlay.toolbar.view_switcher T',
       'actions:overlay.toolbar.legend T',
@@ -659,9 +660,9 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   // On a card with to-do lists alone (spec §18.3): how the sidebar starts, its two refinements,
-  // folded until opened; then where the To-dos view is offered, folded too; then how to-dos show
-  // on calendar days; then the sidebar's and the list rail's density and text (backlog item 605),
-  // every one folded; then the lock. The first three wait on a calendar.
+  // folded until opened; then where the To-dos view is offered, folded too; then the sidebar's and
+  // the list rail's density and text (backlog item 605), every one folded; then how to-dos show
+  // on calendar days; then the lock. The first three wait on a calendar.
   [
     'To-dos',
     'Sidebar',
@@ -669,7 +670,6 @@ const APPROVED_MAP: ReadonlyArray<
     ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
   ],
   ['To-dos', 'To-dos View', '', ['card:todos.view_in A']],
-  ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
   [
     'To-dos',
     'Text & Spacing',
@@ -685,6 +685,7 @@ const APPROVED_MAP: ReadonlyArray<
       'card:todos.sidebar_row_height A',
     ],
   ],
+  ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
   ['To-dos', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
   [
     'Calendar Entry',
@@ -794,17 +795,17 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
-    // Then the twenty-four only a card with to-do lists builds: the Sidebar Button, the Day Line and
-    // the To-dos page's, Text & Spacing's eight among them, and a list's page's ten: its name, its
-    // Linked Calendar, its color, its label's five (as a calendar's, less Image Size), Show on
-    // Calendar Days and its Lane.
+    // Then the twenty-five only a card with to-do lists builds: the Sidebar Button, the full-size
+    // card's (backlog item 608), the Day Line and the To-dos page's, Text & Spacing's eight among
+    // them (backlog item 605), and a list's page's ten: its name, its Linked Calendar, its color, its
+    // label's five (as a calendar's, less Image Size), Show on Calendar Days and its Lane.
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(297);
-    expect(PLACED).toHaveLength(297);
+    expect(BUILT.size).toBe(298);
+    expect(PLACED).toHaveLength(298);
   });
 
   it('has no field built but unplaced', () => {
@@ -925,6 +926,7 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   // Sidebar Button beside how the sidebar starts (spec §18.3, §18.4).
   'Taps & Refresh › Taps: card:todos.allow_edit reference',
   'Taps & Refresh › Taps: card:todos.allow_delete reference',
+  'Full-Size Settings › Toolbar: card:todos.view_in reference',
   'To-dos › Sidebar: card:toolbar.todos reference',
 ];
 
@@ -1114,6 +1116,7 @@ describe('the page registry is consistent with itself', () => {
       'own-buttons',
       'split',
       'todo-facts',
+      'todos-full-size-link',
       'weather-calendar-links',
     ]);
 
@@ -1128,6 +1131,10 @@ describe('the page registry is consistent with itself', () => {
     expect([lines?.key, lines?.fields]).toEqual(['heading.full_size_more', []]);
     expect(HEADINGS.find((heading) => heading.extras?.includes('full-size-link'))?.key).toBe(
       'heading.taps',
+    );
+    // And from To-dos View, while Offered On keeps the To-dos view for full size (item 608).
+    expect(HEADINGS.find((heading) => heading.extras?.includes('todos-full-size-link'))?.key).toBe(
+      'heading.todos_view',
     );
   });
 

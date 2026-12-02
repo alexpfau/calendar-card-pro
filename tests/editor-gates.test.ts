@@ -1003,14 +1003,15 @@ describe('the universe', () => {
     // only a card with to-do lists builds (`todos.ts` › `TODO_FIELDS`): the toolbar's Sidebar
     // Button and the To-dos page's six, from the corpus's cards with lists. Then All Layouts, List
     // and Columns gained the Day Line, which a card with lists and a calendar builds. Then every
-    // workspace gained the To-dos page's Offered On (backlog item 464). Then every workspace
-    // gained the To-dos page's Text & Spacing, its eight (backlog item 605).
+    // workspace gained the To-dos page's Offered On (backlog item 464). Then every workspace gained
+    // the full-size card's Sidebar Button (backlog item 608). Then every workspace gained the To-dos
+    // page's Text & Spacing, its eight (backlog item 605).
     expect(sizes).toEqual({
-      shared: { card: 170, calendar: 38 },
-      list: { card: 201, calendar: 39 },
-      column: { card: 193, calendar: 38 },
-      grid: { card: 192, calendar: 37 },
-      month: { card: 136, calendar: 31 },
+      shared: { card: 171, calendar: 38 },
+      list: { card: 202, calendar: 39 },
+      column: { card: 194, calendar: 38 },
+      grid: { card: 193, calendar: 37 },
+      month: { card: 137, calendar: 31 },
     });
   });
 

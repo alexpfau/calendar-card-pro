@@ -2730,6 +2730,39 @@ describe('the Day Panel', () => {
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
     expect($(card, '.todo-sb')).not.toBeNull();
   });
+
+  it('opens the sidebar on a Month of 800 px, which narrows beside it and fades in (backlog item 607)', async () => {
+    // Every animation asked for, each over at once.
+    const asked: Array<{ target: Element; keyframes: Keyframe[] }> = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, keyframes: unknown) {
+      asked.push({ target: this, keyframes: keyframes as Keyframe[] });
+      return { finished: Promise.resolve(), cancel: () => {} } as unknown as Animation;
+    };
+    try {
+      const card = await mount(
+        { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
+        800,
+      );
+      expect($(card, '.todos-button')?.getAttribute('aria-expanded')).toBe('false');
+      expect($(card, '.month-container.month-narrow')).toBeNull();
+      const panel = await openToday(card);
+      asked.length = 0;
+      panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
+      await play(card);
+      expect($(card, '.todo-sb')).not.toBeNull();
+      expect($(card, '.month-container.month-narrow')).not.toBeNull();
+      const calendar = $(card, '.content-container');
+      expect(
+        asked
+          .filter((each) => each.target === calendar)
+          .filter((each) => !each.keyframes.some((frame) => 'transform' in frame))
+          .map((each) => each.keyframes),
+      ).toEqual([[{ opacity: Constants.UI.ARRIVAL_OPACITY }, { opacity: 1 }]]);
+    } finally {
+      Element.prototype.animate = animate;
+    }
+  });
 });
 
 describe('what stays drawn as a day’s to-dos come and go', () => {

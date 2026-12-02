@@ -44,8 +44,9 @@ export interface TodoSetup {
 
 /**
  * What a card with lists hands the full-size overlay's card (`OverlayFrame.todos`), which takes
- * its to-do state from it alone: the overlay's own `todo_lists`, `todos` and `toolbar.todos` are
- * never read, so an overlay can neither add lists nor widen the lock.
+ * its to-do state from it alone: the overlay's own `todo_lists` and `todos` are never read, so an
+ * overlay can neither add lists nor widen the lock. Its `toolbar.todos` is read, as the rest of its
+ * toolbar is: whether the full-size card draws the sidebar's button is a toolbar setting.
  */
 export interface OverlayTodos {
   /** The opener's setup. */

@@ -999,10 +999,62 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(Constants.UI.ARRIVAL_OPACITY).toBe(BODY_FROM);
   });
 
+  it('fades in the form Month takes as ◧ opens and closes the sidebar beside it (backlog item 607)', async () => {
+    const card = await mount(home(), { todos: { sidebar: 'closed' } });
+    // 800 px: a wide month across the card, too wide for its column beside the sidebar.
+    deliverWidth(card, 800);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    const form = () => ($(card, '.month-container.month-narrow') ? 'narrow' : 'wide');
+    /** The calendar's animations: its slide, and its fade where its form changed. */
+    const calendar = () =>
+      on($(card, '.content-container')).map((each) =>
+        each.keyframes.some((frame) => 'transform' in frame)
+          ? { slide: [shift(each.keyframes[0]), shift(each.keyframes[1])] }
+          : { fade: each.keyframes, duration: each.options.duration, easing: each.options.easing },
+      );
+    const fade = {
+      fade: [{ opacity: Constants.UI.ARRIVAL_OPACITY }, { opacity: 1 }],
+      duration: Constants.TIMING.LAYOUT_FADE,
+      easing: 'ease-out',
+    };
+    expect(form()).toBe('wide');
+
+    played.length = 0;
+    await pressFrame(card, '.todos-button');
+    expect(form()).toBe('narrow');
+    expect(calendar()).toEqual([fade, { slide: [-272, 0] }]);
+
+    played.length = 0;
+    await pressFrame(card, '.todos-button');
+    expect(form()).toBe('wide');
+    expect(calendar()).toEqual([fade, { slide: [272, 0] }]);
+
+    // Where its form holds, it slides alone.
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    played.length = 0;
+    await pressFrame(card, '.todos-button');
+    expect(form()).toBe('wide');
+    expect(calendar()).toEqual([{ slide: [-272, 0] }]);
+  });
+
   it('plays nothing where the system asks for less motion', async () => {
     reduce = true;
     const card = await mount(home());
     await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    // Month changing its form beside the sidebar, both ways.
+    deliverWidth(card, 800);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    expect($(card, '.month-container.month-narrow')).not.toBeNull();
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    expect($(card, '.month-container.month-narrow')).toBeNull();
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
     await pressFrame(card, '[data-view="todos"]');
     await pressFrame(card, '[aria-controls="todo-rail"]');
     await pressFrame(card, '.todo-rail [data-at="today"]');

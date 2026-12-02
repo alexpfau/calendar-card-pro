@@ -92,13 +92,27 @@ export const TODOS_PAGE = 'todos';
 /** The Sidebar Button chip on Card & Header, and its reference rows elsewhere. */
 export const SIDEBAR_BUTTON: FieldId = 'card:toolbar.todos';
 
+/** The Sidebar Button chip of the card opened full size, on Full-Size Settings. */
+export const FULL_SIZE_SIDEBAR_BUTTON: FieldId = 'actions:overlay.toolbar.todos';
+
+/**
+ * Whether a chip is the Sidebar Button, the card's own or the full-size card's.
+ *
+ * @param id - A field
+ * @returns `true` for either Sidebar Button
+ */
+export function isSidebarButton(id: FieldId): boolean {
+  return id === SIDEBAR_BUTTON || id === FULL_SIZE_SIDEBAR_BUTTON;
+}
+
 /**
  * The fields only a card with lists builds, each with the kind of card it needs: `mixed` for
- * what acts beside a calendar, `apply` for what every card with a list has. The Sidebar Button
- * waits on the toolbar as well, as every other toolbar control does.
+ * what acts beside a calendar, `apply` for what every card with a list has. Each Sidebar Button
+ * waits on its toolbar as well, as every other toolbar control does.
  */
 export const TODO_FIELDS: Readonly<Record<FieldId, 'apply' | 'mixed'>> = {
   [SIDEBAR_BUTTON]: 'apply',
+  [FULL_SIZE_SIDEBAR_BUTTON]: 'apply',
   'card:todos.sidebar': 'mixed',
   'card:todos.sidebar_mode': 'mixed',
   'card:todos.sidebar_min_rows': 'mixed',
@@ -144,13 +158,13 @@ export function todoFieldApplies(id: FieldId, config: Readonly<Types.Config>): b
 
 /**
  * The toolbar controls a to-do-only card withholds, since they act on calendars: Calendar Filter,
- * View Switcher and its layouts, Search and Date Navigation (spec §18.4).
+ * View Switcher and its layouts, and Date Navigation (spec §18.4). Search stays: it finds the
+ * card's to-dos (backlog items 530 and 608).
  */
 export const CALENDAR_TOOLBAR_FIELDS: ReadonlyArray<FieldId> = [
   'card:toolbar.legend',
   'card:toolbar.view_switcher',
   'card:toolbar.view_switcher_layouts',
-  'card:toolbar.search',
   'card:toolbar.navigation',
 ];
 
@@ -160,8 +174,32 @@ export const FULL_SIZE_CALENDAR_FIELDS: ReadonlyArray<FieldId> = CALENDAR_TOOLBA
 );
 
 /**
+ * The settings a to-do-only card withholds beyond its toolbar's, since it loads no events and
+ * draws no day (backlog item 608): when its events start and which kind, the forecast, a press on a
+ * day or an event and the event locks, the refresh of its events, and the layout and days the card
+ * opened full size starts on, which opens on its To-dos view. Its card tap and hold, its time
+ * format, week start and language stay: they act on the card and its to-dos.
+ */
+export const CALENDAR_FIELDS: ReadonlyArray<FieldId> = [
+  'content:start_date_mode',
+  'content:event_type',
+  'weather:weather_entity',
+  'actions:day_tap_action',
+  'actions:event_tap_action',
+  'actions:event_hold_action',
+  'actions:open_links',
+  'actions:allow_event_edit',
+  'actions:allow_event_delete',
+  'actions:overlay.view',
+  'actions:overlay.days_to_show',
+  'actions:refresh_interval',
+  'actions:refresh_on_navigate',
+];
+
+/**
  * Whether a field waits on a calendar where the card has lists and none: a to-do field for a
- * mixed card, or a toolbar control that acts on calendars, on the card or full size.
+ * mixed card, a toolbar control that acts on calendars, on the card or full size, or a setting
+ * that acts on events alone (`CALENDAR_FIELDS`).
  *
  * @param id - Field id
  * @returns `true` for a field a to-do-only card withholds
@@ -170,7 +208,8 @@ export function needsCalendar(id: FieldId): boolean {
   return (
     TODO_FIELDS[id] === 'mixed' ||
     CALENDAR_TOOLBAR_FIELDS.includes(id) ||
-    FULL_SIZE_CALENDAR_FIELDS.includes(id)
+    FULL_SIZE_CALENDAR_FIELDS.includes(id) ||
+    CALENDAR_FIELDS.includes(id)
   );
 }
 

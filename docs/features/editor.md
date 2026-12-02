@@ -36,6 +36,7 @@ the whole card shares, and its layouts, each leading to pages of their own. Top 
 | **Card & Header**              | The title and the card's background, the toolbar and your own toolbar buttons                                                                                                                                                                |
 | **Events, Weather & Language** | The whole card's answers to a first setup's questions: Start Date, Event Type and Hide The Card When Empty, the Weather Entity, then First Day of Week, Time Format and Language; see [Events, Weather & Language](#events-weather-language) |
 | **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
+| **To-dos**                     | On a card with [to-do lists](/features/todos): how the sidebar starts, where the To-dos view is offered, completed to-dos on calendar days, and who may change to-dos; see [The To-dos Page](#the-to-dos-page)                               |
 
 Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
 setting has a value for every layout:
@@ -84,6 +85,11 @@ to each layout's Weather, where the forecast is turned on, since choosing the en
 none on. With no entity chosen yet, each link opens that layout's Weather Entity, where choosing
 one turns that layout's forecast on.
 
+A card of to-do lists alone loads no events, so Start Date, Event Type and the Forecast wait for a
+calendar there, and so do the presses on days and events, the event locks and Refresh on Taps &
+Refresh, and Full-Size Settings' Layout and Days To Show: a line under each heading names what
+waits. Format & Language stays, since the to-dos' dates and times are written in it.
+
 The **⋯** menu at the end of the search row holds **Show YAML Option Names**, remembered in this
 browser for every card, with a box that is checked while it is on. It shows each setting's YAML
 option name beside its label, and the YAML path in search results and in Stored Settings,
@@ -97,11 +103,17 @@ with when the [`overlay` action](/features/actions#opening-the-card-full-size) o
 Open Full Size button opens it over the dashboard.
 
 The page holds **Layout** and **Days To Show**, which write `view` and `days_to_show` under
-`overlay`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, with their lines and
-Arrow & Chip Size, as Card & Header draws the card's own, which write `toolbar` under `overlay`.
-Open Full Size is not among them, since the full-size card draws Close in its place. So a small
-card with a lean toolbar can open a full-size view with search, the calendar filter and adding
-events, and its own toolbar stays as it is.
+`overlay`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
+card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
+full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
+view with search, the calendar filter and adding events, and its own toolbar stays as it is.
+
+On a card with lists and a calendar, a **To-dos View** row under the toolbar names where the card
+offers its To-dos view, **Offered On** on the [To-dos page](#the-to-dos-page), and opens it there.
+It is the card's setting rather than full size's, since Full Size Only takes the view off the card
+itself; while it reads Full Size Only, the To-dos box of the full-size layout switcher is what
+offers the view.
 
 Each setting says where its value comes from: **Full-Size Default** for what the card opens with
 on its own, Grid, seven days, and a toolbar with date navigation and a view switcher offering
@@ -120,11 +132,15 @@ Below them, **Also Set for Full Size** lists whatever else `overlay` holds, set 
 with its value and **Remove**, after which the full-size card takes what it would without it, for
 most options the card's own. A count
 of days `overlay` holds for one layout, as in `overlay: { time_grid: { days_to_show: 3 } }`, is
-listed there and named under Days To Show too, as **Grid Has Its Own: 3**.
+listed there and named under Days To Show too, as **Grid Has Its Own: 3**. A line the full-size
+card never reads says so: a height, **Not in Use: full size fills the overlay**, and on a card with
+lists `todos` and `todo_lists`, **Not in Use: to-dos follow the card**, since the full-size card
+takes its lists and their settings from the card it opens from.
 
 On Taps & Refresh, while the card's tap or hold opens it full size, a line under Taps leads to the
 page and says what the card opens with, such as **Opens full size in Grid, 7 days**. So does one
-under the toolbar's controls on Card & Header while Open Full Size is on.
+under the toolbar's controls on Card & Header while Open Full Size is on, and one under To-dos View
+on the To-dos page while Offered On reads Full Size Only.
 
 ### Pages & Back
 
@@ -763,18 +779,27 @@ Rename · Delete · Due dates**.
 ### The To-dos Page
 
 The **To-dos** page holds what applies to every list: how the sidebar starts (**Sidebar**,
-**Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), **Show Completed
-To-dos** on calendar days, the sidebar's **Density** and its text under **Text & Spacing**, and
-the lock, **Allow Editing To-dos** and **Allow Deleting To-dos**. On a
-card with a calendar it opens from the
-**To-dos** row of the Layouts block, whose radio makes To-dos the layout the card opens in. On a
-card of lists alone it is under **Whole Card**, and the settings that act on a calendar wait for
-one.
+**Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), how the sidebar
+and the list rail look (**Density** and its text, under **Text & Spacing**), **Show Completed
+To-dos** on calendar days, and the lock, **Allow Editing To-dos** and **Allow Deleting To-dos**. It
+is under **Whole Card** on every card with lists, since its settings are the whole card's, in every
+layout and on the card opened full size. On a card with a calendar the **To-dos** row of the
+Layouts block, whose radio makes To-dos the layout the card opens in, opens it too, at To-dos View.
+On a card of lists alone the settings that act on a calendar wait for one, and a line names the
+headings they leave out.
 
-Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls. Where a layout
-switcher written without To-dos leaves the card no To-dos view, the To-dos page and the To-do
-Lists block say so and offer **Add To-dos to Switcher**; under **Full Size Only** they say
-nothing, since the card leaves it out by choice, and the To-dos row's radio cannot be picked.
+Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls, and Full-Size
+Settings one for the card opened full size. Where a layout switcher written without To-dos leaves
+the card no To-dos view, the To-dos page and the To-do Lists block say so and offer **Add To-dos to
+Switcher**.
+
+Under **Full Size Only** the card leaves the view out by choice, and the To-dos row's radio cannot be
+picked. Card & Header keeps its To-dos checkbox, unchecked and reading **Full Size Only**;
+Full-Size Settings shows the setting as **To-dos View** beside its own switcher; and To-dos View
+leads to Full-Size Settings. Where the full-size card offers no To-dos view either, the To-dos page
+and the To-do Lists block say so: nothing opens the card full size, with **Card Tap Action** and the
+**Open Full Size Button** to open it, or its own switcher leaves To-dos out, with **Add To-dos to
+Full-Size Switcher**.
 
 ::: details What the Editor Points Out
 

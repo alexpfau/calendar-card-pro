@@ -104,7 +104,8 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
             ...(calendars ? [bool('view_switcher')] : []),
             bool('reset'),
             bool('refresh'),
-            ...(calendars ? [bool('search')] : []),
+            // A card with lists alone searches its to-dos, so it has Search too.
+            bool('search'),
             bool('overlay'),
             ...(calendars ? [bool('navigation')] : []),
             // Which layouts the switcher offers matters only while it is on; on a card with

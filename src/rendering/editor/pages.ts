@@ -109,8 +109,9 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
 /**
  * What a page draws besides its fields, at one heading. `full-size-lines` lists what `overlay:`
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
- * page, drawn while a tap or a hold opens it; `todo-facts` is what a to-do list can do, read from
- * Home Assistant.
+ * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
+ * Offered On keeps the To-dos view for the card opened full size and something opens it;
+ * `todo-facts` is what a to-do list can do, read from Home Assistant.
  */
 export type HeadingExtra =
   | 'own-buttons'
@@ -118,6 +119,7 @@ export type HeadingExtra =
   | 'split'
   | 'full-size-lines'
   | 'full-size-link'
+  | 'todos-full-size-link'
   | 'todo-facts';
 
 /** One heading of a page, and the fields under it in order. */
@@ -137,6 +139,11 @@ export interface HeadingDef {
    */
   readonly namesDayList?: true;
   readonly fields: ReadonlyArray<readonly [FieldId, Appearance]>;
+  /**
+   * A reference row named by another string than its setting's label, where that label reads only
+   * under its home's heading: Offered On is To-dos View beside Full-Size Settings' switcher.
+   */
+  readonly referenceLabelKeys?: Readonly<Record<FieldId, string>>;
   readonly extras?: ReadonlyArray<HeadingExtra>;
   /**
    * A link to the heading on another page that answers the neighboring question, led by
@@ -824,9 +831,10 @@ export const PAGES: ReadonlyArray<PageDef> = [
   {
     // What the card opens full size with, a section of the overview of its own: what it opens in
     // and how many days, each always drawn, since each has a value of its own there
-    // (`OVERLAY_DEFAULTS`). Then its toolbar, drawn as the card's own is on Card & Header, but
-    // without Open Full Size, which the full-size card never draws, and without its own buttons,
-    // which stay YAML's. Then whatever else `overlay:` holds, which is YAML's.
+    // (`OVERLAY_DEFAULTS`). Then its toolbar, drawn as the card's own is on Card & Header, its
+    // Sidebar Button included, but without Open Full Size, which the full-size card never draws,
+    // and without its own buttons, which stay YAML's. Then whatever else `overlay:` holds, which is
+    // YAML's.
     id: 'full_size',
     titleKey: 'page.full_size',
     iconPath: mdiFullscreen,
@@ -844,6 +852,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading_toolbar',
         fields: [
           ['actions:overlay.toolbar.show', E],
+          // Its Sidebar Button on a card with lists, leading the chips as the card's own does.
+          ['actions:overlay.toolbar.todos', CONTROL],
           ['actions:overlay.toolbar.add_event', CONTROL],
           ['actions:overlay.toolbar.view_switcher', CONTROL],
           ['actions:overlay.toolbar.legend', CONTROL],
@@ -855,8 +865,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
             'actions:overlay.toolbar.view_switcher_layouts',
             { qualifies: 'actions:overlay.toolbar.view_switcher' },
           ],
+          // Where the To-dos view is offered, the card's own setting, beside the switcher's To-dos
+          // it decides while this switcher writes no list: on a card with lists and a calendar.
+          ['card:todos.view_in', 'reference'],
           ['actions:overlay.toolbar.size', A],
         ],
+        referenceLabelKeys: { 'card:todos.view_in': 'heading.todos_view' },
       },
       {
         key: 'heading.full_size_more',
@@ -867,10 +881,11 @@ export const PAGES: ReadonlyArray<PageDef> = [
     ],
   },
   {
-    // The card's to-do settings, on a card with lists alone (spec §18.3): how the sidebar starts
-    // beside the calendar, where the To-dos view is offered in its place, how to-dos show on its
-    // days, how the sidebar and the list rail look, then who may change them. The first three wait
-    // on a calendar; the rest are every list card's, but for the sidebar's own text and rows.
+    // The card's to-do settings, on a card with lists (spec §18.3), under Whole Card on every such
+    // card: how the sidebar starts beside the calendar, where the To-dos view is offered in its
+    // place, how the sidebar and the list rail look, how to-dos show on its days, then who may
+    // change them. All but the look and the lock wait on a calendar, and of the look, the
+    // sidebar's own text and rows do.
     id: 'todos',
     titleKey: 'page.todos',
     iconPath: mdiCheckboxMultipleMarkedOutline,
@@ -891,20 +906,17 @@ export const PAGES: ReadonlyArray<PageDef> = [
       {
         // The other surface beside the calendar, after the sidebar that sits beside it: where the
         // view that takes the calendar's place is offered, which most cards leave on the card.
+        // Under Full Size Only, the line leading to what full size opens with.
         key: 'heading.todos_view',
+        extras: ['todos-full-size-link'],
         fields: [['card:todos.view_in', A]],
-      },
-      {
-        // It acts on the calendar's days alone.
-        key: 'heading.todos_in_calendar',
-        fields: [['card:todos.show_completed', E]],
       },
       {
         // How the sidebar and the rail look (backlog item 605): the density that sets every size,
         // then the three kinds of text it holds, coarse to fine, each size before its color, and
         // last the row, which a set height takes out of the density's fitting. Most cards keep
-        // the density's own, so every one is added rather than shown. After In the Calendar, so on
-        // a card with lists alone the three headings it withholds whole stay one line.
+        // the density's own, so every one is added rather than shown. After To-dos View, whose rail
+        // it styles as well as the sidebar.
         key: 'heading.todos_text_spacing',
         fields: [
           ['card:todos.sidebar_density', A],
@@ -916,6 +928,11 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:todos.sidebar_secondary_color', A],
           ['card:todos.sidebar_row_height', A],
         ],
+      },
+      {
+        // It acts on the calendar's days alone.
+        key: 'heading.todos_in_calendar',
+        fields: [['card:todos.show_completed', E]],
       },
       {
         // The wall tablet's lock, where people setting up to-dos look for it.
@@ -1175,8 +1192,8 @@ export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
 
 /**
  * The To-dos page: the card's to-do settings, one value for the whole card, on a card with lists
- * alone (`todos.ts` › `todosApply`). The Layouts block's To-dos row opens it on a card with a
- * calendar; on one with lists alone it is a row under Whole Card (`wholeCardPages`).
+ * (`todos.ts` › `todosApply`). It is a row under Whole Card on every such card (`wholeCardPages`);
+ * the Layouts block's To-dos row, a card with a calendar's, opens it at To-dos View too.
  */
 export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 
@@ -1193,15 +1210,15 @@ export function isUnscopedPage(page: PageId): boolean {
 
 /**
  * The pages the overview lists under Whole Card: Card & Header, Events, Weather & Language and
- * Taps & Refresh, and To-dos on a card with lists and no calendar, whose Layouts block offers
- * no row for it (spec §18.1).
+ * Taps & Refresh, and To-dos on a card with lists, whose settings are the whole card's in every
+ * layout and on the card opened full size, with a calendar or without (backlog item 608).
  *
- * @param todoOnly - Whether the card has lists and no calendar
+ * @param lists - Whether the card has to-do lists
  * @returns The pages, in the registry's order
  */
-export function wholeCardPages(todoOnly: boolean): ReadonlyArray<PageDef> {
+export function wholeCardPages(lists: boolean): ReadonlyArray<PageDef> {
   return PAGES.filter(
-    (page) => WHOLE_CARD_PAGES.has(page.id) || (todoOnly && TODO_PAGES.has(page.id)),
+    (page) => WHOLE_CARD_PAGES.has(page.id) || (lists && TODO_PAGES.has(page.id)),
   );
 }
 

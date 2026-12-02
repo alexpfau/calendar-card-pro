@@ -512,4 +512,16 @@ describe('search in the To-dos view', () => {
     const opened = await openSearch(card);
     expect(found(opened, 'eggs')).toEqual([['No date', [['Eggs', '|Shopping']]]]);
   });
+
+  it('is drawn on a to-do-only card whatever its date navigation says, which it never draws', async () => {
+    // A to-do-only card draws no date navigation and its search pages nothing, so `navigation`
+    // does not take the magnifier away there (backlog item 608), as the editor offers Search alone.
+    const toolbar = { show: true, search: true, navigation: false };
+    const alone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING], toolbar }, home());
+    expect($(alone, '.search-button')).not.toBeNull();
+    document.body.replaceChildren();
+    // The control: on a card with a calendar it still needs the date navigation, to page to a pick.
+    const beside = await mount({ ...LIST_CARD, toolbar }, home());
+    expect($(beside, '.search-button')).toBeNull();
+  });
 });

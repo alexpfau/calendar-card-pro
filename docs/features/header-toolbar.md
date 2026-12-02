@@ -621,7 +621,8 @@ too. It is on whenever the toolbar is, beside the
 
 Type, and the matches are listed under the field by month. A pick turns the card to that day and rings the event.
 
-`search: false` takes the magnifier away, and so does `navigation: false`:
+`search: false` takes the magnifier away, and so does `navigation: false`, but on a card of
+[to-do lists](/features/todos#searching-to-dos) alone, which pages nothing:
 
 ```yaml
 type: custom:calendar-card-pro

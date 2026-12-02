@@ -46,6 +46,7 @@ import {
   type PageId,
   TODO_PAGES,
   isBorrowed,
+  isUnscopedPage,
   keepsNoLayoutCopy,
 } from './pages';
 import type { SchemaCtx } from './panels';
@@ -55,7 +56,7 @@ import * as Shown from './shown';
 import { interpolate } from './strings';
 import { type Describe, wordValue } from './summary';
 import * as TodoList from './todo-list';
-import { todoSetupOf, todosApply, todosMixed } from './todos';
+import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, storedPath } from './workspace';
@@ -1117,9 +1118,13 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
   let shared: SearchCtx | undefined;
   rows.push(calendarsRow(ctx), startingLayoutRow(ctx));
   const lists = todosApply(ctx.config);
+  const listsAlone = todoOnly(ctx.config);
   for (const page of PAGES) {
     // The To-dos page and its settings are a card with lists' alone (spec §21).
     if (TODO_PAGES.has(page.id) && !lists) continue;
+    // A card with lists alone has no layout, so no layout's topic, whose values it never reads
+    // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
+    if (listsAlone && !isUnscopedPage(page.id)) continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
       // A copy or a reference is found once, where its home is. But on a card of lists alone,

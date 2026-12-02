@@ -367,7 +367,8 @@ calendar takes new events and the action adds nothing anywhere else.
 The sidebar sits beside the calendar and shows each list's next to-dos at a glance, so a family
 sees what needs doing without leaving the month. It docks at the start of the card wherever the
 calendar keeps its layout beside it, from 720 px wide. Columns and Grid may show fewer days there,
-as on a narrower card.
+as on a narrower card, and a month shows its [narrow form](/features/month-view#the-narrow-month)
+where its days would be too narrow beside it, and its wide form again once the sidebar closes.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -474,10 +475,10 @@ the device asks for reduced motion; a new card size takes effect at once.
 :::
 
 ::: details Where the Sidebar Does Not Show
-It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too
-narrow for its wide form, or Columns or Grid that would switch to the list layout or cram their
-days, leaves it out, and its button with it. Opening and closing it refits the days Columns and
-Grid show.
+It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: Columns or
+Grid that would switch to the list layout or cram their days leave it out, and its button with it.
+Opening and closing it refits the days Columns and Grid show, and switches a month between its
+wide and narrow form where its days need it.
 In the editor's preview it starts as configured and does nothing when pressed.
 :::
 
@@ -655,8 +656,10 @@ tap_action:
 - Without a way to open the card full size, such as a `tap_action` or the toolbar's
   [full-size button](/features/header-toolbar#opening-the-card-full-size), the card has no To-dos view.
 - A card of lists alone is its To-dos view, so the option does nothing there.
-- In the [visual editor](/features/editor#to-do-lists) it is **Offered On** under **To-dos View**
-  on the To-dos page.
+- In the [visual editor](/features/editor#the-to-dos-page) it is **Offered On** under **To-dos
+  View** on the To-dos page, and Full-Size Settings shows it as **To-dos View** beside its own
+  layout switcher. The editor says so where the card ends up with no To-dos view at all, since
+  nothing opens it full size or the full-size switcher leaves To-dos out.
 
 ## ➕ Adding Events & To-dos
 
@@ -723,10 +726,11 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   up into its place; a new one opens its own room, and so does a list's add row as it opens and
   closes. To-dos on the calendar's days do the same in List, Columns and a narrow month's day
   list, while the Day Panel, Grid and a wide month change at once. **◧** slides the sidebar or the
-  rail in and out, with the calendar or the list beside it, while the arrows stay where they are,
-  and the to-dos of the page you pick in the To-dos view's rail fade in under headings and list
-  pictures that appear at once. With the system's reduce motion setting on, every change happens
-  at once instead.
+  rail in and out, with the calendar or the list beside it, while the arrows stay where they are;
+  a month that switches between its wide and narrow form as it does fades the new form in as it
+  slides. The to-dos of the page you pick in the To-dos view's rail fade in under headings and
+  list pictures that appear at once. With the system's reduce motion setting on, every change
+  happens at once instead.
 
 ::: details When a Change Does Not Save
 **Not saved** says why a change was not made, and **Not confirmed yet** means Home Assistant did not
@@ -943,9 +947,9 @@ toolbar:
   show: true
 ```
 
-| Option             | Type    | Default | Description                                                                         |
-| ------------------ | ------- | ------- | ----------------------------------------------------------------------------------- |
-| `toolbar → search` | boolean | `true`  | The magnifier, which finds events and to-dos; `navigation: false` takes it away too |
+| Option             | Type    | Default | Description                                                                                                    |
+| ------------------ | ------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| `toolbar → search` | boolean | `true`  | The magnifier, which finds events and to-dos; on a card with a calendar, `navigation: false` takes it away too |
 
 - **Open to-dos with a due date** are listed among the upcoming events by when they are due, the
   overdue ones first with their due in red. Undated ones follow under **No date**, in each list's
@@ -1024,7 +1028,8 @@ tap_action:
 
 - Its lists and `todos:`, locks included, are the card's own. `todo_lists` and `todos` under
   `overlay` change nothing there, so the full-size card adds no list and allows nothing the card
-  does not.
+  does not. Its sidebar button is its toolbar's, as its other controls are: `overlay → toolbar →
+todos` turns it off or on there.
 - `overlay → view` names a layout. `todos`, or anything else, opens Grid with a warning in the
   browser's console; it starts on To-dos only where the card shows them.
 - It offers To-dos where the card does, or where `todos → view_in: full_size` keeps the view for it,
