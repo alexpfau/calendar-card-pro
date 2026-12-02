@@ -2009,9 +2009,10 @@ function renderDayTitleFit(
 /**
  * The selected day's list, under a narrow month's weeks: the day named on one line, in full
  * where that fits and in a shorter form where it does not, then its rows, or the card's "no
- * events" where it has none. Its own space is the day's: a press there, on its name or under its
- * rows, runs `day_tap_action`, and where that runs something its name is a button that runs it on
- * the day, as List's dates are.
+ * events" where it has none. Its own space is the day's: a press on its name, or on the list of a
+ * day with nothing to list, runs `day_tap_action`, and where that runs something its name is a
+ * button that runs it on the day, as List's dates are. Among its rows, a press is a row's or
+ * nothing, between them and under them alike.
  *
  * The rows sit in a box that takes the room the card leaves the list (`.month-day-list-rows`), on
  * every day alike, so a tap from day to day never moves the card. The card fits the day's rows to
@@ -2134,6 +2135,10 @@ export function renderMonthDayList(
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
   const beside = besideHeader(leaves ? leaves.beside(todos) : nothing);
   const rowsClasses = dayListClasses(config, todoRows);
+  // Among a day's rows a press is a row's or nothing, as on one: the gaps between them, and the
+  // room under them, never add, where a finger that just missed a row lands (backlog item 603).
+  // The day's name adds, and so does the list of a day with nothing to list.
+  const rowsSlot = total > 0 ? Activation.COVERED : undefined;
 
   if (scroll) {
     return html`<div
@@ -2150,6 +2155,7 @@ export function renderMonthDayList(
         role=${focusable ? 'group' : nothing}
         aria-label=${focusable ? titles[0] : nothing}
         @scroll=${scroll.scrolled}
+        .calendarCardDaySlot=${rowsSlot}
       >
         ${rows}
       </div>
@@ -2164,7 +2170,7 @@ export function renderMonthDayList(
     ${beside}
   >
     ${header}
-    <div class="month-day-list-rows" lang=${language}>${rows}</div>
+    <div class="month-day-list-rows" lang=${language} .calendarCardDaySlot=${rowsSlot}>${rows}</div>
   </div>`;
 }
 

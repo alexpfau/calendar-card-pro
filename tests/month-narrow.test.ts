@@ -841,6 +841,32 @@ describe('the selected day', () => {
     expect(starts).toEqual([new Date(2026, 10, 19, 10), new Date(2026, 10, 19, 10)]);
   });
 
+  it('never adds from among its rows, between them or under them (backlog item 603)', async () => {
+    // Month's own 6px gap between rows, where a finger that just missed a row used to land on
+    // the day and open a new event: among the rows a press is a row's or nothing.
+    const card = await mount({ day_tap_action: { action: 'add-event' } }, 375);
+    await tap(card, day(card, 12));
+    expect(dayList(card).rows).toEqual(['Dentist', 'Football']);
+    const list = root(card).querySelector('.month-day-list')!;
+    const gaps = [...list.querySelectorAll('.event-gap-cell')];
+    expect(gaps).toHaveLength(1);
+    const added = () =>
+      dialogs
+        .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
+        .map(({ dialogParams }) => (dialogParams as PopoverParams).times?.start);
+    for (const spot of [
+      ...gaps,
+      list.querySelector('.month-day-table')!,
+      list.querySelector('.month-day-list-rows')!,
+    ]) {
+      await tap(card, spot);
+    }
+    expect(added()).toEqual([]);
+    // The day's name still adds, and holds the day.
+    await tap(card, list.querySelector('.month-day-list-header')!);
+    expect(added()).toEqual([new Date(2026, 10, 12, 10)]);
+  });
+
   it('runs day_tap_action on its day from the list, named by the day, where it runs another', async () => {
     const card = await mount(
       {

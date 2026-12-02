@@ -81,8 +81,10 @@ Wherever a day shows no event, in every layout:
   all-day event. In the grid you can also [draw the event](#drawing-an-event-in-grid-view).
 - **[Month view](/features/month-view):** the empty part of a day, and the day's name over its
   events: on a narrow month, where a tap on a day selects it, the selected day's name over its
-  list; and on a wide month, the day's name at the top of the panel a day opens in, which is
-  where the keyboard adds, as [Enter and Space open the day](#from-the-keyboard).
+  list, and its "No events" line, while a press between or under the list's rows adds nothing, so
+  a tap that just misses a row never opens a new event; and on a wide month, the day's name at the
+  top of the panel a day opens in, which is where the keyboard adds, as
+  [Enter and Space open the day](#from-the-keyboard).
 
 A tap on an event is never the day's: the tap is the event's unless its `event_tap_action` is
 `none`, and the card's then. Nor do a grid's `+N` block, which stands for several events, the week numbers,
