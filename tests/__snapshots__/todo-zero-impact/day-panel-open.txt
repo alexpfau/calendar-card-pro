@@ -1612,7 +1612,7 @@ todos: policy and lock: dom 1, activity 1
       #adopted 6219 26e276440ec52e03
       #adopted 938 be914b416c9497c7
       #adopted 130014 320ccf29600a5644
-      #adopted 1802 f81c50ed41f971cb
+      #adopted 2109 26b108e29c7dd4d3
       #comment ""
       #text "\n      "
       <dialog aria-labelledby="day-panel-day" class="light popover" style="left:332px;top:12px;" open="" data-placed="">

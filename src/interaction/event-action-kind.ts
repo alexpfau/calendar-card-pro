@@ -7,7 +7,12 @@
  * editor's own file would otherwise have to carry for this one function.
  */
 
-import { CARD_ACTION_VALUES, EVENT_DETAILS_ACTION } from '../config/constants';
+import {
+  BACK_ACTION,
+  CARD_ACTION_VALUES,
+  EVENT_DETAILS_ACTION,
+  OVERLAY_ACTION,
+} from '../config/constants';
 import * as Types from '../config/types';
 
 /**
@@ -34,4 +39,25 @@ export function eventActionKind(action: Types.ActionConfig | null | undefined): 
   if (name === EVENT_DETAILS_ACTION) return 'details';
   if ((CARD_ACTION_VALUES as ReadonlyArray<string>).includes(name)) return 'none';
   return 'forward';
+}
+
+/** The actions that take the viewer somewhere else (`actionLeaves`). */
+const LEAVING_ACTIONS: ReadonlySet<string> = new Set([
+  'navigate',
+  'url',
+  OVERLAY_ACTION,
+  BACK_ACTION,
+]);
+
+/**
+ * Whether an action takes the viewer somewhere else: another page, a link, the card full size, or
+ * back. A press in the Day Panel that runs one closes the panel first; any other opens what it
+ * opens above the panel, or runs in place, and the panel stays (backlog item 604).
+ *
+ * @param action - The action a press runs, as configured
+ * @returns Whether it leaves
+ */
+export function actionLeaves(action: Types.ActionConfig | null | undefined): boolean {
+  const name = action?.action;
+  return typeof name === 'string' && LEAVING_ACTIONS.has(name);
 }

@@ -115,7 +115,6 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  */
 export type HeadingExtra =
   | 'own-buttons'
-  | 'weather-calendar-links'
   | 'split'
   | 'full-size-lines'
   | 'full-size-link'
@@ -776,7 +775,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
         keyByView: { month: 'heading_day_list_panel' },
         namesDayList: true,
         helperKey: 'weather.event.helper',
-        extras: ['weather-calendar-links'],
         fields: [
           [`${W}event.show_conditions`, E],
           [`${W}event.show_temp`, E],
@@ -789,6 +787,70 @@ export const PAGES: ReadonlyArray<PageDef> = [
           [`${W}event.font_size`, A],
           [`${W}event.color`, A],
           [`${W}event.max_lines`, A],
+        ],
+      },
+    ],
+  },
+  {
+    // The card's to-do settings, on a card with lists (spec §18.3), under Whole Card on every such
+    // card, above Taps & Refresh (`wholeCardPages`): how the sidebar starts beside the calendar,
+    // where the To-dos view is offered in its place, how the sidebar and the list rail look, how
+    // to-dos show on its days, then who may change them. All but the look and the lock wait on a
+    // calendar, and of the look, the sidebar's own text and rows do.
+    id: 'todos',
+    titleKey: 'page.todos',
+    iconPath: mdiCheckboxMultipleMarkedOutline,
+    descriptionKey: 'page.todos.description',
+    headings: [
+      {
+        // How the sidebar starts, the one decision every wide card with a calendar needs, then two
+        // refinements most cards leave, then the toolbar's button that lets each viewer change it,
+        // which is the toolbar's.
+        key: 'heading.todos_sidebar',
+        fields: [
+          ['card:todos.sidebar', E],
+          ['card:todos.sidebar_mode', A],
+          ['card:todos.sidebar_min_rows', A],
+          ['card:toolbar.todos', 'reference'],
+        ],
+      },
+      {
+        // The other surface beside the calendar, after the sidebar that sits beside it: where the
+        // view that takes the calendar's place is offered, which most cards leave on the card.
+        // Under Full Size Only, the line leading to what full size opens with.
+        key: 'heading.todos_view',
+        extras: ['todos-full-size-link'],
+        fields: [['card:todos.view_in', A]],
+      },
+      {
+        // How the sidebar and the rail look (backlog item 605): the density that sets every size,
+        // then the three kinds of text it holds, coarse to fine, each size before its color, and
+        // last the row, which a set height takes out of the density's fitting. Most cards keep
+        // the density's own, so every one is added rather than shown. After To-dos View, whose rail
+        // it styles as well as the sidebar.
+        key: 'heading.todos_text_spacing',
+        fields: [
+          ['card:todos.sidebar_density', A],
+          ['card:todos.sidebar_list_name_font_size', A],
+          ['card:todos.sidebar_list_name_color', A],
+          ['card:todos.sidebar_todo_font_size', A],
+          ['card:todos.sidebar_todo_color', A],
+          ['card:todos.sidebar_secondary_font_size', A],
+          ['card:todos.sidebar_secondary_color', A],
+          ['card:todos.sidebar_row_height', A],
+        ],
+      },
+      {
+        // It acts on the calendar's days alone.
+        key: 'heading.todos_in_calendar',
+        fields: [['card:todos.show_completed', E]],
+      },
+      {
+        // The wall tablet's lock, where people setting up to-dos look for it.
+        key: 'heading.todos_changing',
+        fields: [
+          ['card:todos.allow_edit', E],
+          ['card:todos.allow_delete', E],
         ],
       },
     ],
@@ -877,70 +939,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
         helperKey: 'heading.full_size_more.helper',
         extras: ['full-size-lines'],
         fields: [],
-      },
-    ],
-  },
-  {
-    // The card's to-do settings, on a card with lists (spec §18.3), under Whole Card on every such
-    // card: how the sidebar starts beside the calendar, where the To-dos view is offered in its
-    // place, how the sidebar and the list rail look, how to-dos show on its days, then who may
-    // change them. All but the look and the lock wait on a calendar, and of the look, the
-    // sidebar's own text and rows do.
-    id: 'todos',
-    titleKey: 'page.todos',
-    iconPath: mdiCheckboxMultipleMarkedOutline,
-    descriptionKey: 'page.todos.description',
-    headings: [
-      {
-        // How the sidebar starts, the one decision every wide card with a calendar needs, then two
-        // refinements most cards leave, then the toolbar's button that lets each viewer change it,
-        // which is the toolbar's.
-        key: 'heading.todos_sidebar',
-        fields: [
-          ['card:todos.sidebar', E],
-          ['card:todos.sidebar_mode', A],
-          ['card:todos.sidebar_min_rows', A],
-          ['card:toolbar.todos', 'reference'],
-        ],
-      },
-      {
-        // The other surface beside the calendar, after the sidebar that sits beside it: where the
-        // view that takes the calendar's place is offered, which most cards leave on the card.
-        // Under Full Size Only, the line leading to what full size opens with.
-        key: 'heading.todos_view',
-        extras: ['todos-full-size-link'],
-        fields: [['card:todos.view_in', A]],
-      },
-      {
-        // How the sidebar and the rail look (backlog item 605): the density that sets every size,
-        // then the three kinds of text it holds, coarse to fine, each size before its color, and
-        // last the row, which a set height takes out of the density's fitting. Most cards keep
-        // the density's own, so every one is added rather than shown. After To-dos View, whose rail
-        // it styles as well as the sidebar.
-        key: 'heading.todos_text_spacing',
-        fields: [
-          ['card:todos.sidebar_density', A],
-          ['card:todos.sidebar_list_name_font_size', A],
-          ['card:todos.sidebar_list_name_color', A],
-          ['card:todos.sidebar_todo_font_size', A],
-          ['card:todos.sidebar_todo_color', A],
-          ['card:todos.sidebar_secondary_font_size', A],
-          ['card:todos.sidebar_secondary_color', A],
-          ['card:todos.sidebar_row_height', A],
-        ],
-      },
-      {
-        // It acts on the calendar's days alone.
-        key: 'heading.todos_in_calendar',
-        fields: [['card:todos.show_completed', E]],
-      },
-      {
-        // The wall tablet's lock, where people setting up to-dos look for it.
-        key: 'heading.todos_changing',
-        fields: [
-          ['card:todos.allow_edit', E],
-          ['card:todos.allow_delete', E],
-        ],
       },
     ],
   },
@@ -1209,9 +1207,11 @@ export function isUnscopedPage(page: PageId): boolean {
 }
 
 /**
- * The pages the overview lists under Whole Card: Card & Header, Events, Weather & Language and
- * Taps & Refresh, and To-dos on a card with lists, whose settings are the whole card's in every
- * layout and on the card opened full size, with a calendar or without (backlog item 608).
+ * The pages the overview lists under Whole Card: Card & Header, Events, Weather & Language, To-dos
+ * on a card with lists, whose settings are the whole card's in every layout and on the card
+ * opened full size, with a calendar or without (backlog item 608), and Taps & Refresh. To-dos
+ * comes before Taps & Refresh: with the two pages above it, it says what the card shows, and
+ * Taps & Refresh then says what a press on it does (backlog item 614).
  *
  * @param lists - Whether the card has to-do lists
  * @returns The pages, in the registry's order

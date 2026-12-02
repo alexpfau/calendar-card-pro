@@ -64,7 +64,7 @@ export const FREE_TEXT_FIELDS: ReadonlySet<EventField> = new Set([
 
 // What an event action amounts to lives in a module of its own, which the editor reads too
 // without taking this one's text handling with it.
-export { eventActionKind, type EventActionKind } from './event-action-kind';
+export { actionLeaves, eventActionKind, type EventActionKind } from './event-action-kind';
 
 //-----------------------------------------------------------------------------
 // FIELDS

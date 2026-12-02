@@ -1,9 +1,11 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import type { CSSResult } from 'lit';
 import { describe, expect, it } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
+import { DayPanel } from '../src/rendering/day-panel';
 import { cardStyles } from '../src/rendering/styles';
 
 /**
@@ -77,7 +79,11 @@ function currentColorMixes(): Array<{ where: string; property: string | null }> 
 describe('color-mix() of currentColor on Safari 16.4 and 16.5 (WebKit 256171, 257255)', () => {
   const mixes = currentColorMixes();
   const properties = [...new Set(mixes.map(({ property }) => property))].sort();
-  const readers = declarations(cardStyles.cssText).filter((d) =>
+  // The card's stylesheet, and the Day Panel's own, which marks the row whose details are open in
+  // its hover wash (backlog item 604).
+  const panelStyles = DayPanel.styles as CSSResult[];
+  const sheets = `${cardStyles.cssText}\n${panelStyles[panelStyles.length - 1].cssText}`;
+  const readers = declarations(sheets).filter((d) =>
     properties.some((name) => name !== null && reading(name).test(d.value)),
   );
 
@@ -125,7 +131,7 @@ describe('color-mix() of currentColor on Safari 16.4 and 16.5 (WebKit 256171, 25
     expect(unbased).toEqual([]);
   });
 
-  it('reads them nowhere but the card stylesheet, which the check above reads', () => {
+  it('reads them nowhere but the card stylesheet and the Day Panel’s, which the checks above read', () => {
     const uses = (text: string): number =>
       properties.reduce((n, name) => n + (name ? [...text.matchAll(reading(name))].length : 0), 0);
     const inSource = sourceFiles(ROOT).reduce((n, path) => n + uses(code(path)), 0);

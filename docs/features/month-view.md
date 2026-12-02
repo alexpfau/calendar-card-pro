@@ -267,10 +267,13 @@ month:
 Where a day has more events than its week holds, its last line reads "+2 more", and a press
 opens the day in the Day Panel: every event that day, drawn as in [the Day List](#the-day-list) of a
 narrow month, with their times, locations and the other details the card shows. A press on an
-event there closes the panel and does what a press on it in the month would, and a hold runs
-`event_hold_action`, else the card's `hold_action`. With
-`day_tap_action: add-event`, a press on the day's name at the top of the panel adds an event on
-that day, as the selected day's name does over a narrow month's list.
+event there does what a press on it in the month would, and a hold runs `event_hold_action`, else
+the card's `hold_action`. The panel stays: an event's details open above it, beside the event, and
+Escape or Back closes them and returns to the day, so you can go through its events one by one.
+Only an action that takes you elsewhere, a page, a link, the card full size or Back, closes the
+panel first. With `day_tap_action: add-event`, a press on the day's name at the top of the panel
+adds an event on that day, its form opening above the panel, as the selected day's name does over
+a narrow month's list.
 
 ::: details Limits the Day List Ignores
 The list shows the whole day whatever the list layout's own limits say: `skip_first_events`,

@@ -209,6 +209,15 @@ export interface PopoverParams {
   changed?: (draft: Draft) => undefined;
   /** Called once the popover has closed, however it closed. Returns nothing. */
   closed?: () => undefined;
+  /**
+   * Called as the popover opens, where it opens above a Day Panel that takes it along as it closes
+   * (backlog item 604).
+   *
+   * @param close - Closes the popover as Back does, throwing away what changed; a write under way
+   *   finishes first
+   * @returns What the popover calls once it has closed
+   */
+  attach?: (close: () => void) => () => void;
 }
 
 /** The repeat rule as the popover edits it. */

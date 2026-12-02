@@ -963,9 +963,10 @@ toolbar:
   the To-dos view** the magnifier finds to-dos alone, on every list, and loads no events.
 - **Checked to-dos are found where the card shows them:** in its To-dos view's **Completed**, or on
   their days with `show_completed`. A card with neither finds open to-dos only.
-- A pick opens the to-do's details beside the magnifier and pages nothing, since an undated to-do
-  has no day to page to. One deleted elsewhere in the meantime opens nothing, and the card says
-  it's no longer available.
+- A pick opens the to-do's details above the search, beside the result, and pages nothing, since an
+  undated to-do has no day to page to. The search keeps what you typed, so closing the details
+  takes you back to the results. One deleted elsewhere in the meantime opens nothing, and the card
+  says it's no longer available.
 - Checked to-dos are listed by when they were checked, where Home Assistant says, from 2025.12;
   the others follow in their lists' order.
 - A list's name is shown, never searched: "groceries" finds a to-do that says groceries, not

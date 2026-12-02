@@ -16,6 +16,7 @@ import {
   changeField,
   editLayout,
   goPage,
+  keysOf,
   lastConfig,
   mountEditor,
   openPageOf,
@@ -423,6 +424,46 @@ describe('the event-part chips', () => {
   });
 });
 
+describe('the event-part chips, a calendar setting its own (backlog item 612)', () => {
+  /** The line under the parts naming each calendar that sets its own, and its links. */
+  const calendarsLine = (editor: Editor) => {
+    const line = editor.shadowRoot!.querySelector<HTMLElement>(
+      '[data-heading="heading_details"] > .field-line .field-note',
+    );
+    return {
+      text: line?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      links: [...(line?.querySelectorAll<HTMLButtonElement>('button') ?? [])],
+    };
+  };
+
+  it('names each calendar with the parts it sets, in the card’s order, and opens it', async () => {
+    const editor = await mount({
+      entities: [
+        'calendar.anna',
+        { entity: 'calendar.bin_day', show_time_left: true },
+        { entity: 'calendar.ben', show_location: false, show_countdown: true },
+      ],
+    });
+    await goPage(editor, 'events');
+    const { text, links } = calendarsLine(editor);
+    expect(text).toBe(
+      'Set on Calendars: calendar.bin_day (Time Left) calendar.ben (Location, Countdown)',
+    );
+    const ben = keysOf(editor, 'entry')[2];
+    links[1]!.click();
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector(`[data-page="entry:${ben}"]`)).not.toBeNull();
+  });
+
+  it('draws no such line where no calendar sets a part', async () => {
+    const editor = await mount({
+      entities: ['calendar.anna', { entity: 'calendar.ben', accent_color: '#64b5f6' }],
+    });
+    await goPage(editor, 'events');
+    expect(calendarsLine(editor).text).toBe('');
+  });
+});
+
 describe('the toolbar on Card & Header', () => {
   it('draws the controls as chips only while the toolbar is shown, under Show Toolbar', async () => {
     const editor = await mount();
@@ -577,5 +618,21 @@ describe('the toolbar on Card & Header', () => {
       'Menu ✓',
       'Chips',
     ]);
+  });
+});
+
+describe('the event-part chips’ calendars on a card with to-do lists (backlog item 612)', () => {
+  it('names the calendars alone, never a list', async () => {
+    const editor = await mount({
+      entities: ['calendar.anna', { entity: 'calendar.ben', show_location: false }],
+      todo_lists: ['todo.chores'],
+    });
+    await goPage(editor, 'events');
+    const line = editor.shadowRoot!.querySelector<HTMLElement>(
+      '[data-heading="heading_details"] > .field-line .field-note',
+    );
+    expect(line?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Set on Calendars: calendar.ben (Location)',
+    );
   });
 });

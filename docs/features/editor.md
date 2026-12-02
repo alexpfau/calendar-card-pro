@@ -35,8 +35,8 @@ the whole card shares, and its layouts, each leading to pages of their own. Top 
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Card & Header**              | The title and the card's background, the toolbar and your own toolbar buttons                                                                                                                                                                |
 | **Events, Weather & Language** | The whole card's answers to a first setup's questions: Start Date, Event Type and Hide The Card When Empty, the Weather Entity, then First Day of Week, Time Format and Language; see [Events, Weather & Language](#events-weather-language) |
-| **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
 | **To-dos**                     | On a card with [to-do lists](/features/todos): how the sidebar starts, where the To-dos view is offered, completed to-dos on calendar days, and who may change to-dos; see [The To-dos Page](#the-to-dos-page)                               |
+| **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
 
 Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
 setting has a value for every layout:
@@ -385,10 +385,11 @@ which layout they are about, and a calendar's page is about every layout the car
 | **Grid Default: 12px**                                 | after the layout's icon | Under Layout Defaults: Grid stores nothing and uses its own default                                                                                                    |
 | **Uses Grid's Default, Not 15px From Layout Defaults** | after the layout's icon | Under Grid: Layout Defaults stores a value Grid's own default takes over from                                                                                          |
 
-Under a card-wide setting that some calendars set for themselves, such as Event Locations, a
+Under a card-wide setting that some calendars set for themselves, such as Accent Color, a
 line reads **Set on Calendars:** with the name of each calendar entry that stores its own value,
-as in **Set on Calendars: Ben, Bin Day**. Unlike the facts above, those names can be pressed:
-each opens that entry's page.
+as in **Set on Calendars: Ben, Bin Day**. Under the event parts, each entry is named with the
+parts it sets, as in **Set on Calendars: Ben (Location, Countdown)**. Unlike the facts above,
+those names can be pressed: each opens that entry's page.
 
 A setting with a stored value is always open, with **Reset** in plain view right after **Set**,
 on the side away from ⓘ. **Reset (In the Day Header)** keeps the setting open and names the value
@@ -1039,7 +1040,7 @@ Assistant's code editor, ends what Undo can reach.
 **Stored Settings**, under **More** on the overview, lists every value this card stores, in
 words, grouped by where it lives: **Whole Card** for settings with one value for every layout,
 **Layout Defaults** for the values every layout uses unless it has its own, then each layout,
-each calendar entry and each to-do list. It lists a value written equal to its default, one stored but not in
+each calendar entry, each to-do list, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
 use, and a line written as `null` or empty, too; an action written as `null` reads **Nothing**. Anything not listed uses its default; a card that stores nothing says **No Stored
 Settings**.
 
@@ -1056,8 +1057,12 @@ Pressing a line opens its actions under it:
 A layout's group adds **Reset All in Grid**. A line written at its default says **Same as the
 Default**, one stored but not in use says when it would apply, and a line under Layout Defaults
 says, a line per layout, which layouts keep a value of their own (**Grid Has Its Own**) or a
-default of their own (**Grid Default**). Lines the editor does not own, such as options it
-does not know or a to-do list named a second time, are listed under **Kept as Written**, and the editor keeps them exactly as written.
+default of their own (**Grid Default**). Under **Full Size**, Full-Size Settings' own settings
+open their actions as any line does; the other lines are named and tagged as
+[Also Set for Full Size](#full-size-settings) names and tags them, and **Go to Full-Size Settings**
+removes them there. Lines the editor does not own, such as options it does not know or a to-do
+list named a second time, are listed under **Kept as Written**, and the editor keeps them exactly
+as written.
 
 ## ⚖️ View Exceptions
 

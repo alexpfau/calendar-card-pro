@@ -13,7 +13,7 @@
  * Wednesday, November 18, 2026, 10:00 UTC; Mondays first, so home's six weeks run from Monday,
  * October 26 to Sunday, December 6. Names are invented.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
@@ -359,11 +359,13 @@ function hass(): Types.Hass {
       const to = Date.parse(params.get('end')!);
       const at = (point: { date?: string; dateTime?: string }) =>
         Date.parse(point.dateTime ?? `${point.date}T00:00:00Z`);
-      return Promise.resolve(
-        [...EVENTS, ...extraEvents]
-          .filter((event) => event.calendar === id && at(event.start) < to && at(event.end) > from)
-          .map(({ calendar: _calendar, ...event }) => ({ ...event })),
-      );
+      const found = [...EVENTS, ...extraEvents]
+        .filter((event) => event.calendar === id && at(event.start) < to && at(event.end) > from)
+        .filter((event) => !deleted.has(event.summary))
+        .map(({ calendar: _calendar, ...event }) => ({ ...event }));
+      return fetchDelay
+        ? new Promise((resolve) => setTimeout(() => resolve(found), fetchDelay))
+        : Promise.resolve(found);
     }),
     callService: vi.fn(),
   } as unknown as Types.Hass;
@@ -383,6 +385,10 @@ const BASE = {
 let dialogs: Array<{ dialogTag: string; dialogParams: unknown }> = [];
 /** Events a test adds to the fixture's, for the days it alone reads. */
 let extraEvents: RawEvent[] = [];
+/** Events deleted since the test began, by title, which Home Assistant no longer returns. */
+let deleted = new Set<string>();
+/** How long Home Assistant takes to answer a fetch, in milliseconds; at once where 0. */
+let fetchDelay = 0;
 /** The dialog manager's stand-in, while a test plays one (`playDialogManager`). */
 let manager: ((event: Event) => void) | null = null;
 let hassActions: Array<{ action: string; config: Record<string, unknown> }> = [];
@@ -509,6 +515,8 @@ beforeEach(() => {
   globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
   dialogs = [];
   extraEvents = [];
+  deleted = new Set();
+  fetchDelay = 0;
   hassActions = [];
   document.addEventListener('show-dialog', record);
   // Room for eight rows, so a test that reads a day's rows reads them all.
@@ -1509,7 +1517,7 @@ describe('the list fitted to its room', () => {
     expect(deepActive()).toBe(more);
   });
 
-  it('opens its panel, and a row’s popover, beside its words, as a wide day’s does', async () => {
+  it('opens its panel beside its words, as a wide day’s does, and a row’s popover beside the row', async () => {
     extraEvents = NINE;
     layOut({ room: 200 });
     const manager = playDialogManager();
@@ -1533,12 +1541,20 @@ describe('the list fitted to its room', () => {
       const anchor = (dialogs[0].dialogParams as DayPanelParams).anchor!;
       expect(anchor.rect).toEqual({ left: 24, top: 472, right: 90, bottom: 501 });
 
-      [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.event-button')]
-        .find((button) => text(button).startsWith('Errand 5'))!
-        .click();
+      // A row's details open above the panel, beside the row (backlog item 604).
+      const errand = [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.event-button')].find(
+        (button) => text(button).startsWith('Errand 5'),
+      )!;
+      errand.getBoundingClientRect = () => new DOMRect(30, 520, 300, 24);
+      errand.click();
       await afterClose(card);
       const opened = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
-      expect((opened[0].dialogParams as PopoverParams).anchor?.rect).toEqual(anchor.rect);
+      expect((opened[0].dialogParams as PopoverParams).anchor?.rect).toEqual({
+        left: 30,
+        top: 520,
+        right: 330,
+        bottom: 544,
+      });
     } finally {
       words.mockRestore();
     }
@@ -1651,6 +1667,11 @@ describe('the day panel', () => {
     [...(panel?.shadowRoot?.querySelectorAll('.day-panel-rows td.event .event-title') ?? [])].map(
       (title) => text(title),
     );
+  /** A row's event button, by its title. */
+  const rowNamed = (panel: PanelUnderTest, title: string) =>
+    [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.event-button')].find((button) =>
+      text(button).startsWith(title),
+    )!;
 
   async function open(config: Record<string, unknown> = {}) {
     const manager = playDialogManager();
@@ -1743,10 +1764,9 @@ describe('the day panel', () => {
     }
   });
 
-  it('gives focus back to the day after a row picked by key opens a popover, with less motion', async () => {
-    // Closed at once, the panel has focus back on the day before Home Assistant's manager hears,
-    // blurs it and puts it back a render later; the row's popover opens in between. It opened on
-    // nothing then, so closing it gave focus back to nothing.
+  it('gives focus back to the row after a row picked by key opens its details above, with less motion', async () => {
+    // Closed at once, as less motion closes it, the details give focus back to the row they opened
+    // from, in the panel that stays (backlog item 604).
     const media = vi
       .spyOn(window, 'matchMedia')
       .mockImplementation(
@@ -1756,22 +1776,17 @@ describe('the day panel', () => {
     try {
       const manager = playDialogManager([DAY_PANEL_TAG, EVENT_POPOVER_TAG]);
       const card = await mount({ event_tap_action: { action: 'details' } });
-      const cell = root(card).querySelector<HTMLElement>(
-        '.month-day[aria-label^="Tuesday, November 10, 2026"]',
-      )!;
       more(card).click();
       await settle(card);
       const panel = manager.panel()!;
       await panel.updateComplete;
-      const review = [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.event-button')].find(
-        (button) => text(button).startsWith('Review'),
-      )!;
+      const review = rowNamed(panel, 'Review');
       review.focus();
       review.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
       );
       await afterClose(card);
-      expect(isOpen(panel)).toBe(false);
+      expect(isOpen(panel)).toBe(true);
       const popover = manager.dialog(EVENT_POPOVER_TAG)!;
       await popover.updateComplete;
       const dialog = popover.shadowRoot!.querySelector('dialog')!;
@@ -1783,50 +1798,189 @@ describe('the day panel', () => {
       if (dialog.open) dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
       await afterClose(card);
       expect(dialog.open).toBe(false);
-      expect(deepActive()).toBe(cell);
+      expect(isOpen(panel)).toBe(true);
+      expect(deepActive()).toBe(review);
     } finally {
       media.mockRestore();
     }
   });
 
-  it('closes on a row, and runs what a tap on the event runs on the card', async () => {
-    const { card, panel } = await open({ event_tap_action: { action: 'details' } });
-    const review = [...panel!.shadowRoot!.querySelectorAll<HTMLElement>('.event-button')].find(
-      (button) => text(button).startsWith('Review'),
-    )!;
+  it('stacks a row’s details above it, the row marked, and takes them along as it closes (604)', async () => {
+    const manager = playDialogManager([DAY_PANEL_TAG, EVENT_POPOVER_TAG]);
+    const card = await mount({ event_tap_action: { action: 'details' } });
+    more(card).click();
+    await settle(card);
+    const panel = manager.panel()!;
+    await panel.updateComplete;
+    const review = rowNamed(panel, 'Review');
     review.click();
     await afterClose(card);
-    expect(isOpen(panel)).toBe(false);
+    // The panel stays; the details open above it, and the row is marked while they are open.
+    expect(isOpen(panel)).toBe(true);
     const opened = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
     expect(
       opened.map(({ dialogParams }) => (dialogParams as PopoverParams).entry?.summary),
     ).toEqual(['Review']);
     expect((opened[0].dialogParams as PopoverParams).calendarId).toBe(BEN);
+    expect(review.hasAttribute('data-stacked')).toBe(true);
+    const popover = manager.dialog(EVENT_POPOVER_TAG)!;
+    await popover.updateComplete;
+    expect(isOpen(popover)).toBe(true);
+    // Escape closes the details alone, and the mark goes with them.
+    popover
+      .shadowRoot!.querySelector('dialog')!
+      .dispatchEvent(new Event('cancel', { cancelable: true }));
+    await afterClose(card);
+    expect(isOpen(popover)).toBe(false);
+    expect(isOpen(panel)).toBe(true);
+    expect(review.hasAttribute('data-stacked')).toBe(false);
+    // Opened again, the panel's Close takes them along.
+    review.click();
+    await afterClose(card);
+    expect(isOpen(popover)).toBe(true);
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-close')!.click();
+    await afterClose(card);
+    expect(isOpen(panel)).toBe(false);
+    expect(isOpen(popover)).toBe(false);
+    expect(review.hasAttribute('data-stacked')).toBe(false);
   });
 
-  it('opens a row’s popover where the panel opened, from its day’s "+N more"', async () => {
-    // happy-dom lays nothing out, so "+N more" is given a box; the rows keep none.
+  it('stays for an action run in place, and closes before one that leaves runs (604)', async () => {
+    const pressReview = async (action: Record<string, unknown>) => {
+      const { card, panel } = await open({ event_tap_action: action });
+      rowNamed(panel!, 'Review').click();
+      await afterClose(card);
+      const stays = isOpen(panel);
+      const ran = hassActions.map(({ config }) => (config.tap_action as { action: string }).action);
+      card.remove();
+      panel?.remove();
+      hassActions = [];
+      dialogs = [];
+      return { open: stays, ran };
+    };
+    expect(await pressReview({ action: 'more-info' })).toEqual({ open: true, ran: ['more-info'] });
+    expect(
+      await pressReview({ action: 'perform-action', perform_action: 'script.turn_on' }),
+    ).toEqual({ open: true, ran: ['perform-action'] });
+    expect(await pressReview({ action: 'navigate', navigation_path: '/lovelace/day' })).toEqual({
+      open: false,
+      ran: ['navigate'],
+    });
+    expect(await pressReview({ action: 'url', url_path: 'https://example.com' })).toEqual({
+      open: false,
+      ran: ['url'],
+    });
+  });
+
+  it('hands focus down its rows when the row whose details close has left (604)', async () => {
+    const manager = playDialogManager([DAY_PANEL_TAG, EVENT_POPOVER_TAG]);
+    const card = await mount({ event_tap_action: { action: 'details' } });
+    more(card).click();
+    await settle(card);
+    const panel = manager.panel()!;
+    await panel.updateComplete;
+    const popover = () => manager.dialog(EVENT_POPOVER_TAG)!;
+    /**
+     * Opens a row's details as a press does, focusing it, deletes its event as they would, and
+     * closes them.
+     */
+    const deleteFrom = async (title: string) => {
+      rowNamed(panel, title).focus();
+      rowNamed(panel, title).click();
+      await afterClose(card);
+      deleted.add(title);
+      const params = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG).pop()!
+        .dialogParams as PopoverParams;
+      params.updated(params.calendarId);
+      await afterClose(card);
+      popover()
+        .shadowRoot!.querySelector('dialog')!
+        .dispatchEvent(new Event('cancel', { cancelable: true }));
+      await afterClose(card);
+      expect(isOpen(panel)).toBe(true);
+      return text(deepActive());
+    };
+    // The row in its place, then the one before it where it was the last.
+    expect(await deleteFrom('Review')).toMatch(/^Lunch with Ben/);
+    expect(await deleteFrom('Gym')).toMatch(/^Planning/);
+  });
+
+  it.each([
+    ['with motion', false],
+    ['with less motion', true],
+  ])(
+    'hands focus down its rows when the row leaves after its details have closed, %s (604)',
+    async (_name, less) => {
+      // A slow calendar: the write's refresh draws the panel a second after the details closed and
+      // Home Assistant put focus back on the row, and the card draws in between, as it does as the
+      // refresh begins, rebuilding every row's event. A card without lists keeps its rows by their
+      // place, so a middle row's element draws the row in its place and keeps focus; the last row's
+      // element leaves with focus in it, which goes to the row before.
+      const media = less
+        ? vi
+            .spyOn(window, 'matchMedia')
+            .mockImplementation(
+              (query: string) =>
+                ({ matches: query.includes('prefers-reduced-motion: reduce') }) as MediaQueryList,
+            )
+        : undefined;
+      onTestFinished(() => media?.mockRestore());
+      const manager = playDialogManager([DAY_PANEL_TAG, EVENT_POPOVER_TAG]);
+      const card = await mount({ event_tap_action: { action: 'details' } });
+      more(card).click();
+      await settle(card);
+      const panel = manager.panel()!;
+      await panel.updateComplete;
+      const popover = () => manager.dialog(EVENT_POPOVER_TAG)!;
+      fetchDelay = 1000;
+      /** Opens a row's details, deletes its event and closes them before the refresh is drawn. */
+      const deleteFrom = async (title: string) => {
+        rowNamed(panel, title).focus();
+        rowNamed(panel, title).click();
+        await afterClose(card);
+        deleted.add(title);
+        const params = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG).pop()!
+          .dialogParams as PopoverParams;
+        params.updated(params.calendarId);
+        popover()
+          .shadowRoot!.querySelector('dialog')!
+          .dispatchEvent(new Event('cancel', { cancelable: true }));
+        await afterClose(card);
+        expect(rows(panel)).toContain(title);
+        expect(text(deepActive())).toMatch(new RegExp(`^${title}`));
+        card.requestUpdate();
+        await afterClose(card);
+        expect(text(deepActive())).toMatch(new RegExp(`^${title}`));
+        vi.advanceTimersByTime(fetchDelay);
+        await afterClose(card);
+        expect(rows(panel)).not.toContain(title);
+        expect(isOpen(panel)).toBe(true);
+        return text(deepActive());
+      };
+      expect(await deleteFrom('Review')).toMatch(/^Lunch with Ben/);
+      expect(await deleteFrom('Gym')).toMatch(/^Planning/);
+    },
+  );
+
+  it('opens a row’s details beside the row, without a pointer of the panel’s own (604)', async () => {
+    // happy-dom lays nothing out, so the row is given a box.
     const manager = playDialogManager();
     const card = await mount({ event_tap_action: { action: 'details' } });
-    more(card).getBoundingClientRect = () => new DOMRect(500, 300, 80, 20);
     more(card).click();
     await settle(card);
     const panel = manager.panel();
     await panel?.updateComplete;
-    const anchor = (dialogs[0].dialogParams as DayPanelParams).anchor!;
-    expect(anchor).toMatchObject({ x: 540, y: 310 });
-
-    [...panel!.shadowRoot!.querySelectorAll<HTMLElement>('.event-button')]
-      .find((button) => text(button).startsWith('Review'))!
-      .click();
+    const review = rowNamed(panel!, 'Review');
+    review.getBoundingClientRect = () => new DOMRect(520, 340, 300, 24);
+    review.click();
     await afterClose(card);
     const opened = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
     expect(opened).toHaveLength(1);
     // Without a pointer of the panel's own: the row's click has no events left to send.
     expect((opened[0].dialogParams as PopoverParams).anchor).toEqual({
-      x: anchor.x,
-      y: anchor.y,
-      rect: anchor.rect,
+      x: 670,
+      y: 352,
+      rect: { left: 520, top: 340, right: 820, bottom: 364 },
     });
   });
 
@@ -1855,17 +2009,18 @@ describe('the day panel', () => {
     expect(text(panel.shadowRoot!.getElementById(add.getAttribute('aria-describedby')!))).toBe(
       'Tuesday, November 10, 2026',
     );
-    const anchor = (dialogs[0].dialogParams as DayPanelParams).anchor!;
+    add.getBoundingClientRect = () => new DOMRect(540, 120, 200, 24);
 
+    // The add form opens above the panel, which stays, beside its title (backlog item 604).
     add.click();
     await afterClose(card);
-    expect(isOpen(panel)).toBe(false);
+    expect(isOpen(panel)).toBe(true);
     const opened = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
     expect(opened).toHaveLength(1);
     const params = opened[0].dialogParams as PopoverParams;
     expect(params.entry).toBeUndefined();
     expect(params.times?.start).toEqual(new Date(2026, 10, 10, 10));
-    expect(params.anchor?.rect).toEqual(anchor.rect);
+    expect(params.anchor?.rect).toEqual({ left: 540, top: 120, right: 740, bottom: 144 });
   });
 
   it('runs day_tap_action on its day from its title, named by the day, where it runs another', async () => {
@@ -1931,6 +2086,17 @@ describe('the day panel', () => {
       expect(hassActions.map(({ action, config }) => [action, config.hold_action])).toEqual([
         ['hold', NAVIGATE],
       ]);
+    });
+
+    it('keeps the panel for a hold that runs in place, as a tap does (604)', async () => {
+      const { card, panel } = await open({
+        event_tap_action: { action: 'details' },
+        event_hold_action: { action: 'more-info' },
+      });
+      await press(card, panel!, 600);
+      expect(isOpen(panel)).toBe(true);
+      expect(popovers()).toEqual([]);
+      expect(hassActions.map(({ action }) => action)).toEqual(['hold']);
     });
 
     it('runs the card’s hold_action where the event has no hold of its own', async () => {

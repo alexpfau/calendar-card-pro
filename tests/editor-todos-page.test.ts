@@ -284,6 +284,30 @@ describe('the To-dos page on a card with a list and a calendar', () => {
   });
 });
 
+describe('Whole Card’s rows on a card with lists (backlog item 614)', () => {
+  for (const [name, config] of [
+    ['with a calendar', mixed()],
+    ['with lists alone', todoOnly()],
+  ] as const) {
+    it(`lists To-dos above Taps & Refresh, ${name}`, async () => {
+      const editor = await mountEditor(config);
+      const group = editor
+        .shadowRoot!.querySelector('[data-focus="nav:todos"]')!
+        .closest<HTMLElement>('.row-group')!;
+      expect(
+        [...group.querySelectorAll<HTMLElement>('[data-focus^="nav:"]')].map(
+          (row) => row.dataset.focus,
+        ),
+      ).toEqual([
+        'nav:card_header',
+        'nav:events_weather_language',
+        'nav:todos',
+        'nav:taps_refresh',
+      ]);
+    });
+  }
+});
+
 describe('Back from the To-dos page', () => {
   it.each([
     ['Whole Card’s, with a calendar', mixed(), 'nav:todos', '.row-group'],
