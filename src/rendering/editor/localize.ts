@@ -254,7 +254,9 @@ export function computeSubformHelper(
   path: ReadonlyArray<string>,
   scope?: ReadonlySet<Types.EffectiveView>,
 ): string | undefined {
-  const own = lookup(language, `${qualifiedKey(schema.name, path)}.helper`);
+  // A node's own key, where it states one (`titleKey`), as its label resolves: a to-do list's
+  // label fields name a calendar's strings, and lost their helpers to the key their place implies.
+  const own = lookup(language, `${stringKey(schema, path)}.helper`);
   const applicability = scopeNote(language, scope, schema.name, view);
 
   if (applicability === undefined) return own;

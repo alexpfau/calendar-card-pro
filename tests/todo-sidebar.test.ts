@@ -2400,19 +2400,81 @@ describe('a sidebar block’s peek', () => {
     expect(requests.slice(before).map((each) => each.dialogTag)).not.toContain(DAY_PANEL_TAG);
     expect(requests.length).toBeGreaterThan(before);
     expect(isOpen(card, panel)).toBe(true);
-    // Checked off in it: it stays where it is, checked, while the write is on its way...
+    // Checked off in it: it stays where it is, checked, through its cancel window...
+    const order = rowsOf(panel).map((each) => each.title);
     const ring = () => row('Paint the fence').querySelector('input.todo-ring') as HTMLInputElement;
     ring().click();
-    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await vi.advanceTimersByTimeAsync(100);
     await settle([card, panel]);
     expect(ring().checked).toBe(true);
-    // ...and where Home Assistant refuses it, the peek says so itself, as the card behind it is
-    // inert.
+    // ...and leaves as the write is sent, as it does from a day's Day Panel (backlog item 609)...
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    await settle([card, panel]);
+    expect(rowsOf(panel).map((each) => each.title)).toEqual(
+      order.filter((title) => title !== 'Paint the fence'),
+    );
+    // ...and where Home Assistant refuses it, it comes back in its place, open and saying so, and
+    // the peek says so itself, as the card behind it is inert.
     at.fake.calls[at.fake.calls.length - 1].reject({ code: 'failed', message: 'Refused' });
     await vi.advanceTimersByTimeAsync(100);
     await settle([card, panel]);
+    expect(rowsOf(panel).map((each) => each.title)).toEqual(order);
+    expect(ring().checked).toBe(false);
+    expect(text(row('Paint the fence').querySelector('.todo-line-status'))).toMatch(/^Not saved/);
     expect(text(root.querySelector('.todo-peek [role="status"]'))).toMatch(
       /^Paint the fence: Not saved/,
     );
+  });
+
+  it('lets a row go once its check-off lands, and one completed elsewhere at once', async () => {
+    // Backlog item 609: the peek kept every checked-off to-do drawn for its whole life.
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const titles = () => rowsOf(panel).map((each) => each.title);
+    const order = titles();
+    expect(order).toContain('Paint the fence');
+    (
+      bodyOf(panel, 'Paint the fence')!
+        .closest('.todo-row')!
+        .querySelector('input.todo-ring') as HTMLInputElement
+    ).click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card, panel]);
+    // Home Assistant takes it, and the next snapshot has it completed: it stays gone.
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    const completed = (uids: string[]) =>
+      CHORE_ITEMS.map((item) =>
+        uids.includes((item as { uid: string }).uid) ? { ...item, status: 'completed' } : item,
+      );
+    at.fake.push(CHORES, completed(['p1']));
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(titles()).toEqual(order.filter((title) => title !== 'Paint the fence'));
+    // Another device completes one: it leaves as a deleted one does, the rest staying put.
+    at.fake.push(CHORES, completed(['p1', 'v1']));
+    await settle([card, panel]);
+    expect(titles()).toEqual(
+      order.filter((title) => title !== 'Paint the fence' && title !== 'Vacuum'),
+    );
+  });
+
+  it('hands focus on from a row its check-off took away', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    // Pressed with a pointer, its ring keeps focus but not the window, which only keyboard focus
+    // holds open; the row leaves with the send and hands focus down the chain.
+    const ring = bodyOf(panel, 'Vacuum')!
+      .closest('.todo-row')!
+      .querySelector('input.todo-ring') as HTMLInputElement;
+    ring.focus();
+    ring.click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card, panel]);
+    expect(rowsOf(panel).map((each) => each.title)).not.toContain('Vacuum');
+    expect(focusedTitle(panel)).toBe('Paint the fence');
   });
 });

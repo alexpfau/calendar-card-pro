@@ -205,7 +205,7 @@ export function normalizeItems(listId: string, payload: unknown, seq: number): T
   if (!Array.isArray(raw)) return null;
   const counts = new Map<string, number>();
   for (const item of raw) {
-    if (!item || typeof item !== 'object' || typeof item.summary !== 'string') return null;
+    if (!item || typeof item !== 'object') return null;
     const uid = item.uid;
     if (typeof uid === 'string' && uid) counts.set(uid, (counts.get(uid) ?? 0) + 1);
   }
@@ -218,7 +218,9 @@ export function normalizeItems(listId: string, payload: unknown, seq: number): T
       uid,
       identity: uid !== null && counts.get(uid) === 1,
       providerIndex,
-      summary: item.summary as string,
+      // Optional in Home Assistant, and pushed as null: an item without one is untitled, not a
+      // reason to drop its whole list (RV1 finding 27).
+      summary: typeof item.summary === 'string' ? item.summary : '',
       description:
         typeof item.description === 'string' && item.description ? item.description : null,
       state: item.status === 'completed' ? 'completed' : 'open',
