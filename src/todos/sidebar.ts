@@ -173,16 +173,16 @@ export function createSidebar(
   let generation = 0;
   /**
    * What a drop's move changed in the held plan, by the moved row's key, and the plan it changed
-   * (backlog item 606): the block it left, and whether a row came up from under "+N more" there; the
-   * block it joined, and whether that block's last row went under it. Its end undoes these alone,
-   * since another drop may have changed the same blocks since.
+   * (backlog item 606): the block it left and the block it joined, each with how many slots it drew
+   * before the drop. Its end undoes this drop alone, by the lists' order as it is then, since
+   * another drop may have changed the same blocks since.
    */
   const landingsHeld = new Map<
     string,
     {
       readonly plan: number;
-      source?: { readonly key: string; readonly pulled: boolean };
-      target?: { readonly key: string; readonly pushed: boolean };
+      source?: { readonly key: string; readonly size: number };
+      target?: { readonly key: string; readonly size: number };
     }
   >();
   let pointerDown = false;
@@ -417,6 +417,45 @@ export function createSidebar(
   };
 
   /**
+   * Takes a block's slots down to a count, the rows its list draws last going first; a slot whose
+   * row left keeps its place.
+   *
+   * @param slots - The slots, changed in place
+   * @param order - The list's rows in the order drawn
+   * @param size - The count
+   */
+  const trimTo = (slots: string[], order: readonly string[], size: number) => {
+    while (slots.length > size) {
+      const at = slots.reduce(
+        (last, key, index) =>
+          order.indexOf(key) > (last < 0 ? -1 : order.indexOf(slots[last])) ? index : last,
+        -1,
+      );
+      if (at < 0) return;
+      slots.splice(at, 1);
+    }
+  };
+
+  /**
+   * Brings a block's slots up to a count, each time with the first of its list's rows it holds no
+   * slot for, where its list draws it.
+   *
+   * @param slots - The slots
+   * @param order - The list's rows in the order drawn
+   * @param size - The count
+   * @returns The slots
+   */
+  const fillTo = (slots: string[], order: readonly string[], size: number): string[] => {
+    let next = slots;
+    while (next.length < size) {
+      const key = order.find((each) => !next.includes(each));
+      if (key === undefined) break;
+      next = slotIn(next, order, key);
+    }
+    return next;
+  };
+
+  /**
    * A drop here started moving a row to another list (backlog item 606): though the sidebar is
    * held, since the viewer moved it, the row leaves its block at once, the next of its list's rows
    * taking its place where the block is cut short, and it joins the block of the list it was
@@ -437,7 +476,7 @@ export function createSidebar(
           const slots = block.slots.filter((key) => key !== landing.row.key);
           const next = block.more && order.find((key) => !slots.includes(key));
           if (next) slots.push(next);
-          saved.source = { key: block.key, pulled: !!next };
+          saved.source = { key: block.key, size: block.slots.length };
           return { ...block, slots, status: slots.length || block.more ? block.status : 'allDone' };
         }
         if (block.key === `list:${landing.target}` && order.includes(landing.key)) {
@@ -445,7 +484,7 @@ export function createSidebar(
           // Past the last row a block cut short draws, it is under the block's "+N more".
           if (block.more && slots[slots.length - 1] === landing.key) return block;
           if (block.more) slots.pop();
-          saved.target = { key: block.key, pushed: block.more };
+          saved.target = { key: block.key, size: block.slots.length };
           return { ...block, slots, status: block.status === 'allDone' ? undefined : block.status };
         }
         return block;
@@ -457,9 +496,10 @@ export function createSidebar(
   /**
    * A drop's move ended (backlog item 606): the held plan draws what each list holds, undoing what
    * that drop changed and nothing another drop did since. The copy takes its stand-in's slot where
-   * the move confirmed one, else the stand-in leaves and the row its block put under "+N more"
-   * comes back; and where the move left the original, it comes back where its list draws it, the
-   * row that came up for it going under "+N more" again.
+   * the move confirmed one, else the stand-in leaves; and where the move left the original, it
+   * comes back where its list draws it. A block cut short then draws as many slots as it did before
+   * the drop, the first of its list's rows it holds no slot for coming up from under "+N more", or
+   * the last of those it does going back under it, whichever drop brought them.
    *
    * @param landing - The landing, ended
    */
@@ -483,19 +523,20 @@ export function createSidebar(
           !block.slots.includes(landing.row.key)
         ) {
           const slots = slotIn(block.slots, order, landing.row.key);
-          if (saved.source.pulled) slots.pop();
+          if (block.more) trimTo(slots, order, saved.source.size);
           return { ...block, slots, status: block.status === 'allDone' ? undefined : block.status };
         }
         if (block.key !== saved.target?.key || !block.slots.includes(landing.key)) return block;
-        if (landed) {
+        // A copy the block already draws, as one the move took up that this drop did not expect,
+        // is not drawn twice.
+        if (landed && !block.slots.includes(landed)) {
           return {
             ...block,
             slots: block.slots.map((key) => (key === landing.key ? landed : key)),
           };
         }
-        const slots = block.slots.filter((key) => key !== landing.key);
-        const next = saved.target.pushed && order.find((key) => !slots.includes(key));
-        if (next) slots.push(next);
+        let slots = block.slots.filter((key) => key !== landing.key);
+        if (block.more) slots = fillTo(slots, order, saved.target.size);
         return { ...block, slots, status: slots.length || block.more ? block.status : 'allDone' };
       }),
     };

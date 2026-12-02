@@ -328,7 +328,8 @@ the card's whole body.
   without a placeholder, the next hidden row taking its slot, and stands in the other list's block
   where that list will draw it until its move ends, when each block draws what its list holds
   (`land`, `settleLanding`). The end undoes only what its own drop changed, since another drop may
-  have changed the same blocks since, and a move that takes up a copy an earlier one left
+  have changed the same blocks since: a block cut short goes back to the number of slots it drew
+  before the drop, by its list's order then, and a move that takes up a copy an earlier one left
   (`move.ts` › `reuse`) draws that copy as the move rather than a stand-in beside it.
 - **The To-dos view** (`view.ts`) draws a rail of Today, Scheduled, All and Completed above My
   Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,

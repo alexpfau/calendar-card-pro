@@ -615,6 +615,85 @@ describe('the sidebar’s rows, dragged', () => {
     expect([drawn(card, ERRANDS), more(ERRANDS)]).toEqual([['e1', 'e2'], '+2 more']);
   });
 
+  it('keeps a cut-short block’s rows in order where a drop takes the row another brought up', async () => {
+    const { at, card, draw } = await sidebar();
+    const errands = ['e1', 'e2', 'e3', 'e4'].map((uid, at) => pushed(uid, `Errand ${at + 1}`));
+    at.fake.push(ERRANDS, errands);
+    at.fake.push(CHORES, [BINS, DUST, VACUUM]);
+    await draw();
+    await measure(card, 520);
+    const more = (listId: string) =>
+      text($(card, `.todo-sb [data-block-key="list:${listId}"] .todo-sb-more`));
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+1 more']);
+    layOut(card, (y) => (y > 400 ? block(card, ERRANDS) : null));
+    // Dust goes, Vacuum comes up from under "+1 more", then goes too, both onto Errands.
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u2']);
+    await pointer(card, body(card, CHORES, 'u2'), { x: 10, y: 500 });
+    expect(drawn(card, CHORES)).toEqual(['t1']);
+    // Refused in the order dropped, Vacuum's add waiting for Dust's: each comes back, and the
+    // block draws its first two rows again, Vacuum under "+1 more".
+    adds(at)[0].reject({ code: 'service_validation_error', message: 'Full' });
+    await draw();
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u1']);
+    expect(adds(at)).toHaveLength(2);
+    adds(at)[1].reject({ code: 'service_validation_error', message: 'Full' });
+    await draw();
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+1 more']);
+  });
+
+  it('draws a copy once where a move takes it up though its drop stood one in for it', async () => {
+    const { at, card, draw } = await sidebar();
+    let over = SHOPPING;
+    layOut(card, (y) => (y > 400 ? block(card, over) : null));
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust')]);
+    await draw();
+    at.fake.reads[0].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    // The copy is changed elsewhere, so the next drop of Dust stands one in, while Vacuum's add to
+    // Shopping holds the list; the change is undone before Dust's move gets to it, which then
+    // takes the copy up after all.
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust the shelves')]);
+    await draw();
+    over = SHOPPING;
+    await pointer(card, body(card, CHORES, 'u2'), { x: 10, y: 500 });
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    expect(adds(at)).toHaveLength(2);
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 's1', 'u2', 'u1']);
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust')]);
+    await draw();
+    adds(at)[1].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust'), pushed('s2', 'Vacuum')]);
+    await draw();
+    at.fake.reads[1].resolve({ items: CHORES_NOW });
+    await draw();
+    expect(adds(at)).toHaveLength(2);
+    expect(removes(at)).toHaveLength(2);
+    removes(at)[1].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORES_NOW.filter((item) => item !== VACUUM),
+    );
+    await draw();
+    at.fake.reads[2].resolve({ items: CHORES_NOW.filter((item) => item !== VACUUM) });
+    await draw();
+    removes(at)[2].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORES_NOW.filter((item) => item !== VACUUM && item !== DUST),
+    );
+    await draw();
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 's1', 's2']);
+  });
+
   it('refuses a selection while a finger holds a row, and takes away one made meanwhile', async () => {
     const { card, draw } = await sidebar();
     layOut(card);
