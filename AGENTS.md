@@ -2371,9 +2371,11 @@ anywhere but after Set. **A folded row is never
 empty**: where nothing is stored, it names what applies (`unset.ts`: "Same as …" for a setting
 that follows another, what it does for any other), and `tests/editor-folded-values.test.ts` walks
 every page, scope and entry for an empty one, on a card that stores only its calendars and on one
-that opens every gate. A setting behind a gate is built only once its gate opens, so the first card
-alone never folds it; give a new gated setting with no default its words in `unset.ts`, and open
-its gate on the second card if that card does not already.
+that opens the gates most settings sit behind. A setting behind a gate is built only once its gate
+opens, so the first card alone never folds it; give a new gated setting with no default its words
+in `unset.ts`, and open its gate on the second card if that card does not already. Where what
+applies depends on the scope, as Grid's Event Color makes an event's weather the calendar's color,
+`unsetWord` reads the scope's resolved configuration, so the words follow each layout's defaults.
 
 Four things follow for new code:
 

@@ -79,6 +79,8 @@
   "value.theme_default": "Standard des Designs",
   "value.map_marker": "Ortsmarker",
   "value.text_height": "Texthöhe",
+  "value.first_calendar_color": "Farbe des ersten Kalenders",
+  "value.text_or_calendar_color": "Textfarbe, in Spuren Kalenderfarbe",
   "quick_setup.dismiss": "Schnelleinrichtung schließen",
   "nav.back": "Zurück",
   "nav.opens": "Öffnet „{page}“",

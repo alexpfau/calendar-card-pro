@@ -4063,7 +4063,7 @@ export class CalendarCardProEditor extends LitElement {
           (k, values) => this._string(ctx, k, values),
           (name) => this._string(ctx, name),
           this._todayTile(),
-          ctx.workspace,
+          ctx,
         ));
     const family =
       typeof appearance === 'object' && 'family' in appearance ? appearance.family : undefined;
@@ -5196,7 +5196,7 @@ export class CalendarCardProEditor extends LitElement {
         (k, values) => this._string(ctx, k, values),
         (name) => this._string(ctx, name),
         this._todayTile(),
-        'shared',
+        this._ctxIn('shared'),
       );
     const whole = this._string(ctx, 'state.whole_card');
     const focusKey = `reference:${field.id}`;

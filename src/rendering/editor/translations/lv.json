@@ -79,6 +79,8 @@
   "value.theme_default": "Tēmas noklusējums",
   "value.map_marker": "Kartes atzīme",
   "value.text_height": "Teksta augstums",
+  "value.first_calendar_color": "Pirmā kalendāra krāsa",
+  "value.text_or_calendar_color": "Teksta krāsa, joslās – kalendāra krāsa",
   "quick_setup.dismiss": "Aizvērt ātro iestatīšanu",
   "nav.back": "Atpakaļ",
   "nav.opens": "Atver: {page}",

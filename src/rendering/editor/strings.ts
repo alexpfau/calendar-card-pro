@@ -148,7 +148,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.map_marker': 'Map Marker',
   'value.text_height': 'Text Height',
   'value.first_calendar_color': "First Calendar's Color",
-  'value.text_color': 'Text Color',
+  'value.text_or_calendar_color': 'Text Color, or Calendar Color in Lanes',
   'quick_setup.dismiss': 'Dismiss Quick Setup',
   'nav.back': 'Back',
   // A row on a topic naming a whole-card setting at home on a Whole Card page: what it opens, for
