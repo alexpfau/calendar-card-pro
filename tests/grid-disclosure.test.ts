@@ -1747,3 +1747,135 @@ describe('grid disclosure title gap', () => {
     expect(grid.dataset.gridTitleGap).toBeUndefined();
   });
 });
+
+/**
+ * A weather word wider than its block's line takes chips out of the row, condition first, and
+ * then the row, rather than breaking the word: a tall block in a narrow lane drew "Partly cloudy"
+ * as "Par / tly / clo / udy" (backlog item 592). The browser lays a chip as wide as its widest
+ * word once the row may not break inside one, which is what each chip's rectangle stands for here.
+ */
+describe('grid disclosure weather fit', () => {
+  /**
+   * One block with an event weather row, layout stubbed.
+   *
+   * @param chips Each chip's width where it is laid out, the widest word with its separator
+   * @param options `rtl` lays the chips from the line's right edge; `tooTall` keeps the content
+   *   overflowing whatever is withdrawn, as a title taller than its block does
+   * @returns The card, the row, the line's width to change, and what the row leaves out
+   */
+  function block(
+    chips: { temp: number; uv?: number; condition?: number },
+    options: { rtl?: boolean; tooTall?: boolean } = {},
+  ) {
+    const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
+      _applyGridDisclosureSafety(): void;
+    };
+    const root = card.attachShadow({ mode: 'open' });
+    Object.defineProperty(card, 'renderRoot', { value: root });
+    root.innerHTML = `
+      <div class="grid-event">
+        <div class="grid-event-disclosure">
+          <div class="event-content">
+            <div class="time-location">
+              <div class="event-weather"><ha-icon></ha-icon><span class="event-weather-text"><span>4°</span>${
+                chips.uv === undefined ? '' : '<span class="weather-uv-index">UV3</span>'
+              }${
+                chips.condition === undefined
+                  ? ''
+                  : '<span class="weather-condition">Partly cloudy</span>'
+              }</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    const content = root.querySelector<HTMLElement>('.event-content')!;
+    const row = root.querySelector<HTMLElement>('.event-weather')!;
+    const text = root.querySelector<HTMLElement>('.event-weather-text')!;
+    const line = { width: 40 };
+    const leftOut = () =>
+      (row.getAttribute('data-grid-weather-fit') ?? '').split(' ').filter(Boolean);
+    // The rules styles.ts pins, which happy-dom does not apply.
+    const drawn = (element: HTMLElement): boolean => {
+      if (leftOut().includes('none') || row.classList.contains('grid-event-detail-clipped')) {
+        return false;
+      }
+      if (element.matches('.weather-condition')) return !leftOut().includes('condition');
+      if (element.matches('.weather-uv-index')) return !leftOut().includes('uv');
+      return true;
+    };
+    const at = (width: number) =>
+      options.rtl ? new DOMRect(line.width - width, 0, width, 14) : new DOMRect(0, 0, width, 14);
+    text.getBoundingClientRect = () => new DOMRect(0, 0, line.width, 14);
+    const widths = [chips.temp, chips.uv, chips.condition].filter(
+      (width): width is number => width !== undefined,
+    );
+    Array.from(text.children).forEach((chip, index) => {
+      (chip as HTMLElement).getClientRects = () =>
+        (drawn(chip as HTMLElement) ? [at(widths[index])] : []) as unknown as DOMRectList;
+    });
+    row.getClientRects = () => (drawn(row) ? [new DOMRect()] : []) as unknown as DOMRectList;
+    Object.defineProperties(content, {
+      clientHeight: { value: 60 },
+      scrollHeight: { get: () => (options.tooTall ? 200 : 40) },
+    });
+
+    return { card, row, line, leftOut };
+  }
+
+  it('leaves the condition out where one of its words is wider than the line', () => {
+    // "Partly" or "cloudy" alone is wider than the 40px line, and "4° ·" is not.
+    const { card, row, leftOut } = block({ temp: 22, condition: 55 });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition']);
+    expect(row.getClientRects()).toHaveLength(1);
+  });
+
+  it('gives up the UV index next, and keeps the temperature it shows without one', () => {
+    const { card, leftOut } = block({ temp: 22, uv: 45, condition: 55 });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition', 'uv']);
+  });
+
+  it('keeps a UV index that fits once the condition is out', () => {
+    const { card, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition']);
+  });
+
+  it('withdraws the row where the temperature alone is wider than the line, for good', () => {
+    // The title overflows whatever happens, so the height pass hands back every row it
+    // withdrew; a row too wide for its line is not one of those, and stays out.
+    const { card, row, leftOut } = block({ temp: 45, condition: 30 }, { tooTall: true });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['none']);
+    expect(row.getClientRects()).toHaveLength(0);
+  });
+
+  it('reads a right-to-left row from the line it starts at', () => {
+    const { card, leftOut } = block({ temp: 22, condition: 55 }, { rtl: true });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition']);
+  });
+
+  it('draws the whole row again once its words fit, and leaves a row that fits alone', () => {
+    const { card, line, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
+    card._applyGridDisclosureSafety();
+    expect(leftOut()).toEqual(['condition']);
+
+    line.width = 60;
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual([]);
+  });
+});

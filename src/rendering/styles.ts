@@ -8156,6 +8156,25 @@ export const cardStyles = css`
     }
   }
 
+  /* Event weather wraps between its words and never inside one, as a title does. A word wider
+     than the block's line runs past it instead, and _applyGridDisclosureSafety measures that
+     (grid-weather-fit.ts): it leaves the condition's words out, then the UV index, keeping the
+     icon and the temperature, and the row where they do not fit either. Breaking inside a word
+     drew a tall block in a narrow lane as "Par / tly / clo / udy", one fragment a line. A row
+     the pass has not measured yet runs past its line for that frame, inside the block's clip. */
+  .grid-event-disclosure .time-location .event-weather .event-weather-text {
+    overflow-wrap: normal;
+  }
+
+  .grid-event-disclosure .event-weather[data-grid-weather-fit~='condition'] .weather-condition,
+  .grid-event-disclosure .event-weather[data-grid-weather-fit~='uv'] .weather-uv-index {
+    display: none;
+  }
+
+  .grid-event-disclosure .event-weather[data-grid-weather-fit='none'] {
+    display: none;
+  }
+
   /* The title yields its second line to the time row, but only from 40px, the threshold
      the reveal used to share. Below it the title keeps the two lines the 36px rung gave it,
      and the time appears only beside a title that took one, because the measuring pass

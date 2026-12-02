@@ -82,6 +82,7 @@ import * as CascadeThreshold from './utils/grid-cascade-threshold';
 import * as OverflowStrip from './utils/grid-overflow-strip';
 import * as GridTimeFit from './utils/grid-time-fit';
 import * as GridTitleFit from './utils/grid-title-fit';
+import * as GridWeatherFit from './utils/grid-weather-fit';
 import * as HassRelevance from './utils/hass-relevance';
 import * as HeadPin from './utils/head-pin';
 import * as Helpers from './utils/helpers';
@@ -5372,6 +5373,11 @@ class CalendarCardPro extends LitElement {
       });
 
       const spending = this._applyGridTimeFit(pending);
+      // A weather word too wide for the block's line takes the condition's words with it, or
+      // the row, before anything asks whether the content fits; see grid-weather-fit.ts.
+      GridWeatherFit.fitGridWeather(
+        transactions.flatMap(({ content }) => GridWeatherFit.gridWeatherTarget(content) ?? []),
+      );
 
       // The title settles before anything measures the block's overflow: a text label the line
       // broke inside a word is cut short, the title's first word moves up beside the labels,
