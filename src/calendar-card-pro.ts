@@ -7250,7 +7250,8 @@ class CalendarCardPro extends LitElement {
     // A configuration change can move the month's form at the width it already has.
     this._syncMonthForm();
     // The day panel belongs to the "+N more" it opened from, a wide day's or a narrow list's,
-    // and goes with the form that drew it.
+    // and goes with the form that drew it; a sidebar block's peek, which lists no day, belongs to
+    // its "+N more" alone, whatever form the month is in.
     const origin = this._dayPanelOrigin;
     if (
       this._dayPanel &&
@@ -7260,7 +7261,9 @@ class CalendarCardPro extends LitElement {
           ? origin.view !== this.effectiveView ||
             this._showsTodos ||
             !origin.anchor.isConnected ||
-            (origin.view === 'month' && this._monthNarrow !== this._dayPanelNarrow)
+            (origin.view === 'month' &&
+              origin.day !== undefined &&
+              this._monthNarrow !== this._dayPanelNarrow)
           : this.effectiveView !== 'month' || this._monthNarrow !== this._dayPanelNarrow))
     ) {
       this._dayPanel.close();

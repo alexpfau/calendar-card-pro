@@ -194,6 +194,12 @@ export function createSidebar(
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
   /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
   let moreFocus: string | undefined;
+  /**
+   * The block whose "+N more" a peek opened from, and the count it last showed: the line stays that
+   * button while the peek is open and the sidebar held after it, though nothing is left hidden, so
+   * the peek keeps its anchor and focus can come back to it (`moreLine`).
+   */
+  let peekLine: { key: string; count: number } | undefined;
   let dues: string[] = [];
   let disposed = false;
   /** Whether focus goes to the Overdue heading once it is drawn. */
@@ -417,6 +423,7 @@ export function createSidebar(
       const counts = share(fresh, mode);
       const one = mode === 'lists' && !twoLine;
       goneHeights.clear();
+      if (!popovers) peekLine = undefined;
       plan = {
         mode,
         shown,
@@ -535,12 +542,16 @@ export function createSidebar(
    * their list under the title as its rows here do. A row checks off in place and opens its details
    * above the peek, as a to-do does from a day's Day Panel; the peek says each check-off's outcome
    * in a status line of its own, since the card behind it is inert. It holds the sidebar while it is
-   * open, and its name, where the To-dos view is reachable, opens the block there.
+   * open, and its name, where the To-dos view is reachable, opens the block there. Its "+N more"
+   * stays drawn while it is open, though nothing is left hidden (`moreLine`). A row that leaves
+   * with focus hands it down the Day Panel's chain (spec §13.3): the next row's details, the
+   * previous row's, Close; under its details, once they have closed.
    *
    * @param key - The block's key
    * @param anchor - Its "+N more"
+   * @param count - What it says is hidden
    */
-  const openPeek = (key: string, anchor: HTMLElement) => {
+  const openPeek = (key: string, anchor: HTMLElement, count: number) => {
     if (host.inert()) return;
     const model = session.model();
     const block = freshBlocks(
@@ -552,6 +563,50 @@ export function createSidebar(
     const keys = block.rows.map((row) => row.key);
     const { list, tomorrow = false } = block;
     let status = '';
+    /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
+    let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
+    const noteFocus = (ev: FocusEvent) => {
+      const peek = ev.currentTarget as HTMLElement;
+      const row = (ev.target as HTMLElement).closest<HTMLElement>('[data-key]');
+      const root = peek.getRootNode();
+      if (!row || !(root instanceof ShadowRoot)) return;
+      focused = {
+        key: row.dataset.key!,
+        order: [...peek.querySelectorAll<HTMLElement>('.todo-rows > [data-key]')].map(
+          (each) => each.dataset.key!,
+        ),
+        root,
+      };
+    };
+    // Run once the rows are drawn: where the row focus was on has gone and taken focus with it, or
+    // its details closed with their opener gone, the next row's details, the previous one's, Close.
+    const handOn = () => {
+      const was = focused;
+      if (!was) return;
+      const { root } = was;
+      const drawn = (key: string | undefined) =>
+        key
+          ? root.querySelector<HTMLElement>(`.todo-peek [data-key="${CSS.escape(key)}"] .todo-body`)
+          : null;
+      if (drawn(was.key)) return;
+      const active = deepActive();
+      if (
+        active &&
+        active.isConnected &&
+        active !== document.body &&
+        active !== root.host &&
+        !inClosedDialog(active)
+      ) {
+        return;
+      }
+      const at = was.order.indexOf(was.key);
+      const target =
+        drawn(was.order.slice(at + 1).find((each) => drawn(each))) ??
+        drawn([...was.order.slice(0, at)].reverse().find((each) => drawn(each))) ??
+        root.querySelector<HTMLElement>('.day-panel-close');
+      focused = undefined;
+      target?.focus({ preventScroll: true });
+    };
     const say = (text: string) => {
       status = text;
       host.requestUpdate();
@@ -600,6 +655,7 @@ export function createSidebar(
         const now = session.model();
         const rows = keys.map((each) => findRow(now, each)).filter((row) => !!row);
         const clock = session.clock();
+        queueMicrotask(handOn);
         const meta = (row: RowModel) =>
           list
             ? row.item.due.kind === 'none'
@@ -608,7 +664,7 @@ export function createSidebar(
                   >${dueText(row.item.due, row.due, clock, strings().overdue)}</bdi
                 >`
             : todayMeta(now, row, key, tomorrow);
-        return html`<div class="todo-surface todo-peek">
+        return html`<div class="todo-surface todo-peek" @focusin=${noteFocus}>
           <span hidden id="todo-peek-edit"
             >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
           >
@@ -647,6 +703,7 @@ export function createSidebar(
       },
     };
     popovers += 1;
+    peekLine = { key, count };
     host.openPeek(peek, anchor);
   };
 
@@ -740,7 +797,9 @@ export function createSidebar(
    * The line under a block cut short (spec §6.4): how many more it holds, in the calendar's quiet
    * "+N more", which opens the block's peek beside it as a day's opens its Day Panel (backlog item
    * 559). While the sidebar is held a block keeps its line, empty if nothing is left hidden, so
-   * nothing under it moves.
+   * nothing under it moves; the line a peek opened from stays its button, saying the count it last
+   * said, until the sidebar lets go after the peek, so the peek keeps its anchor and focus comes
+   * back to it.
    *
    * @param more - The rows it holds and does not draw
    * @param title - Its list's name or its section's word, which names the line
@@ -748,14 +807,17 @@ export function createSidebar(
    * @returns The line
    */
   const moreLine = (more: number, title: string, key: string) => {
-    if (more <= 0) return html`<div class="todo-sb-more" aria-hidden="true"></div>`;
-    const text = session.inDirection(fill(session.t().moreEvents, { count: more }));
+    const anchor = peekLine?.key === key ? peekLine : undefined;
+    if (anchor && more > 0) anchor.count = more;
+    const count = more > 0 ? more : (anchor?.count ?? 0);
+    if (count <= 0) return html`<div class="todo-sb-more" aria-hidden="true"></div>`;
+    const text = session.inDirection(fill(session.t().moreEvents, { count }));
     return html`<button
       type="button"
       class="todo-sb-more"
       aria-haspopup="dialog"
       aria-label=${session.inDirection(`${title}: ${text}`)}
-      @click=${(ev: Event) => openPeek(key, ev.currentTarget as HTMLElement)}
+      @click=${(ev: Event) => openPeek(key, ev.currentTarget as HTMLElement, count)}
     >
       ${text}
     </button>`;
