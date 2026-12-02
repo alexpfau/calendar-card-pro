@@ -798,7 +798,8 @@ async function fetchRawEvents(
 /**
  * The calendars a `live` load keeps as they are: those a live subscription does not answer that
  * are not due by their own clock, a failing one before its retry, any other within the refresh
- * interval of its last answer.
+ * interval of its last answer. None where the entry was loaded for another window, as the day
+ * before is after midnight: its events are not the window's.
  *
  * @param hass Home Assistant instance
  * @param config Calendar card configuration
@@ -816,7 +817,7 @@ function notYetDue(
 ): Set<string> {
   const kept = new Set<string>();
   const previous = readStoredEntry(request.store, request.cacheKey);
-  if (!previous || previous.expired) return kept;
+  if (!previous || previous.expired || !loadedFor(previous, request.window)) return kept;
   for (const entityId of entityIds) {
     const live = LiveCalendars.peek(hass, entityId, request.window);
     if (live?.state === 'live' && !live.reconnecting) continue;
@@ -948,6 +949,20 @@ function nextAttemptAt(entry: Types.CacheEntry, config: Types.Config | undefined
 }
 
 /**
+ * Whether a cache entry was loaded for a window: the window it records is this one.
+ *
+ * @param entry Cache entry
+ * @param window The window asked for
+ * @returns False where it records another window, or none
+ */
+function loadedFor(entry: Types.CacheEntry, window: { start: Date; end: Date }): boolean {
+  return (
+    entry.window?.start === window.start.toISOString() &&
+    entry.window.end === window.end.toISOString()
+  );
+}
+
+/**
  * Whether a cache entry is worth a network attempt now.
  *
  * @param entry Cache entry
@@ -962,14 +977,8 @@ function isEntryDue(
   window: { start: Date; end: Date } | undefined,
   now: number,
 ): boolean {
-  if (
-    window &&
-    entry.window &&
-    (entry.window.start !== window.start.toISOString() ||
-      entry.window.end !== window.end.toISOString())
-  ) {
-    return true;
-  }
+  // An entry that records no window is taken at its word, as entries were before they did.
+  if (window && entry.window && !loadedFor(entry, window)) return true;
 
   if (entry.expired) return true;
 
@@ -3882,18 +3891,7 @@ export function getBaseCacheKey(
     .sort()
     .join('_');
 
-  let normalizedStartDate = '';
-  if (startDate) {
-    try {
-      if (startDate.includes('T')) {
-        normalizedStartDate = startDate.split('T')[0];
-      } else {
-        normalizedStartDate = startDate;
-      }
-    } catch {
-      normalizedStartDate = startDate; // Fallback to original
-    }
-  }
+  const normalizedStartDate = Helpers.startDateKeyPart(startDate);
 
   const startDatePart = normalizedStartDate ? `_${normalizedStartDate}` : '';
 

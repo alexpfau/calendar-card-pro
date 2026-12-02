@@ -849,6 +849,16 @@ function scrollsInside(
   return false;
 }
 
+/**
+ * Whether an event target is an open `<dialog>`.
+ *
+ * @param target - One step of an event's path
+ * @returns True for an open dialog
+ */
+function isOpenDialog(target: EventTarget): boolean {
+  return target instanceof HTMLDialogElement && target.open;
+}
+
 /** The keys that scroll a page, and which way: down, or up. Space goes up with Shift. */
 const SCROLL_KEYS: Readonly<Record<string, 1 | -1>> = {
   ' ': 1,
@@ -1075,6 +1085,7 @@ export abstract class PopoverShell extends LitElement {
       } catch (error) {
         Logger.warn(`${this._logName}: could not open`, error);
       }
+      dialog.addEventListener('close', this._onDialogClose);
       this._guardScroll(dialog.open);
       this._position();
       // The modal opens hidden until it is placed, and a hidden control cannot take focus, so
@@ -1089,6 +1100,42 @@ export abstract class PopoverShell extends LitElement {
     this._watchRoom(false);
   }
 
+  /**
+   * Whether the panel must stay open now, whatever closes its modal: a write under way, whose
+   * outcome it shows. None by default.
+   *
+   * @returns True to open the modal again (`_onDialogClose`)
+   */
+  protected _holdsOpen(): boolean {
+    return false;
+  }
+
+  /**
+   * The modal closed without the panel closing it (`_closeNow` lets go of the page first). The
+   * browser closes a modal by itself: Chromium's close watcher makes a second Escape, or Back on
+   * Android, with no press in between, one the panel cannot refuse. Nothing else would then let go
+   * of the page or tell Home Assistant, and an outcome the panel waits for would be drawn into a
+   * closed modal. So a panel that must stay open opens again; one already playing its way out
+   * finishes at once; any other closes as it would itself.
+   */
+  private readonly _onDialogClose = (): void => {
+    const dialog = this._dialog;
+    if (!dialog || dialog.open || !this._scrollGuarded) return;
+    if (this._closing) {
+      this._closeNow();
+      return;
+    }
+    if (this._holdsOpen()) {
+      try {
+        dialog.showModal();
+        return;
+      } catch (error) {
+        Logger.warn(`${this._logName}: could not open again`, error);
+      }
+    }
+    this._finish();
+  };
+
   /** Puts focus where the panel starts: whatever it marks `autofocus`. */
   protected _focusStart(): void {
     const dialog = this._dialog;
@@ -1102,8 +1149,9 @@ export abstract class PopoverShell extends LitElement {
    * that page: one over the backdrop, or over a part of the panel with nothing to scroll,
    * scrolled the dashboard under a panel that stayed where it was, its beak pointing at nothing.
    * Such a move is stopped; one that something inside the panel can take, its results or a
-   * sheet, is left to it, as is a key the control it was pressed on takes (`controlTakes`). A
-   * pinch, or Ctrl with the wheel, still zooms.
+   * sheet, is left to it, as is a key the control it was pressed on takes (`controlTakes`), and
+   * anything over a modal opened above the panel (`_scrollsPanel`), which holds the page itself.
+   * A pinch, or Ctrl with the wheel, still zooms.
    *
    * Listened for on the window, not the dialog: Chromium scrolls the page under the backdrop
    * without asking a listener on the dialog, whose box the backdrop is no part of. Not passive,
@@ -1129,7 +1177,14 @@ export abstract class PopoverShell extends LitElement {
   }
 
   /**
-   * Whether a move should be left to the browser: it scrolls something inside the open panel.
+   * Whether a move should be left to the browser: it scrolls something inside the open panel, or
+   * it is over a modal opened above the panel.
+   *
+   * A modal opened above, the Day Panel, search, a popover or Home Assistant's own dialog over the
+   * card opened full size, is mounted beside the panel rather than inside it, so the panel's
+   * dialog is not in the move's path. Everything below the topmost modal is inert, so a move whose
+   * path holds another open `<dialog>`, and not this one, is over the one above: that modal
+   * scrolls, and holds the page, as it would with nothing below it.
    *
    * @param ev - The wheel or the finger's move
    * @param dx - How far it scrolls across
@@ -1139,7 +1194,9 @@ export abstract class PopoverShell extends LitElement {
   private _scrollsPanel(ev: Event, dx: number, dy: number): boolean {
     const dialog = this._dialog;
     const path = ev.composedPath();
-    return !!dialog && path.includes(dialog) && scrollsInside(path, dialog, dx, dy);
+    if (!dialog) return false;
+    if (!path.includes(dialog)) return path.some(isOpenDialog);
+    return scrollsInside(path, dialog, dx, dy);
   }
 
   private readonly _onWheel = (ev: WheelEvent): void => {
@@ -1415,13 +1472,14 @@ export abstract class PopoverShell extends LitElement {
 
   /** Closes the modal, drops what it showed, and stops any way out it was playing. */
   protected _closeNow(): void {
+    // Before the modal closes, so its `close` is never taken for the browser's (`_onDialogClose`).
+    this._guardScroll(false);
     const dialog = this._dialog;
     if (dialog?.open) {
       dialog.close();
       // After a key, closing the modal has put focus back as it should be.
       if (this._pressedLast) this._returnFocus();
     }
-    this._guardScroll(false);
     this._watchRoom(false);
     this._opened = undefined;
     this._placedWidth = undefined;
