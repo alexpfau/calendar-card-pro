@@ -62,8 +62,9 @@ export function gridWeatherTarget(content: HTMLElement): GridWeatherTarget | nul
  * @returns Whether a chip is wider than its line
  */
 export function gridWeatherOverflows(target: GridWeatherTarget): boolean {
+  // A line with no width, in a block no wider than the icon's indent, holds no chip at all: every
+  // chip drawn runs past it, so it is measured like any other and the row reaches `none`.
   const line = inlineContentBox(target.text);
-  if (line.width <= 0) return false;
   return Array.from(target.text.children).some((chip) =>
     Array.from(chip.getClientRects()).some((rect) => {
       const box = inlineContentBox(chip, rect);

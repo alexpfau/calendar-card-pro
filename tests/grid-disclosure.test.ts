@@ -1868,6 +1868,19 @@ describe('grid disclosure weather fit', () => {
     expect(leftOut()).toEqual(['condition']);
   });
 
+  it('withdraws a row whose line has no width at all', () => {
+    // A block no wider than the icon's indent leaves the text no line: at 12px of content and the
+    // default 18px indent, the row kept every chip, wrapped them three lines tall, and drew them
+    // past the block's edge.
+    const { card, row, line, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
+    line.width = 0;
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['none']);
+    expect(row.getClientRects()).toHaveLength(0);
+  });
+
   it('draws the whole row again once its words fit, and leaves a row that fits alone', () => {
     const { card, line, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
     card._applyGridDisclosureSafety();
