@@ -2966,6 +2966,40 @@ describe('card stylesheet', () => {
       expect(declared('.grid-event-disclosure .location', 'flex')).toBe('0 0 auto');
     });
 
+    it('breaks grid weather only between its words, and gives up its chips before the row', () => {
+      // List and Columns keep break-word on the weather row (the own-row tests above); grid
+      // does not, because a block in a narrow lane broke "Partly cloudy" one fragment a line,
+      // "Par / tly / clo / udy". There a word too wide for the line runs past it, and
+      // grid-weather-fit.ts reads that and writes what the rules below hide.
+      expect(
+        declared(
+          '.grid-event-disclosure .time-location .event-weather .event-weather-text',
+          'overflow-wrap',
+        ),
+      ).toBe('normal');
+      // 0,4,0, so it beats the 0,3,0 own-row rule wherever either sits in the file.
+      expect(declared('.time-location .event-weather .event-weather-text', 'overflow-wrap')).toBe(
+        'break-word',
+      );
+      const fit = [
+        ...CSS.matchAll(/\.event-weather\[data-grid-weather-fit([^\]]*)\]([^{,]*)[,{]/g),
+      ].map((rule) => `${rule[1]}${rule[2].replace(/\s+/g, ' ').trimEnd()}`);
+      expect(fit).toEqual([
+        "~='condition' .weather-condition",
+        "~='uv' .weather-uv-index",
+        "='none'",
+      ]);
+      expect(
+        declared(
+          ".grid-event-disclosure .event-weather[data-grid-weather-fit~='condition'] .weather-condition",
+          'display',
+        ),
+      ).toBe('none');
+      expect(
+        declared(".grid-event-disclosure .event-weather[data-grid-weather-fit='none']", 'display'),
+      ).toBe('none');
+    });
+
     it('ends a too-narrow grid time on an ellipsis rather than mid-glyph', () => {
       // The defect this pins: a grid time row was cut through a digit -- "10:00 - 12" with
       // the second colon sheared in half -- rather than ellipsized. happy-dom has no layout
