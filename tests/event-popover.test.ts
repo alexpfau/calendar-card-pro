@@ -1408,7 +1408,7 @@ describe('while Home Assistant is saving', () => {
     // Chromium closes a modal at a second Escape with no press in between, refusing or not.
     const { write, settle } = deferredWrite();
     const { el, root, type, closed } = await open({}, { write });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
     const dialog = root.querySelector('dialog')!;
@@ -1688,7 +1688,7 @@ describe('the keyboard', () => {
     // drawn anew or gone once it is back.
     const { write, settle } = deferredWrite();
     const { el, root, type, button, press } = await open({ entry }, { write });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     if (from !== 'Save') {
       save(el);
       await el.updateComplete;
