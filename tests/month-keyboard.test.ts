@@ -912,6 +912,39 @@ describe('a search pick on a month', () => {
     expect(ringed(panel!.shadowRoot!)).toEqual([]);
   });
 
+  it('opens a Grid day’s panel and rings the row there where its band’s "+N more" hides it', async () => {
+    // Four all-day events on Thursday the 19th: the band's three rows draw two and "+2 more".
+    EVENTS = [
+      ...BASE_EVENTS,
+      ...['Bins', 'Library', 'Parcel', 'Recital'].map((summary) =>
+        allDay(ANNA, summary, '2026-11-19', '2026-11-20'),
+      ),
+    ];
+    const card = await mount({ view: 'grid', days_to_show: 7 });
+    const more = root(card).querySelector<HTMLElement>('.grid-more');
+    expect(text(more)).toBe('+2 more');
+    await pick(card, 'Recital');
+
+    expect(ringed(root(card))).toEqual([]);
+    expect(
+      dialogs.map(({ dialogTag, dialogParams }) => [
+        dialogTag,
+        (dialogParams as DayPanelParams).title,
+      ]),
+    ).toEqual([[DAY_PANEL_TAG, 'Thursday, November 19, 2026']]);
+    expect(ringed(panel!.shadowRoot!)).toEqual([expect.stringContaining('Recital')]);
+    expect(deepActive()?.closest('.search-ring')).not.toBeNull();
+
+    // Control: one the band draws is rung where it is, and opens nothing.
+    dialogs = [];
+    vi.advanceTimersByTime(Constants.TIMING.SEARCH_RING);
+    panel!.closeDialog();
+    await settle(card);
+    await pick(card, 'Bins');
+    expect(ringed(root(card))).toEqual([expect.stringContaining('Bins')]);
+    expect(dialogs).toEqual([]);
+  });
+
   it('waits for the search panel to have gone before it opens the day’s', async () => {
     const card = await mount();
     const picking = card as unknown as Picking;

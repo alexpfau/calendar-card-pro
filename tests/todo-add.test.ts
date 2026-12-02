@@ -355,6 +355,58 @@ describe('the add form shared with a to-do', () => {
     expect(stored()?.add).toBeUndefined();
   });
 
+  it('adds from a read-only list’s page to the first list that takes one (spec §7.10)', async () => {
+    const at = home();
+    // Shopping takes no new to-dos: its page's + adds to Chores, the first list that does.
+    const shopping = at.hass.states[SHOPPING];
+    at.hass.states = {
+      ...at.hass.states,
+      [SHOPPING]: { ...shopping, attributes: { ...shopping.attributes, supported_features: 0 } },
+    };
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    const asked = requests.length;
+    await press(card, '.toolbar-start .add-event-button');
+    expect(requests.length).toBe(asked + 1);
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    type(
+      root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!,
+      'Dust the shelves',
+    );
+    await settle([popover, card]);
+    footButton(root, 'Add').click();
+    await settle([popover, card]);
+    expect(at.fake.calls.map((call) => call.message)).toEqual([
+      expect.objectContaining({
+        service: 'add_item',
+        target: { entity_id: CHORES },
+        service_data: { item: 'Dust the shelves' },
+      }),
+    ]);
+  });
+
+  it('waits to add while its date is switched on and empty', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    type(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!, 'Bins out');
+    await settle([popover, card]);
+    expect(footButton(root, 'Add')?.disabled).toBe(false);
+    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
+    date.value = '';
+    date.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([popover, card]);
+    expect([footButton(root, 'Add')?.disabled, text(root.querySelector('.todo-required'))]).toEqual(
+      [true, 'Required'],
+    );
+  });
+
   it('seeds a pressed day, which a list without dates then says it does not keep', async () => {
     const at = home();
     const card = await mount(
