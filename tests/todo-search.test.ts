@@ -261,6 +261,37 @@ describe('to-dos in a calendar layout’s search', () => {
     expect($(card, '.toolbar-heading')?.textContent).toBe(heading);
   });
 
+  it('writes a to-do’s time as the layout searched writes it, after a switch in the same minute (backlog item 594)', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        toolbar: { ...LIST_CARD.toolbar, view_switcher_layouts: ['month', 'list'] },
+        month: { time_two_digit_hours: true },
+      },
+      at,
+    );
+    at.fake.push(CHORES, [
+      ...CHORE_ITEMS,
+      pushed('t1', 'Bins in', { due: '2026-11-21T08:05:00Z' }),
+    ]);
+    await settle([card]);
+    const month = await openSearch(card);
+    expect(found(month, 'bins')).toEqual([
+      ['November 2026', [['Bins in', 'Tomorrow, 08:05|Chores']]],
+    ]);
+    month.gone();
+    await afterClose(card);
+
+    // List writes hours as it writes its events': with one digit. The lists and the minute are
+    // the same, so only the clock tells the two answers apart.
+    await press(card, '[data-view="list"]');
+    const list = await openSearch(card);
+    expect(found(list, 'bins')).toEqual([
+      ['November 2026', [['Bins in', 'Tomorrow, 8:05|Chores']]],
+    ]);
+  });
+
   it('tells an open panel when the to-dos change, and not when the card only draws again', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

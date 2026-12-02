@@ -36,7 +36,8 @@ export function searchTodos(session: Session, everyList: boolean): TodoSearch {
   const host = session.host;
   const hidden = everyList ? '' : host.hiddenLists().join('\n');
   const checked = everyList || host.setup().reachable || session.todos().show_completed;
-  const key = [model, hidden, checked, host.language(), host.hour24()];
+  // The clock is the layout's on screen, which a switch changes and the model does not see.
+  const key = [model, hidden, checked, host.language(), host.hour24(), host.twoDigitHours()];
   const memo = answers.get(session);
   if (memo && memo.key.every((part, index) => part === key[index])) return memo.search;
 
