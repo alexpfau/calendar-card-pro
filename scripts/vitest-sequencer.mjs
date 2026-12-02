@@ -48,6 +48,9 @@ import { relative, sep } from 'node:path';
  * 100 s, so each file's time is scaled to an 80 s runner by its own job's corpus files before the
  * lower is taken. Only two reached 10 s in either attempt.
  *
+ * `todo-dock-month` is estimated until CI measures it: its time on one machine, scaled by
+ * `todo-dock-fit`'s there against this table (100.8 s and 26.6 s, Dec 2).
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -59,6 +62,7 @@ export const WEIGHTS = {
   'tests/editor-reachability-2.test.ts': 99,
   'tests/editor-reachability-3.test.ts': 97,
   'tests/editor-reachability-1.test.ts': 92,
+  'tests/todo-dock-month.test.ts': 83,
   'tests/editor-warm-up-corpus-1.test.ts': 80,
   'tests/editor-warm-up-corpus-2.test.ts': 80,
   'tests/editor-warm-up-corpus-3.test.ts': 80,

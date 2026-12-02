@@ -367,7 +367,8 @@ calendar takes new events and the action adds nothing anywhere else.
 The sidebar sits beside the calendar and shows each list's next to-dos at a glance, so a family
 sees what needs doing without leaving the month. It docks at the start of the card wherever the
 calendar keeps its layout beside it, from 720 px wide. Columns and Grid may show fewer days there,
-as on a narrower card.
+as on a narrower card, and a month shows its [narrow form](/features/month-view#the-narrow-month)
+where its days would be too narrow beside it, and its wide form again once the sidebar closes.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -422,10 +423,10 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   and a change of layout, in the full-size card too, which remembers nothing after it closes.
 
 ::: details Where the Sidebar Does Not Show
-It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too
-narrow for its wide form, or Columns or Grid that would switch to the list layout or cram their
-days, leaves it out, and its button with it. Opening and closing it refits the days Columns and
-Grid show.
+It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: Columns or
+Grid that would switch to the list layout or cram their days leave it out, and its button with it.
+Opening and closing it refits the days Columns and Grid show, and switches a month between its
+wide and narrow form where its days need it.
 In the editor's preview it starts as configured and does nothing when pressed.
 :::
 
@@ -671,10 +672,11 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   up into its place; a new one opens its own room, and so does a list's add row as it opens and
   closes. To-dos on the calendar's days do the same in List, Columns and a narrow month's day
   list, while the Day Panel, Grid and a wide month change at once. **◧** slides the sidebar or the
-  rail in and out, with the calendar or the list beside it, while the arrows stay where they are,
-  and the to-dos of the page you pick in the To-dos view's rail fade in under headings and list
-  pictures that appear at once. With the system's reduce motion setting on, every change happens
-  at once instead.
+  rail in and out, with the calendar or the list beside it, while the arrows stay where they are;
+  a month that switches between its wide and narrow form as it does fades the new form in as it
+  slides. The to-dos of the page you pick in the To-dos view's rail fade in under headings and
+  list pictures that appear at once. With the system's reduce motion setting on, every change
+  happens at once instead.
 
 ::: details When a Change Does Not Save
 **Not saved** says why a change was not made, and **Not confirmed yet** means Home Assistant did not
