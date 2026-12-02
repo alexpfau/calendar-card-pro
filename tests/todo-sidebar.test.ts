@@ -1251,19 +1251,18 @@ describe('◧ and the sidebar’s life', () => {
     expect($(other, '.todo-sb.unmeasured')).not.toBeNull();
   });
 
-  it('takes its own first reading over the one it was made with, though the overdue entry holds it', async () => {
+  it('takes its own first reading over the one it was made with, though keyboard focus holds it', async () => {
     const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, home());
+    await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card, { row2: 60 });
     await press(card, '.todos-button');
     expect($(card, '.todo-sb')).toBeNull();
-    // The overdue entry opens it on its Overdue heading, focused, which holds it; it is drawn at
-    // once from the reading it last took.
-    await press(card, '.todo-entry');
-    expect(
-      card
-        .shadowRoot!.activeElement?.closest('.todo-sb-head')
-        ?.querySelector('.todo-sb-section-overdue'),
-    ).not.toBeNull();
+    // Opened again, with the keyboard on its Overdue heading at once, which holds it: it is drawn
+    // from the reading it last took.
+    await press(card, '.todos-button');
+    modality.keyboard = true;
+    $(card, '.todo-sb-section-overdue')!.closest<HTMLElement>('button')!.focus();
+    await settle([card]);
     expect($(card, '.todo-sb.unmeasured')).toBeNull();
     expect($(card, '.todo-sb')!.style.getPropertyValue('--todo-sb-row')).toBe('60px');
     // Its rows measure otherwise now, the dashboard having changed while it was closed: its first
@@ -1280,9 +1279,11 @@ describe('◧ and the sidebar’s life', () => {
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card);
     await press(card, '.todos-button');
-    await press(card, '.todo-entry');
+    await press(card, '.todos-button');
+    modality.keyboard = true;
+    $(card, '.todo-sb-section-overdue')!.closest<HTMLElement>('button')!.focus();
     // The same room as when it closed: its own first reading all the same, which the hold the
-    // focus on its heading started then keeps.
+    // keyboard on its heading started then keeps.
     await measure(card);
     at.fake.push(
       CHORES,

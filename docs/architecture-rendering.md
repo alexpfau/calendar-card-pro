@@ -288,11 +288,19 @@ arrives, takes the renderer's own path, untouched.
   `todos.js` measures the entry as it draws, in its language and the card's fonts, and marks it
   `data-under` where it and the name at its least do not share the line (`placeBeside`): as it is
   drawn, before the browser paints it, and on the next frame after a resize, never from the
-  ResizeObserver's own callback. It routes to the
-  sidebar's Overdue heading in Today mode where the sidebar fits and a viewer may open it, else to
-  the To-dos view on Today where that is reachable, else it is a status line. Its line keeps its
-  place while a check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a
-  line under the pointer.
+  ResizeObserver's own callback. Wherever it is drawn, it is a button that opens Overdue's peek
+  (`todos/peek.ts`, backlog item 602): the Day Panel a sidebar block's "+N more" opens, at the
+  entry, its rows the sidebar's Overdue section's. In an open Day Panel's head it turns that
+  panel's body to the peek instead (`DayPanelHandle.open`), a back button drawn above the head
+  through a directive on the panel (`beforeHead`), which adds no node until a page is turned;
+  Escape and Home Assistant's Back turn the page back before they close the panel; Back has taken
+  the panel's history entry by then, and Home Assistant puts none back for a dialog that stays
+  open, so the panel puts it back itself (`closeDialog`), or the next Back would leave the
+  dashboard with the panel still open. While the peek is open, the entry keeps its place at its
+  last count (`entryHolds` in `calendar.ts`), so the peek keeps its anchor through the last
+  check-off, as the sidebar keeps a block's "+N more" line. Its line keeps its place while a
+  check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a line under the
+  pointer.
 
 ## 🗂️ The Sidebar & the To-dos View
 
@@ -329,7 +337,7 @@ the card's whole body.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
   reconnect, starts from the card's last reading and draws its plan in its first frame; only a
   card's first sidebar waits a frame, unseen, for its reading. It fades in only as a viewer opens
-  it, by ◧ or the overdue entry, which mark its region `opening` until it is next not drawn.
+  it, by ◧, which marks its region `opening` until it is next not drawn.
 - **Held still.** While a viewer works in it (a press, keyboard focus, an open popover or a
   check-off in flight), every block keeps its rows by key, a row that leaves keeps a placeholder of
   its height, and anything new waits; `HOLD_IDLE_MS` after the last, the room is shared out again,

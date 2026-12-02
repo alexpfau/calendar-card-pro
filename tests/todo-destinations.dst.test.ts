@@ -71,6 +71,7 @@ function names(date: string): {
   weekday: string;
   abbreviated: string;
   short: string;
+  monthDay: string;
   long: string;
 } {
   const [y, m, d] = date.split('-').map(Number);
@@ -83,6 +84,8 @@ function names(date: string): {
     // English writes the weekday first, "Mon 23" (spec §6.5), where `Intl`'s own weekday-and-day
     // form puts the day first.
     short: `${read({ weekday: 'short' })} ${d}`,
+    // A day of another month says its month instead of its weekday, "Oct 31" (backlog item 602).
+    monthDay: read({ month: 'short', day: 'numeric' }),
     long: read({ weekday: 'long', month: 'long', day: 'numeric' }),
   };
 }
@@ -214,7 +217,11 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
     const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now: late };
     const say = (due: Due) => dueText(due, dueState(due, true, late), clock, 'Overdue');
     expect(say(parseDue(date))).toBe('Today');
-    expect(say(parseDue(plusDays(date, -1)))).toBe(`Overdue, ${names(plusDays(date, -1)).short}`);
+    const yesterday = plusDays(date, -1);
+    const { short, monthDay } = names(yesterday);
+    expect(say(parseDue(yesterday))).toBe(
+      `Overdue, ${yesterday.slice(0, 7) === date.slice(0, 7) ? short : monthDay}`,
+    );
     // A timed due earlier today is overdue at its time, which `Intl` reads in this zone.
     const morning = parseDue(`${date}T08:00`);
     expect(say(morning)).toBe(`Overdue, ${local((morning as { at: number }).at).time}`);
