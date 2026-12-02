@@ -406,7 +406,9 @@ old forecast does not read as current. The next update draws it at full strength
 
 After Home Assistant restarts, the card subscribes to the forecast again by itself, trying again
 until the weather entity has loaded, so the forecast does not stay frozen until the dashboard is
-reloaded.
+reloaded. A card opened while Home Assistant is still loading the entity keeps asking for about
+half an hour. An entity still missing after that, or a forecast it does not offer, leaves that
+weather empty until the dashboard is reloaded.
 
 ## ✨ Benefits & Use Cases
 
