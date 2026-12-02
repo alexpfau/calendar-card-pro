@@ -672,6 +672,28 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-shrink: 1000;
     }
 
+    /* A picture or icon centered on the title's line, as an event's is on its title (backlog item
+       601). The title stands on its baseline, so its line starts where a pill's or marker's content
+       does, the baseline group's place; the label, centered on the content and setting its
+       picture in a line of its own, put the picture's middle on the baseline plus half an x, up to
+       2.7px under the words. Made a row exactly one of the title's lines tall, at that line's
+       place, centering what it holds, the picture centers on the line, which centers the words;
+       the words, the ring and the box stay where they were. A label with words in it keeps its
+       place, as on a calendar day (the 1lh rule above). */
+    @supports (block-size: 1lh) {
+      .todo-grid-label:has(> .todo-label > .label-image):not(:has(.calendar-label)),
+      .todo-grid-label:has(> .todo-label > .label-icon):not(:has(.calendar-label)) {
+        align-self: flex-start;
+        block-size: 1lh;
+      }
+
+      .todo-grid-label > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
+      .todo-grid-label > .todo-label:has(> .label-icon):not(:has(> .calendar-label)) {
+        display: inline-flex;
+        align-items: center;
+      }
+    }
+
     /* In a pane's title, a list's mark is its own size (--todo-mark), centered on the title's line
        rather than set on its baseline, which sat it above the words (backlog item 500), and its
        name starts on the titles' column, as the rows' titles under it do (backlog item 559). The
@@ -3743,6 +3765,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-event);
     }
 
+    /* Its line centered in it, as a pill's is in its own: a marker is taller than its line, for its
+       target (spec 4.4), and its title, on its baseline, starts at the top, which set the line up
+       to 2px high (backlog item 601). Its box keeps its height, which its probe measures. */
+    @supports (block-size: 1lh) {
+      .todo-grid-marker {
+        padding-block: max(1px, (max(22px, 1.6em) - 1lh) / 2);
+      }
+    }
+
     /* Where each marker would be, unseen and taking nothing, so its box is read before it is
        drawn: clipped to the plane, so a probe past its end, whose to-do is counted instead, adds no
        scroll to the card; clip, and hidden where clip is unknown, which is a scroll box. */
@@ -3789,10 +3820,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--todo-error-ink);
     }
 
-    /* Completed: the wash goes, and the title takes the completed ink (spec 4.1). */
+    /* Completed: the title takes the completed ink, and the ring its dot (spec 4.1). The wash stays,
+       so a checked pill or marker keeps the box every to-do has in Grid, as a past event keeps its
+       block; without it, a checked marker read as a stray ring and title on the plane (backlog
+       item 601). */
     .todo-grid-pill.todo-completed,
     .todo-grid-marker.todo-completed {
-      background: none;
       color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
     }
 
@@ -3895,8 +3928,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-overdue {
         background: rgba(255, 166, 0, 0.12);
       }
-      .todo-grid-pill:not(.todo-grid-entry):not(.todo-completed),
-      .todo-grid-marker:not(.todo-completed) {
+      .todo-grid-pill:not(.todo-grid-entry),
+      .todo-grid-marker {
         background: var(--calendar-card-todo-marker, rgba(128, 128, 128, 0.14));
       }
     }
