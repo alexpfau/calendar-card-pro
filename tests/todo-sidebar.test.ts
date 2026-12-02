@@ -2193,14 +2193,16 @@ describe('a sidebar block’s peek', () => {
     expect(isOpen(card, panel)).toBe(true);
   });
 
-  it('hands focus on from a row that left under its details, once they close', async () => {
-    const at = home();
-    const card = await mount(CARD, at);
-    await measure(card, { height: 400 });
-    const panel = await peek(card, at, `list:${CHORES}`);
+  /** Presses a peek row's details and shows the popover they ask for, as Home Assistant would. */
+  const openDetails = async (
+    card: Card,
+    at: Home,
+    panel: Awaited<ReturnType<typeof peek>>,
+    title: string,
+  ) => {
     const before = requests.length;
-    bodyOf(panel, 'Vacuum')!.focus();
-    bodyOf(panel, 'Vacuum')!.click();
+    bodyOf(panel, title)!.focus();
+    bodyOf(panel, title)!.click();
     await settle([card, panel]);
     const asked = requests.slice(before).find((each) => each.dialogTag === EVENT_POPOVER_TAG)!;
     const details = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
@@ -2213,17 +2215,97 @@ describe('a sidebar block’s peek', () => {
     details.showDialog(asked.dialogParams);
     document.body.appendChild(details);
     await settle([card, panel, details]);
-    // Deleted elsewhere while its details are open: focus is theirs until they close.
+    return details;
+  };
+  const deleteElsewhere = (at: Home, uid: string) =>
     at.fake.push(
       CHORES,
-      CHORE_ITEMS.filter((item) => (item as { uid: string }).uid !== 'v1'),
+      CHORE_ITEMS.filter((item) => (item as { uid: string }).uid !== uid),
     );
+
+  it('hands focus on from a row that left under its details, once they close', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const details = await openDetails(card, at, panel, 'Vacuum');
+    // Deleted elsewhere while its details are open: focus is theirs until they close.
+    deleteElsewhere(at, 'v1');
     await settle([card, panel, details]);
     expect(panel.shadowRoot!.activeElement).toBeNull();
     details.closeDialog();
     await vi.advanceTimersByTimeAsync(1_000);
     await settle([card, panel, details]);
     expect(focusedTitle(panel)).toBe('Paint the fence');
+  });
+
+  it('waits for its details to close, though focus has left them for the page', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const details = await openDetails(card, at, panel, 'Vacuum');
+    // Focus drops to the page while they are still open, as a browser drops it when Delete's
+    // confirm gives way to its spinner, or when the details go inert on their way out; the row
+    // leaves with the write's answer. The peek under the open details takes nothing.
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    (active as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    deleteElsewhere(at, 'v1');
+    await settle([card, panel, details]);
+    expect(panel.shadowRoot!.activeElement).toBeNull();
+    // Closed, their opener gone: the next row's details.
+    details.closeDialog();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card, panel, details]);
+    expect(focusedTitle(panel)).toBe('Paint the fence');
+  });
+
+  it('lets a row that left go where focus has a place of its own', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Vacuum')!.focus();
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-close')!.focus();
+    deleteElsewhere(at, 'v1');
+    await settle([card, panel]);
+    expect(focusedTitle(panel)).toBe('Close');
+    // Later, with focus nowhere, nothing is handed on for a row long gone.
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-close')!.blur();
+    card.requestUpdate();
+    await settle([card, panel]);
+    expect(panel.shadowRoot!.activeElement).toBeNull();
+  });
+
+  it('tries again on its next draw where focus could not move', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Vacuum')!.focus();
+    // A row that takes no focus yet, as one inert under a modal still on its way out does.
+    const focus = HTMLElement.prototype.focus;
+    let refuse = true;
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (refuse && this.closest('.todo-peek')) return;
+      focus.call(this, options);
+    });
+    try {
+      deleteElsewhere(at, 'v1');
+      await settle([card, panel]);
+      expect(panel.shadowRoot!.activeElement).toBeNull();
+      refuse = false;
+      card.requestUpdate();
+      await settle([card, panel]);
+      expect(focusedTitle(panel)).toBe('Paint the fence');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('stays open on the card’s updates after a narrow month’s Day Panel', async () => {

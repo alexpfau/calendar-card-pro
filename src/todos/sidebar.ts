@@ -565,6 +565,12 @@ export function createSidebar(
     let status = '';
     /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
     let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
+    /**
+     * The details open from its rows, until their session ends, once they have closed: focus can
+     * leave them for the page while they are still open, as a confirm group gives way to a spinner
+     * or the panel goes inert on its way out, and the peek under them takes none.
+     */
+    let details = 0;
     const noteFocus = (ev: FocusEvent) => {
       const peek = ev.currentTarget as HTMLElement;
       const row = (ev.target as HTMLElement).closest<HTMLElement>('[data-key]');
@@ -579,10 +585,12 @@ export function createSidebar(
       };
     };
     // Run once the rows are drawn: where the row focus was on has gone and taken focus with it, or
-    // its details closed with their opener gone, the next row's details, the previous one's, Close.
+    // its details closed with their opener gone, the next row's details, the previous one's, Close;
+    // never while details are open over the peek, and again on the next draw where focus could not
+    // move.
     const handOn = () => {
       const was = focused;
-      if (!was) return;
+      if (!was || details > 0) return;
       const { root } = was;
       const drawn = (key: string | undefined) =>
         key
@@ -597,6 +605,7 @@ export function createSidebar(
         active !== root.host &&
         !inClosedDialog(active)
       ) {
+        focused = undefined;
         return;
       }
       const at = was.order.indexOf(was.key);
@@ -604,8 +613,9 @@ export function createSidebar(
         drawn(was.order.slice(at + 1).find((each) => drawn(each))) ??
         drawn([...was.order.slice(0, at)].reverse().find((each) => drawn(each))) ??
         root.querySelector<HTMLElement>('.day-panel-close');
-      focused = undefined;
       target?.focus({ preventScroll: true });
+      // Done where focus moved, unless it moved to a row, which noted itself as it took it.
+      if (target && deepActive() === target && focused === was) focused = undefined;
     };
     const say = (text: string) => {
       status = text;
@@ -679,9 +689,13 @@ export function createSidebar(
                   labelInMeta: true,
                   press: (ev) => press(ev, row, say),
                   open: (opener, ev) => {
-                    if (motion.moving(opener, ev)) return;
+                    if (motion.moving(opener, ev) || host.inert()) return;
+                    details += 1;
                     openPopover(
-                      itemSession(session, row.listId, row.key, () => host.requestUpdate()),
+                      whenEnded(
+                        itemSession(session, row.listId, row.key, () => host.requestUpdate()),
+                        () => (details -= 1),
+                      ),
                       opener,
                     );
                   },
