@@ -595,6 +595,44 @@ describe('Stored Settings, its actions', () => {
     expect(lastConfig(editor)!.toolbar).toEqual({ show: true, legend: false });
   });
 
+  it('edits a line the starting layout does not offer, where it lives', async () => {
+    // Countdown is not a Month setting, so a card starting in Month builds no field for it; the
+    // line's control was drawn for List, and writes there.
+    const month = await mountEditor({
+      config_version: VERSION,
+      view: 'month',
+      entities: ['calendar.anna'],
+      list: { show_countdown: true },
+    });
+    await openAudit(month);
+    await act(month, 'list.show_countdown', 'change');
+    const chip = $(month, '[data-audit="list.show_countdown"] button.chip')!;
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    chip.click();
+    await month.updateComplete;
+    expect(lastConfig(month)!.list).toEqual({ show_countdown: false });
+    expect(lastConfig(month)).not.toHaveProperty('show_countdown');
+
+    // A color drawn only in Grid, from a card starting in List: Change Here opens its control.
+    const list = await mountEditor({
+      config_version: VERSION,
+      view: 'list',
+      entities: ['calendar.anna'],
+      time_grid: { hour_line_color: 'var(--red-color)' },
+    });
+    await openAudit(list);
+    await act(list, 'time_grid.hour_line_color', 'change');
+    const swatch = $(
+      list,
+      '[data-audit="time_grid.hour_line_color"] [data-swatch="blue"] input',
+    ) as HTMLInputElement;
+    swatch.checked = true;
+    swatch.dispatchEvent(new Event('change', { bubbles: true }));
+    await list.updateComplete;
+    expect(lastConfig(list)!.time_grid).toEqual({ hour_line_color: 'var(--blue-color)' });
+    expect(lastConfig(list)).not.toHaveProperty('hour_line_color');
+  });
+
   it('goes from a chip’s line to its chip, in the line’s scope', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
