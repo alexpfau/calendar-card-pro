@@ -362,43 +362,51 @@ describe('the sidebar', () => {
     expect(blocks(again)).toEqual(['overdue', 'today', 'coming']);
   });
 
-  it('draws a one-line row 36 px tall, the probe it is counted by too, and a two-line row 44 px', async () => {
+  it('draws a one-line row at its density’s least height, the probe it is counted by too, and a two-line row a step taller', async () => {
     const card = await mount(CARD, home());
     await measure(card);
     expect($(card, '.todo-sb.one-line')).not.toBeNull();
-    /** What the stylesheet sets a property to on an element, by the rules that reach it. */
-    const declared = (element: Element, property: string) =>
-      styleRules()
-        .filter((rule) => element.matches(rule.selector))
-        .flatMap((rule) =>
-          [...rule.body.matchAll(new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`, 'g'))].map(
-            ([, value]) => value.trim(),
-          ),
-        );
     const drawnRow = $(card, `[data-key="${CSS.escape(key(CHORES, 'w1'))}"]`)!;
     const one = $(card, '[data-measure="row"]')!;
     const two = $(card, '[data-measure="row2"]')!;
-    // The probe's row sets the height every drawn row is held at (--todo-sb-row).
-    expect(declared(one, 'min-block-size')).toContain('36px');
-    expect(declared(two, 'min-block-size')).not.toContain('36px');
+    const surface = $(card, '.todo-sb')!;
+    // Default's least heights (backlog item 605): a one-line row 32px, or the author's row height
+    // and never under 24px, and a two-line row 6px more.
+    expect(winning(surface, '--todo-sb-one')).toBe('max(24px, var(--todo-sb-row-height, 32px))');
+    expect(winning(surface, '--todo-sb-two-step')).toBe('6px');
+    // The probe's one-line row, and every drawn one, take the one-line height; the two-line probe
+    // the step more. The probe sets the height every drawn row is held at (--todo-sb-row).
     for (const row of [drawnRow, one]) {
+      expect(winning(row, '--todo-sb-least'), row.className).toBe('var(--todo-sb-one)');
+      // What its text inherits where a keyword size leaves the density's steps invalid.
+      expect(winning(row, 'font-size')).toBe('var(--calendar-card-font-size-event, inherit)');
       // The check cell is one line of its title, whatever the row's height (backlog item 512).
-      expect(declared(row.querySelector('.todo-check')!, 'block-size')).toEqual([]);
-      expect(declared(row.querySelector('.todo-body')!, 'min-block-size')).toContain('36px');
+      expect(winning(row.querySelector('.todo-check')!, 'block-size')).toBeUndefined();
       // No block padding: a read-only row's check cell sits inside it, and a status line fits.
-      expect(declared(row.querySelector('.todo-body')!, 'padding-block')).toContain('0');
+      expect(winning(row.querySelector('.todo-body')!, 'padding-block')).toBe('0');
     }
-    expect(declared(two.querySelector('.todo-body')!, 'min-block-size')).not.toContain('36px');
-    // Two lines a row, as Today mode always draws them: 44 px again.
+    expect(winning(one, 'min-block-size')).toBe('var(--todo-sb-least)');
+    expect(winning(one.querySelector('.todo-body')!, 'min-block-size')).toBe(
+      'var(--todo-sb-least)',
+    );
+    expect(winning(two, '--todo-sb-least')).toBe(
+      'calc(var(--todo-sb-one) + var(--todo-sb-two-step))',
+    );
+    // A drawn row and its details button are held at the probe's height, and grow by the room
+    // the fill left (fill.ts › fit).
+    const held = 'calc(var(--todo-sb-row, var(--todo-sb-least)) + var(--todo-sb-give-row, 0px))';
+    expect(winning(drawnRow, 'min-block-size')).toBe(held);
+    expect(winning(drawnRow.querySelector('.todo-body')!, 'min-block-size')).toBe(held);
+    // Two lines a row, as Today mode always draws them.
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card);
     const todayRow = $(card, '[data-block-key="today"] .todo-rows > .todo-row')!;
-    expect(declared(todayRow.querySelector('.todo-check')!, 'block-size')).toEqual([]);
-    // 100% of the row, which is held at 44 px, wins over the button's own 44 px.
-    expect(declared(todayRow.querySelector('.todo-body')!, 'min-block-size')).toEqual([
-      '100%',
-      '44px',
-    ]);
+    expect(winning(todayRow, '--todo-sb-least')).toBe(
+      'calc(var(--todo-sb-one) + var(--todo-sb-two-step))',
+    );
+    expect(winning(todayRow.querySelector('.todo-check')!, 'block-size')).toBeUndefined();
+    expect(winning(todayRow.querySelector('.todo-body')!, 'min-block-size')).toBe(held);
+    expect(winning(todayRow.querySelector('.todo-body')!, 'padding-block')).toBe('2px');
   });
 
   it('draws nothing visible until it is measured, then each list at its share', async () => {
@@ -609,7 +617,7 @@ describe('the sidebar', () => {
         .filter((decl) => decl.selectors.includes(selector))
         .map((decl) => `${decl.property}: ${decl.value}`);
     expect(of('.todo-sb-measure')).toEqual(['display: flow-root']);
-    expect(of('.todo-sb-block')).toContain('margin: 0 8px 8px');
+    expect(of('.todo-sb-block')).toContain('margin: 0 var(--todo-sb-inset) var(--todo-sb-gap)');
   });
 
   it('takes two lines a row once a title’s room falls below 110 px, and one again past 118', async () => {
@@ -653,15 +661,16 @@ describe('the sidebar', () => {
     const card = await mount(CARD, home());
     const surface = () => $(card, '.todo-sb')!;
     await measure(card, { room: 200, row: 44, row2: 60 });
-    expect(surface().getAttribute('style')).toBe('--todo-sb-row:44px');
+    expect(surface().style.getPropertyValue('--todo-sb-row')).toBe('44px');
     await measure(card, { room: 160, due: 50, row: 44, row2: 60 });
     expect(surface().classList.contains('two-line')).toBe(true);
-    expect(surface().getAttribute('style')).toBe('--todo-sb-row:60px');
+    expect(surface().style.getPropertyValue('--todo-sb-row')).toBe('60px');
     const milk = $(card, `[data-key="${CSS.escape(key(SHOPPING, 'milk'))}"]`)!;
     expect(milk.querySelector('.todo-meta')).toBeNull();
     const holding = styleRules().filter(
       (rule) =>
-        /min-block-size:\s*var\(--todo-sb-row\b/.test(rule.body) && milk.matches(rule.selector),
+        /min-block-size:\s*calc\(var\(--todo-sb-row\b/.test(rule.body) &&
+        milk.matches(rule.selector),
     );
     expect(holding).toHaveLength(1);
     // Nothing the probes are made of takes the drawn rows' height.
@@ -1198,13 +1207,13 @@ describe('◧ and the sidebar’s life', () => {
         ?.querySelector('.todo-sb-section-overdue'),
     ).not.toBeNull();
     expect($(card, '.todo-sb.unmeasured')).toBeNull();
-    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:60px');
+    expect($(card, '.todo-sb')!.style.getPropertyValue('--todo-sb-row')).toBe('60px');
     // Its rows measure otherwise now, the dashboard having changed while it was closed: its first
     // reading of its own is planned, hold or none, and a later one waits for the hold.
     await measure(card, { row2: 72 });
-    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:72px');
+    expect($(card, '.todo-sb')!.style.getPropertyValue('--todo-sb-row')).toBe('72px');
     await measure(card, { row2: 80 });
-    expect($(card, '.todo-sb')!.getAttribute('style')).toBe('--todo-sb-row:72px');
+    expect($(card, '.todo-sb')!.style.getPropertyValue('--todo-sb-row')).toBe('72px');
   });
 
   it('holds the plan its first reading made, where that reading is the one it was made with', async () => {
@@ -1360,11 +1369,135 @@ describe('the sidebar’s slots and geometry', () => {
     // 160 − 50 − 8 = 102 would take two lines a row.
     await measure(card, { room: 160, due: 50 });
     expect(surface().classList.contains('one-line')).toBe(true);
-    expect(surface().getAttribute('style')).toBe('--todo-sb-row:44px');
+    expect(surface().style.getPropertyValue('--todo-sb-row')).toBe('44px');
     expect(drawn(card, `list:${CHORES}`)).toEqual(before);
     await letGo(card);
     expect(surface().classList.contains('two-line')).toBe(true);
-    expect(surface().getAttribute('style')).toBe('--todo-sb-row:60px');
+    expect(surface().style.getPropertyValue('--todo-sb-row')).toBe('60px');
+  });
+
+  /** What the sidebar's fit wrote: each growth and where its panel ends (backlog item 605). */
+  const fitOf = (card: Card) => {
+    const style = $(card, '.todo-sb')!.style;
+    return Object.fromEntries(
+      ['give-row', 'give-head', 'give-gap', 'give-foot', 'panel-end'].map((name) => [
+        name,
+        style.getPropertyValue(`--todo-sb-${name}`),
+      ]),
+    );
+  };
+  const FEW = { chores: CHORE_ITEMS.slice(4, 6), shopping: SHOPPING_ITEMS.slice(0, 1) };
+
+  it('grows a short sidebar’s rows, headers and gaps in full, and ends its panel under them', async () => {
+    const card = await mount(CARD, home(), 1200, FEW);
+    // 2 headers of 45 and 3 rows of 44 use 222 of 600 px: 378 left, 68 of it growth in full.
+    await measure(card, { height: 600 });
+    expect([drawn(card, `list:${CHORES}`), drawn(card, `list:${SHOPPING}`)]).toEqual([
+      ['w1', 'b1'],
+      ['milk'],
+    ]);
+    expect(fitOf(card)).toEqual({
+      'give-row': '8px',
+      'give-head': '12px',
+      'give-gap': '6px',
+      'give-foot': '4px',
+      'panel-end': '310px',
+    });
+    expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(false);
+  });
+
+  it('shares a cut sidebar’s room out exactly, its "+N more" lines counted, and keeps its panel full', async () => {
+    const card = await mount(CARD, home());
+    // 2 headers of 45, 6 rows of 44 and 2 lines of 28 use 410 of 450 px: 39 to share out.
+    await measure(card, { height: 450 });
+    expect([drawn(card, `list:${CHORES}`).length, drawn(card, `list:${SHOPPING}`).length]).toEqual([
+      3, 3,
+    ]);
+    expect($$(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more')).toHaveLength(2);
+    // 39 of 92 px of growth: each part a 0.42 share, rounded down.
+    expect(fitOf(card)).toEqual({
+      'give-row': '3px',
+      'give-head': '5px',
+      'give-gap': '2px',
+      'give-foot': '1px',
+      'panel-end': '',
+    });
+  });
+
+  it('grows the two-line rows by their own growth, and a row the author sized not at all', async () => {
+    const card = await mount({ ...CARD, todos: { sidebar_mode: 'today' } }, home(), 1200, FEW);
+    await measure(card, { height: 600 });
+    expect(fitOf(card)['give-row']).toBe('10px');
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      ...CARD,
+      todos: { sidebar_mode: 'today', sidebar_row_height: '2.5em' },
+    });
+    await settle([card]);
+    await measure(card, { height: 601 });
+    expect(fitOf(card)).toMatchObject({ 'give-row': '', 'give-head': '12px' });
+  });
+
+  it('grows compact’s parts by compact’s growth, under its class', async () => {
+    const card = await mount({ ...CARD, todos: { sidebar_density: 'compact' } }, home(), 1200, FEW);
+    await measure(card, { height: 600 });
+    expect($(card, '.todo-sb')!.classList.contains('density-compact')).toBe(true);
+    expect(fitOf(card)).toMatchObject({
+      'give-row': '8px',
+      'give-head': '8px',
+      'give-gap': '4px',
+      'give-foot': '4px',
+    });
+  });
+
+  it('keeps its fit while held, takes the new one on release, and eases only what the lists changed', async () => {
+    const at = home();
+    const card = await mount(CARD, at, 1200, FEW);
+    await measure(card, { height: 600 });
+    hold(card);
+    at.fake.push(SHOPPING, SHOPPING_ITEMS.slice(0, 2));
+    await settle([card]);
+    expect(fitOf(card)['panel-end']).toBe('310px');
+    await letGo(card);
+    // One row more: 44 px of room less, and 8 more of it grown.
+    expect(fitOf(card)['panel-end']).toBe('258px');
+    expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(true);
+    // A new size is a new measurement, drawn at once.
+    await measure(card, { height: 640 });
+    expect(fitOf(card)['panel-end']).toBe('298px');
+    expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(false);
+  });
+
+  it('grows only the blocks and rows it draws, never the probes the fill counts with', () => {
+    const card = document.createElement('div');
+    card.innerHTML = `<div class="todo-surface todo-sb one-line"><div class="todo-sb-scroll">
+      <section class="todo-sb-block"><div class="todo-sb-head"></div>
+        <div class="todo-rows"><div class="todo-row"><button class="todo-body"></button></div></div>
+      </section>
+      <div class="todo-sb-probes"><div class="todo-sb-measure" data-measure="head"><section
+        class="todo-sb-block"><div class="todo-sb-head"></div></section></div><div
+        class="todo-sb-block"><div class="todo-row todo-sb-one" data-measure="row"><button
+        class="todo-body"></button></div><div class="todo-sb-status" data-measure="status"></div>
+        <button class="todo-sb-more" data-measure="more"></button></div></div>
+    </div></div>`;
+    const growing = styleRules().filter((rule) => rule.body.includes('--todo-sb-give-'));
+    const probes = [...card.querySelectorAll('.todo-sb-probes, .todo-sb-probes *')];
+    const drawnParts = [
+      ...card.querySelectorAll(
+        '.todo-sb-scroll > .todo-sb-block, .todo-sb-scroll > .todo-sb-block > .todo-sb-head, .todo-rows > .todo-row, .todo-rows > .todo-row > .todo-body',
+      ),
+    ];
+    expect(probes.length).toBeGreaterThan(6);
+    expect(growing.length).toBeGreaterThanOrEqual(4);
+    for (const rule of growing)
+      for (const probe of probes) expect(probe.matches(rule.selector), rule.selector).toBe(false);
+    // And every part drawn is reached by one.
+    for (const part of drawnParts)
+      expect(
+        growing.some((rule) => part.matches(rule.selector)),
+        part.className,
+      ).toBe(true);
   });
 
   it('keeps a leaving row’s drawn height in its placeholder', async () => {
@@ -1670,7 +1803,8 @@ describe('the sidebar’s slots and geometry', () => {
             ([, value]) => value.trim(),
           ),
         );
-    expect(winning(chevron, 'color')).toBe('var(--todo-heading-ink)');
+    // The author's list name color where one is set (backlog item 605), else the list's ink.
+    expect(winning(chevron, 'color')).toBe('var(--todo-sb-name-color, var(--todo-heading-ink))');
     expect(winning(chevron, 'color')).toBe(winning($(card, `${head} .todo-list-name`)!, 'color'));
     // A Today heading's word takes its section's ink, Overdue the overdue ink and Today a
     // heading ink of the primary color, and its chevron the same; Coming Up reads in the text's.
@@ -1759,6 +1893,74 @@ describe('the sidebar’s slots and geometry', () => {
   });
 });
 
+describe('the sidebar’s text and spacing options (backlog item 605)', () => {
+  const STYLED = {
+    sidebar_list_name_font_size: '1.1em',
+    sidebar_list_name_color: 'var(--primary-color)',
+    sidebar_todo_font_size: '0.95rem',
+    sidebar_todo_color: '#336699',
+    sidebar_secondary_font_size: '0.8em',
+    sidebar_secondary_color: 'rgb(90, 90, 90)',
+    sidebar_row_height: '2.25em',
+  };
+  const PROPERTIES = [
+    '--todo-sb-name-size',
+    '--todo-sb-name-color',
+    '--todo-sb-title-size',
+    '--todo-sb-title-color',
+    '--todo-sb-meta-size',
+    '--todo-sb-meta-color',
+    '--todo-sb-row-height',
+  ];
+  const set = (element: HTMLElement) =>
+    PROPERTIES.map((name) => element.style.getPropertyValue(name));
+
+  it('sets nothing of its own where no option is written, so the density stands', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    expect(set($(card, '.todo-sb')!)).toEqual(['', '', '', '', '', '', '']);
+    await press(card, '[data-view="todos"]');
+    expect(set($(card, '#todo-rail')!)).toEqual(['', '', '', '', '', '', '']);
+    expect($(card, '#todo-rail')!.className).toBe('todo-rail');
+  });
+
+  it('sets each option written, in any unit, on the sidebar and on the To-dos view’s rail', async () => {
+    const card = await mount({ ...CARD, todos: { ...STYLED, sidebar_density: 'compact' } }, home());
+    await measure(card);
+    expect(set($(card, '.todo-sb')!)).toEqual(Object.values(STYLED));
+    // Where the stylesheet reads each: a list's name, an open to-do's title, its meta.
+    const block = `[data-block-key="list:${CHORES}"]`;
+    const name = $(card, `${block} .todo-list-name`)!;
+    expect(winning(name, 'color')).toBe('var(--todo-sb-name-color, var(--todo-heading-ink))');
+    const row = $(card, `${block} .todo-rows > .todo-row`)!;
+    expect(winning(row.querySelector('.todo-title')!, 'font-size')).toBe(
+      'var(--todo-sb-title-size)',
+    );
+    expect(winning(row.querySelector('.todo-title')!, 'color')).toBe(
+      'var(--todo-sb-title-color, var(--primary-text-color))',
+    );
+    expect(winning(row.querySelector('.todo-meta')!, 'font-size')).toBe('var(--todo-sb-meta-size)');
+    await press(card, '[data-view="todos"]');
+    const rail = $(card, '#todo-rail')!;
+    expect(rail.className).toBe('todo-rail density-compact');
+    expect(set(rail)).toEqual(Object.values(STYLED));
+    const railRow = $(card, '#todo-rail .todo-rail-row')!;
+    expect(winning(railRow, 'font-size')).toBe('var(--todo-sb-name-size)');
+  });
+
+  it('refuses a value that would write a declaration of its own', async () => {
+    const card = await mount(
+      { ...CARD, todos: { sidebar_todo_color: 'red; display: none' } },
+      home(),
+    );
+    await measure(card);
+    const surface = $(card, '.todo-sb')!;
+    expect(surface.style.getPropertyValue('display')).toBe('');
+    expect(surface.style.getPropertyValue('--todo-sb-title-color')).toBe('');
+    expect(surface.getAttribute('style')).not.toMatch(/display/);
+  });
+});
+
 describe('the filter’s list rows', () => {
   it('names and colors each list as its first entry and the palette do', async () => {
     const card = await mount(
@@ -1798,11 +2000,20 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     expect(view.length).toBeGreaterThan(1);
     // Backlog item 498: the cell gives up 4px at its end and keeps as much at its start, so its
     // ring stays where the 44px cell centered it and the title starts 4px sooner.
-    for (const row of [...sidebar, ...view]) {
+    for (const row of view) {
       const check = row.querySelector('.todo-check')!;
       expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
         '36px',
         '4px',
+      ]);
+    }
+    // The sidebar's cell spans its density's title column, the ring centered on the rings' axis
+    // after its inset (backlog item 605): 2px and 32px of 34 in Default, its axis at 18.
+    for (const row of sidebar) {
+      const check = row.querySelector('.todo-check')!;
+      expect([winning(check, 'inline-size'), winning(check, 'padding-inline-start')]).toEqual([
+        'calc(var(--todo-lead) - var(--todo-sb-check-inset))',
+        'var(--todo-sb-check-inset)',
       ]);
     }
   });

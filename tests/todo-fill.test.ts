@@ -6,7 +6,17 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { fillLists, fillWithMore, room } from '../src/todos/fill';
+import { SIDEBAR_GROWTH } from '../src/todos/density';
+import {
+  FIT_MARGIN,
+  FIT_MIN,
+  FIT_MOST,
+  NO_FIT,
+  fillLists,
+  fillWithMore,
+  fit,
+  room,
+} from '../src/todos/fill';
 
 /** A seeded generator, so a failing case can be run again (mulberry32). */
 function random(seed: number): () => number {
@@ -162,5 +172,107 @@ describe('the fill with "+N more" lines', () => {
     expect(fill(0)).toEqual([4, 3]);
     expect(fill(28)).toEqual([3, 3]);
     expect(fillWithMore([4, 4], fill, 28)).toEqual([3, 2]);
+  });
+});
+
+/**
+ * The room the fill leaves, shared out (backlog item 605). Default's growth for one-line rows
+ * throughout: rows 8 px, headers 12, gaps 6, feet 4.
+ */
+describe('fit', () => {
+  const growth = { row: 8, head: 12, gap: 6, foot: 4 };
+
+  it('grows nothing and keeps the panel full with no blocks, no growth or no room', () => {
+    expect(fit(600, 200, 0, 0, growth, false)).toBe(NO_FIT);
+    expect(fit(600, 200, 2, 6, { row: 0, head: 0, gap: 0, foot: 0 }, false)).toBe(NO_FIT);
+    expect(fit(600, 599, 2, 6, growth, false)).toBe(NO_FIT);
+    expect(fit(600, 640, 2, 6, growth, false)).toBe(NO_FIT);
+  });
+
+  it('shares a cut sidebar’s room out exactly, in whole pixels, and keeps the panel full', () => {
+    // Three lists of three rows on the phone: 138 px of growth, 99 px to spare.
+    expect(fit(600, 500, 3, 9, growth, false)).toEqual({
+      give: { row: 5, head: 8, gap: 4, foot: 2 },
+      panelEnd: 0,
+      fitted: false,
+    });
+  });
+
+  it('grows every part in full and ends the panel under the last block where a list is short', () => {
+    // One list of three rows on the phone's 667 px: 46 px of growth, 466 to spare.
+    expect(fit(667, 200, 1, 3, growth, false)).toEqual({
+      give: { row: 8, head: 12, gap: 6, foot: 4 },
+      panelEnd: 421,
+      fitted: true,
+    });
+  });
+
+  it('grows a part at most twice in full, so a sidebar just short of fitting has no strip', () => {
+    // 30 px of growth, 110 px to spare: under the line, so the panel stays full.
+    const read = fit(400, 289, 1, 1, growth, false);
+    expect(read.give).toEqual({
+      row: FIT_MOST * 8,
+      head: FIT_MOST * 12,
+      gap: FIT_MOST * 6,
+      foot: FIT_MOST * 4,
+    });
+    expect(read.panelEnd).toBe(0);
+  });
+
+  it('keeps the panel as it was until the room passes the line by the margin, either way', () => {
+    // 80 px would be left under the panel: the line itself, inside the margin either side.
+    expect(fit(400, 289, 1, 1, growth, false).fitted).toBe(false);
+    expect(fit(400, 289, 1, 1, growth, true)).toEqual({
+      give: { row: 8, head: 12, gap: 6, foot: 4 },
+      panelEnd: 81,
+      fitted: true,
+    });
+    // Past the margin, the panel moves whatever it did last.
+    expect(fit(400, 289 - FIT_MARGIN - 1, 1, 1, growth, false).fitted).toBe(true);
+    expect(fit(400, 289 + FIT_MARGIN + 1, 1, 1, growth, true).fitted).toBe(false);
+  });
+
+  it('draws the line at the larger of its least and its share of the height', () => {
+    // On 1000 px the line is 150 px, not 80: 140 px left under the panel is too little.
+    const growthOne = { row: 0, head: 10, gap: 0, foot: 0 };
+    expect(fit(1000, 1000 - 1 - 10 - 140, 1, 0, growthOne, false).fitted).toBe(false);
+    expect(fit(1000, 1000 - 1 - 10 - 140, 1, 0, growthOne, true).fitted).toBe(false);
+    expect(fit(1000, 1000 - 1 - 10 - 160, 1, 0, growthOne, false).fitted).toBe(true);
+    // On 400 px it is the least.
+    expect(fit(400, 400 - 1 - 10 - FIT_MIN - FIT_MARGIN, 1, 0, growthOne, false).fitted).toBe(true);
+  });
+
+  it('never grows the blocks past the room their probes measured, for any sidebar', () => {
+    const next = random(605);
+    for (let run = 0; run < 2000; run++) {
+      const height = 120 + Math.floor(next() * 1200);
+      const blocks = 1 + Math.floor(next() * 5);
+      const rows = Math.floor(next() * 30);
+      const used = Math.floor(next() * height * 1.2);
+      const density = next() < 0.5 ? SIDEBAR_GROWTH.default : SIDEBAR_GROWTH.compact;
+      const grows = { ...density, row: next() < 0.5 ? density.row : density.row2 };
+      const fitted = next() < 0.5;
+      const read = fit(height, used, blocks, rows, grows, fitted);
+      const grown =
+        blocks * (read.give.head + read.give.gap + read.give.foot) + rows * read.give.row;
+      const label = JSON.stringify({ height, used, blocks, rows, fitted });
+      expect(used + grown + read.panelEnd, label).toBeLessThanOrEqual(Math.max(height, used));
+      for (const part of ['row', 'head', 'gap', 'foot'] as const) {
+        expect(Number.isInteger(read.give[part]), label).toBe(true);
+        expect(read.give[part], label).toBeLessThanOrEqual(FIT_MOST * grows[part]);
+        expect(read.give[part], label).toBeGreaterThanOrEqual(0);
+      }
+      if (read.fitted) {
+        expect(read.give, label).toEqual({
+          row: grows.row,
+          head: grows.head,
+          gap: grows.gap,
+          foot: grows.foot,
+        });
+        expect(read.panelEnd, label).toBeGreaterThanOrEqual(
+          Math.max(FIT_MIN, 0.15 * height) - FIT_MARGIN,
+        );
+      } else expect(read.panelEnd, label).toBe(0);
+    }
   });
 });

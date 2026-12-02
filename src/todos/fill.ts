@@ -114,3 +114,86 @@ export function fillWithMore(
   }
   return [...rows];
 }
+
+/** How much each part of a block grows where the sidebar has room to spare (backlog item 605). */
+export interface Growth {
+  /** Each item row. */
+  readonly row: number;
+  /** Each block's header. */
+  readonly head: number;
+  /** The gap under each block. */
+  readonly gap: number;
+  /** The room under each block's last row, inside it. */
+  readonly foot: number;
+}
+
+/** What a sidebar's rows, headers and gaps grow by, and where its panel ends. */
+export interface Fit {
+  /** Each part's growth, in whole pixels. */
+  readonly give: Growth;
+  /** How far above the sidebar's foot its panel ends; 0 where it reaches it. */
+  readonly panelEnd: number;
+  /** Whether the panel ends early, which the next fit's margin reads. */
+  readonly fitted: boolean;
+}
+
+/** Nothing grows and the panel reaches the foot: the sidebar before it is measured. */
+export const NO_FIT: Fit = Object.freeze({
+  give: Object.freeze({ row: 0, head: 0, gap: 0, foot: 0 }),
+  panelEnd: 0,
+  fitted: false,
+});
+
+/**
+ * The least room a panel ending early leaves under it: this, or {@link FIT_SHARE} of the
+ * sidebar's height where that is more. A panel that would stop shorter of the foot than this
+ * reads as cut off rather than as fitting its lists, so it reaches the foot instead.
+ */
+export const FIT_MIN = 80;
+export const FIT_SHARE = 0.15;
+/** How far past that line the room must go before the panel changes, either way. */
+export const FIT_MARGIN = 8;
+/** The most a part grows where the panel reaches the foot: this many times its growth. */
+export const FIT_MOST = 2;
+
+/**
+ * The room the fill left, shared out (backlog item 605). The fill counts rows at their least
+ * height, so the room it leaves never shows one more; it goes to the rows, headers and gaps
+ * instead, which grow together, each by the same share of its growth. Where even every part grown
+ * in full would leave the line's room or more, each grows in full and the panel ends under the
+ * last block, so a short list reads as a short list rather than as an empty column. Otherwise the
+ * panel reaches the foot and the parts take the room exactly, up to {@link FIT_MOST} times their
+ * growth, so no strip is left under the last block. Every growth is whole pixels, rounded down,
+ * and a pixel is kept back, so the blocks never overflow the room their probes measured.
+ *
+ * @param height - The scroller's height
+ * @param used - What the drawn blocks take at their least: headers, rows, status rows and lines
+ * @param blocks - How many blocks are drawn
+ * @param rows - How many item rows are drawn, across every block
+ * @param growth - Each part's growth in full
+ * @param fitted - Whether the panel ended early last time
+ * @returns The fit
+ */
+export function fit(
+  height: number,
+  used: number,
+  blocks: number,
+  rows: number,
+  growth: Growth,
+  fitted: boolean,
+): Fit {
+  const whole = blocks * (growth.head + growth.gap + growth.foot) + rows * growth.row;
+  const spare = height - used - 1;
+  if (blocks === 0 || whole <= 0 || spare <= 0) return NO_FIT;
+  const line = Math.max(FIT_MIN, FIT_SHARE * height) + (fitted ? -FIT_MARGIN : FIT_MARGIN);
+  const ends = spare - whole >= line;
+  const share = ends ? 1 : Math.min(FIT_MOST, spare / whole);
+  const give: Growth = {
+    row: Math.floor(share * growth.row),
+    head: Math.floor(share * growth.head),
+    gap: Math.floor(share * growth.gap),
+    foot: Math.floor(share * growth.foot),
+  };
+  const grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
+  return { give, panelEnd: ends ? Math.floor(spare + 1 - grown) : 0, fitted: ends };
+}

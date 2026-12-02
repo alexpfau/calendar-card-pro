@@ -22,6 +22,7 @@ import { sharedAdd } from './add';
 import { type SectionList, createAddRows } from './add-row';
 import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } from './board-plan';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import { densityOf, densityStyle } from './density';
 import type { Due } from './due';
 import {
   ICON_ALL,
@@ -149,7 +150,7 @@ const uncertain = (progress: ClearProgress) =>
  */
 export function createView(session: Session, handedTo?: string): ViewSurface {
   const { host, kit } = session;
-  const { html, nothing, repeat } = kit.lit;
+  const { html, nothing, repeat, styleMap } = kit.lit;
   const stored = session.stored();
   const known = (value: unknown): value is Destination =>
     value === 'today' ||
@@ -1854,7 +1855,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         ${
           two
             ? html`<nav
-                class="todo-rail"
+                class=${densityOf(session.todos()) === 'compact' ? 'todo-rail density-compact' : 'todo-rail'}
+                style=${styleMap(densityStyle(session.todos()))}
                 ?inert=${host.inert()}
                 id="todo-rail"
                 aria-label=${session.t().viewTodos}

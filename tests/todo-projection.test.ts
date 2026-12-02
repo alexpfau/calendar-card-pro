@@ -4280,29 +4280,45 @@ describe('what the to-do stylesheet keeps', () => {
       .flatMap((rule) => rule.declarations)
       .filter((declaration) => declaration.startsWith('font-size:'));
     expect(switcher).toEqual(['font-size: var(--ha-font-size-m, 14px)']);
-    expect(segment).toContain('font-size: 13px');
-    expect(13).toBeLessThan(size(switcher[0]));
+    // At its density's size (backlog item 605): 13px, or 12px in compact.
+    expect(segment).toContain('font-size: var(--todo-sb-tab-size)');
+    const tabs = ['.todo-sb.todo-surface', '.todo-sb.todo-surface.density-compact'].map(
+      (selector) => of(selector).filter((each) => each.startsWith('--todo-sb-tab-size:')),
+    );
+    expect(tabs).toEqual([['--todo-sb-tab-size: 13px'], ['--todo-sb-tab-size: 12px']]);
+    for (const [tab] of tabs) expect(size(tab)).toBeLessThan(size(switcher[0]));
     // The raised segment's color and shadow are no longer handed to the surface.
     const seams = todoSeamStyles.cssText;
     expect(declared(seams, '.todo-surface', '--calendar-card-toolbar-selected')).toEqual([]);
     expect(declared(seams, '.todo-surface', '--todo-selected-shadow')).toEqual([]);
   });
 
-  it('centers a sidebar heading in its 44px targets, inside its card (529, 559)', () => {
+  it('centers a sidebar heading in its targets, at its density’s height, inside its card (529, 559, 605)', () => {
     const of = (selector: string) =>
       rules()
         .filter((rule) => rule.selector === selector && !rule.at)
         .map((rule) => rule.declarations);
-    // The heading row keeps its height and takes no margin, so no row reaches into its targets.
+    // The heading row keeps its density's height (32px, growing with the room the fill leaves) and
+    // takes no margin, so no row reaches into its targets, which take that height too.
     expect(of('.todo-sb-head')).toEqual([
-      ['display: flex', 'align-items: center', 'min-block-size: 44px'],
+      ['display: flex', 'align-items: center', 'min-block-size: var(--todo-sb-head)'],
     ]);
+    expect(of('.todo-sb-head .todo-route').flat()).toContain('min-block-size: var(--todo-sb-head)');
+    expect(of('.todo-sb-head .todo-add-to').flat()).toContain(
+      'min-block-size: var(--todo-sb-head)',
+    );
+    // The board's headings keep their 44px.
     expect(of('.todo-route')[0]).toContain('min-block-size: 44px');
     expect(of('.todo-add-to')[0]).toContain('block-size: 44px');
     // A card frames its rows now, so its heading no longer sits low to read as their block's.
-    expect(of('.todo-sb-head .todo-route')).toEqual([['flex: 0 1 auto']]);
-    expect(of('.todo-sb-head .todo-counts')).toEqual([]);
-    expect(of('.todo-sb-head button.todo-route::before').flat()).toContain('inset-block: 9px');
+    expect(of('.todo-sb-head .todo-route').flat()).toContain('flex: 0 1 auto');
+    expect(of('.todo-sb-head .todo-counts').flat()).not.toContainEqual(
+      expect.stringMatching(/^(margin|padding|align-self)/),
+    );
+    // Its pill keeps its 24px, centered in whatever height the heading grows to.
+    expect(of('.todo-sb-head button.todo-route::before').flat()).toContain(
+      'inset-block: calc(50% - 12px)',
+    );
     expect(of('.todo-sb-head button.todo-route::before').flat()).not.toContain(
       'inset-block: 11px 7px',
     );

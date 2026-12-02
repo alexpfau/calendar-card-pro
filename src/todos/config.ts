@@ -28,6 +28,14 @@ export const TODO_DEFAULTS = {
     sidebar: 'auto',
     sidebar_mode: 'lists',
     sidebar_min_rows: 2,
+    sidebar_density: 'default',
+    sidebar_list_name_font_size: undefined,
+    sidebar_list_name_color: undefined,
+    sidebar_todo_font_size: undefined,
+    sidebar_todo_color: undefined,
+    sidebar_secondary_font_size: undefined,
+    sidebar_secondary_color: undefined,
+    sidebar_row_height: undefined,
     allow_edit: true,
     allow_delete: true,
     view_in: 'card',
@@ -42,7 +50,7 @@ export const TODO_DEFAULTS = {
  * `allow_delete` are the lock; the full-size overlay's card takes its opener's whole setup, so its
  * lock is its opener's and nothing in `overlay:` can widen it.
  */
-export type ResolvedTodos = Readonly<Required<Types.TodosConfig>>;
+export type ResolvedTodos = Types.ResolvedTodosConfig;
 
 /** Where a warning goes; the card's `Logger.warn` in `todos.js`, nowhere in the editor. */
 export type Warn = (message: string, about: unknown) => void;
@@ -252,12 +260,49 @@ const CHOICES: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   sidebar: ['auto', 'open', 'closed'],
   sidebar_mode: ['lists', 'today'],
   view_in: ['card', 'full_size'],
+  sidebar_density: ['default', 'compact'],
 };
+
+/** The style members that take a length, where a bare number means pixels as everywhere else. */
+const LENGTHS: ReadonlySet<string> = new Set([
+  'sidebar_list_name_font_size',
+  'sidebar_todo_font_size',
+  'sidebar_secondary_font_size',
+  'sidebar_row_height',
+]);
+
+/** The style members that take a color. */
+const COLORS: ReadonlySet<string> = new Set([
+  'sidebar_list_name_color',
+  'sidebar_todo_color',
+  'sidebar_secondary_color',
+]);
+
+/**
+ * A style member as written: text that is not empty, and for a length a number, or text that is
+ * one, read as pixels, as `config.ts` › `coercePixelLength` reads the card's lengths. Text holding
+ * `;`, `{` or `}` is no one CSS value, and Lit writes a style's first draw as one attribute, where
+ * such text would add a declaration of its own, so it reads as none.
+ *
+ * @param key - The member
+ * @param value - Its value as written
+ * @returns The value, or undefined where it is none
+ */
+function styleValue(key: string, value: unknown): string | undefined {
+  if (LENGTHS.has(key)) {
+    if (typeof value === 'number') return Number.isFinite(value) ? `${value}px` : undefined;
+    if (typeof value === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(value))
+      return `${value.trim()}px`;
+  }
+  const written = text(value)?.trim();
+  return written && !/[;{}]/.test(written) ? written : undefined;
+}
 
 /**
  * The `todos:` block, member by member; a value of the wrong kind reads as the default, with a
  * warning, as `resolveToolbar` reads a typo, so a wall card never looks locked when it is not.
- * `sidebar_min_rows` is rounded down into 1 to 10.
+ * `sidebar_min_rows` is rounded down into 1 to 10; a style member is any text that is one CSS
+ * value, a length's bare number read as pixels.
  *
  * @param block - `todos` as written
  * @param warn - Where warnings go
@@ -274,11 +319,17 @@ export function resolveTodos(block: unknown, warn?: Warn): ResolvedTodos {
         ? typeof value === 'number' && Number.isFinite(value)
           ? Math.min(10, Math.max(1, Math.floor(value)))
           : undefined
-        : (CHOICES[key] ?? [true, false]).includes(value)
-          ? value
-          : undefined;
+        : LENGTHS.has(key) || COLORS.has(key)
+          ? styleValue(key, value)
+          : (CHOICES[key] ?? [true, false]).includes(value)
+            ? value
+            : undefined;
     if (valid !== undefined) resolved[key] = valid;
-    if (valid !== value) warn?.(`todos.${key} reads as ${String(resolved[key])}:`, value);
+    // A style read as pixels or trimmed is what was meant; anything else read otherwise says so.
+    const style = LENGTHS.has(key) || COLORS.has(key);
+    if (style ? valid === undefined : valid !== value) {
+      warn?.(`todos.${key} reads as ${String(resolved[key])}:`, value);
+    }
   }
   return resolved as ResolvedTodos;
 }
