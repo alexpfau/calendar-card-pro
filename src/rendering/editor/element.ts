@@ -1386,19 +1386,29 @@ export class CalendarCardProEditor extends LitElement {
    * a calendar's page, the overview and Stored Settings, it is the layout the card opens in.
    */
   private get _workspace(): Workspace.EditorWorkspace {
+    const named = this._namedWorkspace();
+    if (named !== undefined) return named;
+    const route = this._nav.route;
+    if (route.kind === 'page' && isUnscopedPage(route.page)) return 'shared';
+    return this._viewForConfig(this._config!);
+  }
+
+  /**
+   * The layout the place names, rather than the one it falls back to: a layout's page and its
+   * topics, and the overview's search where it began on one or a query names one.
+   *
+   * @returns The layout, or `undefined` where the place names none
+   */
+  private _namedWorkspace(): Workspace.EditorWorkspace | undefined {
     const route = this._nav.route;
     const scope = Navigation.routeScope(route);
     if (scope !== undefined) return scope;
+    if (route.kind !== 'overview') return undefined;
     // A query qualified by a layout's block (`column.day_spacing`) is that layout's.
-    const qualified =
-      route.kind === 'overview' && Filter.hasQuery(this._filter)
-        ? Search.qualifiedLayout(this._filter.query)
-        : undefined;
-    if (qualified !== undefined) return qualified;
-    const searched = this._searchFrom && Navigation.routeScope(this._searchFrom.nav.route);
-    if (route.kind === 'overview' && searched !== undefined) return searched;
-    if (route.kind === 'page' && isUnscopedPage(route.page)) return 'shared';
-    return this._viewForConfig(this._config!);
+    const qualified = Filter.hasQuery(this._filter)
+      ? Search.qualifiedLayout(this._filter.query)
+      : undefined;
+    return qualified ?? (this._searchFrom && Navigation.routeScope(this._searchFrom.nav.route));
   }
 
   /**
@@ -1497,15 +1507,20 @@ export class CalendarCardProEditor extends LitElement {
       const { view, config } = FullSize.fullSizePreview(this._rawConfig);
       return { view, config, authored: this._rawConfig, fullSize: true };
     }
-    const kind = route.kind;
-    const edited =
-      kind === 'audit' || kind === 'notices'
-        ? (this._auditEdit?.group.workspace ?? 'shared')
-        : this._workspace;
+    const auditing = route.kind === 'audit' || route.kind === 'notices';
+    const edited = auditing ? (this._auditEdit?.group.workspace ?? 'shared') : this._workspace;
     const view = Workspace.viewForWorkspace(edited);
     if (view === undefined) return undefined;
-    // A card that starts on To-dos opens in no layout, not even the one To-dos returns to.
-    if (view === this._viewForConfig(this._config) && !this._startsOnTodos()) return undefined;
+    if (view === this._viewForConfig(this._config)) {
+      // The card as it opens. But a card that starts on To-dos opens in no layout, not even the
+      // one To-dos returns to, so a place that names that layout previews it: its page and topics,
+      // a search begun there, a line of its own changed in place. The overview, a calendar's page
+      // and a list's fall back to it, and show the card as it opens.
+      const named = auditing
+        ? this._auditEdit?.group.kind === 'layout'
+        : this._namedWorkspace() !== undefined;
+      if (!named || !this._startsOnTodos()) return undefined;
+    }
     return {
       view,
       config: this._previewConfig(this._rawConfig, view),
