@@ -332,6 +332,8 @@ the card's whole body.
   reading it was made from. Where even every part grown in full leaves more than `FIT_MIN` pixels,
   or `FIT_SHARE` of the height, the panel (`.todo-sb::before`) ends under the last block; the
   previous fit's side gets a `FIT_MARGIN` either way, so a sidebar on the line does not flicker.
+  Where the panel reaches the foot, the pixels lost to rounding each part down are shared out
+  again to each block's foot and header, so no strip is left under the last block.
   The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
   same reading.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a

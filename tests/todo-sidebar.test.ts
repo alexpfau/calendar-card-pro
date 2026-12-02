@@ -1474,12 +1474,14 @@ describe('the sidebar’s slots and geometry', () => {
       3, 3,
     ]);
     expect($$(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more')).toHaveLength(2);
-    // 39 of 92 px of growth: each part a 0.42 share, rounded down.
+    // 39 of 92 px of growth: each part a 0.42 share, rounded down, 34 px; the 5 px left are 2 a
+    // block, 1 to each foot and 1 to each header, so no strip is left under Shopping (backlog item
+    // 623).
     expect(fitOf(card)).toEqual({
       'give-row': '3px',
-      'give-head': '5px',
+      'give-head': '6px',
       'give-gap': '2px',
-      'give-foot': '1px',
+      'give-foot': '2px',
       'panel-end': '',
     });
   });
@@ -1509,6 +1511,95 @@ describe('the sidebar’s slots and geometry', () => {
       'give-gap': '4px',
       'give-foot': '4px',
     });
+  });
+
+  /** Every declaration of one exact selector outside any at-rule, by property. */
+  const declared = (selector: string) =>
+    Object.fromEntries(
+      declarations(todoStyles(css).cssText)
+        .filter((decl) => !decl.at.length && decl.selectors.includes(selector))
+        .map((decl) => [decl.property, decl.value]),
+    );
+
+  it('sizes each density by value: Default pads its cards and names lists at 15px, Compact sits on the same card unpadded', () => {
+    // Backlog item 623: Default keeps each list's content 4px in from its card's sides and top and
+    // 6px under its last row, its names at 15px, its rows from 32px; Compact keeps Default's card,
+    // its pictures, insets, icons and corners, without that padding, its names at 13.5px and its
+    // rows from 28px. Pinned whole, so a part added to either, or dropped, is a deliberate edit.
+    expect(declared('.todo-sb.todo-surface')).toEqual({
+      '--todo-sb-tab-size': '13px',
+      '--todo-sb-tab-height': '32px',
+      '--todo-sb-tab-gap': '10px',
+      '--todo-sb-tab-inset': '10px',
+      '--todo-sb-tab-after': '4px',
+      '--todo-sb-inset': '6px',
+      '--todo-sb-gap': '6px',
+      '--todo-sb-pad-inline': '4px',
+      '--todo-sb-pad-top': '4px',
+      '--todo-sb-foot': '6px',
+      '--todo-sb-radius': '10px',
+      '--todo-sb-head': '32px',
+      '--todo-sb-name-size': '15px',
+      '--todo-sb-title-size': 'max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px))',
+      '--todo-sb-meta-size': 'max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px))',
+      '--todo-sb-title-leading': '1.28',
+      '--todo-sb-meta-leading': '1.25',
+      '--todo-sb-one': 'max(24px, var(--todo-sb-row-height, 32px))',
+      '--todo-sb-two-step': '6px',
+      '--todo-sb-status': '34px',
+      '--todo-sb-more': '28px',
+      '--todo-sb-chevron': '16px',
+      '--todo-sb-add-icon': '18px',
+      '--todo-sb-check-inset': '2px',
+      '--todo-sb-meta-mark': '12px',
+      '--todo-axis': '18px',
+      '--todo-lead': '34px',
+      '--todo-edge': '10px',
+      '--todo-mark': '20px',
+      '--todo-mark-dot': '10px',
+    });
+    expect(declared('.todo-sb.todo-surface.density-compact')).toEqual({
+      '--todo-sb-tab-size': '12px',
+      '--todo-sb-tab-height': '28px',
+      '--todo-sb-tab-gap': '8px',
+      '--todo-sb-tab-after': '2px',
+      '--todo-sb-pad-inline': '0px',
+      '--todo-sb-pad-top': '0px',
+      '--todo-sb-foot': '2px',
+      '--todo-sb-name-size': '13.5px',
+      '--todo-sb-title-size': 'max(12.5px, calc(var(--calendar-card-font-size-event, 14px) * 0.9))',
+      '--todo-sb-meta-size': 'max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9))',
+      '--todo-sb-title-leading': '1.2',
+      '--todo-sb-meta-leading': '1.15',
+      '--todo-sb-one': 'max(24px, var(--todo-sb-row-height, 28px))',
+      '--todo-sb-two-step': '4px',
+    });
+  });
+
+  it('pads a list’s card where it is drawn and where the fill measures it, and names it at its density’s size', async () => {
+    for (const [density, name] of [
+      ['default', '15px'],
+      ['compact', '13.5px'],
+    ] as const) {
+      const card = await mount({ ...CARD, todos: { sidebar_density: density } }, home());
+      await measure(card);
+      const drawnBlock = $(card, `.todo-sb-scroll > [data-block-key="list:${CHORES}"]`)!;
+      const headProbe = $(card, '[data-measure="head"] > .todo-sb-block')!;
+      const rowProbe = $(card, '[data-measure="row"]')!.closest('.todo-sb-block')!;
+      // The drawn card and both probes take the padding at its sides, so the probes' rows are
+      // measured at the drawn rows' width; the header's probe holds the top and the foot, so the
+      // fill counts them in every block it draws.
+      for (const block of [drawnBlock, headProbe, rowProbe]) {
+        expect(winning(block, 'padding-inline'), density).toBe('var(--todo-sb-pad-inline)');
+        expect(winning(block, 'padding-block-start'), density).toBe('var(--todo-sb-pad-top)');
+      }
+      expect(winning(headProbe, 'padding-block-end'), density).toBe('var(--todo-sb-foot)');
+      expect(winning(drawnBlock, 'padding-block-end'), density).toBe(
+        'calc(var(--todo-sb-foot) + var(--todo-sb-give-foot, 0px))',
+      );
+      expect(drawnFontSize($(card, '.todo-sb-scroll .todo-sb-heading')!), density).toBe(name);
+      card.remove();
+    }
   });
 
   it('keeps its fit while held, takes the new one on release, and eases only what the lists changed', async () => {

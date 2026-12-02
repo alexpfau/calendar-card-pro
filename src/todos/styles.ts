@@ -2158,14 +2158,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /*
-      Its two densities (backlog item 605), each a set of least sizes: the room the fill leaves goes
-      to the rows, headers and gaps on top of these (--todo-sb-give-*, density.ts says how far each
-      grows), and the author's style members set their parts over either (density.ts ›
-      densityStyle). Default reads the card's event and time sizes a pixel smaller, on rows of 32px;
-      Compact nine tenths of them, on rows of 28px. A card size no calc() can step, a keyword such as
-      large, is set over either as it is (density.ts › stepsFontSize), since the step would be
-      invalid and the text would inherit some other size. A row height the author set is a row's
-      least height in either, never under 24px, and a two-line row takes the density's step more.
+      Its two densities (backlog items 605 and 623), each a set of least sizes: the room the fill
+      leaves goes to the rows, headers and gaps on top of these (--todo-sb-give-*, density.ts says
+      how far each grows), and the author's style members set their parts over either (density.ts ›
+      densityStyle). Default reads the card's event and time sizes a pixel smaller, on rows of 32px,
+      its list names at 15px, and pads each list's card 4px at its sides and top and 6px under its
+      last row, so nothing in it sits against its edge; Compact reads nine tenths of them, on rows
+      of 28px, with its list names at 13.5px and its tabs smaller, on the same card without that
+      padding. A card size no calc() can step, a keyword such as large, is set over either as it is
+      (density.ts › stepsFontSize), since the step would be invalid and the text would inherit some
+      other size. A row height the author set is a row's least height in either, never under 24px,
+      and a two-line row takes the density's step more.
     */
     .todo-sb.todo-surface {
       --todo-sb-tab-size: 13px;
@@ -2175,10 +2178,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-sb-tab-after: 4px;
       --todo-sb-inset: 6px;
       --todo-sb-gap: 6px;
-      --todo-sb-foot: 2px;
+      --todo-sb-pad-inline: 4px;
+      --todo-sb-pad-top: 4px;
+      --todo-sb-foot: 6px;
       --todo-sb-radius: 10px;
       --todo-sb-head: 32px;
-      --todo-sb-name-size: 14px;
+      --todo-sb-name-size: 15px;
       --todo-sb-title-size: max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
       --todo-sb-title-leading: 1.28;
@@ -2203,8 +2208,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-sb-tab-height: 28px;
       --todo-sb-tab-gap: 8px;
       --todo-sb-tab-after: 2px;
-      --todo-sb-foot: 0px;
-      --todo-sb-radius: 8px;
+      --todo-sb-pad-inline: 0px;
+      --todo-sb-pad-top: 0px;
+      --todo-sb-foot: 2px;
       --todo-sb-name-size: 13.5px;
       --todo-sb-title-size: max(12.5px, calc(var(--calendar-card-font-size-event, 14px) * 0.9));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9));
@@ -2212,15 +2218,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-sb-meta-leading: 1.15;
       --todo-sb-one: max(24px, var(--todo-sb-row-height, 28px));
       --todo-sb-two-step: 4px;
-      --todo-sb-status: 32px;
-      --todo-sb-chevron: 14px;
-      --todo-sb-add-icon: 16px;
-      --todo-sb-check-inset: 0px;
-      --todo-sb-meta-mark: 11px;
-      --todo-axis: 16px;
-      --todo-lead: 32px;
-      --todo-edge: 8px;
-      --todo-mark: 18px;
     }
 
     /*
@@ -2361,9 +2358,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* Every block is a card on the panel, as the board's are (backlog item 559), and has the same
        chrome, its header, padding and the gap under it, which the fill counts: the probe that
-       measures a header holds a block whole, margin included. */
+       measures a header holds a block whole, margin included, and the probes' rows stand in a
+       block too, so they are measured at the width its padding leaves the rows drawn. */
     .todo-sb-block {
       margin: 0 var(--todo-sb-inset) var(--todo-sb-gap);
+      padding-inline: var(--todo-sb-pad-inline);
+      padding-block-start: var(--todo-sb-pad-top);
       padding-block-end: var(--todo-sb-foot);
       border-radius: var(--todo-sb-radius);
       background: var(--todo-tint);

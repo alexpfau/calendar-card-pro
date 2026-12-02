@@ -166,6 +166,12 @@ export const FIT_MOST = 2;
  * growth, so no strip is left under the last block. Every growth is whole pixels, rounded down,
  * and a pixel is kept back, so the blocks never overflow the room their probes measured.
  *
+ * Rounding each part down leaves a few pixels where the panel reaches the foot, a strip under the
+ * last block of up to a pixel for every part drawn (backlog item 623). What it leaves is shared out
+ * again, evenly, to each block's foot and header, half to the foot and the rest to the header,
+ * each up to its most, so the strip under the last block is less than a pixel a block unless the
+ * headers have grown to their most.
+ *
  * @param height - The scroller's height
  * @param used - What the drawn blocks take at their least: headers, rows, status rows and lines
  * @param blocks - How many blocks are drawn
@@ -188,12 +194,19 @@ export function fit(
   const line = Math.max(FIT_MIN, FIT_SHARE * height) + (fitted ? -FIT_MARGIN : FIT_MARGIN);
   const ends = spare - whole >= line;
   const share = ends ? 1 : Math.min(FIT_MOST, spare / whole);
-  const give: Growth = {
+  let give: Growth = {
     row: Math.floor(share * growth.row),
     head: Math.floor(share * growth.head),
     gap: Math.floor(share * growth.gap),
     foot: Math.floor(share * growth.foot),
   };
-  const grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
+  let grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
+  if (!ends) {
+    const each = Math.floor((spare - grown) / blocks);
+    const foot = Math.max(0, Math.min(Math.ceil(each / 2), FIT_MOST * growth.foot - give.foot));
+    const head = Math.max(0, Math.min(each - foot, FIT_MOST * growth.head - give.head));
+    give = { ...give, foot: give.foot + foot, head: give.head + head };
+    grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
+  }
   return { give, panelEnd: ends ? Math.floor(spare + 1 - grown) : 0, fitted: ends };
 }
