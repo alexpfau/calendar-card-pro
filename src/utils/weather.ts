@@ -386,7 +386,8 @@ interface ForecastAttempt {
  * pushes. One the library subscribed again by itself pushes first, so it is never doubled. One
  * made before the reconnect is not unsubscribed while silent: the library would send the id it
  * had on the old connection, which may name another subscription by then. Should it push after
- * all, it is unsubscribed then.
+ * all, it is unsubscribed then, and again at every push after. A first attempt Home Assistant
+ * refuses, as while it is still loading the weather entity, is made again the same way.
  *
  * @param hass Home Assistant instance
  * @param config Calendar card configuration, naming the entity (`weatherEntityOf`)
@@ -417,8 +418,8 @@ export async function subscribeToWeatherForecast(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let wait = RECONNECT_TIMEOUT;
 
-  const release = (attempt: ForecastAttempt): void => {
-    if (attempt.released) return;
+  const release = (attempt: ForecastAttempt, again = false): void => {
+    if (attempt.released && !again) return;
     attempt.released = true;
     if (attempt.answered !== undefined) {
       attempt.answered?.();
@@ -441,8 +442,9 @@ export async function subscribeToWeatherForecast(
       .subscribeMessage((push: { forecast: Array<Types.WeatherForecast> }) => {
         if (attempt.stale) {
           // In a task of its own: after a reconnect the library takes the new id only once the
-          // answer it is still processing has been handled.
-          setTimeout(() => release(attempt), 0);
+          // answer it is still processing has been handled. Again at every push, released or
+          // not: the library subscribes again an unsubscribe the connection dropped.
+          setTimeout(() => release(attempt, true), 0);
           return;
         }
         pushedSinceReady = true;
@@ -462,7 +464,6 @@ export async function subscribeToWeatherForecast(
     // Inside the try, as the request was before: a connection that cannot subscribe throws here
     // rather than rejecting, and the card goes on without a forecast.
     current = send();
-    await current.unsubscribe;
   } catch (error) {
     Logger.error('Failed to subscribe to weather forecast', {
       entity: entityId,
@@ -506,6 +507,20 @@ export async function subscribeToWeatherForecast(
     wait = RECONNECT_TIMEOUT;
     arm();
   });
+
+  try {
+    await current.unsubscribe;
+  } catch (error) {
+    // Refused, as while Home Assistant is still loading the weather entity: asked again as one
+    // silent after a reconnect is, with longer waits until one pushes, and whenever the
+    // connection comes back.
+    current.stale = true;
+    Logger.warn(`Could not subscribe to the weather forecast for ${entityId}; trying again`, {
+      forecast_type: forecastType,
+      error,
+    });
+    arm();
+  }
 
   return () => {
     if (closed) return;
