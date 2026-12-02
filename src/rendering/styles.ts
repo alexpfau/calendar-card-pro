@@ -529,17 +529,27 @@ export const cardStyles = css`
       calc(var(--calendar-card-spacing-additional) + 16px) 16px;
   }
 
-  /* Everything in the card inherits the pointer, and a touch browser paints its tap highlight
-     over the largest element under the finger that still shows one, in that element's highlight
-     color. From any control inside, a toolbar button as much as a day, that element is ha-card,
-     so each tap on a control on a touch screen washed the whole card in the browser's gray, as
-     though the card had been tapped, and a tap on the card drew the gray under its ripple. The
-     controls' own transparent highlight never applied, because the color is the highlighted
-     element's. The ripple is the card's answer to a press and each control answers for itself,
-     so the card takes no highlight at all. */
+  /* Each control answers a press with a wash or a ripple of its own, so the card takes no tap
+     highlight at all, and every control inherits that. A touch browser paints its highlight
+     over the element a press lands on, in that element's highlight color: Chromium the largest
+     element under the finger that still shows a hand cursor, WebKit on iOS the nearest one that
+     answers a click. Without a color of the card's own that is the page's, Home Assistant's
+     faint gray on a dashboard, and every press drew a gray box with square corners under the
+     control's own rounded wash.
+
+     Everything in a card with a tap of its own inherits the pointer, so there the highlighted
+     element is ha-card from any control inside, a toolbar button as much as a day: each tap on
+     a control washed the whole card in the browser's gray, as though the card had been tapped,
+     and a tap on the card drew the gray under its ripple. The controls' own transparent
+     highlight never applied, because the color is the highlighted element's. The panels the
+     card opens over the page take none either (shellStyles in popover-shell.ts, and the
+     overlay). */
+  ha-card {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   ha-card.card-interactive {
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
 
   /* A card a swipe pages hands the browser only vertical panning where a swipe can start, which
