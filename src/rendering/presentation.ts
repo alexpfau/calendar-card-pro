@@ -63,6 +63,15 @@ interface EventPresentation {
    */
   showsTime: boolean;
 
+  /**
+   * The title's own direction where it runs against the dashboard, undefined where it runs with
+   * it or has no letter (`TextDirection.titleAgainstDashboard`). Read by the boxes that cut a
+   * title to one line themselves: Month's lines, and the banners Grid and Month draw. Worked
+   * out from the same reading of the dashboard's direction as the language mark, so those ask
+   * `hass` no more than any other row.
+   */
+  titleDir: 'ltr' | 'rtl' | undefined;
+
   contentParts: EventContentParts;
 }
 
@@ -650,6 +659,7 @@ export function buildEventPresentation(
   );
 
   const textScale = TextScale.textScaleOf(event, config);
+  const dashboard = TextDirection.dashboardDirection(hass);
 
   const contentParts: EventContentParts = {
     eventTime,
@@ -670,7 +680,7 @@ export function buildEventPresentation(
     timeLeft: timeLeft !== null,
     progressPercentage,
     nowLabel,
-    languageMark: TextDirection.languageMark(language, hass),
+    languageMark: TextDirection.markFor(language, dashboard),
   };
 
   return {
@@ -683,6 +693,7 @@ export function buildEventPresentation(
     textScaleProperties: TextScale.textScaleProperties(config, textScale),
     textScaled: textScale !== 1,
     showsTime: showTime,
+    titleDir: TextDirection.titleAgainstDashboard(event.summary ?? '', dashboard),
     contentParts,
   };
 }

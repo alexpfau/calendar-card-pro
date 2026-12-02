@@ -1356,9 +1356,7 @@ export function renderBanner(
   // (`titleAgainstDashboard`). Not where the banner carries on past the window: the marks saying so
   // are the title's own ::before and ::after, which its direction would carry to the wrong ends.
   const titleDir =
-    placement.continuesBefore || placement.continuesAfter
-      ? undefined
-      : TextDirection.titleAgainstDashboard(event.summary ?? '', hass);
+    placement.continuesBefore || placement.continuesAfter ? undefined : presentation.titleDir;
 
   return html`
     <div

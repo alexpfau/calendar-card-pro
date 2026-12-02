@@ -846,7 +846,7 @@ function renderLine(
       ${labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`}
       <span
         class="month-line-title"
-        dir=${TextDirection.titleAgainstDashboard(event.summary ?? '', hass) ?? nothing}
+        dir=${presentation.titleDir ?? nothing}
         style=${titleColor ? styleMap(titleColor) : nothing}
         >${event.summary ?? ''}</span
       >
