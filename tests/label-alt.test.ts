@@ -19,8 +19,11 @@ import { FROZEN_NOW, buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Grid from '../src/rendering/grid';
+import * as Month from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
+import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
+import * as FormatUtils from '../src/utils/format';
 
 function lunch(entityId: string): Types.CalendarEventData {
   return {
@@ -164,5 +167,58 @@ describe.each(['list', 'grid'] as const)('label pictures in %s view', (view) => 
       ['/api/image/serve/person.anna/512x512', 'Anna'],
       ['/api/image/serve/person.ben/512x512', 'Ben'],
     ]);
+  });
+});
+
+describe('a picture that fails to load', () => {
+  const person = buildConfig({ entities: [{ entity: 'calendar.anna', label: 'person.anna' }] });
+  const hass = hassWithPeople({ 'person.anna': 'Alice Smith' });
+
+  /** A wide Month's line for the event, whose label is an inline-flex row. */
+  function monthLine(): HTMLElement {
+    const config = ViewConfig.resolveEffectiveConfig({ ...person, view: 'month' }, 'month');
+    const rowsStart = ViewConfig.monthHomeRowsStart(FROZEN_NOW, 1);
+    const days = EventUtils.groupEventsByDay(
+      [lunch('calendar.anna')],
+      { ...config, start_date: FormatUtils.getLocalDateKey(rowsStart), days_to_show: 42 },
+      false,
+      'en',
+      'month',
+    );
+    const container = document.createElement('div');
+    litRender(Month.renderMonthGroupedEvents(days, rowsStart, config, 'en', 4, hass), container);
+    return container;
+  }
+
+  it.each([
+    ['a wide Month line', '.month-line-label', monthLine],
+    [
+      'a scrolling List row',
+      '.summary-scroll',
+      () => render('list', [lunch('calendar.anna')], { ...person, scroll_long_titles: true }, hass),
+    ],
+  ])(
+    'in %s gives up the square held while it loads, and takes it back on a load',
+    (_, row, draw) => {
+      // Held to the square, Chromium drew "Alice Smith", a person picture's alt text, 36px wide in
+      // a flex row where it needs 70px (backlog item 616).
+      const image = draw().querySelector<HTMLImageElement>(`${row} > img.label-image`)!;
+      expect(image.alt).toBe('Alice Smith');
+      expect(image.hasAttribute('data-label-failed')).toBe(false);
+
+      image.dispatchEvent(new Event('error'));
+      expect(image.hasAttribute('data-label-failed')).toBe(true);
+
+      image.dispatchEvent(new Event('load'));
+      expect(image.hasAttribute('data-label-failed')).toBe(false);
+    },
+  );
+
+  it('is drawn at the shape a broken picture takes, not the square', () => {
+    const css = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+    const held = css.indexOf('.label-image { ');
+    const failed = css.indexOf('.label-image[data-label-failed] { aspect-ratio: auto; }');
+    expect(css.slice(held, css.indexOf('}', held))).toContain('aspect-ratio: auto 1 / 1;');
+    expect(failed).toBeGreaterThan(held);
   });
 });

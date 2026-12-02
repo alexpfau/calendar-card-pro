@@ -390,6 +390,11 @@ export class CardOverlay extends Shell.PopoverShell {
    * screen, centered, as wide as MAX_WIDTH at most.
    */
   static styles = css`
+    /* No tap highlight, as on the card and the shell's panels: the backdrop's press closes the
+       overlay, and the card inside answers its own. */
+    :host {
+      -webkit-tap-highlight-color: transparent;
+    }
     dialog {
       box-sizing: border-box;
       width: min(92vw, ${MAX_WIDTH}px);

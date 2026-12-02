@@ -151,6 +151,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .legend-chip.hidden-calendar:hover | fill',
       'card | .legend-chip:active | color-mix(in srgb, var(--calendar-card-legend-color) 44%, transparent)',
       'card | .legend-chip.hidden-calendar:active | fill',
+      'card | .event-link:active | wash',
       // Events, days that add and every "+N more" wash.
       'card | .event-interactive:hover | wash',
       'card | .event-interactive:active | wash',
@@ -240,6 +241,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-grid-marker:active | wash',
       'todos | button.todo-entry:active | wash',
       'todos | button.todo-grid-overdue:active | wash',
+      "todos | .todo-mark-overdue[role='button']:active | wash",
       // The Day Panel's title washes as its rows do; Close as the popover's buttons.
       'day panel | .day-panel-add:hover | wash',
       'day panel | .day-panel-add:active | wash',
@@ -249,6 +251,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // over their gray, the color away from the text over the accent's fill, and a destructive
       // one's red.
       'event popover | .cell:hover | var(--cell-hover)',
+      'event popover | button.cell:active | wash',
       'event popover | .btn:hover | wash',
       'event popover | .day:hover | wash',
       'event popover | .pin:hover | wash',
@@ -261,9 +264,14 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'event popover | .btn.primary:active | away from its text',
       'event popover | .day.on:active | away from its text',
       'event popover | .btn.danger:active | own red',
+      'event popover | .done:active | wash',
+      'event popover | a:not(.pin):not(.map-link):active | wash',
+      'event popover | .map-link:active::after | wash',
       'search | .cell:hover | var(--cell-hover)',
+      'search | button.cell:active | wash',
       'search | .field-close:hover | wash',
       'search | .field-close:active | wash',
+      'search | .result:active | wash',
     ]);
   });
 
