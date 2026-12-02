@@ -19,6 +19,7 @@ import { declarations } from './helpers/css-declarations';
 import {
   layOutGrid,
   setDateWidth,
+  setDrawnScale,
   setMarkPartWidth,
   setPlaneHeight,
   setWeatherWidth,
@@ -810,6 +811,72 @@ describe('Grid’s to-dos', () => {
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
     expect(mark.style.marginInlineStart).toBe('116px');
+  });
+
+  it('measures in layout pixels while a transform scales the card, as the full-size overlay grows (backlog item 591)', async () => {
+    // The overlay grows its frame from a tenth of its size, which no resize reports: whatever is
+    // measured then must hold once the grow ends.
+    setWeatherWidth(40);
+    unlayOut = layOutGrid();
+    setDrawnScale(0.5);
+    const card = await mount(
+      {
+        todos: { sidebar: 'open' },
+        weather_entity: WEATHER,
+        time_grid: { weather: { position: 'date' } },
+      },
+      1600,
+    );
+    const mark = () => $(card, '.todo-grid-mark')!;
+    const placed = () => [
+      mark().classList.contains('below'),
+      mark().style.marginInlineStart,
+      mark().style.marginBlockEnd,
+      $(card, '.grid-day-header .column-date-content')!.style.paddingInlineEnd,
+    ];
+    // As at full size: after the weather, at the line's bottom, its room kept.
+    expect(placed()).toEqual([false, '110px', '5px', '38px']);
+    setDrawnScale(1);
+    await play(card, 100);
+    expect(placed()).toEqual([false, '110px', '5px', '38px']);
+
+    // On a second line, where the date leaves it no room: as far under the dates as at full size.
+    setDateWidth(140);
+    document.body.replaceChildren();
+    setDrawnScale(0.5);
+    const narrow = await mount({ todos: { sidebar: 'open' } }, 1600);
+    const under = () => {
+      const each = $(narrow, '.todo-grid-mark')!;
+      return [each.classList.contains('below'), each.style.marginBlockStart];
+    };
+    expect(under()).toEqual([true, '50px']);
+    setDrawnScale(1);
+    await play(narrow, 100);
+    expect(under()).toEqual([true, '50px']);
+    setDateWidth(60);
+
+    // The markers too: those that meet, and two 25 px apart, which stay apart because each hit
+    // area reaches one layout pixel past its marker (HIT_EXTRA) at any scale. Read at half size,
+    // that pixel would be two, and they would meet.
+    lists = {
+      [CHORES]: [...CHORE_ITEMS, pushed('g9', 'Feed the fish', { due: '2026-06-18T14:25:00Z' })],
+      [SHOPPING]: [],
+    };
+    document.body.replaceChildren();
+    const full = await mount();
+    const drawn = [markers(full), mores(full)];
+    expect(drawn).toEqual([
+      [
+        '0 Feed the cat · +1 more 23.333333333333332%',
+        '1 Pick up the parcel 46.666666666666664%',
+        '1 Feed the fish 49.44444444444444%',
+      ],
+      ['0/3 +2 more'],
+    ]);
+    document.body.replaceChildren();
+    setDrawnScale(0.5);
+    const timed = await mount();
+    expect([markers(timed), mores(timed)]).toEqual(drawn);
   });
 
   it('keeps the entry after its date where the day’s weather draws nothing', async () => {

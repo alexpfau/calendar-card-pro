@@ -212,9 +212,15 @@ export class Session {
     return this.kit.translations(this.host.language());
   }
 
-  /** The card's language, hour cycle and the moment. */
+  /** The card's language and clock, and the moment. */
   clock(): Clock {
-    return { language: this.host.language(), hour24: this.host.hour24(), now: Date.now() };
+    const { host } = this;
+    return {
+      language: host.language(),
+      hour24: host.hour24(),
+      twoDigitHours: host.twoDigitHours(),
+      now: Date.now(),
+    };
   }
 
   /**

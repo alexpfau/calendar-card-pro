@@ -1559,9 +1559,53 @@ describe('the to-do popover', () => {
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-body`);
     const root = await popover(card, at);
     const done = root.querySelector('label.todo-done-row')!;
-    expect(text(done)).toMatch(/^Completed .*19.*08:04/);
+    expect(text(done)).toMatch(/^Completed .*19, 8:04$/);
     expect(done.querySelector<HTMLInputElement>('input')!.checked).toBe(true);
     expect(root.querySelector('.todo-status-line')).toBeNull();
+  });
+
+  it('writes a to-do’s time as the layout on screen writes an event’s, on every surface (backlog item 594)', async () => {
+    const t1 = CSS.escape(key(CHORES, 't1'));
+    /** Bins in, due tomorrow at 8:05, as the sidebar, a Month day, the To-dos view and its details say it. */
+    const said = async (config: Record<string, unknown>) => {
+      const at = home();
+      const card = await mount({ ...LIST_CARD, todos: { sidebar: 'open' }, ...config }, at);
+      at.fake.push(CHORES, [
+        ...CHORE_ITEMS,
+        pushed('t1', 'Bins in', { due: '2026-11-21T08:05:00Z' }),
+      ]);
+      await settle([card]);
+      const line = $(card, `.month-line[data-key="${t1}"]`);
+      const words: unknown[] = [
+        $$(card, '.todo-sb .todo-sb-due')
+          .map((due) => text(due))
+          .filter((due) => due?.startsWith('Tomorrow,')),
+        text(line?.querySelector('.month-line-time') ?? null),
+        line?.getAttribute('aria-label'),
+      ];
+      await press(card, '[data-view="todos"]');
+      await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+      words.push(text($(card, `.todo-view [data-key="${t1}"]`)));
+      await press(card, `.todo-view [data-key="${t1}"] .todo-body`);
+      const root = await popover(card, at);
+      words.push(root.querySelector('[aria-label^="Due date, "]')?.getAttribute('aria-label'));
+      card.remove();
+      return words;
+    };
+    const as = (time: string) => [
+      [`Tomorrow, ${time}`],
+      time,
+      `To-do, Bins in, ${time}, Chores`,
+      `Bins in Tomorrow, ${time} Tomorrow, ${time}, Chores`,
+      `Due date, Tomorrow, ${time}`,
+    ];
+    // The card's events write "8:05" by default, and so does every to-do surface.
+    expect(await said({})).toEqual(as('8:05'));
+    expect(await said({ time_two_digit_hours: true })).toEqual(as('08:05'));
+    // The layout on screen's own value, which its events follow, whatever another layout says.
+    expect(await said({ month: { time_two_digit_hours: true } })).toEqual(as('08:05'));
+    expect(await said({ list: { time_two_digit_hours: true } })).toEqual(as('8:05'));
+    expect(await said({ time_24h: false })).toEqual(as('8:05 AM'));
   });
 
   it('sends only the rename when the title alone changed', async () => {

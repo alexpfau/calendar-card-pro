@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 28;
+export const KIT_VERSION = 29;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -85,7 +85,7 @@ export interface TodoKit {
   intlLocales(language: string): string[];
   /**
    * A clock reading as the card writes an event's (`utils/format.ts` › `formatTime`), so a to-do's
-   * time on a List or Columns day follows `time_24h` and `time_two_digit_hours` as an event's does.
+   * time follows `time_24h` and `time_two_digit_hours` on every surface, as an event's does.
    */
   formatTime(date: Date, use24h: boolean, twoDigitHours: boolean, language: string): string;
   /** Whether the browser has color-mix(), as the card measures it (`utils/color-mix.ts`). */
@@ -149,6 +149,11 @@ export interface TodoHost {
   language(): string;
   /** Whether the card writes times in 24 hours. */
   hour24(): boolean;
+  /**
+   * Whether the layout on screen writes hours with two digits (`time_two_digit_hours`), which every
+   * to-do time follows, as the events beside it do (backlog item 594).
+   */
+  twoDigitHours(): boolean;
   /** The card's width as last measured, or null before. */
   width(): number | null;
   /** Whether the card is being edited, when every to-do control is drawn and does nothing. */
@@ -282,13 +287,12 @@ export interface TodoCalendar {
   readonly lanes?: ReadonlyArray<string>;
   /**
    * How a List or Columns day writes an event's time, which its timed to-dos follow: whether it
-   * shows times (`show_time`), whether beside the title (`time_position: title`), and
-   * `time_two_digit_hours`.
+   * shows times (`show_time`) and whether beside the title (`time_position: title`). The clock
+   * itself is {@link TodoHost.twoDigitHours}'s, as on every surface.
    */
   readonly time: {
     readonly show: boolean;
     readonly beside: boolean;
-    readonly twoDigitHours: boolean;
   };
   /** Whether the list reads latest first. */
   readonly latestFirst: boolean;

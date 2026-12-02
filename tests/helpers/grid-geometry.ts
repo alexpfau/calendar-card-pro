@@ -11,6 +11,10 @@
  * as its track does, to room the date keeps at its end (`padding-inline-end`); a day's mark is a
  * set width a part (`setMarkPartWidth`) on the date's line, and on a second line, where its column
  * wraps it, as wide as one part. Everything else measures as happy-dom does.
+ *
+ * Where a transform draws the card scaled (`setDrawnScale`), as the full-size overlay's grow does,
+ * every box above is that much smaller about the page's origin, and `.grid-container` keeps its
+ * laid-out `offsetWidth` beside its drawn box, as a browser reports them.
  */
 
 import { vi } from 'vitest';
@@ -84,6 +88,20 @@ export function setMarkPartWidth(width: number): void {
   markPartWidth = width;
 }
 
+/** How much a transform scales the card as drawn: 1, none, unless told. */
+let drawnScale = 1;
+
+/**
+ * Sets how much a transform scales the card as drawn, as the full-size overlay's grow does, until
+ * the stand-in is removed.
+ */
+export function setDrawnScale(scale: number): void {
+  drawnScale = scale;
+}
+
+/** The grid's laid-out width, where a drawn scale gives it one to compare its drawn box with. */
+const CONTAINER_WIDTH = 1110;
+
 /** How tall a day's plane is: 900 px, a pixel a minute, unless told otherwise. */
 let planeHeight = 900;
 
@@ -99,29 +117,28 @@ export function setPlaneHeight(height: number): void {
  */
 export function layOutGrid(): () => void {
   const real = HTMLElement.prototype.getBoundingClientRect;
-  const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const index = (element: Element, selector: string) =>
-      [...(element.parentElement?.children ?? [])]
+  /** An element's box as laid out, before any transform scales it. */
+  const layoutOf = (element: HTMLElement): DOMRect => {
+    const index = (node: Element, selector: string) =>
+      [...(node.parentElement?.children ?? [])]
         .filter((child) => child.matches(selector))
-        .indexOf(element);
-    if (this.matches('.grid-day-body'))
-      return rect(60 + index(this, '.grid-day-body') * 150, 100, 150, planeHeight);
-    if (this.matches('.grid-day-header')) {
-      return rect(60 + index(this, '.grid-day-header') * 150, 0, 150, 50);
+        .indexOf(node);
+    if (element.matches('.grid-day-body'))
+      return rect(60 + index(element, '.grid-day-body') * 150, 100, 150, planeHeight);
+    if (element.matches('.grid-day-header')) {
+      return rect(60 + index(element, '.grid-day-header') * 150, 0, 150, 50);
     }
-    const header = this.closest('.grid-day-header');
-    if (header && this.matches('.day, .month, .column-date-content, .column-day-header')) {
-      const cell = header.getBoundingClientRect();
-      return this.matches('.column-day-header')
+    const header = element.closest('.grid-day-header');
+    if (header && element.matches('.day, .month, .column-date-content, .column-day-header')) {
+      const cell = layoutOf(header as HTMLElement);
+      return element.matches('.column-day-header')
         ? rect(cell.left, 0, 150, 50)
         : rect(cell.left, 20, dateWidth, 25);
     }
-    if (header && this.matches('.weather')) {
-      const cell = header.getBoundingClientRect();
+    if (header && element.matches('.weather')) {
+      const cell = layoutOf(header as HTMLElement);
       const kept = parseFloat(
-        this.closest<HTMLElement>('.column-date-content')?.style.paddingInlineEnd ?? '',
+        element.closest<HTMLElement>('.column-date-content')?.style.paddingInlineEnd ?? '',
       );
       const width = Math.max(
         0,
@@ -130,35 +147,35 @@ export function layOutGrid(): () => void {
       // An empty one has no size, at its area's start, as a browser draws an empty grid item.
       return rect(cell.left + dateWidth + 6, 25, width, weatherWidth > 0 ? 20 : 0);
     }
-    if (this.matches('.todo-grid-mark')) {
-      const parts = this.classList.contains('below') ? 1 : this.childElementCount;
+    if (element.matches('.todo-grid-mark')) {
+      const parts = element.classList.contains('below') ? 1 : element.childElementCount;
       return rect(0, 0, parts * markPartWidth, 24);
     }
-    if (this.parentElement?.matches('.todo-grid-mark')) return rect(0, 0, markPartWidth, 24);
-    if (this.matches('.todo-grid-day')) {
-      const container = this.closest('.grid-container');
+    if (element.parentElement?.matches('.todo-grid-mark')) return rect(0, 0, markPartWidth, 24);
+    if (element.matches('.todo-grid-day')) {
+      const container = element.closest('.grid-container');
       const body = [...(container?.children ?? [])].filter((child) =>
         child.matches('.grid-day-body'),
-      )[Number((this as HTMLElement).dataset.column)];
-      return body ? body.getBoundingClientRect() : real.call(this);
+      )[Number((element as HTMLElement).dataset.column)];
+      return body ? layoutOf(body as HTMLElement) : real.call(element);
     }
     // A marker, and its probe's box, fill the place their wrapper is given.
-    if (this.matches('.todo-grid-marker, .todo-grid-probe-box') && this.parentElement) {
-      return this.parentElement.getBoundingClientRect();
+    if (element.matches('.todo-grid-marker, .todo-grid-probe-box') && element.parentElement) {
+      return layoutOf(element.parentElement);
     }
-    const plane = this.closest('.grid-day-body, .todo-grid-day');
-    if (plane && this.matches('.event, .todo-grid-at')) {
-      const frame = plane.getBoundingClientRect();
-      const style = this.getAttribute('style') ?? '';
+    const plane = element.closest('.grid-day-body, .todo-grid-day');
+    if (plane && element.matches('.event, .todo-grid-at')) {
+      const frame = layoutOf(plane as HTMLElement);
+      const style = element.getAttribute('style') ?? '';
       const rule =
         parseFloat(
-          (this.closest('.grid-container') as HTMLElement | null)?.style.getPropertyValue(
+          (element.closest('.grid-container') as HTMLElement | null)?.style.getPropertyValue(
             '--calendar-card-grid-rule-width',
           ) ?? '',
         ) || 0;
       const above = gapAbove(style, rule);
       const top = ((percent(style, '--calendar-card-grid-block-top') ?? 0) * frame.height) / 100;
-      const height = !this.matches('.event')
+      const height = !element.matches('.event')
         ? 22
         : ((percent(style, '--calendar-card-grid-block-height') ?? 0) * frame.height) / 100 -
           above -
@@ -169,7 +186,32 @@ export function layOutGrid(): () => void {
       const width = ((percent(style, 'width') ?? 100) * frame.width) / 100 + gaps(style, 'width');
       return rect(frame.left + start, frame.top + Math.max(0, top + above), width, height);
     }
-    return real.call(this);
+    if (drawnScale !== 1 && element.matches('.grid-container')) {
+      return rect(0, 0, CONTAINER_WIDTH, 1000);
+    }
+    return real.call(element);
+  };
+  const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const box = layoutOf(this);
+    if (drawnScale === 1) return box;
+    return rect(
+      box.left * drawnScale,
+      box.top * drawnScale,
+      box.width * drawnScale,
+      box.height * drawnScale,
+    );
   });
-  return () => spy.mockRestore();
+  const laid = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!.get!;
+  const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return drawnScale !== 1 && this.matches('.grid-container') ? CONTAINER_WIDTH : laid.call(this);
+  });
+  return () => {
+    spy.mockRestore();
+    width.mockRestore();
+    drawnScale = 1;
+  };
 }

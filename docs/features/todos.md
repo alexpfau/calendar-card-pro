@@ -38,6 +38,10 @@ todo_lists:
   dark one. A color you set stays as written on the list's dot, name and lane.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
   its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
+- A to-do's time is written as the card writes an event's, wherever it shows: in the clock
+  `time_24h` sets, with two-digit hours where the layout on screen has
+  [`time_two_digit_hours`](/features/event-content#time-location-information) on. A to-do at 8:00
+  reads **8:00** on its day, in the sidebar, in the To-dos view and in its details alike.
 - In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
   writes these entries, and each list's page sets its name, color, label, calendar days and lane.
 

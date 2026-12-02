@@ -599,7 +599,7 @@ describe('sending', () => {
     ]);
     expect(
       [...menu(card, 'time')!.querySelectorAll('.todo-add-hint')].map((hint) => text(hint)),
-    ).toEqual(['', '09:00', '12:00', '15:00', '18:00', '21:00', '']);
+    ).toEqual(['', '9:00', '12:00', '15:00', '18:00', '21:00', '']);
     await choose(card, 'time', 'Evening');
     expect(pickers(card)).toEqual(['Tomorrow', '18:00']);
     expect(picker(card, 'time')?.getAttribute('aria-label')).toBe('Time, 18:00');
@@ -648,7 +648,7 @@ describe('sending', () => {
     expect([$(card, '.todo-add-time'), pickers(card)]).toEqual([time, ['Tomorrow', '[time]']]);
     await typeKeys(card, time, [['ArrowDown', '09:30']]);
     const ev = await key(card, time, 'Enter');
-    expect([ev.defaultPrevented, pickers(card)]).toEqual([true, ['Tomorrow', '09:30']]);
+    expect([ev.defaultPrevented, pickers(card)]).toEqual([true, ['Tomorrow', '9:30']]);
     expect(card.shadowRoot!.activeElement).toBe(picker(card, 'time'));
     await key(card, field(card), 'Enter');
     expect(calls(at)).toEqual([
@@ -705,7 +705,7 @@ describe('sending', () => {
     await webkitKeys(card, time, ['9', 'Tab', '3', '0']);
     expect([time.value, pickers(card)]).toEqual(['09:30', ['Tomorrow', '[time]']]);
     const ev = await key(card, time, 'Enter');
-    expect([ev.defaultPrevented, pickers(card)]).toEqual([true, ['Tomorrow', '09:30']]);
+    expect([ev.defaultPrevented, pickers(card)]).toEqual([true, ['Tomorrow', '9:30']]);
     expect(card.shadowRoot!.activeElement).toBe(picker(card, 'time'));
 
     // Again from the time set, then left with a press beside it: its `change`, then its blur.
@@ -1694,7 +1694,7 @@ describe('Today in sections (backlog item 546)', () => {
       ['Pick up the parcel', 'Tasks'],
       ['Water the plants', 'Chores'],
     ]);
-    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · Overdue, 08:30']]);
+    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · Overdue, 8:30']]);
     expect(rowsOf(card, 'afternoon')).toEqual([['Call the school', 'Chores · 13:00']]);
     expect(rowsOf(card, 'tonight')).toEqual([['Take the bins out', 'Chores · 18:00']]);
     // Every section is laid out in a column of its own where the pane is wide (styles.ts).

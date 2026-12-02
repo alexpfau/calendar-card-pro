@@ -1,20 +1,26 @@
 /**
  * The words the to-do surfaces draw that are not looked up whole: counts in the language's plural
  * forms, a due as words ("Overdue, Mon 23", "Tomorrow", "Fri 17:30"), and day and month names, all
- * from `Intl` in the card's language, through the card's own locale rule (spec §6.4, §7.4, §19.2). Nothing here reads the card: the
- * kit's translator and Home Assistant's strings reach the surfaces another way.
+ * from `Intl` in the card's language, through the card's own locale rule (spec §6.4, §7.4, §19.2),
+ * and a time as the card writes an event's, through its own `formatTime`. Nothing here reads the
+ * card: the kit's translator and Home Assistant's strings reach the surfaces another way.
  */
 
+import { cardTime } from './card-time';
 import { type Due, type DueState } from './due';
 import { intlLocales } from './intl-locales';
 
 /** A count string as `todos/<code>.json` holds it: one text, or a set keyed by plural category. */
 export type CountText = string | Readonly<Record<string, string>>;
 
-/** What a surface formats with: the card's language, its hour cycle, and the moment. */
+/**
+ * What a surface formats with: the card's language, its hour cycle, whether the layout on screen
+ * writes hours with two digits, and the moment.
+ */
 export interface Clock {
   readonly language: string;
   readonly hour24: boolean;
+  readonly twoDigitHours: boolean;
   readonly now: number;
 }
 
@@ -161,18 +167,15 @@ export function relativeDay(language: string, days: 0 | 1): string {
 }
 
 /**
- * A time of day in the card's hour cycle.
+ * A time of day as the card writes an event's (backlog item 594): its hour cycle, and two-digit
+ * hours where the layout on screen asks for them.
  *
  * @param at - Epoch milliseconds
- * @param clock - The card's language and hour cycle
- * @returns "18:00", or "6:00 PM"
+ * @param clock - The card's language and clock
+ * @returns "8:00" or "08:00", or "8:00 AM"
  */
 export function timeText(at: number, clock: Clock): string {
-  return format(clock.language, {
-    hour: clock.hour24 ? '2-digit' : 'numeric',
-    minute: '2-digit',
-    hourCycle: clock.hour24 ? 'h23' : 'h12',
-  }).format(at);
+  return cardTime(new Date(at), clock.hour24, clock.twoDigitHours, clock.language);
 }
 
 /**
