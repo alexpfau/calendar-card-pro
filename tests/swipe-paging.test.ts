@@ -318,6 +318,20 @@ describe('a swipe across the days', () => {
     expect(range(card)).toBe(PREVIOUS);
   });
 
+  it('turns the page at once on a card with no calendars, which has nothing to wait for', async () => {
+    const card = await mount({ entities: [] });
+    swipe(content(card), ...LEFT);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    // Drawn, not left dimmed waiting for a load that never comes, so the next swipe turns too.
+    expect(content(card).className).toBe('content-container');
+    swipe(content(card), ...RIGHT);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+    expect(content(card).className).toBe('content-container');
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
   it('pages with a pen as with a finger, and never with a mouse', async () => {
     const card = await mount();
 

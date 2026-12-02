@@ -9444,6 +9444,9 @@ class CalendarCardPro extends LitElement {
         }, 1500);
       } else {
         // Nothing to load, and so nothing failing either, and no wider load to draw days for.
+        // The page asked for is drawn at once: nothing will arrive to show it, and its days
+        // would otherwise stay dimmed, waiting for a load that never comes.
+        this._pageShown = this._pageRequested;
         this._loadedWindowShown = null;
         this._setFailures([]);
         this.isInitialLoad = false;
