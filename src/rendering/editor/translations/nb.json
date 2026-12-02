@@ -1349,6 +1349,7 @@
   "hint.todos_hidden_version": "Gjøremål krever Home Assistant 2023.12 eller nyere; inntil da viser ikke kortet dem.",
   "hint.todo_list_repeated": "{name} er oppført mer enn én gang; kortet leser den første oppføringen.",
   "hint.todo_list_invalid": "Oppføringer uten gjøremålsliste: {count}. Kortet hopper over dem.",
+  "hint.todo_list_not_list": "«Gjøremålslister» er ikke skrevet som en liste, så kortet leser ingen lister derfra.",
   "hint.todo_list_among_calendars": "{name} er en gjøremålsliste blant kalenderne, der kortet ikke kan lese den.",
   "hint.move_to_todo_lists": "Flytt til «Gjøremålslister»",
   "hint.move_to_todo_lists_named": "Flytt {name} til «Gjøremålslister»",

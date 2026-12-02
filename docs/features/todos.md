@@ -23,6 +23,8 @@ todo_lists:
   list named twice is read from its first entry.
 - A `todo.*` entity under `entities` is not read there, since a to-do list is not a calendar. The
   visual editor says so and offers **Move to To-do Lists**.
+- A `todo_lists` that is not a list, such as one entry written without its leading `-`, reads as
+  no list at all, and the visual editor says so.
 - A card with a list never hides itself with
   [`hide_when_empty`](/features/event-content#hiding-the-card-when-empty), since its lists are
   always something to show. The visual editor holds that switch back on such a card.

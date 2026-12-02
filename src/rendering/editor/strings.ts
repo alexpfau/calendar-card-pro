@@ -863,6 +863,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'To-dos need Home Assistant 2023.12 or later; until then the card doesn’t show them.',
   'hint.todo_list_repeated': '{name} is listed more than once; the card reads its first entry.',
   'hint.todo_list_invalid': 'Entries naming no to-do list: {count}. The card skips them.',
+  'hint.todo_list_not_list':
+    'To-do Lists isn’t written as a list, so the card reads no list from it.',
   'hint.todo_list_among_calendars':
     '{name} is a to-do list among the calendars, where the card can’t read it.',
   'hint.move_to_todo_lists': 'Move to To-do Lists',

@@ -1348,6 +1348,7 @@
   "hint.todos_hidden_version": "Uppgifter kräver Home Assistant 2023.12 eller senare; tills dess visar kortet dem inte.",
   "hint.todo_list_repeated": "{name} finns med mer än en gång; kortet läser den första posten.",
   "hint.todo_list_invalid": "Poster utan att-göra-lista: {count}. Kortet hoppar över dem.",
+  "hint.todo_list_not_list": "”Att-göra-listor” är inte skriven som en lista, så kortet läser ingen lista därifrån.",
   "hint.todo_list_among_calendars": "{name} är en att-göra-lista bland kalendrarna, där kortet inte kan läsa den.",
   "hint.move_to_todo_lists": "Flytta till ”Att-göra-listor”",
   "hint.move_to_todo_lists_named": "Flytta {name} till ”Att-göra-listor”",

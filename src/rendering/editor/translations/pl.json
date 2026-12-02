@@ -1347,6 +1347,7 @@
   "hint.todos_hidden_version": "Zadania wymagają Home Assistant 2023.12 lub nowszego; do tego czasu karta ich nie pokazuje.",
   "hint.todo_list_repeated": "Lista {name} występuje więcej niż raz; karta odczytuje jej pierwszy wpis.",
   "hint.todo_list_invalid": "Wpisy bez listy zadań: {count}. Karta je pomija.",
+  "hint.todo_list_not_list": "Ustawienie „Listy zadań” nie jest zapisane jako lista, więc karta nie odczytuje z niego żadnej listy.",
   "hint.todo_list_among_calendars": "{name} to lista zadań umieszczona wśród kalendarzy, gdzie karta nie może jej odczytać.",
   "hint.move_to_todo_lists": "Przenieś do list zadań",
   "hint.move_to_todo_lists_named": "Przenieś {name} do list zadań",

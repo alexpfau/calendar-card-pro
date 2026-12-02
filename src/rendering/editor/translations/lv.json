@@ -1348,6 +1348,7 @@
   "hint.todos_hidden_version": "Uzdevumiem nepieciešama Home Assistant 2023.12 vai jaunāka versija; līdz tam karte tos nerāda.",
   "hint.todo_list_repeated": "„{name}“ ir norādīts vairāk nekā vienu reizi; karte nolasa tā pirmo ierakstu.",
   "hint.todo_list_invalid": "Ieraksti, kuros nav norādīts darāmo lietu saraksts: {count}. Karte tos izlaiž.",
+  "hint.todo_list_not_list": "„Darāmo lietu saraksti“ nav ierakstīti kā saraksts, tāpēc karte no tiem nenolasa nevienu sarakstu.",
   "hint.todo_list_among_calendars": "„{name}“ ir darāmo lietu saraksts starp kalendāriem, kur karte to nevar nolasīt.",
   "hint.move_to_todo_lists": "Pārvietot uz darāmo lietu sarakstiem",
   "hint.move_to_todo_lists_named": "Pārvietot „{name}“ uz darāmo lietu sarakstiem",

@@ -756,6 +756,94 @@ describe('the hints a card with lists can need', () => {
   });
 });
 
+describe('the hints a card needs before it has a list (backlog item 583)', () => {
+  /** Each hint drawn, as `key: words`. */
+  const hints = (editor: Editor) =>
+    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-hint]')].map(
+      (hint) => `${hint.dataset.hint}: ${hint.textContent?.replace(/\s+/g, ' ').trim()}`,
+    );
+
+  it('says a to-do list is listed among the calendars, under Calendars, and moves it in one step', async () => {
+    const editor = await mountEditor(
+      card({
+        entities: ['calendar.anna', 'todo.groceries'],
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+      }),
+      { hass: hass() },
+    );
+    expect(blocks(editor)).not.toContain('todo_lists');
+    expect(hints(editor)).toEqual([
+      'among-calendars:todo.groceries: Groceries is a to-do list among the calendars, where the card can’t read it. Move to To-do Lists',
+    ]);
+    const hint = editor.shadowRoot!.querySelector('[data-hint="among-calendars:todo.groceries"]');
+    expect(hint?.previousElementSibling?.getAttribute('data-heading')).toBe('calendars');
+
+    // The card's first list, so the switcher offers To-dos with it, as Add To-do List does.
+    await press(editor, 'move-to-lists:todo.groceries');
+    expect(lastConfig(editor)).toMatchObject({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.groceries'],
+      toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] },
+    });
+    expect(reportsOf(editor)).toHaveLength(1);
+    expect(rows(editor)).toEqual(['Groceries | On calendar days']);
+    expect(hints(editor)).toEqual([]);
+    await undo(editor);
+    expect(lastConfig(editor)).toMatchObject({
+      entities: ['calendar.anna', 'todo.groceries'],
+      toolbar: { view_switcher_layouts: ['list', 'month'] },
+    });
+    expect(lastConfig(editor)).not.toHaveProperty('todo_lists');
+  });
+
+  it('moves a list that is the only entry, leaving a card of lists alone', async () => {
+    const editor = await mountEditor(card({ entities: ['todo.groceries'] }), { hass: hass() });
+    await press(editor, 'move-to-lists:todo.groceries');
+    expect(lastConfig(editor)).toMatchObject({ entities: [], todo_lists: ['todo.groceries'] });
+    expect(blocks(editor)[0]).toBe('todo_lists');
+  });
+
+  it('says a todo_lists that is no list, and leaves entries naming no list to the To-do Lists block', async () => {
+    const cases: ReadonlyArray<readonly [unknown, string[]]> = [
+      [
+        { entity: 'todo.chores' },
+        ['not-list: To-do Lists isn’t written as a list, so the card reads no list from it.'],
+      ],
+      [42, ['not-list: To-do Lists isn’t written as a list, so the card reads no list from it.']],
+      // A card whose entries name no list draws what a card without lists draws (spec §21), as
+      // `tests/todo-zero-impact.test.ts` records; the block names them once a list is there.
+      [['calendar.family', { name: 'x' }], []],
+      ['calendar.family', []],
+      [undefined, []],
+      [[], []],
+      [null, []],
+    ];
+    for (const [lists, expected] of cases) {
+      const editor = await mountEditor(card({ todo_lists: lists }), { hass: hass() });
+      expect(hints(editor), JSON.stringify(lists)).toEqual(expected);
+      if (expected.length > 0) {
+        const hint = editor.shadowRoot!.querySelector('[data-hint]');
+        expect(hint?.previousElementSibling?.getAttribute('data-heading')).toBe('calendars');
+      }
+      editor.remove();
+    }
+  });
+
+  it('says both at once, the value first', async () => {
+    const editor = await mountEditor(
+      card({
+        entities: ['calendar.anna', 'todo.groceries'],
+        todo_lists: { entity: 'todo.chores' },
+      }),
+      { hass: hass() },
+    );
+    expect(hints(editor).map((hint) => hint.split(':')[0])).toEqual([
+      'not-list',
+      'among-calendars',
+    ]);
+  });
+});
+
 describe('a to-do part picked in the preview', () => {
   /** The editor's own handling of a pick, handed a part as the picker finds it. */
   type Picks = { _pickPart(part: PickView.PickedPart): void };

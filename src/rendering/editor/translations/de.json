@@ -1348,6 +1348,7 @@
   "hint.todos_hidden_version": "Aufgaben benötigen Home Assistant 2023.12 oder neuer; bis dahin zeigt die Karte sie nicht an.",
   "hint.todo_list_repeated": "{name} ist mehrfach aufgeführt; die Karte liest den ersten Eintrag.",
   "hint.todo_list_invalid": "Einträge ohne To-do-Liste: {count}. Die Karte überspringt sie.",
+  "hint.todo_list_not_list": "„To-do-Listen“ ist nicht als Liste geschrieben, daher liest die Karte keine Liste daraus.",
   "hint.todo_list_among_calendars": "{name} ist eine To-do-Liste unter den Kalendern, wo die Karte sie nicht lesen kann.",
   "hint.move_to_todo_lists": "Zu den To-do-Listen verschieben",
   "hint.move_to_todo_lists_named": "{name} zu den To-do-Listen verschieben",

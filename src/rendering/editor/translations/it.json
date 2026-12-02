@@ -1346,6 +1346,7 @@
   "hint.todos_hidden_version": "Le attività richiedono Home Assistant 2023.12 o successivo; fino ad allora la scheda non le mostra.",
   "hint.todo_list_repeated": "La lista {name} è elencata più di una volta; la scheda legge la sua prima voce.",
   "hint.todo_list_invalid": "Voci che non indicano alcuna lista di attività: {count}. La scheda le ignora.",
+  "hint.todo_list_not_list": "Liste di attività non è scritto come lista, quindi la scheda non ne legge nessuna.",
   "hint.todo_list_among_calendars": "{name} è una lista di attività tra i calendari, dove la scheda non può leggerla.",
   "hint.move_to_todo_lists": "Sposta nelle liste di attività",
   "hint.move_to_todo_lists_named": "Sposta {name} nelle liste di attività",

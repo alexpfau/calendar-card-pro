@@ -1348,6 +1348,7 @@
   "hint.todos_hidden_version": "Užduotims reikia Home Assistant 2023.12 arba naujesnės versijos; iki tol kortelė jų nerodo.",
   "hint.todo_list_repeated": "„{name}“ nurodytas daugiau nei kartą; kortelė skaito pirmąjį jo įrašą.",
   "hint.todo_list_invalid": "Įrašai, kuriuose nenurodytas joks užduočių sąrašas: {count}. Kortelė juos praleidžia.",
+  "hint.todo_list_not_list": "„Užduočių sąrašai“ įrašyti ne kaip sąrašas, todėl kortelė iš jų neskaito jokio sąrašo.",
   "hint.todo_list_among_calendars": "„{name}“ yra užduočių sąrašas tarp kalendorių, kur kortelė jo negali nuskaityti.",
   "hint.move_to_todo_lists": "Perkelti į užduočių sąrašus",
   "hint.move_to_todo_lists_named": "Perkelti „{name}“ į užduočių sąrašus",

@@ -1348,6 +1348,7 @@
   "hint.todos_hidden_version": "Úlohy vyžadujú Home Assistant 2023.12 alebo novší; dovtedy ich karta nezobrazuje.",
   "hint.todo_list_repeated": "Zoznam {name} je uvedený viackrát; karta číta jeho prvú položku.",
   "hint.todo_list_invalid": "Položky bez zoznamu úloh: {count}. Karta ich preskočí.",
+  "hint.todo_list_not_list": "Nastavenie „Zoznamy úloh“ nie je zapísané ako zoznam, preto z neho karta nečíta žiadny zoznam.",
   "hint.todo_list_among_calendars": "{name} je zoznam úloh medzi kalendármi, kde ho karta nedokáže načítať.",
   "hint.move_to_todo_lists": "Presunúť do zoznamov úloh",
   "hint.move_to_todo_lists_named": "Presunúť {name} do zoznamov úloh",
