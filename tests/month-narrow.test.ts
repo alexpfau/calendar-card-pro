@@ -13,7 +13,7 @@
  * Wednesday, November 18, 2026, 10:00 UTC; Mondays first, so home's six weeks run from Monday,
  * October 26 to Sunday, December 6. Names are invented.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
@@ -1905,43 +1905,62 @@ describe('the day panel', () => {
     expect(await deleteFrom('Gym')).toMatch(/^Planning/);
   });
 
-  it('hands focus down its rows when the row leaves after its details have closed (604)', async () => {
-    // A slow calendar: the write's refresh draws the panel a second after the details closed and
-    // Home Assistant put focus back on the row. A card without lists keeps its rows by their place,
-    // so a middle row's element draws the row in its place and keeps focus; the last row's element
-    // leaves with focus in it, which goes to the row before.
-    const manager = playDialogManager([DAY_PANEL_TAG, EVENT_POPOVER_TAG]);
-    const card = await mount({ event_tap_action: { action: 'details' } });
-    more(card).click();
-    await settle(card);
-    const panel = manager.panel()!;
-    await panel.updateComplete;
-    const popover = () => manager.dialog(EVENT_POPOVER_TAG)!;
-    fetchDelay = 1000;
-    /** Opens a row's details, deletes its event and closes them before the refresh is drawn. */
-    const deleteFrom = async (title: string) => {
-      rowNamed(panel, title).focus();
-      rowNamed(panel, title).click();
-      await afterClose(card);
-      deleted.add(title);
-      const params = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG).pop()!
-        .dialogParams as PopoverParams;
-      params.updated(params.calendarId);
-      popover()
-        .shadowRoot!.querySelector('dialog')!
-        .dispatchEvent(new Event('cancel', { cancelable: true }));
-      await afterClose(card);
-      expect(rows(panel)).toContain(title);
-      expect(text(deepActive())).toMatch(new RegExp(`^${title}`));
-      vi.advanceTimersByTime(fetchDelay);
-      await afterClose(card);
-      expect(rows(panel)).not.toContain(title);
-      expect(isOpen(panel)).toBe(true);
-      return text(deepActive());
-    };
-    expect(await deleteFrom('Review')).toMatch(/^Lunch with Ben/);
-    expect(await deleteFrom('Gym')).toMatch(/^Planning/);
-  });
+  it.each([
+    ['with motion', false],
+    ['with less motion', true],
+  ])(
+    'hands focus down its rows when the row leaves after its details have closed, %s (604)',
+    async (_name, less) => {
+      // A slow calendar: the write's refresh draws the panel a second after the details closed and
+      // Home Assistant put focus back on the row, and the card draws in between, as it does as the
+      // refresh begins, rebuilding every row's event. A card without lists keeps its rows by their
+      // place, so a middle row's element draws the row in its place and keeps focus; the last row's
+      // element leaves with focus in it, which goes to the row before.
+      const media = less
+        ? vi
+            .spyOn(window, 'matchMedia')
+            .mockImplementation(
+              (query: string) =>
+                ({ matches: query.includes('prefers-reduced-motion: reduce') }) as MediaQueryList,
+            )
+        : undefined;
+      onTestFinished(() => media?.mockRestore());
+      const manager = playDialogManager([DAY_PANEL_TAG, EVENT_POPOVER_TAG]);
+      const card = await mount({ event_tap_action: { action: 'details' } });
+      more(card).click();
+      await settle(card);
+      const panel = manager.panel()!;
+      await panel.updateComplete;
+      const popover = () => manager.dialog(EVENT_POPOVER_TAG)!;
+      fetchDelay = 1000;
+      /** Opens a row's details, deletes its event and closes them before the refresh is drawn. */
+      const deleteFrom = async (title: string) => {
+        rowNamed(panel, title).focus();
+        rowNamed(panel, title).click();
+        await afterClose(card);
+        deleted.add(title);
+        const params = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG).pop()!
+          .dialogParams as PopoverParams;
+        params.updated(params.calendarId);
+        popover()
+          .shadowRoot!.querySelector('dialog')!
+          .dispatchEvent(new Event('cancel', { cancelable: true }));
+        await afterClose(card);
+        expect(rows(panel)).toContain(title);
+        expect(text(deepActive())).toMatch(new RegExp(`^${title}`));
+        card.requestUpdate();
+        await afterClose(card);
+        expect(text(deepActive())).toMatch(new RegExp(`^${title}`));
+        vi.advanceTimersByTime(fetchDelay);
+        await afterClose(card);
+        expect(rows(panel)).not.toContain(title);
+        expect(isOpen(panel)).toBe(true);
+        return text(deepActive());
+      };
+      expect(await deleteFrom('Review')).toMatch(/^Lunch with Ben/);
+      expect(await deleteFrom('Gym')).toMatch(/^Planning/);
+    },
+  );
 
   it('opens a row’s details beside the row, without a pointer of the panel’s own (604)', async () => {
     // happy-dom lays nothing out, so the row is given a box.

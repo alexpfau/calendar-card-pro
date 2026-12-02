@@ -348,7 +348,9 @@ path changes.
   stays marked with the hover wash while they are open, and a row that leaves, deleted or moved,
   hands focus to the row now in its place, the one before it, then Close. A write only starts the
   refresh, so the row can leave well after its details closed and focus went back to it; the panel
-  keeps watching it each time it draws until it leaves or focus moves elsewhere (`_handOff`).
+  keeps watching it each time it draws until it leaves or focus moves elsewhere (`_handOff`). It
+  knows the row by its event's identity as search names it (`ringTargetOf`), since every draw of
+  the card builds each row's event anew.
   Closing the panel closes them as Back does, throwing away what changed; a write under way
   finishes first.
 

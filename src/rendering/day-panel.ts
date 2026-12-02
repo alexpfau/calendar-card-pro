@@ -47,6 +47,7 @@ import { dayRowsClasses } from '../config/day-line';
 import type * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
+import { type RingTarget, isRingTarget, ringTargetOf } from '../utils/search';
 import * as TitleFit from '../utils/title-fit';
 
 //-----------------------------------------------------------------------------
@@ -387,9 +388,11 @@ export class DayPanel extends Shell.PopoverShell {
   private readonly _stacked = new Set<() => void>();
   /**
    * The row whose details above the panel have closed, while focus may still have to move off it
-   * (`_handFocusOn`): its element, its event, and where it was among the rows.
+   * (`_handFocusOn`): its element, its event as search names one (`ringTargetOf`), and where it
+   * was among the rows. Named rather than held: every draw of the card builds each row's event
+   * anew, so the object a row carries changes while the event it stands for does not.
    */
-  private _handOff?: { row: HTMLElement; target: unknown; at: number };
+  private _handOff?: { row: HTMLElement; event: RingTarget | undefined; at: number };
   /** Whether a look at `_handOff` is waiting for its frame (`_settleHandOff`). */
   private _handOffQueued = false;
   /**
@@ -622,7 +625,8 @@ export class DayPanel extends Shell.PopoverShell {
    * @param at - Where it was among the rows
    */
   private _handFocusOn(row: HTMLElement, at: number): void {
-    this._handOff = { row, target: Activation.tapTargetOn(row), at };
+    const target = Activation.tapTargetOn(row);
+    this._handOff = { row, event: target && ringTargetOf(target.event), at };
     this._queueHandOff();
   }
 
@@ -656,7 +660,7 @@ export class DayPanel extends Shell.PopoverShell {
       this._handOff = undefined;
       return;
     }
-    const { row, target, at } = watched;
+    const { row, event, at } = watched;
     const active = Shell.deepActiveElement();
     const nowhere =
       !active ||
@@ -665,7 +669,8 @@ export class DayPanel extends Shell.PopoverShell {
       active.localName === 'dialog' ||
       !active.isConnected;
     if (row.isConnected) {
-      const same = Activation.tapTargetOn(row) === target;
+      const now = Activation.tapTargetOn(row);
+      const same = !!event && !!now && isRingTarget(now.event, event);
       if (!same || (active !== row && !nowhere)) this._handOff = undefined;
       return;
     }

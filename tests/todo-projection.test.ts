@@ -2758,8 +2758,11 @@ describe('the Day Panel', () => {
         .shadowRoot!.querySelector('dialog')!
         .dispatchEvent(new Event('cancel', { cancelable: true }));
       await play(card, 500);
-      // Home Assistant puts focus back on the row it opened from, which is still drawn.
+      // Home Assistant puts focus back on the row it opened from, which is still drawn, and the
+      // card draws as the refresh begins, rebuilding every row's event.
       row.focus();
+      await play(card, 100);
+      card.requestUpdate();
       await play(card, 100);
       expect(eventRow(title)).toBe(row);
       expect(deepFocus()).toBe(row);
