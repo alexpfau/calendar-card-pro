@@ -11,6 +11,7 @@
 import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations as cssDeclarations } from './helpers/css-declarations';
 import { layOutMonthList } from './helpers/month-geometry';
 import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
 import { pushed } from './helpers/todo-fakes';
@@ -2166,6 +2167,25 @@ describe('a wide month’s lines as a status changes', () => {
     await play(card, 100);
   };
   const WALK = pushed('y', 'Walk the dog', { due: '2026-06-17T15:00:00Z' });
+
+  it('starts a to-do’s title beside its ring, not at the end of its line', async () => {
+    // A to-do's title reads its own direction (`dir="auto"`). Month's end-aligning rule is for an
+    // event title the card names a direction for, so it must not reach this one: it pushed every
+    // short to-do title to the far end of its line, away from its ring.
+    const card = await setUp([FEED, WALK]);
+    const title = lineOf(card, 'Walk the dog').querySelector('.month-line-title')!;
+    expect(title.getAttribute('dir')).toBe('auto');
+    const ending = [cardStyles, todoSeamStyles, todoStyles(css)]
+      .flatMap((sheet) => cssDeclarations(sheet.cssText))
+      .filter(({ property, value }) => property === 'text-align' && value === 'end')
+      .flatMap(({ selectors }) => selectors);
+    // The same title with a direction the card names does take the rule, so a miss below is the
+    // selector's doing and not a selector this DOM cannot match.
+    const named = title.cloneNode(true) as Element;
+    named.setAttribute('dir', 'ltr');
+    expect(ending.filter((selector) => named.matches(selector))).toHaveLength(1);
+    expect(ending.filter((selector) => title.matches(selector))).toEqual([]);
+  });
 
   it('keeps every line where it is as the last overdue one is checked off, and back', async () => {
     const card = await setUp([FEED, WALK]);
