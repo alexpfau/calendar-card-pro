@@ -14,11 +14,8 @@ import {
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
-  SELECTED_SEGMENT_SHADOW,
   TOOLBAR_FILLS,
   TOOLBAR_FILLS_WITHOUT_COLOR_MIX,
-  TOOLBAR_SELECTED,
-  TOOLBAR_SELECTED_LIGHT_DARK,
 } from './styles';
 
 export const todoSeamStyles: CSSResult = css`
@@ -27,18 +24,9 @@ export const todoSeamStyles: CSSResult = css`
      which their rest, hover and press read, the theme's accent over its gray (backlog item 511),
      and the steps a segment lays over its track (558). The view's title menu is the month's
      button, which rests on nothing and washes as the month's does, so it reads none of them. The
-     sidebar's Today | Lists switch raises its shown mode as the view switcher raises the selected
-     view, in its color and shadow (backlog item 528). */
+     sidebar's Today | Lists are tabs in its heading, which read none either (backlog item 559). */
   .todo-surface {
     ${TOOLBAR_FILLS}
-    ${TOOLBAR_SELECTED}
-    --todo-selected-shadow: ${SELECTED_SEGMENT_SHADOW};
-  }
-
-  @supports (color: light-dark(#000, #fff)) {
-    .todo-surface {
-      ${TOOLBAR_SELECTED_LIGHT_DARK}
-    }
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {

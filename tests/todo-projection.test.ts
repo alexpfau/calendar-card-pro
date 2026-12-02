@@ -2102,14 +2102,16 @@ describe('a press on a wide month line', () => {
 });
 
 describe('a wide month’s lines as a status changes', () => {
-  /** Today's lines, entry and a kept track's strut, each as `title@row`, from the top. */
-  const today = (card: Card) =>
+  /** A day's lines, entry and a kept track's strut, each as `title@row`, from the top. */
+  const linesOn = (card: Card, day: string) =>
     // The only strut in these cards is today's, and a strut is drawn before the day's lines.
-    $$(card, '.todo-month-strut, .month-line.todo-line[data-todo-day="2026-06-17"]').map((line) =>
+    $$(card, `.todo-month-strut, .month-line.todo-line[data-todo-day="${day}"]`).map((line) =>
       line.classList.contains('todo-month-strut')
         ? `${line.getAttribute('aria-hidden') === 'true' ? 'strut' : 'shown strut'}@${line.style.gridRow}`
         : `${text(line.querySelector('.month-line-title'))}@${line.style.gridRow}`,
     );
+  /** Today's lines, as {@link linesOn} reads them. */
+  const today = (card: Card) => linesOn(card, '2026-06-17');
   const lineOf = (card: Card, title: string) =>
     layOutLine(
       $$(card, '.month-line.todo-line').find(
@@ -2125,7 +2127,9 @@ describe('a wide month’s lines as a status changes', () => {
     await play(card);
     return card;
   };
-  const FEED = pushed('x', 'Feed the cat', { due: '2026-06-17T09:00:00Z' });
+  // Yesterday's, so the entry on today counts it: a time passed today is overdue on its own row and
+  // in no entry (backlog item 559). Its line is Tuesday's.
+  const FEED = pushed('x', 'Feed the cat', { due: '2026-06-16T09:00:00Z' });
   /** Pushes a snapshot and lets the card draw it, within a window still open. */
   const pushNow = async (card: Card, items: unknown[]) => {
     subscribers.get(CHORES)!({ items: structuredClone(items) });
@@ -2136,11 +2140,11 @@ describe('a wide month’s lines as a status changes', () => {
   it('keeps every line where it is as the last overdue one is checked off, and back', async () => {
     const card = await setUp([FEED, WALK]);
     const before = today(card);
-    expect(before).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+    expect(before).toEqual(['1 overdue@5', 'Walk the dog@6']);
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 100);
-    // The entry's track stays, held unseen, so the ring a second click finds is the same one.
-    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    // The entry's track stays, held unseen, so nothing on today moves for a press taken back.
+    expect(today(card)).toEqual(['strut@5', 'Walk the dog@6']);
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 100);
     expect(today(card)).toEqual(before);
@@ -2152,16 +2156,16 @@ describe('a wide month’s lines as a status changes', () => {
     await play(card, 100);
     // Another device dates a to-do on another day within the window: the track is still held.
     await push(card, CHORES, [FEED, WALK, pushed('z', 'Oil the hinges', { due: '2026-06-24' })]);
-    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    expect(today(card)).toEqual(['strut@5', 'Walk the dog@6']);
     vi.advanceTimersByTime(TODO_GRACE_MS + 500);
     await play(card, 100);
-    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    expect(today(card)).toEqual(['strut@5', 'Walk the dog@6']);
     await push(card, CHORES, [
       { ...FEED, status: 'completed' },
       WALK,
       pushed('z', 'Oil the hinges', { due: '2026-06-24' }),
     ]);
-    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+    expect(today(card)).toEqual(['Walk the dog@5']);
   });
 
   it('holds it while another check-off’s to-do leaves its day within the window', async () => {
@@ -2177,20 +2181,20 @@ describe('a wide month’s lines as a status changes', () => {
     (card as unknown as { _monthCapacity: number })._monthCapacity = 7;
     card.requestUpdate();
     await play(card);
-    expect(today(card)).toEqual(['2 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+    expect(today(card)).toEqual(['2 overdue@5', 'Walk the dog@6']);
     pressLine(lineOf(card, 'Oil the hinges'), 'mouse', ON_RING);
     await play(card, 1000);
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 100);
-    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
+    expect(today(card)).toEqual(['strut@5', 'Walk the dog@6']);
     // The first window ends: its to-do leaves Tuesday, and today keeps every line.
     vi.advanceTimersByTime(TODO_GRACE_MS - 1000);
     await play(card, 100);
     expect($$(card, '.month-line.todo-line').map((line) => text(line))).not.toContain(
       'Oil the hinges',
     );
-    expect(today(card)).toEqual(['strut@5', 'Feed the cat@6', 'Walk the dog@7']);
-    // So the second click at the same spot takes Feed the cat back, and nothing of it is sent.
+    expect(today(card)).toEqual(['strut@5', 'Walk the dog@6']);
+    // So a second click takes Feed the cat back, and nothing of it is sent.
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 100);
     expect(lineOf(card, 'Feed the cat').classList.contains('todo-completed')).toBe(false);
@@ -2199,12 +2203,7 @@ describe('a wide month’s lines as a status changes', () => {
   it('moves no line for a confirmation that comes within another press’s window', async () => {
     const PLAY = pushed('p', 'Play the piano', { due: '2026-06-17T17:00:00Z' });
     const card = await setUp([FEED, WALK, PLAY]);
-    expect(today(card)).toEqual([
-      '1 overdue@5',
-      'Feed the cat@6',
-      'Walk the dog@7',
-      'Play the piano@8',
-    ]);
+    expect(today(card)).toEqual(['1 overdue@5', 'Walk the dog@6', 'Play the piano@7']);
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 1000);
     pressLine(lineOf(card, 'Walk the dog'), 'mouse', ON_RING);
@@ -2212,7 +2211,7 @@ describe('a wide month’s lines as a status changes', () => {
     // Feed the cat's window ends and Home Assistant confirms it, within Walk the dog's.
     vi.advanceTimersByTime(TODO_GRACE_MS - 1000);
     await pushNow(card, [{ ...FEED, status: 'completed' }, WALK, PLAY]);
-    const held = ['strut@5', 'Feed the cat@6', 'Walk the dog@7', 'Play the piano@8'];
+    const held = ['strut@5', 'Walk the dog@6', 'Play the piano@7'];
     expect(today(card)).toEqual(held);
     // So a click at the same spot takes Walk the dog back, and Play the piano is left alone.
     pressLine(lineOf(card, 'Walk the dog'), 'mouse', ON_RING);
@@ -2220,13 +2219,13 @@ describe('a wide month’s lines as a status changes', () => {
     expect(lineOf(card, 'Walk the dog').classList.contains('todo-completed')).toBe(false);
     expect(lineOf(card, 'Play the piano').classList.contains('todo-completed')).toBe(false);
     // With no check-off left to take back, the place follows Home Assistant again.
-    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6', 'Play the piano@7']);
+    expect(today(card)).toEqual(['Walk the dog@5', 'Play the piano@6']);
   });
 
   it('moves no line for a reopen confirmed within another press’s window', async () => {
     const PLAY = pushed('p', 'Play the piano', { due: '2026-06-17T17:00:00Z' });
     const card = await setUp([{ ...FEED, status: 'completed' }, WALK, PLAY]);
-    const before = ['Feed the cat@5', 'Walk the dog@6', 'Play the piano@7'];
+    const before = ['Walk the dog@5', 'Play the piano@6'];
     expect(today(card)).toEqual(before);
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 1000);
@@ -2246,7 +2245,7 @@ describe('a wide month’s lines as a status changes', () => {
   it('counts an entry a reopen brings in the date row, moving no line, until it is confirmed', async () => {
     const card = await setUp([{ ...FEED, status: 'completed' }, WALK]);
     const before = today(card);
-    expect(before).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+    expect(before).toEqual(['Walk the dog@5']);
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 100);
     expect(today(card)).toEqual(before);
@@ -2255,7 +2254,7 @@ describe('a wide month’s lines as a status changes', () => {
     await play(card, 100);
     expect(today(card)).toEqual(before);
     await push(card, CHORES, [FEED, WALK]);
-    expect(today(card)).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+    expect(today(card)).toEqual(['1 overdue@5', 'Walk the dog@6']);
   });
 
   it('leaves nothing behind from a reopen taken back', async () => {
@@ -2265,10 +2264,9 @@ describe('a wide month’s lines as a status changes', () => {
     pressLine(lineOf(card, 'Feed the cat'), 'mouse', ON_RING);
     await play(card, 100);
     expect($(card, '#month-todo-2026-06-17-mark')).toBeNull();
-    // Walk the dog falls due: its entry takes a track, as time's always does.
-    vi.advanceTimersByTime(5 * 60 * 60_000 + 60_000);
-    await play(card);
-    expect(today(card)).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+    // An entry that comes now takes its track: nothing the take-back left holds its place empty.
+    await push(card, SHOPPING, [pushed('s1', 'Milk', { due: '2026-06-15' })]);
+    expect(today(card)).toEqual(['1 overdue@5', 'Walk the dog@6']);
   });
 
   it('keeps no track for an entry gone with a list off the days', async () => {
@@ -2280,12 +2278,25 @@ describe('a wide month’s lines as a status changes', () => {
     expect(today(card)).toEqual(['Walk the dog@5']);
   });
 
-  it('gives an entry that time brings a track, as it always has', async () => {
+  it('gives the entry midnight brings a track, as time’s always has (559)', async () => {
+    // A to-do due today becomes yesterday's at midnight, the one way time brings an entry now:
+    // one timed earlier today is overdue on its own line and in no entry.
+    vi.setSystemTime(new Date('2026-06-17T23:00:00Z'));
+    const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17' }), WALK]);
+    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+    expect(linesOn(card, '2026-06-18')).toEqual([]);
+    vi.advanceTimersByTime(90 * 60_000);
+    await play(card);
+    expect(linesOn(card, '2026-06-18')).toEqual(['2 overdue@7']);
+  });
+
+  it('brings no entry for a to-do that falls due today, only its own overdue line (559)', async () => {
     const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17T10:30:00Z' }), WALK]);
     expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
     vi.advanceTimersByTime(45 * 60_000);
     await play(card);
-    expect(today(card)).toEqual(['1 overdue@5', 'Feed the cat@6', 'Walk the dog@7']);
+    expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
+    expect(lineOf(card, 'Feed the cat').classList.contains('todo-overdue')).toBe(true);
   });
 });
 
@@ -2465,6 +2476,52 @@ describe('the overdue entry', () => {
     expect(localStorage.getItem('calendar_card_pro_todo_choice') ?? '').toContain(
       '"sidebarMode":"today"',
     );
+  });
+
+  it('counts only earlier days, as Overdue means on every to-do surface (559)', async () => {
+    // A to-do timed earlier today is overdue on its own row, on today, and the entry, which leads
+    // to the sidebar's Overdue section, holding earlier days alone, does not count it: it would
+    // open on a heading that is not there.
+    lists = {
+      [CHORES]: [pushed('c8', 'Feed the cat', { due: '2026-06-17T08:00:00Z' })],
+      [SHOPPING]: [],
+    };
+    const card = await mount(
+      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    expect($(card, '.todo-entry')).toBeNull();
+    expect($(card, '.todo-cell .todo-row.todo-overdue')).not.toBeNull();
+    // An earlier day's to-do brings it back, counting that one alone.
+    await push(card, CHORES, [
+      pushed('c8', 'Feed the cat', { due: '2026-06-17T08:00:00Z' }),
+      pushed('c4', 'Water the plants', { due: '2026-06-16' }),
+    ]);
+    expect(text($(card, '.todo-entry-words'))).toBe('1 overdue');
+  });
+
+  it('moves focus to the Overdue heading only right after its press (559)', async () => {
+    const overdue = [pushed('c4', 'Water the plants', { due: '2026-06-16' })];
+    lists = { [CHORES]: overdue, [SHOPPING]: [] };
+    const card = await mount(
+      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    // Pressed as the last overdue to-do is done elsewhere: the sidebar opens with no Overdue.
+    $(card, '.todo-entry')!.click();
+    subscribers.get(CHORES)!({
+      items: [pushed('c4', 'Water the plants', { due: '2026-06-16', status: 'completed' })],
+    });
+    await play(card);
+    expect($(card, '.todo-sb')).not.toBeNull();
+    expect($(card, '.todo-sb-section-overdue')).toBeNull();
+    const toggle = $(card, '.todos-button') as HTMLElement;
+    toggle.focus();
+    // Reopened later: its heading comes back, and focus stays where the viewer put it.
+    await vi.advanceTimersByTimeAsync(10_000);
+    await push(card, CHORES, overdue);
+    expect($(card, '.todo-sb-section-overdue')).not.toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(toggle);
   });
 
   it('opens the To-dos view on Today where no viewer may open the sidebar', async () => {
@@ -4144,67 +4201,44 @@ describe('what the to-do stylesheet keeps', () => {
     expect(withoutAnchors).toBeLessThan(text(2));
   });
 
-  it('raises the sidebar’s shown mode as the view switcher raises the selected view (528)', () => {
+  it('draws the sidebar’s mode as tabs in its heading, under the view switcher’s size (559)', () => {
     // Each custom property a rule declares, by selector and at-rule, from a sheet.
-    const declared = (sheet: string, at: string, selector: string, property: string) =>
+    const declared = (sheet: string, selector: string, property: string) =>
       rules(sheet)
-        .filter((rule) => rule.selector === selector && rule.at === at)
+        .filter((rule) => rule.selector === selector)
         .flatMap((rule) => rule.declarations)
         .filter((declaration) => declaration.startsWith(`${property}:`));
-    const lightDark = '@supports (color: light-dark(#000, #fff))';
-    const card = cardStyles.cssText;
-    const seams = todoSeamStyles.cssText;
-    // The sidebar's surface takes the toolbar's selected color as the toolbar declares it, in a
-    // light scheme and where light-dark() lifts it in a dark one...
-    for (const at of ['', lightDark]) {
-      const toolbar = declared(card, at, '.card-toolbar', '--calendar-card-toolbar-selected');
-      expect(toolbar).toHaveLength(1);
-      expect(declared(seams, at, '.todo-surface', '--calendar-card-toolbar-selected')).toEqual(
-        toolbar,
-      );
-    }
-    expect(toolbar(card)).toContain('light-dark(');
-    // ...and the selected view's shadow.
-    const shadow = declared(card, '', '.view-switcher-segment.selected', 'box-shadow');
-    expect(shadow).toHaveLength(1);
-    expect(declared(seams, '', '.todo-surface', '--todo-selected-shadow')).toEqual([
-      shadow[0].replace('box-shadow:', '--todo-selected-shadow:'),
-    ]);
-    // The pressed segment reads both, never the card's own background, which a dark scheme draws
-    // darker than the track; laid over the page color and the scheme's opaque canvas, so a
-    // see-through card or page background never shows the track through it, as paintSelectedView
-    // keeps the toolbar's.
-    const pressed = rules()
-      .filter((rule) => rule.selector === ".todo-sb-segment[aria-pressed='true']" && !rule.at)
-      .flatMap((rule) => rule.declarations);
-    expect(pressed).toEqual([
-      'background-color: Canvas',
-      'background-image: linear-gradient( var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)), var(--calendar-card-toolbar-selected, var(--card-background-color, #fff)) ), linear-gradient( var(--primary-background-color, transparent), var(--primary-background-color, transparent) )',
-      'color: var(--primary-text-color)',
-      'box-shadow: var(--todo-selected-shadow)',
-    ]);
-
-    // Under both, white or black by the text's luminance, as opaqueSurface picks the toolbar's,
-    // where relative colors are safe (relative-color-gate.test.ts); Canvas elsewhere.
-    const channel = 'clamp(0, (127.5 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 1000, 255)';
-    expect(
+    const of = (selector: string) =>
       rules()
-        .filter(
-          (rule) =>
-            rule.selector === ".todo-sb-segment[aria-pressed='true']" &&
-            rule.at.startsWith('@supports (color: oklch(from red l c h))'),
-        )
-        .flatMap((rule) => rule.declarations),
-    ).toEqual([
-      `background-color: rgb( from var(--primary-text-color) ${channel} ${channel} ${channel} / 1 )`,
+        .filter((rule) => rule.selector === selector && !rule.at)
+        .flatMap((rule) => rule.declarations);
+    // No fill and no track: the shown mode is underlined in the chosen ink, the other secondary.
+    expect(of(".todo-sb-segment[aria-pressed='true']")).toEqual([
+      'color: var(--primary-text-color)',
+      'text-decoration: underline solid var(--todo-chosen-ink) 2px',
+      'text-underline-offset: 0.35em',
+      'text-decoration-skip-ink: none',
     ]);
-
-    function toolbar(sheet: string) {
-      return declared(sheet, lightDark, '.card-toolbar', '--calendar-card-toolbar-selected')[0];
-    }
+    const segment = of('.todo-sb-segment');
+    expect(segment).toContain('background: none');
+    expect(segment).toContain('color: var(--secondary-text-color)');
+    expect(of('.todo-sb-mode').some((each) => each.startsWith('background'))).toBe(false);
+    // A step under the view switcher's words, so it never reads as a second switcher.
+    const size = (each: string) => Number(/(\d+)px\)?$/.exec(each)![1]);
+    const switcher = rules(cardStyles.cssText)
+      .filter((rule) => rule.selector === '.view-switcher-segment' && !rule.at)
+      .flatMap((rule) => rule.declarations)
+      .filter((declaration) => declaration.startsWith('font-size:'));
+    expect(switcher).toEqual(['font-size: var(--ha-font-size-m, 14px)']);
+    expect(segment).toContain('font-size: 13px');
+    expect(13).toBeLessThan(size(switcher[0]));
+    // The raised segment's color and shadow are no longer handed to the surface.
+    const seams = todoSeamStyles.cssText;
+    expect(declared(seams, '.todo-surface', '--calendar-card-toolbar-selected')).toEqual([]);
+    expect(declared(seams, '.todo-surface', '--todo-selected-shadow')).toEqual([]);
   });
 
-  it('sits a sidebar heading 2px low in its unchanged 44px targets, the rows where they were (529)', () => {
+  it('centers a sidebar heading in its 44px targets, inside its card (529, 559)', () => {
     const of = (selector: string) =>
       rules()
         .filter((rule) => rule.selector === selector && !rule.at)
@@ -4213,22 +4247,15 @@ describe('what the to-do stylesheet keeps', () => {
     expect(of('.todo-sb-head')).toEqual([
       ['display: flex', 'align-items: center', 'min-block-size: 44px'],
     ]);
-    // Each target keeps its 44px, its content 4px of padding above it and none below: 2px low.
     expect(of('.todo-route')[0]).toContain('min-block-size: 44px');
     expect(of('.todo-add-to')[0]).toContain('block-size: 44px');
-    expect(of('.todo-sb-head .todo-route')).toContainEqual([
-      'box-sizing: border-box',
-      'padding-block: 4px 0',
-    ]);
-    expect(of('.todo-sb-head .todo-add-to')).toContainEqual(['padding-block-start: 4px']);
-    expect(of('.todo-sb-head .todo-counts')).toEqual([['padding-block-start: 4px']]);
-    // The pills move 2px with what they hold, keeping their 26px and 24px.
-    expect(of('.todo-sb-head button.todo-route::before').slice(-1)[0]).toEqual([
+    // A card frames its rows now, so its heading no longer sits low to read as their block's.
+    expect(of('.todo-sb-head .todo-route')).toEqual([['flex: 0 1 auto']]);
+    expect(of('.todo-sb-head .todo-counts')).toEqual([]);
+    expect(of('.todo-sb-head button.todo-route::before').flat()).toContain('inset-block: 9px');
+    expect(of('.todo-sb-head button.todo-route::before').flat()).not.toContain(
       'inset-block: 11px 7px',
-    ]);
-    expect(of('.todo-sb-head .todo-add-to::before').slice(-1)[0]).toEqual([
-      'inset-block: 12px 8px',
-    ]);
+    );
   });
 
   it('hides the overdue entry’s words from sight only, so assistive technology still reads them', async () => {

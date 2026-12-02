@@ -263,9 +263,10 @@ export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: st
 
 /**
  * A due as a sidebar row says it in Lists mode (spec §6.4): "Overdue", "Today" or the time today,
- * "Tomorrow", a short weekday within the week, a month and day this year, and the year as well
- * beyond it, numeric in a narrow sidebar; an earlier day that is not overdue, a checked row's, by
- * its date. Empty when undated.
+ * "Tomorrow", a short weekday within the week, each with its time where it has one, as Today
+ * mode's rows say them ("Tomorrow, 15:00", "Fri 17:30"; backlog item 559); then a month and day
+ * this year, and the year as well beyond it, numeric in a narrow sidebar; an earlier day that is
+ * not overdue, a checked row's, by its date. Empty when undated.
  *
  * @param due - The due
  * @param state - What it means now
@@ -288,10 +289,12 @@ export function shortDue(
   const days = daysFrom(day, now);
   if (days === 0)
     return due.kind === 'datetime' ? timeText(due.at, clock) : relativeDay(language, 0);
-  if (days === 1) return relativeDay(language, 1);
+  const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
+  if (days === 1) return time ? `${relativeDay(language, 1)}, ${time}` : relativeDay(language, 1);
   // An earlier day that is not overdue is a checked row's, held in its slot: its date.
   if (days > 1 && days < 7) {
-    return upperFirst(format(language, { weekday: 'short' }).format(day), language);
+    const weekday = upperFirst(format(language, { weekday: 'short' }).format(day), language);
+    return time ? `${weekday} ${time}` : weekday;
   }
   if (day.getFullYear() === new Date(now).getFullYear()) {
     return format(language, { month: 'short', day: 'numeric' }).format(day);
@@ -375,22 +378,19 @@ export function scheduledHeading(key: string, clock: Clock): string {
 }
 
 /**
- * The key of the Scheduled group a dated, open due falls in (spec §7.4): its day through thirteen
- * days ahead, overdue ones in today's, and its month beyond that.
+ * The key of the Scheduled group a dated due falls in (spec §7.4): Overdue for an earlier day, as
+ * the To-dos view's Today heads them (backlog item 559); its day from today through thirteen days
+ * ahead, a time passed today in today's; and its month beyond that.
  *
  * @param due - A dated due
- * @param overdue - Whether it is overdue
  * @param now - The moment
- * @returns `day:YYYY-MM-DD` or `month:YYYY-MM`
+ * @returns `overdue`, `day:YYYY-MM-DD` or `month:YYYY-MM`
  */
-export function scheduledGroup(due: Due, overdue: boolean, now: number): string {
+export function scheduledGroup(due: Due, now: number): string {
   const day = dueDay(due)!;
   const days = daysFrom(day, now);
   const pad = (n: number) => String(n).padStart(2, '0');
-  if (overdue || days <= 0) {
-    const today = new Date(now);
-    return `day:${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
-  }
+  if (days < 0) return 'overdue';
   if (days <= 13) {
     return `day:${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
   }

@@ -397,10 +397,12 @@ describe('a labeled list where it is named', () => {
     expect($(head(card, 'Chores'), '.todo-head-label')).toBeNull();
   });
 
-  it('labels each row in the sidebar’s Today, keeping the list’s name beside its due', async () => {
+  it('labels each row in the sidebar’s Today, beside the list’s name under its title', async () => {
     const card = await mount({ view: 'grid', todos: { sidebar: 'open', sidebar_mode: 'today' } });
     const row = titleOf(card.shadowRoot!, 'Call the dentist').closest('.todo-row')!;
-    expect(parts($(row, '.todo-title .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    // The label leads the line naming the list, so every title starts on one column (559).
+    expect($(row, '.todo-title .todo-label')).toBeNull();
+    expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
     expect(text($(row, '.todo-meta'))).toContain('Chores');
     const stamps = titleOf(card.shadowRoot!, 'Buy stamps');
     expect($(stamps, '.todo-label')).toBeNull();
@@ -421,14 +423,15 @@ describe('a labeled list where it is named', () => {
       $(root, `.todo-tile[data-at="${destination}"]`)!.click();
       await play(card);
       const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
-      expect(parts($(row, '.todo-title .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-      expect($(titleOf(root, 'Buy stamps'), '.todo-label')).toBeNull();
+      expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      expect($(row, '.todo-title .todo-label')).toBeNull();
+      expect($(titleOf(root, 'Buy stamps').closest('.todo-row')!, '.todo-label')).toBeNull();
     }
 
     $(root, '.todo-tile[data-at="completed"]')!.click();
     await play(card);
     const heading = $$(root, '.todo-group-heading').find((each) => text(each) === 'Chores')!;
-    expect(parts($(heading, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect(parts($(heading, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
     expect($$(root, '.todo-group .todo-row .todo-label')).toHaveLength(0);
 
     $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!.click();
@@ -607,22 +610,34 @@ describe('the label’s styles', () => {
     expect(sheet).toMatch(/\.todo-grid-label ~ \.todo-grid-title\s*\{\s*flex-shrink:\s*1000;/);
   });
 
-  it('size a pane title’s label to the title’s type, centered on its line', () => {
+  it('size a list’s mark by one token, a pane title’s 28px, centered on its line (500, 559)', () => {
     // Backlog item 500: half as big again as the title drew a face taller than its line, set on
-    // the baseline above the words. At the title's 1em, as an event's label is beside its title,
-    // and centered on the name's line, with nothing else to move it.
+    // the baseline above the words. One mark size wherever a list is named (559): 24px beside a
+    // header's name, 28px beside a pane's title, which is only a little taller than its 24px
+    // words, and centered on the name's line, with nothing else to move it.
     const rules = declarations(todoStyles(css).cssText);
     const of = (selector: string) =>
       rules
-        .filter(({ selectors }) =>
-          selectors.includes(`.todo-pane-heading .todo-head-label${selector}`),
-        )
+        .filter(({ at, selectors }) => !at.length && selectors.includes(selector))
         .map(({ property, value }) => `${property}: ${value}`);
-    expect(of('')).toEqual(['align-self: center']);
-    expect(of(' .todo-label')).toEqual(['--calendar-card-label-image-size: 1em']);
-    expect(of(' .label-image')).toEqual(['inline-size: 1em']);
-    expect(of(' .label-icon')).toEqual(['--mdc-icon-size: 1em']);
-    expect(of(' .calendar-label')).toEqual(['font-size: 1em']);
+    expect(of('.todo-surface')).toEqual(expect.arrayContaining(['--todo-mark: 24px']));
+    expect(of('.todo-pane-heading')).toEqual(
+      expect.arrayContaining(['--todo-mark: 28px', '--todo-mark-dot: 16px']),
+    );
+    expect(of('.todo-pane-heading > .todo-head-label')).toContain('align-self: center');
+    expect(of('.todo-head-label .todo-label')).toContain(
+      '--calendar-card-label-image-size: var(--todo-mark)',
+    );
+    expect(of('.todo-head-label .label-image')).toEqual(
+      expect.arrayContaining(['inline-size: var(--todo-mark)', 'block-size: var(--todo-mark)']),
+    );
+    expect(of('.todo-head-label .label-icon')).toContain('--mdc-icon-size: var(--todo-mark)');
+    // No rule sizes a pane title's mark apart any more.
+    expect(
+      rules.filter(({ selectors }) =>
+        selectors.some((each) => each.startsWith('.todo-pane-heading .todo-head-label')),
+      ),
+    ).toEqual([]);
   });
 
   it('center a row’s picture or icon on its title’s words, as an event’s are (570)', async () => {
@@ -653,11 +668,28 @@ describe('the label’s styles', () => {
         .filter(({ at, selectors }) => at.length === 0 && selectors.includes('.summary-scroll'))
         .map(({ property, value }) => `${property}: ${value}`),
     ).toContain('align-items: center');
-    // It reaches every row that leads its title with a list's picture: a calendar day's, and
-    // those of the sidebar's and the To-dos view's Today; and never a label with words in it,
-    // which as a row could not wrap.
+    // It reaches every row that leads its title with a list's picture, a calendar day's, and
+    // never a label with words in it, which as a row could not wrap. The sidebar's and the To-dos
+    // view's Today lead the line under the title with it instead (backlog item 559), centered
+    // there on that line by a rule of its own.
     const reached = (root: ParentNode, title: string) =>
       !!$(titleOf(root, title), ':scope > .todo-label')?.matches(LABELS.join(', '));
+    const inMeta = (root: ParentNode, title: string) =>
+      !!titleOf(root, title)
+        .closest('.todo-row')!
+        .querySelector(':scope .todo-meta > .todo-label') &&
+      !$(titleOf(root, title), ':scope > .todo-label');
+    expect(
+      rules
+        .filter(({ selectors }) => selectors.includes('.todo-meta > .todo-label'))
+        .map(({ at, property, value }) => `${at.join(' ')} ${property}: ${value}`),
+    ).toEqual(
+      expect.arrayContaining([
+        ' align-items: center',
+        '@supports (block-size: 1lh) block-size: 1lh',
+        '@supports (block-size: 1lh) vertical-align: top',
+      ]),
+    );
     const day = await mount({ view: 'list' });
     expect(reached(day.shadowRoot!, 'Call the dentist')).toBe(true);
     day.remove();
@@ -675,12 +707,12 @@ describe('the label’s styles', () => {
       view: 'grid',
       todos: { sidebar: 'open', sidebar_mode: 'today' },
     });
-    expect(reached(sidebar.shadowRoot!, 'Call the dentist')).toBe(true);
+    expect(inMeta(sidebar.shadowRoot!, 'Call the dentist')).toBe(true);
     sidebar.remove();
     const view = await mount({ view: 'todos' });
     $(view.shadowRoot!, '.todo-tile[data-at="today"]')!.click();
     await play(view);
-    expect(reached(view.shadowRoot!, 'Call the dentist')).toBe(true);
+    expect(inMeta(view.shadowRoot!, 'Call the dentist')).toBe(true);
   });
 });
 

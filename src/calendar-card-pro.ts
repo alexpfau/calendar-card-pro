@@ -3456,6 +3456,11 @@ class CalendarCardPro extends LitElement {
     // A height the card has, the view fills and scrolls inside, rather than growing it: a Month
     // in a Sections slot fills through its own rule, which the view does not read (spec §7.9).
     if (this._todoFills) style['--calendar-card-content-flex'] = '1 1 0';
+    // The rail takes the docked sidebar's width, so the left column keeps it across a switch
+    // (backlog item 559): the sidebar's own figure, read off the card, not 29% of the view.
+    if (showing) {
+      style['--todo-rail-size'] = `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`;
+    }
     // A to-do-only card from 720 px reaches a 360 px body, under both caps (spec §7.9, §8.5).
     if (
       this._todoSetup.kind === 'todo-only' &&

@@ -331,7 +331,9 @@ describe('the sidebar', () => {
     ).toBe('Add to Chores');
     expect(text($(card, '.todo-sb-mode'))).toBe('Today 3 Lists');
     expect($(card, '.todo-sb-mode')?.getAttribute('aria-label')).toBe('Show');
-    expect(text($(card, '.todo-sb-open'))).toBe('Open To-dos');
+    // No foot: a list's heading, "+N more" and the switcher's To-dos reach the view (backlog
+    // item 559).
+    expect($(card, '.todo-sb-foot, .todo-sb-open')).toBeNull();
   });
 
   it('puts Today first in its mode control, as the To-dos view does, and Lists second', async () => {
@@ -570,6 +572,18 @@ describe('the sidebar', () => {
     expect(shape($(card, '[data-measure="head"] h3 > *'))).toBe(
       shape($(card, `[data-block-key="list:${CHORES}"] h3 > *`)).replace(/\(.*\)$/, '()'),
     );
+    // The header's probe holds a block whole, in a box that contains its margins, so the gap
+    // between two blocks is part of the chrome the fill counts (backlog item 559).
+    const probe = $(card, '[data-measure="head"]')!;
+    expect(probe.className).toBe('todo-sb-measure');
+    expect([...probe.children].map((each) => each.className)).toEqual(['todo-sb-block']);
+    const sheet = declarations(todoStyles(css).cssText).filter((decl) => !decl.at.length);
+    const of = (selector: string) =>
+      sheet
+        .filter((decl) => decl.selectors.includes(selector))
+        .map((decl) => `${decl.property}: ${decl.value}`);
+    expect(of('.todo-sb-measure')).toEqual(['display: flow-root']);
+    expect(of('.todo-sb-block')).toContain('margin: 0 8px 8px');
   });
 
   it('takes two lines a row once a title’s room falls below 110 px, and one again past 118', async () => {
@@ -769,6 +783,17 @@ describe('the sidebar', () => {
     await settle([card]);
     expect(heading('coming')).toBe('Tomorrow, 1 to-do');
     expect(meta('coming')).toEqual(['Chores']);
+
+    // Past 18:00 the recycling is overdue, and stays under Today, saying so in words and ink, as
+    // a period of the To-dos view's Today does: Overdue holds earlier days alone (backlog item 559).
+    await vi.advanceTimersByTimeAsync(9 * 3_600_000);
+    await settle([card]);
+    expect(drawn(card, 'overdue')).toEqual(['w1']);
+    expect(drawn(card, 'today')).toEqual(['t1', 'b1']);
+    expect(meta('today')).toEqual(['Chores · Overdue, 18:00', 'Chores']);
+    expect($(card, `[data-block-key="today"] .todo-meta .todo-overdue-word`)?.textContent).toBe(
+      'Overdue, 18:00',
+    );
   });
 
   it('keeps Today with "Nothing due today", and leaves out an empty Overdue and Coming Up', async () => {
@@ -787,7 +812,7 @@ describe('the sidebar', () => {
     expect(text($(card, '.todo-sb-title'))).toBe('Lists');
   });
 
-  it('opens the To-dos view from a header, a heading and the foot, remembered in one write', async () => {
+  it('opens the To-dos view from a header and a heading, remembered in one write', async () => {
     const card = await mount(CARD, home());
     await measure(card);
     const writes = vi.spyOn(localStorage, 'setItem');
@@ -800,14 +825,15 @@ describe('the sidebar', () => {
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: `list:${SHOPPING}` });
     writes.mockRestore();
 
-    // Back to the calendar; Today mode's Coming Up opens Scheduled, its foot Today.
+    // Back to the calendar; Today mode's Coming Up opens Scheduled, its Today heading Today.
     await press(card, '.view-switcher-segment[data-view="month"]');
     await measure(card);
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await press(card, '[data-block-key="coming"] h3 .todo-route');
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'scheduled' });
     await press(card, '.view-switcher-segment[data-view="month"]');
-    await press(card, '.todo-sb-open');
+    await measure(card);
+    await press(card, '[data-block-key="today"] h3 .todo-route');
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'today' });
   });
 
@@ -834,7 +860,6 @@ describe('the sidebar', () => {
     expect(blocks(card)).toEqual([]);
     expect(text($(card, '.todo-sb-hidden p'))).toBe('Every to-do list is hidden by the filter.');
     expect($(card, '.todo-sb-mode')).not.toBeNull();
-    expect($(card, '.todo-sb-open')).not.toBeNull();
     await press(card, '.todo-sb-hidden button');
     await measure(card);
     expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);

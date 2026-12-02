@@ -676,12 +676,14 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         prefix: 'todo',
         info: true,
         keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
-        // Today and Scheduled gather every list's rows, so each names its list as an event names its
-        // calendar; a list's own page, a card on the board and Completed's groups are one list's.
+        // Today and Scheduled gather every list's rows, so each names its list, its label beside
+        // its name under the title; a list's own page, a card on the board and Completed's groups
+        // are one list's.
         label:
           destination === 'today' || destination === 'scheduled'
             ? session.label(model.lists.find((each) => each.id === row.listId)!)
             : undefined,
+        labelInMeta: true,
       },
     );
 
@@ -766,6 +768,23 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   };
 
   /**
+   * A row's line under an Overdue heading, Today's or Scheduled's: its list and its day alone, as
+   * the heading says the rest.
+   */
+  const overdueDayMeta = (model: Model, row: RowModel) => {
+    const day = dueDay(row.item.due);
+    return listMeta(
+      model,
+      row,
+      day
+        ? html`<bdi class=${row.done ? '' : 'todo-overdue-word'}
+            >${weekdayDay(day, host.language())}</bdi
+          >`
+        : '',
+    );
+  };
+
+  /**
    * Today (spec §7.4, backlog item 546), in sections (`today.ts`): Overdue, for earlier days; Any
    * Time, today's with no time; then Morning, Afternoon and Tonight, where a to-do timed earlier
    * today stays, overdue there. Every section but Overdue ends with an add row wherever a list
@@ -824,18 +843,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       return html`<p class="todo-empty">${s.nothingToday}</p>`;
     }
     // Under Overdue's heading a row says its day alone; in a period, an earlier time says Overdue.
-    const overdueMeta = (row: RowModel) => {
-      const day = dueDay(row.item.due);
-      return listMeta(
-        model,
-        row,
-        day
-          ? html`<bdi class=${row.done ? '' : 'todo-overdue-word'}
-              >${weekdayDay(day, host.language())}</bdi
-            >`
-          : '',
-      );
-    };
+    const overdueMeta = (row: RowModel) => overdueDayMeta(model, row);
     const periodMeta = (row: RowModel) =>
       listMeta(
         model,
@@ -930,7 +938,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     return period === 'morning' ? s.morning : period === 'afternoon' ? s.afternoon : s.tonight;
   };
 
-  /** Scheduled (spec §7.4): a group per day through 13 days ahead, then per month. */
+  /**
+   * Scheduled (spec §7.4): Overdue, for earlier days, as Today heads them (backlog item 559); then
+   * a group per day through 13 days ahead, then per month.
+   */
   const renderScheduled = (model: Model): TemplateResult => {
     const s = strings();
     if (!offersDates(model)) return html`<p class="todo-empty">${s.noDueDates}</p>`;
@@ -940,8 +951,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     const clock = session.clock();
     const groups = new Map<string, RowModel[]>();
     for (const row of rows) {
-      const due = row.done ? { ...row.due, overdue: false } : row.due;
-      const key = scheduledGroup(row.item.due, due.overdue, model.now);
+      const key = scheduledGroup(row.item.due, model.now);
       groups.set(key, [...(groups.get(key) ?? []), row]);
     }
     // Keyed by group, so a group coming or going leaves the others' sections, and the list
@@ -951,24 +961,29 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       [...groups],
       ([key]) => key,
       ([key, members]) =>
-        html`<section class="todo-group">
-          <h3 class="todo-group-heading">${scheduledHeading(key, clock)}</h3>
-          ${renderRows(model, members, `scheduled:${key}`, (row) =>
-            listMeta(
-              model,
-              row,
-              row.due.overdue && !row.done
-                ? dueMeta(row)
-                : key.startsWith('month:')
-                  ? html`<bdi
-                      >${monthDay(row.item.due, host.language())}${row.item.due.kind === 'datetime' ? ` ${timeText(row.item.due.at, clock)}` : ''}</bdi
-                    >`
-                  : row.item.due.kind === 'datetime'
-                    ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
-                    : '',
-            ),
-          )}
-        </section>`,
+        key === 'overdue'
+          ? html`<section class="todo-group">
+              <h3 class="todo-group-heading todo-overdue-heading">${s.overdue}</h3>
+              ${renderRows(model, members, `scheduled:${key}`, (row) => overdueDayMeta(model, row))}
+            </section>`
+          : html`<section class="todo-group">
+              <h3 class="todo-group-heading">${scheduledHeading(key, clock)}</h3>
+              ${renderRows(model, members, `scheduled:${key}`, (row) =>
+                listMeta(
+                  model,
+                  row,
+                  row.due.overdue && !row.done
+                    ? dueMeta(row)
+                    : key.startsWith('month:')
+                      ? html`<bdi
+                          >${monthDay(row.item.due, host.language())}${row.item.due.kind === 'datetime' ? ` ${timeText(row.item.due.at, clock)}` : ''}</bdi
+                        >`
+                      : row.item.due.kind === 'datetime'
+                        ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
+                        : '',
+                ),
+              )}
+            </section>`,
     )}`;
   };
 
@@ -999,11 +1014,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     return '';
   };
 
-  /** A Completed group's heading: its list's name, after its label where it has one. */
-  const completedName = (list: ListModel) => {
-    const label = session.label(list);
-    return label === nothing ? list.name : html`${label}${list.name}`;
-  };
+  /** A Completed group's heading: its list's name, after its mark, its label or else its dot. */
+  const completedName = (list: ListModel) => html`${session.mark(list)}${list.name}`;
 
   /** A list's header on the board: its route, its overdue badge and count, and its +. */
   const boardHeader = (list: ListModel): TemplateResult => {
@@ -1015,13 +1027,14 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         <button
           type="button"
           class="todo-route"
+          style=${`--calendar-card-todo-ring:${list.color}`}
           aria-label=${session.inDirection(route)}
           @click=${() => handoff(`list:${list.id}`)}
         >
           ${session.mark(list)}
-          <span class="todo-list-name" dir="auto">${list.name}</span>
+          <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
           ${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}
-          ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+          ${svg(ICON_CHEVRON, 'todo-icon todo-chevron todo-list-heading')}
         </button>
         ${
           // Its counts at the inline end beside its +, as the sidebar's headers draw them; the
@@ -1496,10 +1509,14 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
             ?autofocus=${inMenu && selected}
             @click=${pick(tile.at)}
           >
-            <span class="todo-tile-disc" style="--todo-disc:${tile.disc}">${svg(tile.icon)}</span>
-            <span class="todo-tile-count"
-              >${tile.overdue ? html`<span class="todo-overdue-mark">⊙</span>` : nothing}${tile.count !== undefined ? tile.count : nothing}</span
+            <span class="todo-tile-disc" style="--todo-disc:${tile.disc}"
+              >${svg(tile.icon)}${
+                // "Has overdue" is a dot on the icon, as ◧ carries it, so "⊙ N" always counts
+                // overdue to-dos where it shows (backlog item 559).
+                tile.overdue ? html`<span class="todo-tile-dot"></span>` : nothing
+              }</span
             >
+            <span class="todo-tile-count">${tile.count !== undefined ? tile.count : nothing}</span>
             <span class="todo-tile-name">${tile.name}</span>
           </button>`;
         })}
@@ -1508,19 +1525,36 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       ${model.lists.map((list) => {
         const at: Destination = `list:${list.id}`;
         const selected = destination === at;
+        const ring = `--calendar-card-todo-ring:${list.color}`;
+        // A row names its list as the sidebar's header does: its mark, its name in the list's ink,
+        // its overdue badge and its count (backlog items 559, 573).
+        const overdue = list.available ? list.overdueCount : 0;
+        const label = [
+          list.name,
+          list.available ? String(list.openCount) : s.unavailable,
+          overdue ? countText(s.overdueCount, language, overdue) : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
         return html`<button
           type="button"
           class=${selected ? 'todo-rail-row selected' : 'todo-rail-row'}
+          style=${ring}
           data-at=${at}
           tabindex=${inMenu || at === stop ? '0' : '-1'}
           aria-current=${selected ? 'true' : nothing}
-          aria-label=${session.inDirection(`${list.name}, ${list.available ? list.openCount : s.unavailable}`)}
+          aria-label=${session.inDirection(label)}
           ?autofocus=${inMenu && selected}
           @click=${pick(at)}
         >
           ${session.mark(list)}
-          <span class="todo-list-name" dir="auto">${list.name}</span>
-          <span class="todo-count">${list.available ? list.openCount : s.unavailable}</span>
+          <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
+          <span class="todo-counts" aria-hidden="true"
+            >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}<span
+              class="todo-count"
+              >${list.available ? list.openCount : s.unavailable}</span
+            ></span
+          >
         </button>`;
       })}`;
   };
@@ -1746,10 +1780,21 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
               : list
                 ? renderList(model, list)
                 : renderAll(model);
-      // A list's own pane names it as its rail row does: after its label, where it has one. Its rows
-      // carry none, so the pane is where the label stays while the rail is folded.
-      const paneLabel = list && !nameless ? session.label(list) : nothing;
-      const headingName = html`${nameless ? nothing : paneLabel === nothing ? html`<span class=${list ? 'todo-pane-name todo-list-heading' : 'todo-pane-name'} style=${list ? `--calendar-card-todo-ring:${list.color}` : ''} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}` : html`<span class="todo-head-label" style=${`--calendar-card-todo-ring:${list!.color}`}>${paneLabel}</span><span class="todo-pane-name todo-list-heading" style=${`--calendar-card-todo-ring:${list!.color}`} dir="auto">${name}</span>${tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}`}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
+      // A list's own pane names it as its rail row does: after its mark, its label or else its dot
+      // (backlog item 559). Its rows carry none, so the pane is where the mark stays while the rail
+      // is folded.
+      const headingName = html`${
+        nameless
+          ? nothing
+          : list
+            ? html`${session.mark(list)}<span
+                  class="todo-pane-name todo-list-heading"
+                  style=${`--calendar-card-todo-ring:${list.color}`}
+                  dir="auto"
+                  >${name}</span
+                >`
+            : html`<span class="todo-pane-name" dir="auto">${name}</span>`
+      }${!nameless && tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
         @pointerdown=${(ev: Event) => {

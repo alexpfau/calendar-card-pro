@@ -947,7 +947,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
 
   it('fades the body in alone on a handoff from the sidebar, never its pane on top', async () => {
     const card = await mount(home(), { todos: { sidebar: 'open' } });
-    // The To-dos view once, on a list, and back: the view stands ready, and the handoff to All
+    // The To-dos view once, on a list, and back: the view stands ready, and the handoff to Today
     // changes where it looks.
     await pressFrame(card, '[data-view="todos"]');
     await pressFrame(card, `.todo-rail [data-at="${CSS.escape(`list:${CHORES}`)}"]`);
@@ -955,9 +955,11 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await settle([card]);
     played.length = 0;
-    await pressFrame(card, '.todo-sb-open');
+    await pressFrame(card, '.todo-sb-segment[data-mode="today"]');
+    played.length = 0;
+    await pressFrame(card, '[data-block-key="today"] h3 .todo-route');
     expect($(card, 'ha-card > .todo-view')).not.toBeNull();
-    expect($(card, '.todo-rail [aria-current="true"]')?.dataset.at).toBe('all');
+    expect($(card, '.todo-rail [aria-current="true"]')?.dataset.at).toBe('today');
     expect(on($(card, '.todo-pane'))).toEqual([]);
     expect(played.map((each) => each.target)).toEqual([$(card, 'ha-card > .todo-view')]);
   });
