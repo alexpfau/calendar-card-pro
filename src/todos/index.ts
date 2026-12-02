@@ -7,6 +7,7 @@
 
 import { sharedAdd } from './add';
 import { createCalendar } from './calendar';
+import { useCardTime } from './card-time';
 import { useIntlLocales } from './intl-locales';
 import {
   KIT_VERSION as KIT,
@@ -48,6 +49,7 @@ let runtime: TodoRuntime | undefined;
 export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
   useIntlLocales(kit.intlLocales);
+  useCardTime(kit.formatTime);
   const styles = todoStyles(kit.lit.css);
   const attached = new WeakSet<ShadowRoot | Document>();
   const store = createTodoStore(kit.Logger);

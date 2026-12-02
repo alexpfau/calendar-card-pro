@@ -1808,6 +1808,7 @@ class CalendarCardPro extends LitElement {
       frame: () => this.overlayFrame?.todos,
       language: () => this.effectiveLanguage,
       hour24: () => FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
+      twoDigitHours: () => Boolean(this.effectiveConfig.time_two_digit_hours),
       width: () => this._cardWidthPx,
       inert: () => this._isBeingEdited,
       fillsHeight: () => this._todoFills,
@@ -1901,7 +1902,6 @@ class CalendarCardPro extends LitElement {
       time: {
         show: config.show_time !== false,
         beside: Helpers.resolveTimePosition(config.time_position) === 'title',
-        twoDigitHours: Boolean(config.time_two_digit_hours),
       },
       latestFirst: this._listsLatestFirst,
       sidebar:

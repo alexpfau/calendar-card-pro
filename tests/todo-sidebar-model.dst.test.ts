@@ -10,6 +10,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { useCardTime } from '../src/todos/card-time';
 import { type Due, dueState, parseDue } from '../src/todos/due';
 import { useIntlLocales } from '../src/todos/intl-locales';
 import type { ListModel, RowModel } from '../src/todos/model';
@@ -17,6 +18,7 @@ import { offersToday, todayBlocks } from '../src/todos/sidebar-model';
 import type { TodoItem } from '../src/todos/store';
 import { type Clock, shortDue, weekdayDay } from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
+import { formatTime } from '../src/utils/format';
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const FORMAT = new Intl.DateTimeFormat('en-CA', {
@@ -87,7 +89,10 @@ const list = (rows: RowModel[]) =>
     rows,
   }) as unknown as ListModel;
 
-beforeAll(() => useIntlLocales(intlLocales));
+beforeAll(() => {
+  useIntlLocales(intlLocales);
+  useCardTime(formatTime);
+});
 
 describe(`the sidebar's Today mode under ${ZONE}`, () => {
   it('runs in a zone with daylight saving, or proves nothing', () => {
@@ -146,7 +151,7 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
     );
 
     it.each(moments)('says a Lists-mode row’s due in a short word, at %s', (_, now) => {
-      const clock: Clock = { language: 'en', hour24: true, now };
+      const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
       const word = (days: number) => {
         const due = parseDue(plusDays(date, days));
         return shortDue(due, dueState(due, true, now), clock, 'Overdue', false);
@@ -178,7 +183,7 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
     });
 
     it.each(moments)('dates a checked row due on an earlier day, never Today, at %s', (_, now) => {
-      const clock: Clock = { language: 'en', hour24: true, now };
+      const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
       // A row checked off is not overdue, and is held in its slot until the sidebar releases it.
       const word = (days: number) => {
         const due = parseDue(plusDays(date, days));

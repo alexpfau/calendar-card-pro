@@ -155,7 +155,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
               #comment "?lit$#$"
-              #text "08:00, Chores"
+              #text "8:00, Chores"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"

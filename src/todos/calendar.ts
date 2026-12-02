@@ -475,11 +475,7 @@ export function createCalendar(
       if (!overdue) return at ? session.inDirection(at) : '';
       return html`${overdueMark()}${at ? html`<bdi>${session.inDirection(at)}</bdi>` : ''}`;
     }
-    const clock = session.clock();
-    const at =
-      due.kind === 'datetime' && time.show
-        ? session.kit.formatTime(new Date(due.at), clock.hour24, time.twoDigitHours, clock.language)
-        : '';
+    const at = due.kind === 'datetime' && time.show ? timeText(due.at, session.clock()) : '';
     if (!at && !overdue) return '';
     const icon = overdue
       ? overdueMark()

@@ -16,6 +16,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { useCardTime } from '../src/todos/card-time';
 import { type Due, dueState, parseDue } from '../src/todos/due';
 import { useIntlLocales } from '../src/todos/intl-locales';
 import {
@@ -29,6 +30,7 @@ import {
 import type { TodoItem } from '../src/todos/store';
 import { type Clock, dueText, scheduledGroup, scheduledHeading } from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
+import { formatTime } from '../src/utils/format';
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const FORMAT = new Intl.DateTimeFormat('en-CA', {
@@ -133,7 +135,10 @@ function model(rows: RowModel[], now: number): Model {
   return { lists: [list], now };
 }
 
-beforeAll(() => useIntlLocales(intlLocales));
+beforeAll(() => {
+  useIntlLocales(intlLocales);
+  useCardTime(formatTime);
+});
 
 describe(`the To-dos destinations under ${ZONE}`, () => {
   it('runs in a zone with daylight saving, or proves nothing', () => {
@@ -165,7 +170,7 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
     });
 
     it.each(moments)('heads Scheduled’s groups by their distance from today, at %s', (_, now) => {
-      const clock: Clock = { language: 'en', hour24: true, now };
+      const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
       const heading = (days: number) => scheduledHeading(`day:${plusDays(date, days)}`, clock);
       expect(heading(0)).toBe('Today');
       expect(heading(1)).toBe('Tomorrow');
@@ -206,7 +211,7 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
 
   it.each(DAYS)('says a due as a row does on %s', (date) => {
     const late = lastMinute(date);
-    const clock: Clock = { language: 'en', hour24: true, now: late };
+    const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now: late };
     const say = (due: Due) => dueText(due, dueState(due, true, late), clock, 'Overdue');
     expect(say(parseDue(date))).toBe('Today');
     expect(say(parseDue(plusDays(date, -1)))).toBe(`Overdue, ${names(plusDays(date, -1)).short}`);
