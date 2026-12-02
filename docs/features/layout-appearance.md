@@ -374,8 +374,8 @@ column:
 
 In column view the three separators become **vertical rules in the gaps between day columns**,
 each running the full height of the grid, from the top of the day headers to the bottom of the
-busiest column. The precedence is unchanged, month over week over day, and every width still
-defaults to `0px`, so a card that shows no lines in the list layout shows none as columns either.
+busiest column. The precedence is unchanged, month over week over day, and no width draws a
+line by default, so a card that shows no lines in the list layout shows none as columns either.
 
 Two things differ from the list layout:
 

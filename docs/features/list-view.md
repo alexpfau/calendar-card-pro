@@ -44,7 +44,7 @@ entities:
     label: person.ben
 ```
 
-On a card too narrow for every column at `min_lane_width`, 96px by default, the columns scroll
+On a card too narrow for every column at `min_lane_width`, 112px by default, the columns scroll
 sideways under the dates; `list: { lanes_fallback: list }` draws the plain list there instead.
 See [Calendar Lanes](/features/lanes) for grouping calendars into one person's column, and for
 turning lanes on in some layouts only.

@@ -334,14 +334,14 @@ describe('a list drawing lanes', () => {
   });
 
   it('fits a card first measured inside the hysteresis band as a fresh one', async () => {
-    // Drawn side by side before any width, a card first measured at 280px enters at 303.5px.
+    // Drawn side by side before any width, a card first measured at 280px enters at 352px.
     const { card } = await mount({}, 280);
     expect($(card, 'ha-card')!.classList.contains('lanes-scroll')).toBe(true);
   });
 
   it('fits its lanes against the date column as drawn, not as estimated', async () => {
-    // A date column drawn 148px wide needs 24 + 168 + 2 × 96 + 6 = 390px, entered at 406px; the
-    // estimate's 287.5px would have drawn the lanes side by side at 350px.
+    // A date column drawn 148px wide needs 24 + 148 + 30.5 + 2 × 112 + 12 = 438.5px, entered at
+    // 454.5px; the estimate's 336px would have drawn the lanes side by side at 400px.
     const real = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
       const style = real(element, pseudo);
@@ -350,7 +350,7 @@ describe('a list drawing lanes', () => {
         get: (target, key) => (key === 'width' ? '148px' : Reflect.get(target, key)),
       });
     });
-    const { card } = await mount({}, 350);
+    const { card } = await mount({}, 400);
     expect($(card, 'ha-card')!.classList.contains('lanes-scroll')).toBe(true);
   });
 

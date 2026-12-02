@@ -959,7 +959,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `show_empty_days`          | boolean | `false`                       | `true`                        |
 | `show_location`            | boolean | `true`                        | `false`                       |
 | `show_past_events`         | boolean | `false`                       | `true`                        |
-| `day_separator_width`      | string  | `0px`                         | `1px`                         |
+| `day_separator_width`      | string  | _unset_                       | `1px`                         |
 | `day_separator_color`      | string  | `var(--secondary-text-color)` | `var(--divider-color)` at 75% |
 | `day_spacing`              | string  | `10px`                        | `1px`                         |
 | `event_font_size`          | string  | `14px`                        | `12px`                        |
@@ -969,7 +969,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `description_color`        | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_color`       | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_width`       | string  | _per placement_               | `100%`                        |
-| `min_lane_width`           | number  | `96`                          | `40`                          |
+| `min_lane_width`           | number  | `112`                         | `40`                          |
 
 These defaults take precedence even when you explicitly set a different top-level value.
 For example, `event_background_opacity: 5` at the top level does not change Grid's tint,
