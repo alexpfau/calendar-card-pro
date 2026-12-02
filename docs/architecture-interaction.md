@@ -181,7 +181,10 @@ one. Any new asynchronous step in the popover needs the same check.
 row closes the panel and then runs what a tap on the event runs on the card), including a
 scroll guard on the window (`_guardScroll`), which Chromium needs because it scrolls the page under
 a modal's backdrop, and placement by inline position alone (`inset: auto`), which right-to-left
-pages need.
+pages need. The guard leaves a move or a key to any open `<dialog>` in its path other than its own
+(`_scrollsPanel`): Home Assistant mounts every dialog beside the others, and everything below the
+topmost modal is inert, so that dialog is one opened above, a panel over the overlay or Home
+Assistant's own, which then scrolls and holds the page itself.
 
 ## ✏️ Building & Writing Events
 
