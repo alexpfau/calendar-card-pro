@@ -3491,6 +3491,13 @@ export const cardStyles = css`
     margin-inline-end: 4px;
   }
 
+  /* One that failed to load has no shape to wait for, and is drawn as the browser draws a broken
+     picture: held to the square, Chromium squeezed its alt text, a person's name, into it in a
+     flex row (markPictureFailed in leaves.ts). */
+  .label-image[data-label-failed] {
+    aspect-ratio: auto;
+  }
+
   .event-weather {
     display: flex;
     align-items: center;

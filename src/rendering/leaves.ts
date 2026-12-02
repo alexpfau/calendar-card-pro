@@ -595,12 +595,42 @@ export function renderLabel(
   }
 
   if (type === 'image') {
-    return html`<img src="${label}" class="label-image" alt=${alt} />`;
+    return html`<img
+      src="${label}"
+      class="label-image"
+      alt=${alt}
+      @error=${markPictureFailed}
+      @load=${markPictureLoaded}
+    />`;
   }
 
   const glyphClass = isGlyphLabel(label) ? ' label-emoji' : '';
   return html`<span class="calendar-label${glyphClass}">${label}</span>`;
 }
+
+/**
+ * Marks a picture label that could not load, which then gives up the square it is held in while
+ * it loads (`.label-image` in the stylesheet) and is drawn as the browser draws a broken picture.
+ * Held to the square, Chromium squeezed a person's name, the picture's alt text, into it in a
+ * flex row.
+ *
+ * @param ev - The picture's `error` event
+ */
+function markPictureFailed(ev: Event): void {
+  (ev.currentTarget as Element).setAttribute(PICTURE_FAILED, '');
+}
+
+/**
+ * Clears the mark once a picture loads, as one given a new address may.
+ *
+ * @param ev - The picture's `load` event
+ */
+function markPictureLoaded(ev: Event): void {
+  (ev.currentTarget as Element).removeAttribute(PICTURE_FAILED);
+}
+
+/** Set on a picture label that failed to load (`markPictureFailed`). */
+export const PICTURE_FAILED = 'data-label-failed';
 
 /**
  * A calendar's label inside an all-day title pill, every part in the order it is written, ahead
