@@ -78,6 +78,12 @@ export interface Landing {
 interface LiveLanding extends Landing {
   readonly draft: MoveDraft;
   readonly before: ReadonlySet<string>;
+  /**
+   * The copy an earlier move of the row left in that list, its delete refused or unconfirmed,
+   * which this move takes up rather than adding one (`move.ts` › `reuse`): drawn as the move, and
+   * nothing stands in for it.
+   */
+  readonly kept?: string;
 }
 
 /** What a surface asks of its rows' drag. */
@@ -196,6 +202,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
   const landings = new Map<string, LiveLanding>();
   /** Each copy a drop here moved, by its key, to its stand-in's (`drawKey`). */
   const aliases = new Map<string, string>();
+  /** The drops made here, which give each stand-in a key of its own. */
+  let drops = 0;
   /** The model last projected, and the landings it was projected with. */
   let projected: { from: Model; landings: number; model: Model } | undefined;
   let landingsMoved = 0;
@@ -259,6 +267,10 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       for (const landing of landings.values()) {
         if (landing.row.listId === list.id) {
           rows = rows.filter((row) => row.key !== landing.row.key);
+        }
+        if (landing.kept && landing.target === list.id) {
+          rows = rows.map((row) => (row.key === landing.kept ? { ...row, moving: true } : row));
+          continue;
         }
         const copy = landing.target === list.id ? copyOf(model, landing) : undefined;
         if (copy) aliases.set(copy.key, landing.key);
@@ -460,13 +472,29 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     const names = { source: source.name, target: target.name };
     const { summary, due, description } = row.item;
     const draft: MoveDraft = { summary, due, description };
-    // Drawn in its new list from the drop, not once the move has run (backlog item 606).
+    // A copy an earlier move left there, which the move takes up as `move.ts` › `reuse` does: held
+    // by the list exactly once, as it was sent.
+    const ops = session.consumer.ops;
+    const remembered = ops?.rememberedCopy(row.listId, uid, target.id);
+    const there = target.rows.filter((each) => each.item.uid === remembered);
+    const kept =
+      remembered !== undefined &&
+      !ops?.list(target.id)?.behind &&
+      there.length === 1 &&
+      there[0].item.identity &&
+      matchesPayload(there[0].item, draft)
+        ? there[0].key
+        : undefined;
+    // Drawn in its new list from the drop, not once the move has run (backlog item 606). Each drop's
+    // stand-in has a key of its own, which no copy an earlier drop left there is drawn under.
+    drops += 1;
     const landing: LiveLanding = {
       row,
       target: target.id,
-      key: `moving\n${target.id}\n${uid}`,
+      key: `moving\n${target.id}\n${uid}\n${drops}`,
       draft,
       before: new Set(target.rows.flatMap((each) => (each.item.uid ? [each.item.uid] : []))),
+      kept,
     };
     landings.set(row.key, landing);
     landingsMoved += 1;
@@ -477,7 +505,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
         landings.delete(row.key);
         landingsMoved += 1;
         const copy = each.copy ? `uid\n${target.id}\n${each.copy}` : undefined;
-        if (copy) aliases.set(copy, landing.key);
+        // A copy taken up keeps the key it was drawn under.
+        if (copy && !aliases.has(copy)) aliases.set(copy, landing.key);
         options.landing?.({ row, target: target.id, key: landing.key, ended: { copy } });
       }
       const line = moveText(each.outcome, strings(), names);

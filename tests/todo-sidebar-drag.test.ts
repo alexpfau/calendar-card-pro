@@ -420,6 +420,168 @@ describe('the sidebar’s rows, dragged', () => {
     );
   });
 
+  /**
+   * Drags Dust onto Shopping, then Vacuum onto a list, both held in the sidebar at once.
+   *
+   * @param second - The list Vacuum goes to
+   */
+  async function twoDrops(second: string) {
+    const held = await sidebar();
+    let over = SHOPPING;
+    layOut(held.card, (y) => (y > 400 ? block(held.card, over) : null));
+    await pointer(held.card, body(held.card, CHORES, 'u1'), { x: 10, y: 500 });
+    over = second;
+    await pointer(held.card, body(held.card, CHORES, 'u2'), { x: 10, y: 500 });
+    return held;
+  }
+
+  for (const order of ['in the order dropped', 'the other way round'] as const) {
+    it(`puts back only its own changes where two moves overlap and both are refused, ${order}`, async () => {
+      const { at, card, draw } = await twoDrops(ERRANDS);
+      expect(adds(at).map((call) => call.message.target)).toEqual([
+        { entity_id: SHOPPING },
+        { entity_id: ERRANDS },
+      ]);
+      expect([drawn(card, CHORES), drawn(card, SHOPPING), drawn(card, ERRANDS)]).toEqual([
+        ['t1', 'u3'],
+        ['m1', 'u1'],
+        ['u2'],
+      ]);
+      const refusals = order === 'in the order dropped' ? [0, 1] : [1, 0];
+      for (const index of refusals) {
+        adds(at)[index].reject({ code: 'service_validation_error', message: 'Full' });
+        await draw();
+      }
+      // Each refusal puts back what its own drop changed, and nothing the other did.
+      expect([drawn(card, CHORES), drawn(card, SHOPPING), drawn(card, ERRANDS)]).toEqual([
+        ['t1', 'u1', 'u2', 'u3'],
+        ['m1'],
+        [],
+      ]);
+      expect([count(card, CHORES), count(card, SHOPPING)]).toEqual(['4', '1']);
+      expect($(card, `.todo-sb [data-block-key="list:${ERRANDS}"] .todo-sb-status`)).not.toBeNull();
+    });
+  }
+
+  it('keeps a move that landed where a later one to the same list is refused', async () => {
+    const { at, card, draw } = await twoDrops(SHOPPING);
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 'u1', 'u2']);
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust')]);
+    await draw();
+    at.fake.reads[0].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[0].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORES_NOW.filter((item) => item !== DUST),
+    );
+    await draw();
+    expect(drawn(card, SHOPPING)).toEqual(['m1', 's1', 'u2']);
+    // Vacuum's add went out once Dust's had landed, and is refused.
+    expect(adds(at)).toHaveLength(2);
+    adds(at)[1].reject({ code: 'service_validation_error', message: 'Full' });
+    await draw();
+    expect([drawn(card, CHORES), drawn(card, SHOPPING)]).toEqual([
+      ['t1', 'u2', 'u3'],
+      ['m1', 's1'],
+    ]);
+    expect([count(card, CHORES), count(card, SHOPPING)]).toEqual(['3', '2']);
+  });
+
+  it('draws the copy a refused delete left once, as the move, when the to-do is moved again', async () => {
+    const { at, card, draw } = await sidebar();
+    layOut(card, (y) => (y > 400 ? block(card, SHOPPING) : null));
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust')]);
+    await draw();
+    at.fake.reads[0].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    expect([drawn(card, CHORES), drawn(card, SHOPPING)]).toEqual([
+      ['t1', 'u1', 'u2', 'u3'],
+      ['m1', 's1'],
+    ]);
+    const copyRow = () => $(card, `.todo-sb [data-key="${CSS.escape(key(SHOPPING, 's1'))}"]`);
+    const copy = copyRow();
+    // Moved again, it takes up that copy rather than adding one: the copy is drawn as the move,
+    // busy, in its own row, and nothing stands in beside it.
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    expect(adds(at)).toHaveLength(1);
+    expect([drawn(card, CHORES), drawn(card, SHOPPING)]).toEqual([
+      ['t1', 'u2', 'u3'],
+      ['m1', 's1'],
+    ]);
+    expect([count(card, CHORES), count(card, SHOPPING)]).toEqual(['3', '2']);
+    expect(copyRow()).toBe(copy);
+    expect(copy!.getAttribute('aria-busy')).toBe('true');
+    at.fake.reads[1].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[1].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORES_NOW.filter((item) => item !== DUST),
+    );
+    await draw();
+    expect(text($(card, '.todo-status'))).toBe('Moved to Shopping');
+    expect([drawn(card, CHORES), drawn(card, SHOPPING)]).toEqual([
+      ['t1', 'u2', 'u3'],
+      ['m1', 's1'],
+    ]);
+    expect(copyRow()).toBe(copy);
+    expect(copy!.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('stands a moved-again to-do in beside a copy it left that changed since', async () => {
+    const { at, card, draw } = await sidebar();
+    layOut(card, (y) => (y > 400 ? block(card, SHOPPING) : null));
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust')]);
+    await draw();
+    at.fake.reads[0].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    // Renamed elsewhere, the copy is no longer one the move takes up: it adds another, and the
+    // two are drawn apart.
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust the shelves')]);
+    await draw();
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    expect(adds(at)).toHaveLength(2);
+    const rows = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>(
+        `.todo-sb [data-block-key="list:${SHOPPING}"] .todo-rows > *`,
+      ),
+    ];
+    expect(rows.map((row) => text(row.querySelector('.todo-title')))).toEqual([
+      'Milk',
+      'Dust the shelves',
+      'Dust',
+    ]);
+    expect(new Set(rows.map((row) => row.dataset.key)).size).toBe(3);
+    expect(count(card, SHOPPING)).toBe('3');
+    // The new copy takes the stand-in's row, and the changed one keeps its own.
+    adds(at)[1].resolve();
+    await draw();
+    at.fake.push(SHOPPING, [MILK, pushed('s1', 'Dust the shelves'), pushed('s2', 'Dust')]);
+    await draw();
+    const now = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>(
+        `.todo-sb [data-block-key="list:${SHOPPING}"] .todo-rows > *`,
+      ),
+    ];
+    expect(now.map((row) => row.dataset.key!.split('\n')[2])).toEqual(['m1', 's1', 's2']);
+    expect(now).toEqual(rows);
+  });
+
   it('keeps each block’s size where both are cut short: the next row takes the dropped one’s slot', async () => {
     const { at, card, draw } = await sidebar();
     const errands = ['e1', 'e2', 'e3', 'e4'].map((uid, at) => pushed(uid, `Errand ${at + 1}`));
@@ -436,6 +598,21 @@ describe('the sidebar’s rows, dragged', () => {
     expect(adds(at).map((call) => call.message.target)).toEqual([{ entity_id: ERRANDS }]);
     expect([drawn(card, CHORES), more(CHORES)]).toEqual([['u1', 'u2'], '+1 more']);
     expect([drawn(card, ERRANDS), more(ERRANDS)]).toEqual([['t1', 'e1'], '+3 more']);
+    // Dust follows, onto Errands too, where it lands under "+N more". Both refused, each block
+    // is as it was: the rows that came up for them go back under it.
+    await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['u2', 'u3'], '']);
+    expect([drawn(card, ERRANDS), more(ERRANDS)]).toEqual([['t1', 'e1'], '+4 more']);
+    // Dust's add waits for Bins out's, both going to Errands.
+    adds(at)[0].reject({ code: 'service_validation_error', message: 'Full' });
+    await draw();
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u2'], '+1 more']);
+    expect([drawn(card, ERRANDS), more(ERRANDS)]).toEqual([['e1', 'e2'], '+3 more']);
+    expect(adds(at)).toHaveLength(2);
+    adds(at)[1].reject({ code: 'service_validation_error', message: 'Full' });
+    await draw();
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+2 more']);
+    expect([drawn(card, ERRANDS), more(ERRANDS)]).toEqual([['e1', 'e2'], '+2 more']);
   });
 
   it('refuses a selection while a finger holds a row, and takes away one made meanwhile', async () => {

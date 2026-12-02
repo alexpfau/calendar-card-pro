@@ -172,12 +172,18 @@ export function createSidebar(
   /** How many plans have been made fresh: a landing puts back only what it changed in its own. */
   let generation = 0;
   /**
-   * The blocks a drop's move changed in the held plan, by the moved row's key, as they were before
-   * it, and the plan they were changed in (backlog item 606).
+   * What a drop's move changed in the held plan, by the moved row's key, and the plan it changed
+   * (backlog item 606): the block it left, and whether a row came up from under "+N more" there; the
+   * block it joined, and whether that block's last row went under it. Its end undoes these alone,
+   * since another drop may have changed the same blocks since.
    */
   const landingsHeld = new Map<
     string,
-    { readonly plan: number; source?: PlannedBlock; target?: PlannedBlock }
+    {
+      readonly plan: number;
+      source?: { readonly key: string; readonly pulled: boolean };
+      target?: { readonly key: string; readonly pushed: boolean };
+    }
   >();
   let pointerDown = false;
   /**
@@ -382,6 +388,35 @@ export function createSidebar(
   };
 
   /**
+   * Each list's rows in the order Lists mode draws them, as they are now, a drop on its way
+   * included (`row-drag.ts` › `project`).
+   *
+   * @returns The rows' keys, by block
+   */
+  const listOrders = (): ReadonlyMap<string, string[]> => {
+    const model = rowDrag.project(session.model());
+    const fresh = freshBlocks(model, 'lists', shownLists(model, new Set(host.hiddenLists())));
+    return new Map(fresh.map((block) => [block.key, block.rows.map((row) => row.key)]));
+  };
+
+  /**
+   * Slots a row among a block's slots where its list draws it: before the first slot drawn after
+   * it, else last.
+   *
+   * @param slots - The block's slots
+   * @param order - Its list's rows in the order drawn
+   * @param key - The row
+   * @returns The slots, the row among them
+   */
+  const slotIn = (slots: readonly string[], order: readonly string[], key: string): string[] => {
+    const at = order.indexOf(key);
+    const before = slots.findIndex((each) => order.indexOf(each) > at);
+    const next = [...slots];
+    next.splice(before < 0 ? next.length : before, 0, key);
+    return next;
+  };
+
+  /**
    * A drop here started moving a row to another list (backlog item 606): though the sidebar is
    * held, since the viewer moved it, the row leaves its block at once, the next of its list's rows
    * taking its place where the block is cut short, and it joins the block of the list it was
@@ -392,33 +427,25 @@ export function createSidebar(
    */
   const land = (landing: Landing) => {
     if (!plan || plan.mode !== 'lists') return;
-    const model = rowDrag.project(session.model());
-    const fresh = freshBlocks(model, 'lists', shownLists(model, new Set(host.hiddenLists())));
-    const order = (key: string) => fresh.find((block) => block.key === key)?.rows ?? [];
-    const saved: { plan: number; source?: PlannedBlock; target?: PlannedBlock } = {
-      plan: generation,
-    };
+    const orders = listOrders();
+    const saved: NonNullable<ReturnType<typeof landingsHeld.get>> = { plan: generation };
     plan = {
       ...plan,
       blocks: plan.blocks.map((block) => {
+        const order = orders.get(block.key) ?? [];
         if (block.key === `list:${landing.row.listId}` && block.slots.includes(landing.row.key)) {
-          saved.source = block;
           const slots = block.slots.filter((key) => key !== landing.row.key);
-          const next = block.more && order(block.key).find((row) => !slots.includes(row.key));
-          if (next) slots.push(next.key);
+          const next = block.more && order.find((key) => !slots.includes(key));
+          if (next) slots.push(next);
+          saved.source = { key: block.key, pulled: !!next };
           return { ...block, slots, status: slots.length || block.more ? block.status : 'allDone' };
         }
-        if (block.key === `list:${landing.target}`) {
-          const rows = order(block.key).map((row) => row.key);
-          const at = rows.indexOf(landing.key);
-          if (at < 0) return block;
-          const slots = [...block.slots];
-          const before = slots.findIndex((key) => rows.indexOf(key) > at);
+        if (block.key === `list:${landing.target}` && order.includes(landing.key)) {
+          const slots = slotIn(block.slots, order, landing.key);
           // Past the last row a block cut short draws, it is under the block's "+N more".
-          if (before < 0 && block.more) return block;
-          saved.target = block;
-          slots.splice(before < 0 ? slots.length : before, 0, landing.key);
+          if (block.more && slots[slots.length - 1] === landing.key) return block;
           if (block.more) slots.pop();
+          saved.target = { key: block.key, pushed: block.more };
           return { ...block, slots, status: block.status === 'allDone' ? undefined : block.status };
         }
         return block;
@@ -428,9 +455,11 @@ export function createSidebar(
   };
 
   /**
-   * A drop's move ended (backlog item 606): the held plan draws what each list holds, the copy in
-   * its stand-in's slot where the move confirmed one, and the original back in its own where the
-   * move left it there; where nothing was confirmed, the block it was dropped on as it was.
+   * A drop's move ended (backlog item 606): the held plan draws what each list holds, undoing what
+   * that drop changed and nothing another drop did since. The copy takes its stand-in's slot where
+   * the move confirmed one, else the stand-in leaves and the row its block put under "+N more"
+   * comes back; and where the move left the original, it comes back where its list draws it, the
+   * row that came up for it going under "+N more" again.
    *
    * @param landing - The landing, ended
    */
@@ -442,14 +471,32 @@ export function createSidebar(
     const original = findRow(model, landing.row.key);
     const copy = landing.ended?.copy;
     const landed = copy && findRow(model, copy) ? copy : undefined;
+    const orders = listOrders();
     plan = {
       ...plan,
       blocks: plan.blocks.map((block) => {
-        if (saved.source?.key === block.key && original && !original.done) return saved.source;
-        if (block.key !== `list:${landing.target}` || !saved.target) return block;
-        return landed
-          ? { ...block, slots: block.slots.map((key) => (key === landing.key ? landed : key)) }
-          : saved.target;
+        const order = orders.get(block.key) ?? [];
+        if (
+          block.key === saved.source?.key &&
+          original &&
+          !original.done &&
+          !block.slots.includes(landing.row.key)
+        ) {
+          const slots = slotIn(block.slots, order, landing.row.key);
+          if (saved.source.pulled) slots.pop();
+          return { ...block, slots, status: block.status === 'allDone' ? undefined : block.status };
+        }
+        if (block.key !== saved.target?.key || !block.slots.includes(landing.key)) return block;
+        if (landed) {
+          return {
+            ...block,
+            slots: block.slots.map((key) => (key === landing.key ? landed : key)),
+          };
+        }
+        const slots = block.slots.filter((key) => key !== landing.key);
+        const next = saved.target.pushed && order.find((key) => !slots.includes(key));
+        if (next) slots.push(next);
+        return { ...block, slots, status: slots.length || block.more ? block.status : 'allDone' };
       }),
     };
   };
