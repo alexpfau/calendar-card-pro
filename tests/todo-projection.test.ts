@@ -2827,9 +2827,8 @@ describe('the Day Panel', () => {
       );
       expect($(card, '.todos-button')?.getAttribute('aria-expanded')).toBe('false');
       expect($(card, '.month-container.month-narrow')).toBeNull();
-      const panel = await openToday(card);
       asked.length = 0;
-      panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
+      $(card, '.todos-button')!.click();
       await play(card);
       expect($(card, '.todo-sb')).not.toBeNull();
       expect($(card, '.month-container.month-narrow')).not.toBeNull();
