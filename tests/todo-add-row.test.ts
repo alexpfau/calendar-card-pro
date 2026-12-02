@@ -1495,22 +1495,82 @@ describe('stepping back', () => {
     expect(menu(card, 'date')?.open).toBe(true);
   });
 
-  it('closes a row a press left once the press is over, where nothing in it took focus', async () => {
+  it('stays open for Add Date pressed from an empty title, as WebKit on iOS orders a tap (backlog item 600)', async () => {
     const card = await onList(CHORES, home());
     await open(card);
-    $(card, '.todo-add-controls')!.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
-    );
+    const date = picker(card, 'date')!;
+    const tap = { bubbles: true, composed: true, pointerId: 2, pointerType: 'touch' };
+    // The finger lands and lifts; a task or more later come the title's blur, toward nothing, and
+    // the click.
+    date.dispatchEvent(new PointerEvent('pointerdown', tap));
+    date.dispatchEvent(new PointerEvent('pointerup', tap));
+    await vi.advanceTimersByTimeAsync(40);
     field(card).blur();
     field(card).dispatchEvent(
       new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
     );
     await settle([card]);
-    expect($(card, '.todo-add-controls')).not.toBeNull();
-    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    expect(date.isConnected).toBe(true);
+    date.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
     await vi.advanceTimersByTimeAsync(0);
     await settle([card]);
-    expect($(card, '.todo-add-controls')).toBeNull();
+    expect(menu(card, 'date')?.open).toBe(true);
+    const tomorrow = [
+      ...menu(card, 'date')!.querySelectorAll<HTMLElement>('.layout-menu-row'),
+    ].find((each) => text(each.querySelector('.layout-menu-label')) === 'Tomorrow')!;
+    tomorrow.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+    // A date chosen first, the title is still to type.
+    expect([pickers(card), field(card).value]).toEqual([['Tomorrow', 'Add Time'], '']);
+  });
+
+  it('closes a row a press left once the press is over, where nothing in it took focus', async () => {
+    // Over with the click its release brings, or, where none follows, as WebKit on iOS sends none
+    // for a tap on nothing that takes one, a moment after the release.
+    for (const click of [true, false]) {
+      const card = await onList(CHORES, home());
+      await open(card);
+      const controls = $(card, '.todo-add-controls')!;
+      controls.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      field(card).blur();
+      field(card).dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+      );
+      await settle([card]);
+      expect($(card, '.todo-add-controls')).not.toBeNull();
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      if (click) controls.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      await vi.advanceTimersByTimeAsync(0);
+      await settle([card]);
+      expect($(card, '.todo-add-controls') === null, `click: ${click}`).toBe(click);
+      await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT);
+      await settle([card]);
+      expect($(card, '.todo-add-controls'), `click: ${click}`).toBeNull();
+      card.remove();
+    }
+  });
+
+  it('closes an empty row a tap elsewhere leaves, in either order of blur and release', async () => {
+    for (const order of ['blur first', 'release first'] as const) {
+      const card = await onList(CHORES, home());
+      await open(card);
+      const away = $(card, '.todo-rail-row')!;
+      const tap = { bubbles: true, composed: true, pointerId: 2, pointerType: 'touch' };
+      const blur = () => {
+        field(card).blur();
+        field(card).dispatchEvent(
+          new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+        );
+      };
+      away.dispatchEvent(new PointerEvent('pointerdown', tap));
+      if (order === 'blur first') blur();
+      away.dispatchEvent(new PointerEvent('pointerup', tap));
+      if (order === 'release first') blur();
+      await vi.advanceTimersByTimeAsync(0);
+      await settle([card]);
+      expect($(card, '.todo-add-controls'), order).toBeNull();
+      card.remove();
+    }
   });
 
   it('closes a picked date’s field first, and keeps the draft', async () => {

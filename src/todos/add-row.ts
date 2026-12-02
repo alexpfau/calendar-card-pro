@@ -340,11 +340,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
   /** Set while the row puts focus back itself after closing, which must not open it again. */
   let quietFocus = false;
   /**
-   * Set from a pointer's press in a row until just after its click. WebKit focuses no button
-   * pressed, so a press on a button blurs the title with nothing named to take focus; a row closed
-   * then would draw the button away before its click lands.
+   * The presses under way in a row, each from its pointerdown until just after its click
+   * (`followPress`). WebKit focuses no button pressed, so a press on a button blurs the title with
+   * nothing named to take focus; a row closed then would draw the button away before its click
+   * lands.
    */
-  let pressing = false;
+  let pressing = 0;
   /**
    * Set while a key is handled in a native date or time field, until the task after it. Chromium
    * takes a field's value at every key once each part holds a number, firing `change` inside the
@@ -818,7 +819,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param state - How it is drawn
    */
   const leave = (row: HTMLElement, state: RowState) => {
-    if (pressing || !state.open) return;
+    if (pressing > 0 || !state.open) return;
     if (row.contains((row.getRootNode() as ShadowRoot).activeElement)) return;
     // A menu of the row's own is open, whatever focus says.
     if (row.querySelector('dialog[open]')) return;
@@ -1443,18 +1444,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
         }}
         @pointerdown=${(ev: PointerEvent) => {
           const row = ev.currentTarget as HTMLElement;
-          pressing = true;
-          const done = () => {
-            document.removeEventListener('pointerup', done, true);
-            document.removeEventListener('pointercancel', done, true);
-            // After the click, which comes after the pointer is let go.
-            setTimeout(() => {
-              pressing = false;
-              leave(row, state);
-            }, 0);
-          };
-          document.addEventListener('pointerup', done, true);
-          document.addEventListener('pointercancel', done, true);
+          pressing += 1;
+          followPress(ev.pointerId, () => {
+            pressing -= 1;
+            leave(row, state);
+          });
         }}
         @focusout=${(ev: FocusEvent) => {
           const row = ev.currentTarget as HTMLElement;
