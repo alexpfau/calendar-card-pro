@@ -152,6 +152,16 @@ async function walk(config: Record<string, unknown>): Promise<{ folded: number; 
     folded += root.querySelectorAll('.setting-head.folds').length;
     empty.push(...emptyRows(root, `entry ${key}`));
   }
+  // Each to-do list's page, opened from its row on the overview.
+  await goOverview(editor);
+  const lists = root.querySelectorAll('[data-focus^="todo-row:"]').length;
+  for (let index = 0; index < lists; index += 1) {
+    await goOverview(editor);
+    root.querySelector<HTMLElement>(`[data-focus="todo-row:${index}"]`)!.click();
+    await editor.updateComplete;
+    folded += root.querySelectorAll('.setting-head.folds').length;
+    empty.push(...emptyRows(root, `todo list ${index}`));
+  }
   return { folded, empty };
 }
 
@@ -210,6 +220,11 @@ describe('folded rows', () => {
       column: { ...weather, lanes: true },
       time_grid: weather,
       month: { weather: { position: 'event' } },
+      // And to-do lists: one in a calendar's lane, one labeled with an icon in a lane of its own.
+      todo_lists: [
+        { entity: 'todo.chores', link_calendar: 'calendar.anna' },
+        { entity: 'todo.shopping', label: 'mdi:cart' },
+      ],
     });
     expect(folded).toBeGreaterThan(200);
     expect(empty).toEqual([]);
