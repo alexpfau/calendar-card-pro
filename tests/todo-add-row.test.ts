@@ -1049,6 +1049,29 @@ describe('sending', () => {
       'Tomorrow',
     ]);
   });
+
+  it('keeps a refused add while another is being typed, its row pressed', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    at.fake.emit('disconnected');
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    await type(card, field(card), 'Milk');
+    $(card, '.todo-pending-row.todo-failed')!.click();
+    await settle([card]);
+    // Neither is lost: the field keeps what is typed, and the refused add stays to be taken back.
+    expect([field(card).value, $$(card, '.todo-pending-row.todo-failed').map(text)]).toEqual([
+      'Milk',
+      ['Bins in Not saved: The connection to Home Assistant was lost.'],
+    ]);
+    expect(card.shadowRoot!.activeElement).toBe(field(card));
+    // Emptied, the field takes it back when its row is pressed.
+    await type(card, field(card), '');
+    $(card, '.todo-pending-row.todo-failed')!.click();
+    await settle([card]);
+    expect([field(card).value, $$(card, '.todo-pending-row.todo-failed')]).toEqual(['Bins in', []]);
+  });
 });
 
 describe('the days the menu names', () => {

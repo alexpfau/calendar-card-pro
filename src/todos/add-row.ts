@@ -1525,11 +1525,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 type="button"
                 class="todo-row todo-pending-row todo-failed"
                 @click=${() => {
-                  pending.set(
-                    rowKey,
-                    (pending.get(rowKey) ?? []).filter((each) => each !== entry),
-                  );
+                  // Taken back into an empty field only: one holding another to-do keeps it, and
+                  // the refused one stays until there is room for it, so neither is lost.
                   if (!holds(rowKey)) {
+                    pending.set(
+                      rowKey,
+                      (pending.get(rowKey) ?? []).filter((each) => each !== entry),
+                    );
                     write(rowKey, { title: entry.title, notes: entry.notes, due: entry.due });
                     state.open = true;
                     fillFields(rowKey);
