@@ -459,8 +459,11 @@ todos:
 | `todos → sidebar_row_height`          | string | from `sidebar_density`        | A one-line row's height, at least 24 px                    |
 
 - **Default** draws titles 1 px under `event_font_size` and due words 1 px under
-  `time_font_size`, one-line rows from 32 px and list headers from 32 px. **Compact** draws them at
-  90% and its rows from 28 px. A keyword size such as `large`, or a `var()`, is drawn as written.
+  `time_font_size`, list names at 15 px, one-line rows from 32 px and list headers from 32 px, and
+  keeps each list's content 4 px further in from its card's edges, and a little more under its last
+  row. **Compact** draws titles and due words at 90%, list names at 13.5 px, rows from 28 px and
+  its Today and Lists tabs smaller, on the same cards without that inner padding. A keyword size
+  such as `large`, or a `var()`, is drawn as written.
 - With only a few to-dos, every row, header and gap grows to its most, up to rows of 40 px, or 36
   in `compact`, and the sidebar's shaded panel ends under the last list rather than running on to
   the bottom of the card. With more, the spacing shrinks back toward the least sizes before any

@@ -190,12 +190,30 @@ describe('fit', () => {
   });
 
   it('shares a cut sidebar’s room out exactly, in whole pixels, and keeps the panel full', () => {
-    // Three lists of three rows on the phone: 138 px of growth, 99 px to spare.
+    // Three lists of three rows on the phone: 138 px of growth, 99 px to spare. A 0.72 share,
+    // rounded down, grows rows 5, headers 8, gaps 4 and feet 2, 87 px; the 12 px rounding left are
+    // 4 a block, 2 to each foot and 2 to each header (backlog item 623).
     expect(fit(600, 500, 3, 9, growth, false)).toEqual({
-      give: { row: 5, head: 8, gap: 4, foot: 2 },
+      give: { row: 5, head: 10, gap: 4, foot: 4 },
       panelEnd: 0,
       fitted: false,
     });
+  });
+
+  it('shares what rounding left to each block’s foot and header, so no strip is left under the last block', () => {
+    // One list of four rows: 54 px of growth, 50 px to spare, a 0.93 share: rows 7, header 11,
+    // gap 5 and foot 3, 47 px. The 3 px left go to this block alone, 2 to its foot, 1 to its header.
+    expect(fit(400, 349, 1, 4, growth, false).give).toEqual({ row: 7, head: 12, gap: 5, foot: 5 });
+    // Each part's most still holds: twenty rows of 1 px growth at a 1.91 share leave 20 px, and the
+    // foot and the header each stop at twice their growth.
+    expect(fit(400, 336, 1, 20, { row: 1, head: 12, gap: 0, foot: 1 }, false).give).toEqual({
+      row: 1,
+      head: FIT_MOST * 12,
+      gap: 0,
+      foot: FIT_MOST * 1,
+    });
+    // A panel ending under its last block grows each part in full and nothing more.
+    expect(fit(667, 200, 1, 3, growth, false).give).toEqual(growth);
   });
 
   it('grows every part in full and ends the panel under the last block where a list is short', () => {
@@ -273,6 +291,15 @@ describe('fit', () => {
           Math.max(FIT_MIN, 0.15 * height) - FIT_MARGIN,
         );
       } else expect(read.panelEnd, label).toBe(0);
+      // Where the panel reaches the foot, what rounding left is shared out until it is under a
+      // pixel a block, unless the headers have grown to their most (backlog item 623).
+      if (read !== NO_FIT && !read.fitted) {
+        const strip = height - 1 - used - grown;
+        expect(
+          strip < blocks || read.give.head === FIT_MOST * grows.head,
+          `${label} leaves ${strip}`,
+        ).toBe(true);
+      }
     }
   });
 });
