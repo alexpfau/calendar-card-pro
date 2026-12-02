@@ -28,6 +28,7 @@ import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/searc
 import { forgetIntlFormats } from '../src/translations/intl-locales';
 import * as EventUtils from '../src/utils/events';
 import * as LiveCalendars from '../src/utils/live-calendars';
+import * as Logger from '../src/utils/logger';
 import type * as Search from '../src/utils/search';
 import '../src/calendar-card-pro';
 
@@ -689,6 +690,30 @@ describe('the year-wide load', () => {
     expect(wideRequests()).toEqual([ANNA, BEN, BEN]);
     expect(source().failed).toEqual([]);
     expect(found('piano')).toEqual([['Piano', '2026-09-02']]);
+  });
+
+  it('waits for the calendars alone, with a to-do list listed among them', async () => {
+    // A to-do list is skipped by every load (`EventUtils.calendarEntityIds`), so search must not
+    // wait for its answer: it would load for ever, never say a term found nothing, and never ask
+    // a failed calendar again.
+    vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    failing.add(BEN);
+    const card = await mount(configFor({ entities: [ANNA, BEN, 'todo.shopping'] }));
+    const panel = await openSearch(card);
+
+    expect(source().loading).toBe(false);
+    expect(source().failed).toEqual(['Ben']);
+    // The field's spinner, which a term shows while anything is still loading.
+    await typeTerm('nothing like it');
+    expect(panel.shadowRoot!.querySelector('.field-mark > .field-wait')).toBeNull();
+    await closeSearch(card);
+
+    failing.clear();
+    await openSearch(card);
+
+    expect(wideRequests()).toEqual([ANNA, BEN, BEN]);
+    expect(source().loading).toBe(false);
+    expect(source().failed).toEqual([]);
   });
 
   it('finds what the card already holds until a calendar answers', async () => {
