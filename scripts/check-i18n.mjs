@@ -1558,6 +1558,8 @@ const IDENTICAL_TO_ENGLISH_ANY_LANGUAGE = new Set([
   'width_table.at_least',
   'width_table.below',
   'week_number_mode.option.iso.label',
+  // Two times and a dash: Quick Setup's review words Grid's hours as "7:00–22:00".
+  'quick_setup.review.hours',
 ]);
 
 /**

@@ -5,6 +5,7 @@
  * things a story cannot know: the title, the calendars, the weather entity, and whether the
  * toolbar and the two tap actions are wanted. The story replaces the card's look; the answers
  * replace only the leaves they name, so a story's toolbar and weather settings survive a "yes".
+ * Whether an event may be edited or deleted is the card's, not the story's, and stays as it was.
  *
  * 🚨 The configuration is built **sparse** and then minimized with itself as the authored
  * baseline: `toStoredConfig(merged, keys(desired), desired)`. Handing it a merged object as its
@@ -19,10 +20,13 @@
  */
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
+import * as Days from './calendar-days';
+import { gridBand } from './split-review';
 import { type Story, type StoryId, storyById } from './stories';
 import * as Synthetic from './synthetic';
 import * as Value from './value';
 import * as Config from '../../config/config';
+import * as Constants from '../../config/constants';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -64,6 +68,14 @@ function ownedByCard(key: string): boolean {
     Helpers.hasOwn(Config.DEPRECATED_CONFIG_MAP, key)
   );
 }
+
+/**
+ * Options the card owns that a story leaves as the card had them (backlog item 437): what an event's
+ * details may offer. They decide who can change a calendar from this screen rather than how the
+ * card looks, no story sets them and no step asks about them, so Apply keeps each as written, at
+ * the top level and under `overlay:`, where full size may narrow them again.
+ */
+const KEPT_OPTIONS: ReadonlyArray<string> = ['allow_event_edit', 'allow_event_delete'];
 
 /** What a card fresh from Home Assistant's card picker stores, besides keys the card does not own. */
 const FRESH_KEYS: ReadonlySet<string> = new Set([
@@ -284,6 +296,15 @@ export function buildQuickSetupConfig(
   if (!answers.eventDetails) desired.event_tap_action = { action: 'none' };
   if (answers.dayAdds) desired.day_tap_action = { action: 'add-event' };
 
+  Object.assign(desired, keptOptions(opening));
+  const keptFullSize = Helpers.isConfigBlock(opening.overlay) ? keptOptions(opening.overlay) : {};
+  if (Object.keys(keptFullSize).length > 0) {
+    desired.overlay = {
+      ...(Helpers.isConfigBlock(desired.overlay) ? desired.overlay : {}),
+      ...keptFullSize,
+    };
+  }
+
   desired.entities = entitiesFor(opening, answers);
 
   for (const key of Value.VIEW_BLOCK_KEYS) {
@@ -368,6 +389,21 @@ export function carryTodoChoices(
 }
 
 /**
+ * The options a story leaves as a block had them (`KEPT_OPTIONS`), each as written.
+ *
+ * @param block - The card's top level, or its `overlay:` block
+ * @returns Those it writes, copied
+ */
+function keptOptions(block: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(
+    KEPT_OPTIONS.filter((key) => block[key] !== undefined).map((key) => [
+      key,
+      structuredClone(block[key]),
+    ]),
+  );
+}
+
+/**
  * The card's calendars, each with every block it had, and the story's colors.
  *
  * @param opening - The configuration as Quick Setup found it
@@ -428,6 +464,42 @@ function textOf(value: unknown): string {
 
 function actionOf(value: unknown): unknown {
   return Helpers.isConfigBlock(value) ? value.action : undefined;
+}
+
+/**
+ * Whether a configuration opens the card full size: a tap or a hold on the card, or the shown
+ * toolbar's Open Full Size or a button of its own. The editor's preview opens none of them, so the
+ * review says where full size opens (backlog item 438).
+ *
+ * @param config - Configuration as the YAML holds it
+ * @returns `true` where something on the card opens full size
+ */
+export function opensFullSize(config: Readonly<Record<string, unknown>>): boolean {
+  const opens = (action: unknown): boolean =>
+    Helpers.isConfigBlock(action) && action.action === Constants.OVERLAY_ACTION;
+  if (opens(config.tap_action) || opens(config.hold_action)) return true;
+  const toolbar = Config.resolveToolbar(config as Pick<Types.Config, 'toolbar'>);
+  return (
+    toolbar.show && (toolbar.overlay || toolbar.buttons.some((button) => opens(button.tap_action)))
+  );
+}
+
+/**
+ * The hours Grid draws (`split-review.ts` › `gridBand`), on the card's clock: "7:00 AM" and
+ * "10:00 PM", so the review shows which events Grid leaves out (backlog item 438).
+ *
+ * @param config - Merged configuration
+ * @param home - Home Assistant, for its clock
+ * @returns The first hour and the end of the last
+ */
+export function gridHours(
+  config: Types.Config,
+  home?: Days.Home | null,
+): readonly [string, string] {
+  const at = (minutes: number): string =>
+    Days.formatTime(new Date(2000, 0, 1, 0, minutes), config, home);
+  const [from, until] = gridBand(config);
+  return [at(from), at(until)];
 }
 
 /** One setting Apply replaces: the card's line as it was, and what Apply leaves there. */
