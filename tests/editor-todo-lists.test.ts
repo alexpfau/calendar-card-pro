@@ -555,7 +555,7 @@ describe('a list’s page', () => {
     expect(headings(editor)).toEqual(['Name & Look', 'What This List Can Do']);
     expect(
       editor.shadowRoot!.querySelector('.withheld-group')?.textContent?.replace(/\s+/g, ' '),
-    ).toContain('Appears once the card has a calendar.');
+    ).toContain('Appears once the card has a calendar: Where It Appears.');
   });
 
   it('offers a lane of its own once a layout draws lanes, and writes it to the list’s own entry', async () => {

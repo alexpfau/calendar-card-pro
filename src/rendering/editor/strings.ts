@@ -44,7 +44,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.full_size.aliases':
     'overlay, open full size, fullscreen, full screen, expand, enlarge, maximize, popup',
   'page.full_size.note':
-    'What the card opens with when Open Full Size opens it over the dashboard. Everything else comes from the card.',
+    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else.',
   // Month's Event Appearance page: where its marks say a setting acts, in the four names Month's
   // pages use for what it draws (Wide Month, Narrow Month, Day List, Day Panel).
   'page.month_rows.note':
@@ -88,6 +88,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.full_size_more': 'Also Set for Full Size',
   'heading.full_size_more.helper':
     'Set in YAML, under overlay. Remove one, and the card opened full size takes the card’s own again.',
+  // On a line of that list the card opened full size never reads: a height, as it fills the
+  // overlay, or a to-do setting, as it takes the card's lists and to-do settings.
+  'full_size.unused_size': 'Not in Use: full size fills the overlay',
+  'full_size.unused_todos': 'Not in Use: to-dos follow the card',
 
   // --- Overview & navigation ------------------------------------------------
   //
@@ -857,6 +861,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'To-dos isn’t in the layout switcher, so this card has no To-dos view. Undated to-dos then show only in the sidebar, which needs a wide card.',
   'hint.add_todos_to_switcher': 'Add To-dos to Switcher',
   'hint.todos_added_to_switcher': 'Added To-dos to the layout switcher.',
+  // Under Offered On's Full Size Only, where the card opened full size offers no To-dos view
+  // either: nothing opens it, with the settings that would as buttons, or its own switcher leaves
+  // To-dos out.
+  'hint.todos_full_size_unopened':
+    'Offered On keeps the To-dos view for the card opened full size, and nothing opens the card full size, so it has no To-dos view. Undated to-dos then show only in the sidebar, which needs a wide card.',
+  'hint.todos_not_in_full_size_switcher':
+    'Offered On keeps the To-dos view for the card opened full size, and To-dos isn’t in its layout switcher, so the card has no To-dos view. Undated to-dos then show only in the sidebar, which needs a wide card.',
+  'hint.add_todos_to_full_size_switcher': 'Add To-dos to Full-Size Switcher',
+  'hint.todos_added_to_full_size_switcher': 'Added To-dos to the full-size layout switcher.',
   'hint.todos_lock_invalid':
     '{setting} is written as {value}, which isn’t on or off, so it reads as on.',
   'hint.todos_read_only_version':
@@ -926,6 +939,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // layout the card opens in is always offered, and a switcher of one layout is not drawn.
   'chip.kept_starting': 'Starting Layout',
   'chip.kept_second': 'Switcher Needs Two',
+  // Why the card's To-dos checkbox stays unchecked: Offered On keeps the view for full size.
+  'chip.kept_full_size': 'Full Size Only',
   // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',

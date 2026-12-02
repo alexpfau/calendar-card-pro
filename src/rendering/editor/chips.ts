@@ -201,8 +201,17 @@ export function isFullSizeToolbarField(id: FieldId): boolean {
 /**
  * Why a layout's chip stays pressed: it is the starting layout, which the switcher always offers,
  * or the one other layout offered, without which the switcher would offer one and not be drawn.
+ * And why the card's To-dos checkbox stays unchecked: Offered On keeps the To-dos view for the card
+ * opened full size (`full_size`).
  */
-export type LayoutKept = 'starting' | 'second';
+export type LayoutKept = 'starting' | 'second' | 'full_size';
+
+/** The string naming why a checkbox under "View Switcher offers" stays as it is. */
+export const KEPT_KEYS: Readonly<Record<LayoutKept, string>> = {
+  starting: 'chip.kept_starting',
+  second: 'chip.kept_second',
+  full_size: 'chip.kept_full_size',
+};
 
 /** One layout's chip under Layouts in Switcher. */
 export interface LayoutChip {
@@ -325,6 +334,11 @@ export interface SwitcherState {
   readonly todos: boolean;
   /** Whether a mixed card's switcher has a To-dos option at all; never on a to-do-only card. */
   readonly todosOption: boolean;
+  /**
+   * Whether that option is kept unchecked because `todos.view_in: full_size` keeps the To-dos
+   * view for the card opened full size: the card's own switcher only (backlog item 608).
+   */
+  readonly todosFullSizeOnly?: true;
   /** The entry the card starts on: its layout, or To-dos under `view: todos`. */
   readonly starting: Types.SwitcherEntry;
   /**
@@ -364,7 +378,8 @@ function namedLayouts(written: ReadonlyArray<unknown> | undefined): Types.Effect
  * The card's own switcher on a card with lists: the layout it opens in, or the layout under
  * `view: todos`, which is the first layout the list writes (`TodoSetup.returnLayout`), and To-dos
  * while the To-dos view is reachable (spec §8.1). Under `todos.view_in: full_size` the card offers
- * no To-dos, whatever its list says, so it has no To-dos checkbox (backlog item 464).
+ * no To-dos, whatever its list says (backlog item 464), so its To-dos checkbox is kept unchecked,
+ * saying why, rather than left out (backlog item 608).
  *
  * @param config - Merged configuration
  * @param setup - The card's to-do setup, read with its YAML
@@ -379,7 +394,8 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
     ...(written === undefined ? {} : { written }),
     layouts: VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
     todos: setup.kind === 'mixed' && setup.reachable,
-    todosOption: setup.kind === 'mixed' && !viewFullSizeOnly(config),
+    todosOption: setup.kind === 'mixed',
+    ...(setup.kind === 'mixed' && viewFullSizeOnly(config) && { todosFullSizeOnly: true }),
     starting: setup.startsOnTodos ? 'todos' : layout,
     returnsToFirst: onTodos,
     unwrittenOffersTodos: true,
@@ -421,7 +437,8 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
  * last where the card has a calendar. The starting entry is kept checked, To-dos among them
  * under `view: todos`, and so is the one other layout beside it alone, as on a card without
  * lists. To-dos is kept only as the starting entry: unchecking it may leave one layout and no
- * switcher, since a card may keep its to-dos off the switcher (spec §18.4).
+ * switcher, since a card may keep its to-dos off the switcher (spec §18.4). Under
+ * `todos.view_in: full_size` the card's To-dos is kept unchecked, since the card offers none.
  *
  * @param state - The switcher
  * @returns The checkboxes
@@ -434,11 +451,13 @@ export function entryChips(state: SwitcherState): EntryChip[] {
   const others = entries.filter((entry) => entry !== state.starting && on(entry));
   return entries.map((entry) => {
     const kept: LayoutKept | undefined =
-      entry === state.starting
-        ? 'starting'
-        : entry !== 'todos' && others.length === 1 && others[0] === entry
-          ? 'second'
-          : undefined;
+      entry === 'todos' && state.todosFullSizeOnly
+        ? 'full_size'
+        : entry === state.starting
+          ? 'starting'
+          : entry !== 'todos' && others.length === 1 && others[0] === entry
+            ? 'second'
+            : undefined;
     return kept === undefined ? { entry, pressed: on(entry) } : { entry, pressed: on(entry), kept };
   });
 }

@@ -31,6 +31,7 @@ import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
 import * as Config from '../../config/config';
+import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
 import { VIEWS, viewBlockFor } from '../../config/view';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
@@ -370,18 +371,32 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
 export interface FullSizeLine extends AuditLine {
   /** The layout whose block holds it, for a line under `overlay.time_grid` and the like. */
   readonly view?: Types.EffectiveView;
+  /**
+   * Why the card opened full size does not read it (`config/overlay.ts` › `ignoredInOverlay`): its
+   * size, or its to-dos, which come from the card it opens from.
+   */
+  readonly unused?: 'size' | 'todos';
 }
 
 /** The Full Size page's own settings, by their path inside `overlay:`, which it draws itself. */
 const FULL_SIZE_OWN: ReadonlySet<string> = new Set(FULL_SIZE_PATHS.map((path) => path.join('.')));
 
 /**
+ * The same on a card without lists, whose page draws no Sidebar Button: a `toolbar.todos` line is
+ * listed as written there, as it always was (`tests/todo-zero-impact.test.ts`).
+ */
+const FULL_SIZE_OWN_WITHOUT_LISTS: ReadonlySet<string> = new Set(
+  [...FULL_SIZE_OWN].filter((text) => text !== 'toolbar.todos'),
+);
+
+/**
  * Every line `overlay:` holds but the Full Size page's own settings: the block walked as Stored
  * Settings walks the card, since it holds the card's options, each with the field that writes it,
  * a layout block's lines with their layout, and what no field writes as written. A line the walk
  * leaves to another page of the card's (a calendar list, a removed option) is listed as written
- * too, since nothing else shows it for the card opened full size. Paths are the card's own,
- * `overlay` first.
+ * too, since nothing else shows it for the card opened full size. A line the card opened full
+ * size never reads says why (`FullSizeLine.unused`), a to-do one only on a card with lists. Paths
+ * are the card's own, `overlay` first.
  *
  * @param block - The `overlay:` block as stored
  * @param config - The card's configuration as the editor holds it
@@ -407,13 +422,21 @@ export const fullSizeLines = memoizeLast(
         lines.push({ path: [key], text: key, value });
       }
     }
+    const lists = todosApply(config);
+    const own = lists ? FULL_SIZE_OWN : FULL_SIZE_OWN_WITHOUT_LISTS;
     return lines
-      .filter((line) => !FULL_SIZE_OWN.has(line.text))
-      .map((line) => ({
-        ...line,
-        path: ['overlay', ...line.path],
-        text: `overlay.${line.text}`,
-      }));
+      .filter((line) => !own.has(line.text))
+      .map((line) => {
+        const ignored = ignoredInOverlay(line.path);
+        // A to-do line on a card without lists is listed as written, as it always was.
+        const unused = ignored === 'todos' && !lists ? undefined : ignored;
+        return {
+          ...line,
+          path: ['overlay', ...line.path],
+          text: `overlay.${line.text}`,
+          ...(unused !== undefined && { unused }),
+        };
+      });
   },
 );
 

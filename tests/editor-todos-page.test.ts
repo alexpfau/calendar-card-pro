@@ -90,7 +90,7 @@ function controls(editor: Editor): string[] {
 }
 
 describe('the To-dos page on a card with a list and a calendar', () => {
-  it('is opened from the Layouts block’s To-dos row, after Month, and nowhere else', async () => {
+  it('is a row under Whole Card, and the Layouts block’s To-dos row opens it at To-dos View', async () => {
     const editor = await mountEditor(mixed());
     const root = editor.shadowRoot!;
     const radios = [...root.querySelectorAll<HTMLInputElement>('.layout-block input[type=radio]')];
@@ -101,7 +101,13 @@ describe('the To-dos page on a card with a list and a calendar', () => {
       'month',
       'todos',
     ]);
-    const open = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
+    // Whole Card lists the page on every card with lists, as its settings are the whole card's
+    // (backlog item 608); the Layouts block keeps To-dos' radio, whose row opens the same page.
+    const whole = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
+    expect(whole).toHaveLength(1);
+    expect(whole[0].closest('.row-group')).not.toBeNull();
+    expect(whole[0].closest('.layout-block')).toBeNull();
+    const open = root.querySelectorAll<HTMLElement>('[data-focus="layout:todos"]');
     expect(open).toHaveLength(1);
     expect(open[0].closest('.layout-block')).not.toBeNull();
     expect(open[0].getAttribute('aria-label')).toBe('To-dos Settings');
@@ -112,7 +118,12 @@ describe('the To-dos page on a card with a list and a calendar', () => {
 
     open[0].click();
     await editor.updateComplete;
+    await editor.updateComplete;
     expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
+    // It lands on To-dos View, the heading about the layout it is a row of.
+    expect(root.activeElement?.closest('.page-group')?.getAttribute('data-heading')).toBe(
+      'heading.todos_view',
+    );
     expect(headings(editor)).toEqual([
       'Sidebar',
       'To-dos View',
@@ -227,26 +238,30 @@ describe('the To-dos page on a card with a list and a calendar', () => {
 
 describe('Back from the To-dos page', () => {
   it.each([
-    ['with a calendar', mixed(), '.layout-block'],
-    ['with lists alone', todoOnly(), '.row-group'],
-  ] as const)('lands on the row that opened it, on a card %s', async (_name, config, block) => {
-    // Both rows are `nav:todos`, the Layouts block's on a mixed card and Whole Card's on one with
-    // lists alone; never both at once, so focus comes back to the one the card draws.
-    const editor = await mountEditor(config);
-    const root = editor.shadowRoot!;
-    const rows = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
-    expect(rows).toHaveLength(1);
-    expect(rows[0].closest(block)).not.toBeNull();
-    rows[0].click();
-    await editor.updateComplete;
-    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
-    root.querySelector<HTMLElement>('[data-focus="back-top"]')!.click();
-    await editor.updateComplete;
-    await editor.updateComplete;
-    expect(root.querySelector('.page')).toBeNull();
-    expect(root.activeElement?.getAttribute('data-focus')).toBe('nav:todos');
-    expect(root.activeElement?.closest(block)).not.toBeNull();
-  });
+    ['Whole Card’s, with a calendar', mixed(), 'nav:todos', '.row-group'],
+    ['the Layouts block’s, with a calendar', mixed(), 'layout:todos', '.layout-block'],
+    ['Whole Card’s, with lists alone', todoOnly(), 'nav:todos', '.row-group'],
+  ] as const)(
+    'lands on its Whole Card row, opened from %s',
+    async (_name, config, focus, block) => {
+      // Whole Card's row is `nav:todos` on every card with lists, the page's home, where Back lands
+      // as it does from any page; the Layouts block's, a card with a calendar's, is `layout:todos`.
+      const editor = await mountEditor(config);
+      const root = editor.shadowRoot!;
+      const rows = root.querySelectorAll<HTMLElement>(`[data-focus="${focus}"]`);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].closest(block)).not.toBeNull();
+      rows[0].click();
+      await editor.updateComplete;
+      expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
+      root.querySelector<HTMLElement>('[data-focus="back-top"]')!.click();
+      await editor.updateComplete;
+      await editor.updateComplete;
+      expect(root.querySelector('.page')).toBeNull();
+      expect(root.activeElement?.getAttribute('data-focus')).toBe('nav:todos');
+      expect(root.activeElement?.closest('.row-group')).not.toBeNull();
+    },
+  );
 });
 
 describe('the To-dos page on a card with lists alone', () => {
@@ -258,12 +273,12 @@ describe('the To-dos page on a card with lists alone', () => {
     expect(row?.textContent).toContain('To-dos');
 
     await goPage(editor, 'todos');
-    // Sidebar and In the Calendar give way to one line; the Sidebar Button's row goes under
-    // Changing To-dos, after its two settings.
+    // Sidebar, To-dos View and In the Calendar give way to one line naming them; the Sidebar
+    // Button's row goes under Changing To-dos, after its two settings.
     expect(headings(editor)).toEqual(['Changing To-dos']);
     const withheld = [...root.querySelectorAll('.withheld-group')];
     expect(withheld.map((each) => each.textContent?.trim())).toEqual([
-      'Appears once the card has a calendar.',
+      'Appears once the card has a calendar: Sidebar, To-dos View, In the Calendar.',
     ]);
     expect(drawn(group(editor, 'heading.todos_changing'))).toEqual([
       'card:todos.allow_edit',
@@ -437,11 +452,13 @@ describe('Card & Header on a card with lists', () => {
   it('withholds the controls that act on calendars where the card has none', async () => {
     const editor = await mountEditor(todoOnly({ toolbar: { show: true } }));
     await goPage(editor, 'card_header');
+    // Search stays: the card's magnifier finds its to-dos (backlog items 530 and 608).
     expect(controls(editor)).toEqual([
       'card:toolbar.todos: Sidebar Button',
       'card:toolbar.add_event: Add Button',
       'card:toolbar.reset: Reset',
       'card:toolbar.refresh: Refresh',
+      'card:toolbar.search: Search',
       'card:toolbar.overlay: Open Full Size',
     ]);
     expect(
@@ -451,7 +468,7 @@ describe('Card & Header on a card with lists', () => {
         ),
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
-      'Appears once the card has a calendar: View Switcher, Calendar Filter, Search Button, Date Navigation.',
+      'Appears once the card has a calendar: View Switcher, Calendar Filter, Date Navigation.',
     ]);
     const hint = [
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
@@ -479,17 +496,20 @@ describe('Card & Header on a card with lists', () => {
     const alone = await mountEditor(todoOnly(overlay));
     await goPage(alone, 'full_size');
     expect(chips(alone)).toEqual([
+      'actions:overlay.toolbar.todos',
       'actions:overlay.toolbar.add_event',
       'actions:overlay.toolbar.reset',
       'actions:overlay.toolbar.refresh',
+      'actions:overlay.toolbar.search',
     ]);
     expect(gated(alone)).toEqual([
-      'Appears once the card has a calendar: View Switcher, Calendar Filter, Search Button, Date Navigation.',
+      'Appears once the card has a calendar: View Switcher, Calendar Filter, Date Navigation.',
     ]);
 
     const beside = await mountEditor(mixed(overlay));
     await goPage(beside, 'full_size');
     expect(chips(beside)).toEqual([
+      'actions:overlay.toolbar.todos',
       'actions:overlay.toolbar.add_event',
       'actions:overlay.toolbar.view_switcher',
       'actions:overlay.toolbar.legend',
@@ -547,7 +567,7 @@ describe('the Layouts block’s To-dos row on a card with lists', () => {
     const plain = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
     const editor = await mountEditor(plain);
     const row = (): Element | null =>
-      editor.shadowRoot!.querySelector('.layout-block [data-focus="nav:todos"]');
+      editor.shadowRoot!.querySelector('.layout-block [data-focus="layout:todos"]');
     expect(row()).toBeNull();
     // A list added in the YAML editor arrives as a new configuration, not as a reload.
     editor.setConfig(mixed());
@@ -785,5 +805,134 @@ describe('Hide The Card When Empty on a card with lists (backlog item 582)', () 
     await searchFor(editor, 'hide the card');
     const hit = resultRows(editor).find((row) => row.id === 'content:hide_when_empty');
     expect(hit?.tag).toBe('Needs a card without to-do lists');
+  });
+});
+
+describe('the card opened full size, and a card with lists alone (backlog item 608)', () => {
+  /** Lines saying what a page withholds, in order. */
+  function gateLines(editor: Editor): string[] {
+    return [...editor.shadowRoot!.querySelectorAll('.setting-gated')].map(
+      (each) => each.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
+  /** The full-size Sidebar Button chip. */
+  function sidebarChip(editor: Editor): HTMLElement | null {
+    return editor.shadowRoot!.querySelector<HTMLElement>(
+      '.chip[data-field="actions:overlay.toolbar.todos"]',
+    );
+  }
+
+  it('gives the full-size toolbar a Sidebar Button of its own, the card’s until set there', async () => {
+    // The control: a card without lists has no Sidebar Button there either.
+    const plain = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: ['calendar.anna'],
+    });
+    await goPage(plain, 'full_size');
+    expect(sidebarChip(plain)).toBeNull();
+    plain.remove();
+
+    const editor = await mountEditor(mixed({ overlay: { toolbar: { show: true } } }));
+    await goPage(editor, 'full_size');
+    expect(controls(editor)[0]).toBe('actions:overlay.toolbar.todos: Sidebar Button');
+    const chip = sidebarChip(editor)!;
+    expect([chip.getAttribute('aria-pressed'), chip.getAttribute('aria-label')]).toEqual([
+      'true',
+      'Sidebar Button, From the Card',
+    ]);
+    chip.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)?.overlay).toEqual({ toolbar: { show: true, todos: false } });
+    expect(sidebarChip(editor)?.getAttribute('aria-pressed')).toBe('false');
+    sidebarChip(editor)!.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)?.overlay).toEqual({ toolbar: { show: true } });
+    // And the full-size toolbar says what it and Add Button do, and what its filter hides, as the
+    // card's own does.
+    const group = editor.shadowRoot!.querySelector('.page-group[data-heading="heading_toolbar"]')!;
+    const hints = [...group.querySelectorAll('p.hint')].map((each) => each.textContent?.trim());
+    expect(hints).toContain(
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+    );
+    expect(hints).toContain(
+      'Also hides to-do lists from the calendar view; the To-dos view always shows them.',
+    );
+  });
+
+  it('withholds what acts on events alone on a card with lists alone, saying so', async () => {
+    const editor = await mountEditor(todoOnly({ toolbar: { show: true } }));
+    await goPage(editor, 'events_weather_language');
+    expect(gateLines(editor)).toEqual([
+      'Appears once the card has a calendar: Start Date, Event Type.',
+      'Hide The Card When Empty Appears once the card has no to-do lists.',
+      'Appears once the card has a calendar: Forecast.',
+    ]);
+    // No line leads into a layout, which the card has none of.
+    expect(editor.shadowRoot!.querySelector('[data-focus^="links:"]')).toBeNull();
+    // Its format and language stay: its to-dos' dates and times are written in them.
+    expect(headings(editor)).toEqual(['Which Events', 'Format & Language']);
+
+    await goPage(editor, 'taps_refresh');
+    expect(gateLines(editor)).toEqual([
+      'Appears once the card has a calendar: Day Tap Action, Event Tap Action, Event Hold Action, Open Links in Events, Allow Editing Events, Allow Deleting Events.',
+      'Appears once the card has a calendar: Refresh.',
+    ]);
+    expect(
+      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting^="actions:"]')].map(
+        (each) => each.dataset.setting,
+      ),
+    ).toEqual(['actions:tap_action', 'actions:hold_action']);
+
+    await goPage(editor, 'full_size');
+    expect(gateLines(editor)[0]).toBe('Appears once the card has a calendar: Opens With.');
+  });
+
+  it('draws them all on a card with a calendar, the control', async () => {
+    const editor = await mountEditor(mixed());
+    for (const page of ['events_weather_language', 'taps_refresh', 'full_size']) {
+      await goPage(editor, page);
+      expect(
+        gateLines(editor).filter((line) => line.includes('the card has a calendar')),
+        page,
+      ).toEqual([]);
+    }
+  });
+
+  it('searches no layout’s settings on a card with lists alone, which reaches none', async () => {
+    const crumbs = async (editor: Editor, query: string) => {
+      await searchFor(editor, query);
+      return resultRows(editor).map((row) => row.crumbs);
+    };
+    // The control: a card with a calendar finds the layouts' Days To Show.
+    const beside = await mountEditor(mixed());
+    expect(await crumbs(beside, 'days to show')).toContain('Which Events › Date Range');
+    beside.remove();
+
+    const alone = await mountEditor(todoOnly());
+    const found = await crumbs(alone, 'days to show');
+    expect(found.filter((each) => each.startsWith('Which Events'))).toEqual([]);
+    // Card Height is still found where such a card draws it.
+    expect(await crumbs(alone, 'card height')).toContain('Card & Header › General');
+  });
+
+  it('says which lines of overlay: the card opened full size never reads', async () => {
+    const tags = (editor: Editor) =>
+      Object.fromEntries(
+        [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-full-size]')].map((row) => [
+          row.dataset.fullSize,
+          row.querySelector('.tag.warning')?.textContent?.trim() ?? null,
+        ]),
+      );
+    const overlay = {
+      overlay: { title: 'Big Family', card_height: '400px', todos: { sidebar: 'closed' } },
+    };
+    const editor = await mountEditor(mixed(overlay));
+    await goPage(editor, 'full_size');
+    expect(tags(editor)).toEqual({
+      'overlay.title': null,
+      'overlay.card_height': 'Not in Use: full size fills the overlay',
+      'overlay.todos': 'Not in Use: to-dos follow the card',
+    });
   });
 });

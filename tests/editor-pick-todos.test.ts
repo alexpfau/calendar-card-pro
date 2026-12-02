@@ -698,11 +698,13 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(todoListOf(element('legend-menu-row'))).toBeUndefined();
   });
 
-  it('opens the card’s own pages from the full-size card, but for the switcher’s segment', () => {
-    // The overlay takes its to-dos from its opener (spec §8.6), so those parts open the card's.
+  it('opens the card’s own pages from the full-size card, but for its toolbar’s parts', () => {
+    // The overlay takes its to-dos from its opener (spec §8.6), so those parts open the card's;
+    // the switcher's segment and the sidebar's button are its own toolbar's (backlog item 608).
+    const own = new Set(['.todos-entry', '.todos-button']);
     expect(
       TODO_PICK_PARTS.map(([selector, target]) => [selector, fullSizeTarget(target) === target]),
-    ).toEqual(TODO_PICK_PARTS.map(([selector]) => [selector, selector !== '.todos-entry']));
+    ).toEqual(TODO_PICK_PARTS.map(([selector]) => [selector, !own.has(selector)]));
     const entry = TODO_PICK_PARTS.find(([selector]) => selector === '.todos-entry')![1];
     expect(fullSizeTarget(entry)).toEqual({
       page: 'full_size',
@@ -711,6 +713,11 @@ describe('Pick From Preview’s to-do parts', () => {
     });
     const button = TODO_PICK_PARTS.find(([selector]) => selector === '.todos-button')![1];
     expect(button).toMatchObject({ field: SIDEBAR_BUTTON });
+    expect(fullSizeTarget(button)).toEqual({
+      page: 'full_size',
+      heading: 'heading_toolbar',
+      field: 'actions:overlay.toolbar.todos',
+    });
   });
 
   it('opens a page, heading and setting the registry has', () => {
