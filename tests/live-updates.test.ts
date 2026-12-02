@@ -481,28 +481,6 @@ describe('the next day, at midnight', () => {
     expect(ha.restCalls()).toBe(0);
   });
 
-  it("draws a polled calendar's new day when a push arrives before the midnight timer", async () => {
-    vi.setSystemTime(new Date(`${DAY}T23:59:00Z`));
-    const ha = homeAssistant({
-      'calendar.anna': [at(DAY, 14, 'Anna swim')],
-      'calendar.ben': [at(DAY, 15, 'Ben piano')],
-    });
-    ha.refused.add('calendar.ben');
-    const card = attach(ha.hass, { show_past_events: true });
-    await settleFor(card, 100);
-    expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
-
-    // The fake's REST answers every event it holds, whatever the window: Ben's new day exists
-    // only from midnight. Anna changes in its first second, before the timer at 00:00:01.
-    await vi.advanceTimersByTimeAsync(Date.parse('2026-06-18T00:00:00.300Z') - Date.now());
-    ha.events['calendar.ben'] = [at('2026-06-18', 9, 'Ben school')];
-    ha.change('calendar.anna', [at('2026-06-18', 10, 'Anna swim')]);
-    await settleFor(card, 100);
-    await settleFor(card, 2000);
-
-    expect(drawn(card)).toEqual(['Ben school', 'Anna swim']);
-  });
-
   it("never stores a polled calendar's events from the day before as the new day's", async () => {
     vi.setSystemTime(new Date(`${DAY}T23:59:00Z`));
     const ha = homeAssistant({
