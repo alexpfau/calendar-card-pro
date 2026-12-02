@@ -538,3 +538,155 @@ describe('the month heading beside the sidebar (backlog item 615)', () => {
     },
   );
 });
+
+describe('the action row across the To-dos view (backlog item 617)', () => {
+  /** The switcher's form: collapsed into one button, its views in words, or in pictograms. */
+  function switcherForm(card: Card): string {
+    if ($(card, '.view-switcher-collapsed')) return 'collapsed';
+    const switcher = $(card, '.view-switcher');
+    if (!switcher) return 'none';
+    return switcher.querySelector('.toolbar-button-label') ? 'words' : 'pictograms';
+  }
+
+  /** The start group's places, a control or the empty slot the To-dos view keeps for one. */
+  const startPlaces = (card: Card) =>
+    [...card.shadowRoot!.querySelectorAll<HTMLElement>('.toolbar-start > *')].filter(
+      (place) => !place.matches('.legend-menu'),
+    ).length;
+
+  /** Picks a view in the switcher, and waits for it to draw. */
+  async function pick(card: Card, view: string): Promise<void> {
+    $(card, `.view-switcher [data-view="${view}"]`)!.click();
+    await Promise.allSettled(
+      vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value),
+    );
+    await settle([card]);
+  }
+
+  const LAYOUTS = ['list', 'column', 'grid', 'month'] as const;
+
+  it.each([
+    ['open', 'menu'],
+    ['closed', 'menu'],
+  ])(
+    'keeps the switcher’s form and the start group’s places through every layout and To-dos, sidebar %s, from 400 to 1,100 px',
+    async (sidebar, legend) => {
+      const hass = home();
+      const card = await mount(
+        {
+          view: 'list',
+          toolbar: { show: true, legend },
+          todo_lists: [CHORES],
+          todos: { sidebar },
+        },
+        hass,
+      );
+      const forms = new Set<string>();
+      const seen: string[] = [];
+      for (let width = 400; width <= 1100; width += 10) {
+        await macrotask();
+        await widen([card], width);
+        for (const layout of LAYOUTS) {
+          await pick(card, layout);
+          const before = { form: switcherForm(card), start: startPlaces(card) };
+          await pick(card, 'todos');
+          expect($(card, '.todo-view'), `${width} px, To-dos from ${layout}`).not.toBeNull();
+          const todos = { form: switcherForm(card), start: startPlaces(card) };
+          await pick(card, layout);
+          const after = { form: switcherForm(card), start: startPlaces(card) };
+          seen.push(`${width} ${layout}: ${JSON.stringify([before, todos, after])}`);
+          const at = `at ${width} px, ${layout} ↔ To-dos: ${seen[seen.length - 1]}`;
+          expect(todos, at).toEqual(before);
+          expect(after, at).toEqual(before);
+          forms.add(before.form);
+        }
+      }
+      // Proves the sweep met the switcher in words and in pictograms.
+      expect([...forms].sort(), seen.join('\n')).toEqual(
+        expect.arrayContaining(['pictograms', 'words']),
+      );
+    },
+    240_000,
+  );
+
+  it.each(['open', 'closed'])(
+    'plans the toolbar again as ◧ on the rail opens or closes the sidebar in To-dos, from 720 to 1,100 px, sidebar %s',
+    async (sidebar) => {
+      const hass = home();
+      const card = await mount(
+        { view: 'list', toolbar: { show: true }, todo_lists: [CHORES], todos: { sidebar } },
+        hass,
+      );
+      const seen: string[] = [];
+      let moved = 0;
+      for (let width = 720; width <= 1100; width += 10) {
+        await macrotask();
+        await widen([card], width);
+        for (const layout of LAYOUTS) {
+          await pick(card, layout);
+          const before = switcherForm(card);
+          await pick(card, 'todos');
+          const rail = $(card, '.todos-button');
+          if (!rail) continue;
+          rail.click();
+          await settle([card]);
+          const pressed = switcherForm(card);
+          await pick(card, layout);
+          const back = switcherForm(card);
+          seen.push(`${width} ${layout}: ${before} → ◧ in To-dos ${pressed} → ${layout} ${back}`);
+          expect(pressed, `at ${width} px: ${seen[seen.length - 1]}`).toBe(back);
+          if (back !== before) moved += 1;
+          // Back as it was, through the rail again.
+          await pick(card, 'todos');
+          $(card, '.todos-button')!.click();
+          await settle([card]);
+          await pick(card, layout);
+          expect(switcherForm(card), `at ${width} px, restored`).toBe(before);
+        }
+      }
+      // Proves the sweep met a press that moves the sidebar's width into the switcher's.
+      expect(moved, seen.join('\n')).toBeGreaterThan(0);
+    },
+    240_000,
+  );
+
+  it('keeps the filter’s place in To-dos where its chips fold beside the sidebar', async () => {
+    const hass = home();
+    // A list of its own, linked to no calendar: the filter's button is drawn only while its chips
+    // are folded, which beside the sidebar they are.
+    const card = await mount(
+      {
+        view: 'list',
+        toolbar: { show: true, legend: 'chips' },
+        todo_lists: [CHORES],
+        todos: { sidebar: 'open' },
+      },
+      hass,
+    );
+    await widen([card], 900);
+    expect(drawn(card).sidebar).toBe(true);
+    const box = (width: number) =>
+      ({ left: 0, right: width, width, top: 0, bottom: 20, height: 20 }) as DOMRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === card) return box(900);
+      if (this.matches('.legend-chips')) return box(800);
+      if (this.matches('.toolbar-month-probe')) return box(200);
+      if (this.matches('.toolbar-heading')) return box(TodoConfig.calendarWidth(900));
+      return box(0);
+    });
+    (card as unknown as { _syncLegendFit(): void })._syncLegendFit();
+    await settle([card]);
+    vi.restoreAllMocks();
+    expect($(card, '.legend-button')).not.toBeNull();
+    const calendar = { form: switcherForm(card), start: startPlaces(card) };
+
+    await pick(card, 'todos');
+    expect($(card, '.todo-view')).not.toBeNull();
+    expect({ form: switcherForm(card), start: startPlaces(card) }).toEqual(calendar);
+    await pick(card, 'list');
+    expect($(card, '.legend-button')).not.toBeNull();
+    expect({ form: switcherForm(card), start: startPlaces(card) }).toEqual(calendar);
+  });
+});
