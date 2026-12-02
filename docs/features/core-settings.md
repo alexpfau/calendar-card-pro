@@ -15,6 +15,8 @@ Calendar Card Pro can display events from multiple calendar entities in Home Ass
 1. **A simple entity ID** (default styling applies)
 2. **An advanced object configuration** (custom styling per entity)
 
+Only `calendar.` entities load events. Anything else listed here, such as a to-do list, is skipped.
+
 ```yaml
 entities:
   - calendar.family # Simple entity ID (default styling)

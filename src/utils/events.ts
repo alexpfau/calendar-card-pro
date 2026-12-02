@@ -887,14 +887,30 @@ export function liveDrift(
   return drift;
 }
 
+/** Entities listed that are no calendars, each said once a page (`uniqueEntityIds`). */
+const notCalendars = new Set<string>();
+
 /**
  * Configured calendar ids, each once, in the order they first appear.
+ *
+ * Calendars only: an entity of another domain listed among them, such as a to-do list, is
+ * refused by Home Assistant's calendar API and by a live subscription alike, and was retried as a
+ * failing calendar for as long as the card was open. It is left out of every load and
+ * subscription, and said once in the console.
  *
  * @param entities Configured calendars
  * @returns Unique entity ids
  */
 function uniqueEntityIds(entities: Array<string | Types.EntityConfig>): string[] {
-  return [...new Set(entities.map((e) => (typeof e === 'string' ? e : e.entity)))];
+  const ids = [...new Set(entities.map((e) => (typeof e === 'string' ? e : e.entity)))];
+  return ids.filter((id) => {
+    if (typeof id !== 'string' || id.startsWith('calendar.')) return true;
+    if (!notCalendars.has(id)) {
+      notCalendars.add(id);
+      Logger.error(`${id} is not a calendar entity, so the card skips it`);
+    }
+    return false;
+  });
 }
 
 /**
