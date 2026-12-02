@@ -587,6 +587,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.toolbar': 'Toolbar',
   'quick_setup.review.days': '{count} days',
   'quick_setup.review.days_one': '1 day',
+  // Grid's hours on its line in the review, on the card's clock: "7:00 AM–10:00 PM".
+  'quick_setup.review.hours': '{from}–{until}',
+  'quick_setup.review.hours_note': '{layout} leaves out events entirely outside its hours.',
+  // What the card opens full size with, where something on it opens full size.
+  'quick_setup.review.full_size': 'Full Size',
+  'quick_setup.review.full_size_note': 'Full size opens on the dashboard, not in this preview.',
   'quick_setup.review.title': 'Title',
   'quick_setup.review.weather': 'Weather',
   'quick_setup.review.none': 'None',
