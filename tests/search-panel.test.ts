@@ -1062,6 +1062,44 @@ describe('the page behind', () => {
     expect(key(document.body, 'PageDown')).toBe(false);
   });
 
+  it('leaves a modal opened above it to scroll, as Home Assistant’s dialogs are', async () => {
+    // Mounted beside the panel, as Home Assistant mounts every dialog, so the panel's own dialog
+    // is not in the path of a move over it.
+    await open();
+    const above = document.createElement('dialog');
+    const body = document.createElement('div');
+    above.append(body);
+    document.body.append(above);
+    above.showModal();
+    scrollable(body, 0);
+
+    expect(wheel(body)).toBe(false);
+    expect(swipe(body)).toBe(false);
+    expect(key(body, 'PageDown')).toBe(false);
+    // Nothing above it: the panel holds the page.
+    expect(wheel(document.body)).toBe(true);
+
+    above.close();
+    expect(wheel(body)).toBe(true);
+    above.remove();
+  });
+
+  it('leaves a panel opened above it to hold the page and scroll as it does alone', async () => {
+    const below = await open();
+    // happy-dom cannot read a shadow root's focus while another shadow root holds it.
+    below.field().blur();
+    const top = await open();
+    await top.type('dent');
+    scrollable(top.root.querySelector<HTMLElement>('.results')!, 0);
+
+    expect(wheel(top.options()[0])).toBe(false);
+    expect(swipe(top.options()[0])).toBe(false);
+    // The panel above still stops what scrolls nothing in it.
+    expect(wheel(top.dialog())).toBe(true);
+    expect(wheel(top.field())).toBe(true);
+    expect(key(top.dialog(), 'PageDown')).toBe(true);
+  });
+
   /** A key pressed on an element, and whether the panel stopped it scrolling the page. */
   function key(target: EventTarget, name: string, init: KeyboardEventInit = {}): boolean {
     const event = new KeyboardEvent('keydown', {

@@ -1348,6 +1348,13 @@ describe('a panel taller than the screen', () => {
   });
 });
 
+/** Whether a wheel over the page scrolls it, as it does once no popover holds it. */
+function pageScrolls(): boolean {
+  const wheel = new WheelEvent('wheel', { bubbles: true, composed: true, cancelable: true });
+  document.body.dispatchEvent(wheel);
+  return !wheel.defaultPrevented;
+}
+
 /** A write Home Assistant answers only when the test says so. */
 function deferredWrite() {
   let settle!: (fail?: unknown) => void;
@@ -1395,6 +1402,35 @@ describe('while Home Assistant is saving', () => {
     expect(writes()).toEqual([
       { type: 'calendar/event/delete', entity_id: 'calendar.ben', uid: 'u-swim' },
     ]);
+  });
+
+  it('opens again if the browser closes it during a save, and shows the failure there', async () => {
+    // Chromium closes a modal at a second Escape with no press in between, refusing or not.
+    const { write, settle } = deferredWrite();
+    const { el, root, type, closed } = await open({}, { write });
+    await type('textarea.title', 'Swim lesson');
+    save(el);
+    await el.updateComplete;
+    const dialog = root.querySelector('dialog')!;
+    dialog.close();
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    expect(closed).not.toHaveBeenCalled();
+    expect(pageScrolls()).toBe(false);
+
+    settle({ message: 'Calendar is read-only' });
+    await vi.waitFor(() =>
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('read-only'),
+    );
+    expect(dialog.open).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('closes as Cancel does if the browser closes it with nothing under way', async () => {
+    const { root, closed } = await open({});
+    root.querySelector('dialog')!.close();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(root.querySelector('dialog')?.open).toBe(false);
+    expect(pageScrolls()).toBe(true);
   });
 
   it.each([
@@ -1596,6 +1632,8 @@ describe('switching All day off again', () => {
       updated: () => undefined,
     });
     await el.updateComplete;
+    // Opened, the title takes the focus; the time is pressed after that, as it can be.
+    await el.updateComplete;
     await press(root.querySelector('button.time')!);
     await allDay(false);
 
@@ -1625,6 +1663,47 @@ describe('moving a repeating event', () => {
 });
 
 describe('the keyboard', () => {
+  it('moves into the time editor as it opens, and back to the time once Done closes it', async () => {
+    // The time's button and the editor are drawn in turn, so the focus on one would fall to the
+    // page as it went.
+    const { el, root } = await open({});
+    const cell = root.querySelector<HTMLButtonElement>('button.cell.time')!;
+    cell.focus();
+    cell.click();
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(root.activeElement).toBe(root.querySelector('.cell.time.open input[role="switch"]'));
+
+    root.querySelector<HTMLButtonElement>('.cell.time.open button.done')!.click();
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(root.activeElement).toBe(root.querySelector('button.cell.time'));
+  });
+
+  it.each([
+    ['Save', SWIM],
+    ['Only this event', WEEKLY],
+  ])('lands on Save after a save from %s fails', async (from, entry) => {
+    // The panel takes no input while it saves, which drops the focus, and the control pressed is
+    // drawn anew or gone once it is back.
+    const { write, settle } = deferredWrite();
+    const { el, root, type, button, press } = await open({ entry }, { write });
+    await type('textarea.title', 'Swim lesson');
+    if (from !== 'Save') {
+      save(el);
+      await el.updateComplete;
+    }
+    button(from).focus();
+    await press(button(from));
+    expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(true);
+
+    settle({ message: 'Calendar is read-only' });
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(root.activeElement).toBe(button('Save'));
+  });
+
   it('lands on the choices of a question, and back where it started once it is backed out of', async () => {
     const { el, root, type } = await open({ entry: WEEKLY });
     await type('textarea.title', 'Swim lesson');
