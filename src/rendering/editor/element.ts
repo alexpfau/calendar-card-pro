@@ -13295,12 +13295,14 @@ export class CalendarCardProEditor extends LitElement {
       config: Types.Config,
       pending: Readonly<Record<string, string>>,
       keys: string,
+      lists: string,
     ): Audit.AuditGroup[] =>
       Audit.auditGroups({
         raw,
         config,
         pending,
         entryKeys: keys === '' ? [] : keys.split(',').map(Number),
+        listKeys: lists === '' ? [] : lists.split(',').map(Number),
       }),
   );
 
@@ -13311,12 +13313,13 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _auditGroups(): Audit.AuditGroup[] {
     const keys = this._entryKeysFor((this._config!.entities ?? []).length);
-    return this._audit(this._rawConfig, this._config!, this._pending, keys.join());
+    const lists = this._todoListState().keys;
+    return this._audit(this._rawConfig, this._config!, this._pending, keys.join(), lists.join());
   }
 
   /**
-   * Stored Settings: every stored line, grouped as Whole Card, All Layouts,
-   * each layout, each calendar and the lines kept as written. Each line is one button opening a
+   * Stored Settings: every stored line, grouped as Whole Card, All Layouts, each layout, each
+   * calendar, each to-do list and the lines kept as written. Each line is one button opening a
    * strip with Change Here, which mounts its field's control in place and writes where the line
    * lives, Open in its page, and Reset or Remove; Reset All per layout. The lines kept as written
    * are read-only.
@@ -13349,6 +13352,21 @@ export class CalendarCardProEditor extends LitElement {
         status(key),
         ...group.lines.map((line) => this._auditRow(line, group, key, ctx)),
       ];
+      if (group.kind === 'todo_list') {
+        const list = group.key!;
+        const name = this._listName(list);
+        return AuditView.auditGroup({
+          key,
+          title: name,
+          sub: true,
+          action: {
+            label: t('audit.go_to_list', { name }),
+            focus: `audit-list:${list}`,
+            onPress: () => this._open({ kind: 'todo_list', key: list }, `audit-list:${list}`),
+          },
+          rows,
+        });
+      }
       const entry = group.kind === 'entry' ? group.key! : undefined;
       if (entry !== undefined) {
         const name = this._entryName(entry);
@@ -13406,6 +13424,7 @@ export class CalendarCardProEditor extends LitElement {
       });
     };
     const entries = groups.filter((group) => group.kind === 'entry');
+    const lists = groups.filter((group) => group.kind === 'todo_list');
     return html`<div class="page audit" data-page="audit">
       ${PageView.pageHead(
         t('more.audit'),
@@ -13426,12 +13445,20 @@ export class CalendarCardProEditor extends LitElement {
           : nothing
       }
       ${groups.length === 0 ? PageView.pageLine(t('audit.none')) : nothing}
-      ${groups.filter((group) => group.kind !== 'entry' && group.kind !== 'kept').map(view)}
+      ${groups.filter((group) => !['entry', 'todo_list', 'kept'].includes(group.kind)).map(view)}
       ${
         entries.length > 0
           ? html`<section class="page-group" data-heading="audit:calendars">
               <h3 class="heading" tabindex="-1">${t('panel.calendars')}</h3>
               ${entries.map(view)}
+            </section>`
+          : nothing
+      }
+      ${
+        lists.length > 0
+          ? html`<section class="page-group" data-heading="audit:todo_lists">
+              <h3 class="heading" tabindex="-1">${this._string(ctx, 'todo_lists.title')}</h3>
+              ${lists.map(view)}
             </section>`
           : nothing
       }
@@ -13448,6 +13475,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _auditGroupKey(group: Audit.AuditGroup): string {
     if (group.kind === 'entry') return `audit:entry:${group.key ?? 0}`;
+    if (group.kind === 'todo_list') return `audit:todo_list:${group.key ?? 0}`;
     return `audit:${group.kind === 'layout' ? group.workspace : group.kind}`;
   }
 
@@ -13603,6 +13631,11 @@ export class CalendarCardProEditor extends LitElement {
       });
     }
     if (line.field === undefined) return kept();
+    if (group.kind === 'todo_list') {
+      return (
+        this._auditListRow(line, group, groupKey, ctx, { open, toggle, stripKey, yaml }) ?? kept()
+      );
+    }
 
     const entry = group.kind === 'entry' ? group.key! : undefined;
     const wctx = entry === undefined ? this._ctxIn(group.workspace) : ctx;
@@ -13780,6 +13813,96 @@ export class CalendarCardProEditor extends LitElement {
           ? this._renderField(field, wctx)
           : this._renderEntryField(field, entry, entryData!, ctx)
         : undefined,
+    });
+  }
+
+  /**
+   * One line of a to-do list's own entry on Stored Settings: worded as its page words it, with
+   * Change Here mounting the list's own control for it, Open going to the list's page at it, and
+   * Reset taking the member off the list's entry. A list's setting has one value wherever the card
+   * draws it, so its line names no layout.
+   *
+   * @param line - The line
+   * @param group - Its list's group
+   * @param groupKey - The group's key
+   * @param ctx - Schema context
+   * @param row - The row's strip and YAML path, as `_auditRow` keeps them
+   * @returns The row, or `undefined` where no field of the list writes it
+   */
+  private _auditListRow(
+    line: Audit.AuditLine,
+    group: Audit.AuditGroup,
+    groupKey: string,
+    ctx: SchemaCtx,
+    row: { open: boolean; toggle: () => void; stripKey: string; yaml?: string },
+  ): TemplateResult | undefined {
+    const t = this._t(ctx);
+    const list = group.key!;
+    const data = this._intern(`todo_list.${list}`, this._listData(list));
+    // The field as the list's page draws it, else as any shape of label draws it.
+    const field =
+      todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields.get(line.field!) ??
+      todoListFieldIndex(ctx.language).fields.get(line.field!);
+    if (field === undefined) return undefined;
+    const member = line.path[line.path.length - 1];
+    const label = fieldLabel(field, ctx.language);
+    const name = this._listName(list);
+    const named = t('audit.on_list', { label, name });
+    const value = Audit.outsideOptions(field.node, line.value)
+      ? t('value.from_yaml', { value: String(line.value) })
+      : this._auditWord(field, line.value, ctx);
+    const owner: WriteFrames.WriteOwner = { kind: 'todo_list', key: list };
+    const action = (
+      id: string,
+      words: string,
+      spoken: string,
+      onPress: () => void,
+    ): CalendarView.StripAction => ({ id, label: words, name: spoken, onPress });
+    const change = (): void => {
+      this._openStrip = undefined;
+      this._auditEdit = { line, group };
+      const colorKey = this._colorKeyOf(owner, field.id, ctx);
+      if (colorKey !== undefined) this._openColor = colorKey;
+      this._focusSoon([`[data-audit="${CSS.escape(line.text)}"] [data-field]`]);
+    };
+    const go = (): void => {
+      this._open({ kind: 'todo_list', key: list }, `more:${row.stripKey}`);
+      // After the page's title takes focus as it opens (`_afterMove`).
+      this._focusSoon([`[data-field="${CSS.escape(field.id)}"]`]);
+    };
+    return AuditView.auditRow({
+      path: line.text,
+      label,
+      value,
+      yaml: row.yaml,
+      tags: [],
+      menu: {
+        name: t('summary.pair', { label: named, value }),
+        stripName: this._string(ctx, 'calendars.actions', { name: named }),
+        open: row.open,
+        onToggle: row.toggle,
+        actions: [
+          action(
+            'change',
+            t('audit.change_here'),
+            t('audit.change_named', { label: named }),
+            change,
+          ),
+          action(
+            'open',
+            t('audit.open_in', { page: name }),
+            t('audit.open_named', { label: named, page: name }),
+            go,
+          ),
+          action('reset', t('reset.reset'), t('value_source.reset', { option: named }), () =>
+            this._auditReset(named, groupKey, { kind: 'todo_list', key: list, members: [member] }),
+          ),
+        ],
+      },
+      editing:
+        this._auditEdit?.line.text === line.text
+          ? this._renderListField(field, list, data, ctx)
+          : undefined,
     });
   }
 
