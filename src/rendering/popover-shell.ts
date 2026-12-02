@@ -771,6 +771,16 @@ function scrollsInside(
   return false;
 }
 
+/**
+ * Whether an event target is an open `<dialog>`.
+ *
+ * @param target - One step of an event's path
+ * @returns True for an open dialog
+ */
+function isOpenDialog(target: EventTarget): boolean {
+  return target instanceof HTMLDialogElement && target.open;
+}
+
 /** The keys that scroll a page, and which way: down, or up. Space goes up with Shift. */
 const SCROLL_KEYS: Readonly<Record<string, 1 | -1>> = {
   ' ': 1,
@@ -1009,8 +1019,9 @@ export abstract class PopoverShell extends LitElement {
    * that page: one over the backdrop, or over a part of the panel with nothing to scroll,
    * scrolled the dashboard under a panel that stayed where it was, its beak pointing at nothing.
    * Such a move is stopped; one that something inside the panel can take, its results or a
-   * sheet, is left to it, as is a key the control it was pressed on takes (`controlTakes`). A
-   * pinch, or Ctrl with the wheel, still zooms.
+   * sheet, is left to it, as is a key the control it was pressed on takes (`controlTakes`), and
+   * anything over a modal opened above the panel (`_scrollsPanel`), which holds the page itself.
+   * A pinch, or Ctrl with the wheel, still zooms.
    *
    * Listened for on the window, not the dialog: Chromium scrolls the page under the backdrop
    * without asking a listener on the dialog, whose box the backdrop is no part of. Not passive,
@@ -1036,7 +1047,14 @@ export abstract class PopoverShell extends LitElement {
   }
 
   /**
-   * Whether a move should be left to the browser: it scrolls something inside the open panel.
+   * Whether a move should be left to the browser: it scrolls something inside the open panel, or
+   * it is over a modal opened above the panel.
+   *
+   * A modal opened above, the Day Panel, search, a popover or Home Assistant's own dialog over the
+   * card opened full size, is mounted beside the panel rather than inside it, so the panel's
+   * dialog is not in the move's path. Everything below the topmost modal is inert, so a move whose
+   * path holds another open `<dialog>`, and not this one, is over the one above: that modal
+   * scrolls, and holds the page, as it would with nothing below it.
    *
    * @param ev - The wheel or the finger's move
    * @param dx - How far it scrolls across
@@ -1046,7 +1064,9 @@ export abstract class PopoverShell extends LitElement {
   private _scrollsPanel(ev: Event, dx: number, dy: number): boolean {
     const dialog = this._dialog;
     const path = ev.composedPath();
-    return !!dialog && path.includes(dialog) && scrollsInside(path, dialog, dx, dy);
+    if (!dialog) return false;
+    if (!path.includes(dialog)) return path.some(isOpenDialog);
+    return scrollsInside(path, dialog, dx, dy);
   }
 
   private readonly _onWheel = (ev: WheelEvent): void => {
