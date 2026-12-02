@@ -34,7 +34,8 @@ import { relative, sep } from 'node:path';
  * runs of one commit (46151803543, attempts 1 and 2, Nov 28), since in each one of the four
  * runners ran every file 35 to 40% slower than the other three, a different one each time. The
  * six `editor-field-index` files, split since, from the lower of two runs of their own
- * (46155827293 and 46156430514, Nov 28).
+ * (46155827293 and 46156430514, Nov 28); its lift, split later, and the main file it left, from
+ * the lower of two attempts of their own (46815753850, Dec 2).
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -59,7 +60,6 @@ export const WEIGHTS = {
   'tests/editor-field-index-walk-3.test.ts': 30,
   'tests/editor-view-withholding.test.ts': 29,
   'tests/editor-field-index-walk-2.test.ts': 28,
-  'tests/editor-field-index.test.ts': 28,
   'tests/editor-field-index-walk-1.test.ts': 26,
   'tests/editor-schema.test.ts': 26,
   'tests/editor-serialization-state.test.ts': 25,
@@ -83,6 +83,7 @@ export const WEIGHTS = {
   'tests/editor-panel-search.test.ts': 12,
   'tests/editor-visibility.test.ts': 12,
   'tests/editor-write-owners.test.ts': 12,
+  'tests/editor-field-index-lift-2.test.ts': 12,
   'tests/editor-keeps-authored-defaults.test.ts': 11,
   'tests/event-details.test.ts': 11,
   'tests/editor-gates.test.ts': 10,

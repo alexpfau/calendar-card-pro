@@ -4,7 +4,7 @@
  * what it holds, stops polling while every calendar is live, and falls back to polling, with its
  * backoff, wherever one is not.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { memoryStorage } from './memory-storage';
@@ -13,6 +13,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import * as Live from '../src/utils/live-calendars';
+import * as Logger from '../src/utils/logger';
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
@@ -194,6 +195,46 @@ afterEach(async () => {
   await vi.advanceTimersByTimeAsync(2 * Live.DISCONNECT_LINGER);
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('an entity listed that is no calendar', () => {
+  it('is neither loaded nor subscribed to, nor drawn as failing, and said once', async () => {
+    // Home Assistant refuses a to-do list on its calendar API (400) and on a live subscription.
+    const error = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    onTestFinished(() => error.mockRestore());
+    const ha = homeAssistant({
+      'calendar.anna': [at(DAY, 14, 'Anna swim')],
+      'todo.shopping': null,
+    });
+    ha.refused.add('todo.shopping');
+    const card = attach(ha.hass, { entities: ['calendar.anna', 'todo.shopping'] });
+    await settleFor(card, 100);
+
+    expect(drawn(card)).toEqual(['Anna swim']);
+    expect(failureNotice(card)).toBe('');
+    await settleFor(card, 2 * 60 * 60_000);
+    expect(ha.restCalls('todo.shopping')).toBe(0);
+    expect(ha.subs.filter((sub) => sub.message.entity_id === 'todo.shopping')).toEqual([]);
+    expect(failureNotice(card)).toBe('');
+    expect(
+      error.mock.calls.filter(([message]) => String(message).includes('todo.shopping')),
+    ).toEqual([['todo.shopping is not a calendar entity, so the card skips it']]);
+  });
+
+  it('is not named among the calendars a load that fails outright could not load', async () => {
+    const error = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    const load = vi.spyOn(EventUtils, 'fetchEventData').mockRejectedValue(new Error('Lost'));
+    onTestFinished(() => {
+      load.mockRestore();
+      error.mockRestore();
+    });
+    const ha = homeAssistant({ 'calendar.anna': [at(DAY, 14, 'Anna swim')] });
+    const card = attach(ha.hass, { entities: ['calendar.anna', 'todo.shopping'] });
+    await settleFor(card, 100);
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(failureNotice(card)).not.toContain('todo.shopping');
+  });
 });
 
 describe('a card on a Home Assistant that pushes', () => {
