@@ -43,6 +43,11 @@ import { relative, sep } from 'node:path';
  * weight, their mean. Entries under 10 s are kept, since they are nearer what those files cost than
  * `DEFAULT_WEIGHT`; every other file averaged 0.7 s.
  *
+ * The `editor-field-index-lift` files, split since, from the two attempts of 46822044696 (Dec 2),
+ * scaled that way: both dealt them to the same jobs, and two of the four met a runner taking about
+ * 100 s, so each file's time is scaled to an 80 s runner by its own job's corpus files before the
+ * lower is taken. Only two reached 10 s in either attempt.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -88,7 +93,6 @@ export const WEIGHTS = {
   'tests/todo-dock-fit.test.ts': 22,
   'tests/editor-warm-up.test.ts': 21,
   'tests/font-size-nesting.test.ts': 19,
-  'tests/editor-field-index-lift-2.test.ts': 18,
   'tests/editor-shown-set.test.ts': 17,
   'tests/month-cache-key.test.ts': 17,
   'tests/todo-projection-goldens.test.ts': 17,
@@ -100,6 +104,7 @@ export const WEIGHTS = {
   'tests/editor-gates.test.ts': 13,
   'tests/editor-month-day-list.test.ts': 13,
   'tests/grid-draw-add.test.ts': 13,
+  'tests/editor-field-index-lift-3.test.ts': 13,
   'tests/editor-grid-badge-scope.test.ts': 12,
   'tests/editor-pick-todos.test.ts': 12,
   'tests/editor-split-review.test.ts': 12,
@@ -111,16 +116,14 @@ export const WEIGHTS = {
   'tests/event-details.test.ts': 11,
   'tests/layout-switch.dst.test.ts': 11,
   'tests/split-membership.dst.test.ts': 11,
-  'tests/editor-field-index-lift-3.test.ts': 11,
-  'tests/editor-field-index-lift-4.test.ts': 11,
   'tests/editor-search-jump.test.ts': 10,
   'tests/view-days-to-show-host.test.ts': 10,
-  'tests/editor-field-index-lift-1.test.ts': 10,
   'tests/editor-language-files.test.ts': 9,
   'tests/editor-misplaced-notice.test.ts': 9,
   'tests/editor-pages.test.ts': 9,
   'tests/editor-search-full.test.ts': 9,
   'tests/todo-zero-impact-search.test.ts': 9,
+  'tests/editor-field-index-lift-2.test.ts': 9,
   'tests/compact-payloads.test.ts': 8,
   'tests/todo-drag.test.ts': 8,
   'tests/todo-seams.test.ts': 8,
