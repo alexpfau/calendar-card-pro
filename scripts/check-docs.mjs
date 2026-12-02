@@ -280,6 +280,23 @@ function normalise(value) {
 const isStructural = (raw) => raw.startsWith('[') || raw.startsWith('{');
 
 /**
+ * The `todos:` members whose static default is `undefined` because the stylesheet decides what
+ * applies, each with its documented default (backlog item 605). `todos/density.ts` ›
+ * `densityStyle` writes a custom property only where the member is set, so absence leaves
+ * `todos/styles.ts` in place: the density's size, each list's own heading ink, or the theme's
+ * text color.
+ */
+const TODO_RUNTIME_FALLBACKS = new Map([
+  ['sidebar_list_name_font_size', 'from `sidebar_density`'],
+  ['sidebar_list_name_color', "each list's own color"],
+  ['sidebar_todo_font_size', 'from `sidebar_density`'],
+  ['sidebar_todo_color', '`var(--primary-text-color)`'],
+  ['sidebar_secondary_font_size', 'from `sidebar_density`'],
+  ['sidebar_secondary_color', '`var(--secondary-text-color)`'],
+  ['sidebar_row_height', 'from `sidebar_density`'],
+]);
+
+/**
  * Options whose static default is `undefined` because the real value is decided at
  * runtime, each one traced to the code that decides it.
  *
@@ -1721,13 +1738,24 @@ function readTodosRows() {
 }
 
 function checkTodosDefaults(defaults, rows) {
-  for (const [key, raw] of defaults) {
-    if (!rows.has(key)) {
+  for (const [key, written] of defaults) {
+    const unset = written === 'undefined';
+    const raw = unset ? TODO_RUNTIME_FALLBACKS.get(key) : written;
+    if (unset && raw === undefined) {
+      error(
+        `todos → ${key}: TODO_DEFAULTS.todos leaves it undefined, and TODO_RUNTIME_FALLBACKS ` +
+          'does not say what applies instead',
+      );
+    } else if (!rows.has(key)) {
       error(
         `todos → ${key}: in TODO_DEFAULTS.todos but has no row in docs/reference/configuration.md`,
       );
     } else if (normalise(rows.get(key).def) !== normalise(raw)) {
-      error(`todos → ${key}: docs say ${rows.get(key).def} but TODO_DEFAULTS.todos has \`${raw}\``);
+      error(
+        unset
+          ? `todos → ${key}: docs say ${rows.get(key).def} but TODO_RUNTIME_FALLBACKS has ${raw}`
+          : `todos → ${key}: docs say ${rows.get(key).def} but TODO_DEFAULTS.todos has \`${raw}\``,
+      );
     }
   }
   for (const key of rows.keys()) {

@@ -780,7 +780,8 @@ Rename · Delete · Due dates**.
 ### The To-dos Page
 
 The **To-dos** page holds what applies to every list: how the sidebar starts (**Sidebar**,
-**Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), **Show Completed
+**Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), how the sidebar
+and the list rail look (**Density** and its text, under **Text & Spacing**), **Show Completed
 To-dos** on calendar days, and the lock, **Allow Editing To-dos** and **Allow Deleting To-dos**. It
 is under **Whole Card** on every card with lists, since its settings are the whole card's, in every
 layout and on the card opened full size. On a card with a calendar the **To-dos** row of the

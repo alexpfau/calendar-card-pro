@@ -2221,6 +2221,9 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     expect(value(todo, '.todo-rail .todo-rail-row + .todo-rail-row', 'margin-block-start')).toEqual(
       gap,
     );
+    // The rail in the sidebar's column draws them at its density's height (backlog item 605), the
+    // same gap apart.
+    expect(value(todo, '.todo-rail .todo-rail-row', 'min-block-size')).toEqual(['36px']);
     // The title menu holds the same rows in a column that far apart already.
     expect(value(todo, '.todo-menu .todo-menu-choices', 'gap')).toEqual(gap);
   });

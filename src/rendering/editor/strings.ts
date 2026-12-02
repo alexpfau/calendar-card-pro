@@ -155,6 +155,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.map_marker': 'Map Marker',
   'value.text_height': 'Text Height',
   'value.first_calendar_color': "First Calendar's Color",
+  'value.list_color': "Each List's Color",
   'value.text_or_calendar_color': 'Text Color, or Calendar Color in Lanes',
   'quick_setup.dismiss': 'Dismiss Quick Setup',
   'nav.back': 'Back',
@@ -1736,6 +1737,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.todos.aliases': 'task, tasks, reminder, reminders, checklist, chores, errands, to-do view',
   'heading.todos_sidebar': 'Sidebar',
   'heading.todos_view': 'To-dos View',
+  'heading.todos_text_spacing': 'Text & Spacing',
   'heading.todos_in_calendar': 'In the Calendar',
   'heading.todos_changing': 'Changing To-dos',
   'todos.sidebar': 'Sidebar',
@@ -1761,6 +1763,34 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.view_in.option.card.label': 'Card & Full Size',
   'todos.view_in.option.full_size.label': 'Full Size Only',
   'todos.view_in.aliases': 'small card, compact card, overlay, to-dos entry',
+  'todos.sidebar_density': 'Density',
+  'todos.sidebar_density.helper':
+    'Default fits the room around your lists; Compact fits more to-dos with smaller text. Both set the sidebar and the To-dos view’s list rail.',
+  'todos.sidebar_density.option.default.label': 'Default',
+  'todos.sidebar_density.option.compact.label': 'Compact',
+  'todos.sidebar_density.aliases': 'dense, spacing, zoom, smaller, fit more',
+  'todos.sidebar_list_name_font_size': 'List Name Font Size',
+  'todos.sidebar_list_name_font_size.helper':
+    'Each list’s name in the sidebar and the list rail, and Today mode’s headings.',
+  'todos.sidebar_list_name_color': 'List Name Color',
+  'todos.sidebar_list_name_color.helper':
+    'Every list’s name in the sidebar and the list rail. Each list’s rings keep its own color.',
+  'todos.sidebar_todo_font_size': 'To-do Font Size',
+  'todos.sidebar_todo_font_size.helper':
+    'Each to-do’s title in the sidebar, and its ring. Left empty, it follows Event Font Size.',
+  'todos.sidebar_todo_color': 'To-do Color',
+  'todos.sidebar_todo_color.helper':
+    'Open to-dos in the sidebar. Done ones keep their dimmed color.',
+  'todos.sidebar_secondary_font_size': 'Secondary Font Size',
+  'todos.sidebar_secondary_font_size.helper':
+    'Due words, Today mode’s list names, counts and “+N more”. Left empty, it follows Time Font Size.',
+  'todos.sidebar_secondary_color': 'Secondary Color',
+  'todos.sidebar_secondary_color.helper':
+    'The same text. Overdue words and counts keep the overdue color.',
+  'todos.sidebar_row_height': 'Row Height',
+  'todos.sidebar_row_height.helper':
+    'Each one-line row in the sidebar, the whole of what you tap to check one off, at least 24 px. Rows keep it however much room there is; headers and gaps still fit the room.',
+  'todos.sidebar_row_height.aliases': 'touch target, tap target, row size',
   'todos.show_completed': 'Show Completed To-dos',
   'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
   'todos.show_completed.aliases': 'done, checked, finished',

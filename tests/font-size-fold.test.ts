@@ -893,10 +893,13 @@ describe('the stylesheet reads a font size only as a font size', () => {
         }
       }
     }
-    // The carriers it finds: the to-do surfaces' own sizes, and nothing the axis reads.
+    // The carriers it finds: the to-do surfaces' own sizes, and the sidebar's density sizes (backlog
+    // item 605), which only a font size reads, and nothing the axis reads.
     expect([...carriers].filter((name) => !FONT_PROPERTIES.includes(name)).sort()).toEqual([
       '--todo-host-font-size-event',
       '--todo-host-font-size-time',
+      '--todo-sb-meta-size',
+      '--todo-sb-title-size',
     ]);
     expect(
       declared.filter(

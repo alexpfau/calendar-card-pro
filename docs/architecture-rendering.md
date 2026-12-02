@@ -324,6 +324,16 @@ the card's whole body.
   Lists mode shares it max-min fairly, each list keeping at least `todos.sidebar_min_rows`
   (`fillLists`); Today mode fills by priority, Overdue and Today never cut and Coming Up taking what
   is left (`fillToday`). Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
+- **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
+  `density.ts`), so the fill counts as many rows as fit at the least, and `fill.ts` › `fit` shares
+  what is left out to the rows, headers and gaps it drew, in whole pixels
+  written as custom properties (`--todo-sb-give-*`). Only drawn blocks and rows read them, never a
+  probe, and the scroller's height does not depend on its content, so a fit can never change the
+  reading it was made from. Where even every part grown in full leaves more than `FIT_MIN` pixels,
+  or `FIT_SHARE` of the height, the panel (`.todo-sb::before`) ends under the last block; the
+  previous fit's side gets a `FIT_MARGIN` either way, so a sidebar on the line does not flicker.
+  The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
+  same reading.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
   reconnect, starts from the card's last reading and draws its plan in its first frame; only a
   card's first sidebar waits a frame, unseen, for its reading. It fades in only as a viewer opens

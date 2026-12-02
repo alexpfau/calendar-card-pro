@@ -22,8 +22,9 @@
 import type { TemplateResult } from 'lit';
 
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
 import { NO_DUE } from './due';
-import { fillLists, fillWithMore, room } from './fill';
+import { type Fit, NO_FIT, fillLists, fillWithMore, fit as fitRoom, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
@@ -92,6 +93,20 @@ interface Readings {
  */
 const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolean }>();
 
+/**
+ * Whether two fits draw alike.
+ *
+ * @param a - One fit
+ * @param b - The other
+ * @returns `true` where every growth and the panel's end are the same
+ */
+const sameFit = (a: Fit, b: Fit): boolean =>
+  a.panelEnd === b.panelEnd &&
+  a.give.row === b.give.row &&
+  a.give.head === b.give.head &&
+  a.give.gap === b.give.gap &&
+  a.give.foot === b.give.foot;
+
 /** A block as last planned: its rows by key, kept while the sidebar is held. */
 interface PlannedBlock {
   readonly key: string;
@@ -114,6 +129,11 @@ interface Plan {
   /** Whether its rows are one line each, and how tall they are: held with the plan. */
   readonly one: boolean;
   readonly rowPx?: number;
+  /** What its rows, headers and gaps grow by, and where its panel ends: held with it (605). */
+  readonly fit: Fit;
+  /** The reading it was made from, so a fit that changed with the to-dos eases and one a new
+      measurement changed does not. */
+  readonly measuredBy?: Readings;
 }
 
 /** The sidebar's handle, with what the card's Reset and the overlay read. */
@@ -136,7 +156,7 @@ export function createSidebar(
   handoff: (destination: string) => void,
 ): SidebarSurface {
   const { host, kit } = session;
-  const { html, nothing, repeat } = kit.lit;
+  const { html, nothing, repeat, styleMap } = kit.lit;
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
@@ -151,6 +171,8 @@ export function createSidebar(
    */
   let measuredHere = false;
   let plan: Plan | undefined;
+  /** Whether the last plan's fit changed with the to-dos rather than with a measurement. */
+  let easeFit = false;
   /** How many plans have been made fresh: a landing puts back only what it changed in its own. */
   let generation = 0;
   /**
@@ -554,6 +576,49 @@ export function createSidebar(
   };
 
   /**
+   * The room the fill left, shared out to the rows, headers and gaps it drew (backlog item 605,
+   * `fill.ts` › `fill`), from the same readings the fill counted with: each block's header, its
+   * rows, its status row and its "+N more" line. A row height the author set keeps its rows as
+   * they are; the rest still grows.
+   *
+   * @param blocks - The blocks drawn
+   * @param counts - The rows each draws
+   * @param one - Whether its rows are one line each
+   * @param fitted - Whether the panel ended early last time
+   * @returns The fit
+   */
+  const fitOf = (
+    blocks: readonly SidebarBlock[],
+    counts: readonly number[],
+    one: boolean,
+    fitted: boolean,
+  ): Fit => {
+    if (!readings || !measuredHere || blocks.length === 0) return NO_FIT;
+    const todos = session.todos();
+    const growth = SIDEBAR_GROWTH[densityOf(todos)];
+    const rowPx = one ? readings.row : readings.row2;
+    const rows = counts.reduce((sum, count) => sum + count, 0);
+    const used =
+      blocks.length * readings.header +
+      rows * rowPx +
+      blocks.filter((block) => block.status).length * readings.status +
+      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
+    return fitRoom(
+      readings.height,
+      used,
+      blocks.length,
+      rows,
+      {
+        row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
+        head: growth.head,
+        gap: growth.gap,
+        foot: growth.foot,
+      },
+      fitted,
+    );
+  };
+
+  /**
    * The blocks to draw, and the rows of each: a fresh plan, or the held one with each row's
    * values as they are now and a placeholder where one left.
    *
@@ -578,6 +643,9 @@ export function createSidebar(
     if (!plan || plan.provisional || !held(model)) {
       const counts = share(fresh, mode);
       const one = mode === 'lists' && !twoLine;
+      const next = fitOf(fresh, counts, one, plan?.fit.fitted ?? false);
+      easeFit =
+        !!plan && !plan.provisional && plan.measuredBy === readings && !sameFit(plan.fit, next);
       goneHeights.clear();
       landingsHeld.clear();
       generation += 1;
@@ -588,6 +656,8 @@ export function createSidebar(
         provisional: !readings || !measuredHere,
         one,
         rowPx: readings && (one ? readings.row : readings.row2),
+        fit: next,
+        measuredBy: readings,
         blocks: fresh.map((block, at) => ({
           key: block.key,
           slots: block.rows.slice(0, counts[at]).map((row) => row.key),
@@ -1237,6 +1307,10 @@ export function createSidebar(
       // The line mode and row height the plan was made with, held with it (spec §6.6).
       const one = plan ? plan.one : mode === 'lists' && !twoLine;
       const rowPx = plan ? plan.rowPx : readings && (one ? readings.row : readings.row2);
+      // What the room left gives each part, and where the panel ends, held with the plan (605).
+      const { give, panelEnd } = plan ? plan.fit : NO_FIT;
+      const todos = session.todos();
+      const px = (value: number) => (value ? `${value}px` : undefined);
       // Every due word Lists mode could draw, measured apart from the rows (spec §6.4).
       dues =
         mode === 'lists'
@@ -1250,8 +1324,16 @@ export function createSidebar(
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const n = todayCount(lists);
       return html`<div
-        class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${readings ? '' : ' unmeasured'}`}
-        style=${rowPx ? `--todo-sb-row:${rowPx}px` : ''}
+        class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${densityOf(todos) === 'compact' ? ' density-compact' : ''}${easeFit ? ' todo-sb-ease' : ''}${readings ? '' : ' unmeasured'}`}
+        style=${styleMap({
+          '--todo-sb-row': px(rowPx ?? 0),
+          '--todo-sb-give-row': px(give.row),
+          '--todo-sb-give-head': px(give.head),
+          '--todo-sb-give-gap': px(give.gap),
+          '--todo-sb-give-foot': px(give.foot),
+          '--todo-sb-panel-end': px(panelEnd),
+          ...densityStyle(todos, host.config()),
+        })}
         ?inert=${host.inert()}
         @pointerdown=${(ev: Event) => {
           ev.stopPropagation();

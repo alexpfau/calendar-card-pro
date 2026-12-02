@@ -491,7 +491,91 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline-start: 8px;
     }
 
-    /* The title menu's choices are a column already 4px apart. */
+    /*
+      The rail stands in the sidebar's column and takes its density (backlog item 605): its list
+      rows on the sidebar's grid, in its name size and the author's name color where set, 36px tall
+      and 4px apart, as the toolbar's menus set theirs, so a selected row and a hovered one beside it
+      never touch (backlog item 544);
+      their counts in the secondary text's size; and its four tiles two by two. The title menu a
+      narrow card opens draws the same rows and tiles at its own sizes, its choices a column 4px
+      apart already.
+    */
+    .todo-rail {
+      --todo-sb-name-size: 14px;
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
+      --todo-axis: 18px;
+      --todo-lead: 34px;
+      --todo-edge: 10px;
+      --todo-mark: 20px;
+      --todo-mark-dot: 10px;
+      padding: 6px;
+    }
+
+    .todo-rail.density-compact {
+      --todo-sb-name-size: 13.5px;
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9));
+      --todo-axis: 16px;
+      --todo-lead: 32px;
+      --todo-edge: 8px;
+      --todo-mark: 18px;
+    }
+
+    .todo-rail .todo-tiles {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8em), 1fr));
+      gap: 6px;
+    }
+
+    .todo-rail .todo-tile {
+      gap: 4px 6px;
+      min-block-size: 52px;
+      padding: 6px var(--todo-edge);
+      border-radius: 10px;
+    }
+
+    .todo-rail .todo-tile-disc {
+      inline-size: 24px;
+      block-size: 24px;
+    }
+
+    .todo-rail .todo-tile-disc .todo-icon {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+
+    .todo-rail .todo-tile-count {
+      font-size: 18px;
+    }
+
+    .todo-rail .todo-tile-name {
+      font-size: 13px;
+    }
+
+    .todo-rail .todo-rail-heading {
+      min-block-size: 36px;
+      margin-block-start: 6px;
+      font-size: 13px;
+    }
+
+    .todo-rail .todo-rail-row {
+      min-block-size: 36px;
+      border-radius: 8px;
+      font-size: var(--todo-sb-name-size);
+    }
+
+    .todo-rail .todo-rail-row > .todo-list-name.todo-list-heading {
+      color: var(--todo-sb-name-color, var(--todo-heading-ink));
+    }
+
+    .todo-rail .todo-rail-row > .todo-counts {
+      gap: 4px;
+      padding-inline-start: 6px;
+      font-size: var(--todo-sb-meta-size);
+    }
+
+    .todo-rail .todo-rail-row .todo-count {
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+    }
+
     .todo-rail .todo-rail-row + .todo-rail-row {
       margin-block-start: 4px;
     }
@@ -951,11 +1035,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    /* In the sidebar and the To-dos view, a to-do's text starts 4px closer to its ring, about as
-       far from it as a reminders list sets its titles (backlog item 498): the cell gives up 4px at
-       its end, and keeps the ring where it was with as much at its start. Still a 40px target.
-       The List and Columns days size their own cell, to an event row's rhythm. */
-    .todo-sb .todo-check,
+    /* In the To-dos view, a to-do's text starts 4px closer to its ring, about as far from it as a
+       reminders list sets its titles (backlog item 498): the cell gives up 4px at its end, and
+       keeps the ring where it was with as much at its start. Still a 40px target. The sidebar sets
+       its cell by its density, and the List and Columns days size their own, to an event row's
+       rhythm. */
     .todo-view-surface .todo-check {
       inline-size: 36px;
       padding-inline-start: 4px;
@@ -2057,6 +2141,94 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: column;
       overflow: hidden;
       border-radius: inherit;
+      isolation: isolate;
+    }
+
+    /*
+      Its two densities (backlog item 605), each a set of least sizes: the room the fill leaves goes
+      to the rows, headers and gaps on top of these (--todo-sb-give-*, density.ts says how far each
+      grows), and the author's style members set their parts over either (density.ts ›
+      densityStyle). Default reads the card's event and time sizes a pixel smaller, on rows of 32px;
+      Compact nine tenths of them, on rows of 28px. A card size no calc() can step, a keyword such as
+      large, is set over either as it is (density.ts › stepsFontSize), since the step would be
+      invalid and the text would inherit some other size. A row height the author set is a row's
+      least height in either, never under 24px, and a two-line row takes the density's step more.
+    */
+    .todo-sb.todo-surface {
+      --todo-sb-tab-size: 13px;
+      --todo-sb-tab-height: 32px;
+      --todo-sb-tab-gap: 10px;
+      --todo-sb-tab-inset: 10px;
+      --todo-sb-tab-after: 4px;
+      --todo-sb-inset: 6px;
+      --todo-sb-gap: 6px;
+      --todo-sb-foot: 2px;
+      --todo-sb-radius: 10px;
+      --todo-sb-head: 32px;
+      --todo-sb-name-size: 14px;
+      --todo-sb-title-size: max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px));
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
+      --todo-sb-title-leading: 1.28;
+      --todo-sb-meta-leading: 1.25;
+      --todo-sb-one: max(24px, var(--todo-sb-row-height, 32px));
+      --todo-sb-two-step: 6px;
+      --todo-sb-status: 34px;
+      --todo-sb-more: 28px;
+      --todo-sb-chevron: 16px;
+      --todo-sb-add-icon: 18px;
+      --todo-sb-check-inset: 2px;
+      --todo-sb-meta-mark: 12px;
+      --todo-axis: 18px;
+      --todo-lead: 34px;
+      --todo-edge: 10px;
+      --todo-mark: 20px;
+      --todo-mark-dot: 10px;
+    }
+
+    .todo-sb.todo-surface.density-compact {
+      --todo-sb-tab-size: 12px;
+      --todo-sb-tab-height: 28px;
+      --todo-sb-tab-gap: 8px;
+      --todo-sb-tab-after: 2px;
+      --todo-sb-foot: 0px;
+      --todo-sb-radius: 8px;
+      --todo-sb-name-size: 13.5px;
+      --todo-sb-title-size: max(12.5px, calc(var(--calendar-card-font-size-event, 14px) * 0.9));
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9));
+      --todo-sb-title-leading: 1.2;
+      --todo-sb-meta-leading: 1.15;
+      --todo-sb-one: max(24px, var(--todo-sb-row-height, 28px));
+      --todo-sb-two-step: 4px;
+      --todo-sb-status: 32px;
+      --todo-sb-chevron: 14px;
+      --todo-sb-add-icon: 16px;
+      --todo-sb-check-inset: 0px;
+      --todo-sb-meta-mark: 11px;
+      --todo-axis: 16px;
+      --todo-lead: 32px;
+      --todo-edge: 8px;
+      --todo-mark: 18px;
+    }
+
+    /*
+      The panel is drawn here rather than by the region (backlog item 605), so it can end under its
+      last block, --todo-sb-panel-end above the foot, where a short list would otherwise sit at the
+      top of an empty column (fill.ts › fit). The region keeps its size, so the scroller and the
+      fill's room never change with it. A browser without :has keeps the region's own panel, whole.
+    */
+    @supports selector(:has(*)) {
+      .todo-sidebar:has(> .todo-sb) {
+        background: none;
+      }
+
+      .todo-sb::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 var(--todo-sb-panel-end, 0px);
+        z-index: -1;
+        border-radius: inherit;
+        background: var(--todo-tint);
+      }
     }
 
     /* A viewer opening it, by ◧, is the one time it fades in (spec 6.9). The
@@ -2081,15 +2253,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-mode {
       display: flex;
       align-self: flex-start;
-      gap: 12px;
-      max-inline-size: calc(100% - 32px);
-      margin: 0 16px 8px;
+      gap: var(--todo-sb-tab-gap);
+      max-inline-size: calc(100% - 2 * var(--todo-sb-tab-inset));
+      margin: 0 var(--todo-sb-tab-inset) var(--todo-sb-tab-after);
     }
 
     .todo-sb-segment {
       flex: 0 1 auto;
-      min-inline-size: 44px;
-      min-block-size: 36px;
+      min-inline-size: 36px;
+      min-block-size: var(--todo-sb-tab-height);
       padding-inline: 4px 6px;
       overflow: hidden;
       border: 0;
@@ -2097,7 +2269,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       background: none;
       color: var(--secondary-text-color);
       font: inherit;
-      font-size: 13px;
+      font-size: var(--todo-sb-tab-size);
       font-weight: 600;
       text-align: start;
       text-overflow: ellipsis;
@@ -2133,19 +2305,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: -2px;
     }
 
-    @media (pointer: coarse) {
-      .todo-sb-segment {
-        min-block-size: 44px;
-      }
-    }
-
     /* Where Today is not offered, the panel's heading is a word, where the tabs' words stand. */
     .todo-sb-title {
       display: flex;
       align-items: center;
-      min-block-size: 36px;
-      margin: 0 20px 8px;
-      font-size: 13px;
+      min-block-size: var(--todo-sb-tab-height);
+      margin: 0 calc(var(--todo-sb-tab-inset) + 4px) var(--todo-sb-tab-after);
+      font-size: var(--todo-sb-tab-size);
       font-weight: 600;
     }
 
@@ -2184,10 +2350,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        chrome, its header, padding and the gap under it, which the fill counts: the probe that
        measures a header holds a block whole, margin included. */
     .todo-sb-block {
-      margin: 0 8px 8px;
-      padding-block-end: 4px;
-      border-radius: 12px;
+      margin: 0 var(--todo-sb-inset) var(--todo-sb-gap);
+      padding-block-end: var(--todo-sb-foot);
+      border-radius: var(--todo-sb-radius);
       background: var(--todo-tint);
+    }
+
+    /* The blocks drawn take the room the fill left (--todo-sb-give-*); the probes, which are never
+       children of the scroller itself, keep their least sizes, so the fill always counts at them. */
+    .todo-sb-scroll > .todo-sb-block {
+      margin-block-end: calc(var(--todo-sb-gap) + var(--todo-sb-give-gap, 0px));
+      padding-block-end: calc(var(--todo-sb-foot) + var(--todo-sb-give-foot, 0px));
+    }
+
+    .todo-sb-scroll > .todo-sb-block > .todo-sb-head {
+      min-block-size: calc(var(--todo-sb-head) + var(--todo-sb-give-head, 0px));
     }
 
     .todo-sb-measure {
@@ -2202,7 +2379,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-head {
       display: flex;
       align-items: center;
-      min-block-size: 44px;
+      min-block-size: var(--todo-sb-head);
     }
 
     .todo-sb-heading {
@@ -2210,8 +2387,38 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 1 1 auto;
       min-inline-size: 0;
       margin: 0;
-      font-size: 16px;
+      font-size: var(--todo-sb-name-size);
       font-weight: 600;
+    }
+
+    /* A header's title and + keep the header's least height as it grows, centered in it, so their
+       pills stay the size they are; the + takes the whole height as its target. */
+    .todo-sb-head .todo-route {
+      min-block-size: var(--todo-sb-head);
+    }
+
+    .todo-sb-head .todo-chevron {
+      inline-size: var(--todo-sb-chevron);
+      block-size: var(--todo-sb-chevron);
+    }
+
+    .todo-sb-head .todo-route > .todo-chevron {
+      margin-inline-start: 0;
+    }
+
+    .todo-sb-head .todo-counts {
+      gap: 4px;
+      font-size: var(--todo-sb-meta-size);
+    }
+
+    .todo-sb-head .todo-count {
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+    }
+
+    /* A list's name, and its chevron, in the author's color where one is set, in place of each
+       list's own; Today mode's section words keep theirs. */
+    .todo-sb-block[data-block-key^='list:'] > .todo-sb-head .todo-list-heading {
+      color: var(--todo-sb-name-color, var(--todo-heading-ink));
     }
 
     .todo-sb-plain {
@@ -2320,6 +2527,32 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       transition: background-color 120ms ease;
     }
 
+    /* In the sidebar's header of 32px: a pill 24px tall, and the + a 24px circle centered in a
+       target as wide as the header is tall and as tall as the header grows (backlog item 605). */
+    .todo-sb-head button.todo-route {
+      padding-inline-end: 2px;
+    }
+
+    .todo-sb-head button.todo-route::before {
+      inset-block: calc(50% - 12px);
+    }
+
+    .todo-sb-head .todo-add-to {
+      align-self: stretch;
+      inline-size: var(--todo-sb-head);
+      block-size: auto;
+      min-block-size: var(--todo-sb-head);
+    }
+
+    .todo-sb-head .todo-add-to::before {
+      inset: calc(50% - 12px);
+    }
+
+    .todo-sb-head .todo-add-to .todo-icon {
+      inline-size: var(--todo-sb-add-icon);
+      block-size: var(--todo-sb-add-icon);
+    }
+
     @media (hover: hover) {
       .todo-sb-head button.todo-route:hover::before,
       .todo-card-head button.todo-route:hover::before,
@@ -2361,23 +2594,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: 2px;
     }
 
-    /* "+N more" under a block cut short, in the time's size, starting under the rings: one line,
-       as its probe measures it, and an emptied one held keeps that line's height (::before). */
+    /* "+N more" under a block cut short, in the secondary text's size, starting under the titles:
+       one line, as its probe measures it, and an emptied one held keeps that line's height
+       (::before). */
     .todo-sb-more {
       display: flex;
       align-items: center;
       box-sizing: border-box;
       inline-size: 100%;
-      min-block-size: 28px;
+      min-block-size: var(--todo-sb-more);
       margin: 0;
       padding-block: 0;
-      padding-inline: 12px 8px;
+      padding-inline: var(--todo-lead) 8px;
       border: 0;
       border-radius: 8px;
       background: none;
-      color: var(--secondary-text-color);
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
       font: inherit;
-      font-size: var(--calendar-card-font-size-time, 12px);
+      font-size: var(--todo-sb-meta-size);
       text-align: start;
       white-space: nowrap;
       overflow: hidden;
@@ -2403,8 +2637,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-status {
       display: flex;
       align-items: center;
-      min-block-size: 44px;
-      padding-inline: 12px;
+      min-block-size: var(--todo-sb-status);
+      padding-inline: var(--todo-edge);
       color: var(--secondary-text-color);
     }
 
@@ -2436,30 +2670,111 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /*
-      A one-line row is 36px tall, not 44px: a ring of 1.25em with as much again between rings,
-      as a reminders list spaces its rows, and still a tap target well past 24px. The probe's row
-      takes it, so --todo-sb-row and the fill count it; its check cell and details button shrink
-      with it. Its button drops its 4px block padding: a read-only row holds its check cell inside
-      the button, and a failed save's status line under the title still fits in 36px, so a row
-      never grows while the sidebar is held. Two-line rows, Today mode's always, keep the 44px
-      their two lines need.
+      A row's least height is its density's (backlog item 605): a one-line row's, 32px or 28px, or
+      the author's row height, and a two-line row, Today mode's always, that and the density's step.
+      Its check cell and details button take it too. A one-line row's button drops its block padding:
+      a read-only row holds its check cell inside the button, and a failed save's status line under
+      the title still fits, so a row never grows while the sidebar is held. The probes' rows take
+      their least heights, so --todo-sb-row and the fill count at them.
     */
-    .todo-row.todo-sb-one {
-      min-block-size: 36px;
+    .todo-sb .todo-row {
+      --todo-sb-least: calc(var(--todo-sb-one) + var(--todo-sb-two-step));
+      min-block-size: var(--todo-sb-least);
     }
 
-    .todo-sb.one-line .todo-rows .todo-body,
-    .todo-sb-one .todo-body {
-      min-block-size: 36px;
+    .todo-sb .todo-row.todo-sb-one,
+    .todo-sb.one-line .todo-rows > .todo-row {
+      --todo-sb-least: var(--todo-sb-one);
+    }
+
+    .todo-sb .todo-row > .todo-body {
+      min-block-size: var(--todo-sb-least);
+      padding-block: 2px;
+    }
+
+    .todo-sb .todo-row.todo-sb-one > .todo-body,
+    .todo-sb.one-line .todo-rows > .todo-row > .todo-body {
       padding-block: 0;
     }
 
     /*
-      Every row in a mode is as tall as its probe measured, the fill counting on it (spec 6.4): an
+      Every row drawn is as tall as its probe measured, the fill counting on it (spec 6.4): an
       undated row in two-line rows has no line under its title, and would otherwise be shorter.
+      On top, the room the fill left (--todo-sb-give-row, fill.ts › fit), which the probes, outside
+      .todo-rows, never take. Its details button is the row's height, by the same sum.
     */
     .todo-sb .todo-rows > .todo-row {
-      min-block-size: var(--todo-sb-row, 44px);
+      min-block-size: calc(var(--todo-sb-row, var(--todo-sb-least)) + var(--todo-sb-give-row, 0px));
+    }
+
+    .todo-sb .todo-rows > .todo-row > .todo-body {
+      min-block-size: calc(var(--todo-sb-row, var(--todo-sb-least)) + var(--todo-sb-give-row, 0px));
+    }
+
+    /* The sidebar's text, at its density's sizes or the author's, in the author's colors where set:
+       an open title's, and the secondary text's, never the overdue ink's or a done title's. */
+    .todo-sb .todo-check {
+      --todo-ring-size: 1.2em;
+      inline-size: calc(var(--todo-lead) - var(--todo-sb-check-inset));
+      padding-inline-start: var(--todo-sb-check-inset);
+      font-size: var(--todo-sb-title-size);
+    }
+
+    .todo-sb .todo-title {
+      font-size: var(--todo-sb-title-size);
+      line-height: var(--todo-sb-title-leading);
+    }
+
+    .todo-sb .todo-row:not(.todo-completed) .todo-title {
+      color: var(--todo-sb-title-color, var(--primary-text-color));
+    }
+
+    .todo-sb .todo-meta,
+    .todo-sb .todo-line-status {
+      font-size: var(--todo-sb-meta-size);
+      line-height: var(--todo-sb-meta-leading);
+    }
+
+    .todo-sb .todo-meta {
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+    }
+
+    .todo-sb .todo-meta > .todo-label {
+      --calendar-card-label-image-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-meta > .todo-label .label-image {
+      inline-size: var(--todo-sb-meta-mark);
+      block-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-meta > .todo-label .label-icon {
+      --mdc-icon-size: var(--todo-sb-meta-mark);
+    }
+
+    /* A change of room the to-dos made eases as their rows do (motion.ts › GLIDE_MS, GLIDE_EASING);
+       one a measurement made is drawn at once, as the fill's new rows are. */
+    .todo-sb-ease .todo-sb-scroll > .todo-sb-block,
+    .todo-sb-ease .todo-sb-scroll > .todo-sb-block > .todo-sb-head,
+    .todo-sb-ease .todo-rows > .todo-row,
+    .todo-sb-ease .todo-rows > .todo-row > .todo-body {
+      transition-property: min-block-size, margin-block-end, padding-block-end;
+      transition-duration: 280ms;
+      transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+    }
+
+    .todo-sb-ease::before {
+      transition: inset-block-end 280ms cubic-bezier(0.33, 1, 0.68, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .todo-sb-ease .todo-sb-scroll > .todo-sb-block,
+      .todo-sb-ease .todo-sb-scroll > .todo-sb-block > .todo-sb-head,
+      .todo-sb-ease .todo-rows > .todo-row,
+      .todo-sb-ease .todo-rows > .todo-row > .todo-body,
+      .todo-sb-ease::before {
+        transition: none;
+      }
     }
 
     .todo-sb-placeholder {

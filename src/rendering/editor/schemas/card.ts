@@ -64,6 +64,9 @@ export const TODO_SIDEBAR_MODE_VALUES = ['lists', 'today'] as const;
 /** Where the To-dos view is offered (`todos.view_in`). */
 export const TODO_VIEW_VALUES = ['card', 'full_size'] as const;
 
+/** The sidebar's and the rail's sizes (`todos.sidebar_density`, backlog item 605). */
+export const TODO_SIDEBAR_DENSITY_VALUES = ['default', 'compact'] as const;
+
 /**
  * Builds the Card & Header panel schema: the title and the card's own background, then the
  * toolbar's switches, the first of which turns the whole toolbar on or off; only while it is on
@@ -134,6 +137,20 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
                   bool('show_completed'),
                 ]
               : []),
+            // The sidebar's text and spacing, and the To-dos view's list rail's, which a card with
+            // lists alone draws too; a to-do's own title and its row are the sidebar's alone.
+            select(
+              ctx.language,
+              'sidebar_density',
+              TODO_SIDEBAR_DENSITY_VALUES,
+              'todos.sidebar_density',
+            ),
+            text('sidebar_list_name_font_size'),
+            color('sidebar_list_name_color'),
+            ...(mixed ? [text('sidebar_todo_font_size'), color('sidebar_todo_color')] : []),
+            text('sidebar_secondary_font_size'),
+            color('sidebar_secondary_color'),
+            ...(mixed ? [text('sidebar_row_height')] : []),
             bool('allow_edit'),
             bool('allow_delete'),
           ]),
