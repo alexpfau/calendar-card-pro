@@ -1541,16 +1541,18 @@ describe('the list fitted to its room', () => {
       const anchor = (dialogs[0].dialogParams as DayPanelParams).anchor!;
       expect(anchor.rect).toEqual({ left: 24, top: 472, right: 90, bottom: 501 });
 
-      // A row's details open above the panel, beside the row (backlog item 604).
+      // A row's details open above the panel, beside the row as a whole, its accent bar included,
+      // as a to-do's do (backlog items 604, 624).
       const errand = [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.event-button')].find(
         (button) => text(button).startsWith('Errand 5'),
       )!;
       errand.getBoundingClientRect = () => new DOMRect(30, 520, 300, 24);
+      errand.closest('td')!.getBoundingClientRect = () => new DOMRect(9, 520, 321, 24);
       errand.click();
       await afterClose(card);
       const opened = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
       expect((opened[0].dialogParams as PopoverParams).anchor?.rect).toEqual({
-        left: 30,
+        left: 9,
         top: 520,
         right: 330,
         bottom: 544,
@@ -1972,15 +1974,17 @@ describe('the day panel', () => {
     await panel?.updateComplete;
     const review = rowNamed(panel!, 'Review');
     review.getBoundingClientRect = () => new DOMRect(520, 340, 300, 24);
+    review.closest('td')!.getBoundingClientRect = () => new DOMRect(499, 340, 321, 24);
     review.click();
     await afterClose(card);
     const opened = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
     expect(opened).toHaveLength(1);
-    // Without a pointer of the panel's own: the row's click has no events left to send.
+    // Without a pointer of the panel's own: the row's click has no events left to send. Beside the
+    // whole row, its accent bar included (backlog item 624).
     expect((opened[0].dialogParams as PopoverParams).anchor).toEqual({
       x: 670,
       y: 352,
-      rect: { left: 520, top: 340, right: 820, bottom: 364 },
+      rect: { left: 499, top: 340, right: 820, bottom: 364 },
     });
   });
 

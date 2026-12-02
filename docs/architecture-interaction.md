@@ -161,8 +161,12 @@ and borrows nothing from its frontend beyond the public dialog contract.
   makes the panel `inert` and refuses every close.
 - **Text.** Fields show the card's display text until edited, then the stored text, which is what a
   save writes.
-- **Placement.** Beside a pressed event's visible box (`eventBox`), at a pressed day's point, below
-  the add button, or as a sheet on a narrow viewport.
+- **Placement.** Beside a pressed event's or to-do's row (`detailsBox`), at a pressed day's point,
+  below the add button, or as a sheet on a narrow viewport. A row is the whole row, its accent bar
+  or check ring included, except in List, whose rows run the card's width: there an untinted row
+  ends where its words do (`eventBox`), and a to-do follows the layout's events. Where no side of a
+  row has room, the panel opens beside its words (`PopoverAnchor.words`). It grows out of the point
+  its arrow names, the row's middle at its edge.
 - **Words.** All from `hass.localize`, with English fallbacks, so the card ships no translations
   for it.
 - **Moving between calendars.** With no move command in Home Assistant, the popover adds to the new

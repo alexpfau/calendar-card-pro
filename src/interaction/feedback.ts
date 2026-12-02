@@ -81,6 +81,11 @@ export interface PressOrigin {
    * event under it, on a day or an empty slot, has none: the popover opens at its point.
    */
   readonly rect?: { left: number; top: number; right: number; bottom: number };
+  /**
+   * Where the words end in a pressed row (`detailsBox`), for details to open beside where no side
+   * of `rect` has room for them.
+   */
+  readonly words?: { left: number; top: number; right: number; bottom: number };
   /** Open below the box rather than beside it, as for a toolbar button. */
   readonly below?: boolean;
 }
@@ -167,6 +172,61 @@ export function wordsBox(element: Element): NonNullable<PressOrigin['rect']> {
   const box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
   if (getComputedStyle(element).direction === 'rtl') return box;
   return toWordsEnd(element, box);
+}
+
+/**
+ * The row a press on an element belongs to, which details open beside (backlog item 624): a
+ * to-do's row with its check ring, on a calendar day (`.todo-cell`) or in a list of to-dos
+ * (`.todo-row`), or an event's with its accent bar; else the element itself, a row of its own,
+ * such as a Grid pill, a month's to-do line or a search result.
+ *
+ * @param element - The element pressed, or an element inside its row
+ * @returns The row
+ */
+export function rowOf(element: Element): Element {
+  return (
+    element.closest('.todo-cell') ??
+    element.closest('.event') ??
+    element.closest('.todo-row') ??
+    element
+  );
+}
+
+/**
+ * Where an event's or a to-do's details open (backlog item 624), the same for both wherever they
+ * meet: beside the pressed row as a whole, its check ring or accent bar included, which they grow
+ * out of. Only List keeps the box its events always opened beside (`eventBox`), as its rows run the
+ * card's width: the end of their words where they draw no box, which would put details beside the
+ * card's far edge, past it or nowhere, and their box where they are tinted. A to-do among them
+ * follows its events, which a to-do's own row cannot say, since it is never tinted.
+ *
+ * Where no side of the row has room, details open beside its words instead (`words`); not in
+ * List, which keeps its rule, nor right to left, whose words this does not measure.
+ *
+ * @param element - The element pressed, or an element inside its row
+ * @param tinted - Whether the layout's events are tinted, which List's to-dos follow; asked only
+ *   of one of them, so a press anywhere else reads nothing more
+ * @returns The box, and the box ending where its words do where that differs
+ */
+export function detailsBox(
+  element: Element,
+  tinted: () => boolean = () => false,
+): Pick<PressOrigin, 'words'> & { rect: NonNullable<PressOrigin['rect']> } {
+  const row = rowOf(element);
+  const rtl = getComputedStyle(row).direction === 'rtl';
+  const box = (of: Element) => {
+    const rect = of.getBoundingClientRect();
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  };
+  if (row.closest('.day-table')) {
+    if (!row.classList.contains('todo-cell')) return { rect: eventBox(element) };
+    const rect = box(element);
+    return { rect: rtl || tinted() ? rect : toWordsEnd(element, rect) };
+  }
+  const rect = box(row);
+  if (rtl) return { rect };
+  const words = toWordsEnd(element, rect);
+  return words.right < rect.right ? { rect, words } : { rect };
 }
 
 /**

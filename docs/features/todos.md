@@ -722,6 +722,10 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
 
 - What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
   the [lock](#locking-a-wall-tablet) narrows it further.
+- A to-do's details open where [an event's](/features/actions#the-event-popover) would in the same
+  place: beside the to-do's whole row, its circle included, in the sidebar, a peek, the To-dos
+  view, the Day Panel and every layout but List; in List beside the end of its title, or beside its
+  whole row where List's events are tinted.
 - In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
   to take that back, and says when it was completed where the list records that.
 - In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**.

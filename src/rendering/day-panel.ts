@@ -44,7 +44,7 @@ import {
 } from './styles';
 import * as Constants from '../config/constants';
 import { dayRowsClasses } from '../config/day-line';
-import type * as Feedback from '../interaction/feedback';
+import * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
 import { type RingTarget, isRingTarget, ringTargetOf } from '../utils/search';
@@ -865,9 +865,11 @@ export class DayPanel extends Shell.PopoverShell {
     const source = this._params.source;
     const row = hit.element as HTMLElement;
     if (source.stacks?.(hit.target, gesture)) {
+      // Beside the row as a whole, its accent bar included, as a to-do's opens (`detailsBox`).
+      const rect = row.getBoundingClientRect();
       source.activate(
         hit.target,
-        boxOrigin(row.getBoundingClientRect()),
+        { ...boxOrigin(rect), ...Feedback.detailsBox(row) },
         gesture,
         this._stackFrom(row),
       );
