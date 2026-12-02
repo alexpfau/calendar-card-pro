@@ -79,6 +79,8 @@
   "value.theme_default": "테마 기본값",
   "value.map_marker": "지도 마커",
   "value.text_height": "텍스트 높이",
+  "value.first_calendar_color": "첫 번째 캘린더 색상",
+  "value.text_or_calendar_color": "텍스트 색상(레인에서는 캘린더 색상)",
   "quick_setup.dismiss": "빠른 설정 닫기",
   "nav.back": "뒤로",
   "nav.opens": "{page} 열기",

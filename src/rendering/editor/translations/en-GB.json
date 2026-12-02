@@ -1,6 +1,8 @@
 {
   "panel.card.description": "Title, colours and toolbar controls",
   "panel.events.description": "Event details, text styles and colours",
+  "value.first_calendar_color": "First Calendar's Colour",
+  "value.text_or_calendar_color": "Text Colour, or Calendar Colour in Lanes",
   "color.automatic_named": "Automatic · {colour}",
   "color.calendar_color": "Calendar Colour",
   "color.follow_card.description": "The card's Accent Colour, {value}",

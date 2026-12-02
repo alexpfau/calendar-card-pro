@@ -79,6 +79,8 @@
   "value.theme_default": "テーマのデフォルト",
   "value.map_marker": "地図マーカー",
   "value.text_height": "文字の高さ",
+  "value.first_calendar_color": "最初のカレンダーの色",
+  "value.text_or_calendar_color": "文字色（レーンではカレンダーの色）",
   "quick_setup.dismiss": "クイック設定を閉じる",
   "nav.back": "戻る",
   "nav.opens": "{page}を開く",

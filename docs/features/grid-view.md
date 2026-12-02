@@ -664,8 +664,10 @@ not fit is left out whole, never cut part way.
   the same rule: in a narrow lane "David" reads "Da…" where it read "Davi" and "d", and "Anna
   Workshop" reads "Anna" and "Works…", with the title below. A label whose words all fit a line
   wraps as before, between its words or after a hyphen.
-- Event weather's words can wrap beneath the temperature. A countdown's words continue on the
-  next line where the block has room. A finished block
+- Event weather's words can wrap beneath the temperature, between words only. Where a word is
+  wider than the block, the row leaves out the condition's words, then the UV index, and keeps
+  the icon and the temperature; only where the temperature does not fit either is the row left
+  out. A countdown's words continue on the next line where the block has room. A finished block
   [counts up](/features/event-content#counting-up-from-past-events) in the same place, and the
   block that starts an overnight event counts from the event's end.
 - A block left showing nothing but its title keeps it centered only while the title nearly

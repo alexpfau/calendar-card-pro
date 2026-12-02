@@ -79,6 +79,8 @@
   "value.theme_default": "Predvolené podľa témy",
   "value.map_marker": "Značka na mape",
   "value.text_height": "Výška textu",
+  "value.first_calendar_color": "Farba prvého kalendára",
+  "value.text_or_calendar_color": "Farba textu, v pruhoch farba kalendára",
   "quick_setup.dismiss": "Zavrieť rýchle nastavenie",
   "nav.back": "Späť",
   "nav.opens": "Otvorí: {page}",

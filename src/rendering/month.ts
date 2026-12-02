@@ -844,7 +844,10 @@ function renderLine(
     >
       ${Leaves.renderAccentBar()}
       ${labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`}
-      <span class="month-line-title" style=${titleColor ? styleMap(titleColor) : nothing}
+      <span
+        class="month-line-title"
+        dir=${presentation.titleDir ?? nothing}
+        style=${titleColor ? styleMap(titleColor) : nothing}
         >${event.summary ?? ''}</span
       >
       ${time === null ? nothing : html`<span class="month-line-time">${time}</span>`}
