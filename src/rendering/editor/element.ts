@@ -3071,7 +3071,9 @@ export class CalendarCardProEditor extends LitElement {
     workspace?: Workspace.EditorWorkspace,
   ): void {
     if (!this._config) return;
-    const ctx = this._ctx;
+    // Built in the scope the control was drawn for: a field the starting layout does not offer,
+    // as Countdown on a card starting in Month, is still that scope's to write.
+    const ctx = workspace === undefined ? this._ctx : this._ctxIn(workspace);
     const ids = Object.keys(values);
     const fields = ids.map((id) => this._fieldOf(owner, id, ctx));
     if (!fields.every((field): field is WriteFrames.WrittenField => field !== undefined)) return;
