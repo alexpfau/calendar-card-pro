@@ -669,7 +669,7 @@ describe('a move that never starts: moveNotStarted, nothing sent', () => {
       const world = await setup();
       world.fake.emit('disconnected');
       world.fake.emit('ready');
-      world.fake.push(GROCERIES, [{ uid: 'bad', summary: null }]);
+      world.fake.push(GROCERIES, [null]);
       await settle();
       const moving = move(world);
       await settle();
