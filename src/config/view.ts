@@ -3646,7 +3646,12 @@ function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): nu
   // hysteresis band and the editor's width table included, so they all count the lanes alike.
   // Columns' lanes are rows, which take none of a day's width (`dayColumnViewOverheadPx`).
   const lanes = view === 'grid' ? laneFit(config, view) : null;
-  return lanes ? Math.max(dayWidth, lanes.count * lanes.width) : dayWidth;
+  if (lanes) return Math.max(dayWidth, lanes.count * lanes.width);
+  // Columns' days start later by a to-do ring's room where they draw lanes, so their events keep
+  // the width `min_day_width` promises them.
+  return view === 'column' && laneFit(config, view)
+    ? dayWidth + laneStartRoomPx(resolveEffectiveConfig(config, view), view)
+    : dayWidth;
 }
 
 /**
@@ -3691,7 +3696,36 @@ export function laneFit(
 
   const effective = resolveEffectiveConfig(config, view);
   const count = Lanes.laneUniverse(effective, view).length;
-  return count > 0 ? { count, width: effective.min_lane_width } : null;
+  if (count === 0) return null;
+  // A list's lane is as wide again as its start's room for a to-do's ring, so its events keep the
+  // width `min_lane_width` promises them.
+  const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
+  return { count, width: effective.min_lane_width + room };
+}
+
+/**
+ * How much later a lane starts on a card whose lists put to-dos on its days (backlog item 619),
+ * in List and Columns: a to-do's ring stands on the axis its row shares with an event's accent
+ * bar, and reaches past the bar by half a ring, 0.575 of the event font, less the bar's own half
+ * and its inset in a tinted event, or without the day line less the 5px its check cell's middle
+ * stands past the bar. So the ring keeps from the line before a lane the 8px an event keeps.
+ *
+ * The to-do stylesheet sets the room itself, from the event font as a length
+ * (`--calendar-card-lane-start-room`); this is the same room in pixels for the fits, which read a
+ * size given in anything but pixels at the shipped one, as every fit here does.
+ *
+ * @param config - Configuration resolved for the layout
+ * @param view - The layout
+ * @returns The room, in CSS pixels; 0 where no to-do stands in a lane
+ */
+export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView): number {
+  const days = config._todoDays;
+  if (!days || (view !== 'list' && view !== 'column')) return 0;
+  const ring = 0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX);
+  if (!days.dayLine[view]) return Math.max(0, ring - 5);
+  const inset = config.event_background_opacity > 0 ? 4 : 0;
+  const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
+  return Math.max(0, ring - inset - bar / 2);
 }
 
 /**
@@ -3716,6 +3750,12 @@ const LANE_DATE_COLUMN_ROOM_PX = 16 + Math.max(0, 8 - (UI.LANE_GAP - 1) / 2) + U
 
 /** The day number a list's date column is sized from, when it is not given in pixels. */
 const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
+
+/** The event font a to-do's ring is sized from, when it is not given in pixels. */
+const LANE_EVENT_FONT_PX = parsePixelLength(DEFAULT_CONFIG.event_font_size, 14);
+
+/** An accent bar's width, when it is not given in pixels. */
+const LANE_BAR_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.vertical_line_width, 2);
 
 /**
  * The narrowest card a list's lanes fit side by side in, each at `min_lane_width`: the card's

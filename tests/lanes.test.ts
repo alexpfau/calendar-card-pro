@@ -1,6 +1,8 @@
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -8,6 +10,7 @@ import { preselectedCalendarId } from '../src/interaction/add-event';
 import { laneAt } from '../src/rendering/activation';
 import * as LaneRender from '../src/rendering/lanes';
 import { listLane } from '../src/todos/config';
+import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 import * as GridUtils from '../src/utils/grid';
 import * as Lanes from '../src/utils/lanes';
@@ -634,5 +637,105 @@ describe('duplicates while a grid draws lanes', () => {
     const drawn = grouped(false).filter((event) => event.summary === 'Dinner');
     expect(drawn).toHaveLength(1);
     expect(drawn[0]._mergedFrom?.map((m) => m.entityId)).toEqual([ANNA, ANNA_WORK, BEN]);
+  });
+});
+
+describe('the room a lane keeps for a to-do’s ring (backlog item 619)', () => {
+  const todoDays = { dayLine: { list: true, column: true } };
+  const room = (extra: Record<string, unknown>, view: Types.EffectiveView = 'list') =>
+    ViewConfig.laneStartRoomPx(
+      { ...buildConfig({ lanes: true, entities: [ANNA, BEN] }), ...extra } as Types.Config,
+      view,
+    );
+
+  it('is half a ring past the bar’s own half on the day line, and past its check cell’s middle without', () => {
+    // A ring is 1.15em of the event font, 16.1px at the default 14px, centered on the bar's axis.
+    expect(room({ _todoDays: todoDays })).toBeCloseTo(7.05, 10);
+    expect(room({ _todoDays: todoDays, vertical_line_width: '4px' })).toBeCloseTo(6.05, 10);
+    expect(room({ _todoDays: todoDays, event_font_size: '20px' })).toBeCloseTo(10.5, 10);
+    // A tinted event holds its bar 4px in.
+    expect(room({ _todoDays: todoDays, event_background_opacity: 15 })).toBeCloseTo(3.05, 10);
+    // Without the line, the ring stands in the middle of a 26px check cell that starts 8px early.
+    const noLine = { dayLine: { list: false, column: false } };
+    expect(room({ _todoDays: noLine })).toBeCloseTo(3.05, 10);
+    expect(room({ _todoDays: noLine }, 'column')).toBeCloseTo(3.05, 10);
+    // A size the fits cannot read as pixels is read at the shipped one, as every fit does.
+    expect(room({ _todoDays: todoDays, event_font_size: '1.1em' })).toBeCloseTo(7.05, 10);
+  });
+
+  it('is none where no to-do stands in a lane: a card that never stamps it, and Grid and Month', () => {
+    expect(room({})).toBe(0);
+    expect(room({ _todoDays: todoDays }, 'grid')).toBe(0);
+    expect(room({ _todoDays: todoDays }, 'month')).toBe(0);
+  });
+
+  it('widens a list’s narrowest lane by it, and a Columns day only where Columns draws lanes', () => {
+    const lanes = buildConfig({ lanes: true, entities: [ANNA, BEN] });
+    const stamped = { ...lanes, _todoDays: todoDays } as Types.Config;
+    expect(ViewConfig.laneFit(lanes, 'list')).toEqual({ count: 2, width: 112 });
+    expect(ViewConfig.laneFit(stamped, 'list')!.width).toBeCloseTo(119.05, 10);
+    expect(
+      ViewConfig.listLaneThresholdPx(stamped, ViewConfig.laneFit(stamped, 'list')!, 40) -
+        ViewConfig.listLaneThresholdPx(lanes, ViewConfig.laneFit(lanes, 'list')!, 40),
+    ).toBeCloseTo(2 * 7.05, 10);
+    // Grid's slices take no room: its lanes are labeled blocks, with no line or ring beside them.
+    expect(ViewConfig.laneFit(stamped, 'grid')).toEqual(ViewConfig.laneFit(lanes, 'grid'));
+    const columns = (config: Types.Config) =>
+      ViewConfig.computeColumnThresholdPxFor(config, 3, 'column');
+    expect(columns(stamped) - columns(lanes)).toBeCloseTo(3 * 7.05, 10);
+    const plain = buildConfig({ entities: [ANNA, BEN] });
+    expect(columns({ ...plain, _todoDays: todoDays } as Types.Config)).toBe(columns(plain));
+  });
+
+  it('is the room the to-do stylesheet sets, read off the same sizes', () => {
+    // Two derivations: the stylesheet's own formula, evaluated here at given sizes, and the fits'
+    // pixels. A change to either alone fails.
+    const sheet = declarations(todoStyles(css).cssText).filter(
+      (decl) => decl.property === '--calendar-card-lane-start-room',
+    );
+    const formula = (selector: string) =>
+      sheet.find((decl) => decl.selectors.includes(selector))!.value;
+    const evaluate = (value: string, sizes: Record<string, string>) => {
+      let text = value;
+      for (const [name, size] of Object.entries(sizes)) {
+        text = text.replace(new RegExp(`var\\(\\s*${name}\\s*(?:,[^)]+)?\\)`, 'g'), size);
+      }
+      const arithmetic = text
+        .replace(/px/g, '')
+        .replace(/calc\(/g, '(')
+        .replace(/max\(/g, 'Math.max(');
+      // Nothing but numbers and arithmetic is left to run.
+      expect(arithmetic.replace(/Math\.max/g, '')).toMatch(/^[\d\s.+\-*/(),]+$/);
+      return Function(`return ${arithmetic}`)() as number;
+    };
+    for (const [event, bar, tint] of [
+      ['14px', '2px', 0],
+      ['20px', '4px', 0],
+      ['14px', '3px', 15],
+    ] as const) {
+      const sizes = {
+        '--todo-day-event-size': event,
+        '--calendar-card-line-width-vertical': bar,
+        '--calendar-card-event-accent-bar-inset': tint ? '4px' : '0px',
+      };
+      const extra = {
+        event_font_size: event,
+        vertical_line_width: bar,
+        event_background_opacity: tint,
+      };
+      expect(evaluate(formula('.todo-days.day-line .lane-matrix'), sizes)).toBeCloseTo(
+        room({ ...extra, _todoDays: todoDays }),
+        10,
+      );
+      expect(evaluate(formula('.todo-days .lane-matrix'), sizes)).toBeCloseTo(
+        room({ ...extra, _todoDays: { dayLine: { list: false, column: false } } }),
+        10,
+      );
+    }
+    // The same two forms for Columns' grid.
+    expect(formula('.todo-days .column-grid.with-lanes')).toBe(formula('.todo-days .lane-matrix'));
+    expect(formula('.todo-days.day-line .column-grid.with-lanes')).toBe(
+      formula('.todo-days.day-line .lane-matrix'),
+    );
   });
 });

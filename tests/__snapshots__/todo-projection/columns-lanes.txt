@@ -2,7 +2,18 @@
 <div class="content-container">
   #comment "?lit$#$"
   #text "\n    "
-  <div class="column-grid with-lanes" style="--calendar-card-column-header-gap: 8px; column-gap: 10px; grid-template-columns: 72px repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto repeat(2, auto)">
+  <div class="column-grid with-lanes" style="--calendar-card-column-gap: 10px; --calendar-card-column-header-gap: 8px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; column-gap: 10px; grid-template-columns: 72px repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto repeat(2, auto)">
+    #text "\n      "
+    #comment "?lit$#$"
+    <span class="lane-band" aria-hidden="true">
+    #comment "?lit$#$"
+    #comment ""
+    <span aria-hidden="true" class="lane-rail" style="grid-column: 2; grid-row: 3 / -1">
+    #comment ""
+    #comment ""
+    <span aria-hidden="true" class="lane-rule" style="grid-column: 1 / -1; grid-row: 4">
+    #comment ""
+    #comment "?"
     #text "\n      "
     #comment "?lit$#$"
     #comment ""
@@ -766,6 +777,16 @@
     #comment ""
     #text "\n      "
     #comment "?lit$#$"
+    #comment ""
+    #text "\n    "
+    <div class="column-separator column-separator-day" style="grid-column: 3; grid-row: 3 / -1; margin-inline-start: calc(-0.5 * (10px + 1px)); width: 1px">
+    #text "\n  "
+    #comment ""
+    #comment ""
+    #text "\n    "
+    <div class="column-separator column-separator-day" style="grid-column: 4; grid-row: 3 / -1; margin-inline-start: calc(-0.5 * (10px + 1px)); width: 1px">
+    #text "\n  "
+    #comment ""
     #comment "?lit$#$"
     #comment ""
     <div class="lane-header" data-lane="calendar.anna" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4); grid-row: 3">

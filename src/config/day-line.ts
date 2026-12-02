@@ -35,6 +35,14 @@ export const TINTED_LINE_GAP = '4px';
 export const DAY_STEMS_CLASS = 'day-stems';
 
 /**
+ * The class a card takes while its lists put to-dos on its days (backlog item 619): a to-do's
+ * ring in a lane is wider than an event's accent bar, and every lane and every day of a layout
+ * drawing lanes starts later by what it reaches past, which the to-do stylesheet sets under it,
+ * so the ring keeps from the line before it the room an event keeps.
+ */
+export const TODO_DAYS_CLASS = 'todo-days';
+
+/**
  * The class a Month day's rows take while the card's lists put to-dos on its days, the Day
  * Panel's and a narrow month's Day List's (backlog item 553): their bars and rings stand on one
  * axis of their own, every title past it, whether the line is drawn or not. The Day Panel's element

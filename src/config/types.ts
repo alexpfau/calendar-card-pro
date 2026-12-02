@@ -86,6 +86,13 @@ export interface Config {
    * vertical position is measured within the date rather than the whole date cell.
    */
   readonly _dayLine?: { readonly anchorToday: boolean };
+  /**
+   * Set by the card while its lists put to-dos on its days, never written (backlog item 619):
+   * whether List and Columns draw the day line there, which decides how far a to-do's ring reaches
+   * past an event's accent bar, and so how much later every lane starts
+   * (`ViewConfig.laneStartRoomPx`).
+   */
+  readonly _todoDays?: { readonly dayLine: Readonly<Record<'list' | 'column', boolean>> };
   event_type: EventType;
   language?: string;
 

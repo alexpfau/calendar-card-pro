@@ -1416,7 +1416,9 @@ function renderLaneMatrix(
   lanes: ListLanes,
   config: Types.Config,
 ): TemplateResult {
-  const narrowest = lanes.scrolls ? `${config.min_lane_width}px` : '0';
+  const narrowest = lanes.scrolls
+    ? `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`
+    : '0';
 
   return html`<div
     class=${lanes.scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix'}

@@ -494,6 +494,9 @@ interface LoadedWindow {
   readonly spansMonth: boolean;
 }
 
+/** The properties `_syncDockLine` writes on the dock. */
+const DOCK_LINE_PROPERTIES = ['--todo-dock-head-after', '--todo-dock-pad', '--todo-dock-radius'];
+
 /** What the card drew of a complete load (`_commitEvents`), and the query it was loaded for. */
 /**
  * The rows `_syncHeadPin` may pin, what holds them and the scrolling events area. `head` is what
@@ -2622,6 +2625,9 @@ class CalendarCardPro extends LitElement {
   /** Watches the rows pinned over a scrolling events area, and the area (`_syncHeadPin`). */
   private _headPinObserver: ResizeObserver | null = null;
   private _headPinWatched: HeadPinParts | null = null;
+  /** Watches the docked sidebar's heading and the calendar's beside it (`_syncDockLine`). */
+  private _dockLineObserver: ResizeObserver | null = null;
+  private _dockLineWatched: ReadonlyArray<Element> = [];
   private _gridDisclosureObserver: ResizeObserver | null = null;
   private _gridDisclosureRaf: number | null = null;
   private _gridDisclosureReleaseRaf: number | null = null;
@@ -3545,6 +3551,15 @@ class CalendarCardPro extends LitElement {
       if (this.effectiveConfig.event_background_opacity > 0) {
         classes.push(DayLine.DAY_STEMS_CLASS, 'events-tinted');
       }
+    }
+    // Where the lists put to-dos on the days, a lane starts later by what a ring reaches past an
+    // accent bar, which the to-do stylesheet reads off the event font as a length (backlog item
+    // 619).
+    if (this._todoDays && this._todoSetup.onCalendarDays) {
+      classes.push(DayLine.TODO_DAYS_CLASS);
+      style[DayLine.DAY_AXIS_EVENT_SIZE] = DayLine.eventSizeLength(
+        this.effectiveConfig.event_font_size,
+      );
     }
     return {
       style,
@@ -4611,6 +4626,7 @@ class CalendarCardPro extends LitElement {
     this._syncTitleFits();
     this._syncGridDisclosureSafety();
     this._syncHeadPin();
+    this._syncDockLine();
   }
 
   disconnectedCallback() {
@@ -4626,6 +4642,7 @@ class CalendarCardPro extends LitElement {
     this._todos?.release?.(this._todoHost);
     this._stopGridDisclosureObserver();
     this._stopHeadPinObserver();
+    this._watchDockLine([]);
     this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
     this._laneScrollArea = null;
     this._dateColumnObserver?.disconnect();
@@ -7629,6 +7646,7 @@ class CalendarCardPro extends LitElement {
     Legend.markShortenedChips(this.renderRoot);
     Menu.repositionMenus(this.renderRoot);
     Toolbar.paintSelectedView(this.renderRoot);
+    this._syncDockLine();
   }
 
   //-----------------------------------------------------------------------------
@@ -10846,6 +10864,19 @@ class CalendarCardPro extends LitElement {
     Config.normalizeNumericOptions(this.config);
     // What the day line brings where nothing is written, as the editor shows it (`DayLine`).
     Object.assign(this.config, DayLine.rootDefaults(config, this.config, todos));
+    // Where the lists put to-dos on the days, a lane starts later by what a ring reaches past an
+    // accent bar, which the fits count (`ViewConfig.laneStartRoomPx`). From the configuration as
+    // written, before anything resolves it.
+    if (todos.kind === 'mixed' && todos.onCalendarDays) {
+      Object.assign(this.config, {
+        _todoDays: {
+          dayLine: {
+            list: DayLine.drawsDayLine(config, 'list', todos),
+            column: DayLine.drawsDayLine(config, 'column', todos),
+          },
+        },
+      });
+    }
     // Reported here, on the value as written, because normalizing is what replaces it.
     Config.validateFoldedLengths(this.config);
     Config.validateWeekMarkColors(this.config);
@@ -12843,6 +12874,77 @@ class CalendarCardPro extends LitElement {
     if (row.style.getPropertyValue('--calendar-card-heading-middle') !== value) {
       row.style.setProperty('--calendar-card-heading-middle', value);
     }
+  }
+
+  /**
+   * Lines the docked sidebar up with the calendar beside it (backlog item 619). Its first block
+   * starts where the calendar's events area does, in every layout, so a switch moves neither; in
+   * List and Columns that is the top of the lanes' band, whose top corners take the blocks' radius.
+   * The room after the sidebar's heading grows to reach the events area; where the sidebar's
+   * heading reaches past it, beside a calendar with no heading of its own, the calendar column
+   * starts lower instead. All three are written on the dock (`--todo-dock-head-after`, read by
+   * `todos.js`; `--todo-dock-pad`, by the to-do seams; `--todo-dock-radius`, by the band), so a card
+   * without lists, which has no dock, is never touched here.
+   */
+  private _syncDockLine(): void {
+    const dock = this.renderRoot.querySelector<HTMLElement>('ha-card > .todo-dock');
+    const area = dock?.querySelector<HTMLElement>(':scope > .todo-calendar > .content-container');
+    const surface = dock?.querySelector<HTMLElement>(':scope > .todo-sidebar > .todo-sb');
+    const head = surface?.querySelector<HTMLElement>(':scope > :is(.todo-sb-mode, .todo-sb-title)');
+    const scroller = surface?.querySelector<HTMLElement>(':scope > .todo-sb-scroll');
+    if (!dock || !area || !surface || !head || !scroller) {
+      this._watchDockLine([]);
+      for (const name of DOCK_LINE_PROPERTIES) dock?.style.removeProperty(name);
+      return;
+    }
+    // What stands over the events area in the calendar column, and the sidebar's heading: a size
+    // either takes without the card drawing again, as a font arriving, moves the line.
+    const above: Element[] = [];
+    for (let at = area.previousElementSibling; at; at = at.previousElementSibling) above.push(at);
+    this._watchDockLine([...above, head]);
+    const box = dock.getBoundingClientRect();
+    if (box.height <= 0) return;
+    const scale =
+      Math.abs(box.width - dock.offsetWidth) < 1 ? 1 : box.width / dock.offsetWidth || 1;
+    const top = (element: Element, edge: 'top' | 'bottom') =>
+      (element.getBoundingClientRect()[edge] - box.top) / scale;
+    const write = (name: string, value: string | null) => {
+      if (value === null) dock.style.removeProperty(name);
+      else if (dock.style.getPropertyValue(name) !== value) dock.style.setProperty(name, value);
+    };
+    const px = (value: number) => `${Number(value.toFixed(4))}px`;
+    // The events area's top without the room this added, so the reading never feeds itself.
+    const pad = Number.parseFloat(dock.style.getPropertyValue('--todo-dock-pad')) || 0;
+    const lead = top(area, 'top') - pad;
+    write('--todo-dock-head-after', px(Math.max(0, lead - top(head, 'bottom'))));
+    // The sidebar keeps at least its own room after its heading, so its blocks may start past the
+    // events area; read once the room above is written, the calendar then comes down to them.
+    const drop = top(scroller, 'top') - lead;
+    write('--todo-dock-pad', drop > 0.005 ? px(drop) : null);
+    const block = surface.querySelector('.todo-sb-block');
+    const radius = block ? getComputedStyle(block).borderStartStartRadius : '';
+    write('--todo-dock-radius', /^\d*\.?\d+px$/.test(radius) ? radius : null);
+  }
+
+  /**
+   * Watches what moves the dock's line without the card drawing again (`_syncDockLine`).
+   *
+   * @param elements - The elements to watch, none to stop
+   */
+  private _watchDockLine(elements: ReadonlyArray<Element>): void {
+    const watched = this._dockLineWatched;
+    if (
+      watched.length === elements.length &&
+      watched.every((element, index) => element === elements[index])
+    ) {
+      return;
+    }
+    this._dockLineObserver?.disconnect();
+    this._dockLineObserver = null;
+    this._dockLineWatched = elements;
+    if (!elements.length || typeof ResizeObserver === 'undefined') return;
+    this._dockLineObserver = new ResizeObserver(() => this._syncDockLine());
+    for (const element of elements) this._dockLineObserver.observe(element);
   }
 
   /**

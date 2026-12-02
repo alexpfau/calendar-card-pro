@@ -683,8 +683,9 @@ afterEach(() => {
  *    the release then finishes, with nothing of the lists left, is proved apart below.
  * 3a. Likewise, once each, the sidebar it drew letting go of what it held: its measuring observer
  *    disconnected (`sidebar.ts` › `dispose`), and the input-modality listeners it started removed
- *    (`Session.stopModality`). A card that drops its lists with the sidebar open must, or it
- *    leaks them. Activity records that are then byte for byte the same, once rules 2 and 3 have
+ *    (`Session.stopModality`), and the card's own observer of the dock it lined up with the
+ *    calendar (`_watchDockLine`, backlog item 619). A card that drops its lists with the sidebar
+ *    open must, or it leaks them. Activity records that are then byte for byte the same, once rules 2 and 3 have
  *    named each observer by its role, taken out the release and numbered the timers in order, are
  *    one record (`activitiesOnce`): `todos.js` arriving at another moment while the card was set
  *    up numbers the observers apart. Nothing else is ignored, and two records one line apart stay
@@ -719,6 +720,7 @@ const RELEASE = [
   /^\s*"clearTimeout\((?:#\d+|unknown)\) by armBoundary @ src\/todos\/store\.ts",?$/,
   /^\s*"document remove visibilitychange by Object\.release @ src\/todos\/store\.ts",?$/,
   /^\s*"ResizeObserver #\d+ disconnect by Object\.dispose @ src\/todos\/sidebar\.ts",?$/,
+  /^\s*"ResizeObserver #\d+ disconnect by CalendarCardPro\._watchDockLine @ src\/calendar-card-pro\.ts",?$/,
   /^\s*"document remove keydown true by Session\.stopModality @ src\/todos\/checkoff\.ts",?$/,
   /^\s*"document remove pointerdown true by Session\.stopModality @ src\/todos\/checkoff\.ts",?$/,
 ];

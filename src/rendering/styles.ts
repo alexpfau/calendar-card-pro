@@ -7002,7 +7002,11 @@ export const cardStyles = css`
      lanes under it. Each line is an element of its own laid over the grid (renderLaneRules), so it
      runs the whole way through rather than a piece per day, and a day's rule, drawn later, crosses
      it. The lines sit in the middle of the gaps, so an event, its accent bar and a to-do's ring
-     keep the same room from the line on either side of them. */
+     keep the same room from the line on either side of them.
+
+     Beside the docked to-do sidebar, the band starts level with the sidebar's first block, which
+     the card moves to the events area's top, and its corners are the blocks' (--todo-dock-radius,
+     written on the dock; 10px elsewhere, the blocks' own at their default density). */
   .lane-matrix,
   .column-grid.with-lanes {
     --calendar-card-lane-paper: var(--calendar-card-background-color, var(--card-background-color));
@@ -7016,7 +7020,7 @@ export const cardStyles = css`
       var(--primary-text-color) 18%,
       var(--calendar-card-lane-paper)
     );
-    --calendar-card-lane-band-radius: 10px;
+    --calendar-card-lane-band-radius: var(--todo-dock-radius, 10px);
     --calendar-card-lane-band-pad-top: 8px;
     --calendar-card-lane-band-pad-bottom: 8px;
     --calendar-card-lane-row-pad-top: 9px;
@@ -7081,9 +7085,13 @@ export const cardStyles = css`
 
   /* A lane's events keep 8px from the line on either side, half the gap and this, as Columns'
      keep from the lines above and below their row (--calendar-card-lane-row-pad-*, less the
-     line itself). */
+     line itself). The start keeps more where a to-do's ring reaches past an accent bar
+     (--calendar-card-lane-start-room, which the to-do file sets). */
   .lane-matrix > .lane-day > .lane-cell {
-    padding-inline: calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2);
+    padding-inline: calc(
+        8px + var(--calendar-card-lane-start-room, 0px) - (var(--calendar-card-lane-gap) - 1px) / 2
+      )
+      calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2);
   }
 
   /* The last lane has no line after it: its events end where the band and the toolbar do. Its
@@ -7254,11 +7262,16 @@ export const cardStyles = css`
   }
 
   /* A day's header, its week's number and its lanes keep from the line on either side of the day
-     the room an event keeps from a lane's line, 8px; the last day, beside no line, ends where the
-     band and the toolbar do. */
+     the room an event keeps from a lane's line, 8px, and at the start what a to-do's ring reaches
+     past an accent bar, so the date stays over the bars (--calendar-card-lane-start-room, as in
+     List); the last day, beside no line, ends where the band and the toolbar do. */
   .column-grid.with-lanes > .day-column > .column-day-header,
   .column-grid.with-lanes > .day-column > .column-lanes > :is(.lane-cell, .lane-across) {
-    padding-inline: max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
+    padding-inline: calc(
+        max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2)) +
+          var(--calendar-card-lane-start-room, 0px)
+      )
+      max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
   }
 
   .column-grid.with-lanes > .day-column:not(:has(~ .day-column)) > .column-day-header,
@@ -7270,7 +7283,10 @@ export const cardStyles = css`
   }
 
   .column-grid.with-lanes > .column-week-number {
-    margin-inline-start: max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
+    margin-inline-start: calc(
+      max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2)) +
+        var(--calendar-card-lane-start-room, 0px)
+    );
   }
 
   /* ===== GRID VIEW STYLES ===== */

@@ -1526,6 +1526,8 @@ describe('the sidebar’s slots and geometry', () => {
     // 6px under its last row, its names at 15px, its rows from 32px; Compact keeps Default's card,
     // its pictures, insets, icons and corners, without that padding, its names at 13.5px and its
     // rows from 28px. Pinned whole, so a part added to either, or dropped, is a deliberate edit.
+    // The room under the heading is the density's, or the dock's line where the card writes one
+    // (backlog item 619).
     expect(declared('.todo-sb.todo-surface')).toEqual({
       '--todo-sb-tab-size': '13px',
       '--todo-sb-tab-height': '32px',
@@ -1539,6 +1541,7 @@ describe('the sidebar’s slots and geometry', () => {
       '--todo-sb-foot': '6px',
       '--todo-sb-radius': '10px',
       '--todo-sb-head': '32px',
+      '--todo-sb-head-after': 'max(var(--todo-sb-tab-after), var(--todo-dock-head-after, 0px))',
       '--todo-sb-name-size': '15px',
       '--todo-sb-title-size': 'max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px))',
       '--todo-sb-meta-size': 'max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px))',
