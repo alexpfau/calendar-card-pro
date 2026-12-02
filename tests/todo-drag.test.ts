@@ -971,6 +971,19 @@ describe('a pointer', () => {
     expect(at.fake.calls.map((call) => [call.message.service, call.message.target])).toEqual([
       ['add_item', { entity_id: INBOX }],
     ]);
+    // Drawn on Inbox's card from the drop, busy until the move ends, and gone from Chores' (backlog
+    // item 606).
+    expect(drawn(card, `board:${CHORES}`)).toEqual(['Bins out', 'Vacuum', 'Laundry']);
+    expect(drawn(card, `board:${INBOX}`)).toEqual(['Post the letter', 'Call the plumber', 'Dust']);
+    const standIn = $(card, `.todo-rows[data-group="board:${INBOX}"] > [aria-busy="true"]`)!;
+    expect(text(standIn.querySelector('.todo-title'))).toBe('Dust');
+    // The copy arrives in the stand-in's own row: nothing is drawn away and in again.
+    adds(at)[0].resolve();
+    await settle([card]);
+    at.fake.push(INBOX, [...INBOX_NOW, pushed('i9', 'Dust')]);
+    await settle([card]);
+    expect(drawn(card, `board:${INBOX}`)).toEqual(['Post the letter', 'Call the plumber', 'Dust']);
+    expect($(card, `[data-key="${CSS.escape(key(INBOX, 'i9'))}"]`)).toBe(standIn);
   });
 });
 

@@ -741,7 +741,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     return html`<div class="todo-rows" data-group=${group}>
       ${repeat(
         drawn,
-        (row) => row.key,
+        // A copy a drop here moved keeps the row its stand-in drew (backlog item 606).
+        (row) => rowDrag.drawKey(row.key),
         (row) =>
           renderRow(
             model,
@@ -1760,7 +1761,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     render(heading?: TemplateResult): TemplateResult {
       motion.before(paneBody());
       const s = strings();
-      const model = session.model();
+      // A row a drop here is moving draws in its new list from the drop (backlog item 606).
+      const model = rowDrag.project(session.model());
       rowDrag.beforeRender();
       // A list gone from the card, or a Today or Scheduled it no longer offers, draws All; what
       // the device remembers stays until a viewer chooses (spec §7.8).
