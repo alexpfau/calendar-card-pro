@@ -1755,7 +1755,7 @@ class CalendarCardPro extends LitElement {
   private _toolbarLabelsOverflowed: { widthPx: number; signature: string } | null = null;
 
   /**
-   * The card width from which the month heading fits in full beside the arrows, and what that
+   * The toolbar width from which the month heading fits in full beside the arrows, and what that
    * width depends on. See `_syncMonthFit`.
    */
   private _monthFit: { signature: string; fullFromPx: number } | null = null;
@@ -12645,9 +12645,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the month heading takes its short form at the card's width now: only once a
-   * measurement found that every month in full does not fit there, with the same language,
-   * view, fonts, navigation, title size and control size.
+   * Whether the month heading takes its short form at the toolbar's width now, the card's or,
+   * beside a docked sidebar, the calendar column's: only once a measurement found that every
+   * month in full does not fit there, with the same language, view, fonts, navigation, title
+   * size and control size.
    *
    * @returns True to draw the short form
    */
@@ -12659,13 +12660,21 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Measures the card width from which every month in full fits in the heading row beside the
+   * Measures the toolbar width from which every month in full fits in the heading row beside the
    * arrows, and re-renders when that moves the month into the other form at this width.
+   *
+   * The toolbar's width is the one `_monthFormShort` compares with it: the card's, or beside a
+   * docked sidebar the calendar column's (`_layoutWidth`), where the heading row is drawn. So the
+   * answer is the same whether it was measured with the sidebar open or closed, and in any layout
+   * whose row has the same padding.
    *
    * The heading's room is everything from its own start to the row's end, less the arrows, when
    * there are any, and the gap before the group at the row's end, which is drawn either way:
    * where the filter is folded the arrows keep to the row's end, and where the chips show the
-   * month is drawn in full regardless. The months in full are measured in a
+   * month is drawn in full regardless. The heading's start is read against the block that holds
+   * it with the title, which begins the row: while the sidebar slides, that block is drawn moved
+   * by a transform the row is not (`todos/slide.ts`), so the two boxes are never compared. The
+   * months in full are measured in a
    * hidden copy laid over one another, in the heading's own font, so the answer is the same
    * whichever form is drawn, and nothing the answer changes feeds back into it. The form never
    * changes the card's height, so this may act at once, inside a resize too.
@@ -12682,11 +12691,14 @@ class CalendarCardPro extends LitElement {
     if (!row || !month || !probe) return;
     this._watchToolbarFonts();
 
-    const cardWidth = this.getBoundingClientRect().width;
+    const toolbarWidth = this._layoutWidth(this.getBoundingClientRect().width);
     const full = probe.getBoundingClientRect().width;
     const rowBox = row.getBoundingClientRect();
     const monthBox = month.getBoundingClientRect();
-    if (cardWidth <= 0 || full <= 0 || rowBox.width <= 0) return;
+    const blockBox = (
+      month.closest<HTMLElement>('.toolbar-identity') ?? month
+    ).getBoundingClientRect();
+    if (toolbarWidth <= 0 || full <= 0 || rowBox.width <= 0) return;
 
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
@@ -12696,20 +12708,21 @@ class CalendarCardPro extends LitElement {
     const navigationRoom = row.querySelector('.toolbar-heading-end')
       ? (navigation?.getBoundingClientRect().width ?? 0) + gap
       : 0;
-    const room =
-      style.direction === 'rtl'
-        ? monthBox.right - rowBox.left - (parseFloat(style.paddingLeft) || 0)
-        : rowBox.right - (parseFloat(style.paddingRight) || 0) - monthBox.left;
+    const content =
+      rowBox.width - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    const inset =
+      style.direction === 'rtl' ? blockBox.right - monthBox.right : monthBox.left - blockBox.left;
+    const room = content - inset;
     // Half a pixel of give: layout widths are fractional, and a month that fits exactly must
     // not be judged short by the rounding.
-    const fullFromPx = cardWidth + full - (room - navigationRoom) - 0.5;
+    const fullFromPx = toolbarWidth + full - (room - navigationRoom) - 0.5;
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
     this._monthFit = { signature: this._monthFitSignature(), fullFromPx };
     if (this._monthFormShort() !== wasShort) {
       Logger.debug(
-        `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(cardWidth)}px`,
+        `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(toolbarWidth)}px`,
       );
       this.requestUpdate();
     }

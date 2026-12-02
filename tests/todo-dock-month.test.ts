@@ -388,3 +388,153 @@ describe('Month beside the sidebar (backlog item 607)', () => {
     expect(drawn(card)).toEqual({ view: 'month', form: 'narrow', button: null, sidebar: false });
   });
 });
+
+describe('the month heading beside the sidebar (backlog item 615)', () => {
+  /** The heading row's inline padding, either side, as the stylesheet draws it. */
+  const PAD = 17;
+  /**
+   * The heading row as a browser lays it out: across the toolbar's width less its padding, the
+   * calendar column's beside the sidebar; the title's block at its start, `shift` away from it as
+   * while the sidebar slides; the month 8px before the block, as its picker button is pulled
+   * back; the months in full `full` wide; the arrows at the row's end.
+   */
+  const layout = { card: 803, full: 210, arrows: 100, shift: 0 };
+
+  function stubHeading(card: Card): void {
+    const box = (left: number, width: number) =>
+      ({
+        x: left,
+        y: 0,
+        left,
+        right: left + width,
+        width,
+        top: 0,
+        bottom: 40,
+        height: 40,
+      }) as DOMRect;
+    const row = () => {
+      const docked = card.shadowRoot!.querySelector('.todo-sidebar:not([data-motion])') !== null;
+      const toolbar = docked ? TodoConfig.calendarWidth(layout.card) : layout.card;
+      return { left: layout.card - toolbar + PAD, width: toolbar - 2 * PAD };
+    };
+    const realRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const { left, width } = row();
+      if (this === card) return box(0, layout.card);
+      if (this.classList.contains('toolbar-heading')) return box(left, width);
+      if (this.classList.contains('toolbar-identity')) return box(left + layout.shift, 300);
+      if (this.classList.contains('toolbar-month')) return box(left + layout.shift - 8, 260);
+      if (this.classList.contains('toolbar-month-probe')) return box(left, layout.full);
+      if (this.classList.contains('date-navigation')) {
+        return box(left + width - layout.arrows, layout.arrows);
+      }
+      return realRect.call(this);
+    });
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      return (element as HTMLElement).classList?.contains('toolbar-heading')
+        ? ({
+            ...style,
+            direction: 'ltr',
+            columnGap: '8px',
+            paddingLeft: '0px',
+            paddingRight: '0px',
+          } as CSSStyleDeclaration)
+        : style;
+    });
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** The month the heading names, and whether the row draws it short. */
+  const heading = (card: Card) => ({
+    month: $(card, '.toolbar-month-text')?.textContent?.trim(),
+    short: $(card, '.toolbar-heading')!.classList.contains('short-month'),
+  });
+
+  /** A Month card at 803 px with the sidebar open beside it, its heading row laid out. */
+  async function docked(full: number): Promise<Card> {
+    Object.assign(layout, { full, shift: 0 });
+    const card = await mount(
+      {
+        ...MONTH,
+        toolbar: { show: true, view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
+        todo_lists: [CHORES],
+        todos: { sidebar: 'open' },
+      },
+      home(),
+    );
+    stubHeading(card);
+    await widen([card], layout.card);
+    expect(drawn(card).sidebar).toBe(true);
+    return card;
+  }
+
+  /** Measures the heading again, as any render does. */
+  async function measure(card: Card): Promise<void> {
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+  }
+
+  it('names the month in full where it fits beside the sidebar, in every layout and on every page', async () => {
+    // 210px of months, the gap and 100px of arrows fit in the calendar column's 497px row.
+    const card = await docked(210);
+    const seen: string[] = [];
+    const check = async (step: string, month: string) => {
+      await measure(card);
+      seen.push(`${step}: ${JSON.stringify(heading(card))}`);
+      expect(heading(card), seen.join('\n')).toEqual({ month, short: false });
+    };
+    await check('opened', 'November 2026');
+    for (const view of ['grid', 'month', 'list', 'column', 'month']) {
+      $(card, `.view-switcher-segment[data-view="${view}"]`)!.click();
+      await settle([card]);
+      expect(card.effectiveView).toBe(view);
+      await check(`→ ${view}`, 'November 2026');
+    }
+    $(card, '.date-navigation-segment:last-child')!.click();
+    await settle([card]);
+    await check('next page', 'December 2026');
+    await toggle(card);
+    await check('closed', 'December 2026');
+  });
+
+  it('shortens it beside the sidebar where it does not fit there, and only there', async () => {
+    // 420px of months, the gap and the arrows need 528px of the 497px row, and fit across the card.
+    const card = await docked(420);
+    for (const view of ['grid', 'month']) {
+      $(card, `.view-switcher-segment[data-view="${view}"]`)!.click();
+      await settle([card]);
+      await measure(card);
+      expect(heading(card), view).toEqual({ month: 'Nov 2026', short: true });
+    }
+    await toggle(card);
+    await measure(card);
+    expect(heading(card)).toEqual({ month: 'November 2026', short: false });
+  });
+
+  it.each([
+    // Opening: the title's block is drawn where it stood across the card, the row already beside
+    // the sidebar. The month in full must not be judged to fit there.
+    ['opens', 420, -(layout.card - TodoConfig.calendarWidth(layout.card)), 'Nov 2026'],
+    // Closing: drawn where it stood beside the sidebar, the row across the card again.
+    ['closes', 210, layout.card - TodoConfig.calendarWidth(layout.card), 'November 2026'],
+  ] as const)(
+    'measures it alike while the sidebar slides as it %s',
+    async (_, full, shift, month) => {
+      const card = await docked(full);
+      await measure(card);
+      const settled = heading(card);
+      expect(settled.month).toBe(month);
+      layout.shift = shift;
+      await measure(card);
+      expect(heading(card)).toEqual(settled);
+      layout.shift = 0;
+      await measure(card);
+      expect(heading(card)).toEqual(settled);
+    },
+  );
+});
