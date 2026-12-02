@@ -60,8 +60,6 @@ export function install(kit: TodoKit): TodoRuntime {
   const sidebars = new WeakMap<TodoHost, SidebarSurface>();
   /** A handoff made before the host's To-dos view exists: its destination, for when it is made. */
   const handedTo = new WeakMap<TodoHost, string>();
-  /** Hosts whose sidebar opens in Today mode on the Overdue heading once it is made. */
-  const toOverdue = new WeakSet<TodoHost>();
   /** Each host's slide and fade (backlog item 459), made the first time it plays. */
   const slides = new WeakMap<TodoHost, Slide>();
   const slideOf = (host: TodoHost): Slide => {
@@ -82,26 +80,6 @@ export function install(kit: TodoKit): TodoRuntime {
     if (view) view.handoff(destination);
     else handedTo.set(host, destination);
     host.openTodos(destination);
-  };
-
-  /**
-   * Where the overdue entry on a calendar day leads (spec §4.1, §8.7): the sidebar, opened if
-   * closed, in Today mode on its Overdue heading; else the To-dos view on Today.
-   *
-   * @param host - The host that drew the entry
-   * @param to - Where it leads
-   */
-  const routeOverdue = (host: TodoHost, to: 'sidebar' | 'view') => {
-    if (to === 'view') {
-      handoff(host, 'today');
-      return;
-    }
-    // It slides in as `◧` opens it.
-    if (!host.leftOpen()) slideOf(host).left();
-    host.openSidebar();
-    const sidebar = sidebars.get(host);
-    if (sidebar) sidebar.showOverdue();
-    else toOverdue.add(host);
   };
 
   const attachStyles = (root: ShadowRoot | Document) => {
@@ -141,7 +119,7 @@ export function install(kit: TodoKit): TodoRuntime {
   const calendar = createCalendar(
     kit,
     (host) => (onPage(host) && host.setup().lists.length > 0 ? sessionOf(host) : undefined),
-    routeOverdue,
+    handoff,
   );
 
   runtime = {
@@ -157,11 +135,7 @@ export function install(kit: TodoKit): TodoRuntime {
     store,
     createSurface(host, form) {
       if (form === 'sidebar') {
-        const sidebar = createSidebar(
-          sessionOf(host),
-          (destination) => handoff(host, destination),
-          toOverdue.delete(host),
-        );
+        const sidebar = createSidebar(sessionOf(host), (destination) => handoff(host, destination));
         sidebars.set(host, sidebar);
         return {
           render: () => sidebar.render(),

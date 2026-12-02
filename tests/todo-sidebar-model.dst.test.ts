@@ -236,4 +236,13 @@ describe('a weekday and its day, as a row names a date', () => {
     expect(weekdayDay(monday, 'fr')).toBe('lun. 23');
     expect(weekdayDay(monday, 'hu')).toBe('23., H');
   });
+
+  it('names its month instead of its weekday from another month, and its year from another year (602)', () => {
+    // This month, as before; the last day of October, and of last December, read from December 2.
+    const now = new Date(2026, 11, 2, 9).getTime();
+    expect(weekdayDay(new Date(2026, 11, 1, 12), 'en', now)).toBe('Tue 1');
+    expect(weekdayDay(monday, 'en', now)).toBe('Nov 23');
+    expect(weekdayDay(monday, 'de', now)).toBe('23. Nov.');
+    expect(weekdayDay(new Date(2025, 11, 31, 12), 'en', now)).toBe('Dec 31, 2025');
+  });
 });

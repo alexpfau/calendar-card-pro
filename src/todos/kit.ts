@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 29;
+export const KIT_VERSION = 30;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -222,11 +222,6 @@ export interface TodoHost {
   calendar(): TodoCalendar;
   /** A day holding no event, as grouping makes one, for a day only to-dos are on. */
   emptyDay(date: Date): EventsByDay;
-  /**
-   * Opens the sidebar, as `◧` does, where the overdue entry routes to it (spec §4.1, §8.7);
-   * nothing where it is open already.
-   */
-  openSidebar(): void;
   /** Opens a day's Day Panel beside the control pressed, from any layout (spec §4.7). */
   openDay(date: Date, anchor: HTMLElement): void;
   /**
@@ -297,8 +292,9 @@ export interface TodoCalendar {
   /** Whether the list reads latest first. */
   readonly latestFirst: boolean;
   /**
-   * The sidebar the overdue entry can open: `open`, `closed` where `◧` opens it, or undefined
-   * where it does not fit or no viewer may open it (spec §4.1).
+   * The sidebar beside the calendar: `open` while it is drawn, which takes a wide month's and
+   * Grid's overdue entry to the date's mark (spec §4.4, §4.5); `closed` where `◧` opens it; or
+   * undefined where it does not fit or no viewer may open it.
    */
   readonly sidebar?: 'open' | 'closed';
 }

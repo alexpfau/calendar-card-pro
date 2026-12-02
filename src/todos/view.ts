@@ -792,7 +792,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       row,
       day
         ? html`<bdi class=${row.done ? '' : 'todo-overdue-word'}
-            >${weekdayDay(day, host.language())}</bdi
+            >${weekdayDay(day, host.language(), model.now)}</bdi
           >`
         : '',
     );

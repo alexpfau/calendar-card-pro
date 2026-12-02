@@ -90,7 +90,6 @@ export interface GridHelpers {
   checkRing(session: Session, todo: DayTodo, anchor: Element): void;
   pressEntry(day: CalendarDay, ev: Event): void;
   overdueWords(session: Session, count: number): string;
-  todoPanelName(session: Session): string;
   separator(session: Session): string;
   moreText(session: Session, count: number): string;
   moreParts(session: Session, events: number, todos: number): string;
@@ -309,7 +308,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     </button>`;
   };
 
-  /** Today's overdue entry in the band's first free row: a button where it routes (spec §4.1). */
+  /**
+   * Today's overdue entry in the band's first free row: a button that opens Overdue's peek
+   * (backlog item 602; spec §4.1).
+   */
   const entryPill = (day: CalendarDay, column: number, row: number) => {
     const { session } = day;
     const words = h.overdueWords(session, day.overdue);
@@ -317,25 +319,19 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const inner = html`${h.glyph()}<span class="todo-grid-title"
         >${session.inDirection(words)}</span
       >`;
-    return day.route
-      ? html`<button
-          type="button"
-          class="todo-grid-pill todo-grid-entry todo-cal todo-target"
-          style=${style}
-          aria-label=${session.inDirection(`${words}${h.separator(session)}${h.todoPanelName(session)}`)}
-          data-todo-day=${day.key}
-          data-todo-focus="entry"
-          @click=${(ev: Event) => h.pressEntry(day, ev)}
-          .calendarCardDaySlot=${COVERED}
-        >
-          ${inner}
-        </button>`
-      : html`<span
-          class="todo-grid-pill todo-grid-entry todo-cal"
-          style=${style}
-          data-todo-day=${day.key}
-          >${inner}</span
-        >`;
+    return html`<button
+      type="button"
+      class="todo-grid-pill todo-grid-entry todo-cal todo-target"
+      style=${style}
+      aria-haspopup="dialog"
+      aria-label=${session.inDirection(words)}
+      data-todo-day=${day.key}
+      data-todo-focus="entry"
+      @click=${(ev: Event) => h.pressEntry(day, ev)}
+      .calendarCardDaySlot=${COVERED}
+    >
+      ${inner}
+    </button>`;
   };
 
   /**
@@ -361,25 +357,17 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         ? html`<span class="todo-grid-overdue todo-grid-held" aria-hidden="true"
             >${h.glyph()}<span>${session.inDirection(String(Math.max(day.settled, 1)))}</span></span
           >`
-        : day.route
-          ? html`<button
-              type="button"
-              class="todo-grid-overdue todo-target"
-              aria-label=${session.inDirection(
-                `${h.overdueWords(session, day.overdue)}${h.separator(session)}${h.todoPanelName(session)}`,
-              )}
-              data-todo-focus="entry"
-              @click=${(ev: Event) => h.pressEntry(day, ev)}
-              .calendarCardDaySlot=${COVERED}
-            >
-              ${h.glyph()}<span>${overdueText}</span>
-            </button>`
-          : html`<span class="todo-grid-overdue"
-              >${h.glyph()}<span aria-hidden="true">${overdueText}</span
-              ><span class="todo-grid-words"
-                >${session.inDirection(h.overdueWords(session, day.overdue))}</span
-              ></span
-            >`;
+        : html`<button
+            type="button"
+            class="todo-grid-overdue todo-target"
+            aria-haspopup="dialog"
+            aria-label=${session.inDirection(h.overdueWords(session, day.overdue))}
+            data-todo-focus="entry"
+            @click=${(ev: Event) => h.pressEntry(day, ev)}
+            .calendarCardDaySlot=${COVERED}
+          >
+            ${h.glyph()}<span>${overdueText}</span>
+          </button>`;
     return html`<div
       class=${below ? 'todo-grid-mark todo-cal below' : 'todo-grid-mark todo-cal'}
       data-column=${column}

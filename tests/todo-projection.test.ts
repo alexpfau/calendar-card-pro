@@ -392,6 +392,32 @@ async function openPanelOn(card: Card, key: string): Promise<HTMLElement> {
 /** A wide month day's "+N more" of to-dos, which opens its panel. */
 const todoMoreOf = (card: Card, key: string) => $(card, `#month-todo-${key}-more`);
 
+/** The open Day Panel's shadow root. */
+const panelRoot = () => document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)?.shadowRoot ?? null;
+
+/** The titles of the rows of the peek the Day Panel draws, in order. */
+const peekRows = () =>
+  [...(panelRoot()?.querySelectorAll('.todo-peek .todo-rows > [data-key]') ?? [])].map((row) =>
+    text(row.querySelector('.todo-title')),
+  );
+
+/** Closes the open Day Panel as a press on its Close does. */
+async function pressClose(): Promise<void> {
+  const close = panelRoot()!.querySelector<HTMLElement>('.day-panel-close')!;
+  close.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  close.click();
+  await play(null);
+}
+
+/** The dialogs a card asks Home Assistant to show from now on, by tag. */
+function dialogsShown(card: Card): string[] {
+  const shown: string[] = [];
+  card.addEventListener('show-dialog', (ev) =>
+    shown.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag),
+  );
+  return shown;
+}
+
 /** Ten errands on Tuesday the 23rd, a day with no event, so a wide month counts them in a "+N more" of their own. */
 const BUSY_TUESDAY = [
   ...CHORE_ITEMS,
@@ -439,7 +465,8 @@ describe('List', () => {
     const entry = datedEntryOf(date.closest('.day-table'))!;
     expect(entry.closest('.date-column')).toBe(date);
     expect(entry.localName).toBe('button');
-    expect(entry.getAttribute('aria-label')).toBe('2 overdue, To-do lists');
+    expect(entry.getAttribute('aria-label')).toBe('2 overdue');
+    expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
     expect(text(entry.querySelector('.todo-entry-count'))).toBe('2');
     expect($$(card, '.todo-entry')).toEqual([entry]);
     // Each of today's events is described by the date alone: the id moves from the cell to a box
@@ -2509,29 +2536,33 @@ describe('the overdue entry', () => {
     await play(card);
   };
 
-  it('opens the sidebar in Today mode on its Overdue heading where the sidebar fits', async () => {
+  it('opens Overdue’s peek in place, the sidebar and the To-dos view left as they were (602)', async () => {
     const card = await mount(
       { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
       1200,
     );
-    expect($(card, '.todo-sb')).toBeNull();
+    const shown = dialogsShown(card);
+    const choice = localStorage.getItem('calendar_card_pro_todo_choice');
+    const entry = $(card, '.todo-entry')!;
+    expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
     await press(card);
-    expect($(card, '.todo-sb')).not.toBeNull();
-    // A viewer opened it: it fades in, as from ◧ (backlog item 547).
-    expect($(card, '.todo-sidebar')!.classList.contains('opening')).toBe(true);
-    const focused = card.shadowRoot!.activeElement;
-    expect(
-      focused?.closest('.todo-sb-head')?.querySelector('.todo-sb-section-overdue'),
-    ).not.toBeNull();
-    expect(localStorage.getItem('calendar_card_pro_todo_choice') ?? '').toContain(
-      '"sidebarMode":"today"',
-    );
+    expect(shown).toEqual([DAY_PANEL_TAG]);
+    expect(text(panelRoot()!.querySelector('#day-panel-day'))).toBe('Overdue');
+    // Every overdue to-do, oldest first, Shopping's too, though it shows on no day.
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    expect($(card, '.todo-sb')).toBeNull();
+    expect($(card, '.todo-view')).toBeNull();
+    expect(localStorage.getItem('calendar_card_pro_todo_choice')).toBe(choice);
+    // Closed, it hands focus back to the entry it opened from. A press, after which the panel
+    // gives focus back itself, as a browser's modal does after a key.
+    await pressClose();
+    expect(card.shadowRoot!.activeElement).toBe(entry);
   });
 
   it('counts only earlier days, as Overdue means on every to-do surface (559)', async () => {
-    // A to-do timed earlier today is overdue on its own row, on today, and the entry, which leads
-    // to the sidebar's Overdue section, holding earlier days alone, does not count it: it would
-    // open on a heading that is not there.
+    // A to-do timed earlier today is overdue on its own row, on today, and the entry, whose peek
+    // is the sidebar's Overdue section, holding earlier days alone, does not count it: it would
+    // open on a row that is not there.
     lists = {
       [CHORES]: [pushed('c8', 'Feed the cat', { due: '2026-06-17T08:00:00Z' })],
       [SHOPPING]: [],
@@ -2550,44 +2581,26 @@ describe('the overdue entry', () => {
     expect(text($(card, '.todo-entry-words'))).toBe('1 overdue');
   });
 
-  it('moves focus to the Overdue heading only right after its press (559)', async () => {
-    const overdue = [pushed('c4', 'Water the plants', { due: '2026-06-16' })];
-    lists = { [CHORES]: overdue, [SHOPPING]: [] };
-    const card = await mount(
-      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
-      1200,
-    );
-    // Pressed as the last overdue to-do is done elsewhere: the sidebar opens with no Overdue.
-    $(card, '.todo-entry')!.click();
-    subscribers.get(CHORES)!({
-      items: [pushed('c4', 'Water the plants', { due: '2026-06-16', status: 'completed' })],
-    });
-    await play(card);
-    expect($(card, '.todo-sb')).not.toBeNull();
-    expect($(card, '.todo-sb-section-overdue')).toBeNull();
-    const toggle = $(card, '.todos-button') as HTMLElement;
-    toggle.focus();
-    // Reopened later: its heading comes back, and focus stays where the viewer put it.
-    await vi.advanceTimersByTimeAsync(10_000);
-    await push(card, CHORES, overdue);
-    expect($(card, '.todo-sb-section-overdue')).not.toBeNull();
-    expect(card.shadowRoot!.activeElement).toBe(toggle);
-  });
-
-  it('opens the To-dos view on Today where no viewer may open the sidebar', async () => {
-    for (const config of [
-      { toolbar: { show: true, todos: false }, todos: { sidebar: 'closed' } },
-      { todos: { sidebar: 'closed' } },
-    ]) {
-      const card = await mount({ view: 'list', days_to_show: 7, ...config }, 1200);
-      await press(card);
-      expect($(card, '.todo-view')).not.toBeNull();
-      expect(text($(card, '.todo-pane-title'))).toMatch(/^Today/);
+  it('opens the same peek from Month’s mark and the Day List’s entry (602)', async () => {
+    for (const [width, selector] of [
+      [1200, '#month-todo-2026-06-17-mark'],
+      [400, '.todo-entry'],
+    ] as const) {
+      const card = await mount({ view: 'month' }, width);
+      const shown = dialogsShown(card);
+      const entry = $(card, selector)!;
+      expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
+      entry.click();
+      await play(card);
+      expect(shown).toEqual([DAY_PANEL_TAG]);
+      expect(text(panelRoot()!.querySelector('#day-panel-day'))).toBe('Overdue');
+      expect(peekRows()).toEqual(['Milk', 'Water the plants']);
       card.remove();
+      document.body.replaceChildren();
     }
   });
 
-  it('is a status line, not a control, where it leads nowhere', async () => {
+  it('opens it where neither the sidebar nor the To-dos view is offered, its title leading nowhere', async () => {
     const card = await mount(
       {
         view: 'list',
@@ -2597,10 +2610,48 @@ describe('the overdue entry', () => {
       },
       1200,
     );
-    const entry = $(card, '.todo-entry')!;
-    expect(entry.localName).toBe('span');
-    expect(entry.hasAttribute('role')).toBe(false);
-    expect(entry.hasAttribute('tabindex')).toBe(false);
+    expect($(card, '.todo-entry')!.localName).toBe('button');
+    await press(card);
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    expect(panelRoot()!.querySelector('.day-panel-add')).toBeNull();
+  });
+
+  it('opens the To-dos view on Today from its peek’s title, where it is reachable', async () => {
+    const card = await mount(
+      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    await press(card);
+    panelRoot()!.querySelector<HTMLElement>('.day-panel-add')!.click();
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    expect($(card, '.todo-view')).not.toBeNull();
+    expect(text($(card, '.todo-pane-title'))).toMatch(/^Today/);
+  });
+
+  it('stays drawn while its peek is open, through the last check-off, and leaves as it closes (602)', async () => {
+    lists = { [CHORES]: [CHORE_ITEMS[3]], [SHOPPING]: [] };
+    const card = await mount({ view: 'list', days_to_show: 7 }, 1200);
+    await press(card);
+    panelRoot()!.querySelector<HTMLInputElement>('.todo-peek input.todo-ring')!.click();
+    await play(card, 100);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 100);
+    await play(card);
+    await push(card, CHORES, [
+      pushed('c4', 'Water the plants', { due: '2026-06-16', status: 'completed' }),
+    ]);
+    // Its row has left the peek, which says so; the entry it opened from stays, at the count it
+    // had, so the peek keeps its anchor and stays open.
+    expect(peekRows()).toEqual([]);
+    expect(text(panelRoot()!.querySelector('.todo-peek .todo-empty'))).toBe('All done');
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    expect(text($(card, '.todo-entry-count'))).toBe('1');
+    // Closed, focus goes back to it, and on down the chain as it leaves (spec §13.3): to today.
+    await pressClose();
+    expect($(card, '.todo-entry')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, '#calendar-card-day-2026-06-17')!.closest('.date-column'),
+    );
   });
 });
 
@@ -2699,36 +2750,66 @@ describe('the Day Panel', () => {
     ).toEqual(['day-panel-title', 'day-panel-close']);
   });
 
-  it('routes its entry once it has played its way out, as its modal leaves the card inert', async () => {
+  it('turns its entry’s peek as a page of the same panel, Back returning to the day (602)', async () => {
     const card = await mount(
       { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
       1200,
     );
-    const panel = (await openToday(card)) as HTMLElement & { _leave(): unknown[] };
-    let played: () => void = () => {};
-    // A way out that takes until it is played, as the browser's animation does.
-    panel._leave = () => [
-      { finished: new Promise<void>((resolve) => (played = resolve)), cancel: () => {} },
-    ];
-    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
-    await play(card, 100);
-    expect($(card, '.todo-sb')).toBeNull();
-    played();
+    const panel = (await openToday(card)) as HTMLElement & { closeDialog(): boolean };
+    const root = panel.shadowRoot!;
+    const shown = dialogsShown(card);
+    const title = () => text(root.querySelector('#day-panel-day'));
+    const day = title();
+    const entry = () => root.querySelector<HTMLElement>('.day-panel-head .todo-entry')!;
+    const turn = async () => {
+      entry().click();
+      await play(card);
+      expect(title()).toBe('Overdue');
+    };
+    const turnedBack = () => {
+      expect(title()).toBe(day);
+      expect(root.querySelector('.day-panel-back')).toBeNull();
+      expect(root.activeElement).toBe(entry());
+      expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    };
+    await turn();
+    // The same panel, its body the overdue list, its way back named for the day.
+    expect(shown).toEqual([]);
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    const back = root.querySelector<HTMLElement>('.day-panel-back')!;
+    expect(back.getAttribute('aria-label')).toBe('Back, Wed, Jun 17');
+    expect(root.activeElement).toBe(back);
+    // Its back button, Home Assistant's Back and Escape each turn it back, the panel open.
+    back.click();
+    await play(card);
+    turnedBack();
+    await turn();
+    // Home Assistant's Back has taken the panel's history entry as it asks: the page turns back,
+    // and the entry goes back on, so the next Back closes the panel rather than the dashboard.
+    history.replaceState({ opensDialog: true }, '');
+    expect(panel.closeDialog()).toBe(false);
+    expect(history.state).toEqual({ dialog: DAY_PANEL_TAG });
+    await play(card);
+    turnedBack();
+    await turn();
+    root.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await play(card);
+    turnedBack();
+    // Close, from the page, closes the panel.
+    await turn();
+    root.querySelector<HTMLElement>('.day-panel-close')!.click();
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
-    expect($(card, '.todo-sb')).not.toBeNull();
-  });
-
-  it('closes before its entry opens the sidebar', async () => {
-    const card = await mount(
-      { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
-      1200,
-    );
-    const panel = await openToday(card);
-    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
+    expect(shown).toEqual([]);
+    // Asked before Home Assistant navigates, its entry still there, it closes with its page.
+    await openToday(card);
+    await turn();
+    history.replaceState({ dialog: DAY_PANEL_TAG }, '');
+    expect(panel.closeDialog()).toBe(true);
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
-    expect($(card, '.todo-sb')).not.toBeNull();
+    expect(history.state).toEqual({ dialog: DAY_PANEL_TAG });
+    history.replaceState(null, '');
   });
 });
 
@@ -4325,17 +4406,10 @@ describe('what the to-do stylesheet keeps', () => {
         )
         .map(({ at, selector, declarations }) => [at, selector, declarations]),
     ).toEqual([['', '.todo-entry-words', hidden]]);
-    // Where the entry is no button, its words are all it reads: its count and glyph are hidden.
-    const card = await mount(
-      {
-        view: 'list',
-        days_to_show: 7,
-        toolbar: { show: true, todos: false, view_switcher_layouts: ['list', 'month'] },
-        todos: { sidebar: 'closed' },
-      },
-      1200,
-    );
-    const entry = $(card, 'span.todo-entry')!;
+    // Its words are what it reads, and its name: its count and glyph are hidden.
+    const card = await mount({ view: 'list', days_to_show: 7 }, 1200);
+    const entry = $(card, 'button.todo-entry')!;
+    expect(entry.getAttribute('aria-label')).toBe('2 overdue');
     expect(text(entry.querySelector('.todo-entry-words'))).toBe('2 overdue');
     expect(entry.querySelector('.todo-entry-count')?.getAttribute('aria-hidden')).toBe('true');
     expect(entry.querySelector('.todo-entry-glyph')?.getAttribute('aria-hidden')).toBe('true');
