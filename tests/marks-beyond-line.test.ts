@@ -911,6 +911,10 @@ describe('text outside the event fields, above and below its line (backlog item 
         // clamped box's bottom edge (backlog item 408); no room above it either way.
         'vertical-align': 'top',
       },
+      // Grid leaves the condition out where one of its words is wider than the block
+      // (grid-weather-fit.ts); it takes no room of any kind.
+      [".grid-event-disclosure .event-weather[data-grid-weather-fit~='condition'] .weather-condition, .grid-event-disclosure .event-weather[data-grid-weather-fit~='uv'] .weather-uv-index"]:
+        { display: 'none' },
     });
   });
 });

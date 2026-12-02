@@ -1005,3 +1005,68 @@ describe('a representative month', () => {
     expect(strip(markupOf(card))).toBe(strip(plain));
   });
 });
+
+/**
+ * A title running against the dashboard, an English one on a Hebrew dashboard, is cut at its own
+ * end: a line or bar cuts its title to one line, and from the dashboard's direction it cut the
+ * title's start, "…rterly report" (backlog item 592). Measured in Chromium; happy-dom lays
+ * nothing out, so this reads the direction each title is given and the rule that aligns it.
+ */
+describe('a title running against the dashboard', () => {
+  /** The card on a dashboard Home Assistant draws in `language`, as its metadata says it runs. */
+  async function mountOn(language: 'he' | 'en'): Promise<CardUnderTest> {
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.setConfig(BASE);
+    card.hass = {
+      ...hass(),
+      language,
+      locale: { language, first_weekday: 'monday', time_format: '24' },
+      translationMetadata: {
+        translations: { en: { nativeName: 'English' }, he: { nativeName: 'עברית', isRTL: true } },
+      },
+    } as unknown as Types.Hass;
+    document.body.appendChild(card);
+    await card.updateEvents(true);
+    await card.updateComplete;
+    return card;
+  }
+
+  const directions = (card: CardUnderTest) => ({
+    lines: [...month(card).querySelectorAll('.month-line-title')].map((title) =>
+      title.getAttribute('dir'),
+    ),
+    bars: Object.fromEntries(
+      [...month(card).querySelectorAll('.month-bar')].map((bar) => [
+        text(bar.querySelector('.grid-banner-title')),
+        bar.querySelector('.grid-banner-title')!.getAttribute('dir'),
+      ]),
+    ),
+  });
+
+  it('gives a line’s and a bar’s title its own direction on a dashboard running the other way', async () => {
+    const { lines, bars } = directions(await mountOn('he'));
+
+    expect(lines.length).toBeGreaterThan(0);
+    expect(new Set(lines)).toEqual(new Set(['ltr']));
+    expect(bars.Holiday).toBe('ltr');
+    // A bar carrying on past its row keeps the marks saying so on the row's ends, and with them
+    // the dashboard's direction.
+    expect(bars.Trip).toBeNull();
+  });
+
+  it('leaves every title on a dashboard running its way as it was', async () => {
+    const { lines, bars } = directions(await mountOn('en'));
+
+    expect(lines.length).toBeGreaterThan(0);
+    expect(new Set(lines)).toEqual(new Set([null]));
+    expect(Object.values(bars)).toEqual(Object.values(bars).map(() => null));
+  });
+
+  it('keeps such a title on the dashboard’s side of its line, which is the title’s end', () => {
+    expect(
+      declarations(cardStyles.cssText)
+        .filter(({ selectors }) => selectors.includes('.month-line-title[dir]'))
+        .map(({ property, value }) => `${property}: ${value}`),
+    ).toEqual(['text-align: end']);
+  });
+});

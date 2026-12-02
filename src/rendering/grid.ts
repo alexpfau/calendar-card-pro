@@ -1352,6 +1352,13 @@ export function renderBanner(
       ? FormatUtils.formatEventDuration(event, language, bannerShowsPart(event, placement))
       : null;
   const duration = lasts ? html`<span class="grid-banner-duration">${lasts}</span>` : nothing;
+  // A title running against the dashboard is cut at its own end rather than its start
+  // (`titleAgainstDashboard`). Not where the banner carries on past the window: the marks saying so
+  // are the title's own ::before and ::after, which its direction would carry to the wrong ends.
+  const titleDir =
+    placement.continuesBefore || placement.continuesAfter
+      ? undefined
+      : TextDirection.titleAgainstDashboard(event.summary ?? '', hass);
 
   return html`
     <div
@@ -1396,12 +1403,13 @@ export function renderBanner(
               language,
               hass,
               duration,
+              titleDir,
             )
           : lasts
-            ? html`<span class="grid-banner-title"
+            ? html`<span class="grid-banner-title" dir=${titleDir ?? nothing}
                   >${bannerTitle(event, presentation.contentParts)}</span
                 >${duration}`
-            : html`<span class="grid-banner-title"
+            : html`<span class="grid-banner-title" dir=${titleDir ?? nothing}
                 >${bannerTitle(event, presentation.contentParts)}</span
               >`
       }
@@ -1523,6 +1531,7 @@ function bannerTimes(
  * @param language - Language code for translations
  * @param hass - Home Assistant instance
  * @param duration - The event's length, drawn after the title (`show_duration`)
+ * @param titleDir - The title's own direction, where it runs against the dashboard
  * @returns The content
  */
 function renderTimedBannerContent(
@@ -1533,6 +1542,7 @@ function renderTimedBannerContent(
   language: string,
   hass?: Types.Hass | null,
   duration: TemplateResult | typeof nothing = nothing,
+  titleDir?: 'ltr' | 'rtl',
 ): TemplateResult {
   return html`<div
       class="grid-event-accessible"
@@ -1549,7 +1559,8 @@ function renderTimedBannerContent(
       aria-hidden="true"
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class="grid-banner-title">${bannerTitle(event, parts)}</span>${duration}
+      <span class="grid-banner-title" dir=${titleDir ?? nothing}>${bannerTitle(event, parts)}</span
+      >${duration}
       ${
         times.end === null
           ? nothing
