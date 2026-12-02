@@ -115,7 +115,6 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  */
 export type HeadingExtra =
   | 'own-buttons'
-  | 'weather-calendar-links'
   | 'split'
   | 'full-size-lines'
   | 'full-size-link'
@@ -776,7 +775,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
         keyByView: { month: 'heading_day_list_panel' },
         namesDayList: true,
         helperKey: 'weather.event.helper',
-        extras: ['weather-calendar-links'],
         fields: [
           [`${W}event.show_conditions`, E],
           [`${W}event.show_temp`, E],

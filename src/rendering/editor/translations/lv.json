@@ -59,6 +59,7 @@
   "audit.on_list": "{label} sarakstā „{name}“",
   "audit.same": "Sakrīt ar noklusējumu",
   "audit.inactive": "Netiek izmantots līdz brīdim, kad {when}",
+  "audit.full_size_note": "Ko pilna izmēra skats izmanto kartes vērtību vietā.",
   "audit.kept": "Saglabāts, kā rakstīts",
   "audit.kept_note": "Rindas, kas nepieder šim redaktoram. Tas tās saglabā tieši tā, kā tās ir rakstītas.",
   "audit.ha_own": "Paša Home Assistant vērtība no cilnes „Izkārtojums“",
