@@ -26,6 +26,7 @@ import type * as Types from '../src/config/types';
 import { editorEntityIds } from '../src/rendering/editor/hass-key';
 import { walkSchema } from '../src/rendering/editor/panels';
 import { buildTodoListSchema, todoListConfigKeys } from '../src/rendering/editor/schemas/todo-list';
+import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
 
@@ -612,6 +613,43 @@ describe('a list’s page', () => {
     } as Types.Config);
     await editor.updateComplete;
     expect(mode()).toBe('none');
+  });
+
+  it('shows each label field’s helper for the value it speaks of, as a calendar’s page does', async () => {
+    /** Each label field's helper behind its ⓘ, on the list's page. */
+    const helpers = async (label: unknown) => {
+      const editor = await mountEditor(card({ todo_lists: [{ entity: 'todo.chores', label }] }), {
+        hass: hass(),
+      });
+      await press(editor, 'todo-row:0');
+      const found = Object.fromEntries(
+        [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-field^="todo_list:label"]')]
+          .map((field) => [
+            field.dataset.field!.slice('todo_list:'.length),
+            field.closest('.setting')?.querySelector(':scope > .setting-help')?.textContent?.trim(),
+          ])
+          .filter(([, helper]) => helper),
+      );
+      editor.remove();
+      return found;
+    };
+    const strings = EDITOR_STRINGS as Record<string, string>;
+    expect(await helpers('/local/chores.png')).toEqual({
+      label_type: strings['entity.label_type.helper'],
+    });
+    expect(await helpers('mdi:broom')).toEqual({
+      label_icon_color: strings['entity.label_icon_color.helper'],
+    });
+    expect(await helpers('home-assistant')).toEqual({
+      label_icon_color: strings['entity.label_icon_color.helper'],
+      label_icon_source: strings['todo_list.label_icon_source.helper'],
+    });
+    // A person's picture is an image label, so Label Type's note on image paths shows as well.
+    expect(await helpers('person.anna')).toEqual({
+      label_type: strings['entity.label_type.helper'],
+      label_image_source: strings['entity.label_image_source.helper'],
+    });
+    expect(Object.keys(await helpers(['mdi:broom', 'CH']))).toContain('label');
   });
 
   it('says a list that cannot take due dates still shows the dates its integration sends', async () => {
