@@ -51,7 +51,6 @@
   "reasonBusy": "Inna zmiana tego zadania jeszcze się nie zakończyła.",
   "reasonEditing": "Pulpit jest edytowany.",
   "reasonNotOnCard": "Jego lista nie jest już na tej karcie.",
-  "reasonAmbiguous": "Inne zadanie ma jego ID jako tytuł.",
   "reasonUnknown": "Nie podano przyczyny.",
   "descriptionNotKept": "{list} nie przechowuje notatek.",
   "timeNotKept": "{list} nie przechowuje godzin.",

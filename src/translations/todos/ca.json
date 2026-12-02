@@ -47,7 +47,6 @@
   "reasonBusy": "Encara no ha acabat un altre canvi en aquesta tasca.",
   "reasonEditing": "S'està editant el tauler.",
   "reasonNotOnCard": "La seva llista ja no és en aquesta targeta.",
-  "reasonAmbiguous": "Una altra tasca té el seu identificador com a títol.",
   "reasonUnknown": "No s'ha indicat cap motiu.",
   "descriptionNotKept": "{list} no desa notes.",
   "timeNotKept": "{list} no desa hores.",

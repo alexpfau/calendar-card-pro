@@ -49,7 +49,6 @@
   "reasonBusy": "Druga promjena na njemu još nije dovršena.",
   "reasonEditing": "Nadzorna ploča se uređuje.",
   "reasonNotOnCard": "Njegov popis više nije na ovoj kartici.",
-  "reasonAmbiguous": "Drugi zadatak ima njegov ID kao naslov.",
   "reasonUnknown": "Nije naveden razlog.",
   "descriptionNotKept": "{list} ne sprema bilješke.",
   "timeNotKept": "{list} ne sprema vrijeme.",

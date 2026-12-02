@@ -47,7 +47,6 @@
   "reasonBusy": "Un'altra modifica a questa attività non è ancora terminata.",
   "reasonEditing": "La plancia è in fase di modifica.",
   "reasonNotOnCard": "La sua lista non è più su questa scheda.",
-  "reasonAmbiguous": "Un'altra attività ha come titolo il suo ID.",
   "reasonUnknown": "Non è stato indicato alcun motivo.",
   "descriptionNotKept": "{list} non conserva le note.",
   "timeNotKept": "{list} non conserva gli orari.",

@@ -47,7 +47,6 @@
   "reasonBusy": "Eine andere Änderung daran ist noch nicht abgeschlossen.",
   "reasonEditing": "Das Dashboard wird gerade bearbeitet.",
   "reasonNotOnCard": "Ihre Liste ist nicht mehr auf dieser Karte.",
-  "reasonAmbiguous": "Eine andere Aufgabe trägt ihre ID als Titel.",
   "reasonUnknown": "Es wurde kein Grund angegeben.",
   "descriptionNotKept": "{list} speichert keine Notizen.",
   "timeNotKept": "{list} speichert keine Uhrzeiten.",

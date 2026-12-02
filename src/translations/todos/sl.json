@@ -51,7 +51,6 @@
   "reasonBusy": "Druga sprememba tega opravila še ni končana.",
   "reasonEditing": "Nadzorna plošča se ureja.",
   "reasonNotOnCard": "Njegovega seznama ni več na tej kartici.",
-  "reasonAmbiguous": "Drugo opravilo ima za naslov njegov ID.",
   "reasonUnknown": "Razlog ni bil naveden.",
   "descriptionNotKept": "{list} ne hrani opomb.",
   "timeNotKept": "{list} ne hrani časa.",

@@ -47,7 +47,6 @@
   "reasonBusy": "Une autre modification de cette tâche n'est pas encore terminée.",
   "reasonEditing": "Le tableau de bord est en cours de modification.",
   "reasonNotOnCard": "Sa liste ne figure plus sur cette carte.",
-  "reasonAmbiguous": "Une autre tâche a son identifiant pour titre.",
   "reasonUnknown": "Aucune raison n'a été donnée.",
   "descriptionNotKept": "{list} ne conserve pas les notes.",
   "timeNotKept": "{list} ne conserve pas les heures.",

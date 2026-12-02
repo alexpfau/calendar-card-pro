@@ -49,7 +49,6 @@
   "reasonBusy": "Друга измена овог задатка још није завршена.",
   "reasonEditing": "Контролна табла се уређује.",
   "reasonNotOnCard": "Његова листа више није на овој картици.",
-  "reasonAmbiguous": "Други задатак има његов ID као наслов.",
   "reasonUnknown": "Разлог није наведен.",
   "descriptionNotKept": "{list} не чува белешке.",
   "timeNotKept": "{list} не чува време.",

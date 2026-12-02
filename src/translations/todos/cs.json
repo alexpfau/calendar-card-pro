@@ -49,7 +49,6 @@
   "reasonBusy": "Jiná změna tohoto úkolu ještě není dokončena.",
   "reasonEditing": "Nástěnka se právě upravuje.",
   "reasonNotOnCard": "Jeho seznam už na této kartě není.",
-  "reasonAmbiguous": "Jiný úkol má jako název jeho ID.",
   "reasonUnknown": "Nebyl uveden žádný důvod.",
   "descriptionNotKept": "{list} neukládá poznámky.",
   "timeNotKept": "{list} neukládá čas.",

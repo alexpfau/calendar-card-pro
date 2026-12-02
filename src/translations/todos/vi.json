@@ -45,7 +45,6 @@
   "reasonBusy": "Một thay đổi khác của việc này chưa hoàn tất.",
   "reasonEditing": "Bảng điều khiển đang được chỉnh sửa.",
   "reasonNotOnCard": "Danh sách của việc này không còn trên thẻ này.",
-  "reasonAmbiguous": "Một việc cần làm khác lấy ID của việc này làm tiêu đề.",
   "reasonUnknown": "Không có lý do nào được đưa ra.",
   "descriptionNotKept": "{list} không lưu mô tả.",
   "timeNotKept": "{list} không lưu giờ.",

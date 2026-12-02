@@ -49,7 +49,6 @@
   "reasonBusy": "Kitas jos pakeitimas dar nebaigtas.",
   "reasonEditing": "Skydelis redaguojamas.",
   "reasonNotOnCard": "Jos sąrašo šioje kortelėje nebėra.",
-  "reasonAmbiguous": "Kitos užduoties pavadinimas yra jos ID.",
   "reasonUnknown": "Priežastis nenurodyta.",
   "descriptionNotKept": "Sąrašas „{list}“ nesaugo pastabų.",
   "timeNotKept": "Sąrašas „{list}“ nesaugo laiko.",

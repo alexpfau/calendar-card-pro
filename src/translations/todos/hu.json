@@ -47,7 +47,6 @@
   "reasonBusy": "Egy másik módosítása még nem fejeződött be.",
   "reasonEditing": "Az irányítópult szerkesztés alatt áll.",
   "reasonNotOnCard": "A listája már nincs ezen a kártyán.",
-  "reasonAmbiguous": "Egy másik teendő címe az azonosítója.",
   "reasonUnknown": "Nem volt megadva ok.",
   "descriptionNotKept": "A(z) {list} lista nem tárol jegyzeteket.",
   "timeNotKept": "A(z) {list} lista nem tárol időpontokat.",

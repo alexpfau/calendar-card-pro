@@ -189,8 +189,6 @@ export function reasonText(reason: Reason | undefined, strings: TodoStrings): st
       return strings.reasonEditing;
     case 'unconfigured':
       return strings.reasonNotOnCard;
-    case 'ambiguous':
-      return strings.reasonAmbiguous;
     default:
       return reason && !TOKEN.test(reason) ? reason : strings.reasonUnknown;
   }
@@ -212,34 +210,45 @@ export function checkoffText(intent: Intent | undefined, strings: TodoStrings): 
       : '';
 }
 
+/** What a write's later outcomes are told to, once its popover may have gone ({@link laterOutcome}). */
+interface LaterOutcome {
+  /** Says an outcome in the card, unless it is nothing to say or was said already. */
+  tell(outcome: Outcome, reason?: Reason): void;
+  /** The popover said it in place: never say it again in the card. */
+  shown(): void;
+}
+
 /**
  * Says how a write ended once its popover has gone, closed on Home Assistant's result or by the
  * viewer while it was sent (spec §11.1, §16): in the status region of the card it was opened from,
  * "{title}: Not saved: {reason}" for a refusal and "{title}: Not confirmed yet" for an outcome
- * nothing confirmed, as a move says its own (spec §12.4). Nothing for a write that landed, and
- * nothing twice: an add attributed after it went unconfirmed is told again.
+ * nothing confirmed, as a move says its own (spec §12.4). Nothing for a write that landed, and once
+ * only, whether said here or by the popover in place: an add nothing confirmed in time is told
+ * again when a snapshot shows it, still with that outcome.
  *
  * @param session - The host's session
  * @param title - The to-do's title as the viewer knew it
  * @returns What to tell each later outcome
  */
-function laterOutcome(
-  session: Session,
-  title: string,
-): (outcome: Outcome, reason?: Reason) => void {
+function laterOutcome(session: Session, title: string): LaterOutcome {
   let said = false;
-  return (outcome, reason) => {
-    if (said) return;
-    const strings = session.strings();
-    const words =
-      outcome === 'unknown' || outcome === 'unconfirmed'
-        ? strings.notConfirmed
-        : outcome === 'rejected' || outcome === 'blocked' || outcome === 'busy'
-          ? fill(strings.saveFailed, { reason: reasonText(reason, strings) })
-          : '';
-    if (!words) return;
-    said = true;
-    session.announce(`${title}: ${words}`);
+  return {
+    tell(outcome, reason) {
+      if (said) return;
+      const strings = session.strings();
+      const words =
+        outcome === 'unknown' || outcome === 'unconfirmed'
+          ? strings.notConfirmed
+          : outcome === 'rejected' || outcome === 'blocked' || outcome === 'busy'
+            ? fill(strings.saveFailed, { reason: reasonText(reason, strings) })
+            : '';
+      if (!words) return;
+      said = true;
+      session.announce(`${title}: ${words}`);
+    },
+    shown() {
+      said = true;
+    },
   };
 }
 
@@ -640,15 +649,11 @@ export function itemSession(
     settle(op, closeIt, later);
   };
 
-  const settle = (
-    op: Operation,
-    closeIt: () => void,
-    later: (outcome: Outcome, reason?: Reason) => void,
-  ) => {
+  const settle = (op: Operation, closeIt: () => void, later: LaterOutcome) => {
     if (op.outcome === 'waiting' || op.outcome === 'sending') return;
     // Closed on its result already: what comes after is said in the card.
     if (phase !== 'sending') {
-      later(op.outcome, op.reason);
+      later.tell(op.outcome, op.reason);
       return;
     }
     if (op.outcome === 'acknowledged' || op.outcome === 'confirmed') {
@@ -660,7 +665,7 @@ export function itemSession(
     // Closed by the viewer while it was sent (spec §11.1): said in the card, where they are now.
     if (!open) {
       phase = 'edit';
-      later(op.outcome, op.reason);
+      later.tell(op.outcome, op.reason);
       return;
     }
     if (op.outcome === 'unknown' || op.outcome === 'unconfirmed') {
@@ -685,7 +690,7 @@ export function itemSession(
     const settleDelete = (op: Operation) => {
       if (op.outcome === 'waiting' || op.outcome === 'sending') return;
       if (phase !== 'sending') {
-        later(op.outcome, op.reason);
+        later.tell(op.outcome, op.reason);
         return;
       }
       if (op.outcome === 'acknowledged' || op.outcome === 'confirmed') {
@@ -696,7 +701,7 @@ export function itemSession(
       }
       if (!open) {
         phase = 'edit';
-        later(op.outcome, op.reason);
+        later.tell(op.outcome, op.reason);
         return;
       }
       // Nothing confirmed it, which is no refusal: it may have gone, so it is not offered again.
@@ -1234,7 +1239,7 @@ export function addSession(
       // Closed, on Home Assistant's result or by the viewer: a later refusal or an add nothing
       // attributed is said in the card. It still closes nothing and remembers nothing.
       if (disposed || phase !== 'sending') {
-        later(add.outcome, add.reason);
+        later.tell(add.outcome, add.reason);
         return;
       }
       if (add.outcome === 'acknowledged' || add.outcome === 'confirmed') {
@@ -1243,6 +1248,8 @@ export function addSession(
         closeIt();
         return;
       }
+      // Said here, in place: a snapshot showing the add later still reports it as it stood.
+      later.shown();
       if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') phase = 'unknown';
       else {
         phase = 'edit';

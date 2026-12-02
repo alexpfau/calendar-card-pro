@@ -49,7 +49,6 @@
   "reasonBusy": "Iná zmena tejto úlohy ešte nie je dokončená.",
   "reasonEditing": "Panel sa práve upravuje.",
   "reasonNotOnCard": "Jej zoznam už na tejto karte nie je.",
-  "reasonAmbiguous": "Iná úloha má ako názov jej ID.",
   "reasonUnknown": "Nebol uvedený žiadny dôvod.",
   "descriptionNotKept": "{list} neukladá poznámky.",
   "timeNotKept": "{list} neukladá čas.",

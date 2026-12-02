@@ -47,7 +47,6 @@
   "reasonBusy": "Outra alteração nela ainda não terminou.",
   "reasonEditing": "O painel está sendo editado.",
   "reasonNotOnCard": "A lista dela não está mais neste cartão.",
-  "reasonAmbiguous": "Outra tarefa tem o ID dela como título.",
   "reasonUnknown": "Nenhum motivo foi informado.",
   "descriptionNotKept": "{list} não salva notas.",
   "timeNotKept": "{list} não salva horários.",

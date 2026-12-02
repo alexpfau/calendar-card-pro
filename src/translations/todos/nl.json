@@ -47,7 +47,6 @@
   "reasonBusy": "Een andere wijziging eraan is nog niet klaar.",
   "reasonEditing": "Het dashboard wordt bewerkt.",
   "reasonNotOnCard": "De lijst ervan staat niet meer op deze kaart.",
-  "reasonAmbiguous": "Een andere taak heeft de ID ervan als titel.",
   "reasonUnknown": "Er is geen reden opgegeven.",
   "descriptionNotKept": "{list} bewaart geen notities.",
   "timeNotKept": "{list} bewaart geen tijden.",

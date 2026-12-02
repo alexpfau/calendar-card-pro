@@ -47,7 +47,6 @@
   "reasonBusy": "En annen endring av det er ikke ferdig ennå.",
   "reasonEditing": "Dashbordet redigeres.",
   "reasonNotOnCard": "Listen er ikke lenger på dette kortet.",
-  "reasonAmbiguous": "Et annet gjøremål har ID-en til dette som tittel.",
   "reasonUnknown": "Ingen grunn ble oppgitt.",
   "descriptionNotKept": "{list} lagrer ikke notater.",
   "timeNotKept": "{list} lagrer ikke klokkeslett.",

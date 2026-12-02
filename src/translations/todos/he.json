@@ -49,7 +49,6 @@
   "reasonBusy": "שינוי אחר בה עדיין לא הסתיים.",
   "reasonEditing": "לוח הבקרה נמצא בעריכה.",
   "reasonNotOnCard": "הרשימה שלה כבר לא נמצאת בכרטיס הזה.",
-  "reasonAmbiguous": "למשימה אחרת יש את המזהה שלה ככותרת.",
   "reasonUnknown": "לא צוינה סיבה.",
   "descriptionNotKept": "הרשימה {list} לא שומרת תיאורים.",
   "timeNotKept": "הרשימה {list} לא שומרת שעות.",

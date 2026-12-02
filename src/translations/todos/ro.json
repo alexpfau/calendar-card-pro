@@ -49,7 +49,6 @@
   "reasonBusy": "O altă modificare a ei nu s-a încheiat încă.",
   "reasonEditing": "Tabloul de bord este în curs de editare.",
   "reasonNotOnCard": "Lista ei nu mai este pe acest card.",
-  "reasonAmbiguous": "O altă sarcină are ID-ul ei ca titlu.",
   "reasonUnknown": "Nu a fost indicat niciun motiv.",
   "descriptionNotKept": "{list} nu păstrează notițe.",
   "timeNotKept": "{list} nu păstrează orele.",

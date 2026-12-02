@@ -49,7 +49,6 @@
   "reasonBusy": "Cita tā izmaiņa vēl nav pabeigta.",
   "reasonEditing": "Informācijas panelis tiek rediģēts.",
   "reasonNotOnCard": "Tā saraksts vairs nav šajā kartē.",
-  "reasonAmbiguous": "Cita uzdevuma nosaukums ir tā ID.",
   "reasonUnknown": "Iemesls netika norādīts.",
   "descriptionNotKept": "Saraksts „{list}“ neglabā piezīmes.",
   "timeNotKept": "Saraksts „{list}“ neglabā laiku.",

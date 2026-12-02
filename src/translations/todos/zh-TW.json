@@ -45,7 +45,6 @@
   "reasonBusy": "對它的另一項變更尚未完成。",
   "reasonEditing": "儀表板正在編輯中。",
   "reasonNotOnCard": "它所在的列表已不在此卡片上。",
-  "reasonAmbiguous": "另一個待辦以它的 ID 作為標題。",
   "reasonUnknown": "未提供原因。",
   "descriptionNotKept": "「{list}」無法儲存說明。",
   "timeNotKept": "「{list}」無法儲存時間。",

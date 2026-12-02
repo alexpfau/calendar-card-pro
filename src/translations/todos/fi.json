@@ -47,7 +47,6 @@
   "reasonBusy": "Toinen sen muutos on vielä kesken.",
   "reasonEditing": "Kojelautaa muokataan.",
   "reasonNotOnCard": "Sen lista ei ole enää tällä kortilla.",
-  "reasonAmbiguous": "Toisen tehtävän otsikko on sen tunnus.",
   "reasonUnknown": "Syytä ei annettu.",
   "descriptionNotKept": "Lista {list} ei tallenna muistiinpanoja.",
   "timeNotKept": "Lista {list} ei tallenna kellonaikoja.",

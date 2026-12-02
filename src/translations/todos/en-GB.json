@@ -47,7 +47,6 @@
   "reasonBusy": "Another change to it isn't finished yet.",
   "reasonEditing": "The dashboard is being edited.",
   "reasonNotOnCard": "Its list is no longer on this card.",
-  "reasonAmbiguous": "Another to-do has its ID as its title.",
   "reasonUnknown": "No reason was given.",
   "descriptionNotKept": "{list} doesn't keep notes.",
   "timeNotKept": "{list} doesn't keep times.",

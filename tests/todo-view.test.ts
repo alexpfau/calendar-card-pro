@@ -1898,6 +1898,27 @@ describe('the to-do popover', () => {
     expect(text($(card, '.todo-status'))).toBe('Bins in: Not confirmed yet');
   });
 
+  it('says nothing more in the card when an add it showed as not confirmed lands later (backlog item 584)', async () => {
+    const landed = [...CHORE_ITEMS, pushed('n1', 'Bins in')];
+    // Closed after it said so in place, and left open: the push that shows the add says nothing.
+    for (const close of [true, false]) {
+      document.body.replaceChildren();
+      requests = [];
+      const at = home();
+      const { card, root, enter } = await addForm(at, 'Bins in');
+      enter();
+      await settle([card]);
+      await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
+      await settle([card]);
+      expect(text(root.querySelector('.foot')), `close ${close}`).toContain('Not confirmed yet');
+      if (close) (root.host as HTMLElement).remove();
+      await settle([card]);
+      at.fake.push(CHORES, landed);
+      await settle([card]);
+      expect(text($(card, '.todo-status')) ?? '', `close ${close}`).not.toContain('Bins in');
+    }
+  });
+
   it('keeps its list while that list cannot take a to-do, and adds there once it can', async () => {
     const at = home();
     const { card, root, enter } = await addForm(at, 'Bins in');
@@ -2257,6 +2278,22 @@ describe('Clear, at the end of a Completed heading', () => {
     await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
     expect(text($(card, '.todo-progress'))).toBe('Removed 0 of 1 Not confirmed yet');
     expect(text($(card, '.todo-status'))).toBe('Removed 0 of 1 Not confirmed yet');
+  });
+
+  it('says a refusal in words, Home Assistant’s message as it sent it (backlog item 584)', async () => {
+    for (const [refusal, said] of [
+      [{ code: 'service_validation_error' }, 'Removed 0 of 1 No reason was given.'],
+      [{ code: 'service_validation_error', message: 'Locked' }, 'Removed 0 of 1 Locked'],
+    ] as const) {
+      document.body.replaceChildren();
+      requests = [];
+      const { at, card } = await onChores();
+      await press(card, '.todo-clear');
+      await press(card, '.todo-danger');
+      at.fake.calls[0].reject(refusal);
+      await settle([card]);
+      expect(text($(card, '.todo-progress'))).toBe(said);
+    }
   });
 
   it('hands focus to the title menu’s button after confirming in one pane, the heading left alone', async () => {

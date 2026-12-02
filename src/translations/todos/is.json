@@ -47,7 +47,6 @@
   "reasonBusy": "Annarri breytingu á því er ekki lokið.",
   "reasonEditing": "Verið er að breyta stjórnborðinu.",
   "reasonNotOnCard": "Listinn þess er ekki lengur á þessu spjaldi.",
-  "reasonAmbiguous": "Annað verkefni hefur auðkenni þess sem titil.",
   "reasonUnknown": "Engin ástæða var gefin.",
   "descriptionNotKept": "{list} geymir ekki minnispunkta.",
   "timeNotKept": "{list} geymir ekki tímasetningar.",

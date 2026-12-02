@@ -477,12 +477,13 @@ describe('what a refusal says (backlog item 584)', () => {
       claim: 'reasonBusy',
       edited: 'reasonEditing',
       unconfigured: 'reasonNotOnCard',
-      ambiguous: 'reasonAmbiguous',
       unavailable: 'unavailable',
       unsupported: 'readOnly',
       locked: 'readOnly',
       missing: 'itemGone',
-      // Never said as a refusal, so nothing in particular; and an error code without a message.
+      // Never said as a refusal, so nothing in particular; a to-do titled with another's ID, too
+      // rare for words of its own; and an error code without a message.
+      ambiguous: 'reasonUnknown',
       timeout: 'reasonUnknown',
       canceled: 'reasonUnknown',
       service_validation_error: 'reasonUnknown',

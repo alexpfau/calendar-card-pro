@@ -47,7 +47,6 @@
   "reasonBusy": "Ona yönelik başka bir değişiklik henüz bitmedi.",
   "reasonEditing": "Pano düzenleniyor.",
   "reasonNotOnCard": "Listesi artık bu kartta değil.",
-  "reasonAmbiguous": "Başka bir yapılacağın başlığı bunun kimliği.",
   "reasonUnknown": "Bir neden belirtilmedi.",
   "descriptionNotKept": "{list} listesi açıklama saklamıyor.",
   "timeNotKept": "{list} listesi saat saklamıyor.",

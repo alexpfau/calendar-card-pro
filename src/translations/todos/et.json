@@ -47,7 +47,6 @@
   "reasonBusy": "Selle teine muudatus pole veel lõpetatud.",
   "reasonEditing": "Juhtpaneeli muudetakse.",
   "reasonNotOnCard": "Selle loendit pole enam sellel kaardil.",
-  "reasonAmbiguous": "Teise ülesande pealkiri on selle ID.",
   "reasonUnknown": "Põhjust ei antud.",
   "descriptionNotKept": "Loend „{list}“ ei säilita märkmeid.",
   "timeNotKept": "Loend „{list}“ ei säilita kellaaegu.",

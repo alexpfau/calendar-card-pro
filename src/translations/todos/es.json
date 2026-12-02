@@ -47,7 +47,6 @@
   "reasonBusy": "Otro cambio en ella aún no ha terminado.",
   "reasonEditing": "Se está editando el panel.",
   "reasonNotOnCard": "Su lista ya no está en esta tarjeta.",
-  "reasonAmbiguous": "Otra tarea tiene su ID como título.",
   "reasonUnknown": "No se indicó ningún motivo.",
   "descriptionNotKept": "{list} no guarda notas.",
   "timeNotKept": "{list} no guarda horas.",

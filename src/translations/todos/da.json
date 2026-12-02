@@ -47,7 +47,6 @@
   "reasonBusy": "En anden ændring af den er ikke færdig endnu.",
   "reasonEditing": "Dashboardet er ved at blive redigeret.",
   "reasonNotOnCard": "Dens liste er ikke længere på dette kort.",
-  "reasonAmbiguous": "En anden opgave har dens id som titel.",
   "reasonUnknown": "Der blev ikke angivet nogen årsag.",
   "descriptionNotKept": "{list} gemmer ikke noter.",
   "timeNotKept": "{list} gemmer ikke tidspunkter.",

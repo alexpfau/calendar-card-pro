@@ -45,7 +45,6 @@
   "reasonBusy": "이 할 일에 대한 다른 변경이 아직 끝나지 않았습니다.",
   "reasonEditing": "대시보드를 편집하는 중입니다.",
   "reasonNotOnCard": "이 할 일의 목록이 더 이상 이 카드에 없습니다.",
-  "reasonAmbiguous": "다른 할 일의 제목이 이 할 일의 ID입니다.",
   "reasonUnknown": "이유가 제공되지 않았습니다.",
   "descriptionNotKept": "{list}에는 설명을 저장할 수 없습니다.",
   "timeNotKept": "{list}에는 시간을 저장할 수 없습니다.",

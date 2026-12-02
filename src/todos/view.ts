@@ -50,7 +50,7 @@ import {
 } from './model';
 import { createRowMotion } from './motion';
 import type { AddOperation } from './ops';
-import { type AddSeed, addSession, checkoffText, itemSession } from './popover';
+import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow } from './row-drag';
 import type { Session } from './session';
@@ -1256,10 +1256,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           ${
             progress.failed.length
               ? html`<span class="todo-error"
-                  >${progress.failed
-                    .map((each) => each.reason)
-                    .filter(Boolean)
-                    .join(' ')}</span
+                  >${[...new Set(progress.failed.map((each) => reasonText(each.reason, s)))].join(
+                    ' ',
+                  )}</span
                 >`
               : nothing
           }

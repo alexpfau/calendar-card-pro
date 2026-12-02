@@ -47,7 +47,6 @@
   "reasonBusy": "En annan ändring av den är inte klar ännu.",
   "reasonEditing": "Instrumentpanelen redigeras.",
   "reasonNotOnCard": "Dess lista finns inte längre på det här kortet.",
-  "reasonAmbiguous": "En annan uppgift har dess id som titel.",
   "reasonUnknown": "Ingen anledning angavs.",
   "descriptionNotKept": "{list} sparar inte anteckningar.",
   "timeNotKept": "{list} sparar inte tider.",
