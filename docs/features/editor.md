@@ -35,8 +35,8 @@ the whole card shares, and its layouts, each leading to pages of their own. Top 
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Card & Header**              | The title and the card's background, the toolbar and your own toolbar buttons                                                                                                                                                                |
 | **Events, Weather & Language** | The whole card's answers to a first setup's questions: Start Date, Event Type and Hide The Card When Empty, the Weather Entity, then First Day of Week, Time Format and Language; see [Events, Weather & Language](#events-weather-language) |
-| **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
 | **To-dos**                     | On a card with [to-do lists](/features/todos): how the sidebar starts, where the To-dos view is offered, completed to-dos on calendar days, and who may change to-dos; see [The To-dos Page](#the-to-dos-page)                               |
+| **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
 
 Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
 setting has a value for every layout:

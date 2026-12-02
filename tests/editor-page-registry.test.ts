@@ -614,6 +614,19 @@ const APPROVED_MAP: ReadonlyArray<
       'weather:weather.event.max_lines A LCG',
     ],
   ],
+  // Above Taps & Refresh, as the overview's Whole Card lists it (backlog item 614). On a card with
+  // to-do lists alone (spec §18.3): how the sidebar starts, its two refinements,
+  // folded until opened; then where the To-dos view is offered, folded too; then how to-dos show
+  // on calendar days; then the lock. The first three wait on a calendar.
+  [
+    'To-dos',
+    'Sidebar',
+    '',
+    ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
+  ],
+  ['To-dos', 'To-dos View', '', ['card:todos.view_in A']],
+  ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
+  ['To-dos', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
   [
     'Taps & Refresh',
     'Taps',
@@ -659,18 +672,6 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:overlay.toolbar.size A',
     ],
   ],
-  // On a card with to-do lists alone (spec §18.3): how the sidebar starts, its two refinements,
-  // folded until opened; then where the To-dos view is offered, folded too; then how to-dos show
-  // on calendar days; then the lock. The first three wait on a calendar.
-  [
-    'To-dos',
-    'Sidebar',
-    '',
-    ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
-  ],
-  ['To-dos', 'To-dos View', '', ['card:todos.view_in A']],
-  ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
-  ['To-dos', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
   [
     'Calendar Entry',
     'Name & Look',
@@ -908,10 +909,10 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Weather › Forecast: weather:weather_entity copy',
   // On a card with to-do lists alone: the to-do lock beside the events' own, and the toolbar's
   // Sidebar Button beside how the sidebar starts (spec §18.3, §18.4).
+  'To-dos › Sidebar: card:toolbar.todos reference',
   'Taps & Refresh › Taps: card:todos.allow_edit reference',
   'Taps & Refresh › Taps: card:todos.allow_delete reference',
   'Full-Size Settings › Toolbar: card:todos.view_in reference',
-  'To-dos › Sidebar: card:toolbar.todos reference',
 ];
 
 describe('a whole-card setting drawn on a topic', () => {
@@ -990,9 +991,9 @@ describe('the page registry is consistent with itself', () => {
       'events',
       'size_spacing',
       'weather',
+      'todos',
       'taps_refresh',
       'full_size',
-      'todos',
     ]);
   });
 
@@ -1142,8 +1143,8 @@ describe('the page registry is consistent with itself', () => {
     expect(PAGES.filter((page) => isWholeCard(page)).map((page) => page.id)).toEqual([
       'card_header',
       'events_weather_language',
-      'full_size',
       'todos',
+      'full_size',
     ]);
     expect(isWholeCard({ headings: ENTRY_GROUPS })).toBe(false);
   });
