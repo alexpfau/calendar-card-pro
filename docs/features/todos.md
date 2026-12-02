@@ -608,8 +608,10 @@ tap_action:
 - Without a way to open the card full size, such as a `tap_action` or the toolbar's
   [full-size button](/features/header-toolbar#opening-the-card-full-size), the card has no To-dos view.
 - A card of lists alone is its To-dos view, so the option does nothing there.
-- In the [visual editor](/features/editor#to-do-lists) it is **Offered On** under **To-dos View**
-  on the To-dos page.
+- In the [visual editor](/features/editor#the-to-dos-page) it is **Offered On** under **To-dos
+  View** on the To-dos page, and Full-Size Settings shows it as **To-dos View** beside its own
+  layout switcher. The editor says so where the card ends up with no To-dos view at all, since
+  nothing opens it full size or the full-size switcher leaves To-dos out.
 
 ## ➕ Adding Events & To-dos
 
@@ -897,9 +899,9 @@ toolbar:
   show: true
 ```
 
-| Option             | Type    | Default | Description                                                                         |
-| ------------------ | ------- | ------- | ----------------------------------------------------------------------------------- |
-| `toolbar → search` | boolean | `true`  | The magnifier, which finds events and to-dos; `navigation: false` takes it away too |
+| Option             | Type    | Default | Description                                                                                                    |
+| ------------------ | ------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| `toolbar → search` | boolean | `true`  | The magnifier, which finds events and to-dos; on a card with a calendar, `navigation: false` takes it away too |
 
 - **Open to-dos with a due date** are listed among the upcoming events by when they are due, the
   overdue ones first with their due in red. Undated ones follow under **No date**, in each list's
@@ -978,7 +980,8 @@ tap_action:
 
 - Its lists and `todos:`, locks included, are the card's own. `todo_lists` and `todos` under
   `overlay` change nothing there, so the full-size card adds no list and allows nothing the card
-  does not.
+  does not. Its sidebar button is its toolbar's, as its other controls are: `overlay → toolbar →
+todos` turns it off or on there.
 - `overlay → view` names a layout. `todos`, or anything else, opens Grid with a warning in the
   browser's console; it starts on To-dos only where the card shows them.
 - It offers To-dos where the card does, or where `todos → view_in: full_size` keeps the view for it,

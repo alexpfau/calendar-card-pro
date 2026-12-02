@@ -625,15 +625,21 @@ describe('the switcher line on a card with a to-do list', () => {
 });
 
 describe('the switcher line with the To-dos view kept full size (backlog item 464)', () => {
-  it('offers the card no To-dos checkbox, and the full-size card To-dos', () => {
+  it('keeps the card’s To-dos unchecked, saying why, and offers the full-size card To-dos', () => {
     const raw = mixed({
       todos: { view_in: 'full_size' },
       toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] },
     });
     const config = held(raw);
     const setup = todoSetupOf(config, raw);
-    // The card's own line has no To-dos, whatever its list writes.
-    expect(entryChips(cardSwitcher(config, setup)).map(({ entry }) => entry)).toEqual(VIEWS);
+    // The card's own line keeps To-dos unchecked, whatever its list writes (backlog item 608).
+    const card = entryChips(cardSwitcher(config, setup));
+    expect(card.map(({ entry }) => entry)).toEqual([...VIEWS, 'todos']);
+    expect(card.find(({ entry }) => entry === 'todos')).toEqual({
+      entry: 'todos',
+      pressed: false,
+      kept: 'full_size',
+    });
     // The full-size card's offers it, checked, where its own block writes no list.
     const full = entryChips(fullSizeSwitcher(config, setup));
     expect(full.find(({ entry }) => entry === 'todos')).toEqual({ entry: 'todos', pressed: true });
@@ -711,5 +717,161 @@ describe('the switcher line with the To-dos view kept full size (backlog item 46
       kept.shadowRoot!.querySelector('.page-group[data-heading="heading.todos_view"]'),
     ).not.toBeNull();
     kept.remove();
+  });
+});
+
+describe('Offered On beside the switchers it decides (backlog item 608)', () => {
+  type Editor = Awaited<ReturnType<typeof mountEditor>>;
+  const fullSizeOnly = { todos: { view_in: 'full_size' } };
+  const tap = { tap_action: { action: 'overlay' } };
+
+  /** The To-dos checkbox under a View Switcher offers line. */
+  function todosBox(editor: Editor, qualifies: string): HTMLInputElement | null {
+    return editor.shadowRoot!.querySelector<HTMLInputElement>(
+      `.qualifier[data-qualifies="${qualifies}"] input[value="todos"]`,
+    );
+  }
+
+  /** A hint line by its key. */
+  function hint(editor: Editor, key: string): HTMLElement | null {
+    return editor.shadowRoot!.querySelector<HTMLElement>(`[data-hint="${key}"]`);
+  }
+
+  /** Presses one of the editor's own controls by its `data-focus`, and waits for the move. */
+  async function press(editor: Editor, focus: string): Promise<void> {
+    const control = editor.shadowRoot!.querySelector<HTMLElement>(
+      `[data-focus="${CSS.escape(focus)}"]`,
+    );
+    if (control === null) throw new Error(`No control ${focus}`);
+    control.click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+  }
+
+  /** The open page's title. */
+  function title(editor: Editor): string | undefined {
+    return editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim();
+  }
+
+  it('keeps the card’s To-dos checkbox, unchecked and inert, saying why', async () => {
+    const switcherOn = { toolbar: { view_switcher: true } };
+    // The control: offered on the card, it is a checkbox like any other.
+    const plain = await mountEditor(mixed(switcherOn));
+    await goPage(plain, 'card_header');
+    expect(todosBox(plain, 'card:toolbar.view_switcher')?.getAttribute('aria-disabled')).toBeNull();
+    plain.remove();
+
+    const editor = await mountEditor(mixed({ ...switcherOn, ...fullSizeOnly }));
+    await goPage(editor, 'card_header');
+    const box = todosBox(editor, 'card:toolbar.view_switcher')!;
+    expect([
+      box.checked,
+      box.getAttribute('aria-disabled'),
+      box.getAttribute('aria-label'),
+    ]).toEqual([false, 'true', 'To-dos, Full Size Only']);
+    const writes = reportsOf(editor).length;
+    box.click();
+    await editor.updateComplete;
+    expect(reportsOf(editor)).toHaveLength(writes);
+    editor.remove();
+  });
+
+  it('draws Offered On on Full-Size Settings as To-dos View, opening it at home', async () => {
+    const row = (editor: Editor) =>
+      editor.shadowRoot!.querySelector<HTMLElement>(
+        '.page-group[data-heading="heading_toolbar"] [data-reference="card:todos.view_in"]',
+      );
+    const editor = await mountEditor(mixed({ ...fullSizeOnly, ...tap }));
+    await goPage(editor, 'full_size');
+    const reference = row(editor)!;
+    expect(reference.textContent?.replace(/\s+/g, ' ')).toContain('To-dos View');
+    expect(reference.textContent).toContain('Full Size Only');
+    expect(reference.textContent).toContain('Whole Card · To-dos');
+    (reference.querySelector<HTMLElement>('button') ?? reference).click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    expect(title(editor)).toBe('To-dos');
+    editor.remove();
+
+    // A card with lists alone is its To-dos view, so the setting is not offered there at all.
+    const alone = await mountEditor({ entities: [], todo_lists: ['todo.chores'], ...tap });
+    await goPage(alone, 'full_size');
+    expect(row(alone)).toBeNull();
+    alone.remove();
+  });
+
+  it('leads from To-dos View to Full-Size Settings while full size alone offers the view', async () => {
+    const link = '[data-focus="xlink:full_size:todos"]';
+    // The controls: offered on the card too, and offered full size by a card nothing opens.
+    for (const raw of [mixed(tap), mixed(fullSizeOnly)]) {
+      const control = await mountEditor(raw);
+      await goPage(control, 'todos');
+      expect(control.shadowRoot!.querySelector(link)).toBeNull();
+      control.remove();
+    }
+    const editor = await mountEditor(mixed({ ...fullSizeOnly, ...tap }));
+    await goPage(editor, 'todos');
+    expect(
+      editor.shadowRoot!.querySelector(link)?.closest('.page-group')?.getAttribute('data-heading'),
+    ).toBe('heading.todos_view');
+    await press(editor, 'xlink:full_size:todos');
+    expect(title(editor)).toBe('Full-Size Settings');
+    editor.remove();
+  });
+
+  it('says so where nothing opens the card full size, with the settings that would', async () => {
+    // The control: a tap that opens it leaves the view offered there.
+    const opened = await mountEditor(mixed({ ...fullSizeOnly, ...tap }));
+    expect(hint(opened, 'full-size-unopened')).toBeNull();
+    opened.remove();
+
+    const editor = await mountEditor(mixed(fullSizeOnly));
+    // Under the To-do Lists block, and on the To-dos page.
+    expect(hint(editor, 'full-size-unopened')?.textContent).toContain('nothing opens the card');
+    expect(
+      [...hint(editor, 'full-size-unopened')!.querySelectorAll('button')].map((each) =>
+        each.textContent?.trim(),
+      ),
+    ).toEqual(['Card Tap Action', 'Open Full Size Button']);
+    await goPage(editor, 'todos');
+    expect(hint(editor, 'full-size-unopened')).not.toBeNull();
+    await press(editor, 'full-size-opener:actions:tap_action:page');
+    expect(title(editor)).toBe('Taps & Refresh');
+    editor.remove();
+
+    // With the toolbar hidden, the card's tap is the one way left.
+    const hidden = await mountEditor(mixed({ ...fullSizeOnly, toolbar: { show: false } }));
+    expect(
+      [...hint(hidden, 'full-size-unopened')!.querySelectorAll('button')].map((each) =>
+        each.textContent?.trim(),
+      ),
+    ).toEqual(['Card Tap Action']);
+    hidden.remove();
+  });
+
+  it('says so where the full-size switcher leaves To-dos out, and adds it back in one step', async () => {
+    const overlay = (list: string[]) => ({ overlay: { toolbar: { view_switcher_layouts: list } } });
+    // The control: a full-size list naming To-dos offers the view there.
+    const offered = await mountEditor(
+      mixed({ ...fullSizeOnly, ...tap, ...overlay(['grid', 'todos']) }),
+    );
+    expect(hint(offered, 'not-in-full-size-switcher')).toBeNull();
+    offered.remove();
+
+    const raw = mixed({ ...fullSizeOnly, ...tap, ...overlay(['grid', 'month']) });
+    const editor = await mountEditor(raw);
+    await goPage(editor, 'todos');
+    expect(hint(editor, 'not-in-full-size-switcher')?.textContent).toContain(
+      'To-dos isn’t in its layout switcher',
+    );
+    await press(editor, 'add-todos-to-full-size-switcher:page');
+    expect(lastConfig(editor)?.overlay).toEqual({
+      toolbar: { view_switcher_layouts: ['grid', 'month', 'todos'] },
+    });
+    expect(hint(editor, 'not-in-full-size-switcher')).toBeNull();
+    // One step: Undo takes it back whole.
+    await press(editor, 'undo');
+    expect(lastConfig(editor)?.overlay).toEqual(raw.overlay);
+    editor.remove();
   });
 });

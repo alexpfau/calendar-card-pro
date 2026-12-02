@@ -1,7 +1,7 @@
 /**
  * Full Size's list of what `overlay:` holds beyond the page's own settings: a row per line, its
- * setting and value over its YAML path (on request), and Remove under them, as a setting's line
- * carries Reset. Drawn as Stored Settings draws a line the editor keeps, so a YAML-made override is
+ * setting and value over its YAML path (on request) and, for a line the card opened full size never
+ * reads, why, and Remove under them, as a setting's line carries Reset. Drawn as Stored Settings draws a line the editor keeps, so a YAML-made override is
  * in sight. Templates only, as `overview.ts`.
  */
 
@@ -18,6 +18,8 @@ export interface FullSizeRow {
   readonly value: string;
   /** Its YAML path as shown, with Show YAML Option Names on. */
   readonly yaml?: string;
+  /** Why the card opened full size does not read it, for a line it ignores. */
+  readonly warning?: string;
   readonly remove: LineButton;
 }
 
@@ -34,9 +36,15 @@ export function fullSizeRow(row: FullSizeRow): TemplateResult {
         ><span>${row.label}</span><span class="audit-value">${row.value}</span></span
       >
       ${
-        row.yaml === undefined
+        row.yaml === undefined && row.warning === undefined
           ? nothing
-          : html`<span class="audit-meta"><code class="audit-path">${row.yaml}</code></span>`
+          : html`<span class="audit-meta"
+              >${row.yaml === undefined ? nothing : html`<code class="audit-path">${row.yaml}</code>`}${
+                row.warning === undefined
+                  ? nothing
+                  : html` <span class="tag warning">${row.warning}</span>`
+              }</span
+            >`
       }
     </div>
     ${fieldLine({ notes: [], actions: [row.remove] })}

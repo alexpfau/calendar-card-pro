@@ -51,7 +51,9 @@ const CONTROLS = [
   'card:toolbar.search',
   'card:toolbar.overlay',
   'card:toolbar.navigation',
-  // The full-size card's, on Full-Size Settings: the same controls but Open Full Size.
+  // The full-size card's, on Full-Size Settings: the same controls but Open Full Size, the sidebar
+  // button among them (backlog item 608).
+  'actions:overlay.toolbar.todos',
   'actions:overlay.toolbar.add_event',
   'actions:overlay.toolbar.view_switcher',
   'actions:overlay.toolbar.legend',
@@ -157,6 +159,7 @@ describe('which fields are chips', () => {
       'card:toolbar.search': 'toolbar.controls.search',
       'card:toolbar.overlay': 'toolbar.controls.overlay',
       'card:toolbar.navigation': 'toolbar.navigation',
+      'actions:overlay.toolbar.todos': 'toolbar.todos',
       'actions:overlay.toolbar.add_event': 'toolbar.controls.add_event',
       'actions:overlay.toolbar.view_switcher': 'toolbar.view_switcher',
       'actions:overlay.toolbar.legend': 'toolbar.legend',
@@ -187,6 +190,7 @@ describe('which fields are chips', () => {
       'Search',
       'Open Full Size',
       'Date Navigation',
+      'Sidebar Button',
       'Add Event',
       'View Switcher',
       'Calendar Filter',
@@ -207,11 +211,11 @@ describe('which fields are chips', () => {
       Object.keys(CHIP_LABELS).filter((id) => universeIndex('en', workspace).fields.has(id)),
     ]);
     expect(offered).toEqual(universe);
-    // The denominator, and the one difference: Now is not offered in Grid. The Sidebar Button is
+    // The denominator, and the one difference: Now is not offered in Grid. Each Sidebar Button is
     // offered in every scope, as every toolbar control is; that only a card with to-do lists
     // builds it is the builder's to decide, not the scope's.
     const grid = Object.fromEntries(offered)['grid'] as string[];
-    expect(grid).toHaveLength(24);
+    expect(grid).toHaveLength(25);
     expect(Object.keys(CHIP_LABELS).filter((id) => !grid.includes(id))).toEqual([
       'events:show_now_indicator',
     ]);

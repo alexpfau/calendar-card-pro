@@ -13111,7 +13111,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The search button, when the configuration asks for it and the card has its date navigation:
-   * a picked result pages the card, and home is the way back.
+   * a picked result pages the card, and home is the way back. A card with lists alone has no date
+   * navigation and pages nothing, since a pick opens a to-do's details, so it needs none there.
    *
    * Named by Home Assistant's own word, as refresh is. While the card is being edited it is drawn
    * and a press does nothing.
@@ -13120,7 +13121,8 @@ class CalendarCardPro extends LitElement {
    */
   private _searchButton(): Toolbar.SearchButton | undefined {
     const toolbar = Config.resolveToolbar(this.config);
-    if (!toolbar.show || !toolbar.search || !toolbar.navigation) return undefined;
+    if (!toolbar.show || !toolbar.search) return undefined;
+    if (!toolbar.navigation && this._todoSetup.kind !== 'todo-only') return undefined;
 
     return {
       label: this._haString('ui.common.search'),

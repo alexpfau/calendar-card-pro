@@ -637,7 +637,7 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
         .shadowRoot!.querySelector('.setting-gated[data-field="card:toolbar.view_switcher"]')
         ?.textContent?.trim(),
     ).toBe(
-      'Appears once the card has a calendar: View Switcher, Calendar Filter, Search Button, Date Navigation.',
+      'Appears once the card has a calendar: View Switcher, Calendar Filter, Date Navigation.',
     );
   });
 });

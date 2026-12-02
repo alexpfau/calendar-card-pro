@@ -62,6 +62,25 @@ const SIZE_OPTIONS: ReadonlyArray<string> = [
 ];
 
 /**
+ * What the overlay's card does not read of a line its `overlay:` block holds, by the line's path
+ * inside the block: its size, at the top or in a layout's block, since the overlay's card fills
+ * the overlay (`SIZE_OPTIONS`); and its `todos` and `todo_lists`, since it takes its lists, its
+ * lock and how its sidebar starts from the card it opens from (`todo-config.ts` › `OverlayTodos`).
+ *
+ * @param path - The line's keys inside `overlay:`, outermost first
+ * @returns `size` or `todos` for a line the overlay's card ignores, `undefined` for one it reads
+ */
+export function ignoredInOverlay(path: ReadonlyArray<string>): 'size' | 'todos' | undefined {
+  const [first, second] = path;
+  if (first === 'todos' || first === 'todo_lists') return 'todos';
+  if (SIZE_OPTIONS.includes(first)) return 'size';
+  if (LAYOUT_BLOCK_KEYS.includes(first) && second !== undefined && SIZE_OPTIONS.includes(second)) {
+    return 'size';
+  }
+  return undefined;
+}
+
+/**
  * The limits of a compact list, which make sense on a small card and not on one opened full size.
  * Left out of the card's own configuration; the `overlay:` block may set them again.
  */

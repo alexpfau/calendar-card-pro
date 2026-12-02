@@ -29,10 +29,12 @@ export type FullSizeSource = 'set' | 'default' | 'card';
 /**
  * The full-size card's toolbar settings the page edits, by their key inside `overlay.toolbar`:
  * Show Toolbar, and every built-in control the card's own toolbar offers with its qualifiers and
- * its size, but Open Full Size, which the full-size card never draws. Its own buttons stay YAML's.
+ * its size, the Sidebar Button on a card with lists among them, but Open Full Size, which the
+ * full-size card never draws. Its own buttons stay YAML's.
  */
 export const FULL_SIZE_TOOLBAR_KEYS: ReadonlyArray<string> = [
   'show',
+  'todos',
   'legend',
   'add_event',
   'view_switcher',

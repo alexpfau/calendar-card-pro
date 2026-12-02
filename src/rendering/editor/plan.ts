@@ -75,6 +75,8 @@ import {
   refinementHolds,
 } from './synthetic';
 import {
+  CALENDAR_FIELDS,
+  FULL_SIZE_SIDEBAR_BUTTON,
   SIDEBAR_BUTTON,
   isTodoField,
   needsCalendar,
@@ -974,7 +976,7 @@ function otherLayouts(id: FieldId, ctx: PlanCtx): Types.EffectiveView[] {
  * every toolbar control does; on a card with lists and no calendar, what acts beside a calendar
  * waits on one (`gates.ts` › `HAS_CALENDAR`); and on any card with lists, what the card ignores
  * there waits on none (`gates.ts` › `NO_TODO_LIST`). The toolbar comes first, as the outer
- * condition.
+ * condition: the card's own for its Sidebar Button, the full-size card's for that card's.
  *
  * @param id - Field id, withheld here
  * @param ctx - Plan context
@@ -987,7 +989,18 @@ function todoGate(id: FieldId, ctx: PlanCtx): { gate: Gate; unmet: Prereq } | nu
   if (!own && !noList && !needsCalendar(id)) return undefined;
   if (!todosApply(ctx.config)) return own ? null : undefined;
   if (noList) return { gate: NO_LIST_GATE, unmet: NO_TODO_LIST };
-  const gate = gateOf(id) ?? (id === SIDEBAR_BUTTON ? GATES.toolbar : undefined);
+  // A setting that acts on events alone waits on a calendar before anything of its own: Open
+  // Links waits on two event presses a card with lists alone withholds too.
+  if (CALENDAR_FIELDS.includes(id) && todoOnly(ctx.config)) {
+    return { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
+  }
+  const gate =
+    gateOf(id) ??
+    (id === SIDEBAR_BUTTON
+      ? GATES.toolbar
+      : id === FULL_SIZE_SIDEBAR_BUTTON
+        ? GATES.full_size_toolbar
+        : undefined);
   const unmet = gate && firstUnmet(gate, gateData(ctx));
   if (gate !== undefined && unmet !== undefined) return { gate, unmet };
   if (needsCalendar(id) && todoOnly(ctx.config))
