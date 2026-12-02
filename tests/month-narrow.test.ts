@@ -867,6 +867,45 @@ describe('the selected day', () => {
     expect(added()).toEqual([new Date(2026, 10, 12, 10)]);
   });
 
+  it('runs nothing from among its rows, not even the card’s tap, where the day’s tap adds (backlog item 603)', async () => {
+    // A card with both: a near-miss of a row would otherwise leave the page in the day's place.
+    const card = await mount(
+      {
+        day_tap_action: { action: 'add-event' },
+        tap_action: { action: 'navigate', navigation_path: '/lovelace/away' },
+      },
+      375,
+    );
+    await tap(card, day(card, 12));
+    const list = root(card).querySelector('.month-day-list')!;
+    const haCard = root(card).querySelector('ha-card')!;
+    const added = () => dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
+    for (const spot of [
+      list.querySelector('.event-gap-cell')!,
+      list.querySelector('.month-day-table')!,
+      list.querySelector('.month-day-list-rows')!,
+    ]) {
+      await tap(card, spot);
+      // The card's own press, which does nothing: its ripple stays still.
+      expect(haCard.hasAttribute('data-own-press'), spot.className).toBe(true);
+    }
+    expect(added()).toEqual([]);
+    expect(hassActions).toEqual([]);
+    // The day's name adds; the title, outside the days, is the card's.
+    await tap(card, list.querySelector('.month-day-list-header')!);
+    expect(added()).toHaveLength(1);
+    expect(hassActions).toEqual([]);
+
+    // Where a tap on the day runs nothing, a press there is the card's, as anywhere off the days.
+    const plain = await mount(
+      { tap_action: { action: 'navigate', navigation_path: '/lovelace/away' } },
+      375,
+    );
+    await tap(plain, day(plain, 12));
+    await tap(plain, root(plain).querySelector('.month-day-list .event-gap-cell')!);
+    expect(hassActions.map(({ action }) => action)).toEqual(['tap']);
+  });
+
   it('runs day_tap_action on its day from the list, named by the day, where it runs another', async () => {
     const card = await mount(
       {

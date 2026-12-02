@@ -922,6 +922,11 @@ class CalendarCardPro extends LitElement {
    */
   private _pointerMonthPick: { element: EventTarget; timestamp: number } | null = null;
   /**
+   * Whether the active press began among a narrow month's Day List rows and missed every row,
+   * where a tap on the day runs something: a tap there runs nothing (`Activation.startsAmongRows`).
+   */
+  private _pointerAmongRows = false;
+  /**
    * The event a browser handed the active press to while the finger was on something else,
    * which the press is read from instead (`_pressPath`). A browser that aims the click it
    * derives at the pointer-down's target aims it here, so the click is owed by this event.
@@ -8482,12 +8487,23 @@ class CalendarCardPro extends LitElement {
     // A narrow month's day selects, and so covers whatever its day would otherwise do.
     const monthPick = onLink || tapTarget ? undefined : this._monthPickAt(ev, path);
     const dayHit = onLink || tapTarget || monthPick ? undefined : this._dayHitAt(ev, path);
+    // Among a narrow month's Day List rows, where a tap on the day runs something, a press that
+    // missed every row is nothing: neither the day's tap nor the card's in its place (backlog
+    // item 603).
+    const amongRows =
+      !onLink &&
+      !tapTarget &&
+      !monthPick &&
+      !dayHit &&
+      !!path &&
+      this._dayTapsActive &&
+      Activation.startsAmongRows(path, ev.currentTarget);
     // A press on an event, a day or a link is theirs, so the card's ripple stays still for it
     // from start to end; the stylesheet reads the mark, and the next press anywhere else clears
-    // it.
+    // it. A press among a day's rows is the card's own and does nothing, so it is still too.
     (ev.currentTarget as Element | null)?.toggleAttribute?.(
       'data-own-press',
-      Boolean(onLink || tapTarget || dayHit || monthPick),
+      Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
     const swipeable = this._swipeStartsAt(ev);
     const draftFrom = this._draftAnchorFor(dayHit);
@@ -8514,6 +8530,7 @@ class CalendarCardPro extends LitElement {
           !tapTarget &&
           !dayHit &&
           !monthPick &&
+          !amongRows &&
           !swipeable
     ) {
       return;
@@ -8529,6 +8546,7 @@ class CalendarCardPro extends LitElement {
     this._pointerTapTarget = tapTarget ?? null;
     this._pointerDayHit = dayHit ?? null;
     this._pointerMonthPick = monthPick ?? null;
+    this._pointerAmongRows = amongRows;
     this._pointerAddContext = addContext ?? null;
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
@@ -9994,6 +10012,8 @@ class CalendarCardPro extends LitElement {
       } else if (this._pointerMonthPick) {
         this._selectMonthDay(this._pointerMonthPick.timestamp);
         ranOffEvents = true;
+      } else if (this._pointerAmongRows) {
+        // Among a day's rows, a tap that missed every row runs nothing.
       } else if (dayHit && (this._dayTapsActive || this._tapsAddTodoIn(dayHit))) {
         Logger.debug('Executing day tap action');
         this._releasePressFocus();
@@ -10077,6 +10097,7 @@ class CalendarCardPro extends LitElement {
     this._pointerTapTarget = null;
     this._pointerDayHit = null;
     this._pointerMonthPick = null;
+    this._pointerAmongRows = false;
     this._pointerAddContext = null;
     this._pointerDayAdd = null;
     this._pointerHandedTo = null;
