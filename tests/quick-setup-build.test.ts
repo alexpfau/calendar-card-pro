@@ -13,6 +13,7 @@ import {
   buildQuickSetupConfig,
   carryTodoChoices,
   initialAnswers,
+  opensFullSize,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
 import { STORIES, storyById } from '../src/rendering/editor/stories';
@@ -180,6 +181,37 @@ describe('buildQuickSetupConfig', () => {
     expect(built).not.toHaveProperty('weather_entity');
   });
 
+  it.each(STORIES.map((story) => story.id))(
+    'keeps whether %s lets an event be edited or deleted, on the card and full size',
+    (id) => {
+      // Backlog item 437: a shared screen that narrowed editing must not get it back on Apply.
+      const opening = {
+        ...OPENING,
+        allow_event_edit: false,
+        allow_event_delete: true,
+        overlay: { view: 'list', allow_event_delete: false },
+      };
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, id, ONE_WEATHER));
+      const shell = storyById(id).shell();
+
+      expect(built.allow_event_edit).toBe(false);
+      expect(built.allow_event_delete).toBe(true);
+      // The story's own full-size settings stand; the card's only narrows what full size offers.
+      expect(built.overlay).toEqual({
+        ...(shell.overlay as Record<string, unknown> | undefined),
+        allow_event_delete: false,
+      });
+    },
+  );
+
+  it('writes no event permission or full size the card never had', () => {
+    const built = buildQuickSetupConfig(OPENING, initialAnswers(OPENING, 'family_hub', {}));
+
+    expect(built).not.toHaveProperty('allow_event_edit');
+    expect(built).not.toHaveProperty('allow_event_delete');
+    expect(built).not.toHaveProperty('overlay');
+  });
+
   it('keeps a development card a development card', () => {
     const opening = { ...OPENING, type: 'custom:calendar-card-pro-dev' };
 
@@ -246,6 +278,23 @@ describe('buildQuickSetupConfig', () => {
       legend: 'chips',
       reset: true,
     });
+  });
+});
+
+describe('opensFullSize', () => {
+  it('reads a tap or hold on the card, and the shown toolbar’s button or one of its own', () => {
+    const overlay = { action: 'overlay' };
+    const own = { icon: 'mdi:fullscreen', tap_action: overlay };
+
+    expect(opensFullSize({ tap_action: overlay })).toBe(true);
+    expect(opensFullSize({ hold_action: overlay })).toBe(true);
+    expect(opensFullSize({ toolbar: { show: true, overlay: true } })).toBe(true);
+    expect(opensFullSize({ toolbar: { show: true, buttons: [own] } })).toBe(true);
+    // A hidden toolbar draws neither button.
+    expect(opensFullSize({ toolbar: { show: false, overlay: true, buttons: [own] } })).toBe(false);
+    // An event's own action never opens full size: the card's own actions are nothing there.
+    expect(opensFullSize({ event_tap_action: overlay })).toBe(false);
+    expect(opensFullSize({})).toBe(false);
   });
 });
 
