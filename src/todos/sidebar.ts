@@ -7,7 +7,10 @@
  *
  * It never moves under a finger (spec §6.6): while a viewer works in it, every block keeps its
  * rows by key, a row that leaves its list leaves a placeholder in its slot, and anything new waits;
- * 5 s after the last press, keyboard focus or popover, the room is shared out again, once.
+ * 5 s after the last press, keyboard focus or popover, the room is shared out again, once. The one
+ * exception is a block's peek (backlog item 611): the card behind it is inert, so nothing in the
+ * sidebar is under a finger, and a row that leaves the peek leaves its slot with it
+ * (`leaveUnderPeek`).
  *
  * In Lists mode its rows drag as the To-dos view's do (backlog item 551, `row-drag.ts`): an undated
  * open row reorders among the undated rows its list's block draws, which its block shows at once,
@@ -29,7 +32,7 @@ import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
-import { createPeek, peekWords, sectionRoute } from './peek';
+import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
 import { addSession, checkoffText, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
@@ -111,6 +114,8 @@ const sameFit = (a: Fit, b: Fit): boolean =>
 interface PlannedBlock {
   readonly key: string;
   readonly slots: readonly string[];
+  /** Every row it held when planned, drawn or not: the rows that may take a slot under a peek. */
+  readonly holds: readonly string[];
   readonly status?: BlockStatus;
   readonly list?: ListModel;
   readonly tomorrow?: boolean;
@@ -195,12 +200,22 @@ export function createSidebar(
    * and a to-do's details opened from that peek, above it.
    */
   let popovers = 0;
+  /** Whether a block's peek is open, under which a row that leaves leaves its slot at once. */
+  let peeking = false;
   let idleUntil = 0;
   let idle: ReturnType<typeof setTimeout> | undefined;
   /** Check-offs pressed here that hold the sidebar, by row key, with when they were first seen sent. */
   const pressed = new Map<string, number | undefined>();
-  /** Rows checked here, which keep their slots until the hold releases (spec §6.7). */
+  /**
+   * Rows checked in the sidebar itself, which keep their slots until the hold releases (spec
+   * §6.7); one checked in a peek leaves its slot as it leaves the peek (`leaveUnderPeek`).
+   */
   const checkedHere = new Set<string>();
+  /**
+   * Rows checked off in the peek open now. One whose check-off is still on its way as the peek
+   * closes becomes the sidebar's own then, keeping its slot as one checked here does.
+   */
+  const checkedInPeek = new Set<string>();
   /** The heights rows had when they left their slots, which their placeholders keep (spec §6.6). */
   const goneHeights = new Map<string, number>();
   const sentTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -293,6 +308,7 @@ export function createSidebar(
     idleUntil = 0;
     pressed.clear();
     checkedHere.clear();
+    checkedInPeek.clear();
     goneHeights.clear();
   };
 
@@ -542,6 +558,49 @@ export function createSidebar(
     };
   };
 
+  /**
+   * A block's peek is open (backlog item 611). The card behind it is inert, so nothing in the
+   * sidebar is under a finger, and a row that leaves the peek leaves its slot at the same time
+   * rather than once the hold lets go (`leftPeek`). The first of its block's rows as they are now
+   * that the block held when planned and draws no slot for takes the slot; nothing new comes in,
+   * and a row checked off in the sidebar itself keeps its slot (spec §6.7). What this takes out
+   * stays out until the plan is made again.
+   *
+   * @param held - The plan held
+   * @param model - The model the draw uses
+   * @param fresh - The blocks as they are now
+   * @returns The plan, every row that left out of its slot
+   */
+  const leaveUnderPeek = (held: Plan, model: Model, fresh: readonly SidebarBlock[]): Plan => {
+    // A slot a drop here moved a row into names its stand-in, which draws the copy once the copy
+    // has landed (backlog item 606).
+    const drawnAs = (key: string) => rowDrag.landed(key, model);
+    const leaves = (key: string) => {
+      const row = findRow(model, drawnAs(key));
+      return leftPeek(row) && !(row && checkedHere.has(row.key));
+    };
+    let changed = false;
+    const blocks = held.blocks.map((block) => {
+      if (!block.slots.some(leaves)) return block;
+      changed = true;
+      const slots = block.slots.filter((key) => !leaves(key));
+      // Read from the slots as they are, so a row a drop moved into them, or brought up from
+      // under "+N more", is never drawn twice.
+      const drawn = new Set([...slots, ...slots.map(drawnAs)]);
+      const holds = new Set(block.holds);
+      const now = fresh.find((each) => each.key === block.key);
+      for (const row of now?.rows ?? []) {
+        if (slots.length >= block.slots.length) break;
+        if (holds.has(row.key) && !drawn.has(row.key) && !leaves(row.key)) slots.push(row.key);
+      }
+      // Emptied, it says so as a block planned empty does, and as a drop's (`land`): All done, or
+      // Nothing due today.
+      const empty = now?.status ?? (block.key === 'today' ? 'nothingToday' : 'allDone');
+      return { ...block, slots, status: slots.length || block.more ? block.status : empty };
+    });
+    return changed ? { ...held, blocks } : held;
+  };
+
   //---------------------------------------------------------------------------
   // THE PLAN (spec §6.6)
   //---------------------------------------------------------------------------
@@ -638,6 +697,14 @@ export function createSidebar(
 
   const blocksToDraw = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) => {
     const fresh = freshBlocks(model, mode, lists);
+    // A row checked here that is gone, or open again with no check-off of its own still live
+    // (taken back, or reopened elsewhere), is no longer one the sidebar checked: completed later,
+    // it leaves under a peek as any other row does (backlog item 611). One reopened here, its
+    // reopen held, refused or taken back, is still the sidebar's, and keeps drawing in its slot.
+    for (const key of checkedHere) {
+      const row = findRow(model, key);
+      if (!row || (!row.done && !row.intent)) checkedHere.delete(key);
+    }
     const shown = lists.map((list) => list.id).join('\n');
     if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
     if (!plan || plan.provisional || !held(model)) {
@@ -661,6 +728,7 @@ export function createSidebar(
         blocks: fresh.map((block, at) => ({
           key: block.key,
           slots: block.rows.slice(0, counts[at]).map((row) => row.key),
+          holds: block.rows.map((row) => row.key),
           status: block.status,
           list: block.list,
           tomorrow: block.tomorrow,
@@ -669,16 +737,18 @@ export function createSidebar(
       };
     } else {
       for (const listId of resorts) plan = resort(plan, model, listId);
+      if (peeking) plan = leaveUnderPeek(plan, model, fresh);
     }
     resorts.clear();
     return plan.blocks.map((planned) => {
       const now = fresh.find((block) => block.key === planned.key);
       // A row checked here keeps its slot; one completed elsewhere leaves it, as a deleted one
-      // does (spec §6.6). A stand-in's slot draws the copy once its list shows it (backlog item
-      // 606).
+      // does (spec §6.6). A row with a check-off still live draws, held, on its way, or ended
+      // without a confirmation, so it says how it ended, as a peek's row does (`leftPeek`). A
+      // stand-in's slot draws the copy once its list shows it (backlog item 606).
       const slots = planned.slots.map((key) => {
         const row = findRow(model, rowDrag.landed(key, model));
-        return row && (!row.done || checkedHere.has(row.key) || inFlight(row)) ? row : key;
+        return row && (!row.done || checkedHere.has(row.key) || row.intent) ? row : key;
       });
       const drawn = new Set(slots.map((slot) => (typeof slot === 'string' ? slot : slot.key)));
       return {
@@ -708,8 +778,15 @@ export function createSidebar(
    * @param ev - The click
    * @param row - The row
    * @param say - Where its outcome is said: the card's status region, or a peek's of its own
+   * @param inSidebar - Whether it was pressed in the sidebar itself, where it keeps its slot, or in
+   *   a peek, where it leaves its slot as it leaves the peek (`leaveUnderPeek`)
    */
-  const press = (ev: MouseEvent, row: RowModel, say = (text: string) => host.announce(text)) => {
+  const press = (
+    ev: MouseEvent,
+    row: RowModel,
+    say = (text: string) => host.announce(text),
+    inSidebar = true,
+  ) => {
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
     const moved =
@@ -740,7 +817,15 @@ export function createSidebar(
       }) ?? 'ignored';
     if (result === 'held') {
       pressed.set(row.key, undefined);
-      checkedHere.add(row.key);
+      // Pressed in a peek, it is the peek's check-off from now on, whatever the sidebar did before,
+      // and the other way round.
+      if (inSidebar) {
+        checkedHere.add(row.key);
+        checkedInPeek.delete(row.key);
+      } else {
+        checkedInPeek.add(row.key);
+        checkedHere.delete(row.key);
+      }
     }
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
     touch();
@@ -768,8 +853,10 @@ export function createSidebar(
 
   /**
    * Opens a block's peek beside its "+N more" (backlog item 559; `peek.ts`), every to-do the block
-   * held as it opened. It holds the sidebar while it is open, its rows' check-offs counting as the
-   * sidebar's own, and its "+N more" stays drawn, though nothing is left hidden (`moreLine`).
+   * held as it opened. It holds the sidebar while it is open, and a row that leaves the peek leaves
+   * its sidebar slot with it (`leaveUnderPeek`, backlog item 611); a check-off made in it that is
+   * still on its way as it closes becomes the sidebar's own. Its "+N more" stays drawn, though
+   * nothing is left hidden (`moreLine`).
    *
    * @param key - The block's key
    * @param anchor - Its "+N more"
@@ -789,17 +876,29 @@ export function createSidebar(
       keys: block.rows.map((row) => row.key),
       list: block.list,
       tomorrow: block.tomorrow,
-      press: (ev, row, say) => press(ev, row, say),
+      press: (ev, row, say) => press(ev, row, say, false),
       moving: (opener, ev) => motion.moving(opener, ev),
       openDetails: (inner, opener) => openPopover(inner, opener),
       ...(host.setup().reachable && { route }),
       closed: () => {
         popovers -= 1;
+        peeking = false;
+        // Closed within its cancel window, which closing does not end (spec §13.1), a check-off
+        // made in it goes on, and the viewer may be working in the sidebar again by the time it
+        // lands: its row is the sidebar's from now, keeping its slot, checked, until the hold lets
+        // go (spec §6.6, §6.7). One already saved has left with the peek.
+        const now = session.model();
+        for (const each of checkedInPeek) {
+          const row = findRow(now, each);
+          if (row && inFlight(row)) checkedHere.add(each);
+        }
+        checkedInPeek.clear();
         touch();
         host.requestUpdate();
       },
     });
     popovers += 1;
+    peeking = true;
     peekLine = { key, count };
     host.openPeek(peek, anchor);
   };

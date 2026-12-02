@@ -409,8 +409,11 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   longer ones share the rest. One that shows fewer than it holds says **+N more** under its rows,
   and a list's header counts its overdue and open to-dos.
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
-  day's **+N more** opens its day: check one off there, or press it for its details. The panel's
-  name opens the list, or Today or Scheduled, in the To-dos view, where the card offers it.
+  day's **+N more** opens its day: check one off there, or press it for its details. A to-do
+  checked off there leaves the panel and the sidebar together once Home Assistant has saved it,
+  and the next to-do takes its place in the sidebar; one completed elsewhere leaves both at once.
+  The panel's name opens the list, or Today or Scheduled, in the To-dos view, where the card
+  offers it.
 - Its text follows the card's own `event_font_size` and `time_font_size` in every layout, a
   little smaller as its [density](#density-text) sets it: a size set for one layout, such as
   Grid's smaller titles, stays in that layout's calendar.
