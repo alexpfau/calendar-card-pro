@@ -875,6 +875,10 @@ export class SearchPanel extends Shell.PopoverShell {
       color: var(--text);
       cursor: pointer;
     }
+    /* ✕ answers a press as the popover's buttons do, the accent's wash over its fill. */
+    .field-close:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
     .field-close svg {
       width: 16px;
       height: 16px;
@@ -924,6 +928,11 @@ export class SearchPanel extends Shell.PopoverShell {
         background: var(--cell);
         box-shadow: inset 0 0 0 2px var(--accent);
       }
+    }
+    /* Pressed, a result answers as a button does, the wash over its own fill; after the selected
+       one's fallback, whose background would otherwise take the wash away. */
+    .result:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     .past .result > * {
       opacity: var(--past-opacity, 0.6);

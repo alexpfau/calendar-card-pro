@@ -529,17 +529,27 @@ export const cardStyles = css`
       calc(var(--calendar-card-spacing-additional) + 16px) 16px;
   }
 
-  /* Everything in the card inherits the pointer, and a touch browser paints its tap highlight
-     over the largest element under the finger that still shows one, in that element's highlight
-     color. From any control inside, a toolbar button as much as a day, that element is ha-card,
-     so each tap on a control on a touch screen washed the whole card in the browser's gray, as
-     though the card had been tapped, and a tap on the card drew the gray under its ripple. The
-     controls' own transparent highlight never applied, because the color is the highlighted
-     element's. The ripple is the card's answer to a press and each control answers for itself,
-     so the card takes no highlight at all. */
+  /* Each control answers a press with a wash or a ripple of its own, so the card takes no tap
+     highlight at all, and every control inherits that. A touch browser paints its highlight
+     over the element a press lands on, in that element's highlight color: Chromium the largest
+     element under the finger that still shows a hand cursor, WebKit on iOS the nearest one that
+     answers a click. Without a color of the card's own that is the page's, Home Assistant's
+     faint gray on a dashboard, and every press drew a gray box with square corners under the
+     control's own rounded wash.
+
+     Everything in a card with a tap of its own inherits the pointer, so there the highlighted
+     element is ha-card from any control inside, a toolbar button as much as a day: each tap on
+     a control washed the whole card in the browser's gray, as though the card had been tapped,
+     and a tap on the card drew the gray under its ripple. The controls' own transparent
+     highlight never applied, because the color is the highlighted element's. The panels the
+     card opens over the page take none either (shellStyles in popover-shell.ts, and the
+     overlay). */
+  ha-card {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   ha-card.card-interactive {
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
 
   /* A card a swipe pages hands the browser only vertical panning where a swipe can start, which
@@ -4227,6 +4237,20 @@ export const cardStyles = css`
     outline: 2px solid var(--primary-color);
     outline-offset: 0;
     border-radius: 2px;
+  }
+
+  /* A press washes the link's words as a press on an event washes the event, in the card's pressed
+     color at 16%. A row draws its links only while a press on its event runs nothing
+     (rowLinksOn), so nothing else answers. Without color-mix() the wash is a neutral gray. */
+  .event-link:active {
+    border-radius: 2px;
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .event-link:active {
+      background-color: rgba(128, 128, 128, 0.16);
+    }
   }
 
   /* A link past location_max_lines or description_max_lines is still a stop for the keyboard,
@@ -9553,6 +9577,11 @@ export const cardStyles = css`
     }
   }
 
+  /* Pressed, it washes as an event does, which on a touch screen is all it shows. */
+  .month-more:active {
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
   .month-more:focus {
     outline: none;
   }
@@ -9599,6 +9628,10 @@ export const cardStyles = css`
       .month-more:hover {
         background-color: rgba(128, 128, 128, 0.08);
       }
+    }
+
+    .month-more:active {
+      background-color: rgba(128, 128, 128, 0.16);
     }
   }
 
@@ -10032,6 +10065,10 @@ export const cardStyles = css`
     }
   }
 
+  .month-day-list-more:active {
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
   .month-day-list-more:focus {
     outline: none;
   }
@@ -10068,6 +10105,10 @@ export const cardStyles = css`
     }
 
     .month-day-list[data-add-pressed] > .month-day-list-header {
+      background-color: rgba(128, 128, 128, 0.16);
+    }
+
+    .month-day-list-more:active {
       background-color: rgba(128, 128, 128, 0.16);
     }
   }
