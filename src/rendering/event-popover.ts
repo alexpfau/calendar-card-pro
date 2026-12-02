@@ -1900,6 +1900,27 @@ export class EventPopover extends Shell.PopoverShell {
     .btn.danger {
       color: var(--danger);
     }
+    /* A button answers a press as the card's controls do: the accent's wash laid over its own
+       fill; one filled with the accent with the color away from its text, so the text keeps its
+       contrast; a destructive one in its own red. Done, a word that is a button, and a link take
+       the wash behind their words, and the map's link over the whole map. */
+    .btn:active,
+    .day:active,
+    .pin:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    .btn.primary:active,
+    .day.on:active {
+      background-image: linear-gradient(var(--accent-press), var(--accent-press));
+    }
+    .btn.danger:active {
+      background-image: linear-gradient(var(--danger-press), var(--danger-press));
+    }
+    .done:active,
+    a:not(.pin):active {
+      border-radius: 4px;
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
     @media (prefers-reduced-motion: reduce) {
       .switch::after {
         transition: none;

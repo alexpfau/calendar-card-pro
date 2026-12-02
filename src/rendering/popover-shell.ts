@@ -404,11 +404,11 @@ export function renderBeak(arrow: Arrow | undefined): TemplateResult | typeof no
  * a screen reader or a keyboard reaches, and the spinner.
  */
 export const shellStyles = css`
-  /* Every control here answers a press with a wash of its own, so the panel takes no tap
-     highlight, and everything in it inherits that. Home Assistant draws a panel above its own
-     main view, whose transparent highlight does not reach it, so a press on a row took the
-     browser's gray box as well: rgba(0, 0, 0, 0.4) in WebKit on iOS, under the row's own
-     rounded wash. */
+  /* Every button and link here answers a press with a wash of its own (--press-wash below), and
+     a field with its caret, a keyboard or a picker, so the panel takes no tap highlight, and
+     everything in it inherits that. Home Assistant draws a panel above its own main view, whose
+     transparent highlight does not reach it, so a press on a row took the browser's gray box as
+     well: rgba(0, 0, 0, 0.4) in WebKit on iOS, under the row's own rounded wash. */
   :host {
     font-family:
       -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
@@ -509,6 +509,23 @@ export const shellStyles = css`
     --accent: #0a84ff;
     --danger: #ff453a;
     color-scheme: dark;
+  }
+  /* A press washes a control in the accent at the card's 16%, over its own fill, as a press on an
+     event does on the card; one filled with the accent takes black instead, away from its white
+     words, and a destructive one its own red. Without color-mix() the washes are a neutral gray
+     at the same strength. */
+  .light,
+  .dark {
+    --press-wash: rgba(128, 128, 128, 0.16);
+    --accent-press: rgba(0, 0, 0, 0.16);
+    --danger-press: rgba(128, 128, 128, 0.16);
+  }
+  @supports (color: color-mix(in oklab, red, blue)) {
+    .light,
+    .dark {
+      --press-wash: color-mix(in srgb, var(--accent) 16%, transparent);
+      --danger-press: color-mix(in srgb, var(--danger) 16%, transparent);
+    }
   }
   .panel {
     position: relative;
@@ -693,6 +710,10 @@ export const cellStyles = css`
   }
   .cell:hover {
     background: var(--cell-hover);
+  }
+  /* A cell that is a button answers a press as a button does, the wash over its own fill. */
+  button.cell:active {
+    background-image: linear-gradient(var(--press-wash), var(--press-wash));
   }
   .cell:focus-visible,
   input:focus-visible,

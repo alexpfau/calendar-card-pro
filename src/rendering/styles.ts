@@ -4225,6 +4225,20 @@ export const cardStyles = css`
     border-radius: 2px;
   }
 
+  /* A press washes the link's words as a press on an event washes the event, in the card's pressed
+     color at 16%. A row draws its links only while a press on its event runs nothing
+     (rowLinksOn), so nothing else answers. Without color-mix() the wash is a neutral gray. */
+  .event-link:active {
+    border-radius: 2px;
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .event-link:active {
+      background-color: rgba(128, 128, 128, 0.16);
+    }
+  }
+
   /* A link past location_max_lines or description_max_lines is still a stop for the keyboard,
      so the field drops its clamp while one of its links has the keyboard's focus, rather than
      moving focus somewhere nothing shows. */
@@ -9549,6 +9563,11 @@ export const cardStyles = css`
     }
   }
 
+  /* Pressed, it washes as an event does, which on a touch screen is all it shows. */
+  .month-more:active {
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
   .month-more:focus {
     outline: none;
   }
@@ -9595,6 +9614,10 @@ export const cardStyles = css`
       .month-more:hover {
         background-color: rgba(128, 128, 128, 0.08);
       }
+    }
+
+    .month-more:active {
+      background-color: rgba(128, 128, 128, 0.16);
     }
   }
 
@@ -10028,6 +10051,10 @@ export const cardStyles = css`
     }
   }
 
+  .month-day-list-more:active {
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
   .month-day-list-more:focus {
     outline: none;
   }
@@ -10064,6 +10091,10 @@ export const cardStyles = css`
     }
 
     .month-day-list[data-add-pressed] > .month-day-list-header {
+      background-color: rgba(128, 128, 128, 0.16);
+    }
+
+    .month-day-list-more:active {
       background-color: rgba(128, 128, 128, 0.16);
     }
   }

@@ -757,6 +757,10 @@ export class DayPanel extends Shell.PopoverShell {
         color: var(--text);
         cursor: pointer;
       }
+      /* Close answers a press as the popover's buttons do, the accent's wash over its fill. */
+      .day-panel-close:active {
+        background-image: linear-gradient(var(--press-wash), var(--press-wash));
+      }
       .day-panel-close svg {
         width: 16px;
         height: 16px;

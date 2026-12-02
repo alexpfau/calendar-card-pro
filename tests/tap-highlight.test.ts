@@ -28,12 +28,26 @@
  * every element the card and its panels draw. That a press on a control runs no `tap_action` while
  * a tap on the card still does is pinned in `add-event-button.test.ts`, and that the card keeps its
  * ripple in `card-wrapper-dom.test.ts`.
+ *
+ * With the highlight gone, a control's own press state is its only answer, and some had none: the
+ * highlight had been the whole of it. So every case also presses each control a finger can reach,
+ * and requires exactly one element to answer: the control, or one around it, as a row answers for
+ * its body. happy-dom matches no `:active`, so the press is an attribute standing in for it, on the
+ * control and every element around it, as a browser gives `:active`, read against the `:active`
+ * rules of the control's own stylesheet that paint on a touch screen. A field answers with its
+ * caret or picker, and the layout already shown stays still on purpose; both are left out by name.
  */
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import type * as Types from '../src/config/types';
+import type { PopoverParams } from '../src/interaction/popover-model';
+import { findDayHit } from '../src/rendering/activation';
+import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { SEARCH_PANEL_TAG } from '../src/rendering/search-panel';
 import { cardStyles } from '../src/rendering/styles';
 import '../src/calendar-card-pro';
 
@@ -104,11 +118,17 @@ interface CardUnderTest extends HTMLElement {
   readonly updateComplete: Promise<boolean>;
 }
 
-/** Four more of Anna's on the day the card opens on, so a month's day runs to "+N more". */
+/**
+ * Four more of Anna's later on the day the card opens on, so a month's day runs to "+N more", one
+ * with a web address for its place and one in its description.
+ */
 const BUSY_DAY = ['Standup', 'Review', 'Lunch', 'Planning'].map((summary, hour) => ({
   summary,
-  start: { dateTime: `2026-06-17T0${hour + 6}:00:00Z` },
-  end: { dateTime: `2026-06-17T0${hour + 6}:30:00Z` },
+  start: { dateTime: `2026-06-17T${hour + 11}:00:00Z` },
+  end: { dateTime: `2026-06-17T${hour + 11}:30:00Z` },
+  ...(summary === 'Review'
+    ? { location: 'https://example.com/room', description: 'Notes at https://example.com/notes' }
+    : {}),
 }));
 
 function hass(busy = false) {
@@ -324,10 +344,14 @@ describe('the tap highlight on a card with a tap of its own', () => {
     const card = await mount(overrides as Partial<Types.Config>, options);
 
     const { pressed, colored } = highlightedInColor(card);
+    const { controls, silent, doubled } = pressStates(card.shadowRoot!);
 
     expect(card.shadowRoot!.querySelector(draws), draws).not.toBeNull();
     expect(pressed).toBeGreaterThan(100);
     expect(colored).toEqual([]);
+    expect(controls).toBeGreaterThan(10);
+    expect(silent).toEqual([]);
+    expect(doubled).toEqual([]);
   });
 });
 
@@ -352,6 +376,11 @@ function highlightedOnIos(target: Element): Element | null {
     if (matches(at, CLICKABLE) || (CLICK_LISTENERS.get(at) ?? 0) > 0) return at;
   }
   return null;
+}
+
+/** A Lit stylesheet, as an element's `elementStyles` holds it. */
+interface CSSResultLike {
+  readonly cssText: string;
 }
 
 /** The tap highlight rules of each element's own stylesheet, by its constructor. */
@@ -442,6 +471,162 @@ function presses(root: ParentNode): { pressed: Record<string, number>; colored: 
   return { pressed, colored: [...colored] };
 }
 
+/**
+ * What a control is: a native one, or an element whose role makes it one. A field that takes
+ * text, a date or a time, a select and a checkbox are left out below: each answers a press with
+ * what the browser draws for it, a caret and a keyboard, a picker, or its own mark turning.
+ */
+const CONTROL = [
+  'button',
+  'a[href]',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  ...['button', 'link', 'checkbox', 'switch', 'tab', 'radio', 'option'].map(
+    (role) => `[role="${role}"]`,
+  ),
+  ...['menuitem', 'menuitemcheckbox', 'menuitemradio'].map((role) => `[role="${role}"]`),
+].join(', ');
+const ANSWERS_ITSELF =
+  'input:not([type="button"], [type="submit"], [type="reset"], [type="image"]), select, textarea';
+const OUT_OF_REACH = '[hidden], [inert], [aria-hidden="true"]';
+
+/**
+ * The layout already shown, in the switcher and in its menu: a press on it changes nothing, and
+ * the stylesheet keeps it still on purpose (`:not(.selected)`).
+ */
+const STILL_ON_PURPOSE = '.view-switcher-segment.selected, .layout-menu-row.selected';
+
+/** The attribute that stands in for `:active` below. */
+const PRESSED = 'data-test-pressed';
+
+/**
+ * A press as the stylesheets draw it: `:active`, which the browser gives the pressed element and
+ * every element around it, and `data-add-pressed`, which the card's gesture recognizer gives the
+ * day a press on a day's add button lands on (`_washDay`, pinned in `day-tap-add.test.ts`).
+ */
+const ACTIVE = /:active\b/;
+const PRESS = /:active\b|\[data-add-pressed\]/;
+
+/** A declaration that draws something a reader sees, rather than taking it away. */
+const PAINTS =
+  /^(background(-color|-image)?|box-shadow|color|opacity|text-decoration(-line)?|outline(-color)?|border(-color)?|filter|transform)$|^--.*(wash|press)/;
+const DRAWS_NOTHING = /^(none|0|0px|transparent|initial|inherit|unset)$/;
+
+/**
+ * At-rules a current touch screen does not read: a real pointer's hover, forced colors, and a
+ * fallback for a browser without a feature (`color-mix-fallback.test.ts` pins those).
+ */
+const NOT_ON_TOUCH = /\(hover: ?hover\)|forced-colors|^@supports not\b/;
+
+/** The press rules of each element's own stylesheet, by its constructor. */
+const PRESS_SHEETS = new Map<unknown, string[]>();
+
+/**
+ * Every selector in an element's own stylesheet that paints a press a touch screen sees, written
+ * with {@link PRESSED} in place of `:active`, and without a closing pseudo-element, whose element
+ * is the one that answers.
+ *
+ * @param host - An element with a shadow root
+ * @returns The selectors
+ */
+function pressSelectorsOf(host: Element): string[] {
+  const type = host.constructor as { elementStyles?: Array<{ cssText?: string }> };
+  if (!PRESS_SHEETS.has(type)) {
+    const text = (type.elementStyles ?? []).map((style) => style.cssText ?? '').join('\n');
+    const selectors = new Set<string>();
+    for (const d of declarations(text)) {
+      if (!PAINTS.test(d.property) || DRAWS_NOTHING.test(d.value)) continue;
+      if (d.at.some((prelude) => NOT_ON_TOUCH.test(prelude))) continue;
+      for (const selector of d.selectors) {
+        if (!PRESS.test(selector)) continue;
+        selectors.add(
+          selector
+            .replace(new RegExp(ACTIVE.source, 'g'), `[${PRESSED}]`)
+            .replace(/::?(before|after)$/, ''),
+        );
+      }
+    }
+    PRESS_SHEETS.set(type, [...selectors]);
+  }
+  return PRESS_SHEETS.get(type)!;
+}
+
+/**
+ * What a press on a control draws: marks it and every element around it in its shadow root as
+ * pressed, as `:active` does, and a day's add button as the recognizer does, then collects each
+ * element a press rule of that root's stylesheet now paints, the control, one around it or one
+ * inside it, which it did not paint before.
+ *
+ * @param control - A control the card or a panel draws
+ * @returns The elements the press paints
+ */
+function pressAnswers(control: Element): Element[] {
+  const root = control.getRootNode();
+  if (!(root instanceof ShadowRoot)) return [];
+  const chain: Element[] = [];
+  for (let at: Element | null = control; at; at = at.parentElement) chain.push(at);
+  const candidates = [...chain, ...control.querySelectorAll('*')];
+  const selectors = pressSelectorsOf(root.host);
+  const before = selectors.map((selector) => candidates.filter((c) => matches(c, selector)));
+  const adds = (control as { calendarCardDayAdd?: number }).calendarCardDayAdd !== undefined;
+  const card = chain.find((element) => element.localName === 'ha-card') ?? null;
+  const day = adds
+    ? (findDayHit(chain, card, { x: 0, y: 0 })?.element as Element | undefined)
+    : undefined;
+  for (const element of chain) element.setAttribute(PRESSED, '');
+  day?.setAttribute('data-add-pressed', '');
+  try {
+    const painted = new Set<Element>();
+    selectors.forEach((selector, at) => {
+      for (const c of candidates)
+        if (!before[at].includes(c) && matches(c, selector)) painted.add(c);
+    });
+    return [...painted];
+  } finally {
+    for (const element of chain) element.removeAttribute(PRESSED);
+    day?.removeAttribute('data-add-pressed');
+  }
+}
+
+/**
+ * Every control below `root`, through the card's and its panels' shadow roots, that a finger can
+ * reach and that does not answer a press itself; and the ones of them a press draws nothing on.
+ *
+ * @param root - A card's or a panel's shadow root
+ * @returns How many controls there are, and the silent ones
+ */
+function pressStates(root: ParentNode): {
+  controls: number;
+  names: string[];
+  silent: string[];
+  doubled: string[];
+} {
+  const silent = new Set<string>();
+  const doubled = new Set<string>();
+  const names = new Set<string>();
+  let controls = 0;
+  for (const element of deepElements(root)) {
+    if (!element.matches(CONTROL) || element.matches(ANSWERS_ITSELF)) continue;
+    if (element.matches(':disabled, [aria-disabled="true"]') || element.closest(OUT_OF_REACH)) {
+      continue;
+    }
+    const style = getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    // The card's tap control covers the card for assistive technology and takes no pointer input:
+    // a tap lands on whatever is under it, and the card's ripple answers.
+    if (style.pointerEvents === 'none') continue;
+    if (element.matches(STILL_ON_PURPOSE)) continue;
+    controls += 1;
+    names.add(named(element));
+    const painted = pressAnswers(element);
+    if (!painted.length) silent.add(named(element));
+    if (painted.length > 1) doubled.add(`${named(element)}: ${painted.map(named).join(', ')}`);
+  }
+  return { controls, names: [...names], silent: [...silent], doubled: [...doubled] };
+}
+
 /** The panels Home Assistant's dialog manager made for a card in this test, newest last. */
 let surfaces: Array<HTMLElement & { readonly updateComplete?: Promise<boolean> }> = [];
 
@@ -492,14 +677,42 @@ describe('the tap highlight on a card without a tap of its own', () => {
     ['in the wide Month', { view: 'month' }, 900],
     ['in the narrow Month', { view: 'month' }, 360],
   ] as const)('draws none on a press anywhere %s', async (_name, overrides, width) => {
-    const card = await mount({ tap_action: { action: 'none' }, ...overrides } as never, { width });
+    const card = await mount({ tap_action: { action: 'none' }, ...overrides } as never, {
+      width,
+      busy: true,
+    });
 
     const { pressed, colored } = presses(card.shadowRoot!);
+    const { controls, silent, doubled } = pressStates(card.shadowRoot!);
 
     expect(inCard(card, 'ha-card').classList.contains('card-interactive')).toBe(false);
     expect(pressed.Chromium).toBeGreaterThan(50);
     expect(pressed['WebKit on iOS']).toBeGreaterThan(50);
     expect(colored).toEqual([]);
+    expect(controls).toBeGreaterThan(10);
+    expect(silent).toEqual([]);
+    expect(doubled).toEqual([]);
+  });
+
+  it('answers a press on a link in an event with the link alone', async () => {
+    // A row draws its links only while a press on the event runs nothing (rowLinksOn).
+    const card = await mount(
+      {
+        tap_action: { action: 'none' },
+        event_tap_action: { action: 'none' },
+        open_links: true,
+        show_description: true,
+      } as never,
+      { width: 900, busy: true },
+    );
+
+    const links = [...card.shadowRoot!.querySelectorAll('.event-link')];
+    const { silent, doubled } = pressStates(card.shadowRoot!);
+
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(pressAnswers(link)).toEqual([link]);
+    expect(silent).toEqual([]);
+    expect(doubled).toEqual([]);
   });
 });
 
@@ -529,14 +742,38 @@ describe('the tap highlight on what a card opens over the page', () => {
     Object.defineProperty(ShadowRoot.prototype, 'activeElement', activeElement);
   });
 
+  it("defines every wash a panel's own presses paint with", () => {
+    for (const tag of [DAY_PANEL_TAG, EVENT_POPOVER_TAG, SEARCH_PANEL_TAG]) {
+      // The panel's own sheets and its own washes: the Day Panel adopts the card's sheet too, and
+      // takes the card's colors inline, as the card sets them.
+      const type = customElements.get(tag) as unknown as { elementStyles: CSSResultLike[] };
+      const text = type.elementStyles
+        .filter((style) => style.cssText !== cardStyles.cssText)
+        .map((style) => style.cssText)
+        .join('\n');
+      const all = declarations(text);
+      const declared = new Set(all.map((d) => d.property).filter((name) => name.startsWith('--')));
+      const used = all
+        .filter((d) => PAINTS.test(d.property) && d.selectors.some((sel) => PRESS.test(sel)))
+        .flatMap((d) => [...d.value.matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]))
+        .filter((name) => /-(wash|press)$/.test(name));
+
+      expect(used.length, tag).toBeGreaterThan(0);
+      expect(
+        used.filter((name) => !declared.has(name)),
+        tag,
+      ).toEqual([]);
+    }
+  });
+
   it.each([
     ['the Day Panel, from a day\'s "+N more"', { view: 'month' }, '.month-more', '.event'],
     ["an event's details", {}, '.event-interactive', 'button'],
     [
-      'the search panel',
+      'the search panel, with results',
       { toolbar: { ...EVERY_CONTROL, search: true } },
       '.search-button',
-      'input',
+      '.result',
     ],
     [
       'the card full size',
@@ -551,7 +788,16 @@ describe('the tap highlight on what a card opens over the page', () => {
     });
 
     const surface = await open(card, opener);
+    const field = surface.shadowRoot!.querySelector<HTMLInputElement>('.field-input');
+    if (field) {
+      field.value = 'e';
+      field.dispatchEvent(new Event('input'));
+      await settle(card);
+      await (surface as HTMLElement & { readonly updateComplete: Promise<boolean> }).updateComplete;
+    }
     const { pressed, colored } = presses(surface.shadowRoot!);
+    const panel = pressStates(surface.shadowRoot!);
+    const opening = pressStates(card.shadowRoot!);
 
     expect(
       deepElements(surface.shadowRoot!).some((element) => matches(element, draws)),
@@ -559,5 +805,122 @@ describe('the tap highlight on what a card opens over the page', () => {
     ).toBe(true);
     expect(pressed['WebKit on iOS']).toBeGreaterThan(0);
     expect(colored).toEqual([]);
+    expect(panel.controls).toBeGreaterThan(0);
+    expect(panel.silent).toEqual([]);
+    expect(panel.doubled).toEqual([]);
+    expect(opening.silent).toEqual([]);
+    expect(opening.doubled).toEqual([]);
+  });
+  it('answers a press on every control of an event popover, in each of its phases', async () => {
+    const seen = new Set<string>();
+    const check = (surface: HTMLElement) => {
+      const { names, silent, doubled } = pressStates(surface.shadowRoot!);
+      for (const name of names) seen.add(name);
+      expect(silent).toEqual([]);
+      expect(doubled).toEqual([]);
+    };
+    const review = {
+      summary: 'Review',
+      dtstart: '2026-06-17T07:00:00+00:00',
+      dtend: '2026-06-17T07:30:00+00:00',
+      location: 'Riverside Pool',
+      description: 'Notes at https://example.com/notes',
+      uid: 'u-review',
+      rrule: 'FREQ=WEEKLY;BYDAY=WE',
+      recurrence_id: '20260617T070000Z',
+    };
+    const show = async (params: Partial<PopoverParams>, states: Record<string, unknown> = {}) => {
+      const surface = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+        hass?: unknown;
+        showDialog(params: PopoverParams): void;
+        readonly updateComplete: Promise<boolean>;
+      };
+      surface.hass = {
+        states,
+        localize: () => '',
+        callWS: vi.fn(async (message: { type: string }) =>
+          message.type === 'map_tiles/access_token' ? { token: 'tok' } : undefined,
+        ),
+      };
+      surface.showDialog({
+        mode: 'event',
+        calendarId: BEN,
+        entry: review,
+        display: {
+          title: review.summary,
+          location: review.location,
+          description: review.description,
+        },
+        canEdit: true,
+        canDelete: true,
+        color: 'rgb(51, 102, 204)',
+        calendars: [{ id: BEN, name: 'Ben', color: 'rgb(51, 102, 204)' }],
+        language: 'en',
+        hour24: true,
+        dark: false,
+        updated: vi.fn(),
+        ...params,
+      } as PopoverParams);
+      document.body.appendChild(surface);
+      await surface.updateComplete;
+      await surface.updateComplete;
+      return surface;
+    };
+    const press = async (
+      surface: HTMLElement & { readonly updateComplete: Promise<boolean> },
+      selector: string,
+    ) => {
+      const control = surface.shadowRoot!.querySelector<HTMLElement>(selector);
+      expect(control, selector).not.toBeNull();
+      control!.click();
+      await surface.updateComplete;
+      await surface.updateComplete;
+    };
+
+    // Read only: its links, and the pin that opens the place on a map.
+    check(await show({ canEdit: false, canDelete: false }));
+    // Read only, where a zone names the place: the map's link and its credits.
+    const zone = {
+      'zone.pool': {
+        entity_id: 'zone.pool',
+        state: '0',
+        attributes: { friendly_name: 'Riverside Pool', latitude: 52.5, longitude: 13.45 },
+      },
+    };
+    const mapped = await show({ canEdit: false, canDelete: false }, zone);
+    await vi.waitFor(() => expect(mapped.shadowRoot!.querySelector('a.map-link')).not.toBeNull());
+    check(mapped);
+    // Editable: the time, then its editor with Done and the weekdays it repeats on, then Save once
+    // something changed, then the question Delete asks of a repeating event.
+    const editable = await show({});
+    check(editable);
+    await press(editable, 'button.cell.time');
+    check(editable);
+    const title = editable.shadowRoot!.querySelector<HTMLInputElement>(
+      'input.title, textarea.title',
+    )!;
+    title.dispatchEvent(new Event('focus'));
+    title.value = 'Review, moved';
+    title.dispatchEvent(new Event('input'));
+    await editable.updateComplete;
+    await editable.updateComplete;
+    check(editable);
+    await press(editable, '.foot > .btn:not(.end):not(.primary)');
+    check(editable);
+
+    expect([...seen].sort()).toEqual(
+      expect.arrayContaining([
+        'a',
+        'a.pin',
+        'a.map-link',
+        'button.btn',
+        'button.btn.danger',
+        'button.btn.primary',
+        'button.btn.reveal',
+        'button.done',
+        'button.day',
+        'button.day.on',
+      ]),
+    );
   });
 });
