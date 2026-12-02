@@ -218,6 +218,36 @@ describe('Also Set for Full Size', () => {
     ]);
   });
 
+  it('says a size line is not in use, on a card without lists too, as the full-size card drops it', async () => {
+    const overlay = {
+      title: 'Big',
+      card_height: '400px',
+      time_grid: { max_height: '600px' },
+      todos: { sidebar: 'closed' },
+    };
+    // What the tag claims: the card opened full size takes no size from overlay:, at its top or in
+    // a layout's block.
+    const full = overlayConfig({ ...CARD, overlay });
+    expect(full).not.toHaveProperty('card_height');
+    expect(full.time_grid ?? {}).not.toHaveProperty('max_height');
+
+    const editor = await mountEditor({ ...CARD, overlay });
+    await goPage(editor, 'full_size');
+    const tags = Object.fromEntries(
+      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-full-size]')].map((row) => [
+        row.dataset.fullSize,
+        text(row.querySelector('.tag.warning')) || null,
+      ]),
+    );
+    expect(tags).toEqual({
+      'overlay.title': null,
+      'overlay.card_height': 'Not in Use: full size fills the overlay',
+      'overlay.time_grid.max_height': 'Not in Use: full size fills the overlay',
+      // A to-do line is listed as written on a card without lists, as it always was.
+      'overlay.todos': null,
+    });
+  });
+
   it('is not drawn while the block holds only the page’s own settings', async () => {
     const editor = await mountEditor({
       ...CARD,
