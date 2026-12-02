@@ -417,20 +417,19 @@ export function railCounts(model: Model): RailCounts {
 }
 
 /**
- * The list + adds to from a destination (spec §7.10): that list on a list's own; otherwise the
- * first list in configuration order that can add, preferring on Today and Scheduled one that keeps
- * dates. The filter is ignored.
+ * The list + adds to from a destination (spec §7.10): that list on a list's own where it can add;
+ * otherwise the first list in configuration order that can, preferring on Today and Scheduled one
+ * that keeps dates. The filter is ignored.
  *
  * @param model - The model
  * @param destination - The pane's destination
  * @returns The list, or undefined where none can add
  */
 export function defaultList(model: Model, destination: Destination): ListModel | undefined {
-  if (destination.startsWith('list:')) {
-    const list = model.lists.find((each) => `list:${each.id}` === destination);
-    return list?.can.add ? list : undefined;
-  }
   const adds = model.lists.filter((list) => list.can.add);
+  if (destination.startsWith('list:')) {
+    return adds.find((list) => `list:${list.id}` === destination) ?? adds[0];
+  }
   if (destination === 'today' || destination === 'scheduled') {
     return adds.find((list) => list.keeps.date) ?? adds[0];
   }

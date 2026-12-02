@@ -115,9 +115,10 @@ describe('the list + adds to', () => {
     expect(defaultList(model(locked, undated), 'today')?.id).toBe('todo.undated');
   });
 
-  it('is a list’s own on its destination, and none where it cannot add', () => {
+  it('is a list’s own on its destination, else the first that adds, and none where none can', () => {
     expect(defaultList(model(undated, dated), 'list:todo.dated')?.id).toBe('todo.dated');
-    expect(defaultList(model(undated, locked), 'list:todo.locked')).toBeUndefined();
+    expect(defaultList(model(undated, locked), 'list:todo.locked')?.id).toBe('todo.undated');
+    expect(defaultList(model(locked), 'list:todo.locked')).toBeUndefined();
     expect(defaultList(model(locked), 'all')).toBeUndefined();
   });
 });

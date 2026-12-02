@@ -639,6 +639,8 @@ day_tap_action:
 - Turning on **Time**, here or in a to-do's details, starts it at the next full hour where that is
   still on the to-do's due day, and otherwise at the current hour, as an event's time does when
   **All day** turns off. A list that requires a time has no switch; its time starts the same way.
+- A date or a time switched on and left empty says **Required**, and **Add** or **Save** waits for
+  it to be filled or switched off, so emptying one never removes the due by accident.
 
 ::: details Where Only Events Are Added
 In Grid, a press in the time area or the all-day band and drawing an event add events only, as do

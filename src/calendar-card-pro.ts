@@ -90,6 +90,7 @@ import * as CascadeThreshold from './utils/grid-cascade-threshold';
 import * as OverflowStrip from './utils/grid-overflow-strip';
 import * as GridTimeFit from './utils/grid-time-fit';
 import * as GridTitleFit from './utils/grid-title-fit';
+import * as GridWeatherFit from './utils/grid-weather-fit';
 import * as HassRelevance from './utils/hass-relevance';
 import * as HeadPin from './utils/head-pin';
 import * as Helpers from './utils/helpers';
@@ -2269,6 +2270,14 @@ class CalendarCardPro extends LitElement {
    * the render just made: that day's panel is where the ring is drawn (`_syncSearchRing`).
    */
   private _searchRingBehindMore: Date | null = null;
+
+  /**
+   * The first day Grid draws the all-day event a pick rings on, in the render just made, and its
+   * column, or null. Its band may count the event in that day's "+N more" rather than draw it, which
+   * only the draw knows (`layoutBand`, its rows kept for to-dos included), so `_syncSearchRing`
+   * reads it there once drawn (RV1 finding 24).
+   */
+  private _searchRingGridDay: { column: number; day: Date } | null = null;
 
   /**
    * Whether the render just made holds the event a pick rings in a narrow month's list the card
@@ -6660,6 +6669,11 @@ class CalendarCardPro extends LitElement {
       });
 
       const spending = this._applyGridTimeFit(pending);
+      // A weather word too wide for the block's line takes the condition's words with it, or
+      // the row, before anything asks whether the content fits; see grid-weather-fit.ts.
+      GridWeatherFit.fitGridWeather(
+        transactions.flatMap(({ content }) => GridWeatherFit.gridWeatherTarget(content) ?? []),
+      );
 
       // The title settles before anything measures the block's overflow: a text label the line
       // broke inside a word is cut short, the title's first word moves up beside the labels,
@@ -8013,13 +8027,18 @@ class CalendarCardPro extends LitElement {
     // of its own holds, and otherwise its floor and caps decide (spec §8.5, `_todoStructure`).
     if (this._todoSetup.kind === 'todo-only') {
       const { card_height: height, card_max_height: max } = this.config;
+      const cap: Record<string, string> = max && max !== 'none' ? { 'max-height': max } : {};
       return {
         ...this._customProperties(),
         ...(this._holdsSectionsSlot
           ? CardSize.FILL_CARD
           : height && height !== 'auto'
-            ? { height, ...CardSize.FILL_CARD, ...(max && max !== 'none' && { 'max-height': max }) }
-            : {}),
+            ? { height, ...CardSize.FILL_CARD, ...cap }
+            : // From 720 px the floor caps it, under the viewport's cap too, which an inline
+              // max-height would override (`todo-floor`); narrower, its own cap, as any card's.
+              (this._cardWidthPx ?? 0) >= TodoConfig.DOCK_MIN_WIDTH
+              ? {}
+              : cap),
       };
     }
     return {
@@ -11802,6 +11821,14 @@ class CalendarCardPro extends LitElement {
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
+      const gridColumn =
+        ringed.found && this.effectiveView === 'grid'
+          ? days.findIndex((day) =>
+              day.events.some((event) => event._searchRing && !event.start.dateTime),
+            )
+          : -1;
+      this._searchRingGridDay =
+        gridColumn < 0 ? null : { column: gridColumn, day: new Date(days[gridColumn].timestamp) };
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;
       const narrowView = rowsStart && this._monthNarrowView(rowsStart, ringTarget);
@@ -13218,6 +13245,19 @@ class CalendarCardPro extends LitElement {
       // A narrow month's list not fitted yet may list the pick or leave it behind "+N more";
       // the render the fit makes says which.
       if (this._searchRingPending) return;
+      const gridMore = this._searchRingDrawn ? this._gridRingMore() : null;
+      if (gridMore) {
+        if (!this._searchPanelGone) return;
+        const focus = ring.focus;
+        ring.focus = false;
+        this._startSearchRing(ring);
+        ring.inPanel = true;
+        this._openDayPanel(gridMore.day, gridMore.button, focus, true);
+        Logger.debug(
+          'Search: the pick is behind Grid\'s "+N more"; ringing it in its day\'s panel',
+        );
+        return;
+      }
       if (this._searchRingDrawn) {
         this._startSearchRing(ring);
       } else if (behindMore) {
@@ -13285,6 +13325,23 @@ class CalendarCardPro extends LitElement {
     if (listMore) this._openDayPanel(day, listMore, focus, true);
     else if (cell) this._openDayPanel(day, cell, focus);
     Logger.debug('Search: the pick is behind "+N more"; ringing it in its day\'s panel');
+  }
+
+  /**
+   * Grid's band's "+N more" that counts the all-day event a pick rings, and its day, where the band
+   * has no row for the event: nothing in the card is rung, and the day's "+N more" stands in the
+   * event's first column on screen, counting it there as in every day it spans.
+   *
+   * @returns The button and its day, or null where the event is drawn or is not Grid's to count
+   */
+  private _gridRingMore(): { button: HTMLElement; day: Date } | null {
+    const at = this._searchRingGridDay;
+    if (!at || this.renderRoot.querySelector('.search-ring')) return null;
+    // Its grid column, after the hour axis (`renderBandMore`).
+    const button = [...this.renderRoot.querySelectorAll<HTMLElement>('.grid-more')].find(
+      (each) => each.style.gridColumn === String(at.column + 2),
+    );
+    return button ? { button, day: at.day } : null;
   }
 
   /**

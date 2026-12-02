@@ -26,6 +26,7 @@ import type * as Types from '../src/config/types';
 import { editorEntityIds } from '../src/rendering/editor/hass-key';
 import { walkSchema } from '../src/rendering/editor/panels';
 import { buildTodoListSchema, todoListConfigKeys } from '../src/rendering/editor/schemas/todo-list';
+import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
 
@@ -141,6 +142,33 @@ describe('Add To-do List', () => {
     expect(control(editor, 'add-list-confirm')?.hasAttribute('disabled')).toBe(true);
     await press(editor, 'add-list-cancel');
     expect(control(editor, 'add-todo-list')).not.toBeNull();
+  });
+
+  it('closes Add To-do List on Escape, focus back on its button, and the dialog stays open', async () => {
+    const editor = await mountEditor(card(), { hass: hass() });
+    await press(editor, 'add-todo-list');
+    const picker = control(editor, 'add-list-picker')!;
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    // Home Assistant's dialog listens beyond the editor: an Escape the editor takes stops here.
+    let reached = false;
+    const beyond = () => (reached = true);
+    document.addEventListener('keydown', beyond);
+    picker.dispatchEvent(escape);
+    document.removeEventListener('keydown', beyond);
+    await editor.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    await editor.updateComplete;
+    expect([reached, escape.defaultPrevented, control(editor, 'add-list-picker')]).toEqual([
+      false,
+      true,
+      null,
+    ]);
+    expect(editor.shadowRoot!.activeElement).toBe(control(editor, 'add-todo-list'));
   });
 
   it('writes the first list, the switcher’s To-dos with it, as one step, and opens its page', async () => {
@@ -563,6 +591,65 @@ describe('a list’s page', () => {
     await press(laned, 'reset:todo_list:lane');
     expect(written(laned)).toEqual(['todo.chores']);
     expect(settings()).toContain('todo_list:lane');
+  });
+
+  it('reads Belongs To from the YAML again once a change from outside takes its lane away', async () => {
+    const editor = await mountEditor(
+      card({ lanes: true, todo_lists: [{ entity: 'todo.chores', lane: 'Household' }] }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    const mode = () =>
+      editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+        '[data-field="todo_list:lane_mode"] ha-form',
+      )?.data.lane_mode;
+    // Any edit on the page holds its Belongs To for the session.
+    await changeList(editor, 'name', 'Chores');
+    expect(mode()).toBe('own');
+    // The YAML edited elsewhere: no lane any more, so it belongs to nobody.
+    editor.setConfig({
+      ...lastConfig(editor),
+      todo_lists: [{ entity: 'todo.chores', name: 'Chores' }],
+    } as Types.Config);
+    await editor.updateComplete;
+    expect(mode()).toBe('none');
+  });
+
+  it('shows each label field’s helper for the value it speaks of, as a calendar’s page does', async () => {
+    /** Each label field's helper behind its ⓘ, on the list's page. */
+    const helpers = async (label: unknown) => {
+      const editor = await mountEditor(card({ todo_lists: [{ entity: 'todo.chores', label }] }), {
+        hass: hass(),
+      });
+      await press(editor, 'todo-row:0');
+      const found = Object.fromEntries(
+        [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-field^="todo_list:label"]')]
+          .map((field) => [
+            field.dataset.field!.slice('todo_list:'.length),
+            field.closest('.setting')?.querySelector(':scope > .setting-help')?.textContent?.trim(),
+          ])
+          .filter(([, helper]) => helper),
+      );
+      editor.remove();
+      return found;
+    };
+    const strings = EDITOR_STRINGS as Record<string, string>;
+    expect(await helpers('/local/chores.png')).toEqual({
+      label_type: strings['entity.label_type.helper'],
+    });
+    expect(await helpers('mdi:broom')).toEqual({
+      label_icon_color: strings['entity.label_icon_color.helper'],
+    });
+    expect(await helpers('home-assistant')).toEqual({
+      label_icon_color: strings['entity.label_icon_color.helper'],
+      label_icon_source: strings['todo_list.label_icon_source.helper'],
+    });
+    // A person's picture is an image label, so Label Type's note on image paths shows as well.
+    expect(await helpers('person.anna')).toEqual({
+      label_type: strings['entity.label_type.helper'],
+      label_image_source: strings['entity.label_image_source.helper'],
+    });
+    expect(Object.keys(await helpers(['mdi:broom', 'CH']))).toContain('label');
   });
 
   it('says a list that cannot take due dates still shows the dates its integration sends', async () => {

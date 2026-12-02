@@ -125,16 +125,17 @@ export function withRequiredTime(draft: DueDraft, list: ListModel, now: number):
  *
  * @param draft - The draft
  * @param list - The list it goes to
- * @returns The due, or null where a time is required and missing
+ * @returns The due, or null where a date or a time is switched on or required and still empty,
+ *   which is not yet a due rather than none (RV1 finding 25)
  */
 export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
   if (!draft.on || !list.keeps.date) return NO_DUE;
   const [y, m, d] = draft.date.split('-').map(Number);
-  if (!y || !m || !d) return NO_DUE;
+  if (!y || !m || !d) return null;
   const needsTime = requiresTime(list);
   const timed = (draft.timeOn || needsTime) && list.keeps.time;
   if (!timed) return { kind: 'date', y, m, d };
-  if (!/^\d{2}:\d{2}$/.test(draft.time)) return needsTime ? null : { kind: 'date', y, m, d };
+  if (!/^\d{2}:\d{2}$/.test(draft.time)) return null;
   const [hh, mm] = draft.time.split(':').map(Number);
   return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm).getTime() };
 }
@@ -303,7 +304,8 @@ interface Parts {
  * @param list - The list it writes to
  * @param draft - The due as drafted
  * @param set - Takes a new draft
- * @param touched - Whether the required time was left empty once, to show its error ink
+ * @param touched - Marks a field left empty while it is required or switched on, for its error ink
+ * @param wasTouched - Whether one was
  * @returns The rows
  */
 function dueEditor(
@@ -368,6 +370,9 @@ function dueEditor(
                   .value=${draft.date}
                   @input=${setDate}
                   @change=${setDate}
+                  @blur=${(ev: Event) => {
+                    if (!(ev.target as HTMLInputElement).value) touched();
+                  }}
                 />
                 ${
                   (draft.timeOn && list.keeps.time) || needsTime
@@ -386,7 +391,7 @@ function dueEditor(
                           // on a spring day read 3 PM.
                           const shown = resolve((ev.target as HTMLInputElement).value);
                           if (shown !== draft.time) set({ ...draft, time: shown });
-                          if (needsTime && !draft.time) touched();
+                          if (!draft.time) touched();
                         }}
                       />`
                     : nothing
@@ -416,7 +421,7 @@ function dueEditor(
                 : nothing
             }
             ${
-              needsTime && !draft.time
+              dueFrom(draft, list) === null
                 ? html`<div
                     class=${wasTouched ? 'sub todo-required todo-error' : 'sub todo-required'}
                   >

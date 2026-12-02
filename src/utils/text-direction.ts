@@ -34,6 +34,7 @@
  * Where the two directions agree, or where `hass` does not say which way the dashboard runs,
  * nothing is added, and every node holds the text it always did.
  */
+import { titleDirection } from './title-words';
 import type * as Types from '../config/types';
 import { languageDirection } from '../translations/language-codes';
 
@@ -58,6 +59,32 @@ export function dashboardDirection(hass?: Types.Hass | null): 'ltr' | 'rtl' | un
 }
 
 /**
+ * The direction to give a title that runs against the dashboard, so that a box which cuts it to
+ * one line cuts it at its own end.
+ *
+ * A one-line box puts its "…" at the end of its own direction, and lays a title running the
+ * other way out from its start, so the title overflows at its own start: on a Hebrew dashboard
+ * Month's wide lines drew "…rterly report" and its bars "…birthday (73)". Given the title's
+ * direction, the box cuts "Quarterly re…" instead; the stylesheet keeps the text on the
+ * dashboard's side of it. A title that runs with the dashboard, has no letter, or sits on a
+ * dashboard `hass` gives no direction for gets nothing, so it is drawn as before.
+ *
+ * Takes the dashboard's direction rather than `hass`, so the one reading an event's presentation
+ * makes for its language mark answers this too (`buildEventPresentation`).
+ *
+ * @param title - The title as it is shown
+ * @param dashboard - The dashboard's direction, from `dashboardDirection`
+ * @returns The title's direction where it differs from the dashboard's, else undefined
+ */
+export function titleAgainstDashboard(
+  title: string,
+  dashboard: 'ltr' | 'rtl' | undefined,
+): 'ltr' | 'rtl' | undefined {
+  const own = titleDirection(title);
+  return dashboard !== undefined && own !== undefined && own !== dashboard ? own : undefined;
+}
+
+/**
  * The mark that keeps the card's own text in its language's direction on this dashboard.
  *
  * @param language - The card's effective language
@@ -65,7 +92,17 @@ export function dashboardDirection(hass?: Types.Hass | null): 'ltr' | 'rtl' | un
  * @returns The language's mark where the dashboard runs the other way, `''` everywhere else
  */
 export function languageMark(language: string, hass?: Types.Hass | null): LanguageMark {
-  const dashboard = dashboardDirection(hass);
+  return markFor(language, dashboardDirection(hass));
+}
+
+/**
+ * `languageMark` for a dashboard direction already read.
+ *
+ * @param language - The card's effective language
+ * @param dashboard - The dashboard's direction, from `dashboardDirection`
+ * @returns The language's mark where the dashboard runs the other way, `''` everywhere else
+ */
+export function markFor(language: string, dashboard: 'ltr' | 'rtl' | undefined): LanguageMark {
   const own = languageDirection(language);
   if (dashboard === undefined || dashboard === own) return '';
   return own === 'rtl' ? RIGHT_TO_LEFT_MARK : LEFT_TO_RIGHT_MARK;

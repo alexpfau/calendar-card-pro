@@ -79,6 +79,8 @@
   "value.theme_default": "Zgodnie z motywem",
   "value.map_marker": "Znacznik mapy",
   "value.text_height": "Wysokość tekstu",
+  "value.first_calendar_color": "Kolor pierwszego kalendarza",
+  "value.text_or_calendar_color": "Kolor tekstu, w pasach kolor kalendarza",
   "quick_setup.dismiss": "Zamknij szybką konfigurację",
   "nav.back": "Wróć",
   "nav.opens": "Otwiera: {page}",

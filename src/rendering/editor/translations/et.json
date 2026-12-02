@@ -79,6 +79,8 @@
   "value.theme_default": "Teema vaikeväärtus",
   "value.map_marker": "Kaardimarker",
   "value.text_height": "Teksti kõrgus",
+  "value.first_calendar_color": "Esimese kalendri värv",
+  "value.text_or_calendar_color": "Tekstivärv, radadel kalendri värv",
   "quick_setup.dismiss": "Sulge kiirseadistus",
   "nav.back": "Tagasi",
   "nav.opens": "Avab: {page}",

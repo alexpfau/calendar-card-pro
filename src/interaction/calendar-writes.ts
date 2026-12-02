@@ -27,7 +27,10 @@ export const UPDATE_EVENT_FEATURE = 4;
  * Whether a calendar advertises one of Home Assistant's calendar features.
  *
  * Read from the entity's `supported_features`, as Home Assistant's own calendar panel
- * does. A calendar that is not in the states supports nothing.
+ * does. A calendar that is not in the states supports nothing, and neither does an entity of
+ * another domain listed among the calendars: a to-do list's bits are numbered alike, its
+ * `CREATE_TODO_ITEM` reading as `CREATE_EVENT`, and Home Assistant refuses the calendar
+ * commands for it.
  *
  * @param hass - Home Assistant instance, or null before it arrives
  * @param entityId - Calendar entity id
@@ -39,6 +42,7 @@ export function calendarSupports(
   entityId: string,
   feature: number,
 ): boolean {
+  if (!entityId.startsWith('calendar.')) return false;
   const features = Number(hass?.states?.[entityId]?.attributes?.supported_features ?? 0);
   return (features & feature) !== 0;
 }

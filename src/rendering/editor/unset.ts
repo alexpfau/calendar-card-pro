@@ -8,6 +8,9 @@
  */
 
 import { type FieldId, parseFieldId } from './field-index';
+import type { EditorWorkspace } from './workspace';
+import type * as Types from '../../config/types';
+import { isAccentTextSentinel } from '../../utils/entity-colors';
 
 /** Resolves one of the editor's own strings by its literal key, with its values. */
 export type Translate = (key: string, values?: Readonly<Record<string, string>>) => string;
@@ -25,6 +28,31 @@ export const FOLLOWS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The progress bar's width while Progress Bar Width is unset, in the layouts where one width
+ * always applies: 80% on the row of its own Columns gives it, all of a Grid block.
+ */
+const PROGRESS_BAR_WIDTH: Partial<Record<EditorWorkspace, string>> = {
+  column: '80%',
+  grid: '100%',
+};
+
+/**
+ * What the width depends on everywhere else, by the string that names it. In List it is 60px
+ * beside the time and 80% on a row of its own, which Time Position's title placement gives it.
+ * Layout Defaults reaches every layout that draws the bar, so there it depends on the layout.
+ */
+const PROGRESS_BAR_DEPENDS_ON: Partial<Record<EditorWorkspace, string>> = {
+  list: 'time_position',
+};
+
+/** Where a setting is drawn: the layout whose page draws it, and that scope's configuration. */
+export interface UnsetScope {
+  readonly workspace?: EditorWorkspace;
+  /** The configuration resolved for the scope, each layout's defaults included. */
+  readonly config?: Readonly<Types.Config>;
+}
+
+/**
  * The words for a setting whose value is unset, or `undefined` where the field's own value words
  * are the answer.
  *
@@ -32,6 +60,7 @@ export const FOLLOWS: Readonly<Record<string, string>> = {
  * @param t - The editor's strings
  * @param label - Names a card setting by its option name: "Weekday Color"
  * @param tile - Whether today's date is drawn as a tile, whose digits take the tile's own ink
+ * @param where - The scope that draws the setting, where its value depends on it
  * @returns The words
  */
 export function unsetWord(
@@ -39,6 +68,7 @@ export function unsetWord(
   t: Translate,
   label: (name: string) => string,
   tile = false,
+  where: UnsetScope = {},
 ): string | undefined {
   const { scope, name } = parseFieldId(id);
   if (name === 'today_day_color' && tile) return t('value.tile_ink');
@@ -83,14 +113,38 @@ export function unsetWord(
       // The entry's calendar's own lane.
       case 'lane':
         return t('value.own_lane');
+      // An icon label without a color of its own is drawn in the text around it, and in a lane's
+      // header in the lane's color, which is the calendar's.
+      case 'label_icon_color':
+        return t('value.text_or_calendar_color');
       default:
         return undefined;
     }
+  }
+  // The weather's text colors, unset: the date's weather in the primary text color, as the
+  // stylesheet falls back to. An event's is the secondary text color, except where the scope's
+  // Event Color is the calendar's, as Grid's is by default: the weather beside an event then takes
+  // the calendar's color as well (`accentTextProperties`).
+  if (id === 'weather:weather.date.color') return t('color.theme.primary_text');
+  if (id === 'weather:weather.event.color') {
+    return isAccentTextSentinel(where.config?.event_color)
+      ? t('color.calendar_color')
+      : t('color.theme.secondary_text');
   }
   switch (name) {
     case 'title_font_size':
     case 'title_color':
       return t('value.theme_default');
+    // Left empty, an event kept from two or more calendars keeps the first one's color.
+    case 'duplicate_accent_color':
+      return t('value.first_calendar_color');
+    // Unset, the bar takes its place's width; see PROGRESS_BAR_WIDTH.
+    case 'progress_bar_width': {
+      const fixed = where.workspace && PROGRESS_BAR_WIDTH[where.workspace];
+      if (fixed) return fixed;
+      const on = where.workspace && PROGRESS_BAR_DEPENDS_ON[where.workspace];
+      return t('value.depends_on', { label: on ? label(on) : t('layouts.layout') });
+    }
     // Month's narrow form follows the card's Card Height and its cap, and so does a compact List.
     case 'narrow_card_height':
     case 'compact_card_height':

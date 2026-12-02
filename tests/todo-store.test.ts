@@ -78,6 +78,23 @@ describe('snapshots', () => {
     expect(done.completedAt).toBe(Date.UTC(2026, 10, 19, 18));
   });
 
+  it('reads an item without a title as an empty one, the rest of its list as ever', () => {
+    // Home Assistant's TodoItem.summary is optional, and a push sends every field, null included.
+    const items = normalizeItems(
+      CHORES,
+      { items: [pushed('a', 'Water the plants'), pushed('b', null as unknown as string)] },
+      1,
+    );
+    expect(items?.map((item) => [item.uid, item.summary])).toEqual([
+      ['a', 'Water the plants'],
+      ['b', ''],
+    ]);
+    // A read leaves the key out where it is null.
+    expect(
+      normalizeItems(CHORES, { items: [{ uid: 'c', status: 'needs_action' }] }, 1)?.[0],
+    ).toMatchObject({ uid: 'c', summary: '' });
+  });
+
   it('gives an item no identity where its uid is missing, empty or repeated', () => {
     const items = normalizeItems(
       CHORES,
@@ -126,7 +143,7 @@ describe('snapshots', () => {
     const { fake, card } = setup();
     await settle();
     fake.push(CHORES, [pushed('a', 'Water the plants')]);
-    for (const bad of [{ items: 'no' }, { items: [{ uid: 'b' }] }, null]) {
+    for (const bad of [{ items: 'no' }, { items: ['b'] }, null]) {
       fake.live(CHORES)[0].push(bad);
     }
     expect(Logger.warn).toHaveBeenCalledTimes(3);

@@ -421,7 +421,9 @@ time_grid:
   events it cannot show and opens the day's panel, so a week of long events cannot push the hours
   off the bottom of the card. A banner is drawn only where every day it spans has room for it, so
   one crossing such a day is counted on each of its days, as Month counts a bar. Positive
-  fractional caps round down to whole rows, with a minimum of one.
+  fractional caps round down to whole rows, with a minimum of one. A
+  [search](/features/header-toolbar#searching-the-card) pick it counts opens that day's panel, with
+  the event rung there.
 - A [to-do](/features/todos#on-calendar-days) with a date alone takes a row of the band its
   day's all-day events leave free, and one with a time is a marker at its time.
 
@@ -662,8 +664,10 @@ not fit is left out whole, never cut part way.
   the same rule: in a narrow lane "David" reads "Da…" where it read "Davi" and "d", and "Anna
   Workshop" reads "Anna" and "Works…", with the title below. A label whose words all fit a line
   wraps as before, between its words or after a hyphen.
-- Event weather's words can wrap beneath the temperature. A countdown's words continue on the
-  next line where the block has room. A finished block
+- Event weather's words can wrap beneath the temperature, between words only. Where a word is
+  wider than the block, the row leaves out the condition's words, then the UV index, and keeps
+  the icon and the temperature; only where the temperature does not fit either is the row left
+  out. A countdown's words continue on the next line where the block has room. A finished block
   [counts up](/features/event-content#counting-up-from-past-events) in the same place, and the
   block that starts an overnight event counts from the event's end.
 - A block left showing nothing but its title keeps it centered only while the title nearly
