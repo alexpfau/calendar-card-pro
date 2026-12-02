@@ -1208,8 +1208,8 @@ function planHeadings(headings: ReadonlyArray<HeadingDef>, ctx: PlanCtx): Headin
 /**
  * What a page draws: per heading its live fields, Add row, gate line and stored-but-not-in-use
  * lines. A reference under a heading the kind of card withholds goes to the next heading the page
- * draws, as the Sidebar Button's row goes under Changing To-dos on a card with lists alone (spec
- * §18.3).
+ * draws, as the Sidebar Button's row goes under Text & Spacing, which styles the list rail it opens,
+ * on a card with lists alone (spec §18.3).
  *
  * @param page - The page
  * @param ctx - Plan context

@@ -186,6 +186,18 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['small card', 'compact card'],
     todos: true,
   },
+  'todos.sidebar_density.aliases': {
+    field: 'sidebar_density',
+    scope: 'card',
+    queries: ['zoom', 'dense'],
+    todos: true,
+  },
+  'todos.sidebar_row_height.aliases': {
+    field: 'sidebar_row_height',
+    scope: 'card',
+    queries: ['tap target', 'touch target'],
+    todos: true,
+  },
   'todos.show_completed.aliases': {
     field: 'show_completed',
     scope: 'card',

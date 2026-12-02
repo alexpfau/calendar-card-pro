@@ -1410,6 +1410,27 @@ export type TodoSidebarMode = 'lists' | 'today';
  */
 export type TodoViewPlace = 'card' | 'full_size';
 
+/**
+ * How dense the sidebar and the To-dos view's list rail are (backlog item 605): `default`, or
+ * `compact`, smaller text on tighter rows. Either opens its spacing up where there is room.
+ */
+export type TodoSidebarDensity = 'default' | 'compact';
+
+/** The `todos:` members that style the sidebar and the rail, each unset unless the YAML sets it. */
+export type TodoSidebarStyleKey =
+  | 'sidebar_list_name_font_size'
+  | 'sidebar_list_name_color'
+  | 'sidebar_todo_font_size'
+  | 'sidebar_todo_color'
+  | 'sidebar_secondary_font_size'
+  | 'sidebar_secondary_color'
+  | 'sidebar_row_height';
+
+/** The `todos:` block resolved: every member set but the styles, which stay unset unless written. */
+export type ResolvedTodosConfig = Readonly<
+  Required<Omit<TodosConfig, TodoSidebarStyleKey>> & Pick<TodosConfig, TodoSidebarStyleKey>
+>;
+
 /** The `todos:` block. */
 export interface TodosConfig {
   /** Whether completed to-dos stay on their day, dimmed. */
@@ -1423,6 +1444,22 @@ export interface TodosConfig {
    * scrolls, 1 to 10.
    */
   sidebar_min_rows?: number;
+  /** How dense the sidebar and the To-dos view's list rail are. */
+  sidebar_density?: TodoSidebarDensity;
+  /** A list's name in the sidebar and the rail, and Today mode's section headings: any length. */
+  sidebar_list_name_font_size?: string;
+  /** A list's name in the sidebar and the rail, in place of each list's own color. */
+  sidebar_list_name_color?: string;
+  /** A to-do's title in the sidebar, and its ring: any length. */
+  sidebar_todo_font_size?: string;
+  /** An open to-do's title in the sidebar. */
+  sidebar_todo_color?: string;
+  /** The sidebar's due words, Today's list line, counts and "+N more", and the rail's counts. */
+  sidebar_secondary_font_size?: string;
+  /** The same text's color; overdue words and counts keep the overdue ink. */
+  sidebar_secondary_color?: string;
+  /** A one-line row's height in the sidebar, which then stays as set: any length, 24px at least. */
+  sidebar_row_height?: string;
   /** Whether a to-do can be renamed, dated, noted or moved. Narrows only. */
   allow_edit?: boolean;
   /** Whether a to-do can be deleted, a list cleared, or a to-do moved. Narrows only. */

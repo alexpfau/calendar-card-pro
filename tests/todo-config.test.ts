@@ -105,6 +105,14 @@ describe('resolveTodos', () => {
       sidebar: 'auto',
       sidebar_mode: 'lists',
       sidebar_min_rows: 2,
+      sidebar_density: 'default',
+      sidebar_list_name_font_size: undefined,
+      sidebar_list_name_color: undefined,
+      sidebar_todo_font_size: undefined,
+      sidebar_todo_color: undefined,
+      sidebar_secondary_font_size: undefined,
+      sidebar_secondary_color: undefined,
+      sidebar_row_height: undefined,
       allow_edit: true,
       allow_delete: true,
       view_in: 'card',
@@ -118,12 +126,54 @@ describe('resolveTodos', () => {
       sidebar: 'closed',
       sidebar_mode: 'today',
       sidebar_min_rows: 5,
+      sidebar_density: 'compact',
+      sidebar_list_name_font_size: '1.1em',
+      sidebar_list_name_color: 'var(--primary-color)',
+      sidebar_todo_font_size: '0.95rem',
+      sidebar_todo_color: '#336699',
+      sidebar_secondary_font_size: '11px',
+      sidebar_secondary_color: 'rgb(90, 90, 90)',
+      sidebar_row_height: '2.25em',
       allow_edit: false,
       allow_delete: false,
       view_in: 'full_size',
     };
     expect(resolveTodos(written, warn)).toEqual(written);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('reads a length written as a bare number as pixels, silently, as the card reads its own', () => {
+    const read = resolveTodos(
+      { sidebar_todo_font_size: 13, sidebar_row_height: '30', sidebar_list_name_font_size: ' 15 ' },
+      warn,
+    );
+    expect([
+      read.sidebar_todo_font_size,
+      read.sidebar_row_height,
+      read.sidebar_list_name_font_size,
+    ]).toEqual(['13px', '30px', '15px']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('reads a style that is no one CSS value, or an unknown density, as unset, with a warning', () => {
+    const read = resolveTodos(
+      {
+        sidebar_density: 'tight',
+        sidebar_todo_color: 3,
+        sidebar_secondary_color: '',
+        sidebar_row_height: Number.NaN,
+        sidebar_list_name_color: ['red'],
+        sidebar_todo_font_size: '1em; display: none',
+      },
+      warn,
+    );
+    expect(read.sidebar_density).toBe('default');
+    expect(read.sidebar_todo_color).toBeUndefined();
+    expect(read.sidebar_secondary_color).toBeUndefined();
+    expect(read.sidebar_row_height).toBeUndefined();
+    expect(read.sidebar_list_name_color).toBeUndefined();
+    expect(read.sidebar_todo_font_size).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(6);
   });
 
   it.each([
