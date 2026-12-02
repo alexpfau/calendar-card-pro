@@ -2925,11 +2925,15 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
 
   /**
    * Where details were handed for a press: the row and what is pressed in it given boxes of their
-   * own, and its words their line boxes, as happy-dom lays nothing out; then the details closed.
+   * own, and its words their line boxes, as happy-dom lays nothing out; then the details closed. A
+   * to-do's cell on a day is given a box of its own as well, narrower than its row, which reaches
+   * past it with its ring and its wash.
    */
   const anchorFor = async (card: Card, pressed: HTMLElement, row: HTMLElement) => {
     row.getBoundingClientRect = () => new DOMRect(400, 300, 320, 30);
     if (pressed !== row) pressed.getBoundingClientRect = () => new DOMRect(424, 300, 296, 30);
+    const cell = row.closest<HTMLElement>('.todo-cell');
+    if (cell && cell !== row) cell.getBoundingClientRect = () => new DOMRect(412, 300, 308, 30);
     const asked: PopoverParams[] = [];
     const listen = (ev: Event) => {
       const { dialogTag, dialogParams } = (ev as CustomEvent).detail;
@@ -2965,8 +2969,8 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
     const { rect, words } = asked[0].anchor ?? {};
     return { rect, words };
   };
-  /** Beside the whole row, and beside its words where nothing fits beside the row. */
-  const WHOLE = { rect: ROW, words: { ...ROW, right: WORDS } };
+  /** Beside the whole row, and beside its words, start to end, where nothing fits beside it. */
+  const WHOLE = { rect: ROW, words: { ...ROW, left: 424, right: WORDS } };
   const DETAILS = { event_tap_action: { action: 'details' } };
 
   it('opens both beside the whole row in the Day Panel, accent bar and ring included', async () => {
@@ -2976,7 +2980,7 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
     const event = root.querySelector<HTMLElement>('.day-panel-rows .event-button')!;
     const todo = root.querySelector<HTMLElement>('.day-panel-rows .todo-body')!;
     expect(await anchorFor(card, event, event.closest('td')!)).toEqual(WHOLE);
-    expect(await anchorFor(card, todo, todo.closest('td')!)).toEqual(WHOLE);
+    expect(await anchorFor(card, todo, todo.closest('.todo-row')!)).toEqual(WHOLE);
   });
 
   it('opens both beside the whole row in a narrow month’s Day List', async () => {
@@ -2984,15 +2988,15 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
     const event = $(card, '.month-day-list-rows .event-button')!;
     const todo = $(card, '.month-day-list-rows .todo-cell .todo-body')!;
     expect(await anchorFor(card, event, event.closest('td')!)).toEqual(WHOLE);
-    expect(await anchorFor(card, todo, todo.closest('td')!)).toEqual(WHOLE);
+    expect(await anchorFor(card, todo, todo.closest('.todo-row')!)).toEqual(WHOLE);
   });
 
-  it('opens both beside the whole cell in Columns', async () => {
+  it('opens both beside the whole row in Columns', async () => {
     const card = await mount({ view: 'column', days_to_show: 4, ...DETAILS }, 1200);
     const event = $(card, '.event[role="button"]')!;
     const todo = $(card, '.todo-cell .todo-body')!;
     expect(await anchorFor(card, event, event)).toEqual(WHOLE);
-    expect(await anchorFor(card, todo, todo.closest<HTMLElement>('.todo-cell')!)).toEqual(WHOLE);
+    expect(await anchorFor(card, todo, todo.closest<HTMLElement>('.todo-row')!)).toEqual(WHOLE);
   });
 
   it('opens both beside the whole line in a wide month', async () => {
@@ -3024,7 +3028,10 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
         rect,
         words: undefined,
       });
-      expect(await anchorFor(card, todo, todo.closest('td')!)).toEqual({ rect, words: undefined });
+      expect(await anchorFor(card, todo, todo.closest('.todo-row')!)).toEqual({
+        rect,
+        words: undefined,
+      });
       card.remove();
     }
   });

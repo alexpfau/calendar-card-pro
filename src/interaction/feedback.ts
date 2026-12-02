@@ -82,8 +82,8 @@ export interface PressOrigin {
    */
   readonly rect?: { left: number; top: number; right: number; bottom: number };
   /**
-   * Where the words end in a pressed row (`detailsBox`), for details to open beside where no side
-   * of `rect` has room for them.
+   * Where the words lie in a pressed row, as far as they can be seen (`detailsBox`), for details to
+   * open beside, on either side, where no side of `rect` has room for them.
    */
   readonly words?: { left: number; top: number; right: number; bottom: number };
   /** Open below the box rather than beside it, as for a toolbar button. */
@@ -111,14 +111,40 @@ interface Box {
  * @returns The block's right edge, or undefined for no text
  */
 export function textBlockRight(boxes: readonly Box[]): number | undefined {
-  const sorted = boxes.filter((box) => box.right > box.left).sort((a, b) => a.left - b.left);
-  if (!sorted.length) return undefined;
+  return textBlock(boxes, false)?.right;
+}
+
+/**
+ * Where a block of text lies across a line: from the box at its start, the leftmost, or the
+ * rightmost right to left, through the boxes that follow it with no gap wider than
+ * `TEXT_GAP_PX`, so a part pinned to the row's far edge is left out.
+ *
+ * @param boxes - The text's line boxes, in any order
+ * @param rtl - Whether the text runs right to left
+ * @returns The block's two edges, or undefined for no text
+ */
+export function textBlock(
+  boxes: readonly Box[],
+  rtl: boolean,
+): { left: number; right: number } | undefined {
+  const drawn = boxes.filter((box) => box.right > box.left);
+  if (!drawn.length) return undefined;
+  if (rtl) {
+    const sorted = drawn.sort((a, b) => b.right - a.right);
+    let left = sorted[0].left;
+    for (const box of sorted.slice(1)) {
+      if (box.right < left - TEXT_GAP_PX) break;
+      left = Math.min(left, box.left);
+    }
+    return { left, right: sorted[0].right };
+  }
+  const sorted = drawn.sort((a, b) => a.left - b.left);
   let right = sorted[0].right;
   for (const box of sorted.slice(1)) {
     if (box.left > right + TEXT_GAP_PX) break;
     right = Math.max(right, box.right);
   }
-  return right;
+  return { left: sorted[0].left, right };
 }
 
 /**
@@ -174,22 +200,113 @@ export function wordsBox(element: Element): NonNullable<PressOrigin['rect']> {
   return toWordsEnd(element, box);
 }
 
+/** A box in viewport coordinates, with all four edges. */
+type Rect = NonNullable<PressOrigin['rect']>;
+
 /**
  * The row a press on an element belongs to, which details open beside (backlog item 624): a
- * to-do's row with its check ring, on a calendar day (`.todo-cell`) or in a list of to-dos
- * (`.todo-row`), or an event's with its accent bar; else the element itself, a row of its own,
- * such as a Grid pill, a month's to-do line or a search result.
+ * to-do's row (`.todo-row`), its check ring and its wash included, which on a calendar day reach
+ * past the cell it sits in; an event's with its accent bar; else the element itself, a row of its
+ * own, such as a Grid pill, a month's to-do line or a search result.
  *
  * @param element - The element pressed, or an element inside its row
  * @returns The row
  */
 export function rowOf(element: Element): Element {
-  return (
-    element.closest('.todo-cell') ??
-    element.closest('.event') ??
-    element.closest('.todo-row') ??
-    element
-  );
+  return element.closest('.todo-row') ?? element.closest('.event') ?? element;
+}
+
+/**
+ * An element's parent, past the shadow root it is drawn in.
+ *
+ * @param node - The node
+ * @returns Its parent element, or the host of its shadow root, or null at the top
+ */
+function parentAcross(node: Node): Element | null {
+  const parent = node.parentNode;
+  if (parent instanceof ShadowRoot) return parent.host;
+  return parent instanceof Element ? parent : null;
+}
+
+/**
+ * The part of a box left in sight by the elements around it that clip what overflows them, a
+ * scrolling list above all, from `from` outward: up to `until` where it is given, else up to the
+ * first element fixed in place, which nothing around it clips, such as a panel's dialog, and the
+ * viewport. An element with no box of its own, inline or not laid out, clips nothing.
+ *
+ * @param box - The box
+ * @param from - The innermost element that may clip it
+ * @param until - The outermost, where only the elements inside a row are asked
+ * @returns What is left of it, which may be nothing: a right edge at or before its left
+ */
+function inSight(box: Rect, from: Element | null, until?: Element): Rect {
+  let { left, top, right, bottom } = box;
+  for (let at = from; at; at = parentAcross(at)) {
+    const style = getComputedStyle(at);
+    const clipsX = style.overflowX !== 'visible';
+    const clipsY = style.overflowY !== 'visible';
+    if ((clipsX || clipsY) && (at.clientWidth > 0 || at.clientHeight > 0)) {
+      const outer = at.getBoundingClientRect();
+      const x = outer.left + at.clientLeft;
+      const y = outer.top + at.clientTop;
+      if (clipsX) [left, right] = [Math.max(left, x), Math.min(right, x + at.clientWidth)];
+      if (clipsY) [top, bottom] = [Math.max(top, y), Math.min(bottom, y + at.clientHeight)];
+    }
+    if (at === until) return { left, top, right, bottom };
+    if (style.position === 'fixed') break;
+  }
+  if (until) return { left, top, right, bottom };
+  return {
+    left: Math.max(left, 0),
+    top: Math.max(top, 0),
+    right: Math.min(right, window.innerWidth),
+    bottom: Math.min(bottom, window.innerHeight),
+  };
+}
+
+/**
+ * Whether a box holds anything to see: at least 2 pixels each way, so a visually hidden label
+ * clipped to a pixel is not taken for words.
+ *
+ * @param box - The box
+ * @returns Whether it does
+ */
+const holds = (box: Rect) => box.right - box.left >= 2 && box.bottom - box.top >= 2;
+
+/**
+ * Where the words lie in a row, as far as they can be seen: across the row's visible text from
+ * its start, a part pinned to the far edge left out (`textBlock`), whatever was pressed in it,
+ * its words or its (i). Text clipped inside the row, or around it, counts only as far as it is
+ * seen; text hidden counts not at all.
+ *
+ * @param row - The row
+ * @param seen - What can be seen of it (`inSight`)
+ * @param rtl - Whether it runs right to left
+ * @returns Its words' box, top to bottom the row's, or undefined where it has none to measure
+ */
+function wordsIn(row: Element, seen: Rect, rtl: boolean): Rect | undefined {
+  const range = document.createRange();
+  if (typeof range.getClientRects !== 'function') return undefined;
+  const lines: Rect[] = [];
+  const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!node.nodeValue?.trim() || !parent) continue;
+    if (getComputedStyle(parent).visibility === 'hidden') continue;
+    range.selectNodeContents(node);
+    for (const line of Array.from(range.getClientRects())) {
+      const inRow = inSight(line, parent, row);
+      const shown = {
+        left: Math.max(inRow.left, seen.left),
+        top: Math.max(inRow.top, seen.top),
+        right: Math.min(inRow.right, seen.right),
+        bottom: Math.min(inRow.bottom, seen.bottom),
+      };
+      if (holds(shown)) lines.push(shown);
+    }
+  }
+  const block = textBlock(lines, rtl);
+  return block && { left: block.left, top: seen.top, right: block.right, bottom: seen.bottom };
 }
 
 /**
@@ -200,33 +317,40 @@ export function rowOf(element: Element): Element {
  * card's far edge, past it or nowhere, and their box where they are tinted. A to-do among them
  * follows its events, which a to-do's own row cannot say, since it is never tinted.
  *
- * Where no side of the row has room, details open beside its words instead (`words`); not in
- * List, which keeps its rule, nor right to left, whose words this does not measure.
+ * Either box is what can be seen of it, in its scrolling list and on the screen, so details grow
+ * out of the middle of what is in sight rather than out of a part scrolled away (`inSight`). Where
+ * no side of the row has room, details open beside its words instead, on either side (`words`);
+ * not in List, which keeps its rule.
  *
  * @param element - The element pressed, or an element inside its row
  * @param tinted - Whether the layout's events are tinted, which List's to-dos follow; asked only
  *   of one of them, so a press anywhere else reads nothing more
- * @returns The box, and the box ending where its words do where that differs
+ * @returns The box, and its words' box where that differs
  */
 export function detailsBox(
   element: Element,
   tinted: () => boolean = () => false,
-): Pick<PressOrigin, 'words'> & { rect: NonNullable<PressOrigin['rect']> } {
+): Pick<PressOrigin, 'words'> & { rect: Rect } {
   const row = rowOf(element);
   const rtl = getComputedStyle(row).direction === 'rtl';
   const box = (of: Element) => {
     const rect = of.getBoundingClientRect();
     return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
   };
+  // What is in sight of a box, or the box where nothing of it is, as a key may press a row
+  // scrolled away.
+  const seen = (rect: Rect) => {
+    const left = inSight(rect, parentAcross(row));
+    return holds(left) ? left : rect;
+  };
   if (row.closest('.day-table')) {
-    if (!row.classList.contains('todo-cell')) return { rect: eventBox(element) };
+    if (!row.classList.contains('todo-row')) return { rect: seen(eventBox(element)) };
     const rect = box(element);
-    return { rect: rtl || tinted() ? rect : toWordsEnd(element, rect) };
+    return { rect: seen(rtl || tinted() ? rect : toWordsEnd(element, rect)) };
   }
-  const rect = box(row);
-  if (rtl) return { rect };
-  const words = toWordsEnd(element, rect);
-  return words.right < rect.right ? { rect, words } : { rect };
+  const rect = seen(box(row));
+  const words = wordsIn(row, rect, rtl);
+  return words && (words.left > rect.left || words.right < rect.right) ? { rect, words } : { rect };
 }
 
 /**

@@ -59,8 +59,8 @@ export interface PopoverAnchor {
    */
   rect?: PopoverBox;
   /**
-   * The pressed row's box ending where its words do (`detailsBox`), which the popover opens beside
-   * where no side of `rect` has room for it.
+   * Where the pressed row's words lie, as far as they can be seen (`detailsBox`), which the popover
+   * opens beside, on either side, where no side of `rect` has room for it.
    */
   words?: PopoverBox;
   /** Open below the box rather than beside it, as for a toolbar button. */

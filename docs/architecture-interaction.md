@@ -164,9 +164,12 @@ and borrows nothing from its frontend beyond the public dialog contract.
 - **Placement.** Beside a pressed event's or to-do's row (`detailsBox`), at a pressed day's point,
   below the add button, or as a sheet on a narrow viewport. A row is the whole row, its accent bar
   or check ring included, except in List, whose rows run the card's width: there an untinted row
-  ends where its words do (`eventBox`), and a to-do follows the layout's events. Where no side of a
-  row has room, the panel opens beside its words (`PopoverAnchor.words`). It grows out of the point
-  its arrow names, the row's middle at its edge.
+  ends where its words do (`eventBox`), and a to-do follows the layout's events. A to-do's row is
+  `.todo-row`, which reaches past its cell on a calendar day. Both boxes are cut to what its
+  scrolling list and the viewport leave in sight (`inSight`), stopping at the first element fixed
+  in place. Where no side of a row has room, the panel opens beside its visible words, measured
+  across the row whatever was pressed in it, on either side (`PopoverAnchor.words`). It grows out
+  of the point its arrow names, the middle of what is seen of the row, at its edge.
 - **Words.** All from `hass.localize`, with English fallbacks, so the card ships no translations
   for it.
 - **Moving between calendars.** With no move command in Home Assistant, the popover adds to the new

@@ -1797,7 +1797,9 @@ describe('what the card lets the popover offer', () => {
         ({
           selectNodeContents: (node: Node) => (selected = node),
           getClientRects: () =>
-            selected?.nodeValue?.includes('Dentist') ? [{ left: 110, right: 180 }] : [],
+            selected?.nodeValue?.includes('Dentist')
+              ? [{ left: 110, top: 210, right: 180, bottom: 230 }]
+              : [],
         }) as unknown as Range,
     );
     const presses = [
@@ -1826,7 +1828,7 @@ describe('what the card lets the popover offer', () => {
       range.mockRestore();
     }
     const row = { left: 100, top: 200, right: 260, bottom: 260 };
-    expect(anchors).toEqual(Array(3).fill({ rect: row, words: { ...row, right: 180 } }));
+    expect(anchors).toEqual(Array(3).fill({ rect: row, words: { ...row, left: 110, right: 180 } }));
   });
 
   it('opens a duplicate merged from two calendars with neither Edit nor Delete', async () => {

@@ -156,11 +156,21 @@ describe('paints', () => {
 describe('detailsBox', () => {
   const ROW = { left: 100, top: 200, right: 500, bottom: 240 };
   const INNER = { left: 130, top: 200, right: 500, bottom: 240 };
+  /** A to-do's cell on a calendar day, which its row reaches past. */
+  const CELL = { left: 112, top: 200, right: 500, bottom: 240 };
   /** Where the words end: the title's line, then a time pinned to the far edge. */
   const WORDS = 180;
+  /** The row's words, from the title's start to its end, top to bottom the row's. */
+  const WORDS_BOX = { left: 110, top: 200, right: WORDS, bottom: 240 };
   const boxes = new Map<Element, typeof ROW>();
+  /** Each text's line box, by its text. */
+  let lines: Record<string, typeof ROW> = {};
 
   function stubLayout() {
+    lines = {
+      'Swim lesson': { left: 110, top: 210, right: WORDS, bottom: 230 },
+      '16:00': { left: 460, top: 210, right: 495, bottom: 230 },
+    };
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
@@ -173,27 +183,40 @@ describe('detailsBox', () => {
         ({
           selectNodeContents: (node: Node) => (selected = node),
           getClientRects: () => {
-            const words = selected?.nodeValue?.trim();
-            if (words === 'Swim lesson') return [{ left: 110, right: WORDS }];
-            return words === '16:00' ? [{ left: 460, right: 495 }] : [];
+            const line = lines[selected?.nodeValue?.trim() ?? ''];
+            return line ? [line] : [];
           },
         }) as unknown as Range,
     );
   }
 
-  /** Builds a surface's markup and gives its row and what is pressed their boxes. */
+  /** Builds a surface's markup and gives its row, its cell and what is pressed their boxes. */
   function surface(html: string, pressed: string, row: string) {
     const host = document.createElement('div');
     host.innerHTML = html;
     document.body.append(host);
     const element = host.querySelector(pressed)!;
     const outer = host.querySelector(row)!;
+    const cell = host.querySelector('.todo-cell');
+    if (cell) boxes.set(cell, CELL);
     boxes.set(outer, ROW);
     if (element !== outer) boxes.set(element, INNER);
     return element;
   }
 
-  const TEXT = '<span>Swim lesson</span><span>16:00</span>';
+  /** Makes an element clip what overflows it, at a box of its own. */
+  function clips(
+    element: Element,
+    box: typeof ROW,
+    overflow: 'overflowX' | 'overflowY' | 'overflow',
+  ) {
+    boxes.set(element, box);
+    (element as HTMLElement).style[overflow] = 'hidden';
+    Object.defineProperty(element, 'clientWidth', { value: box.right - box.left });
+    Object.defineProperty(element, 'clientHeight', { value: box.bottom - box.top });
+  }
+
+  const TEXT = '<span class="title">Swim lesson</span><span>16:00</span>';
   const todo = (cell: string) =>
     `${cell}<div class="todo-row"><label class="todo-check"><input type="checkbox"></label><button class="todo-body">${TEXT}</button><button class="todo-info"></button></div>`;
 
@@ -214,10 +237,10 @@ describe('detailsBox', () => {
       'the Day Panel’s and the Day List’s to-do',
       `<table class="month-day-table"><tr>${todo('<td class="event todo-cell">')}</td></tr></table>`,
       '.todo-body',
-      'td',
+      '.todo-row',
     ],
     ['a Columns event', `<div class="event">${TEXT}</div>`, '.event', '.event'],
-    ['a Columns to-do', `${todo('<div class="todo-cell">')}</div>`, '.todo-body', '.todo-cell'],
+    ['a Columns to-do', `${todo('<div class="todo-cell">')}</div>`, '.todo-body', '.todo-row'],
     [
       'a wide month’s line',
       `<div class="event month-line">${TEXT}</div>`,
@@ -232,17 +255,16 @@ describe('detailsBox', () => {
     ],
     ['a Grid to-do pill', `<button class="todo-grid-pill">${TEXT}</button>`, 'button', 'button'],
     ['a sidebar’s, a peek’s or the To-dos view’s row', todo(''), '.todo-body', '.todo-row'],
+    // The (i) holds no words of its own: the row's are measured, whatever was pressed in it.
     ['the To-dos view’s (i)', todo(''), '.todo-info', '.todo-row'],
   ])(
-    'opens %s beside its whole row, and beside its words without room',
+    'opens %s beside its whole row, and beside both edges of its words without room',
     (_, html, pressed, row) => {
       stubLayout();
       const element = surface(html, pressed, row);
+      // A to-do's row, its ring and its wash, reaches past the cell it sits in on a day.
       expect(rowOf(element)).toBe(element.ownerDocument.querySelector(row));
-      const box = detailsBox(element);
-      expect(box.rect).toEqual(ROW);
-      // The (i) holds no words of its own.
-      expect(box.words).toEqual(pressed === '.todo-info' ? undefined : { ...ROW, right: WORDS });
+      expect(detailsBox(element)).toEqual({ rect: ROW, words: WORDS_BOX });
     },
   );
 
@@ -253,15 +275,76 @@ describe('detailsBox', () => {
     expect(detailsBox(block).rect).toEqual(ROW);
   });
 
-  it('opens a right-to-left row beside its whole row, measuring no words', () => {
+  it('measures a right-to-left row’s words from their start on the right', () => {
     stubLayout();
-    const element = surface(
-      `${todo('<div class="todo-cell" dir="rtl">')}</div>`,
-      '.todo-body',
-      '.todo-cell',
-    );
-    (element.closest('.todo-cell') as HTMLElement).style.direction = 'rtl';
-    expect(detailsBox(element)).toEqual({ rect: ROW });
+    // The title at the row's right, its time pinned to the left edge.
+    lines['Swim lesson'] = { left: 400, top: 210, right: 490, bottom: 230 };
+    lines['16:00'] = { left: 105, top: 210, right: 140, bottom: 230 };
+    const element = surface(todo('<div class="todo-cell">') + '</div>', '.todo-body', '.todo-row');
+    (element.closest('.todo-row') as HTMLElement).style.direction = 'rtl';
+    expect(detailsBox(element)).toEqual({ rect: ROW, words: { ...ROW, left: 400, right: 490 } });
+  });
+
+  describe('what can be seen of a row', () => {
+    it('leaves out the part its list has scrolled away, and the words with it', () => {
+      stubLayout();
+      // A search result half under its list's top edge, the panel's header above it.
+      const element = surface(
+        `<div class="results"><div class="result">${TEXT}</div></div>`,
+        '.result',
+        '.result',
+      );
+      clips(element.parentElement!, { left: 0, top: 215, right: 600, bottom: 700 }, 'overflowY');
+      expect(detailsBox(element)).toEqual({
+        rect: { ...ROW, top: 215 },
+        words: { ...WORDS_BOX, top: 215 },
+      });
+    });
+
+    it('leaves out what is past the screen’s edge', () => {
+      stubLayout();
+      const element = surface(`<div class="event">${TEXT}</div>`, '.event', '.event');
+      const top = window.innerHeight - 20;
+      boxes.set(element, { ...ROW, top, bottom: top + 40 });
+      expect(detailsBox(element).rect).toEqual({ ...ROW, top, bottom: window.innerHeight });
+    });
+
+    it('is not clipped by what lies around a panel fixed in place', () => {
+      stubLayout();
+      // A dialog sits above the page, which clips nothing it draws.
+      const element = surface(
+        `<div class="page"><div class="dialog"><div class="event">${TEXT}</div></div></div>`,
+        '.event',
+        '.event',
+      );
+      const dialog = element.parentElement as HTMLElement;
+      dialog.style.position = 'fixed';
+      // The page would cut the row in half, were the dialog not above it.
+      clips(dialog.parentElement!, { left: 0, top: 0, right: 300, bottom: 220 }, 'overflow');
+      expect(detailsBox(element).rect).toEqual(ROW);
+    });
+
+    it('counts only the words that can be seen, not a title cut short or a hidden label', () => {
+      stubLayout();
+      lines['Visually hidden'] = { left: 101, top: 201, right: 102, bottom: 202 };
+      const element = surface(
+        `<div class="event"><span class="hidden">Visually hidden</span>${TEXT}</div>`,
+        '.event',
+        '.event',
+      );
+      // The title's box ends at 150, where its ellipsis is, and the hidden label is a pixel.
+      clips(
+        element.querySelector('.title')!,
+        { left: 110, top: 210, right: 150, bottom: 230 },
+        'overflow',
+      );
+      clips(
+        element.querySelector('.hidden')!,
+        { left: 101, top: 201, right: 102, bottom: 202 },
+        'overflow',
+      );
+      expect(detailsBox(element).words).toEqual({ ...WORDS_BOX, right: 150 });
+    });
   });
 
   describe('in List, whose rows run the card’s width', () => {
@@ -273,7 +356,7 @@ describe('detailsBox', () => {
       const event = surface(listEvent, '.event-button', 'td');
       expect(detailsBox(event)).toEqual({ rect: { ...INNER, right: WORDS } });
       document.body.innerHTML = '';
-      const item = surface(listTodo, '.todo-body', 'td');
+      const item = surface(listTodo, '.todo-body', '.todo-row');
       expect(detailsBox(item)).toEqual({ rect: { ...INNER, right: WORDS } });
     });
 
@@ -283,7 +366,7 @@ describe('detailsBox', () => {
       (event.closest('td') as HTMLElement).style.backgroundColor = 'rgba(0, 154, 199, 0.2)';
       expect(detailsBox(event)).toEqual({ rect: INNER });
       document.body.innerHTML = '';
-      const item = surface(listTodo, '.todo-body', 'td');
+      const item = surface(listTodo, '.todo-body', '.todo-row');
       expect(detailsBox(item, () => true)).toEqual({ rect: INNER });
     });
   });
@@ -301,6 +384,16 @@ describe('placeAt beside a row', () => {
     // It grows out of the row's middle, at the end of its words.
     expect(placed.top + placed.arrow!.at).toBe(320);
     expect(arrowPoint(placed.arrow!)).toBe(`left ${placed.arrow!.at}px`);
+  });
+
+  it('opens on the side of the words where only that side has room', () => {
+    // A 780px window, a row from 344 to 676 whose words run from 371 to 430: neither side of the
+    // row fits 340px, and only the words' start does.
+    const rect = { left: 344, top: 300, right: 676, bottom: 340 };
+    const words = { ...rect, left: 371, right: 430 };
+    const placed = placeAt({ x: 510, y: 320, rect, words }, 200, { width: 780, height: 900 }, 340);
+    expect(placed.left).toBe(371 - GAP - 340);
+    expect(placed.arrow?.side).toBe('right');
   });
 
   it('opens beside the whole row wherever it has room, and centered without words', () => {
