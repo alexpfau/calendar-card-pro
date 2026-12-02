@@ -34,6 +34,7 @@
  * Where the two directions agree, or where `hass` does not say which way the dashboard runs,
  * nothing is added, and every node holds the text it always did.
  */
+import { titleDirection } from './title-words';
 import type * as Types from '../config/types';
 import { languageDirection } from '../translations/language-codes';
 
@@ -55,6 +56,30 @@ export function dashboardDirection(hass?: Types.Hass | null): 'ltr' | 'rtl' | un
   const language = hass?.language ?? hass?.locale?.language;
   if (!translations || !language) return undefined;
   return translations[language]?.isRTL ? 'rtl' : 'ltr';
+}
+
+/**
+ * The direction to give a title that runs against the dashboard, so that a box which cuts it to
+ * one line cuts it at its own end.
+ *
+ * A one-line box puts its "…" at the end of its own direction, and lays a title running the
+ * other way out from its start, so the title overflows at its own start: on a Hebrew dashboard
+ * Month's wide lines drew "…rterly report" and its bars "…birthday (73)". Given the title's
+ * direction, the box cuts "Quarterly re…" instead; the stylesheet keeps the text on the
+ * dashboard's side of it. A title that runs with the dashboard, has no letter, or sits on a
+ * dashboard `hass` gives no direction for gets nothing, so it is drawn as before.
+ *
+ * @param title - The title as it is shown
+ * @param hass - Home Assistant instance
+ * @returns The title's direction where it differs from the dashboard's, else undefined
+ */
+export function titleAgainstDashboard(
+  title: string,
+  hass?: Types.Hass | null,
+): 'ltr' | 'rtl' | undefined {
+  const dashboard = dashboardDirection(hass);
+  const own = titleDirection(title);
+  return dashboard !== undefined && own !== undefined && own !== dashboard ? own : undefined;
 }
 
 /**
