@@ -157,6 +157,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.event-button:hover::before { background-color }',
       '.event-interactive:active { box-shadow }',
       '.event-interactive:hover { box-shadow }',
+      '.event-link:active { background-color }',
       '.event-now { --calendar-card-now-ink }',
       '.grid-day-body[data-add-pressed]::before { background-color }',
       '.grid-day-header[data-add-pressed] > .column-day-header { --calendar-card-day-add-wash }',

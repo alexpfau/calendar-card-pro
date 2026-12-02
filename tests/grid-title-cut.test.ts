@@ -67,6 +67,7 @@ interface Geometry {
   /** A run before the words, as a title in Han or Thai opens. */
   leadingText?: [string, DOMRect[]];
   scroll?: boolean;
+  /** False while a picture label is still loading; it has no natural size until it loads. */
   imageReady?: boolean;
   /** False below the first rung, where the stylesheet hides the title row. */
   eligible?: boolean;
@@ -130,7 +131,9 @@ function block(geometry: Geometry): HTMLElement {
     rect(label, rects[0]);
     if (kind === 'image') {
       Object.defineProperty(label, 'complete', { value: geometry.imageReady ?? true });
-      Object.defineProperty(label, 'naturalWidth', { value: 256 });
+      Object.defineProperty(label, 'naturalWidth', {
+        value: geometry.imageReady === false ? 0 : 256,
+      });
     }
     if (kind === 'prose' || kind === 'emoji') TEXT.set(label.firstChild!, rects);
   });
@@ -359,8 +362,14 @@ describe('a grid title stops at the last whole line its block shows', () => {
     expect(fitLines(element)).toBeNull();
   });
 
-  it('waits for a picture to know its size', () => {
-    expect(cutWord(cut({ height: 20, ...PEDIATRICIAN, imageReady: false }))).toBeNull();
+  it('measures beside a picture still loading in the square held for it, as beside a loaded one', () => {
+    expect(cutWord(cut({ height: 20, ...PEDIATRICIAN, imageReady: false }))).toBe('Pediatrician');
+  });
+
+  it('waits for a picture still loading with no box at all', () => {
+    const unsized: Label = { kind: 'image', rects: [new DOMRect(4, line(0) + 7.8, 0, 0)] };
+    const element = cut({ height: 20, ...PEDIATRICIAN, labels: [unsized], imageReady: false });
+    expect(cutWord(element)).toBeNull();
   });
 
   it('leaves a title row the block is too short to show at all', () => {
@@ -723,6 +732,15 @@ describe('the stylesheet half', () => {
       expect(rule(hanging).body).toMatch(/text-indent: calc\(-1/);
       expect(rule(hanging).index).toBeLessThan(grid.index);
     }
+  });
+
+  it('holds a square for a picture until it loads, which a title is measured beside', () => {
+    // A picture still loading was drawn at no width, so the fitter had nothing to measure it by
+    // and a block holding one stayed blank until it came: on every layout switch, where a
+    // browser fetches a layout's pictures again (backlog item 616). Its own shape wins once it
+    // loads, which "auto" says.
+    expect(rule('.label-image').body).toMatch(/(^|;) ?aspect-ratio: auto 1 \/ 1;/);
+    expect(rule('.label-image').body).toContain('width: auto;');
   });
 
   it('narrows only the first word, and only in a normal title', () => {

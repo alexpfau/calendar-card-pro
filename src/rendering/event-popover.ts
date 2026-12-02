@@ -2325,6 +2325,21 @@ export class EventPopover extends Shell.PopoverShell {
     .btn.danger:active {
       background-image: linear-gradient(var(--danger-press), var(--danger-press));
     }
+    /* Done, a word that is a button, and a link take the wash behind their words. */
+    .done:active,
+    a:not(.pin):not(.map-link):active {
+      border-radius: 4px;
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    /* The map's link is covered by its own tiles, positioned and opaque, so a wash on its
+       background would be painted under them and never seen. It lays one over the whole map
+       instead, after the tiles and the marker. */
+    .map-link:active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
     @media (prefers-reduced-motion: reduce) {
       .switch::after {
         transition: none;

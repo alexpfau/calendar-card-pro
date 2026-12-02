@@ -404,10 +404,16 @@ export function renderBeak(arrow: Arrow | undefined): TemplateResult | typeof no
  * a screen reader or a keyboard reaches, and the spinner.
  */
 export const shellStyles = css`
+  /* Every button and link here answers a press with a wash of its own (--press-wash below), and
+     a field with its caret, a keyboard or a picker, so the panel takes no tap highlight, and
+     everything in it inherits that. Home Assistant draws a panel above its own main view, whose
+     transparent highlight does not reach it, so a press on a row took the browser's gray box as
+     well: rgba(0, 0, 0, 0.4) in WebKit on iOS, under the row's own rounded wash. */
   :host {
     font-family:
       -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
   /* Placed by its inline left and top (or bottom) alone. A modal dialog's own insets pin it
      to every edge of the viewport, and in a right-to-left document the start one is the right
@@ -775,6 +781,10 @@ export const cellStyles = css`
     .cell:hover {
       background: var(--cell-hover);
     }
+  }
+  /* A cell that is a button answers a press as a button does, the wash over its own fill. */
+  button.cell:active {
+    background-image: linear-gradient(var(--press-wash), var(--press-wash));
   }
   /* The ring is the accent as ink, which holds 3:1 on the glass and on a cell with any primary;
      the accent itself, a third of the way into the glass as it was, fell under it with the

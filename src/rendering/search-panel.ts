@@ -990,6 +990,11 @@ export class SearchPanel extends Shell.PopoverShell {
         box-shadow: inset 0 0 0 2px var(--accent-ink);
       }
     }
+    /* Pressed, a result answers as a button does, the wash over its own fill; after the selected
+       one's fallback, whose background would otherwise take the wash away. */
+    .result:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
     .past .result > * {
       opacity: var(--past-opacity, 0.6);
     }

@@ -2097,6 +2097,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       background: rgba(255, 255, 255, 0.2);
     }
 
+    /* The mode not shown answers the pointer and a press as the view switcher's segments do, a
+       step of the accent over the track, here the popover's washes, which are those same steps.
+       The card takes the native highlight away, which was all a press on it drew. */
+    @media (hover: hover) {
+      .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+
+    .todo-add-mode:not([aria-pressed='true']):not(:disabled):active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+
     @media (pointer: coarse) {
       .todo-add-mode {
         min-block-size: 44px;
@@ -3902,7 +3915,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
+    /* Its press washes it in the corners a day's "+N more" takes. */
     .todo-mark-overdue[role='button'] {
+      border-radius: 4px;
       cursor: pointer;
       pointer-events: auto;
     }
@@ -4363,11 +4378,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
+    /* A wide month's overdue mark answers a press as its entry does: the card takes the native
+       highlight away, which was all it drew. */
     .todo-line[role='button']:active,
     button.todo-grid-pill:active,
     button.todo-grid-marker:active,
     button.todo-entry:active,
-    button.todo-grid-overdue:active {
+    button.todo-grid-overdue:active,
+    .todo-mark-overdue[role='button']:active {
       box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-pressed);
     }
 
