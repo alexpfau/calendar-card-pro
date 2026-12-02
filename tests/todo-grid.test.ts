@@ -1536,6 +1536,119 @@ describe('Grid’s lanes', () => {
   });
 });
 
+describe('a Grid pill’s and marker’s box and picture (backlog item 601)', () => {
+  const sheet = () => declarations(todoStyles(css).cssText);
+  /** Each declaration of the rules naming a selector, as `at-rules property: value`. */
+  const of = (selector: string) =>
+    sheet()
+      .filter(({ selectors }) => selectors.includes(selector))
+      .map(({ at, property, value }) => `${at.join(' ')} ${property}: ${value}`.trim());
+  const IN_LH = '@supports (block-size: 1lh)';
+  /** The label rows a picture or an icon centers in, and the label inside each. */
+  const ROWS = ['.label-image', '.label-icon'].map(
+    (part) => `.todo-grid-label:has(> .todo-label > ${part}):not(:has(.calendar-label))`,
+  );
+  const LABELS = ['.label-image', '.label-icon'].map(
+    (part) => `.todo-grid-label > .todo-label:has(> ${part}):not(:has(> .calendar-label))`,
+  );
+
+  /** A Grid whose chores lead with a picture, Thursday's pill and marker checked off. */
+  const checked = async (label: unknown = '/local/anna.png') => {
+    unlayOut();
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS.map((item) =>
+        item.uid === 'g6' || item.uid === 'g7' ? { ...item, status: 'completed' } : item,
+      ),
+      [SHOPPING]: [],
+    };
+    const card = await mount({
+      todo_lists: [{ entity: CHORES, label }, SHOPPING],
+      todos: { sidebar: 'closed', show_completed: true },
+    });
+    const part = (title: string) =>
+      $$(card, '.todo-grid-pill, .todo-grid-marker').find(
+        (each) => text(each.querySelector('.todo-grid-title')) === title,
+      )!;
+    return { card, pill: part('Pack the swim bag'), marker: part('Pick up the parcel') };
+  };
+
+  it('keeps a checked one’s wash, its ring’s dot and its ink telling it apart', async () => {
+    const { pill, marker } = await checked();
+    for (const part of [pill, marker]) {
+      expect(part.className).toContain('todo-completed');
+      expect(part.querySelector('.todo-line-ring.done')).not.toBeNull();
+    }
+    // Every rule that washes a pill or a marker, with color-mix and without, reaches a checked one,
+    // and no rule takes a checked one's wash away (it once did, so a checked marker drew as a bare
+    // ring and title on the plane).
+    const washes = sheet().filter(
+      ({ property, value }) =>
+        property === 'background' && value.includes('--calendar-card-todo-marker'),
+    );
+    expect(washes.map(({ at }) => at.join(' '))).toEqual([
+      '',
+      '@supports not (color: color-mix(in srgb, red, blue))',
+    ]);
+    for (const wash of washes) {
+      for (const part of [pill, marker]) {
+        expect(
+          wash.selectors.some((selector) => part.matches(selector)),
+          `${wash.at.join(' ')} ${part.className}`,
+        ).toBe(true);
+      }
+    }
+    expect(
+      sheet().filter(
+        ({ selectors, property }) =>
+          property.startsWith('background') &&
+          selectors.some((selector) =>
+            /\.todo-grid-(?:pill|marker)\S*\.todo-completed/.test(selector),
+          ),
+      ),
+    ).toEqual([]);
+    expect(of('.todo-grid-marker.todo-completed')).toEqual([
+      'color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color))',
+    ]);
+  });
+
+  it('centers a picture or an icon on the title’s line, the marker’s line in its box', async () => {
+    // The title stands on its baseline at the top of the content; the label is a row one of its
+    // lines tall there, centering its picture, as a calendar day's to-do label is (backlog item
+    // 570) and an event's picture is on its title.
+    for (const row of ROWS) {
+      expect(of(row), row).toEqual([`${IN_LH} align-self: flex-start`, `${IN_LH} block-size: 1lh`]);
+    }
+    for (const label of LABELS) {
+      expect(of(label), label).toEqual([
+        `${IN_LH} display: inline-flex`,
+        `${IN_LH} align-items: center`,
+      ]);
+    }
+    // A marker's line centered in its box, which keeps the height its probe measures.
+    const height = of('.todo-grid-probe-box').find((each) => each.startsWith('block-size: '))!;
+    expect(height).toBe('block-size: max(22px, 1.6em)');
+    expect(of('.todo-grid-marker').filter((each) => each.includes('padding-block'))).toEqual([
+      `${IN_LH} padding-block: max(1px, (${height.slice('block-size: '.length)} - 1lh) / 2)`,
+    ]);
+    // It reaches a pill's and a marker's picture, checked or not, and no label with words in it.
+    const { card, pill, marker } = await checked();
+    const open = $$(card, '.todo-grid-marker:not(.todo-completed)')[0]!;
+    for (const part of [pill, marker, open]) {
+      const row = part.querySelector('.todo-grid-label')!;
+      expect(row.matches(ROWS.join(', ')), part.className).toBe(true);
+      expect(row.querySelector('.todo-label')!.matches(LABELS.join(', '))).toBe(true);
+    }
+    card.remove();
+    const worded = await checked(['/local/anna.png', 'Chores']);
+    for (const part of [worded.pill, worded.marker]) {
+      const row = part.querySelector('.todo-grid-label')!;
+      expect(row.querySelector('.label-image')).not.toBeNull();
+      expect(row.matches(ROWS.join(', ')), part.className).toBe(false);
+    }
+  });
+});
+
 describe('a timed to-do beside an event at its minute', () => {
   /** A stylesheet's rules, comments gone, each with its selectors and its declarations. */
   const rulesOf = (cssText: string) =>
