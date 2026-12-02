@@ -13245,7 +13245,7 @@ export class CalendarCardProEditor extends LitElement {
           title: name,
           sub: true,
           action: {
-            label: t('audit.go_to', { name }),
+            label: t('audit.go_to_list', { name }),
             focus: `audit-list:${list}`,
             onPress: () => this._open({ kind: 'todo_list', key: list }, `audit-list:${list}`),
           },
@@ -13732,7 +13732,7 @@ export class CalendarCardProEditor extends LitElement {
     const member = line.path[line.path.length - 1];
     const label = fieldLabel(field, ctx.language);
     const name = this._listName(list);
-    const named = t('audit.on_calendar', { label, name });
+    const named = t('audit.on_list', { label, name });
     const value = Audit.outsideOptions(field.node, line.value)
       ? t('value.from_yaml', { value: String(line.value) })
       : this._auditWord(field, line.value, ctx);

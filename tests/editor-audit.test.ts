@@ -9,8 +9,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { GLOSSARY_TERMS } from '../scripts/editor-glossary.mjs';
 import {
   changeField,
+  fakeHass,
   formOf,
   goOverview,
   goPage,
@@ -24,6 +26,7 @@ import type * as Types from '../src/config/types';
 import * as Audit from '../src/rendering/editor/audit';
 import { corpus } from '../src/rendering/editor/gates';
 import { EDITOR_STRINGS, interpolate } from '../src/rendering/editor/strings';
+import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations/index';
 import { isConfigBlock } from '../src/utils/helpers';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
@@ -817,6 +820,42 @@ describe('Stored Settings, its actions', () => {
     );
     await editor.updateComplete;
     expect(reportsOf(editor)).toEqual([]);
+  });
+
+  it('never calls a to-do list a calendar, in any editor language', async () => {
+    // The glossary's word for a calendar, by language: a list's lines, its group's Go To, and the
+    // Reset that names a line must not hold it. A calendar's own line, on the same card, is the
+    // control that the probe can find it at all.
+    const calendar = GLOSSARY_TERMS.find((term: { name: string }) => term.name === 'calendar')!
+      .decided as Record<string, string>;
+    const word = (language: string) => calendar[language]?.toLowerCase().slice(0, 5);
+    const found: string[] = [];
+    for (const language of Object.keys(EDITOR_LANGUAGE_STRINGS)) {
+      const stem = word(language);
+      if (stem === undefined) continue;
+      const editor = await mountEditor(
+        { ...LISTED, entities: [{ entity: 'calendar.anna', name: 'Anna' }] },
+        { hass: fakeHass({ language }) },
+      );
+      await openAudit(editor);
+      const listed = [
+        ...rows(editor)['todo_lists[0].name'].buttons,
+        ...(await strip(editor, 'todo_lists[0].name')).map((action) => action.name),
+        text($(editor, '[data-focus^="audit-list:"]')),
+      ];
+      await act(editor, 'todo_lists[0].color', 'reset');
+      listed.push(text($(editor, '.live-region')));
+      for (const each of listed)
+        expect(each.toLowerCase(), `${language}: ${each}`).not.toContain(stem);
+      const own = [
+        ...rows(editor)['entities[0].name'].buttons,
+        text($(editor, '[data-focus^="audit-entry:"]')),
+      ];
+      if (own.some((each) => each.toLowerCase().includes(stem))) found.push(language);
+      editor.remove();
+    }
+    // Where a language words a calendar's line with the word, the probe sees it.
+    expect(found.length).toBeGreaterThan(0);
   });
 
   it('changes, resets and opens a to-do list’s line on the list’s own entry', async () => {
