@@ -977,6 +977,9 @@ describe('editor: applicability', () => {
       // tall. A width decides List's lanes and Grid's slices, and Columns' lanes are rows. Only
       // List falls back from its lanes.
       lanes: ['column', 'grid', 'list'],
+      // The line between two lanes: List's columns and Columns' rows; Grid's slices draw none.
+      lane_separator_width: ['column', 'list'],
+      lane_separator_color: ['column', 'list'],
       min_lane_width: ['grid', 'list'],
       lanes_fallback: ['list'],
       // The line through a day's items: a grid's events sit on its hours and a month's in its

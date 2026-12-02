@@ -81,9 +81,15 @@ interface ColumnSeparator {
  *
  * @param boundary - What this column opens relative to the one before it
  * @param config - Card configuration, already resolved for the column view
+ * @param lanes - Whether the grid draws a row per lane, which rules its days where the card does
+ *   not ({@link ViewConfig.daySeparatorRule})
  * @returns The rule to draw, or null when this gutter carries none
  */
-function resolveSeparator(boundary: DayBoundary, config: Types.Config): ColumnSeparator | null {
+function resolveSeparator(
+  boundary: DayBoundary,
+  config: Types.Config,
+  lanes = false,
+): ColumnSeparator | null {
   if (boundary.isNewMonth && !ViewConfig.isZeroLength(config.month_separator_width)) {
     return {
       kind: 'month',
@@ -101,11 +107,8 @@ function resolveSeparator(boundary: DayBoundary, config: Types.Config): ColumnSe
     };
   }
 
-  if (!ViewConfig.isZeroLength(config.day_separator_width)) {
-    return { kind: 'day', width: config.day_separator_width, color: config.day_separator_color };
-  }
-
-  return null;
+  const day = ViewConfig.daySeparatorRule(config, lanes);
+  return day ? { kind: 'day', ...day } : null;
 }
 
 /**
@@ -120,7 +123,9 @@ function resolveSeparator(boundary: DayBoundary, config: Types.Config): ColumnSe
  * what they mean and the pill is part of what they separate. With week numbers
  * off the band row collapses to zero and all three kinds are the same length.
  *
- * With lanes, a day rule runs down the day headers' row and every lane's, below the band.
+ * With lanes, every rule runs down the lanes' rows only, under the band behind the day headers and
+ * the week numbers, which no rule crosses (`.lane-band`): the band names the days and the weeks,
+ * and a week's number marks where its week starts.
  *
  * @param separator - The resolved rule for this gutter
  * @param columnIndex - Zero-based index of the column this rule precedes
@@ -139,7 +144,7 @@ function renderColumnSeparator(
       class="column-separator column-separator-${separator.kind}"
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
-        gridRow: separator.kind === 'day' ? (lanes ? '2 / -1' : '2') : '1 / -1',
+        gridRow: lanes ? '3 / -1' : separator.kind === 'day' ? '2' : '1 / -1',
         width: separator.width,
         backgroundColor: ColorMix.floorColor(separator.color),
         color: separator.ink,
@@ -572,7 +577,7 @@ export function renderColumnGroupedEvents(
   const weekRows = buildWeekRows(days, boundaries, config, offset);
 
   const separators = boundaries
-    .map((boundary, index) => ({ separator: resolveSeparator(boundary, config), index }))
+    .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
     .filter(({ separator, index }) => separator !== null && index > 0)
     .map(({ separator, index }) =>
       renderColumnSeparator(separator as ColumnSeparator, index + offset, gutter, lanes),
@@ -588,9 +593,26 @@ export function renderColumnGroupedEvents(
         gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
         columnGap: gutter,
         '--calendar-card-column-header-gap': headerGap,
+        ...(lanes
+          ? { '--calendar-card-column-gap': gutter, ...LaneRender.laneRuleProperties(config) }
+          : {}),
       })}
       .calendarCardDaySlot=${Activation.COLUMNS_AMONG_CHILDREN}
     >
+      ${
+        lanes
+          ? html`<span class="lane-band" aria-hidden="true"></span>${LaneRender.renderLaneRules(
+                heads.length,
+                config,
+                // The rail stands in the gutter before the first day, and each lane's line at the
+                // top of its row, across the lane track and every day.
+                (index) =>
+                  index === 0
+                    ? { gridColumn: '2', gridRow: '3 / -1' }
+                    : { gridColumn: '1 / -1', gridRow: String(3 + index) },
+              )}`
+          : nothing
+      }
       ${weekRows}
       ${days.map((day, index) =>
         renderDayColumn(

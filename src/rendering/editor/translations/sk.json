@@ -911,7 +911,7 @@
   "lanes.helper": "Každý kalendár si v každom dni drží vlastnú časť; kalendáre s rovnakým pruhom zdieľajú jeden.",
   "lanes.aliases": "ľudia, osoba, stĺpec pre osobu, vedľa seba, rodina, pruhy, pevná pozícia",
   "min_lane_width": "Minimálna šírka pruhu",
-  "min_lane_width.helper": "Predvolená hodnota je 96px v zozname a 40px v časovej mriežke.",
+  "min_lane_width.helper": "Predvolená hodnota je 112px v zozname a 40px v časovej mriežke.",
   "lanes_fallback": "Keď sa pruhy nezmestia",
   "lanes_fallback.option.scroll.label": "Posúvať ich do strany",
   "lanes_fallback.option.list.label": "Zobraziť bežný zoznam",

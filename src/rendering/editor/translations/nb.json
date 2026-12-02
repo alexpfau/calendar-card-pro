@@ -912,7 +912,7 @@
   "lanes.helper": "Hver kalender beholder sin egen del av hver dag; kalendere med samme bane deler én.",
   "lanes.aliases": "personer, person, kolonne per person, side om side, familie, baner, fast plassering",
   "min_lane_width": "Minste banebredde",
-  "min_lane_width.helper": "Standard er 96 px i listen og 40 px i tidsrutenettet.",
+  "min_lane_width.helper": "Standard er 112 px i listen og 40 px i tidsrutenettet.",
   "lanes_fallback": "Når banene ikke får plass",
   "lanes_fallback.option.scroll.label": "Rull dem sidelengs",
   "lanes_fallback.option.list.label": "Vis vanlig liste",

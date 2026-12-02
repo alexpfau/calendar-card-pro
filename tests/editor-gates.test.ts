@@ -149,6 +149,15 @@ const GRID_ONLY = [
 const LIST_AND_GRID = ['layout:min_lane_width'];
 
 /**
+ * The line between two lanes, which List's columns and Columns' rows have and Grid's slices do
+ * not, and so All Layouts too.
+ */
+const LIST_AND_COLUMN_LANES = [
+  'separators:lane_separator_width',
+  'separators:lane_separator_color',
+];
+
+/**
  * Offered in Grid and Month, which draw a long timed event as a bar, and so in All Layouts as
  * well, where an option more than one layout reads is offered.
  */
@@ -323,7 +332,7 @@ const LACKS: Readonly<Record<EditorWorkspace, ReadonlyArray<FieldId>>> = {
   ],
   list: [...COLUMN_ONLY, ...GRID_ONLY, ...COLUMN_AND_GRID, ...GRID_AND_MONTH, ...MONTH_ONLY],
   column: [...LIST_ONLY, ...GRID_ONLY, ...GRID_AND_MONTH, ...MONTH_ONLY, ...LIST_AND_GRID],
-  grid: [...LIST_ONLY, ...COLUMN_ONLY, ...MONTH_ONLY, ...NOT_IN_GRID],
+  grid: [...LIST_ONLY, ...COLUMN_ONLY, ...MONTH_ONLY, ...NOT_IN_GRID, ...LIST_AND_COLUMN_LANES],
   month: [
     ...LIST_ONLY,
     ...COLUMN_ONLY,
@@ -332,6 +341,7 @@ const LACKS: Readonly<Record<EditorWorkspace, ReadonlyArray<FieldId>>> = {
     ...NOT_IN_MONTH,
     ...WEATHER_BY_DAY,
     ...LIST_AND_GRID,
+    ...LIST_AND_COLUMN_LANES,
   ],
 };
 
@@ -1005,11 +1015,12 @@ describe('the universe', () => {
     // and Columns gained the Day Line, which a card with lists and a calendar builds. Then every
     // workspace gained the To-dos page's Offered On (backlog item 464). Then every workspace gained
     // the full-size card's Sidebar Button (backlog item 608). Then every workspace gained the To-dos
-    // page's Text & Spacing, its eight (backlog item 605).
+    // page's Text & Spacing, its eight (backlog item 605). Then List, Columns and All Layouts
+    // gained Lane Rule Width and Lane Rule Color, the line between two lanes.
     expect(sizes).toEqual({
-      shared: { card: 171, calendar: 38 },
-      list: { card: 202, calendar: 39 },
-      column: { card: 194, calendar: 38 },
+      shared: { card: 173, calendar: 38 },
+      list: { card: 204, calendar: 39 },
+      column: { card: 196, calendar: 38 },
       grid: { card: 193, calendar: 37 },
       month: { card: 137, calendar: 31 },
     });
@@ -1414,6 +1425,11 @@ describe('the gate table', () => {
       min_lane_width: {
         kind: 'gate',
         fields: ['layout:min_lane_width', 'layout:lanes_fallback'],
+        requires: [p('layout:lanes', true, ON)],
+      },
+      lane_rules: {
+        kind: 'gate',
+        fields: ['separators:lane_separator_width', 'separators:lane_separator_color'],
         requires: [p('layout:lanes', true, ON)],
       },
       accent: {

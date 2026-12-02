@@ -910,7 +910,7 @@
   "lanes.helper": "Katrs kalendārs katrā dienā saglabā savu daļu; kalendāri ar vienu joslu to izmanto kopīgi.",
   "lanes.aliases": "cilvēki, persona, kolonna katrai personai, blakus, ģimene, joslas, fiksēta vieta",
   "min_lane_width": "Minimālais joslas platums",
-  "min_lane_width.helper": "Noklusējums ir 96px sarakstā un 40px laika režģī.",
+  "min_lane_width.helper": "Noklusējums ir 112px sarakstā un 40px laika režģī.",
   "lanes_fallback": "Ja joslas neietilpst",
   "lanes_fallback.option.scroll.label": "Ritināt uz sāniem",
   "lanes_fallback.option.list.label": "Rādīt parasto sarakstu",

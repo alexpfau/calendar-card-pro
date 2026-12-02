@@ -168,11 +168,9 @@ function resolveSeparator(boundary: DayBoundary, config: Types.Config): GridSepa
     };
   }
 
-  if (!ViewConfig.isZeroLength(config.day_separator_width)) {
-    return { kind: 'day', width: config.day_separator_width, color: config.day_separator_color };
-  }
-
-  return null;
+  // Grid draws no lanes' quiet rule: its day columns are ruled by its own default.
+  const day = ViewConfig.daySeparatorRule(config, false);
+  return day ? { kind: 'day', ...day } : null;
 }
 
 /**

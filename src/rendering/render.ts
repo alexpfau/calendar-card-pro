@@ -1058,18 +1058,34 @@ function renderListDateCell(
 }
 
 /**
+ * Whether a list row draws its forecast on a line of its own, under the time: where the card
+ * says so (`weather.event.own_line`), and always in a lane, whose title has no room to share its
+ * line with the forecast.
+ *
+ * @param config - Card configuration
+ * @param lane - The lane the row is drawn in, if any
+ * @returns True for a line of its own
+ */
+function ownWeatherLine(config: Types.Config, lane?: LaneRender.LaneOfEvent): boolean {
+  return lane !== undefined || config.weather?.event?.own_line === true;
+}
+
+/**
  * The rule between a list day and the one before it, where neither a week nor a month rule is
  * drawn there instead.
  *
  * @param config - Card configuration
  * @param prevDay - The day before, or undefined for the first
  * @param boundaryInfo - Whether the day opens a week or a month
+ * @param lanes - Whether the list draws lanes, which rule its days where the card does not
+ *   (`ViewConfig.daySeparatorRule`)
  * @returns The rule, or nothing
  */
 function renderDaySeparator(
   config: Types.Config,
   prevDay?: Types.EventsByDay,
   boundaryInfo?: { isNewWeek: boolean; isNewMonth: boolean },
+  lanes = false,
 ): TemplateResult | typeof nothing {
   const isMonthBoundary = boundaryInfo?.isNewMonth || false;
   const isWeekBoundary = boundaryInfo?.isNewWeek || false;
@@ -1079,19 +1095,13 @@ function renderDaySeparator(
     isWeekBoundary &&
     (config.show_week_numbers !== null || !ViewConfig.isZeroLength(config.week_separator_width));
 
-  const daySeparatorWidth = config.day_separator_width;
-  const daySeparatorColor = config.day_separator_color;
+  const rule = ViewConfig.daySeparatorRule(config, lanes);
 
-  if (
-    !prevDay ||
-    ViewConfig.isZeroLength(daySeparatorWidth) ||
-    hasMonthSeparator ||
-    hasWeekSeparator
-  ) {
+  if (!prevDay || !rule || hasMonthSeparator || hasWeekSeparator) {
     return nothing;
   }
 
-  const separatorStyle = createSeparatorStyle(daySeparatorWidth, daySeparatorColor, config, 'day');
+  const separatorStyle = createSeparatorStyle(rule.width, rule.color, config, 'day');
   return html`<div class="separator" style=${styleMap(separatorStyle)}></div>`;
 }
 
@@ -1337,7 +1347,7 @@ function renderLaneDay(
   // have them now each is short, the text between them changes on a card without lists.
   // prettier-ignore
   return html`
-    ${renderDaySeparator(config, prevDay, boundaryInfo)}
+    ${renderDaySeparator(config, prevDay, boundaryInfo, true)}
     <div
       class=${classMap({
         'lane-day': true,
@@ -1414,8 +1424,12 @@ function renderLaneMatrix(
       gridTemplateColumns: `max-content repeat(${lanes.heads.length}, minmax(${narrowest}, 1fr))`,
       '--calendar-card-lane-gap': `${Constants.UI.LANE_GAP}px`,
       '--calendar-card-lane-date-justify': laneDateJustify(config),
+      ...LaneRender.laneRuleProperties(config),
     })}
   >
+    ${LaneRender.renderLaneRules(lanes.heads.length, config, (index) => ({
+      gridColumn: String(index + 2),
+    }))}
     <div class="lane-heads">
       <div class="lane-corner"></div>
       ${lanes.heads.map((head, index) => LaneRender.renderLaneHeader(head, index))}
@@ -1761,8 +1775,9 @@ function renderEvent(
             weatherForecasts,
             // `weather.event.own_line`: the forecast under the time, as Columns and Grid draw it,
             // which needs Home Assistant for the condition's words. Off, the row is the markup
-            // List always drew.
-            ...(config.weather?.event?.own_line === true
+            // List always drew. A lane is too narrow to share its title's line with a forecast,
+            // so there it always has a line of its own.
+            ...(ownWeatherLine(config, lane)
               ? { weatherPlacement: 'row' as const, hass }
               : {}),
             links: Presentation.rowLinksOn(config),

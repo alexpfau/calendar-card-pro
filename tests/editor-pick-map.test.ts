@@ -393,8 +393,9 @@ describe('Pick From Preview part map', () => {
         ).toContain(target.field);
       }
     }
-    // The parts that name their setting: the switcher, Layouts in Switcher; a lane's header and
-    // its empty part of a day, Calendar Lanes; a title and a time,
+    // The parts that name their setting: the switcher, Layouts in Switcher; a line between two
+    // lanes, its width; a lane's header, its empty part of a day and the lanes' band and rail,
+    // Calendar Lanes; a title and a time,
     // each at the size it is drawn at, the Wide Month's days at theirs; Grid's own parts, each at
     // the setting it is, where its topic keeps it; and the Narrow Month's dots and Day List.
     expect(
@@ -404,7 +405,8 @@ describe('Pick From Preview part map', () => {
     ).toEqual([
       '.view-switcher, .view-switcher-collapsed card:toolbar.view_switcher_layouts',
       '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
-      '.lane-header, .lane-header *, .lane-corner, .lane-cell layout:lanes',
+      '.lane-rule separators:lane_separator_width',
+      '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',
       '.month-line-title, .month-bar .grid-banner-title layout:month.cell_event_font_size',
       '.event-title, .grid-banner-title events:event_font_size',
       '.time-left events:show_time_left',

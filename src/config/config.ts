@@ -44,9 +44,10 @@ export const DEFAULT_CONFIG: Types.Config = {
   split_multiday_events: false,
   multiday_banners: true,
   lanes: false,
-  // List's: a lane's column holds a full row of text. Grid has a default of its own, 40px
-  // (`TIME_GRID_DEFAULT_OVERRIDES`).
-  min_lane_width: 96,
+  // List's: a lane's column holds a full row of text, and at 112px a time range such as
+  // "12:00 - 13:30" keeps to one line beside its clock, where at 96px nearly every one broke in
+  // two on a phone. Grid has a default of its own, 40px (`TIME_GRID_DEFAULT_OVERRIDES`).
+  min_lane_width: 112,
   lanes_fallback: 'scroll',
   // Drawn only on a card with to-do lists, where a list shows on calendar days.
   day_line: 'auto',
@@ -89,7 +90,8 @@ export const DEFAULT_CONFIG: Types.Config = {
   // cannot live in a default string. See `.week-number` in styles.ts.
   week_number_color: undefined, // Inherit from the tile's ink, or a shade of a set background
   week_number_background_color: undefined, // Inherit from the tile's wash
-  day_separator_width: '0px',
+  // Unset, a layout drawing lanes draws a quiet rule between days (`ViewConfig.daySeparatorRule`).
+  day_separator_width: undefined,
   day_separator_color: 'var(--secondary-text-color)',
   week_separator_width: '0px',
   week_separator_color: undefined, // Inherit from week_number_background_color
@@ -98,6 +100,9 @@ export const DEFAULT_CONFIG: Types.Config = {
   month_separator_label: false,
   month_separator_label_color: undefined, // Inherit from month_separator_color
   month_separator_label_font_size: '12px',
+  // The card's rule between parts of one whole, as Month's cells and Grid's hour lines.
+  lane_separator_width: '1px',
+  lane_separator_color: 'color-mix(in srgb, var(--divider-color) 75%, transparent)',
 
   today_indicator: 'tile',
   today_indicator_position: '15% 50%',
@@ -1516,6 +1521,8 @@ export function validateFoldedLengths(config: Types.Config): void {
  */
 export const LENGTH_OPTIONS_WITHOUT_PIXEL_DEFAULT: ReadonlySet<string> = new Set([
   'title_font_size',
+  // Unset by default, so a layout drawing lanes can tell a rule nobody set from one set to 0.
+  'day_separator_width',
   'progress_bar_width',
   'progress_bar_height',
   'height',

@@ -135,7 +135,11 @@ export interface Config {
   week_number_color?: string;
   /** Unset, the pill is the tile's wash. */
   week_number_background_color?: string;
-  day_separator_width: string;
+  /**
+   * Unset, a layout drawing lanes draws a quiet rule between two days (`LANE_DAY_RULE`), and any
+   * other layout none; any width written, `0px` included, is the card's own rule.
+   */
+  day_separator_width?: string;
   day_separator_color: string;
   week_separator_width: string;
   /** Unset, the line is the pill's background, set or not. */
@@ -148,6 +152,10 @@ export interface Config {
   month_separator_label_color?: string;
   /** The month name's font size on its rule. */
   month_separator_label_font_size: string;
+  /** Width of the line between two lanes in List and Columns, the whole way through. */
+  lane_separator_width: string;
+  /** Color of the line between two lanes. */
+  lane_separator_color: string;
 
   // Today indicator
   today_indicator: string | boolean;
@@ -580,6 +588,8 @@ export interface SharedViewOverrides {
   week_separator_color?: string;
   month_separator_width?: string;
   month_separator_color?: string;
+  lane_separator_width?: string;
+  lane_separator_color?: string;
 
   /**
    * How this layout draws the forecast of `weather_entity`; without it, the layout draws none.
@@ -861,6 +871,8 @@ export type MonthIgnoredSharedKeys =
   | 'week_separator_color'
   | 'month_separator_width'
   | 'month_separator_color'
+  | 'lane_separator_width'
+  | 'lane_separator_color'
   | 'week_number_background_color'
   | 'today_date_scale'
   | 'past_date_scale'

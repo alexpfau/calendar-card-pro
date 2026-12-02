@@ -910,7 +910,7 @@
   "lanes.helper": "Iga kalender saab igast päevast oma osa; sama rajaga kalendrid jagavad ühte.",
   "lanes.aliases": "inimesed, isik, veerg inimese kohta, kõrvuti, pere, rajad, kindel asukoht",
   "min_lane_width": "Minimaalne raja laius",
-  "min_lane_width.helper": "Vaikeväärtus on loetelus 96px ja ajarastris 40px.",
+  "min_lane_width.helper": "Vaikeväärtus on loetelus 112px ja ajarastris 40px.",
   "lanes_fallback": "Kui rajad ei mahu",
   "lanes_fallback.option.scroll.label": "Keri neid külgsuunas",
   "lanes_fallback.option.list.label": "Näita tavalist loetelu",
