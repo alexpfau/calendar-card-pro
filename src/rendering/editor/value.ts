@@ -1227,8 +1227,16 @@ const OVERLAY_DEFAULTED: ReadonlyArray<readonly [string, ...string[]]> = [['days
  * @returns The settings, by key
  */
 function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unknown> {
-  const form = toolbarFormBlock(fullSizeToolbarConfig(config.toolbar, config.overlay));
-  return Object.fromEntries(FULL_SIZE_TOOLBAR_KEYS.map((key) => [key, form[key]]));
+  const target = fullSizeToolbarConfig(config.toolbar, config.overlay);
+  const form = toolbarFormBlock(target);
+  // The Sidebar Button, on a card with lists: the target holds no lists, so its form has none.
+  const lists = todosApply(config);
+  return Object.fromEntries(
+    FULL_SIZE_TOOLBAR_KEYS.filter((key) => key !== 'todos' || lists).map((key) => [
+      key,
+      key === 'todos' ? Config.resolveToolbar(target).todos : form[key],
+    ]),
+  );
 }
 
 /**

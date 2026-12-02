@@ -52,7 +52,8 @@ export type PickTarget =
  * Settings: the toolbar's parts open the full-size card's own Toolbar there, at the setting of the
  * same name where the part names one. Every other part opens where it always does, since full size
  * takes it from the card; the toolbar's own buttons too, which full size takes from the card, and
- * the to-do parts its opener owns, the sidebar's button, the sidebar, the rail and the rows.
+ * the to-do parts its opener owns, the sidebar, the rail and the rows. The sidebar's button is the
+ * full-size card's own, as its other controls are.
  *
  * @param target - Where the part opens on the card's own pages
  * @returns Where it opens for the full-size card
@@ -60,8 +61,6 @@ export type PickTarget =
 export function fullSizeTarget(target: PickTarget): PickTarget {
   if (!('page' in target) || target.page !== 'card_header') return target;
   if (target.heading !== 'heading_toolbar') return target;
-  // The sidebar's button is the opener's, which the full-size card takes its to-dos from (§8.6).
-  if (target.field === SIDEBAR_BUTTON) return target;
   const field = target.field?.replace(/^card:toolbar\./, 'actions:overlay.toolbar.');
   return { page: 'full_size', heading: 'heading_toolbar', ...(field !== undefined && { field }) };
 }

@@ -134,17 +134,44 @@ export function warmValues(editor: Editor): [string, unknown][] {
 }
 
 /**
- * The elements the editor's forms draw once every panel is open.
+ * The elements the editor's forms draw once every panel is open, and Add Calendar's picker, which
+ * the overview draws only once its button is pressed and the warm-up holds from the start. On a
+ * card with lists alone nothing else draws its element: such a card has no calendar's page and no
+ * Weather Entity.
  *
  * @param editor - The editor
  * @returns The tags, sorted
  */
 export async function drawn(editor: Editor): Promise<string[]> {
   await openPanels(editor);
-  return elements(
+  return elements([
     // Every page's forms, as the harness keeps them from its visit, the overview's live.
-    formsOf(editor).map((form) => form.schema),
+    ...formsOf(editor).map((form) => form.schema),
+    ...(await addCalendarPicker(editor)),
+  ]);
+}
+
+/**
+ * Add Calendar's picker, read with its button pressed on the overview and closed again after.
+ *
+ * @param editor - The editor, on the overview
+ * @returns Its form's schema, or none where the overview offers no Add Calendar
+ */
+async function addCalendarPicker(editor: Editor): Promise<ReadonlyArray<HaFormSchema>[]> {
+  const root = editor.shadowRoot!;
+  const add = root.querySelector<HTMLElement>('[data-focus="add-calendar"]');
+  if (add === null) return [];
+  add.click();
+  await editor.updateComplete;
+  const schemas = [...root.querySelectorAll<Form>('.add-calendar ha-form')].map(
+    (form) => form.schema,
   );
+  expect(schemas.length, 'Add Calendar opens its picker').toBe(1);
+  const cancel = root.querySelector<HTMLElement>('[data-focus="add-cancel"]');
+  expect(cancel, 'Add Calendar closes again').not.toBeNull();
+  cancel!.click();
+  await editor.updateComplete;
+  return schemas;
 }
 
 /**

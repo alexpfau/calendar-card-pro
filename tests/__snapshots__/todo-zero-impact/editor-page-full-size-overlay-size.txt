@@ -1,0 +1,916 @@
+# editor: page full_size, overlay: sets a size
+<head>
+<body>
+  <calendar-card-pro-zero-impact-editor>
+    #shadow-root
+      #adopted 55334 ca47fab67e238003
+      #comment ""
+      #text "\n      "
+      <div class="card-config">
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment ""
+        <div class="page" data-page="full_size">
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-head">
+            #text "\n    "
+            <button type="button" class="icon-button" data-focus="back-top" aria-label="Back" title="Back">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text "\n    "
+            #text "\n    "
+            <div class="page-titles">
+              #text "\n      "
+              <h2 class="page-title" tabindex="-1" aria-label="Full-Size Settings, Full Size">
+                #comment "?lit$#$"
+                #text "Full-Size Settings"
+              #text "\n      "
+              <span class="page-sub" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "Full Size"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <div class="head-actions">
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              <button type="button" class="icon-button head-search" data-focus="search-open" aria-label="Search Settings" title="Search Settings">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment "?lit$#$"
+              <div class="history-controls">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="undo" aria-label="Undo" title="Undo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z">
+                    #text "\n  "
+                  #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="redo" aria-label="Redo" title="Redo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z">
+                    #text "\n  "
+                  #text "\n    "
+                #text "\n  "
+              #comment "?"
+            #text "\n  "
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          <p class="hint scope-preview">
+            #text "\n    "
+            #comment "?lit$#$"
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+              #text "\n    "
+              <path d="M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9M12,4.5C17,4.5 21.27,7.61 23,12C21.27,16.39 17,19.5 12,19.5C7,19.5 2.73,16.39 1,12C2.73,7.61 7,4.5 12,4.5M3.18,12C4.83,15.36 8.24,17.5 12,17.5C15.76,17.5 19.17,15.36 20.82,12C19.17,8.64 15.76,6.5 12,6.5C8.24,6.5 4.83,8.64 3.18,12Z">
+              #text "\n  "
+            <span class="scope-preview-text">
+              #comment "?lit$#$"
+              #text "Preview shows the full-size view, as wide as this dialog. Full size adds Close."
+            #text "\n  "
+          #text "\n      "
+          #comment "?lit$#$"
+          <p class="page-line">
+            <span>
+              #comment "?lit$#$"
+              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else."
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #comment ""
+          <section class="page-group" data-heading="heading.full_size_opens">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Opens With"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting open" data-setting="actions:overlay.view">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Layout"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_view" aria-label="About Layout">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Full-Size Default"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.view" aria-label="Layout, Full-Size Default" aria-describedby="help-actions_overlay_view">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"list","label":"List"},{"value":"column","label":"Columns"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"}]}},"titleKey":"overlay.view"}]}]
+                  @data {"overlay":{"view":"grid"}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_view" hidden="">
+                #comment "?lit$#$"
+                #text "The others are a press away on its toolbar."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:overlay.days_to_show">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Days To Show"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_days_to_show" aria-label="About Days To Show">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Full-Size Default"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.days_to_show" aria-label="Days To Show, Full-Size Default" aria-describedby="help-actions_overlay_days_to_show">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}},"titleKey":"overlay.days_to_show"}]}]
+                  @data {"overlay":{"days_to_show":7}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_days_to_show" hidden="">
+                #comment "?lit$#$"
+                #text "In List, Columns and Grid. Where fewer fit, Columns and Grid show as many as fit."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_toolbar">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Toolbar"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="actions:overlay.toolbar.show">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="actions:overlay.toolbar.show" aria-label="Show Toolbar, Full-Size Default" aria-describedby="help-actions_overlay_toolbar_show">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[{"name":"show","selector":{"boolean":{}},"titleKey":"overlay.toolbar.show"}]}]}]
+                      @data {"overlay":{"toolbar":{"show":true}}}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_toolbar_show" aria-label="About Show Toolbar">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Full-Size Default"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_toolbar_show" hidden="">
+                #comment "?lit$#$"
+                #text "Off leaves Close alone: no arrows, and no other layout."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <p class="label">
+              #comment "?lit$#$"
+              #text "Controls"
+            #text "\n    "
+            <div class="chip-group" role="group" aria-label="Controls" tabindex="-1">
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.add_event" data-composed="toggle" aria-label="Add Event, From the Card" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Add Event"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.view_switcher" data-composed="toggle" aria-label="View Switcher, Full-Size Default" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "View Switcher"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.legend" data-composed="toggle" aria-label="Calendar Filter, From the Card" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Calendar Filter"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.reset" data-composed="toggle" aria-label="Reset, From the Card" aria-pressed="false">
+                #text "\n          "
+                #comment "?lit$#$"
+                <span>
+                  #comment "?lit$#$"
+                  #text "Reset"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.refresh" data-composed="toggle" aria-label="Refresh, From the Card" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Refresh"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.search" data-composed="toggle" aria-label="Search, From the Card" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Search"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.navigation" data-composed="toggle" aria-label="Date Navigation, Full-Size Default" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Date Navigation"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #text "\n    "
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="chip-source">
+              #comment "?lit$#$"
+              <div class="setting-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment ""
+                <span class="fact fact-source setting-state">
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                    #text "\n  "
+                  <span>
+                    #comment "?lit$#$"
+                    #text "Full-Size Default: View Switcher (On), Date Navigation (On), Layouts in Switcher"
+                #comment ""
+                #comment ""
+                <span class="fact fact-source setting-state">
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                    #text "\n  "
+                  <span>
+                    #comment "?lit$#$"
+                    #text "From the Card: Add Event (On), Calendar Filter (On), Reset (Off), Refresh (On), Search (On)"
+                #comment ""
+                #text "\n  "
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            <p class="hint">
+              #comment "?lit$#$"
+              #text "Pressed controls show in the toolbar. Search needs Date Navigation."
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment ""
+            <div class="qualifiers">
+              #comment "?lit$#$"
+              #comment ""
+              <fieldset class="qualifier" tabindex="-1" data-qualifies="actions:overlay.toolbar.view_switcher" data-field="actions:overlay.toolbar.view_switcher_layouts" data-composed="layouts">
+                #text "\n    "
+                <legend class="label">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "View Switcher offers"
+                  #comment "?lit$#$"
+                  #text "\n    "
+                #text "\n    "
+                <div class="qualifier-choices">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="list" data-value="list" data-focus="qualifier:actions:overlay.toolbar.view_switcher:list">
+                      @checked true
+                      @value "list"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="column" data-value="column" data-focus="qualifier:actions:overlay.toolbar.view_switcher:column">
+                      @checked true
+                      @value "column"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Columns"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="qualifier-choice kept">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="grid" data-value="grid" data-focus="qualifier:actions:overlay.toolbar.view_switcher:grid" aria-disabled="true" aria-label="Grid, Starting Layout">
+                      @checked true
+                      @value "grid"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Grid"
+                    #comment "?lit$#$"
+                    <span class="qualifier-kept" aria-hidden="true">
+                      #comment "?lit$#$"
+                      #text "Starting Layout"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="month" data-value="month" data-focus="qualifier:actions:overlay.toolbar.view_switcher:month">
+                      @checked true
+                      @value "month"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Month"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #comment ""
+              #comment ""
+              <fieldset class="qualifier" tabindex="-1" data-qualifies="actions:overlay.toolbar.legend">
+                #text "\n    "
+                <legend class="label">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "Calendar Filter shows"
+                  #comment "?lit$#$"
+                  #text "\n    "
+                #text "\n    "
+                <div class="qualifier-choices">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="radio" name="qualifier-actions-overlay-toolbar-legend" value="menu" data-value="menu" data-focus="qualifier:actions:overlay.toolbar.legend:menu">
+                      @checked true
+                      @value "menu"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Menu"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="radio" name="qualifier-actions-overlay-toolbar-legend" value="chips" data-value="chips" data-focus="qualifier:actions:overlay.toolbar.legend:chips">
+                      @checked false
+                      @value "chips"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Chips"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #comment ""
+                <p class="hint">
+                  #comment "?lit$#$"
+                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit."
+                #comment ""
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #comment ""
+            #comment ""
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?"
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:overlay.toolbar.size">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Arrow & Chip Size"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_toolbar_size" aria-label="About Arrow & Chip Size">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "From the Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.toolbar.size" aria-label="Arrow & Chip Size, From the Card" aria-describedby="help-actions_overlay_toolbar_size">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[{"name":"size","selector":{"select":{"mode":"dropdown","options":[{"value":"normal","label":"Small"},{"value":"large","label":"Large"}]}},"titleKey":"toolbar.size"}]}]}]
+                  @data {"overlay":{"toolbar":{"size":"normal"}}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_toolbar_size" hidden="">
+                #comment "?lit$#$"
+                #text "Large makes them bigger and easier to tap on a touch screen."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.full_size_more">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Also Set for Full Size"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            <p class="hint">
+              #comment "?lit$#$"
+              #text "Set in YAML, under overlay. Remove one, and the card opened full size takes the card’s own again."
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment ""
+            <div class="audit-row" data-full-size="overlay.card_height">
+              #text "\n    "
+              <div class="audit-text">
+                #text "\n      "
+                <span class="audit-line">
+                  <span>
+                    #comment "?lit$#$"
+                    #text "Card Height"
+                  <span class="audit-value">
+                    #comment "?lit$#$"
+                    #text "400px (From YAML)"
+                #text "\n      "
+                #comment "?lit$#$"
+                <span class="audit-meta">
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #text " "
+                  <span class="tag warning">
+                    #comment "?lit$#$"
+                    #text "Not in Use: full size fills the overlay"
+                #text "\n    "
+              #text "\n    "
+              #comment "?lit$#$"
+              <div class="field-line">
+                #text "\n    "
+                <div class="field-line-body">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <p class="field-note">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <button type="button" class="text-button line-button" data-focus="full-size:remove:overlay.card_height" aria-label="Remove Card Height">
+                      #text "\n    "
+                      #comment "?lit$#$"
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                        #text "\n    "
+                        <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z">
+                        #text "\n  "
+                      <span class="line-text">
+                        #comment "?lit$#$"
+                        #text "Remove"
+                      #text "\n  "
+                    #comment ""
+                  #text "\n    "
+                #text "\n  "
+              #text "\n  "
+            #comment ""
+            #comment ""
+            <div class="audit-row" data-full-size="overlay.time_grid.max_height">
+              #text "\n    "
+              <div class="audit-text">
+                #text "\n      "
+                <span class="audit-line">
+                  <span>
+                    #comment "?lit$#$"
+                    #text "Events Area Maximum Height in Grid"
+                  <span class="audit-value">
+                    #comment "?lit$#$"
+                    #text "600px"
+                #text "\n      "
+                #comment "?lit$#$"
+                <span class="audit-meta">
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #text " "
+                  <span class="tag warning">
+                    #comment "?lit$#$"
+                    #text "Not in Use: full size fills the overlay"
+                #text "\n    "
+              #text "\n    "
+              #comment "?lit$#$"
+              <div class="field-line">
+                #text "\n    "
+                <div class="field-line-body">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <p class="field-note">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <button type="button" class="text-button line-button" data-focus="full-size:remove:overlay.time_grid.max_height" aria-label="Remove Events Area Maximum Height in Grid">
+                      #text "\n    "
+                      #comment "?lit$#$"
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                        #text "\n    "
+                        <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z">
+                        #text "\n  "
+                      <span class="line-text">
+                        #comment "?lit$#$"
+                        #text "Remove"
+                      #text "\n  "
+                    #comment ""
+                  #text "\n    "
+                #text "\n  "
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-foot">
+            #text "\n    "
+            <button type="button" class="text-button" data-focus="back-foot">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Back"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/actions#opening-the-card-full-size">
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Documentation"
+            #text "\n  "
+          #text "\n    "
+        #comment ""
+        #text "\n        "
+        <div class="live-region" role="status" aria-live="polite">
+          #comment "?lit$#$"
+        #text "\n      "
+      #text "\n    "
+    #comment ""
+    <div inert="" aria-hidden="true">
+      #text "\n            "
+      <ha-form data-hass="live">
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"visibility","selector":{"object":{}}},{"name":"location_icon","selector":{"icon":{}}}]
+        @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
+      #text "\n            "
+      #comment "?lit$#$"
+      #text "\n          "

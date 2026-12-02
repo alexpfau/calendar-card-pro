@@ -84,7 +84,9 @@ import {
   type PageId,
   STARTING_LAYOUT_BLOCK,
   TODO_LIST_GROUPS,
+  TODO_ONLY_COPIES,
   TODO_PAGES,
+  TOPIC_PAGES,
   isUnscopedPage,
   keepsNoLayoutCopy,
   placementOf,
@@ -624,6 +626,16 @@ const CARD: PlanOwner = { kind: 'card' };
 
 /** The toolbar's Open Full Size chip, which leads to what it opens the card with while pressed. */
 const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
+
+/** The layouts' topic pages, which a card with lists alone never reaches. */
+const TOPIC_PAGE_IDS: ReadonlySet<string> = new Set(TOPIC_PAGES.map((page) => page.id));
+
+/**
+ * The `data-focus` of the Layouts block's To-dos row, which opens the To-dos page at To-dos View:
+ * apart from Whole Card's row for the page (`nav:todos`), the page's home, which Back returns to
+ * whichever row opened it (`navigation.ts` › `parentOf`).
+ */
+const TODOS_ROW_FOCUS = 'layout:todos';
 
 /** The string each note under a list's lane name says (`todo-list.ts` › `laneNote`). */
 const LANE_NOTE_KEYS: Readonly<Record<TodoList.LaneNoteKind, string>> = {
@@ -4636,16 +4648,25 @@ export class CalendarCardProEditor extends LitElement {
       const when = (gate: Plan.HeadingPlan['gated'][number]['gate']): string =>
         whenText(gate, data, ctx.language, labelOf) ?? '';
       // Headings the kind of card withholds whole, the To-dos page's Sidebar and In the Calendar
-      // on a card with lists alone, are one line for a run of them: "Appears once the card has a
-      // calendar." (spec §18.3).
+      // on a card with lists alone, are one line for a run of them, naming them: "Appears once the
+      // card has a calendar: Sidebar, To-dos View, In the Calendar." (spec §18.3).
       if (plan.withheld) {
         if (plans[index - 1]?.withheld) return [];
         const first = plan.gated[0];
+        const names: string[] = [];
+        for (let at = index; plans[at]?.withheld; at++) {
+          const name = this._headingTitle(plans[at].heading, ctx);
+          if (name !== undefined) names.push(name);
+        }
+        const line =
+          names.length === 0
+            ? t('gate.line_bare', { when: when(first.gate) })
+            : t('gate.line', { when: when(first.gate), names: names.join(', ') });
         return [
           keyed(
             `${ownerPrefix}:${heading.key}:withheld`,
             html`<section class="page-group withheld-group" data-heading=${heading.key ?? ''}>
-              ${ShownView.gatedRow(first.id, t('gate.line_bare', { when: when(first.gate) }))}
+              ${ShownView.gatedRow(first.id, line)}
             </section>`,
           ),
         ];
@@ -4751,7 +4772,10 @@ export class CalendarCardProEditor extends LitElement {
         if (field === undefined) continue;
         items.push({
           at: order.get(id) ?? order.size,
-          drawn: keyed(`${ownerPrefix}:${id}:reference`, this._renderReference(field, ctx, off)),
+          drawn: keyed(
+            `${ownerPrefix}:${id}:reference`,
+            this._renderReference(field, ctx, off, heading.referenceLabelKeys?.[id]),
+          ),
         });
       }
       // The layouts holding the setting a whole-card one goes with, after it.
@@ -5632,13 +5656,21 @@ export class CalendarCardProEditor extends LitElement {
    * @param field - The setting
    * @param ctx - Schema context
    * @param off - Whether it waits on the toolbar, which is hidden: its value reads "Toolbar off"
+   * @param labelKey - The string naming it here, where its own label reads only under its home's
+   *   heading (`HeadingDef.referenceLabelKeys`)
    * @returns The row
    */
-  private _renderReference(field: IndexedField, ctx: SchemaCtx, off?: boolean): TemplateResult {
+  private _renderReference(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    off?: boolean,
+    labelKey?: string,
+  ): TemplateResult {
     const home = placementOf(field.id)?.page;
     const page = PAGES.find((each) => each.id === home);
     const where = page === undefined ? '' : this._pageTitle(page, ctx);
-    const label = fieldLabel(field, ctx.language);
+    const label =
+      labelKey === undefined ? fieldLabel(field, ctx.language) : this._string(ctx, labelKey);
     const raw = Routing.atPath(
       Routing.workspaceFormData(this._config!, 'shared', this._pending),
       field.dataPath,
@@ -5699,6 +5731,8 @@ export class CalendarCardProEditor extends LitElement {
     links: NonNullable<HeadingDef['layoutLinks']>,
     ctx: SchemaCtx,
   ): TemplateResult | typeof nothing {
+    // A card with lists alone has no layout to link to (spec §18.1).
+    if (Todos.todoOnly(this._config!)) return nothing;
     const entity = Routing.atPath(
       Routing.workspaceFormData(this._config!, 'shared', this._pending),
       [],
@@ -6373,8 +6407,8 @@ export class CalendarCardProEditor extends LitElement {
         options.map((choice) => ({
           ...choice,
           settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
-          // To-dos' row opens the To-dos page, a page as Whole Card's rows open theirs.
-          ...(choice.value === 'todos' ? { focus: `nav:${Todos.TODOS_PAGE}` } : {}),
+          // To-dos' row opens the To-dos page at To-dos View, the page Whole Card lists too.
+          ...(choice.value === 'todos' ? { focus: TODOS_ROW_FOCUS } : {}),
           ...(choice.value === 'todos' && fullSizeOnly
             ? { disabled: true, description: t('layouts.todos_full_size_only') }
             : {}),
@@ -6385,7 +6419,12 @@ export class CalendarCardProEditor extends LitElement {
         (view) => this._pickStartingLayout(ctx, chassis, value, view),
         (view) =>
           view === 'todos'
-            ? this._open({ kind: 'page', page: Todos.TODOS_PAGE }, `nav:${Todos.TODOS_PAGE}`)
+            ? this._open(
+                { kind: 'page', page: Todos.TODOS_PAGE },
+                TODOS_ROW_FOCUS,
+                'push',
+                'heading.todos_view',
+              )
             : this._open(
                 { kind: 'layout', layout: view as Workspace.EditorWorkspace },
                 `layout:${view}`,
@@ -6452,13 +6491,21 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Taps' line leading to the Full-Size Settings page, while the card's tap or hold opens it.
+   * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold opens it,
+   * and To-dos View's, while Offered On keeps the To-dos view for the card opened full size and
+   * something on the card opens it (`QuickSetup.opensFullSize`). Where nothing does, a hint says so
+   * instead (`_renderSwitcherHint`).
    *
    * @param heading - The heading
    * @param ctx - Schema context
    * @returns The link, or `undefined` where the heading draws none or nothing opens it
    */
   private _fullSizeLink(heading: HeadingDef, ctx: SchemaCtx): PageView.CrossLink | undefined {
+    if (heading.extras?.includes('todos-full-size-link')) {
+      return viewFullSizeOnly(this._config!) && QuickSetup.opensFullSize(this._rawConfig)
+        ? this._fullSizeLinkTo('xlink:full_size:todos', ctx)
+        : undefined;
+    }
     if (!heading.extras?.includes('full-size-link')) return undefined;
     const opens = (action: unknown): boolean =>
       Helpers.isConfigBlock(action) && action.action === Constants.OVERLAY_ACTION;
@@ -6470,7 +6517,8 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * What `overlay:` holds beyond the Full-Size Settings page's own settings (`audit.ts` ›
    * `fullSizeLines`), a row each: the setting and its value, "Days To Show in Grid" for a layout's
-   * own, the YAML path where no setting writes it, and Remove, one undo step. Nothing where the
+   * own, the YAML path where no setting writes it, why the card opened full size ignores a line it
+   * never reads, and Remove, one undo step. Nothing where the
    * block holds nothing else, so its heading is not drawn.
    *
    * @param ctx - Schema context
@@ -6507,6 +6555,10 @@ export class CalendarCardProEditor extends LitElement {
           label,
           value,
           yaml: this._prefs.yaml ? line.text : undefined,
+          ...(line.unused !== undefined && {
+            warning:
+              line.unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
+          }),
           remove: {
             label: t('reset.remove'),
             name: t('history.remove', { name: label }),
@@ -6787,7 +6839,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     // Calendars, then what the whole card shares, then the layouts, each a page of its own. Each
     // row says what its page holds, not the values it holds.
-    const wholeRows = wholeCardPages(Todos.todoOnly(this._config!)).map((page) =>
+    const wholeRows = wholeCardPages(Todos.todosApply(this._config!)).map((page) =>
       Overview.navRow(
         {
           key: `nav:${page.id}`,
@@ -7678,9 +7730,9 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The hint under a group of chips. Card & Header's toolbar on a card with to-do lists names the
-   * Sidebar Button and the Add Button too, after the controls' own hint, or in its place on a card
-   * with lists alone, which draws neither Search nor Date Navigation (spec §18.4).
+   * The hint under a group of chips. A toolbar on a card with to-do lists, the card's own or the
+   * full-size card's, names the Sidebar Button and the Add Button too, after the controls' own
+   * hint, or in its place on a card with lists alone, which draws no Date Navigation (spec §18.4).
    *
    * @param kind - Event parts or toolbar controls
    * @param placed - The group's chips, as the registry places them
@@ -7691,7 +7743,7 @@ export class CalendarCardProEditor extends LitElement {
     const t = this._t(ctx);
     if (kind === 'parts') return t('chip.hint');
     const config = this._config!;
-    if (!Todos.todosApply(config) || !placed.some(([id]) => id === Todos.SIDEBAR_BUTTON)) {
+    if (!Todos.todosApply(config) || !placed.some(([id]) => Todos.isSidebarButton(id))) {
       return t('toolbar.controls.hint');
     }
     return Todos.todoOnly(config)
@@ -7861,7 +7913,7 @@ export class CalendarCardProEditor extends LitElement {
       notes: [
         { text: this._string(ctx, 'toolbar.legend.helper') },
         // On a card with to-do lists and a calendar it hides lists from the calendar too.
-        ...(id === Chips.LEGEND_FIELD && Todos.todosMixed(this._config!)
+        ...(Chips.isLegendField(id) && Todos.todosMixed(this._config!)
           ? [{ text: this._string(ctx, 'toolbar.legend.helper_todos') }]
           : []),
       ],
@@ -7979,10 +8031,7 @@ export class CalendarCardProEditor extends LitElement {
       value: chip.view,
       label: this._string(ctx, `view.option.${chip.view}.label`),
       checked: chip.pressed,
-      kept:
-        chip.kept === undefined
-          ? undefined
-          : this._string(ctx, chip.kept === 'starting' ? 'chip.kept_starting' : 'chip.kept_second'),
+      kept: chip.kept === undefined ? undefined : this._string(ctx, Chips.KEPT_KEYS[chip.kept]),
     }));
     // A list written by hand can offer the starting layout alone: then the switcher is on and the
     // card draws none, which the line under the checkboxes says, and the group is described by.
@@ -8045,10 +8094,7 @@ export class CalendarCardProEditor extends LitElement {
       value: chip.entry,
       label: this._string(ctx, `view.option.${chip.entry}.label`),
       checked: chip.pressed,
-      kept:
-        chip.kept === undefined
-          ? undefined
-          : this._string(ctx, chip.kept === 'starting' ? 'chip.kept_starting' : 'chip.kept_second'),
+      kept: chip.kept === undefined ? undefined : this._string(ctx, Chips.KEPT_KEYS[chip.kept]),
       divided: chip.entry === 'todos',
     }));
     const alone = Chips.entriesAlone(state, toolbar)
@@ -9981,7 +10027,9 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * The hint saying the To-dos view is not reachable, because the switcher's list leaves To-dos out
    * (spec §8.4, §18.6), with Add To-dos to Switcher, which appends it in one undo step. Drawn under
-   * the To-do Lists block and on the To-dos page, and only while the view is not reachable.
+   * the To-do Lists block and on the To-dos page, and only while the view is not reachable. Under
+   * `todos.view_in: full_size` the card leaves it out by choice, and the hint is the full-size
+   * card's instead (`_renderFullSizeOnlyHint`).
    *
    * @param ctx - Schema context
    * @param where - Where it is drawn, which names its button's focus key
@@ -9989,9 +10037,9 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderSwitcherHint(ctx: SchemaCtx, where: 'overview' | 'page'): unknown {
     const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
-    // Under `todos.view_in: full_size` the card offers no To-dos by choice, not by its list.
-    if (setup.kind !== 'mixed' || setup.reachable) return nothing;
-    if (viewFullSizeOnly(this._config!)) return nothing;
+    if (setup.kind !== 'mixed') return nothing;
+    if (viewFullSizeOnly(this._config!)) return this._renderFullSizeOnlyHint(ctx, where, setup);
+    if (setup.reachable) return nothing;
     return CalendarView.hintLine(
       this._string(ctx, 'hint.todos_not_in_switcher'),
       false,
@@ -10013,6 +10061,70 @@ export class CalendarCardProEditor extends LitElement {
     );
   }
 
+  /**
+   * Under `todos.view_in: full_size`, the hint saying the To-dos view is offered nowhere after all
+   * (backlog item 608): nothing on the card opens it full size, with the settings that would, or
+   * the full-size card's own switcher writes a list leaving To-dos out, with Add To-dos to Full-Size
+   * Switcher, which appends it in one undo step. Nothing while full size offers it.
+   *
+   * @param ctx - Schema context
+   * @param where - Where it is drawn, which names its buttons' focus keys
+   * @param setup - The card's to-do setup
+   * @returns The hint, or nothing
+   */
+  private _renderFullSizeOnlyHint(
+    ctx: SchemaCtx,
+    where: 'overview' | 'page',
+    setup: TodoSetup,
+  ): unknown {
+    const config = this._config!;
+    if (!QuickSetup.opensFullSize(this._rawConfig)) {
+      // The settings that open it: the card's tap, and the toolbar's button while it is shown.
+      const openers: ReadonlyArray<readonly [FieldId, string, PageId]> = [
+        ['actions:tap_action', 'card_tap_action', 'taps_refresh'],
+        ...(Config.resolveToolbar(config).show
+          ? [['card:toolbar.overlay', 'toolbar.overlay', 'card_header'] as const]
+          : []),
+      ];
+      return CalendarView.hintLine(
+        this._string(ctx, 'hint.todos_full_size_unopened'),
+        false,
+        openers.map(([id, key, page]) => {
+          const label = this._string(ctx, key);
+          const focus = `full-size-opener:${id}:${where}`;
+          return {
+            label,
+            focus,
+            onPress: () =>
+              this._openResult({ target: { kind: 'field', id, page }, label }, focus, false),
+          };
+        }),
+        'full-size-unopened',
+      );
+    }
+    const state = Chips.fullSizeSwitcher(config, setup);
+    if (state.todos || state.written === undefined) return nothing;
+    const written = state.written;
+    return CalendarView.hintLine(
+      this._string(ctx, 'hint.todos_not_in_full_size_switcher'),
+      false,
+      [
+        {
+          label: this._string(ctx, 'hint.add_todos_to_full_size_switcher'),
+          focus: `add-todos-to-full-size-switcher:${where}`,
+          onPress: () => {
+            this._commit(this._string(ctx, 'hint.add_todos_to_full_size_switcher'), undefined, () =>
+              this._writeYaml((raw) =>
+                TodoYaml.withSwitcher(raw, { list: [...written, 'todos'] }, true),
+              ),
+            );
+            this._say(this._string(ctx, 'hint.todos_added_to_full_size_switcher'));
+          },
+        },
+      ],
+      'not-in-full-size-switcher',
+    );
+  }
   /**
    * Moves a `todo.*` id listed among the calendars to To-do Lists, as one undo step: its calendar
    * entries leave `entities`, and the list joins `todo_lists`, the first one with the switcher's
@@ -12305,14 +12417,17 @@ export class CalendarCardProEditor extends LitElement {
     const shown = new Set([...present.keys()].filter((id) => placementOf(id) !== undefined));
     this._drawing = { present, shown, index };
     // Every field's form, drawn on the open page or not, and every toolbar button's, so what a
-    // page or a panel draws has loaded before it opens.
+    // page or a panel draws has loaded before it opens. On a card with lists alone, which reaches
+    // no layout, a layout's topic is never drawn, but for Card Height's copies on Card & Header.
     const data = this._formData();
+    const listsAlone = Todos.todoOnly(this._config!);
     for (const id of shown) {
       const field = present.get(id);
+      const at = placementOf(id);
       // A field the registry places nowhere is drawn nowhere (the registry test fails on it).
-      if (field !== undefined && placementOf(id) !== undefined) {
-        this._drawn.push([field.lifted, data]);
-      }
+      if (field === undefined || at === undefined) continue;
+      if (listsAlone && TOPIC_PAGE_IDS.has(at.page) && !TODO_ONLY_COPIES.has(id)) continue;
+      this._drawn.push([field.lifted, data]);
     }
     // Every entry's page's forms, wherever the editor is: a form per placed field, as
     // `_renderEntryPage` draws them, but `visibility` where Home Assistant's Visibility editor

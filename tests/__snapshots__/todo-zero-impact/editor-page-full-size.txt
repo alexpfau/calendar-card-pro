@@ -100,7 +100,7 @@ dom 4: overlay.toolbar.todos
           <p class="page-line">
             <span>
               #comment "?lit$#$"
-              #text "What the card opens with when Open Full Size opens it over the dashboard. Everything else comes from the card."
+              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else."
           #text "\n      "
           #comment "?lit$#$"
           #text " "
@@ -882,7 +882,7 @@ dom 4: overlay.toolbar.todos
           <p class="page-line">
             <span>
               #comment "?lit$#$"
-              #text "What the card opens with when Open Full Size opens it over the dashboard. Everything else comes from the card."
+              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else."
           #text "\n      "
           #comment "?lit$#$"
           #text " "
@@ -1737,7 +1737,7 @@ dom 4: overlay.toolbar.todos
           <p class="page-line">
             <span>
               #comment "?lit$#$"
-              #text "What the card opens with when Open Full Size opens it over the dashboard. Everything else comes from the card."
+              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else."
           #text "\n      "
           #comment "?lit$#$"
           #text " "
@@ -2592,7 +2592,7 @@ dom 4: overlay.toolbar.todos
           <p class="page-line">
             <span>
               #comment "?lit$#$"
-              #text "What the card opens with when Open Full Size opens it over the dashboard. Everything else comes from the card."
+              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else."
           #text "\n      "
           #comment "?lit$#$"
           #text " "

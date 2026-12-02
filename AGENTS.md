@@ -2194,7 +2194,9 @@ exist, and they are one option each, never two:
   leaves (`chips.ts` › `layoutsKeptOnStart`). A list written by hand can still offer the starting
   layout alone; then a line under the checkboxes says no switcher is drawn, and the line's
   `aria-describedby` names it (`switcherAlone`). `changeField` asks for the whole list and clicks
-  each box that differs, drawing between clicks.
+  each box that differs, drawing between clicks. On a card with lists and a calendar, To-dos is a
+  box after the layouts; under Offered On's Full Size Only the card's own is kept unchecked the same
+  way, its reason Full Size Only (`chips.ts` › `entryChips`), since the card offers no To-dos view.
 
 ### Pick From Preview reads the card's class names
 
@@ -2549,6 +2551,16 @@ Treat a new option's position as needing a stated reason, the same way its name 
 do. Say in the PR body which page, heading and appearance it took, and why. The approved map in
 `tests/editor-page-registry.test.ts` pins every placement by value, so the move shows up there as
 a deliberate edit.
+
+**A setting lives in the scope its YAML writes, and a surface it affects draws a reference to
+it.** Where a setting decides what another page's surface shows, that page draws a `reference` row
+to it, and its home names that surface, with a link where the registry has one (`crossLink`,
+`full-size-link`). Never move such a setting to the other surface's page, nor copy it there
+editable, unless it writes that page's scope: a setting on Full-Size Settings that is not under
+`overlay:` is the mix this rule prevents. Offered On is the worked example. `todos.view_in` takes
+the To-dos view off the card itself, so it is the card's and lives on the To-dos page; Full-Size
+Settings draws it as To-dos View beside the switcher whose To-dos it decides
+(`HeadingDef.referenceLabelKeys`), and the To-dos page leads back with the full-size line.
 
 `npm run check:i18n` reconciles `strings.ts` against the fields the schemas reference and the
 strings the page registry names, in both directions, by importing both. A new field with no
