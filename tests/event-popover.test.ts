@@ -1236,6 +1236,13 @@ describe('a panel taller than the screen', () => {
   });
 });
 
+/** Whether a wheel over the page scrolls it, as it does once no popover holds it. */
+function pageScrolls(): boolean {
+  const wheel = new WheelEvent('wheel', { bubbles: true, composed: true, cancelable: true });
+  document.body.dispatchEvent(wheel);
+  return !wheel.defaultPrevented;
+}
+
 /** A write Home Assistant answers only when the test says so. */
 function deferredWrite() {
   let settle!: (fail?: unknown) => void;
@@ -1283,6 +1290,35 @@ describe('while Home Assistant is saving', () => {
     expect(writes()).toEqual([
       { type: 'calendar/event/delete', entity_id: 'calendar.ben', uid: 'u-swim' },
     ]);
+  });
+
+  it('opens again if the browser closes it during a save, and shows the failure there', async () => {
+    // Chromium closes a modal at a second Escape with no press in between, refusing or not.
+    const { write, settle } = deferredWrite();
+    const { el, root, type, closed } = await open({}, { write });
+    await type('input.title', 'Swim lesson');
+    save(el);
+    await el.updateComplete;
+    const dialog = root.querySelector('dialog')!;
+    dialog.close();
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    expect(closed).not.toHaveBeenCalled();
+    expect(pageScrolls()).toBe(false);
+
+    settle({ message: 'Calendar is read-only' });
+    await vi.waitFor(() =>
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('read-only'),
+    );
+    expect(dialog.open).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('closes as Cancel does if the browser closes it with nothing under way', async () => {
+    const { root, closed } = await open({});
+    root.querySelector('dialog')!.close();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(root.querySelector('dialog')?.open).toBe(false);
+    expect(pageScrolls()).toBe(true);
   });
 
   it.each([

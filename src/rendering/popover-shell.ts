@@ -992,6 +992,7 @@ export abstract class PopoverShell extends LitElement {
       } catch (error) {
         Logger.warn(`${this._logName}: could not open`, error);
       }
+      dialog.addEventListener('close', this._onDialogClose);
       this._guardScroll(dialog.open);
       this._position();
       // The modal opens hidden until it is placed, and a hidden control cannot take focus, so
@@ -1005,6 +1006,42 @@ export abstract class PopoverShell extends LitElement {
     this._guardScroll(false);
     this._watchRoom(false);
   }
+
+  /**
+   * Whether the panel must stay open now, whatever closes its modal: a write under way, whose
+   * outcome it shows. None by default.
+   *
+   * @returns True to open the modal again (`_onDialogClose`)
+   */
+  protected _holdsOpen(): boolean {
+    return false;
+  }
+
+  /**
+   * The modal closed without the panel closing it (`_closeNow` lets go of the page first). The
+   * browser closes a modal by itself: Chromium's close watcher makes a second Escape, or Back on
+   * Android, with no press in between, one the panel cannot refuse. Nothing else would then let go
+   * of the page or tell Home Assistant, and an outcome the panel waits for would be drawn into a
+   * closed modal. So a panel that must stay open opens again; one already playing its way out
+   * finishes at once; any other closes as it would itself.
+   */
+  private readonly _onDialogClose = (): void => {
+    const dialog = this._dialog;
+    if (!dialog || dialog.open || !this._scrollGuarded) return;
+    if (this._closing) {
+      this._closeNow();
+      return;
+    }
+    if (this._holdsOpen()) {
+      try {
+        dialog.showModal();
+        return;
+      } catch (error) {
+        Logger.warn(`${this._logName}: could not open again`, error);
+      }
+    }
+    this._finish();
+  };
 
   /** Puts focus where the panel starts: whatever it marks `autofocus`. */
   protected _focusStart(): void {
@@ -1332,13 +1369,14 @@ export abstract class PopoverShell extends LitElement {
 
   /** Closes the modal, drops what it showed, and stops any way out it was playing. */
   protected _closeNow(): void {
+    // Before the modal closes, so its `close` is never taken for the browser's (`_onDialogClose`).
+    this._guardScroll(false);
     const dialog = this._dialog;
     if (dialog?.open) {
       dialog.close();
       // After a key, closing the modal has put focus back as it should be.
       if (this._pressedLast) this._returnFocus();
     }
-    this._guardScroll(false);
     this._watchRoom(false);
     this._opened = undefined;
     this._placedWidth = undefined;

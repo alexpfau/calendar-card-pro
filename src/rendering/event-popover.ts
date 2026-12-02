@@ -317,6 +317,11 @@ export class EventPopover extends Shell.PopoverShell {
     return this._phase === 'saving';
   }
 
+  /** A write under way keeps the popover open, to show how it went (`PopoverShell`). */
+  protected _holdsOpen(): boolean {
+    return this._busy;
+  }
+
   /**
    * Closes the popover, saving first unless asked to discard.
    *
