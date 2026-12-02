@@ -69,15 +69,17 @@ export function dashboardDirection(hass?: Types.Hass | null): 'ltr' | 'rtl' | un
  * dashboard's side of it. A title that runs with the dashboard, has no letter, or sits on a
  * dashboard `hass` gives no direction for gets nothing, so it is drawn as before.
  *
+ * Takes the dashboard's direction rather than `hass`, so the one reading an event's presentation
+ * makes for its language mark answers this too (`buildEventPresentation`).
+ *
  * @param title - The title as it is shown
- * @param hass - Home Assistant instance
+ * @param dashboard - The dashboard's direction, from `dashboardDirection`
  * @returns The title's direction where it differs from the dashboard's, else undefined
  */
 export function titleAgainstDashboard(
   title: string,
-  hass?: Types.Hass | null,
+  dashboard: 'ltr' | 'rtl' | undefined,
 ): 'ltr' | 'rtl' | undefined {
-  const dashboard = dashboardDirection(hass);
   const own = titleDirection(title);
   return dashboard !== undefined && own !== undefined && own !== dashboard ? own : undefined;
 }
@@ -90,7 +92,17 @@ export function titleAgainstDashboard(
  * @returns The language's mark where the dashboard runs the other way, `''` everywhere else
  */
 export function languageMark(language: string, hass?: Types.Hass | null): LanguageMark {
-  const dashboard = dashboardDirection(hass);
+  return markFor(language, dashboardDirection(hass));
+}
+
+/**
+ * `languageMark` for a dashboard direction already read.
+ *
+ * @param language - The card's effective language
+ * @param dashboard - The dashboard's direction, from `dashboardDirection`
+ * @returns The language's mark where the dashboard runs the other way, `''` everywhere else
+ */
+export function markFor(language: string, dashboard: 'ltr' | 'rtl' | undefined): LanguageMark {
   const own = languageDirection(language);
   if (dashboard === undefined || dashboard === own) return '';
   return own === 'rtl' ? RIGHT_TO_LEFT_MARK : LEFT_TO_RIGHT_MARK;
