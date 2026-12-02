@@ -457,10 +457,20 @@ describe('the title', () => {
     );
     // Its ring is the rows', in the title's font: the cell's own rule, nothing of the add row's.
     expect(sheet).not.toMatch(/\.todo-add-row > \.todo-check \{[^}]*font-size/);
-    // Safari zooms into a field under 16 px as it takes focus, there alone.
-    expect(sheet).toContain(
-      '@supports (-webkit-touch-callout: none) { .todo-add-field { font-size: max(16px, var(--calendar-card-font-size-event, 1em)); }',
-    );
+    // In the titles' size wherever it is drawn, iOS included, under any at-rule (backlog item 599):
+    // Home Assistant's viewport keeps WebKit from zooming into a smaller field as it takes focus.
+    const all = declarations(todoStyles(css).cssText);
+    const sizes = (pattern: RegExp) =>
+      all
+        .filter(
+          (each) =>
+            each.selectors.some((selector) => pattern.test(selector)) &&
+            /^font(-size)?$/.test(each.property),
+        )
+        .map((each) => [each.at.join(' '), each.property, each.value]);
+    const title = sizes(/^\.todo-title$/).filter(([at]) => at === '');
+    expect(title).toEqual([['', 'font-size', 'var(--calendar-card-font-size-event, inherit)']]);
+    expect(sizes(/\.todo-add-field$/)).toEqual([['', 'font', 'inherit'], title[0]]);
   });
 });
 
@@ -1485,22 +1495,82 @@ describe('stepping back', () => {
     expect(menu(card, 'date')?.open).toBe(true);
   });
 
-  it('closes a row a press left once the press is over, where nothing in it took focus', async () => {
+  it('stays open for Add Date pressed from an empty title, as WebKit on iOS orders a tap (backlog item 600)', async () => {
     const card = await onList(CHORES, home());
     await open(card);
-    $(card, '.todo-add-controls')!.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
-    );
+    const date = picker(card, 'date')!;
+    const tap = { bubbles: true, composed: true, pointerId: 2, pointerType: 'touch' };
+    // The finger lands and lifts; a task or more later come the title's blur, toward nothing, and
+    // the click.
+    date.dispatchEvent(new PointerEvent('pointerdown', tap));
+    date.dispatchEvent(new PointerEvent('pointerup', tap));
+    await vi.advanceTimersByTimeAsync(40);
     field(card).blur();
     field(card).dispatchEvent(
       new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
     );
     await settle([card]);
-    expect($(card, '.todo-add-controls')).not.toBeNull();
-    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    expect(date.isConnected).toBe(true);
+    date.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
     await vi.advanceTimersByTimeAsync(0);
     await settle([card]);
-    expect($(card, '.todo-add-controls')).toBeNull();
+    expect(menu(card, 'date')?.open).toBe(true);
+    const tomorrow = [
+      ...menu(card, 'date')!.querySelectorAll<HTMLElement>('.layout-menu-row'),
+    ].find((each) => text(each.querySelector('.layout-menu-label')) === 'Tomorrow')!;
+    tomorrow.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+    // A date chosen first, the title is still to type.
+    expect([pickers(card), field(card).value]).toEqual([['Tomorrow', 'Add Time'], '']);
+  });
+
+  it('closes a row a press left once the press is over, where nothing in it took focus', async () => {
+    // Over with the click its release brings, or, where none follows, as WebKit on iOS sends none
+    // for a tap on nothing that takes one, a moment after the release.
+    for (const click of [true, false]) {
+      const card = await onList(CHORES, home());
+      await open(card);
+      const controls = $(card, '.todo-add-controls')!;
+      controls.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      field(card).blur();
+      field(card).dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+      );
+      await settle([card]);
+      expect($(card, '.todo-add-controls')).not.toBeNull();
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      if (click) controls.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      await vi.advanceTimersByTimeAsync(0);
+      await settle([card]);
+      expect($(card, '.todo-add-controls') === null, `click: ${click}`).toBe(click);
+      await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT);
+      await settle([card]);
+      expect($(card, '.todo-add-controls'), `click: ${click}`).toBeNull();
+      card.remove();
+    }
+  });
+
+  it('closes an empty row a tap elsewhere leaves, in either order of blur and release', async () => {
+    for (const order of ['blur first', 'release first'] as const) {
+      const card = await onList(CHORES, home());
+      await open(card);
+      const away = $(card, '.todo-rail-row')!;
+      const tap = { bubbles: true, composed: true, pointerId: 2, pointerType: 'touch' };
+      const blur = () => {
+        field(card).blur();
+        field(card).dispatchEvent(
+          new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+        );
+      };
+      away.dispatchEvent(new PointerEvent('pointerdown', tap));
+      if (order === 'blur first') blur();
+      away.dispatchEvent(new PointerEvent('pointerup', tap));
+      if (order === 'release first') blur();
+      await vi.advanceTimersByTimeAsync(0);
+      await settle([card]);
+      expect($(card, '.todo-add-controls'), order).toBeNull();
+      card.remove();
+    }
   });
 
   it('closes a picked date’s field first, and keeps the draft', async () => {
@@ -1817,7 +1887,6 @@ describe('Today in sections (backlog item 546)', () => {
     return [
       box.getAttribute('aria-label'),
       text(card.shadowRoot!.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])),
-      text(addRow(card, section)!.querySelector('.todo-add-where')),
     ];
   };
   async function openRow(card: Card, section: string): Promise<void> {
@@ -1888,14 +1957,15 @@ describe('Today in sections (backlog item 546)', () => {
       'today:afternoon',
       'today:tonight',
     ]);
-    expect(said(card, 'anyTime')).toEqual(['Add item, Any Time', 'Today, Chores', 'Chores']);
-    expect(said(card, 'morning')).toEqual(['Add item, Morning', '11:00, Chores', 'Chores · 11:00']);
-    expect(said(card, 'afternoon')).toEqual([
-      'Add item, Afternoon',
-      '12:00, Chores',
-      'Chores · 12:00',
-    ]);
-    expect(said(card, 'tonight')).toEqual(['Add item, Tonight', '17:00, Chores', 'Chores · 17:00']);
+    expect(said(card, 'anyTime')).toEqual(['Add item, Any Time', 'Today, Chores']);
+    expect(said(card, 'morning')).toEqual(['Add item, Morning', '11:00, Chores']);
+    expect(said(card, 'afternoon')).toEqual(['Add item, Afternoon', '12:00, Chores']);
+    expect(said(card, 'tonight')).toEqual(['Add item, Tonight', '17:00, Chores']);
+    // Where an add lands is said, not drawn at the row's end, where it read as a to-do's own time
+    // (backlog item 599).
+    expect(
+      $$(card, '.todo-add-row').map((row) => [...row.children].map((each) => each.className)),
+    ).toEqual(Array(4).fill(['todo-check', 'todo-add-field', 'todo-visually-hidden']));
     // Open, the section sets the day: a list chip and the time, no date; Any Time has no time.
     await openRow(card, 'afternoon');
     expect(
@@ -1948,7 +2018,7 @@ describe('Today in sections (backlog item 546)', () => {
     await openRow(card, 'tonight');
     await listMenu(card, 'tonight');
     await pickList(card, 'tonight', 'Timed');
-    expect(said(card, 'afternoon')[2]).toBe('Timed · 12:00');
+    expect(said(card, 'afternoon')[1]).toBe('12:00, Timed');
     // Timed takes nothing Any Time adds, so Any Time starts on the first list that does.
     expect(said(card, 'anyTime')[1]).toBe('Today, Chores');
   });
@@ -1962,14 +2032,14 @@ describe('Today in sections (backlog item 546)', () => {
   it('keeps a period’s add row once no full hour is left, asking for a time (backlog item 575)', async () => {
     const at = home();
     const card = await onToday(at, '2026-11-20T10:40:00Z');
-    expect(said(card, 'morning')[2]).toBe('Chores · 11:00');
+    expect(said(card, 'morning')[1]).toBe('11:00, Chores');
     // Nothing else draws the card at 11:00: the view's own hour does.
     await vi.advanceTimersByTimeAsync(20 * 60_000 + 1);
     await settle([card]);
     expect(rowsOf(card, 'morning')).toHaveLength(1);
     // At rest it names its list alone, the time being the viewer's to choose.
-    expect(said(card, 'morning')).toEqual(['Add item, Morning', 'Today, Chores', 'Chores']);
-    expect(said(card, 'afternoon')[2]).toBe('Chores · 12:00');
+    expect(said(card, 'morning')).toEqual(['Add item, Morning', 'Today, Chores']);
+    expect(said(card, 'afternoon')[1]).toBe('12:00, Chores');
     await openRow(card, 'morning');
     expect(pickersOf(card, 'morning')).toEqual(['Chores', 'Add Time', 'Required']);
     await type(card, fieldOf(card, 'morning'), 'Buy stamps');
@@ -2006,7 +2076,7 @@ describe('Today in sections (backlog item 546)', () => {
       'today:afternoon',
       'today:tonight',
     ]);
-    expect(said(card, 'afternoon')[2]).toBe('Chores · 13:00');
+    expect(said(card, 'afternoon')[1]).toBe('13:00, Chores');
     // Nothing in the stylesheet hides a section or its column, at any width.
     const hiding = declarations(todoStyles(css).cssText).filter(
       (each) =>
@@ -2160,7 +2230,7 @@ describe('Today in sections (backlog item 546)', () => {
     expect(card.shadowRoot!.activeElement).toBe(fieldOf(card, 'morning'));
     // Once focus leaves, the row stays, as every section's does, its time the viewer's to choose.
     await leaveRow(card, 'morning');
-    expect(said(card, 'morning')[2]).toBe('Chores');
+    expect(said(card, 'morning')[1]).toBe('Today, Chores');
   });
 
   it('keeps a row past its last hour while a keyed Cancel puts focus back in its title', async () => {
