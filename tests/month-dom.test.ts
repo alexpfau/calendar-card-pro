@@ -1088,10 +1088,23 @@ describe('a title running against the dashboard', () => {
   });
 
   it('keeps such a title on the dashboard’s side of its line, which is the title’s end', () => {
-    expect(
-      declarations(cardStyles.cssText)
-        .filter(({ selectors }) => selectors.includes('.month-line-title[dir]'))
-        .map(({ property, value }) => `${property}: ${value}`),
-    ).toEqual(['text-align: end']);
+    // Matched against a title in each state rather than by selector text, so what is pinned is
+    // which titles the rule reaches: one the card names a direction for, and never one that reads
+    // its own (`dir="auto"`), which would otherwise be pushed to the end of its line.
+    const title = (dir?: string) => {
+      const span = document.createElement('span');
+      span.className = 'month-line-title';
+      if (dir) span.setAttribute('dir', dir);
+      return span;
+    };
+    const ending = declarations(cardStyles.cssText)
+      .filter(({ property, value }) => property === 'text-align' && value === 'end')
+      .flatMap(({ selectors }) => selectors);
+    const reaches = (dir?: string) => ending.filter((selector) => title(dir).matches(selector));
+
+    expect(reaches('ltr')).toHaveLength(1);
+    expect(reaches('rtl')).toEqual(reaches('ltr'));
+    expect(reaches('auto')).toEqual([]);
+    expect(reaches()).toEqual([]);
   });
 });

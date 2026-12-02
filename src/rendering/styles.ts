@@ -9776,8 +9776,10 @@ export const cardStyles = css`
      text-direction.ts), so a line too short for it cuts it at its own end: on a Hebrew dashboard
      an English title read "…rterly report". It carries one only then, so its end is the
      dashboard's start, and aligning it there keeps it beside its label as every other line's
-     title is. A title that overflows starts at its own start whatever this says. */
-  .month-line-title[dir] {
+     title is. A title that overflows starts at its own start whatever this says. Only the two
+     directions the card names: a title whose markup reads its own direction, dir="auto", has no
+     dashboard side to keep to, and aligning it to its end would push it away from what leads it. */
+  .month-line-title:is([dir='ltr'], [dir='rtl']) {
     text-align: end;
   }
 
