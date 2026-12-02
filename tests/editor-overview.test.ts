@@ -694,6 +694,15 @@ describe('Quick Setup banner', () => {
     expect(isFreshCard({ type: 'custom:calendar-card-pro', show_past_events: false })).toBe(false);
   });
 
+  it('does not show on a card with to-do lists or to-do settings, a to-do-only card included', () => {
+    const fresh = { type: 'custom:calendar-card-pro', entities: ['calendar.anna'] };
+    expect(isFreshCard({ type: 'custom:calendar-card-pro', todo_lists: ['todo.chores'] })).toBe(
+      false,
+    );
+    expect(isFreshCard({ ...fresh, todo_lists: ['todo.chores'] })).toBe(false);
+    expect(isFreshCard({ ...fresh, todos: { sidebar: 'open' } })).toBe(false);
+  });
+
   it('does not take a day count other than the card picker’s for the stub', () => {
     // Quick Setup reads a fresh card's one calendar as the picker's, and replaces it.
     const card = { type: 'custom:calendar-card-pro', entities: ['calendar.anna'] };
