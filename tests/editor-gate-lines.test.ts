@@ -109,6 +109,7 @@ describe('the gate lines’ clauses', () => {
       'empty_days content:show_empty_today': 'gate.when.empty_or_today',
       // A lane's width and a calendar's Lane wait on Calendar Lanes.
       'min_lane_width layout:lanes': 'gate.when.on',
+      'lane_rules layout:lanes': 'gate.when.on',
       'label_icon_color calendar:label_type': 'gate.when.label_icon',
       'label_image_size calendar:label_type': 'gate.when.label_image',
       'location_icon events:show_location': 'gate.when.location_shown',
@@ -167,7 +168,8 @@ describe('the gate lines’ clauses', () => {
     // Rule for the name's color and size on List's month separator, then the full-size card's
     // Show Toolbar for its controls and for its Layouts in Switcher. Then Calendar Lanes, for its
     // Minimum Lane Width and a calendar's Lane. Then Show in Calendar Filter, for Hidden by Default.
-    expect(switches.length).toBe(10);
+    // Then Calendar Lanes again, for the line between two lanes.
+    expect(switches.length).toBe(11);
     expect(unclaused(ALL)).toEqual([]);
   });
 

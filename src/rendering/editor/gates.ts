@@ -503,6 +503,12 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [on('layout:lanes')],
     kind: 'gate',
   },
+  // The line between two lanes, while the layout draws lanes.
+  lane_rules: {
+    fields: ['separators:lane_separator_width', 'separators:lane_separator_color'],
+    requires: [on('layout:lanes')],
+    kind: 'gate',
+  },
   accent: {
     fields: ['events:accent_color'],
     requires: [oneOf('events:accent_color_mode', 'custom')],

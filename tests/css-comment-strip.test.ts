@@ -279,8 +279,16 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(290_000);
-    // Three render fixes moved the ceiling last, from 286,000 to 290,000 (backlog items 436, 443
+    expect(saved).toBeLessThan(300_000);
+    // The lanes' ledger moved the ceiling last, from 290,000 to 300,000 (backlog item 619): the
+    // notes on the band, the lines and the rail each standing in the middle of its gap so an event
+    // keeps 8px from it, on the quiet rule between days left unset beside lanes, on a date's ground
+    // reaching past what stands between two dates while the lanes scroll, and on the lines starting
+    // under the band's rule rather than on it. feature/v6.2 read 290,125 at 7be8ba341 before it,
+    // already past its own ceiling; with the ledger the reading went to 296,583, taken with
+    // stripComments after the last comment was written.
+    //
+    // Three render fixes moved the ceiling before that, from 286,000 to 290,000 (backlog items 436, 443
     // and 447): the notes on an unlabeled title's 2px giving way to a time row as a labeled one's
     // does, on a scrolling title taking a line of its own below text labels that leave it no
     // room, and on a filled pill's fallback ink being the page's color because the card's can be

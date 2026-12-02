@@ -231,9 +231,10 @@ describe('the room a clamping box keeps above its first line', () => {
       return room ? [{ selectors: rule.selectors, room }] : [];
     });
     // The two summary rules, the title, the time folded with its countdown, the trailing time
-    // with the location and the description, the row cut beside the time, grid's summary, and a
-    // month day list's name, which keeps the room below its line as well.
-    expect(added()).toHaveLength(8);
+    // with the location and the description, the row cut beside the time, grid's summary, a
+    // month day list's name, which keeps the room below its line as well, and a lane's name in
+    // Columns' track, which takes two lines.
+    expect(added()).toHaveLength(9);
     expect(returned).toEqual(added());
   });
 
@@ -433,6 +434,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-day-list-fit': [OUTSIDE_TEXT],
   '.lane-header': "a lane's header, whose own padding holds its picture's ring",
   '.lane-name': [OUTSIDE_TEXT],
+  // A name in Columns' track, which takes two lines before it is cut.
+  '.column-grid.with-lanes > .lane-header > .lane-name': [OUTSIDE_TEXT],
   '.lane-matrix-scrolls':
     'a list’s scrolling lanes, cut where the last ends, whose rows keep their own padding',
   '.grid-event-disclosure .summary-row': ['.grid-event-disclosure .summary-row'],

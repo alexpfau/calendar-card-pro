@@ -62,6 +62,8 @@ async function mount(language: string, view: Types.EffectiveView = 'grid') {
       // search lists a setting waiting on a condition, and the page would not draw it.
       month_separator_width: '1px',
       month_separator_label: true,
+      // And lanes, so List's page draws the line between two of them too.
+      lanes: true,
     },
     // Every rule the page can draw, so what a search reaches is compared with all of them.
     { hass: fakeHass({ language }), every: true },

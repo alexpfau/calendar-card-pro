@@ -888,7 +888,7 @@
   "lanes.helper": "Każdy kalendarz zachowuje własny fragment każdego dnia; kalendarze z tym samym pasem dzielą jeden.",
   "lanes.aliases": "osoby, osoba, kolumna na osobę, obok siebie, rodzina, pasy, stała pozycja",
   "min_lane_width": "Minimalna szerokość pasa",
-  "min_lane_width.helper": "Domyślnie 96px na liście i 40px w siatce czasu.",
+  "min_lane_width.helper": "Domyślnie 112px na liście i 40px w siatce czasu.",
   "lanes_fallback": "Gdy pasy się nie mieszczą",
   "lanes_fallback.option.scroll.label": "Przewijaj je w bok",
   "lanes_fallback.option.list.label": "Pokaż zwykłą listę",

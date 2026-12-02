@@ -171,6 +171,34 @@ describe('the lanes a layout draws', () => {
   });
 });
 
+describe('the rule between two days beside lanes', () => {
+  const rule = (day_separator_width: string | undefined, lanes: boolean) =>
+    ViewConfig.daySeparatorRule({ day_separator_width, day_separator_color: 'red' }, lanes);
+
+  it('is the quiet rule where the card sets none, beside lanes alone', () => {
+    expect(Config.DEFAULT_CONFIG.day_separator_width).toBeUndefined();
+    expect(rule(undefined, true)).toBe(ViewConfig.LANE_DAY_RULE);
+    expect(rule(undefined, false)).toBeNull();
+  });
+
+  it('is the card’s own where it sets one, and none at zero in any unit', () => {
+    for (const lanes of [true, false]) {
+      expect(rule('2px', lanes)).toEqual({ width: '2px', color: 'red' });
+      expect(rule('0.1em', lanes)).toEqual({ width: '0.1em', color: 'red' });
+      for (const zero of ['0', '0px', '0em']) expect(rule(zero, lanes)).toBeNull();
+    }
+  });
+
+  it('reads a blank value as unset, as the editor leaves one cleared', () => {
+    const blank = { ...buildConfig({ lanes: true }), day_separator_width: null };
+    Config.normalizeLengthOptions(blank as unknown as Types.Config);
+    expect(blank.day_separator_width).toBeUndefined();
+    expect(ViewConfig.daySeparatorRule(blank as unknown as Types.Config, true)).toBe(
+      ViewConfig.LANE_DAY_RULE,
+    );
+  });
+});
+
 describe('fitting a grid that draws lanes', () => {
   const people = [ANNA, BEN, 'calendar.clara', 'calendar.david'];
 
@@ -224,12 +252,12 @@ describe('fitting a grid that draws lanes', () => {
     expect(ViewConfig.laneFit(card, 'list')).toEqual({ count: 4, width: 60 });
     expect(ViewConfig.laneFit(buildConfig({ entities: people, lanes: true }), 'list')).toEqual({
       count: 4,
-      width: 96,
+      width: 112,
     });
   });
 
   it('takes a layout’s blank `min_lane_width`, as the editor leaves one cleared, as unset', () => {
-    // Grid keeps its own 40px rather than List's 96px, and List takes the card's.
+    // Grid keeps its own 40px rather than List's 112px, and List takes the card's.
     for (const blank of [null, '']) {
       const card = buildConfig({
         view: 'grid',
@@ -251,23 +279,24 @@ describe('fitting a list that draws lanes', () => {
   const lanes = buildConfig({ entities: people, lanes: true, days_to_show: 5 });
 
   it('needs the dates and each lane at its width, with the gaps between them', () => {
-    // The card's 24px, the dates at 26px × 1.75 + 20px, four lanes of 96px and three 6px gaps.
-    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 96 })).toBe(491.5);
+    // The card's 24px, the dates at 26px × 1.75 with 16px before them, 8px between them and the
+    // line in the next 12px gap, four lanes of 112px and three more gaps.
+    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 112 })).toBe(584);
     // A larger today widens the date column for every day, and so the threshold.
     const today = buildConfig({ entities: people, lanes: true, today_date_scale: 2 });
-    expect(ViewConfig.listLaneThresholdPx(today, { count: 4, width: 96 })).toBe(537);
+    expect(ViewConfig.listLaneThresholdPx(today, { count: 4, width: 112 })).toBe(629.5);
   });
 
   it('draws them side by side, else scrolling, with the hysteresis every fit has', () => {
     // A fresh card pays half the band to enter.
-    expect(ViewConfig.resolveListLaneMode(lanes, 508, null)).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(lanes, 507, null)).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 600, null)).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 599, null)).toBe('scroll');
     // One drawing them side by side keeps them down to half the band below.
-    expect(ViewConfig.resolveListLaneMode(lanes, 476, 'matrix')).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(lanes, 475, 'matrix')).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 568, 'matrix')).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 567, 'matrix')).toBe('scroll');
     // One scrolling regains them only at the entering width.
-    expect(ViewConfig.resolveListLaneMode(lanes, 507, 'scroll')).toBe('scroll');
-    expect(ViewConfig.resolveListLaneMode(lanes, 508, 'scroll')).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 599, 'scroll')).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 600, 'scroll')).toBe('matrix');
     // Before the first measurement, side by side, as a day-column view draws every day.
     expect(ViewConfig.resolveListLaneMode(lanes, null, null)).toBe('matrix');
   });
@@ -275,15 +304,15 @@ describe('fitting a list that draws lanes', () => {
   it('reads the date column’s width the card measured in place of its estimate', () => {
     // A day number in `em` reads at the shipped 26px, 45.5px wide; the card measures what it drew.
     const em = buildConfig({ entities: people, lanes: true, day_font_size: '3em' });
-    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 96 })).toBe(491.5);
-    // The plain list's 20px of padding stands beside it, as the lanes' gap does after the date.
-    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 96 }, 148)).toBe(594);
+    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 112 })).toBe(584);
+    // The room beside the dates stands beside it as beside the estimate.
+    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 112 }, 148)).toBe(686.5);
     // A measurement of the shipped size gives the estimate's own threshold.
-    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 96 }, 45.5)).toBe(491.5);
-    expect(ViewConfig.resolveListLaneMode(em, 560, null)).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(em, 560, null, 148)).toBe('scroll');
+    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 112 }, 45.5)).toBe(584);
+    expect(ViewConfig.resolveListLaneMode(em, 640, null)).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(em, 640, null, 148)).toBe('scroll');
     // Nothing measured, as in a DOM that lays nothing out, leaves the estimate.
-    expect(ViewConfig.resolveListLaneMode(em, 560, null, 0)).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(em, 640, null, 0)).toBe('matrix');
   });
 
   it('gives way to the plain list under `lanes_fallback: list`, and to nothing without lanes', () => {
@@ -333,7 +362,7 @@ describe('fitting columns that draw lanes', () => {
   it('reserves the track naming the lanes and its gutter, and nothing per lane', () => {
     const plain = buildConfig({ view: 'column', days_to_show: 7, entities: people });
     const lanes = buildConfig({ view: 'column', days_to_show: 7, entities: people, lanes: true });
-    expect(ViewConfig.laneFit(lanes, 'column')).toEqual({ count: 3, width: 96 });
+    expect(ViewConfig.laneFit(lanes, 'column')).toEqual({ count: 3, width: 112 });
     for (const days of [2, 5, 7]) {
       expect(
         ViewConfig.computeColumnThresholdPxFor(lanes, days, 'column') -

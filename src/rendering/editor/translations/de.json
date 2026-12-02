@@ -891,7 +891,7 @@
   "lanes.helper": "Jeder Kalender behält seinen eigenen Abschnitt jedes Tages; Kalender mit derselben Spur teilen sich einen.",
   "lanes.aliases": "Personen, Person, Spalte pro Person, nebeneinander, Familie, Spuren, feste Position",
   "min_lane_width": "Minimale Spurbreite",
-  "min_lane_width.helper": "Der Standard ist 96px in der Liste und 40px im Zeitraster.",
+  "min_lane_width.helper": "Der Standard ist 112px in der Liste und 40px im Zeitraster.",
   "lanes_fallback": "Wenn die Spuren nicht passen",
   "lanes_fallback.option.scroll.label": "Seitlich scrollen",
   "lanes_fallback.option.list.label": "Einfache Liste zeigen",

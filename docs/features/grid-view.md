@@ -959,7 +959,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `show_empty_days`          | boolean | `false`                       | `true`                        |
 | `show_location`            | boolean | `true`                        | `false`                       |
 | `show_past_events`         | boolean | `false`                       | `true`                        |
-| `day_separator_width`      | string  | `0px`                         | `1px`                         |
+| `day_separator_width`      | string  | _unset_                       | `1px`                         |
 | `day_separator_color`      | string  | `var(--secondary-text-color)` | `var(--divider-color)` at 75% |
 | `day_spacing`              | string  | `10px`                        | `1px`                         |
 | `event_font_size`          | string  | `14px`                        | `12px`                        |
@@ -969,7 +969,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `description_color`        | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_color`       | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_width`       | string  | _per placement_               | `100%`                        |
-| `min_lane_width`           | number  | `96`                          | `40`                          |
+| `min_lane_width`           | number  | `112`                         | `40`                          |
 
 These defaults take precedence even when you explicitly set a different top-level value.
 For example, `event_background_opacity: 5` at the top level does not change Grid's tint,
@@ -1033,6 +1033,7 @@ Grid** instead. Stored values are kept for the layouts they apply to.
 | `event_spacing`, `event_gap`                                                                                                       | A grid block sets its own padding and is placed by its time. `day_spacing` still sets the gap between day columns                                                                     |
 | `open_links`                                                                                                                       | Location and description stay text in a block; [Links in Events](/features/actions#links-in-events) has the list and column behavior                                                  |
 | `lanes_fallback`                                                                                                                   | A grid too narrow for its lanes shows fewer days, as [How Narrow a Lane May Be](/features/lanes#how-narrow-a-lane-may-be) describes; the plain list is a list's fallback              |
+| `lane_separator_width`, `lane_separator_color`                                                                                     | A grid's lanes are slices of each day's hours, told apart by the labels on their blocks, with no line between them; see [Lines Between Lanes](/features/lanes#lines-between-lanes)    |
 
 To edit any of these, open a layout they apply to under
 **Layouts**, which leaves the card's layout as it is (the all-day badge controls are in **Layout

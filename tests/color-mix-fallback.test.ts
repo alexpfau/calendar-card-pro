@@ -126,7 +126,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // the pointer and pressed, its own "+N more" under the pointer, and the month's two rules, the
   // theme's divider at 75% and the stronger one under the weekday names. The overlay's Close, at
   // rest, under the pointer and pressed. And the wash a press lays on a lane's part of a day, or
-  // on a list day's date beside lanes.
+  // on a list day's date beside lanes, and the lanes' band and header rule, in List and Columns.
   it('gives each a fallback', () => {
     expect(covered).toEqual([
       '.allday-badge { --badge-ink }',
@@ -142,6 +142,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.card-toolbar { --calendar-card-toolbar-fill-pressed }',
       '.cell:focus-visible { outline }',
       '.column-day-header.day-add-button:hover { --calendar-card-day-add-wash }',
+      '.column-grid.with-lanes { --calendar-card-lane-band }',
+      '.column-grid.with-lanes { --calendar-card-lane-head-rule }',
       '.date-column:has(> .day-add-button):hover { --calendar-card-day-add-wash }',
       '.date-navigation .date-navigation-segment.home-done { background }',
       '.day-column[data-add-pressed] > .column-day-header { --calendar-card-day-add-wash }',
@@ -160,6 +162,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.grid-event-raised > .grid-event-accessible::before { border }',
       '.lane-cell[data-add-pressed] { --calendar-card-lane-wash }',
       '.lane-day[data-add-pressed] > .date-column { --calendar-card-lane-wash }',
+      '.lane-matrix { --calendar-card-lane-band }',
+      '.lane-matrix { --calendar-card-lane-head-rule }',
       '.legend-chip { background }',
       '.legend-chip:active { background }',
       '.legend-chip:hover { background }',

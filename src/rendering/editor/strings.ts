@@ -150,6 +150,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.text_height': 'Text Height',
   'value.first_calendar_color': "First Calendar's Color",
   'value.text_or_calendar_color': 'Text Color, or Calendar Color in Lanes',
+  // Day Rule Width while unset: a quiet rule between days where lanes are drawn, none elsewhere.
+  'value.lane_day_rule': 'Quiet Rule Beside Lanes',
+  'value.none_or_lane_day_rule': 'None, or a Quiet Rule Beside Lanes',
   'quick_setup.dismiss': 'Dismiss Quick Setup',
   'nav.back': 'Back',
   // A row on a topic naming a whole-card setting at home on a Whole Card page: what it opens, for
@@ -1143,6 +1146,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_icon_and_badge: 'Icon & Badge',
   heading_icons: 'Icons',
   heading_between_days: 'Between Days',
+  heading_between_lanes: 'Between Lanes',
   heading_across_the_grid: 'Across the Grid',
   heading_replace: 'Text Replacement',
   heading_multiday: 'Multi-Day Events',
@@ -1437,7 +1441,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'lanes.aliases':
     'people, person, column per person, side by side, family, swimlanes, fixed position',
   min_lane_width: 'Minimum Lane Width',
-  'min_lane_width.helper': 'The default is 96px in List and 40px in Grid.',
+  'min_lane_width.helper': 'The default is 112px in List and 40px in Grid.',
   lanes_fallback: 'When Lanes Don’t Fit',
   'lanes_fallback.option.scroll.label': 'Scroll them sideways',
   'lanes_fallback.option.list.label': 'Show the plain list',
@@ -1808,6 +1812,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // panel holds there. The field labels in it already say "Rule".
   day_separator_width: 'Day Rule Width',
   day_separator_color: 'Day Rule Color',
+  'day_separator_width.helper':
+    'Unset, lanes are parted by a quiet rule and other layouts by none. 0 removes it.',
   week_separator_width: 'Week Rule Width',
   week_separator_color: 'Week Rule Color',
   month_separator_width: 'Month Rule Width',
@@ -1815,6 +1821,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   month_separator_label: 'Month Name on Rule',
   month_separator_label_color: 'Month Name Color',
   month_separator_label_font_size: 'Month Name Font Size',
+  lane_separator_width: 'Lane Rule Width',
+  'lane_separator_width.helper': 'The line between two lanes, the whole way through. 0 removes it.',
+  lane_separator_color: 'Lane Rule Color',
   // The rule's own explanation moved onto the width field when the collapsible around it
   // became a sub-heading. A heading carries no helper, so leaving the text on the group
   // key would have deleted it from the editor rather than relocated it.
