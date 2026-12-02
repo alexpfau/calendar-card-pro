@@ -3904,7 +3904,13 @@ class CalendarCardPro extends LitElement {
   private _reconcileDock(): void {
     const width = this._cardWidthPx;
     if (width === null) return;
-    if (this._syncDock(width) || this._layoutWidth(width) !== this._measuredWidthPx) {
+    // The calendar body's width moves the toolbar's plan in the To-dos view too, where `◧` on the
+    // rail opens or closes the sidebar without moving the To-dos view's own width.
+    if (
+      this._syncDock(width) ||
+      this._layoutWidth(width) !== this._measuredWidthPx ||
+      this._calendarBodyWidth(width) !== this._toolbarWidthPx
+    ) {
       this._handleWidthMeasured(width);
       this.requestUpdate();
     }

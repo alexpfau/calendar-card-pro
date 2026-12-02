@@ -609,6 +609,47 @@ describe('the action row across the To-dos view (backlog item 617)', () => {
     240_000,
   );
 
+  it.each(['open', 'closed'])(
+    'plans the toolbar again as ◧ on the rail opens or closes the sidebar in To-dos, from 720 to 1,100 px, sidebar %s',
+    async (sidebar) => {
+      const hass = home();
+      const card = await mount(
+        { view: 'list', toolbar: { show: true }, todo_lists: [CHORES], todos: { sidebar } },
+        hass,
+      );
+      const seen: string[] = [];
+      let moved = 0;
+      for (let width = 720; width <= 1100; width += 10) {
+        await macrotask();
+        await widen([card], width);
+        for (const layout of LAYOUTS) {
+          await pick(card, layout);
+          const before = switcherForm(card);
+          await pick(card, 'todos');
+          const rail = $(card, '.todos-button');
+          if (!rail) continue;
+          rail.click();
+          await settle([card]);
+          const pressed = switcherForm(card);
+          await pick(card, layout);
+          const back = switcherForm(card);
+          seen.push(`${width} ${layout}: ${before} → ◧ in To-dos ${pressed} → ${layout} ${back}`);
+          expect(pressed, `at ${width} px: ${seen[seen.length - 1]}`).toBe(back);
+          if (back !== before) moved += 1;
+          // Back as it was, through the rail again.
+          await pick(card, 'todos');
+          $(card, '.todos-button')!.click();
+          await settle([card]);
+          await pick(card, layout);
+          expect(switcherForm(card), `at ${width} px, restored`).toBe(before);
+        }
+      }
+      // Proves the sweep met a press that moves the sidebar's width into the switcher's.
+      expect(moved, seen.join('\n')).toBeGreaterThan(0);
+    },
+    240_000,
+  );
+
   it('keeps the filter’s place in To-dos where its chips fold beside the sidebar', async () => {
     const hass = home();
     // A list of its own, linked to no calendar: the filter's button is drawn only while its chips
