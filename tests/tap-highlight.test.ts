@@ -504,15 +504,16 @@ const ANSWERS_ITSELF =
 const OUT_OF_REACH = '[hidden], [inert], [aria-hidden="true"]';
 
 /**
- * The layout already shown, in the switcher and in its menu, the to-do sidebar's chosen tab, and
- * the to-do view's chosen list or tile: a press on one changes nothing but close its menu, and the
- * stylesheet keeps it still on purpose (`:not(.selected)`, `:not([aria-pressed='true'])`), so a
- * wash is never taken for the selection's tint.
+ * The layout already shown, in the switcher and in its menu, the to-do sidebar's chosen tab, the
+ * add form's shown mode, and the to-do view's chosen list or tile: a press on one changes nothing
+ * but close its menu, and the stylesheet keeps it still on purpose (`:not(.selected)`,
+ * `:not([aria-pressed='true'])`), so a wash is never taken for the selection's tint.
  */
 const STILL_ON_PURPOSE = [
   '.view-switcher-segment.selected',
   '.layout-menu-row.selected',
   '.todo-sb-segment[aria-pressed="true"]',
+  '.todo-add-mode[aria-pressed="true"]',
   '.todo-tile.selected',
   '.todo-rail-row.selected',
 ].join(', ');
@@ -1227,6 +1228,38 @@ describe('the tap highlight on what a card opens over the page', () => {
       expect(silent).toEqual([]);
       expect(doubled).toEqual([]);
       expect(colored).toEqual([]);
+    });
+
+    it('answers a press on every control of the add form, as an event and as a to-do', async () => {
+      const card = await mountWithLists({ toolbar: { show: true, add_event: true } }, 900);
+
+      const form = await open(card, '.add-event-button');
+      const root = form.shadowRoot!;
+      const modes = () => [...root.querySelectorAll<HTMLButtonElement>('button.todo-add-mode')];
+      const seen: string[] = [];
+      for (const mode of [0, 1]) {
+        if (mode) {
+          modes()[1].click();
+          await settle(card);
+          await (form as HTMLElement & { readonly updateComplete: Promise<boolean> })
+            .updateComplete;
+        }
+        const { controls, names, silent, doubled } = pressStates(root);
+        const { colored } = presses(root);
+        seen.push(
+          modes()
+            .map((button) => button.getAttribute('aria-pressed'))
+            .join(' '),
+        );
+
+        expect(names).toContain('button.todo-add-mode');
+        expect(names).toContain('button.btn.reveal');
+        expect(controls).toBeGreaterThan(1);
+        expect(silent).toEqual([]);
+        expect(doubled).toEqual([]);
+        expect(colored).toEqual([]);
+      }
+      expect(seen).toEqual(['true false', 'false true']);
     });
   });
 });

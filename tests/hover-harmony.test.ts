@@ -191,6 +191,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-add-send:not([disabled]):active | away from its text',
       'todos | .todo-clear:not([disabled]):hover::before | wash',
       'todos | .todo-clear:not([disabled]):active::before | wash',
+      // The add form's Event | To-do switch, a segment over its track as the view switcher's.
+      "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover | wash",
+      "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):active | wash",
       'todos | .todo-sb-head button.todo-route:hover::before | wash',
       'todos | .todo-card-head button.todo-route:hover::before | wash',
       'todos | .todo-fold:hover::before | wash',
