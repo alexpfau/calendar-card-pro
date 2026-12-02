@@ -510,6 +510,14 @@ export function gridHours(
   return [at(from), at(until)];
 }
 
+/** The Stored Settings groups whose lines Apply can replace. */
+const REPLACED_GROUPS: ReadonlySet<AuditGroup['kind']> = new Set([
+  'whole',
+  'card',
+  'layout',
+  'full_size',
+]);
+
 /** One setting Apply replaces: the card's line as it was, and what Apply leaves there. */
 export interface Replacement {
   readonly line: AuditLine;
@@ -521,7 +529,7 @@ export interface Replacement {
 
 /**
  * The settings Apply replaces on a card that has some: each line the card stores for a control of
- * its own, at its top level (whole-card or shared) or in a layout's block, that the built configuration holds otherwise
+ * its own, at its top level (whole-card or shared), in a layout's block or in `overlay:`, that the built configuration holds otherwise
  * or not at all. Calendars keep their own settings, and Home Assistant's lines stay, so neither is
  * listed; the card's type, version and calendar list are no setting.
  *
@@ -540,7 +548,9 @@ export function replacements(
   });
   const replaced: Replacement[] = [];
   for (const group of groups) {
-    if (group.kind !== 'whole' && group.kind !== 'card' && group.kind !== 'layout') continue;
+    // The full-size card's own settings too: Apply writes `overlay:` anew, keeping only the lines
+    // `keptOptions` keeps. Calendars and to-do lists keep their own, so neither is listed.
+    if (!REPLACED_GROUPS.has(group.kind)) continue;
     for (const line of group.lines) {
       if (line.field === undefined && line.page === undefined) continue;
       const next = valueAt(built, line.path);

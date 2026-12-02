@@ -59,6 +59,7 @@
   "audit.on_list": "{label} (zoznam {name})",
   "audit.same": "Rovnaké ako predvolené",
   "audit.inactive": "Použije sa až vtedy, keď {when}",
+  "audit.full_size_note": "Čo karta v plnej veľkosti používa namiesto hodnôt karty.",
   "audit.kept": "Ponechané, ako sú napísané",
   "audit.kept_note": "Riadky, ktoré tento editor nespravuje. Ponechá ich presne tak, ako sú napísané.",
   "audit.ha_own": "Vlastné nastavenie Home Assistanta z karty „Rozloženie“",

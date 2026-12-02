@@ -1,7 +1,7 @@
 /**
  * Stored Settings: every line the YAML stores, grouped by where it
- * lives (the whole card, All Layouts, each layout, each calendar, each to-do list, then the lines
- * kept as written),
+ * lives (the whole card, All Layouts, each layout, each calendar, each to-do list, the card opened
+ * full size, then the lines kept as written),
  * each with the field that writes it where the editor has one. DOM-free, so the tests read the
  * groups the page draws.
  *
@@ -22,7 +22,7 @@ import {
   schemaCtx,
   todoListFieldIndex,
 } from './field-index';
-import { FULL_SIZE_PATHS } from './full-size';
+import { FULL_SIZE_KEY, FULL_SIZE_PATHS } from './full-size';
 import type { Gate, Prereq } from './gates';
 import type { SelectOption, SelectorSchema } from './ha-form';
 import type { PageId } from './pages';
@@ -52,6 +52,17 @@ export interface AuditLine {
   readonly page?: PageId | 'overview';
   /** Stored but not in use: the gate holding it back. */
   readonly inactive?: { readonly gate: Gate; readonly unmet: Prereq };
+  /**
+   * A line of `overlay:` Full-Size Settings lists under Also Set for Full Size, worded as that page
+   * words it: by the card's field for its option, "in Grid" for a layout's. Read-only here, as it was
+   * among the lines kept as written; Full-Size Settings removes it.
+   */
+  readonly alsoForFullSize?: {
+    readonly field?: FieldId;
+    readonly view?: Types.EffectiveView;
+    /** Why the card opened full size never reads it, as Full-Size Settings tags it. */
+    readonly unused?: 'size' | 'todos';
+  };
 }
 
 /** One group of the page. */
@@ -59,12 +70,12 @@ export interface AuditGroup {
   /**
    * `whole`: the card's top-level lines with one value for every layout; `card`: those every
    * layout uses unless it has its own (All Layouts); then a layout's block, a calendar entry's
-   * lines, a to-do list's, and the lines kept as written.
+   * lines, a to-do list's, the `overlay:` block's (`full_size`), and the lines kept as written.
    */
-  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'todo_list' | 'kept';
+  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'todo_list' | 'full_size' | 'kept';
   /**
-   * Where its lines are written: All Layouts for the card's, a list's and the kept lines, the
-   * layout a calendar's page opens in for a calendar's.
+   * Where its lines are written: All Layouts for the card's, a list's, the full-size card's and the
+   * kept lines, the layout a calendar's page opens in for a calendar's.
    */
   readonly workspace: EditorWorkspace;
   /** A calendar entry's key, or a to-do list's, for its group. */
@@ -293,8 +304,14 @@ function listed(value: unknown): boolean {
 /**
  * Every line the YAML stores, by group: the card's top level, split into the lines with one value
  * for every layout and those a layout can have its own of, then each layout's block, each calendar
- * entry storing more than its id, each to-do list's entry storing more than its id, then what the
- * editor keeps as written. A group with no line is left out.
+ * entry storing more than its id, each to-do list's entry storing more than its id, the card
+ * opened full size, then what the editor keeps as written. A group with no line is left out.
+ *
+ * `overlay:` is a group of its own, as Full Size is a block of its own on the overview: its page's
+ * own settings with the fields that write them, then every other line as Full-Size Settings lists
+ * it (`fullSizeLines`), with the same Not in Use tags. Walked as the card's top level, its Layout
+ * and Days To Show read as the whole card's, beside Starting Layout, and every other line as one
+ * the editor does not own.
  *
  * @param ctx - Audit context
  * @returns The groups, in page order
@@ -312,10 +329,12 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     }),
   );
   const kept: AuditLine[] = [];
+  const fullSize = isConfigBlock(raw[FULL_SIZE_KEY]) ? raw[FULL_SIZE_KEY] : undefined;
   const walk = (
     from: Readonly<Record<string, unknown>>,
     prefix: ReadonlyArray<string>,
     workspace: EditorWorkspace,
+    unowned: AuditLine[] = kept,
   ): AuditLine[] => {
     const map = ownersIn(workspace);
     let pctx: PlanCtx | undefined;
@@ -329,7 +348,8 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
           (SKIPPED.has(key) ||
             blocks.has(key) ||
             key in Config.DEPRECATED_CONFIG_MAP ||
-            (key === 'todo_lists' && lists !== undefined)))
+            (key === 'todo_lists' && lists !== undefined) ||
+            (key === FULL_SIZE_KEY && fullSize !== undefined)))
       ) {
         continue;
       }
@@ -346,9 +366,9 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
             each.startsWith(`${text}.`) && (todos || owners.some((id) => !isTodoField(id))),
         )
       ) {
-        lines.push(...walk(value, path, workspace));
+        lines.push(...walk(value, path, workspace, unowned));
       } else {
-        kept.push({ path, text, value });
+        unowned.push({ path, text, value });
       }
     }
     return lines;
@@ -425,6 +445,21 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       });
       groups.push({ kind: 'todo_list', workspace: 'shared', key: keys[at], lines });
     });
+  }
+  if (fullSize !== undefined) {
+    // The page's own settings, each with its field; the rest as Full-Size Settings lists them,
+    // which leaves out exactly those it draws itself (`fullSizeLines`).
+    const own = walk(fullSize, [FULL_SIZE_KEY], 'shared', []);
+    const ownTexts = new Set(own.map((line) => line.text));
+    const also = fullSizeLines(fullSize, ctx.config)
+      .filter((line) => !ownTexts.has(line.text))
+      .map((line): AuditLine => ({
+        path: line.path,
+        text: line.text,
+        value: line.value,
+        alsoForFullSize: { field: line.field, view: line.view, unused: line.unused },
+      }));
+    groups.push({ kind: 'full_size', workspace: 'shared', lines: [...own, ...also] });
   }
   groups.push({ kind: 'kept', workspace: 'shared', lines: kept });
   return groups.filter((group) => group.lines.length > 0);
