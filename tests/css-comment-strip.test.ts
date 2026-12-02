@@ -279,13 +279,25 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(292_000);
-    // Hovers harmonized moved the ceiling last, from 286,000 to 292,000 (backlog item 558): the
+    expect(saved).toBeLessThan(296_000);
+    // Both lines meeting moved the ceiling last, from 292,000 to 296,000: feature/v6.2's render
+    // fixes merged onto feature/v7.0's hovers, each paragraph below written for one side. The
+    // reading went to 292,992 with feature/v6.2 at e15db261 merged onto feature/v7.0 at f822f137,
+    // taken with stripComments after the last comment was written.
+    //
+    // Hovers harmonized moved the ceiling before that, from 286,000 to 292,000 (backlog item 558): the
     // notes on why every control answers with one step of the accent over what it rests on, why a
     // switcher's segment takes that step over its track rather than the fill, which drew the gray
     // twice, why the month's button and a menu's rows wash, and how the toolbar's fills compose
     // with the wash they now share. The reading went to 286,489 with it merged onto
     // feature/v7.0 at de03375f, taken with stripComments after the last comment was written.
+    //
+    // Three render fixes moved it on feature/v6.2, from 286,000 to 290,000 (backlog items 436, 443
+    // and 447): the notes on an unlabeled title's 2px giving way to a time row as a labeled one's
+    // does, on a scrolling title taking a line of its own below text labels that leave it no
+    // room, and on a filled pill's fallback ink being the page's color because the card's can be
+    // see-through. The reading went to 287,296 with them merged into feature/v6.2 at 8d14e0a1,
+    // taken with stripComments after the last comment was written.
     //
     // A calendar's label inside the all-day title pill moved the ceiling before that, from 282,000 to
     // 286,000 (backlog item 432): the notes on an icon cut out of a circle in the pill's own two

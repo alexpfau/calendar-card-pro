@@ -196,6 +196,11 @@ export class EventPopover extends Shell.PopoverShell {
   private _press?: { id: number; lifted: boolean };
   /** The cell a field left during the press under way, which stops being edited as it ends. */
   private _leftDuringPress?: Cell;
+  /**
+   * The buttons the keyboard had revealed (`.reveal`) when a press began, which keep their room
+   * until a press ends with its click (`_holdReveal`).
+   */
+  private readonly _heldReveals = new Set<HTMLElement>();
   /** Whether a key has been pressed in it since it opened: a field focused since may be its. */
   private _keyed = false;
   /** Whether the popover is moving the focus into a field itself (`_focusOnPurpose`). */
@@ -297,6 +302,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._followPress(false);
     this._press = undefined;
     this._leftDuringPress = undefined;
+    this._releaseReveal();
     this._keyed = false;
     // Only a finger or a pen leaves derived events behind: a mouse's click goes where its press
     // began, and the keyboard and assistive technology click what they mean to.
@@ -626,8 +632,9 @@ export class EventPopover extends Shell.PopoverShell {
    * A press that starts and ends on the backdrop closes the popover, as Cancel does. Both ends
    * count, so the click a press on the card derives from the gesture that opened it cannot close
    * it. A press of the main button is followed to its end, which a cell left during it waits for
-   * (`_leaveCell`); the middle or the right button, or a second finger, ends in no click. One
-   * pointer's press under way is not taken over by another's.
+   * (`_leaveCell`), as does a button the keyboard revealed (`_holdReveal`); the middle or the
+   * right button, or a second finger, ends in no click. One pointer's press under way is not
+   * taken over by another's.
    */
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
@@ -636,7 +643,42 @@ export class EventPopover extends Shell.PopoverShell {
     if (press && !press.lifted && press.id !== ev.pointerId) return;
     this._press = { id: ev.pointerId, lifted: false };
     this._followPress(true);
+    this._holdReveal();
   };
+
+  /**
+   * Keeps Close or Edit Description where the keyboard revealed it, for the press under way. It
+   * takes its room only while it has the keyboard's focus (`.reveal` in popover-shell.ts), and a
+   * mouse's press moves the focus as it goes down: whatever was under it moved up by its height
+   * before the press came up, the browser looked again for what was pressed and found the panel,
+   * and the click went nowhere, a press on the calendar, the description or Delete among them.
+   * Released as a press ends (`_endPress`), once its click has found what it was meant for.
+   *
+   * A hold still in place when a press begins is kept, not released: it is left by a press no
+   * click followed, a finger or a pen held long or a Control-click in Chromium on a Mac, whose
+   * focus has moved on. Released here, the button gave its room back as this press went down, and
+   * the same 37px moved under it a press later. This press's end releases it with the rest. Nor
+   * does the context menu such a press opens release it: WebKit sends a Control-click's click
+   * after its context menu, which then went to the panel.
+   */
+  private _holdReveal(): void {
+    const active = this.shadowRoot?.activeElement;
+    if (!(active instanceof HTMLElement) || !active.classList.contains('reveal')) return;
+    try {
+      if (!active.matches(':focus-visible')) return;
+    } catch {
+      // A browser that cannot read :focus-visible drops the rule that hides the button as well.
+      return;
+    }
+    active.setAttribute('data-held', '');
+    this._heldReveals.add(active);
+  }
+
+  /** Gives every held button its room back (`_holdReveal`). */
+  private _releaseReveal(): void {
+    for (const reveal of this._heldReveals) reveal.removeAttribute('data-held');
+    this._heldReveals.clear();
+  }
 
   /**
    * Follows the press under way to its end, wherever it ends: its pointer lifting, then the click
@@ -694,6 +736,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _endPress(): void {
     this._followPress(false);
     this._press = undefined;
+    this._releaseReveal();
     const left = this._leftDuringPress;
     this._leftDuringPress = undefined;
     if (left && this._editing === left) this._editing = undefined;
