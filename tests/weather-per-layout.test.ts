@@ -441,6 +441,33 @@ describe('List’s event forecast on a line of its own', () => {
     expect(beside.querySelectorAll('.title-aside .event-weather')).toHaveLength(0);
     expect(beside.querySelectorAll('.time-location .event-weather').length).toBeGreaterThan(0);
   });
+
+  it('puts an event’s forecast under its time in a lane, whatever `own_line` says', async () => {
+    // A lane is too narrow to share its title's line with the forecast (backlog item 619).
+    const where = async (lanes: boolean) => {
+      const { card } = await mount({
+        weather_entity: ENTITY,
+        lanes,
+        list: { weather: { position: 'event' } },
+      });
+      const root = card.shadowRoot!;
+      expect(root.querySelector('.lane-matrix') !== null, `lanes ${lanes}`).toBe(lanes);
+      const verdict = {
+        beside: root.querySelectorAll('.summary-row .event-weather').length,
+        under: root.querySelectorAll('.time-location .event-weather').length,
+      };
+      document.body.replaceChildren();
+      return verdict;
+    };
+
+    const lane = await where(true);
+    expect(lane.beside).toBe(0);
+    expect(lane.under).toBeGreaterThan(0);
+    // The control: the plain list keeps the forecast beside the title, as it ships.
+    const plain = await where(false);
+    expect(plain.beside).toBeGreaterThan(0);
+    expect(plain.under).toBe(0);
+  });
 });
 
 describe('forecast subscriptions follow the views the card can show', () => {

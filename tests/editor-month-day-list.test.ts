@@ -405,6 +405,8 @@ describe('Layout Defaults, for a setting Month does not read', () => {
       'layout:min_lane_width',
       'separators:day_separator_color',
       'separators:day_separator_width',
+      'separators:lane_separator_color',
+      'separators:lane_separator_width',
       'separators:month_separator_color',
       'separators:month_separator_width',
       'separators:week_separator_color',

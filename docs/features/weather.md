@@ -62,7 +62,7 @@ those for each position under `date` or `event`:
 | `event → show_uv_index`           | boolean | `false`                       | Whether to show UV index in the event row                                                                                                                                                                                                         |
 | `event → uv_index_threshold`      | number  | `0`                           | Only show UV index when it is at least this value (0 = always show when enabled)                                                                                                                                                                  |
 | `event → daily_forecast_fallback` | boolean | `true`                        | Fall back to the daily forecast for a timed event on a date the hourly forecast does not reach                                                                                                                                                    |
-| `event → own_line`                | boolean | `false`                       | List layout: the forecast on a line of its own under the time, as column and grid layouts show it, rather than at the end of the title's line. The other layouts ignore it                                                                        |
+| `event → own_line`                | boolean | `false`                       | List layout: the forecast on a line of its own under the time, as column and grid layouts show it, rather than at the end of the title's line. A [lane](/features/lanes#lines-between-lanes) always gives it one. The other layouts ignore it     |
 | `event → max_lines`               | number  | `0`                           | Column and grid layouts, and List with `own_line`: maximum number of lines the condition words may take (0 = unlimited). Truncated words show `...`. Elsewhere there are no words, so it does nothing                                             |
 | `event → icon_size`               | string  | `14px`                        | Size of weather icons in the event row, as a CSS length such as `14px` or `1em`. A percentage, negative size, keyword or misspelled unit falls back to `14px`                                                                                     |
 | `event → font_size`               | string  | `12px`                        | Size of weather text in the event row, as a CSS font size such as `12px`, `1em` or `90%`. A negative size, misspelled unit or word that is not a font size falls back to `12px`                                                                   |
@@ -284,9 +284,9 @@ list:
       font_size: '16px'
 ```
 
-| Option             | Type    | Default | Description                                                                                  |
-| ------------------ | ------- | ------- | -------------------------------------------------------------------------------------------- |
-| `event → own_line` | boolean | `false` | The forecast on a line of its own under the time, rather than at the end of the title's line |
+| Option             | Type    | Default | Description                                                                                                              |
+| ------------------ | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `event → own_line` | boolean | `false` | The forecast on a line of its own under the time, rather than at the end of the title's line. A lane always gives it one |
 
 - **It works as in Columns and Grid:** the icon is always shown, `show_conditions` adds the
   condition in words, and `max_lines` limits how many lines those take. See

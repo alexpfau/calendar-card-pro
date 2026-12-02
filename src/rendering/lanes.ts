@@ -12,7 +12,9 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Leaves from './leaves';
 import type * as Types from '../config/types';
+import * as ViewConfig from '../config/view';
 import { calendarName } from '../utils/calendar-names';
+import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
@@ -91,6 +93,53 @@ export function laneHeads(
       ),
     };
   });
+}
+
+/**
+ * The custom properties a layout drawing lanes paints its lines with: the line between two lanes
+ * (`lane_separator_*`), its color floored where `color-mix()` is unknown, as every rule's is.
+ *
+ * @param config - Configuration resolved for the layout
+ * @returns The properties, for the element holding the lanes
+ */
+export function laneRuleProperties(config: Types.Config): Record<string, string> {
+  return {
+    '--calendar-card-lane-separator-width': config.lane_separator_width,
+    '--calendar-card-lane-separator-color': ColorMix.floorColor(config.lane_separator_color),
+  };
+}
+
+/**
+ * The lines a layout drawing lanes rules them with, as elements of their own laid over the grid:
+ * the rail between the dates and the first lane, then a line between each two lanes, each the whole
+ * way through rather than a piece per day. They are decoration, hidden from assistive technology
+ * and from a press. Between lanes they follow `lane_separator_width`, and `0px` draws none; the
+ * rail beside the dates is the frame the band and the days' rules hang on, so it is always drawn.
+ *
+ * @param count - The lanes drawn
+ * @param config - Configuration resolved for the layout
+ * @param place - Where the line before a lane goes, by the lane's place among those drawn, from 0;
+ *   the rail is the line before the first
+ * @returns The lines
+ */
+export function renderLaneRules(
+  count: number,
+  config: Types.Config,
+  place: (index: number) => Record<string, string>,
+): TemplateResult[] {
+  const ruled = !ViewConfig.isZeroLength(config.lane_separator_width);
+  const lines: TemplateResult[] = [];
+  for (let index = 0; index < count; index++) {
+    if (index > 0 && !ruled) continue;
+    lines.push(
+      html`<span
+        class=${index === 0 ? 'lane-rail' : 'lane-rule'}
+        aria-hidden="true"
+        style=${styleMap(place(index))}
+      ></span>`,
+    );
+  }
+  return lines;
 }
 
 /**

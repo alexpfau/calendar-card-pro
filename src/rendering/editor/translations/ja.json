@@ -896,7 +896,7 @@
   "lanes.helper": "各カレンダーが毎日の中で自分の枠を保ちます。同じレーンを指定したカレンダーは1つを共有します。",
   "lanes.aliases": "人, 人物, 人ごとの列, 横並び, 家族, レーン, 固定位置",
   "min_lane_width": "レーンの最小幅",
-  "min_lane_width.helper": "デフォルトはリストで96px、グリッドで40pxです。",
+  "min_lane_width.helper": "デフォルトはリストで112px、グリッドで40pxです。",
   "lanes_fallback": "レーンが収まらないとき",
   "lanes_fallback.option.scroll.label": "横にスクロール",
   "lanes_fallback.option.list.label": "通常のリストを表示",

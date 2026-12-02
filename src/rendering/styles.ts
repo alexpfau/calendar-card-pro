@@ -6344,6 +6344,8 @@ export const cardStyles = css`
     color: var(--primary-text-color);
   }
 
+  /* As tall as a picture whatever the label, so an icon, an emoji or a letter sits on the line a
+     picture's center does, and every name in the row starts at one height. */
   .lane-label {
     display: inline-flex;
     flex: none;
@@ -6351,6 +6353,7 @@ export const cardStyles = css`
     justify-content: center;
     gap: 2px;
     max-width: 100%;
+    min-height: 2.25em;
   }
 
   /* A picture is drawn round, as a face over a lane reads, ringed in the lane's color. The
@@ -6476,10 +6479,21 @@ export const cardStyles = css`
     grid-column: 1 / -1;
   }
 
+  /* A rule between days stretches to its row, from its start margin to the last lane's end, as the
+     band does; its plain-list width of 100% would run it past both by that margin. */
+  .lane-matrix > .separator,
+  .lane-matrix > .week-separator,
+  .lane-matrix > .month-separator {
+    width: auto;
+  }
+
+  /* Positioned and isolated for its band, which it draws under its headers ("The ledger"). */
   .lane-matrix > .lane-heads {
     grid-row: 1;
+    position: relative;
+    isolation: isolate;
     align-items: end;
-    padding-bottom: 8px;
+    padding-block: var(--calendar-card-lane-band-pad-top) var(--calendar-card-lane-band-pad-bottom);
   }
 
   /* As tall as the headers, so where the lanes scroll it covers them as they pass the dates. */
@@ -6489,8 +6503,8 @@ export const cardStyles = css`
 
   /* The first week's number, over the dates in the row naming the lanes (renderLaneWeekNumber),
      placed outright as that row is. A date's width and inline paddings keep the date column as
-     wide as it was and center the number over the dates; the bottom padding, the row's 8px and
-     a header's 2px, sets it level with the names. A press beside it reaches the corner. It
+     wide as it was and center the number over the dates; the bottom padding, the band's and a
+     header's 2px, sets it level with the names. A press beside it reaches the corner. It
      scrolls with the days, drawn over a pinned row as it leaves, and stays at the start while
      the lanes scroll. */
   .lane-matrix > .lane-week-number {
@@ -6499,9 +6513,9 @@ export const cardStyles = css`
     display: flex;
     align-items: flex-end;
     width: var(--calendar-card-date-column-width);
-    padding-inline-start: 8px;
-    padding-inline-end: calc(12px - var(--calendar-card-lane-gap));
-    padding-bottom: 10px;
+    padding-inline-start: 16px;
+    padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 2px);
     pointer-events: none;
   }
 
@@ -6521,23 +6535,22 @@ export const cardStyles = css`
     z-index: 3;
   }
 
-  /* Each day keeps the space after it a day table keeps, the last none. */
+  /* Each day keeps the space after it a day table keeps, the last one too, so the lines down the
+     lanes end that far under the last event, as they start that far over the first. */
   .lane-matrix > .lane-day {
     margin-bottom: var(--calendar-card-day-spacing);
   }
 
-  .lane-matrix > .lane-day:last-child {
-    margin-bottom: 0;
-  }
-
   /* The date stays as tall as its row, as a list's date cell does, and its content moves inside
-     it for date_vertical_alignment (see the date column's comment). Its own end padding gives
-     way to the lanes' gap, so the first lane starts where a plain list's events do. */
+     it for date_vertical_alignment (see the date column's comment). It keeps 8px inside the band's
+     edge, which starts 8px in, and 8px from the line beside the dates (the ledger, below), so it
+     stands in the middle between them, as an event keeps 8px from every line. */
   .lane-matrix > .lane-day > .date-column {
     display: flex;
     flex-direction: column;
     justify-content: var(--calendar-card-lane-date-justify, center);
-    padding-inline-end: calc(12px - var(--calendar-card-lane-gap));
+    padding-inline-start: 16px;
+    padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
   }
 
   .lane-matrix > .lane-day > .lane-cell {
@@ -6632,14 +6645,51 @@ export const cardStyles = css`
     }
   }
 
+  /* The area's first 8px, where nothing starts (the band, the dates and the days' rules all begin
+     past it), is cut while the lanes scroll, so a day's rule scrolled under the dates never shows
+     before the band's rounded start. */
+  ha-card.lanes-scroll .content-container {
+    -webkit-mask-image: linear-gradient(to right, transparent 8px, #000 8px);
+    mask-image: linear-gradient(to right, transparent 8px, #000 8px);
+  }
+
+  ha-card.lanes-scroll .content-container:dir(rtl) {
+    -webkit-mask-image: linear-gradient(to left, transparent 8px, #000 8px);
+    mask-image: linear-gradient(to left, transparent 8px, #000 8px);
+  }
+
   ha-card.lanes-scroll .content-container[data-lanes-beyond] {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
   }
 
   ha-card.lanes-scroll .content-container[data-lanes-beyond]:dir(rtl) {
-    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
-    mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(
+      to left,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to left,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
   }
 
   /* The row naming the lanes stays at the top of a scrolling events area (head-pin.ts). */
@@ -6671,13 +6721,41 @@ export const cardStyles = css`
 
   .column-grid.with-lanes > .lane-header,
   .column-grid.with-lanes .column-lanes > .lane-cell {
-    border-top: 1px solid var(--divider-color);
-    padding-block: 6px;
+    padding-block: var(--calendar-card-lane-row-pad-top) var(--calendar-card-lane-row-pad-bottom);
   }
 
+  /* The room a picture's ring takes above it, as a header's own padding keeps elsewhere, so the
+     ring's edge and a lane's first event start level: the top of a tinted event, or of an
+     untinted one's accent bar, which stands 2px in (.event-first > .event-accent-bar). Only a
+     tint writes the bar's inset. Its start takes what the rail's gutter adds at its end, so a
+     picture and a name stand in the middle between the band's edge and the rail, as List's dates
+     do. */
   .column-grid.with-lanes > .lane-header {
     grid-column: 1;
     justify-content: flex-start;
+    padding-top: calc(
+      var(--calendar-card-lane-row-pad-top) +
+        4px - min(var(--calendar-card-event-accent-bar-inset, 0px), 2px)
+    );
+    padding-inline-start: calc(2px + (var(--calendar-card-column-gap) - 1px) / 2);
+  }
+
+  /* The track is 72px, too narrow for many a name on one line, so a name takes two before it is
+     cut short, broken between words where it can be: "Trash pickup" whole rather than
+     "Trash pic…". */
+  .column-grid.with-lanes > .lane-header > .lane-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    /* Room inside the clamp for marks above the first line, as a clamped title keeps; see "Marks
+       above and below the line". */
+    padding-top: 0.375em;
+    margin-top: -0.375em;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 
   .column-grid.with-lanes .column-lanes > .lane-cell {
@@ -6689,8 +6767,293 @@ export const cardStyles = css`
   .column-grid.with-lanes .column-lanes > .lane-across {
     grid-row: 2 / -1;
     grid-column: 1;
-    border-top-color: transparent;
     pointer-events: none;
+  }
+
+  /* ----- The ledger: band, lines and rail -----
+
+     One language for both layouts, the matrix turned. The row across the top, the lanes' names in
+     List and the days' dates in Columns, sits on a band of the card's own ground, closed by the
+     card's header rule (the 18% one Grid and Month draw under their headers). A light line runs
+     between two lanes, unbroken from the band to the last day (lane_separator_*, the card's rule
+     between parts of one whole, as Month's cells and Grid's hour lines). A rail in the header
+     rule's color stands between the row headers, List's dates and Columns' names, and the first
+     lane or day. Days are ruled as they always were, by the day, week and month rules a card sets,
+     or where it sets no day rule by a quiet one in the header rule's color (LANE_DAY_RULE).
+
+     No line crosses the band: List's lines start under it, and Columns' day lines run down the
+     lanes under it. Each line is an element of its own laid over the grid (renderLaneRules), so it
+     runs the whole way through rather than a piece per day, and a day's rule, drawn later, crosses
+     it. The lines sit in the middle of the gaps, so an event, its accent bar and a to-do's ring
+     keep the same room from the line on either side of them. */
+  .lane-matrix,
+  .column-grid.with-lanes {
+    --calendar-card-lane-paper: var(--calendar-card-background-color, var(--card-background-color));
+    --calendar-card-lane-band: color-mix(
+      in srgb,
+      var(--primary-text-color) 3%,
+      var(--calendar-card-lane-paper)
+    );
+    --calendar-card-lane-head-rule: color-mix(
+      in srgb,
+      var(--primary-text-color) 18%,
+      var(--calendar-card-lane-paper)
+    );
+    --calendar-card-lane-band-radius: 10px;
+    --calendar-card-lane-band-pad-top: 8px;
+    --calendar-card-lane-band-pad-bottom: 8px;
+    --calendar-card-lane-row-pad-top: 9px;
+    --calendar-card-lane-row-pad-bottom: 8px;
+    isolation: isolate;
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .lane-matrix,
+    .column-grid.with-lanes {
+      --calendar-card-lane-band: transparent;
+      --calendar-card-lane-head-rule: var(--divider-color);
+    }
+  }
+
+  .lane-matrix {
+    position: relative;
+  }
+
+  /* List's band: the row naming the lanes, from where the days' rules start to the card's end. */
+  .lane-matrix > .lane-heads::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: 8px 0;
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+    border-start-end-radius: var(--calendar-card-lane-band-radius);
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* Each line from the band's foot to the last day, in the middle of the gap before its lane. */
+  .lane-matrix > :is(.lane-rule, .lane-rail) {
+    position: absolute;
+    grid-row: 2 / auto;
+    inset-block: 0;
+    pointer-events: none;
+  }
+
+  .lane-matrix > .lane-rule {
+    inset-inline-start: calc(
+      -0.5 * (var(--calendar-card-lane-gap) + var(--calendar-card-lane-separator-width))
+    );
+    inline-size: var(--calendar-card-lane-separator-width);
+    background-color: var(--calendar-card-lane-separator-color);
+  }
+
+  .lane-matrix > .lane-rail {
+    inset-inline-start: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
+    inline-size: 1px;
+    background-color: var(--calendar-card-lane-head-rule);
+  }
+
+  /* The days' rules are drawn over the lines between lanes, as they cross them, and over the
+     dates' ground while the lanes scroll, so they still run the card's whole width. */
+  .lane-matrix > :is(.separator, .week-separator, .month-separator, .week-row-table) {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* A lane's events keep 8px from the line on either side, half the gap and this, as Columns'
+     keep from the lines above and below their row (--calendar-card-lane-row-pad-*, less the
+     line itself). */
+  .lane-matrix > .lane-day > .lane-cell {
+    padding-inline: calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2);
+  }
+
+  /* The last lane has no line after it: its events end where the band and the toolbar do. Its
+     header moves its middle as far as that moves the events', keeping 2px for a picture's ring. */
+  .lane-matrix > .lane-day > .lane-cell:not(:has(~ .lane-cell)) {
+    padding-inline-end: 0;
+  }
+
+  .lane-matrix > .lane-heads > .lane-header:last-child {
+    padding-inline-start: calc(2px + 8px - (var(--calendar-card-lane-gap) - 1px) / 2);
+  }
+
+  /* The first day keeps the room under the band's rule that every later day keeps under its own
+     (day_spacing), so the page has one rhythm from the band down. On the date and on each lane's
+     part rather than on the row, so the dates' ground covers it where the lanes scroll. */
+  .lane-matrix > .lane-heads + .lane-day > *,
+  .lane-matrix > .lane-heads + .lane-week-number + .lane-day > * {
+    padding-top: var(--calendar-card-day-spacing);
+  }
+
+  /* While the lanes scroll under the dates, the dates' ground covers what passes under it,
+     the lines included, down to the next date, and the rail stays with the dates. The corner
+     over them carries the band's start, with its rounded corner and its rule. Each date's ground
+     reaches past the rows to the next date (its tail): under the date, and in the strip beside it
+     that carries the rail. What stands between two dates, a rule, a week's row or a month's
+     name, is drawn over that ground, as the next date is over the little the tail overshoots. */
+  .lane-matrix-scrolls > .lane-rail {
+    display: none;
+  }
+
+  .lane-matrix-scrolls > .lane-day > .date-column::before {
+    content: '';
+    position: absolute;
+    inset-block: 100% calc(-1 * var(--calendar-card-lane-date-tail, 0px));
+    inset-inline: 0;
+    background-color: var(--calendar-card-lane-paper);
+    pointer-events: none;
+  }
+
+  .lane-matrix-scrolls > .lane-day > .date-column::after {
+    content: '';
+    position: absolute;
+    inset-block: 0 calc(-1 * var(--calendar-card-lane-date-tail, 0px));
+    inset-inline-end: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
+    inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+    box-sizing: border-box;
+    border-inline-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-paper);
+    pointer-events: none;
+  }
+
+  /* The tail by what follows the day: its own day_spacing below it, then a day's rule and the
+     day_spacing under it, a week's or a month's rule with the spacing either side (one and one and
+     a half times day_spacing, SEPARATOR_SPACING), or a week's row. Half an em, or a name's line,
+     over what a rule's width and a row's height can be, which the next date covers. */
+  .lane-matrix-scrolls > .lane-day {
+    --calendar-card-lane-date-tail: var(--calendar-card-day-spacing);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .separator) {
+    --calendar-card-lane-date-tail: calc(2 * var(--calendar-card-day-spacing) + 0.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .week-separator) {
+    --calendar-card-lane-date-tail: calc(3 * var(--calendar-card-day-spacing) + 0.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .month-separator) {
+    --calendar-card-lane-date-tail: calc(4 * var(--calendar-card-day-spacing) + 0.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .month-separator-labeled) {
+    --calendar-card-lane-date-tail: calc(4 * var(--calendar-card-day-spacing) + 2em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .week-row-table) {
+    --calendar-card-lane-date-tail: calc(var(--calendar-card-day-spacing) + 2em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .week-row-table .month-separator-labeled) {
+    --calendar-card-lane-date-tail: calc(var(--calendar-card-day-spacing) + 3.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-heads > .lane-corner {
+    margin-block: calc(-1 * var(--calendar-card-lane-band-pad-top))
+      calc(-1 * var(--calendar-card-lane-band-pad-bottom));
+  }
+
+  .lane-matrix-scrolls > .lane-heads > .lane-corner::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 8px 0;
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* And the strip beside it, up to where the rail runs below, so a header passing under the
+     dates is cut where an event is. */
+  .lane-matrix-scrolls > .lane-heads > .lane-corner::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
+    inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+    box-sizing: border-box;
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* Columns' band: the week numbers' row and the day headers', across the lane track and every
+     day, under everything else in the grid. It reaches up into the grid's own top padding, so the
+     dates keep the room from its top that List's pictures keep from List's, and down by its rule
+     into the first lane's row, whose first pixel it takes as every other lane's rule takes its
+     row's, so the first lane keeps the room under it the others do. The headers end the same room
+     above that rule as List's names do (a header's padding, and the pixel the rule leaves). */
+  .column-grid.with-lanes {
+    padding-block-start: calc(var(--calendar-card-lane-band-pad-top) + 1px);
+  }
+
+  .column-grid.with-lanes > .day-column > .column-day-header {
+    padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 1px);
+  }
+
+  .column-grid.with-lanes > .lane-band {
+    grid-area: 1 / 1 / 3 / -1;
+    align-self: stretch;
+    margin-block-start: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px));
+    margin-block-end: -1px;
+    z-index: -1;
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+    border-start-end-radius: var(--calendar-card-lane-band-radius);
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  .column-grid.with-lanes > :is(.lane-rule, .lane-rail) {
+    pointer-events: none;
+  }
+
+  /* Each lane's line along the top of its row, across the lane track and every day. */
+  .column-grid.with-lanes > .lane-rule {
+    align-self: start;
+    block-size: var(--calendar-card-lane-separator-width);
+    background-color: var(--calendar-card-lane-separator-color);
+  }
+
+  /* The rail in the gutter before the first day, down every lane's row, drawn over the lanes'
+     lines it crosses so their meeting is not darker than either. */
+  .column-grid.with-lanes > .lane-rail {
+    position: relative;
+    z-index: 1;
+    align-self: stretch;
+    justify-self: start;
+    inline-size: 1px;
+    margin-inline-start: calc(-0.5 * (var(--calendar-card-column-gap) + 1px));
+    background-color: var(--calendar-card-lane-head-rule);
+  }
+
+  /* The lines down the days start under the band's rule rather than on it, whose pixel the first
+     lane's row lends the band, so where they meet is no darker than either. */
+  .column-grid.with-lanes > :is(.lane-rail, .column-separator) {
+    margin-block-start: 1px;
+  }
+
+  /* A day's header, its week's number and its lanes keep from the line on either side of the day
+     the room an event keeps from a lane's line, 8px; the last day, beside no line, ends where the
+     band and the toolbar do. */
+  .column-grid.with-lanes > .day-column > .column-day-header,
+  .column-grid.with-lanes > .day-column > .column-lanes > :is(.lane-cell, .lane-across) {
+    padding-inline: max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
+  }
+
+  .column-grid.with-lanes > .day-column:not(:has(~ .day-column)) > .column-day-header,
+  .column-grid.with-lanes
+    > .day-column:not(:has(~ .day-column))
+    > .column-lanes
+    > :is(.lane-cell, .lane-across) {
+    padding-inline-end: 0;
+  }
+
+  .column-grid.with-lanes > .column-week-number {
+    margin-inline-start: max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
   }
 
   /* ===== GRID VIEW STYLES ===== */

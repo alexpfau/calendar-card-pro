@@ -248,7 +248,7 @@ describe('a list drawing lanes', () => {
   });
 
   it('scrolls its lanes under the dates where they no longer fit, and stops swiping then', async () => {
-    // Two lanes need 24 + 65.5 + 2 × 96 + 6 = 287.5px; a fresh card enters at 303.5px.
+    // Two lanes need 24 + 45.5 + 30.5 + 2 × 112 + 12 = 336px; a fresh card enters at 352px.
     const toolbar = { show: true, navigation: true };
     const { card } = await mount({ toolbar }, 1200);
     const haCard = () => $(card, 'ha-card')!;
@@ -259,7 +259,7 @@ describe('a list drawing lanes', () => {
     expect(haCard().classList.contains('swipe-paging')).toBe(true);
 
     await resize(card, 260);
-    expect(tracks()).toBe('max-content repeat(2, minmax(96px, 1fr))');
+    expect(tracks()).toBe('max-content repeat(2, minmax(112px, 1fr))');
     expect($(card, '.lane-matrix')!.classList.contains('lane-matrix-scrolls')).toBe(true);
     expect(haCard().classList.contains('lanes-scroll')).toBe(true);
     expect(haCard().classList.contains('swipe-paging')).toBe(false);
@@ -296,13 +296,13 @@ describe('a list drawing lanes', () => {
     const { card } = await mount({}, 1200);
     const scrolls = () => $(card, 'ha-card')!.classList.contains('lanes-scroll');
 
-    await resize(card, 272);
+    await resize(card, 320);
     expect(scrolls()).toBe(false);
-    await resize(card, 271);
+    await resize(card, 319);
     expect(scrolls()).toBe(true);
-    await resize(card, 303);
+    await resize(card, 351);
     expect(scrolls()).toBe(true);
-    await resize(card, 304);
+    await resize(card, 352);
     expect(scrolls()).toBe(false);
   });
 
@@ -452,9 +452,11 @@ describe('a list drawing lanes, its weeks numbered', () => {
     show_current_week_number: true,
     week_separator_width: '1px',
   };
-  /** The matrix's children, by class, up to its first day. */
+  /** The matrix's children, by class, up to its first day, the lines laid over them aside. */
   const opening = (card: Card) => {
-    const children = Array.from($(card, '.lane-matrix')!.children);
+    const children = Array.from($(card, '.lane-matrix')!.children).filter(
+      (child) => !child.matches('.lane-rail, .lane-rule'),
+    );
     const first = children.findIndex((child) => child.classList.contains('lane-day'));
     return children.slice(0, first + 1).map((child) => child.classList[0]);
   };
@@ -532,23 +534,27 @@ describe('a list drawing lanes, its weeks numbered', () => {
       );
     };
 
-    // Placed outright, so the row naming the lanes must be too, or it takes the row after.
+    // Placed outright, so the row naming the lanes must be too, or it takes the row after; its
+    // band's padding above and below the headers.
     expect(declarations('.lane-matrix > .lane-heads')).toEqual({
       'grid-row': '1',
+      position: 'relative',
+      isolation: 'isolate',
       'align-items': 'end',
-      'padding-bottom': '8px',
+      'padding-block':
+        'var(--calendar-card-lane-band-pad-top) var(--calendar-card-lane-band-pad-bottom)',
     });
     // A date's width and inline paddings beside the lanes (`.lane-matrix > .lane-day >
-    // .date-column`), and the row's 8px and a header's 2px below it.
+    // .date-column`), and the band's padding and a header's 2px below it.
     expect(declarations('.lane-matrix > .lane-week-number')).toEqual({
       'grid-area': '1 / 1',
       position: 'relative',
       display: 'flex',
       'align-items': 'flex-end',
       width: 'var(--calendar-card-date-column-width)',
-      'padding-inline-start': '8px',
-      'padding-inline-end': 'calc(12px - var(--calendar-card-lane-gap))',
-      'padding-bottom': '10px',
+      'padding-inline-start': '16px',
+      'padding-inline-end': 'max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2))',
+      'padding-bottom': 'calc(var(--calendar-card-lane-band-pad-bottom) + 2px)',
       'pointer-events': 'none',
     });
     expect(declarations('.lane-matrix > .lane-week-number > .week-number')).toEqual({
@@ -613,7 +619,7 @@ describe('columns drawing lanes', () => {
     expect(tomorrow.querySelectorAll('.lane-cell[data-lane]')).toHaveLength(2);
   });
 
-  it('runs a day rule down every lane’s row, and numbers its weeks past the lane track', async () => {
+  it('runs a day rule down every lane’s row under the band, and numbers its weeks past the track', async () => {
     const { card } = await mount({
       view: 'column',
       day_separator_width: '1px',
@@ -621,7 +627,8 @@ describe('columns drawing lanes', () => {
       show_current_week_number: true,
     });
     const rule = $(card, '.column-separator-day')!;
-    expect([rule.style.gridColumn, rule.style.gridRow]).toEqual(['3', '2 / -1']);
+    // From the first lane's row: the band over the dates is never crossed.
+    expect([rule.style.gridColumn, rule.style.gridRow]).toEqual(['3', '3 / -1']);
     const week = $(card, '.column-week-number, .week-number')!.closest<HTMLElement>('[style]')!;
     expect(week.style.gridColumn).toBe('2');
   });
@@ -639,5 +646,106 @@ describe('columns drawing lanes', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(startedIn(dialogs)).toEqual([BEN]);
+  });
+});
+
+/**
+ * The ledger's lines (backlog item 619): a line between each two lanes, the whole way through,
+ * a rail before the first, and a quiet rule between two days where the card sets none.
+ */
+describe('the lines a layout drawing lanes rules them with', () => {
+  /** Each line laid over the lanes: its kind, where it goes, and whether it is read out. */
+  const lines = (card: Card, holder: string) =>
+    $$(card, `${holder} > .lane-rail, ${holder} > .lane-rule`).map((line) => [
+      line.className,
+      line.style.gridColumn,
+      line.style.gridRow,
+      line.getAttribute('aria-hidden'),
+    ]);
+
+  it('rules a list’s lanes apart, the whole way down, with the rail before the first', async () => {
+    const { card } = await mount();
+    expect(lines(card, '.lane-matrix')).toEqual([
+      ['lane-rail', '2', '', 'true'],
+      ['lane-rule', '3', '', 'true'],
+    ]);
+    const matrix = $(card, '.lane-matrix')!.style;
+    expect(matrix.getPropertyValue('--calendar-card-lane-separator-width')).toBe('1px');
+    expect(matrix.getPropertyValue('--calendar-card-lane-separator-color')).toContain(
+      'var(--divider-color) 75%',
+    );
+  });
+
+  it('keeps the unit a width is written in, and draws no line between lanes at zero', async () => {
+    const em = await mount({ lane_separator_width: '0.1em', lane_separator_color: 'red' });
+    const matrix = $(em.card, '.lane-matrix')!.style;
+    expect(matrix.getPropertyValue('--calendar-card-lane-separator-width')).toBe('0.1em');
+    expect(matrix.getPropertyValue('--calendar-card-lane-separator-color')).toBe('red');
+    document.body.replaceChildren();
+
+    // The rail is the frame the band and the days' rules hang on, so it stays.
+    const none = await mount({ lane_separator_width: '0' });
+    expect(lines(none.card, '.lane-matrix').map(([kind]) => kind)).toEqual(['lane-rail']);
+  });
+
+  it('rules a list’s days quietly where the card sets no rule, and not without lanes', async () => {
+    const { card } = await mount();
+    const rules = $$(card, '.lane-matrix > .separator');
+    expect(rules).toHaveLength(1);
+    expect(rules[0].style.borderTopWidth).toBe('1px');
+    // From the attribute: happy-dom's CSSOM drops a `color-mix()` it cannot parse.
+    expect(rules[0].getAttribute('style')).toContain(
+      'border-top-color:color-mix(in srgb, var(--primary-text-color) 18%, var(--calendar-card-lane-paper))',
+    );
+    document.body.replaceChildren();
+
+    // A card that sets a rule draws its own, and one set to zero draws none.
+    const own = await mount({ day_separator_width: '3px', day_separator_color: 'red' });
+    expect($$(own.card, '.lane-matrix > .separator').map((rule) => rule.style.cssText)).toEqual([
+      expect.stringContaining('border-top-width: 3px'),
+    ]);
+    expect($(own.card, '.lane-matrix > .separator')!.style.borderTopColor).toBe('red');
+    document.body.replaceChildren();
+    const zero = await mount({ day_separator_width: '0px' });
+    expect($$(zero.card, '.lane-matrix > .separator')).toHaveLength(0);
+    document.body.replaceChildren();
+
+    // The plain list draws none unless the card sets one, as it always has.
+    const plain = await mount({ lanes: false });
+    expect($$(plain.card, '.separator')).toHaveLength(0);
+  });
+
+  it('lays Columns’ band over its dates and rules its lane rows under it', async () => {
+    const { card } = await mount({ view: 'column' });
+    expect($$(card, '.column-grid.with-lanes > .lane-band')).toHaveLength(1);
+    expect(lines(card, '.column-grid')).toEqual([
+      ['lane-rail', '2', '3 / -1', 'true'],
+      ['lane-rule', '1 / -1', '4', 'true'],
+    ]);
+    // The quiet day rule, from the first lane's row down.
+    const rule = $(card, '.column-separator-day')!;
+    expect([rule.style.gridColumn, rule.style.gridRow]).toEqual(['3', '3 / -1']);
+    document.body.replaceChildren();
+
+    // A week's rule too, its number in the band marking where the week starts.
+    const weeks = await mount({
+      view: 'column',
+      days_to_show: 7,
+      week_separator_width: '2px',
+      show_week_numbers: 'iso',
+    });
+    expect($(weeks.card, '.column-separator-week')!.style.gridRow).toBe('3 / -1');
+    document.body.replaceChildren();
+
+    const none = await mount({ view: 'column', lane_separator_width: '0px' });
+    expect(lines(none.card, '.column-grid').map(([kind]) => kind)).toEqual(['lane-rail']);
+    document.body.replaceChildren();
+
+    // Columns without lanes draw no band, no lines and no rule, and write none of their sizes.
+    const plain = await mount({ view: 'column', lanes: false });
+    expect($$(plain.card, '.lane-band, .lane-rail, .lane-rule, .column-separator-day')).toEqual([]);
+    const grid = $(plain.card, '.column-grid')!.style;
+    expect(grid.getPropertyValue('--calendar-card-column-gap')).toBe('');
+    expect(grid.getPropertyValue('--calendar-card-lane-separator-width')).toBe('');
   });
 });

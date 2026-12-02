@@ -887,7 +887,7 @@
   "lanes.helper": "Ogni calendario mantiene la propria fascia di ogni giorno; i calendari con la stessa corsia ne condividono una.",
   "lanes.aliases": "persone, persona, colonna per persona, affiancati, famiglia, corsie, posizione fissa",
   "min_lane_width": "Larghezza minima corsia",
-  "min_lane_width.helper": "Il valore predefinito è 96px nella lista e 40px nella griglia oraria.",
+  "min_lane_width.helper": "Il valore predefinito è 112px nella lista e 40px nella griglia oraria.",
   "lanes_fallback": "Se le corsie non entrano",
   "lanes_fallback.option.scroll.label": "Scorrile di lato",
   "lanes_fallback.option.list.label": "Mostra la lista semplice",

@@ -8,8 +8,9 @@
  */
 
 import { type FieldId, parseFieldId } from './field-index';
-import type { EditorWorkspace } from './workspace';
+import { type EditorWorkspace, viewForWorkspace } from './workspace';
 import type * as Types from '../../config/types';
+import * as ViewConfig from '../../config/view';
 import { isAccentTextSentinel } from '../../utils/entity-colors';
 
 /** Resolves one of the editor's own strings by its literal key, with its values. */
@@ -158,6 +159,15 @@ export function unsetWord(
       return t('value.no_limit');
     case 'skip_first_events':
       return t('value.none');
+    // Unset, a layout drawing lanes as columns or rows rules its days quietly and any other
+    // draws no rule (`ViewConfig.daySeparatorRule`); Layout Defaults reaches both.
+    case 'day_separator_width': {
+      const view = where.workspace === undefined ? undefined : viewForWorkspace(where.workspace);
+      if (view === undefined) return t('value.none_or_lane_day_rule');
+      return where.config?.lanes === true && ViewConfig.VIEW_SCOPE.lane_separator_width.has(view)
+        ? t('value.lane_day_rule')
+        : t('value.none');
+    }
     default:
       return undefined;
   }

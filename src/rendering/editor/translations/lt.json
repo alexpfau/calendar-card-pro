@@ -889,7 +889,7 @@
   "lanes.helper": "Kiekvienas kalendorius kiekvieną dieną turi savo dalį; tos pačios juostos kalendoriai dalijasi viena.",
   "lanes.aliases": "žmonės, asmuo, stulpelis kiekvienam asmeniui, greta, šeima, juostos, fiksuota vieta",
   "min_lane_width": "Mažiausias juostos plotis",
-  "min_lane_width.helper": "Numatytasis plotis sąraše yra 96px, laiko tinklelyje – 40px.",
+  "min_lane_width.helper": "Numatytasis plotis sąraše yra 112px, laiko tinklelyje – 40px.",
   "lanes_fallback": "Kai juostos netelpa",
   "lanes_fallback.option.scroll.label": "Slinkti į šoną",
   "lanes_fallback.option.list.label": "Rodyti paprastą sąrašą",
