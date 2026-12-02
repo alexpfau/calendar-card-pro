@@ -95,16 +95,20 @@ describe('natural scrolling label width reservation', () => {
     expect(summary.hasAttribute('data-scroll-labels')).toBe(true);
   });
 
-  it('withholds a reservation until an image label is loaded and measurable', () => {
+  it('withholds a reservation while an image label has no box, not while it loads in its square', () => {
     metrics();
     const { summary, title, bounds } = row(50);
     const image = document.createElement('img');
     image.className = 'label-image';
     summary.insertBefore(image, title);
-    vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(bounds(44, 20));
+    const imageBox = vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(bounds(44, 0));
     Object.defineProperty(image, 'complete', { configurable: true, value: false });
     reserveScrollingLabelWidths([title]);
     expect(summary.hasAttribute('data-scroll-labels')).toBe(false);
+    // Still loading, held in the square the stylesheet keeps for it until it has a shape.
+    imageBox.mockReturnValue(bounds(44, 20));
+    reserveScrollingLabelWidths([title]);
+    expect(summary.hasAttribute('data-scroll-labels')).toBe(true);
     Object.defineProperties(image, {
       complete: { configurable: true, value: true },
       naturalWidth: { configurable: true, value: 20 },
