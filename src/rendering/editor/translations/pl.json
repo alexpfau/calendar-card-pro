@@ -995,7 +995,7 @@
   "todos.sidebar_mode.option.today.label": "Dzisiaj",
   "todos.sidebar_mode.aliases": "tryb, tryb początkowy",
   "todos.sidebar_min_rows": "Minimalna liczba wierszy",
-  "todos.sidebar_min_rows.helper": "W trybie „Listy” każda lista zachowuje co najmniej tyle wierszy; w trybie „Dzisiaj” robi to sekcja „Nadchodzące”, gdy jest miejsce.",
+  "todos.sidebar_min_rows.helper": "W trybie „Listy” każda lista, a w trybie „Dzisiaj” każda sekcja zachowuje co najmniej tyle wierszy, zanim pasek boczny zacznie się przewijać.",
   "todos.sidebar_min_rows.aliases": "wiersze, pozycje na listę, ile",
   "todos.show_completed": "Pokaż ukończone zadania",
   "todos.show_completed.helper": "Ukończone zadania pozostają przygaszone w swoim dniu.",

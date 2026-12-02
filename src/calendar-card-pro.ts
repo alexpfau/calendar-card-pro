@@ -74,7 +74,7 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import type { TodoCalendar, TodoHost, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
@@ -1859,6 +1859,7 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       },
       openDay: (date, anchor) => this._openDayPanel(date, anchor, false, true),
+      openPeek: (peek, anchor) => this._openTodoPeek(peek, anchor),
       leftOpen: () => this._sidebarShown,
       toggleLeft: () => this._toggleLeft(),
     };
@@ -1960,7 +1961,8 @@ class CalendarCardPro extends LitElement {
   private _dayPanelOrigin: {
     view: Types.EffectiveView;
     anchor: HTMLElement;
-    day: Date;
+    /** The day it lists; none for a sidebar block's peek (`_openTodoPeek`). */
+    day?: Date;
   } | null = null;
 
   /** Whether the sidebar docks at the width measured last, and whether it shows (spec §6.2). */
@@ -3421,19 +3423,14 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What a card with lists draws beside or in place of the calendar: the docked sidebar's region,
-   * the To-dos view while it shows, and the title row holding + and the minimal switcher where no
-   * toolbar draws one. Undefined on a card without lists, which keeps the card's own template.
+   * The to-do surfaces' type: the card's own event and time sizes in every layout, never a
+   * layout's, written on their regions and on a sidebar block's peek. A CSS-wide keyword other than
+   * initial reaches for the value the host inherits (todos/styles.ts), as it does on ha-card where
+   * no layout's applies.
    *
-   * @returns The structure, or undefined
+   * @returns The custom properties
    */
-  private _todoStructure(): Render.TodoStructure | undefined {
-    if (this._todoSetup.kind === 'none') return undefined;
-    const name = this._haString('panel.todo') ?? 'To-do lists';
-    const showing = this._showsTodos;
-    // The to-do surfaces' type: the card's own event and time sizes in every layout, never a
-    // layout's, written on their regions. A CSS-wide keyword other than initial reaches for the
-    // value the host inherits (todos/styles.ts), as it does on ha-card where no layout's applies.
+  private _todoSurfaceType(): Record<string, string> {
     const surfaceType: Record<string, string> = {};
     for (const [key, property, host] of [
       ['event_font_size', '--calendar-card-font-size-event', '--todo-host-font-size-event'],
@@ -3447,6 +3444,21 @@ class CalendarCardPro extends LitElement {
           ? 'initial'
           : `var(${host})`;
     }
+    return surfaceType;
+  }
+
+  /**
+   * What a card with lists draws beside or in place of the calendar: the docked sidebar's region,
+   * the To-dos view while it shows, and the title row holding + and the minimal switcher where no
+   * toolbar draws one. Undefined on a card without lists, which keeps the card's own template.
+   *
+   * @returns The structure, or undefined
+   */
+  private _todoStructure(): Render.TodoStructure | undefined {
+    if (this._todoSetup.kind === 'none') return undefined;
+    const name = this._haString('panel.todo') ?? 'To-do lists';
+    const showing = this._showsTodos;
+    const surfaceType = this._todoSurfaceType();
     const style: Record<string, string> = {};
     const classes: string[] = [];
     if (showing && this._todoSetup.kind === 'mixed' && !this._isBeingEdited) {
@@ -6473,6 +6485,75 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Opens a sidebar block's peek (backlog item 559): the Day Panel fed a list's or a section's
+   * to-dos, which `todos.js` draws in the panel's root. It opens past the sidebar's edge, on its
+   * "+N more" line, so the block it peeks into stays in view, and belongs to that line, closing
+   * as a day's panel does with its own; focus comes back to it. Its rows are to-dos, which answer
+   * presses themselves, so it runs nothing on an event, and its title, where the To-dos view is
+   * reachable, opens the block there once it has gone.
+   *
+   * @param peek - The block, read live
+   * @param anchor - Its "+N more"
+   */
+  private _openTodoPeek(peek: TodoPeek, anchor: HTMLElement): void {
+    if (this._isBeingEdited) return;
+    this._dayPanel?.close();
+    this._dayPanelOrigin = { view: this.effectiveView, anchor };
+    anchor.focus({ preventScroll: true });
+    const line = anchor.getBoundingClientRect();
+    const aside = anchor.closest('.todo-sidebar')?.getBoundingClientRect();
+    const origin = originOf(anchor);
+    const route = peek.route;
+    const params: DayPanel.DayPanelParams = {
+      source: {
+        rows: () => {
+          const root = this._dayPanel?.root();
+          if (root) this._todos?.attachStyles(root);
+          return peek.rows() as TemplateResult;
+        },
+        titleFit: () => ({ cutLines: 0, capped: false, oneLine: false }),
+        styles: () => {
+          const ring = peek.ring();
+          return {
+            ...Styles.generateCustomPropertiesObject(this.effectiveConfig),
+            ...this._todoSurfaceType(),
+            ...(ring && { '--calendar-card-todo-ring': ring }),
+          };
+        },
+        title: () => peek.title(),
+        language: () => this.effectiveLanguage,
+        head: () => peek.head(),
+        titleColor: () => peek.titleColor(),
+        attach: (panel) => {
+          this._dayPanel = panel;
+          return () => {
+            if (this._dayPanel !== panel) return;
+            this._dayPanel = null;
+            this._dayPanelOrigin = null;
+            peek.closed();
+          };
+        },
+        activate: () => undefined,
+        ...(route && { dayButton: () => ({}), tapDay: () => route() }),
+      },
+      title: peek.title(),
+      anchor: origin && {
+        ...origin,
+        rect: aside ? new DOMRect(aside.left, line.top, aside.width, line.height) : line,
+      },
+      dark: this._panelsDark(),
+      language: this.effectiveLanguage,
+    };
+    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
+    (showDialog as Event & { detail?: unknown }).detail = {
+      dialogTag: DayPanel.DAY_PANEL_TAG,
+      dialogImport: () => customElements.whenDefined(DayPanel.DAY_PANEL_TAG),
+      dialogParams: params,
+    };
+    this.dispatchEvent(showDialog);
+  }
+
+  /**
    * Stops observing grid disclosure targets and cancels any document.fonts work.
    *
    * Clears the ResizeObserver, the pending rAF, the loadingdone listener, and the
@@ -7169,7 +7250,8 @@ class CalendarCardPro extends LitElement {
     // A configuration change can move the month's form at the width it already has.
     this._syncMonthForm();
     // The day panel belongs to the "+N more" it opened from, a wide day's or a narrow list's,
-    // and goes with the form that drew it.
+    // and goes with the form that drew it; a sidebar block's peek, which lists no day, belongs to
+    // its "+N more" alone, whatever form the month is in.
     const origin = this._dayPanelOrigin;
     if (
       this._dayPanel &&
@@ -7179,7 +7261,9 @@ class CalendarCardPro extends LitElement {
           ? origin.view !== this.effectiveView ||
             this._showsTodos ||
             !origin.anchor.isConnected ||
-            (origin.view === 'month' && this._monthNarrow !== this._dayPanelNarrow)
+            (origin.view === 'month' &&
+              origin.day !== undefined &&
+              this._monthNarrow !== this._dayPanelNarrow)
           : this.effectiveView !== 'month' || this._monthNarrow !== this._dayPanelNarrow))
     ) {
       this._dayPanel.close();

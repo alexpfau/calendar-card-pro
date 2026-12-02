@@ -74,8 +74,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-add-press: rgba(0, 0, 0, 0.16);
     }
 
+    /* A list's name in its heading ink, and the Day Panel's title where a sidebar block's peek
+       names its block in it (backlog item 559), mixed from the ring the panel's head passes on. */
     .todo-list-heading,
-    .todo-clear {
+    .todo-clear,
+    .day-panel-title {
       --todo-heading-ink: color-mix(
         in srgb,
         var(--calendar-card-todo-ring, var(--primary-color)) 30%,
@@ -122,7 +125,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-panel,
       .todo-cal,
       .todo-list-heading,
-      .todo-clear {
+      .todo-clear,
+      .day-panel-title {
         --todo-overdue-ink: var(--primary-text-color);
         --todo-error-ink: var(--primary-text-color);
         --todo-heading-ink: var(--primary-text-color);
@@ -159,7 +163,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-add-press: color-mix(in srgb, var(--todo-add-away) 16%, transparent);
       }
       .todo-list-heading,
-      .todo-clear {
+      .todo-clear,
+      .day-panel-title {
         --todo-heading-ink: color-mix(
           in oklab,
           var(--calendar-card-todo-ring, var(--primary-color)) 45%,
@@ -193,7 +198,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
       }
       .todo-list-heading,
-      .todo-clear {
+      .todo-clear,
+      .day-panel-title {
         --todo-heading-ink: oklab(
           from
             color-mix(
@@ -827,12 +833,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
 
       .todo-sb .todo-row > .todo-body:focus-visible,
-      .todo-view-surface .todo-row > .todo-body:focus-visible {
+      .todo-view-surface .todo-row > .todo-body:focus-visible,
+      .todo-peek .todo-row > .todo-body:focus-visible {
         outline: none;
       }
 
       .todo-sb .todo-row:has(> .todo-body:focus-visible),
-      .todo-view-surface .todo-row:has(> .todo-body:focus-visible) {
+      .todo-view-surface .todo-row:has(> .todo-body:focus-visible),
+      .todo-peek .todo-row:has(> .todo-body:focus-visible) {
         outline: var(--todo-row-focus-ring);
         outline-offset: -2px;
       }
@@ -3907,6 +3915,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .day-panel-rows {
       --todo-row-wash-hover: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
       --todo-row-wash-pressed: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+      /* A sidebar block's peek draws the sidebar's rows here (backlog item 559), which ring under
+         the keyboard in an event's ring, as on the card (the seams' EVENT_FOCUS_RING). */
+      --todo-row-focus-ring: 2px solid var(--calendar-card-line-color-vertical);
     }
 
     @supports not (color: color-mix(in srgb, red, blue)) {

@@ -15,6 +15,8 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
 import { todoStyles } from '../src/todos/styles';
@@ -418,7 +420,7 @@ describe('the sidebar', () => {
     expect($(card, '.todo-sb-block[data-block-key] .todo-sb-more')).toBeNull();
   });
 
-  it('says under a list cut short how many more it holds, and opens the list from there', async () => {
+  it('says under a list cut short how many more it holds, and opens its peek from there', async () => {
     const card = await mount(CARD, home());
     await measure(card, { height: 400 });
     const line = (block: string) => $(card, `[data-block-key="${block}"] > .todo-sb-more`);
@@ -429,21 +431,40 @@ describe('the sidebar', () => {
     expect(line(`list:${CHORES}`)?.previousElementSibling?.classList.contains('todo-rows')).toBe(
       true,
     );
+    // It opens the list's peek, as a day's opens its Day Panel (backlog item 559).
+    expect(line(`list:${SHOPPING}`)?.getAttribute('aria-haspopup')).toBe('dialog');
     await press(card, `[data-block-key="list:${SHOPPING}"] > .todo-sb-more`);
-    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: `list:${SHOPPING}` });
+    expect(requests.map((each) => each.dialogTag)).toEqual([DAY_PANEL_TAG]);
+    expect(choices()).toEqual([]);
+  });
 
-    // Today mode cuts Coming Up alone, and its line opens Scheduled: 400 px less three headers
-    // leaves 4 two-line rows of 60 px, Overdue's one and Today's two leaving one, under Coming
-    // Up's minimum of 2, so it keeps its heading and says both are there.
-    await press(card, '.view-switcher-segment[data-view="month"]');
+  it('shares Today mode’s room as Lists mode does, cutting any section (559)', async () => {
+    // Five overdue to-dos, two today, two coming up: 600 px less three 45 px headers leaves seven
+    // two-line rows of 60 px. Each section keeps its minimum of 2, Overdue takes the one left, and
+    // with its "+N more" line taken out of the room it still has three: "+2 more".
+    const overdue = [15, 16, 17, 18, 19].map((day) =>
+      pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+    );
+    const chores = [
+      ...overdue,
+      pushed('t1', 'Take out the recycling', { due: '2026-11-20T18:00:00Z' }),
+      pushed('b1', 'Bins out', { due: '2026-11-20' }),
+      pushed('v1', 'Vacuum', { due: '2026-11-21' }),
+      pushed('p1', 'Paint the fence', { due: '2026-11-24' }),
+    ];
+    const card = await mount(CARD, home(), 1200, { chores });
     await press(card, '.todo-sb-segment[data-mode="today"]');
-    await measure(card, { height: 400 });
-    expect(drawn(card, 'coming')).toEqual([]);
-    expect(text(line('coming'))).toBe('+2 more');
-    expect(line('overdue')).toBeNull();
+    await measure(card, { height: 600 });
+    const line = (key: string) => $(card, `[data-block-key="${key}"] > .todo-sb-more`);
+    expect(drawn(card, 'overdue')).toEqual(['o15', 'o16', 'o17']);
+    expect(text(line('overdue'))).toBe('+2 more');
+    expect(drawn(card, 'today')).toEqual(['b1', 't1']);
+    expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
     expect(line('today')).toBeNull();
-    await press(card, '[data-block-key="coming"] > .todo-sb-more');
-    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'scheduled' });
+    expect(line('coming')).toBeNull();
+    // Overdue's line opens its peek, as a list's does.
+    await press(card, '[data-block-key="overdue"] > .todo-sb-more');
+    expect(requests.map((each) => each.dialogTag)).toEqual([DAY_PANEL_TAG]);
   });
 
   it('keeps a list’s "+N more" line while held, empty once nothing is hidden', async () => {
@@ -540,15 +561,20 @@ describe('the sidebar', () => {
     );
   });
 
-  it('draws "+N more" as text, not a button, where the To-dos view is not reachable', async () => {
+  it('opens a peek from "+N more" even where the To-dos view is not reachable', async () => {
     const card = await mount(
       { ...CARD, toolbar: { show: true, view_switcher_layouts: ['month', 'list'] } },
       home(),
     );
     await measure(card, { height: 400 });
     const line = $(card, `[data-block-key="list:${CHORES}"] > .todo-sb-more`)!;
-    expect(line.localName).toBe('div');
+    // The peek needs no view to show the rest; its name, which would open the list, is no route.
+    expect(line.localName).toBe('button');
     expect(text(line)).toBe('+3 more');
+    await press(card, `[data-block-key="list:${CHORES}"] > .todo-sb-more`);
+    const params = requests.find((each) => each.dialogTag === DAY_PANEL_TAG)
+      ?.dialogParams as DayPanelParams;
+    expect(params.source.dayButton).toBeUndefined();
     // Its chips are read with its heading here, where no route's label says them.
     expect(
       $(card, `[data-block-key="list:${CHORES}"] .todo-counts`)?.hasAttribute('aria-hidden'),
@@ -1957,5 +1983,436 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       '--todo-ring-size: 1.1em',
       'font-size: var(--calendar-card-font-size-event)',
     ]);
+  });
+});
+
+//-----------------------------------------------------------------------------
+// A BLOCK'S PEEK (backlog item 559)
+//-----------------------------------------------------------------------------
+
+describe('a sidebar block’s peek', () => {
+  /** Presses a block's "+N more" and shows the Day Panel it asks for, as Home Assistant would. */
+  const peek = async (card: Card, at: Home, key: string) => {
+    const before = requests.length;
+    $(card, `[data-block-key="${key}"] > button.todo-sb-more`)!.click();
+    await settle([card]);
+    const asked = requests.slice(before).filter((each) => each.dialogTag === DAY_PANEL_TAG);
+    expect(asked).toHaveLength(1);
+    const panel = document.createElement(DAY_PANEL_TAG) as HTMLElement & {
+      hass?: unknown;
+      updateComplete?: Promise<unknown>;
+      showDialog(params: DayPanelParams): void;
+    };
+    panel.hass = at.hass;
+    panel.showDialog(asked[0].dialogParams as DayPanelParams);
+    document.body.appendChild(panel);
+    await settle([card, panel]);
+    return panel;
+  };
+  const rowsOf = (panel: HTMLElement) =>
+    [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-peek .todo-row')].map((row) => ({
+      title: text(row.querySelector('.todo-title')),
+      meta: text(row.querySelector('.todo-meta')) ?? '',
+    }));
+  /** Whether the peek is open: its modal open, and the card holding it as its Day Panel. */
+  const isOpen = (card: Card, panel: HTMLElement) =>
+    !!panel.shadowRoot!.querySelector('dialog')?.open &&
+    (card as unknown as { _dayPanel: unknown })._dayPanel !== null;
+  const bodyOf = (panel: HTMLElement, title: string) =>
+    [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-peek .todo-body')].find((body) =>
+      (text(body.querySelector('.todo-title')) ?? '').endsWith(title),
+    );
+  const focusedTitle = (panel: HTMLElement) => {
+    const active = panel.shadowRoot!.activeElement as HTMLElement | null;
+    return active?.classList.contains('day-panel-close')
+      ? 'Close'
+      : text(active?.querySelector('.todo-title') ?? null);
+  };
+  const more = (card: Card) => $(card, `[data-block-key="list:${CHORES}"] > .todo-sb-more`);
+
+  it('shows every to-do a list holds, two lines a row, its name opening the list', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    expect(drawn(card, `list:${CHORES}`)).toHaveLength(3);
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const root = panel.shadowRoot!;
+    expect(text(root.querySelector('#day-panel-day'))).toBe('Chores');
+    // Every open to-do, in the block's order, with the list page's whole due words.
+    expect(rowsOf(panel)).toEqual([
+      { title: 'Water the plants', meta: 'Overdue, Thu 19' },
+      { title: 'Bins out', meta: 'Today' },
+      { title: 'Take out the recycling', meta: '18:00' },
+      { title: 'Vacuum', meta: 'Tomorrow' },
+      { title: 'Paint the fence', meta: 'Tue' },
+      { title: 'Dust the shelves', meta: '' },
+    ]);
+    // Its counts before Close, said in words for assistive technology.
+    expect(text(root.querySelector('.day-panel-head .todo-visually-hidden'))).toBe(
+      '6 to-dos, 1 overdue',
+    );
+    // Its name opens the list, once the panel has gone.
+    (root.querySelector('.day-panel-add') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    expect(choices()[0]).toMatchObject({ surface: 'todos', destination: `list:${CHORES}` });
+  });
+
+  it('names its block in its header’s heading ink, which the to-do stylesheet mixes', async () => {
+    const ink = (panel: HTMLElement) => {
+      const root = panel.shadowRoot!;
+      const title = root.querySelector<HTMLElement>('.day-panel-title')!;
+      return {
+        color: title.style.color,
+        ring: root
+          .querySelector<HTMLElement>('.day-panel-head')!
+          .style.getPropertyValue('--calendar-card-todo-ring'),
+        mixed: getComputedStyle(title).getPropertyValue('--todo-heading-ink').trim(),
+      };
+    };
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const header = $(card, `[data-block-key="list:${CHORES}"] .todo-list-heading`)!;
+    // The list's color reaches the title, and the stylesheet mixes the same ink there as on the
+    // header, in whichever tier the browser draws.
+    expect(ink(await peek(card, at, `list:${CHORES}`))).toEqual({
+      color: 'var(--todo-heading-ink)',
+      ring: header.style.getPropertyValue('--calendar-card-todo-ring'),
+      mixed: getComputedStyle(header).getPropertyValue('--todo-heading-ink').trim(),
+    });
+    expect(header.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+  });
+
+  it('keeps its "+N more" while open, though what it hid is done elsewhere', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const anchor = more(card)!;
+    const panel = await peek(card, at, `list:${CHORES}`);
+    // Every to-do it hid, completed elsewhere: the line counts none, and stays the peek's anchor.
+    const done = new Set(['v1', 'p1', 'd1']);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        done.has((item as { uid: string }).uid) ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card, panel]);
+    expect(more(card)).toBe(anchor);
+    expect(anchor.tagName).toBe('BUTTON');
+    expect(isOpen(card, panel)).toBe(true);
+    // Once the peek has gone and the sidebar let go, the line is the sidebar's own again: held with
+    // nothing hidden, it is empty.
+    (panel.shadowRoot!.querySelector('.day-panel-close') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS + 1_000);
+    at.fake.push(CHORES, CHORE_ITEMS);
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS + 1_000);
+    await settle([card]);
+    expect(text(more(card))).toBe('+3 more');
+    $(card, '.todo-sb')!.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
+    );
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        done.has((item as { uid: string }).uid) ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await settle([card]);
+    expect(more(card)?.tagName).toBe('DIV');
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  });
+
+  it('stays open as its last hidden to-do is checked off in it, focus back on "+N more"', async () => {
+    const at = home();
+    // Four to-dos, three drawn: "+1 more".
+    const card = await mount(CARD, at, 1200, { chores: CHORE_ITEMS.slice(2) });
+    await measure(card, { height: 400 });
+    expect(text(more(card))).toBe('+1 more');
+    const anchor = more(card)!;
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const ring = () =>
+      bodyOf(panel, 'Vacuum')!
+        .closest('.todo-row')!
+        .querySelector<HTMLInputElement>('input.todo-ring')!;
+    ring().click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card, panel]);
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.slice(2).map((item) =>
+        (item as { uid: string }).uid === 'v1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(more(card)).toBe(anchor);
+    expect(isOpen(card, panel)).toBe(true);
+    // Closed, focus goes back to it; once the sidebar lets go and the line goes, to the list.
+    // A press, after which the panel gives focus back itself, as a browser's modal does after a key.
+    const close = panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-close')!;
+    close.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    close.click();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card, panel]);
+    expect(card.shadowRoot!.activeElement).toBe(anchor);
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS + 1_000);
+    await settle([card]);
+    expect(more(card)).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, `[data-block-key="list:${CHORES}"] h3 button`),
+    );
+  });
+
+  it('hands focus down its rows as one leaves, and to Close after the last (§13.3)', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const without = async (...uids: string[]) => {
+      at.fake.push(
+        CHORES,
+        CHORE_ITEMS.filter((item) => !uids.includes((item as { uid: string }).uid)),
+      );
+      await settle([card, panel]);
+    };
+    // Deleted elsewhere: the next row's details...
+    bodyOf(panel, 'Vacuum')!.focus();
+    await without('v1');
+    expect(focusedTitle(panel)).toBe('Paint the fence');
+    // ...the previous row's, after the last...
+    bodyOf(panel, 'Dust the shelves')!.focus();
+    await without('v1', 'd1');
+    expect(focusedTitle(panel)).toBe('Paint the fence');
+    // ...and Close, once none is left.
+    await without('v1', 'd1', 'w1', 'b1', 't1', 'p1');
+    expect(focusedTitle(panel)).toBe('Close');
+    expect(isOpen(card, panel)).toBe(true);
+  });
+
+  /** Presses a peek row's details and shows the popover they ask for, as Home Assistant would. */
+  const openDetails = async (
+    card: Card,
+    at: Home,
+    panel: Awaited<ReturnType<typeof peek>>,
+    title: string,
+  ) => {
+    const before = requests.length;
+    bodyOf(panel, title)!.focus();
+    bodyOf(panel, title)!.click();
+    await settle([card, panel]);
+    const asked = requests.slice(before).find((each) => each.dialogTag === EVENT_POPOVER_TAG)!;
+    const details = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+      hass?: unknown;
+      updateComplete?: Promise<unknown>;
+      showDialog(params: unknown): void;
+      closeDialog(): boolean;
+    };
+    details.hass = at.hass;
+    details.showDialog(asked.dialogParams);
+    document.body.appendChild(details);
+    await settle([card, panel, details]);
+    return details;
+  };
+  const deleteElsewhere = (at: Home, uid: string) =>
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => (item as { uid: string }).uid !== uid),
+    );
+
+  it('hands focus on from a row that left under its details, once they close', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const details = await openDetails(card, at, panel, 'Vacuum');
+    // Deleted elsewhere while its details are open: focus is theirs until they close.
+    deleteElsewhere(at, 'v1');
+    await settle([card, panel, details]);
+    expect(panel.shadowRoot!.activeElement).toBeNull();
+    details.closeDialog();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card, panel, details]);
+    expect(focusedTitle(panel)).toBe('Paint the fence');
+  });
+
+  it('waits for its details to close, though focus has left them for the page', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const details = await openDetails(card, at, panel, 'Vacuum');
+    // Focus drops to the page while they are still open, as a browser drops it when Delete's
+    // confirm gives way to its spinner, or when the details go inert on their way out; the row
+    // leaves with the write's answer. The peek under the open details takes nothing.
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    (active as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    deleteElsewhere(at, 'v1');
+    await settle([card, panel, details]);
+    expect(panel.shadowRoot!.activeElement).toBeNull();
+    // Closed, their opener gone: the next row's details.
+    details.closeDialog();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card, panel, details]);
+    expect(focusedTitle(panel)).toBe('Paint the fence');
+  });
+
+  it('lets a row that left go where focus has a place of its own', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Vacuum')!.focus();
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-close')!.focus();
+    deleteElsewhere(at, 'v1');
+    await settle([card, panel]);
+    expect(focusedTitle(panel)).toBe('Close');
+    // Later, with focus nowhere, nothing is handed on for a row long gone.
+    panel.shadowRoot!.querySelector<HTMLElement>('.day-panel-close')!.blur();
+    card.requestUpdate();
+    await settle([card, panel]);
+    expect(panel.shadowRoot!.activeElement).toBeNull();
+  });
+
+  it('tries again on its next draw where focus could not move', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Vacuum')!.focus();
+    // A row that takes no focus yet, as one inert under a modal still on its way out does.
+    const focus = HTMLElement.prototype.focus;
+    let refuse = true;
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (refuse && this.closest('.todo-peek')) return;
+      focus.call(this, options);
+    });
+    try {
+      deleteElsewhere(at, 'v1');
+      await settle([card, panel]);
+      expect(panel.shadowRoot!.activeElement).toBeNull();
+      refuse = false;
+      card.requestUpdate();
+      await settle([card, panel]);
+      expect(focusedTitle(panel)).toBe('Paint the fence');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('stays open on the card’s updates after a narrow month’s Day Panel', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    // As a Day Panel opened in a narrow month leaves the card, which nothing resets.
+    (card as unknown as { _dayPanelNarrow: boolean })._dayPanelNarrow = true;
+    const panel = await peek(card, at, `list:${CHORES}`);
+    card.requestUpdate();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card, panel]);
+    expect(isOpen(card, panel)).toBe(true);
+  });
+
+  it('holds the sidebar while open, and lets go once it closes', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    // A to-do added elsewhere draws nothing new in the sidebar, nor in the peek, while it is open.
+    at.fake.push(CHORES, [pushed('a0', 'Air the duvets', { due: '2026-11-18' }), ...CHORE_ITEMS]);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS + 100);
+    await settle([card, panel]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(rowsOf(panel).map((row) => row.title)).not.toContain('Air the duvets');
+    (panel.shadowRoot!.querySelector('.day-panel-close') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS + 1_000);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)[0]).toBe('a0');
+  });
+
+  it('names a section’s rows’ lists, and opens nowhere where the To-dos view is not', async () => {
+    const overdue = [15, 16, 17, 18, 19].map((day) =>
+      pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+    );
+    const at = home();
+    const card = await mount(
+      {
+        ...CARD,
+        todo_lists: [{ entity: CHORES, label: '/local/anna.png' }, SHOPPING],
+        todos: { view_in: 'full_size' },
+      },
+      at,
+      1200,
+      { chores: overdue },
+    );
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, 'overdue');
+    const root = panel.shadowRoot!;
+    expect(text(root.querySelector('#day-panel-day'))).toBe('Overdue');
+    // Its name in the heading ink mixed from the warning color, which a theme's overdue color
+    // overrides.
+    expect(root.querySelector<HTMLElement>('.day-panel-title')!.style.color).toBe(
+      'var(--calendar-card-todo-overdue, var(--todo-heading-ink))',
+    );
+    expect(
+      root
+        .querySelector<HTMLElement>('.day-panel-head')!
+        .style.getPropertyValue('--calendar-card-todo-ring'),
+    ).toBe('var(--warning-color, #ffa600)');
+    expect(rowsOf(panel)).toHaveLength(5);
+    // Each row's list named under its title, its picture leading the line, as in the sidebar.
+    expect(rowsOf(panel)[0].meta).toMatch(/^Chores · /);
+    expect(
+      [...root.querySelectorAll('.todo-peek .todo-meta > .todo-label img')].map((img) =>
+        img.getAttribute('src'),
+      ),
+    ).toEqual(Array(5).fill('/local/anna.png'));
+    // The To-dos view is the full-size card's alone: the name is no button.
+    expect(root.querySelector('.day-panel-add')).toBeNull();
+  });
+
+  it('opens a to-do’s details above it, and checks one off in place, saying so (P4)', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const root = panel.shadowRoot!;
+    const row = (title: string) =>
+      [...root.querySelectorAll<HTMLElement>('.todo-peek .todo-row')].find((each) =>
+        (text(each.querySelector('.todo-title')) ?? '').endsWith(title),
+      )!;
+    // Its details, as a to-do's from a day's Day Panel: above it, which stays.
+    const before = requests.length;
+    (row('Vacuum').querySelector('.todo-body') as HTMLElement).click();
+    // Long enough for a close to have played its way out.
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card, panel]);
+    expect(requests.slice(before).map((each) => each.dialogTag)).not.toContain(DAY_PANEL_TAG);
+    expect(requests.length).toBeGreaterThan(before);
+    expect(isOpen(card, panel)).toBe(true);
+    // Checked off in it: it stays where it is, checked, while the write is on its way...
+    const ring = () => row('Paint the fence').querySelector('input.todo-ring') as HTMLInputElement;
+    ring().click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card, panel]);
+    expect(ring().checked).toBe(true);
+    // ...and where Home Assistant refuses it, the peek says so itself, as the card behind it is
+    // inert.
+    at.fake.calls[at.fake.calls.length - 1].reject({ code: 'failed', message: 'Refused' });
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(text(root.querySelector('.todo-peek [role="status"]'))).toMatch(
+      /^Paint the fence: Not saved/,
+    );
   });
 });

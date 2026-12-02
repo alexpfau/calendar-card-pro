@@ -996,7 +996,7 @@
   "todos.sidebar_mode.option.today.label": "Dnes",
   "todos.sidebar_mode.aliases": "režim, počiatočný režim",
   "todos.sidebar_min_rows": "Minimálny počet riadkov",
-  "todos.sidebar_min_rows.helper": "V režime „Zoznamy“ si každý zoznam ponechá aspoň toľko riadkov; v režime „Dnes“ to platí pre „Nadchádzajúce“, keď je miesto.",
+  "todos.sidebar_min_rows.helper": "V režime „Zoznamy“ si každý zoznam a v režime „Dnes“ každá sekcia ponechá aspoň toľko riadkov, kým sa bočný panel nezačne posúvať.",
   "todos.sidebar_min_rows.aliases": "riadky, položky na zoznam, koľko",
   "todos.show_completed": "Zobraziť dokončené úlohy",
   "todos.show_completed.helper": "Dokončené úlohy zostanú stlmené vo svojom dni.",

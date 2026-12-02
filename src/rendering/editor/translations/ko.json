@@ -886,7 +886,7 @@
   "todos.sidebar_mode.option.today.label": "오늘",
   "todos.sidebar_mode.aliases": "모드, 시작 모드, 표시 모드",
   "todos.sidebar_min_rows": "최소 행 수",
-  "todos.sidebar_min_rows.helper": "‘목록’ 모드에서는 각 목록이 최소한 이 행 수를 유지합니다. ‘오늘’ 모드에서는 공간이 있으면 ‘다가오는 할 일’이 이 행 수를 유지합니다.",
+  "todos.sidebar_min_rows.helper": "‘목록’ 모드에서는 각 목록이, ‘오늘’ 모드에서는 각 섹션이 사이드바가 스크롤되기 전에 최소한 이 행 수를 유지합니다.",
   "todos.sidebar_min_rows.aliases": "행, 행 수, 목록당 항목 수, 개수",
   "todos.show_completed": "완료된 할 일 표시",
   "todos.show_completed.helper": "완료된 할 일이 해당 날짜에 흐리게 표시된 채로 남습니다.",

@@ -225,12 +225,41 @@ export interface TodoHost {
   /** Opens a day's Day Panel beside the control pressed, from any layout (spec §4.7). */
   openDay(date: Date, anchor: HTMLElement): void;
   /**
+   * Opens a peek into a sidebar block beside its "+N more" (backlog item 559): the Day Panel, fed
+   * the block's to-dos rather than a day's. Nothing while the card is being edited.
+   */
+  openPeek(peek: TodoPeek, anchor: HTMLElement): void;
+  /**
    * Whether the left column is open: the sidebar beside the calendar, the rail beside the To-dos
    * view, one state for both (spec §6.3, §7.2).
    */
   leftOpen(): boolean;
   /** Opens or closes it, as `◧` does, and remembers it on this device. */
   toggleLeft(): void;
+}
+
+/**
+ * A sidebar block as the Day Panel draws it (backlog item 559), read live while it is open: a
+ * list, or a section of Today mode, with every to-do it holds.
+ */
+export interface TodoPeek {
+  /** Its name: the list's, or the section's word. */
+  title(): string;
+  /**
+   * The name's color, a rule of the to-do stylesheet's, which mixes the heading ink on the panel's
+   * title as it does on a header; undefined for the panel's own.
+   */
+  titleColor(): string | undefined;
+  /** The color the heading ink is mixed from, a list's or a token; undefined for the primary. */
+  ring(): string | undefined;
+  /** What the panel's head shows before Close: the block's counts. */
+  head(): unknown;
+  /** Its rows, which the to-do stylesheet draws in the panel's root. */
+  rows(): unknown;
+  /** Where its name leads, run once the panel has gone; absent where the To-dos view is not. */
+  route?(): void;
+  /** Called once the panel has closed, however it closed. */
+  closed(): void;
 }
 
 /** What the to-dos on calendar days read of the body on screen (spec §4.1). */
