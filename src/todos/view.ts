@@ -1858,7 +1858,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           two
             ? html`<nav
                 class=${densityOf(session.todos()) === 'compact' ? 'todo-rail density-compact' : 'todo-rail'}
-                style=${styleMap(densityStyle(session.todos()))}
+                style=${styleMap(densityStyle(session.todos(), host.config()))}
                 ?inert=${host.inert()}
                 id="todo-rail"
                 aria-label=${session.t().viewTodos}

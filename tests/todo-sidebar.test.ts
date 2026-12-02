@@ -18,6 +18,7 @@ import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import { stepsFontSize } from '../src/todos/density';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
 import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
@@ -233,9 +234,20 @@ function choices(): Record<string, unknown>[] {
  * The to-do stylesheet's rules, one per selector, with what each declares; rules inside an
  * at-rule are read as though they stood alone, which is all these tests ask of them.
  */
+const ruleCache = new Map<string, Array<{ selector: string; body: string }>>();
+
 function styleRules(
   media: 'screen' | 'forced' = 'screen',
 ): Array<{ selector: string; body: string }> {
+  const cached = ruleCache.get(media);
+  if (cached) return cached;
+  const rules = parseRules(media);
+  ruleCache.set(media, rules);
+  return rules;
+}
+
+/** {@link styleRules}, uncached. */
+function parseRules(media: 'screen' | 'forced'): Array<{ selector: string; body: string }> {
   const sheet = todoStyles(css).cssText.replace(/\/\*[\s\S]*?\*\//g, '');
   // The forced-colors block, read apart: by default left out, so a rule for forced colors never
   // reads as winning in the default rendering; with 'forced', alone.
@@ -271,6 +283,54 @@ function winning(element: Element, property: string): string | undefined {
     if (value !== undefined && (!best || rank >= best.rank)) best = { rank, value };
   }
   return best?.value;
+}
+
+/**
+ * The font size an element draws at, as a browser computes it from the to-do stylesheet and the
+ * inline styles, which happy-dom does not: a custom property is taken from the nearest element
+ * declaring it, inline before the stylesheet, its own var()s substituted there; and a font size
+ * that substitutes to a function of a keyword, such as `max(11px, calc(small - 1px))`, is invalid
+ * at computed-value time, so the element inherits its parent's size, as one declaring none does.
+ * Returns the value as written, `small` or `max(11px, calc(13px - 1px))`.
+ */
+function drawnFontSize(element: Element): string {
+  const up = (at: Element): Element | null =>
+    at.parentElement ?? ((at.getRootNode() as ShadowRoot).host as Element | undefined) ?? null;
+  const declared = (at: Element, property: string): string | undefined =>
+    (at as HTMLElement).style?.getPropertyValue(property).trim() ||
+    winning(at, property) ||
+    undefined;
+  const substitute = (value: string, at: Element): string | undefined => {
+    const start = value.indexOf('var(');
+    if (start === -1) return value;
+    let depth = 0;
+    let end = start + 3;
+    let comma = -1;
+    for (; end < value.length; end++) {
+      if (value[end] === '(') depth++;
+      else if (value[end] === ')' && --depth === 0) break;
+      else if (value[end] === ',' && depth === 1 && comma === -1) comma = end;
+    }
+    const name = value.slice(start + 4, comma === -1 ? end : comma).trim();
+    let found: string | undefined;
+    for (let holder: Element | null = at; holder && found === undefined; holder = up(holder)) {
+      const own = declared(holder, name);
+      if (own !== undefined) found = substitute(own, holder);
+    }
+    const used = found ?? (comma === -1 ? undefined : substitute(value.slice(comma + 1, end), at));
+    if (used === undefined) return undefined;
+    return substitute(value.slice(0, start) + used.trim() + value.slice(end + 1), at);
+  };
+  const own = declared(element, 'font-size');
+  const parent = up(element);
+  const inherit = () => (parent ? drawnFontSize(parent) : 'medium');
+  if (own === undefined || own === 'inherit') return inherit();
+  const value = substitute(own, element)?.replace(/\s+/g, ' ').trim();
+  if (value === undefined) return inherit();
+  const words = value.includes('(')
+    ? value.replace(/[a-z-]+\(/gi, ' ').replace(/[+-]?(?:\d*\.)?\d+[a-z%]*/gi, ' ')
+    : '';
+  return /[a-z]/i.test(words) ? inherit() : value;
 }
 
 /**
@@ -378,8 +438,6 @@ describe('the sidebar', () => {
     // the step more. The probe sets the height every drawn row is held at (--todo-sb-row).
     for (const row of [drawnRow, one]) {
       expect(winning(row, '--todo-sb-least'), row.className).toBe('var(--todo-sb-one)');
-      // What its text inherits where a keyword size leaves the density's steps invalid.
-      expect(winning(row, 'font-size')).toBe('var(--calendar-card-font-size-event, inherit)');
       // The check cell is one line of its title, whatever the row's height (backlog item 512).
       expect(winning(row.querySelector('.todo-check')!, 'block-size')).toBeUndefined();
       // No block padding: a read-only row's check cell sits inside it, and a status line fits.
@@ -1946,6 +2004,99 @@ describe('the sidebar’s text and spacing options (backlog item 605)', () => {
     expect(set(rail)).toEqual(Object.values(STYLED));
     const railRow = $(card, '#todo-rail .todo-rail-row')!;
     expect(winning(railRow, 'font-size')).toBe('var(--todo-sb-name-size)');
+  });
+
+  it.each([
+    [undefined, true],
+    ['12px', true],
+    [' 0.85em ', true],
+    ['85%', true],
+    ['14px !important', true],
+    ['calc(1em + 2px)', true],
+    ['clamp(12px, 2vw, 16px)', true],
+    ['small', false],
+    ['LARGE', false],
+    ['smaller', false],
+    ['math', false],
+    ['inherit', false],
+    ['initial', false],
+    ['var(--theme-size)', false],
+    ['calc(var(--theme-size) * 1.1)', false],
+    ['env(titlebar-area-height)', false],
+    ['14', false],
+    [14, false],
+  ])('steps the card’s font size %j: %s', (size, steps) => {
+    expect(stepsFontSize(size)).toBe(steps);
+  });
+
+  /** What each kind of sidebar text draws at, by where it is. */
+  const drawnSizes = async (card: Card) => {
+    const block = `[data-block-key="list:${CHORES}"]`;
+    const lists = {
+      title: drawnFontSize($(card, `${block} .todo-rows > .todo-row .todo-title`)!),
+      ring: drawnFontSize($(card, `${block} .todo-rows > .todo-row .todo-check`)!),
+      due: drawnFontSize($(card, `${block} .todo-rows > .todo-row .todo-meta`)!),
+      more: drawnFontSize($(card, `${block} .todo-sb-more`)!),
+      counts: drawnFontSize($(card, `${block} .todo-sb-head .todo-count`)!),
+    };
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 300 });
+    const today = drawnFontSize($(card, '.todo-sb-scroll .todo-rows > .todo-row .todo-meta')!);
+    await press(card, '[data-view="todos"]');
+    const rail = drawnFontSize($(card, '#todo-rail .todo-rail-row .todo-count')!);
+    return { ...lists, today, rail };
+  };
+
+  it('draws the secondary text at a keyword time size as it is, beside a keyword event size', async () => {
+    const card = await mount(
+      { ...CARD, event_font_size: 'large', time_font_size: 'small' },
+      home(),
+    );
+    await measure(card, { height: 300 });
+    expect(await drawnSizes(card)).toEqual({
+      title: 'large',
+      ring: 'large',
+      due: 'small',
+      more: 'small',
+      counts: 'small',
+      today: 'small',
+      rail: 'small',
+    });
+  });
+
+  it('steps a length time size by its density, and leaves an author’s size as written', async () => {
+    const card = await mount(
+      {
+        ...CARD,
+        event_font_size: '17px',
+        time_font_size: 'small',
+        todos: { sidebar_density: 'compact', sidebar_secondary_font_size: '0.8em' },
+      },
+      home(),
+    );
+    await measure(card, { height: 300 });
+    expect(await drawnSizes(card)).toEqual({
+      title: 'max(12.5px, calc(17px * 0.9))',
+      ring: 'max(12.5px, calc(17px * 0.9))',
+      due: '0.8em',
+      more: '0.8em',
+      counts: '0.8em',
+      today: '0.8em',
+      rail: '0.8em',
+    });
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      ...CARD,
+      event_font_size: 'larger',
+      time_font_size: '13px',
+    });
+    await settle([card]);
+    await measure(card, { height: 301 });
+    expect(drawnFontSize($(card, '.todo-sb .todo-rows > .todo-row .todo-meta')!)).toBe(
+      'max(11px, calc(13px - 1px))',
+    );
+    expect(drawnFontSize($(card, '.todo-sb .todo-rows > .todo-row .todo-title')!)).toBe('larger');
   });
 
   it('refuses a value that would write a declaration of its own', async () => {

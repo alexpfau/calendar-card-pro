@@ -1607,7 +1607,7 @@ export function createSidebar(
           '--todo-sb-give-gap': px(give.gap),
           '--todo-sb-give-foot': px(give.foot),
           '--todo-sb-panel-end': px(panelEnd),
-          ...densityStyle(todos),
+          ...densityStyle(todos, host.config()),
         })}
         ?inert=${host.inert()}
         @pointerdown=${(ev: Event) => {

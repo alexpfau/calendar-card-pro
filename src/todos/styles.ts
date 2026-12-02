@@ -2149,8 +2149,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       to the rows, headers and gaps on top of these (--todo-sb-give-*, density.ts says how far each
       grows), and the author's style members set their parts over either (density.ts ›
       densityStyle). Default reads the card's event and time sizes a pixel smaller, on rows of 32px;
-      Compact nine tenths of them, on rows of 28px. A row height the author set is a row's least
-      height in either, never under 24px, and a two-line row takes the density's step more.
+      Compact nine tenths of them, on rows of 28px. A card size no calc() can step, a keyword such as
+      large, is set over either as it is (density.ts › stepsFontSize), since the step would be
+      invalid and the text would inherit some other size. A row height the author set is a row's
+      least height in either, never under 24px, and a two-line row takes the density's step more.
     */
     .todo-sb.todo-surface {
       --todo-sb-tab-size: 13px;
@@ -2674,14 +2676,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       a read-only row holds its check cell inside the button, and a failed save's status line under
       the title still fits, so a row never grows while the sidebar is held. The probes' rows take
       their least heights, so --todo-sb-row and the fill count at them.
-      The row's own type is the card's event size, which none of its text reads: a keyword size such
-      as large leaves the density's steps on it nothing to calculate with, and its ring, title and
-      secondary text then inherit this instead, unstepped.
     */
     .todo-sb .todo-row {
       --todo-sb-least: calc(var(--todo-sb-one) + var(--todo-sb-two-step));
       min-block-size: var(--todo-sb-least);
-      font-size: var(--calendar-card-font-size-event, inherit);
     }
 
     .todo-sb .todo-row.todo-sb-one,

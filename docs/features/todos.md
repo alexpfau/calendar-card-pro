@@ -454,7 +454,7 @@ todos:
 
 - **Default** draws titles 1 px under `event_font_size` and due words 1 px under
   `time_font_size`, one-line rows from 32 px and list headers from 32 px. **Compact** draws them at
-  90% and its rows from 28 px.
+  90% and its rows from 28 px. A keyword size such as `large`, or a `var()`, is drawn as written.
 - With only a few to-dos, every row, header and gap grows to its most, up to rows of 40 px, or 36
   in `compact`, and the sidebar's shaded panel ends under the last list rather than running on to
   the bottom of the card. With more, the spacing shrinks back toward the least sizes before any
