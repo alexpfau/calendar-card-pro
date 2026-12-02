@@ -8008,13 +8008,18 @@ class CalendarCardPro extends LitElement {
     // of its own holds, and otherwise its floor and caps decide (spec §8.5, `_todoStructure`).
     if (this._todoSetup.kind === 'todo-only') {
       const { card_height: height, card_max_height: max } = this.config;
+      const cap: Record<string, string> = max && max !== 'none' ? { 'max-height': max } : {};
       return {
         ...this._customProperties(),
         ...(this._holdsSectionsSlot
           ? CardSize.FILL_CARD
           : height && height !== 'auto'
-            ? { height, ...CardSize.FILL_CARD, ...(max && max !== 'none' && { 'max-height': max }) }
-            : {}),
+            ? { height, ...CardSize.FILL_CARD, ...cap }
+            : // From 720 px the floor caps it, under the viewport's cap too, which an inline
+              // max-height would override (`todo-floor`); narrower, its own cap, as any card's.
+              (this._cardWidthPx ?? 0) >= TodoConfig.DOCK_MIN_WIDTH
+              ? {}
+              : cap),
       };
     }
     return {

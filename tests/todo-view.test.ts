@@ -2226,6 +2226,37 @@ describe('a to-do-only card', () => {
     expect($(card, 'ha-card')?.classList.contains('todo-floor')).toBe(true);
   });
 
+  it('keeps card_max_height at every width, in its floor’s cap from 720 px', async () => {
+    const at = home();
+    const sized = async (width: number) => {
+      const card = document.createElement('calendar-card-pro-dev') as Card;
+      card.setConfig({
+        type: 'custom:calendar-card-pro',
+        todo_lists: [CHORES],
+        card_max_height: '400px',
+      });
+      card.hass = at.hass;
+      document.body.appendChild(card);
+      await settle([card]);
+      deliverWidth(card, width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+      await loaded(card);
+      const box = $(card, 'ha-card')!;
+      const read = [
+        box.classList.contains('todo-floor'),
+        box.style.maxHeight,
+        box.style.getPropertyValue('--todo-cap'),
+      ];
+      card.remove();
+      return read;
+    };
+    // Narrower than the floor, the card's own cap, as on any card.
+    expect(await sized(500)).toEqual([false, '400px', '']);
+    // From 720 px the floor's cap holds it with the viewport's, which an inline cap would override.
+    expect(await sized(800)).toEqual([true, '', '400px']);
+  });
+
   /** A finger flicking left from `target`, far enough and level enough to page a calendar. */
   function flick(target: Element): void {
     const at = (type: string, x: number) =>
