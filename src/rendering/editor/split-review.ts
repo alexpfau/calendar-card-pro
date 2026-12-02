@@ -361,29 +361,34 @@ function inBand(
 }
 
 /**
- * The rows Grid draws for an event (`grid.ts` › `splitGridEventByDay`): one per day inside the
- * window, timed days staying timed, and a timed event a full day or longer drawn as a banner
- * where the entry's or the card's `multiday_banners` is on. A timed day that is no banner is
- * drawn only where it reaches into the hours Grid shows.
+ * The rows Grid and Month draw for an event (`grid.ts` › `splitGridEventByDay`): one per day
+ * inside the window, timed days staying timed, and a timed event a full day or longer drawn as a
+ * banner where the entry's or the card's `multiday_banners` is on. In Grid a timed day that is no
+ * banner is drawn only where it reaches into the hours Grid shows; Month draws every one.
  *
  * @param event - A well-formed event
  * @param window - The window
  * @param banners - The entry's `multiday_banners`, else the card's
+ * @param band - The hours Grid draws, for Grid; undefined for Month
  * @returns The rows
  */
-function gridRows(event: Types.CalendarEventData, window: ReviewWindow, banners: unknown): Row[] {
+function gridRows(
+  event: Types.CalendarEventData,
+  window: ReviewWindow,
+  banners: unknown,
+  band: readonly [number, number] | undefined,
+): Row[] {
   const source = { start: event.start, end: event.end };
   const rows: Row[] = [];
   if (event.start.dateTime) {
     const banner = banners === true && Days.spansFullDays(event.start, event.end);
-    const band = gridBand(window.config);
+    const drawn = (from: Date, to: Date, startsEvent: boolean): boolean =>
+      banner || band === undefined || inBand(from, to, startsEvent, band);
     const start = new Date(event.start.dateTime);
     const end = new Date(event.end.dateTime!);
     if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return [];
     if (end.getTime() === start.getTime()) {
-      return start >= window.start &&
-        start < window.end &&
-        (banner || inBand(start, end, true, band))
+      return start >= window.start && start < window.end && drawn(start, end, true)
         ? [
             {
               start: { dateTime: start.toISOString() },
@@ -403,7 +408,7 @@ function gridRows(event: Types.CalendarEventData, window: ReviewWindow, banners:
       const next = addDays(date, 1);
       const from = start > date ? start : date;
       const to = end < next ? end : next;
-      if (to <= from || (!banner && !inBand(from, to, from.getTime() === start.getTime(), band))) {
+      if (to <= from || !drawn(from, to, from.getTime() === start.getTime())) {
         continue;
       }
       rows.push({
@@ -479,7 +484,12 @@ function firstShown(
   if (kept === null || !entryKeeps(kept, entry, config)) return undefined;
   const rows =
     multidaySplitPolicy(view) === 'never'
-      ? gridRows(kept, window, own.multiday_banners ?? config.multiday_banners)
+      ? gridRows(
+          kept,
+          window,
+          own.multiday_banners ?? config.multiday_banners,
+          view === 'grid' ? gridBand(config) : undefined,
+        )
       : listRows(
           kept,
           Boolean(
