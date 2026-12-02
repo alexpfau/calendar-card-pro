@@ -16,6 +16,7 @@ import {
   normalizeItems,
 } from '../src/todos/store';
 import { canWrite, parseVersion } from '../src/todos/version';
+import { deleteWrite } from '../src/todos/writes';
 
 const CHORES = 'todo.chores';
 const Logger = { warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -350,16 +351,26 @@ describe('outcomes', () => {
     expect(write.outcome).toBe('confirmed');
   });
 
-  it('is not confirmed by the first push after the connection comes back', async () => {
+  it('sends nothing while its list waits for its first push since the connection came back (backlog item 584)', async () => {
     const { fake, ops } = await setup();
     fake.emit('disconnected');
     fake.emit('ready');
+    expect(ops.list(CHORES)).toMatchObject({ fresh: true, behind: true });
+    // Its items predate the reconnect: a write sent now could undo a change made meanwhile, and the
+    // push that answers the subscription is a baseline, which confirms nothing sent before it.
+    expect(ops.start(checkOff())).toMatchObject({ outcome: 'blocked', reason: 'lease' });
+    expect(ops.start(deleteWrite(CHORES, 'b'))).toMatchObject({
+      outcome: 'blocked',
+      reason: 'lease',
+    });
+    await settle();
+    expect(fake.calls).toHaveLength(0);
+    // The library sent the subscription again before ready; its first push answers it.
+    fake.push(CHORES, ITEMS);
     const write = ops.start(checkOff());
     await settle();
     fake.calls[0].resolve(null);
     await settle();
-    // The library sent the subscription again before ready; its first push is a baseline.
-    fake.push(CHORES, done('a'));
     expect(write.outcome).toBe('acknowledged');
     fake.push(CHORES, done('a'));
     expect(write.outcome).toBe('confirmed');

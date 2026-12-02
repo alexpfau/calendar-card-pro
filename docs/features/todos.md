@@ -671,11 +671,20 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   at once instead.
 
 ::: details When a Change Does Not Save
-**Not saved** says why Home Assistant refused a change, and **Not confirmed yet** means it did not
-confirm the change within 15 seconds: it took the change and the list has not shown it since, or it
-has not answered. Neither is retried. While the keyboard stays on a
-checked circle, it can be taken back for up to 30 seconds.
-:::
+**Not saved** says why a change was not made, and **Not confirmed yet** means Home Assistant did not
+confirm it within 15 seconds: it took the change and the list has not shown it since, or it has not
+answered. Neither is retried. While the keyboard stays on a checked circle, it can be taken back
+for up to 30 seconds.
+
+- A to-do's row says so under its title. On a wide month's line or a Grid pill or marker, the
+  title turns the error color, and the words are in its tooltip.
+- A change or an add made in a to-do's details or the add form says so there while it is open, and
+  is announced to screen readers once it has closed.
+- A check-off still waiting when the connection to Home Assistant drops and comes back, or when the
+  list reloads, is not sent and says **Not saved**. So is a change made after the connection comes
+  back but before the list has caught up.
+- **Clear** adds **Not confirmed yet** to its count while a to-do it deleted is still on the list.
+  :::
 
 ## 🔒 Locking a Wall Tablet
 

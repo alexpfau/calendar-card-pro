@@ -26,7 +26,12 @@ import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
-import { TODO_GRACE_MAX_MS, TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import {
+  SETTLED_CLEAR_MS,
+  TODO_GRACE_MAX_MS,
+  TODO_GRACE_MS,
+  modality,
+} from '../src/todos/checkoff';
 import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
@@ -2020,6 +2025,31 @@ describe('a press on a wide month line', () => {
         service_data: { item: 'sat', status: 'completed' },
       },
     ]);
+  });
+
+  it('marks its line when its check-off is not saved, saying why in its name and tooltip (backlog item 584)', async () => {
+    const { card, line } = await setUp();
+    // Home Assistant refuses the check-off; it answers nothing else here.
+    const callWS = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+    callWS.mockImplementation((message) =>
+      (message as { type?: string }).type === 'call_service'
+        ? Promise.reject({ code: 'service_validation_error', message: 'Locked' })
+        : new Promise(() => {}),
+    );
+    pressLine(line(), 'mouse', ON_RING);
+    await play(card, 100);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    expect(line().className).toContain('todo-unsaved');
+    expect(line().classList.contains('todo-completed')).toBe(false);
+    expect(line().title).toBe('Not saved: Locked');
+    expect(line().getAttribute('aria-label')).toMatch(/Not saved: Locked$/);
+    // It clears as a row's line does.
+    vi.advanceTimersByTime(SETTLED_CLEAR_MS);
+    await play(card, 100);
+    expect(line().classList.contains('todo-unsaved')).toBe(false);
+    expect(line().hasAttribute('title')).toBe(false);
+    expect(line().getAttribute('aria-label')).not.toContain('Not saved');
   });
 
   it('takes it back with a second click on its ring within the window', async () => {

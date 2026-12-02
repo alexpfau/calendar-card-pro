@@ -1039,7 +1039,7 @@ describe('sending', () => {
     await choose(card, 'date', 'Tomorrow');
     await key(card, field(card), 'Enter');
     expect($$(card, '.todo-pending-row.todo-failed').map(text)).toEqual([
-      'Bins in Tomorrow · Not saved: offline',
+      'Bins in Tomorrow · Not saved: The connection to Home Assistant was lost.',
     ]);
     $(card, '.todo-pending-row.todo-failed')!.click();
     await settle([card]);
@@ -2012,7 +2012,9 @@ describe('Today in sections (backlog item 546)', () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000 + 30_000);
     await settle([card]);
     const failed = () => $(card, 'section[data-section="afternoon"] .todo-pending-row.todo-failed');
-    expect(text(failed())).toBe('Buy stamps Overdue, 16:00 · Not saved: offline');
+    expect(text(failed())).toBe(
+      'Buy stamps Overdue, 16:00 · Not saved: The connection to Home Assistant was lost.',
+    );
     failed()!.click();
     await settle([card]);
     expect(fieldOf(card, 'afternoon').value).toBe('Buy stamps');

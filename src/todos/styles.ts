@@ -3782,6 +3782,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
+    /* A check-off left unsaved or unconfirmed: the error ink of a row's line under its title. */
+    .todo-line.todo-unsaved .month-line-title,
+    .todo-grid-pill.todo-unsaved .todo-grid-title,
+    .todo-grid-marker.todo-unsaved .todo-grid-title {
+      color: var(--todo-error-ink);
+    }
+
     /* Completed: the wash goes, and the title takes the completed ink (spec 4.1). */
     .todo-grid-pill.todo-completed,
     .todo-grid-marker.todo-completed {

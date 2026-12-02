@@ -74,6 +74,8 @@ export interface GridHelpers {
   moreText(session: Session, count: number): string;
   moreParts(session: Session, events: number, todos: number): string;
   denseName(session: Session, todo: DayTodo): string;
+  /** What a to-do's check-off ended with, unsaved or unconfirmed; empty while nothing. */
+  denseStatus(session: Session, todo: DayTodo): string;
   glyph(): unknown;
   /** The lane a list's to-dos are drawn in, by its key, where the list names one (spec §5). */
   laneOf(session: Session, listId: string): string | undefined;
@@ -252,10 +254,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
 
-  const classesOf = (base: string, todo: DayTodo, one = true) =>
+  const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${
       todo.row.done ? ' todo-completed' : ''
-    }${one && todo.row.checkable ? ' todo-checkable' : ''}`;
+    }${one && todo.row.checkable ? ' todo-checkable' : ''}${unsaved ? ' todo-unsaved' : ''}`;
 
   /** A click on one to-do's pill or marker: its check-off from a mouse on the ring, else details. */
   const pressOne = (session: Session, todo: DayTodo, ev: MouseEvent) => {
@@ -268,10 +270,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   /** A date-only to-do's pill in the band, opening its details. */
   const pill = (day: CalendarDay, todo: DayTodo, column: number, row: number) => {
     const { session } = day;
+    const status = h.denseStatus(session, todo);
     return html`<button
       type="button"
-      class=${classesOf('todo-grid-pill', todo)}
+      class=${classesOf('todo-grid-pill', todo, true, !!status)}
       style=${`grid-column: ${column + 2}; grid-row: ${row}; --calendar-card-todo-ring: ${todo.list.ring}`}
+      title=${status || nothing}
       aria-label=${h.denseName(session, todo)}
       data-todo-day=${day.key}
       data-todo-focus="grid"
@@ -396,10 +400,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const first = todos.get(placed.ids[0])!;
     const style = `--calendar-card-todo-ring: ${first.todo.list.ring}`;
     if (placed.ids.length === 1) {
+      const status = h.denseStatus(session, first.todo);
       return html`<button
         type="button"
-        class=${classesOf('todo-grid-marker', first.todo)}
+        class=${classesOf('todo-grid-marker', first.todo, true, !!status)}
         style=${style}
+        title=${status || nothing}
         aria-label=${h.denseName(session, first.todo)}
         data-todo-day=${day.key}
         data-todo-focus="grid"

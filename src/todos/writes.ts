@@ -230,6 +230,8 @@ export interface ClearProgress {
   readonly failed: ReadonlyArray<{ readonly uid: string; readonly reason?: Reason }>;
   /** Items a check before their call kept back. */
   readonly skipped: readonly string[];
+  /** Items Home Assistant took that no snapshot showed gone in time (spec §3.7 step 5). */
+  readonly unconfirmed: readonly string[];
   /** The item whose call got no answer, which stopped the run. */
   readonly unknown?: string;
 }
@@ -272,6 +274,7 @@ export async function clearCompleted(
     running: true,
     failed: [],
     skipped: [],
+    unconfirmed: [],
   };
   const tell = (next: Partial<ClearProgress>) => {
     state = { ...state, ...next };
@@ -294,6 +297,8 @@ export async function clearCompleted(
               removed.add(uid);
               tell({ done: removed.size });
             }
+            // After the run moved on, or ended: its item stays in the group, not shown removed.
+            if (each.outcome === 'unconfirmed') tell({ unconfirmed: [...state.unconfirmed, uid] });
             if (answered(each)) resolve(each);
           },
         });

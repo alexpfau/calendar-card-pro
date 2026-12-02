@@ -371,10 +371,19 @@ export class Checkoffs {
         this.watchFlush();
         break;
       case 'confirmed':
-      case 'canceled':
       case 'busy':
         this.drop(live);
         return;
+      case 'canceled':
+        // Canceled by a second press, or by its item gone or already as asked: nothing to say. By
+        // the coordinator, as the connection came back or the list was subscribed afresh, it was
+        // never sent, and the row says so as a failed one does (spec §3.4, §15.3).
+        if (op.reason === 'canceled') {
+          this.drop(live);
+          return;
+        }
+        this.settle(live, 'failed', op.reason);
+        break;
       case 'blocked':
         if (op.reason === 'superseded') {
           this.drop(live);

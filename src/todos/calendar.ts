@@ -936,18 +936,29 @@ export function createCalendar(
   /** An id a wide month day's to-do part carries, so its cell can own it. */
   const monthId = (day: CalendarDay, part: string | number) => `month-todo-${day.key}-${part}`;
 
-  /** A to-do's name on a dense line (spec §16): "To-do, Title, due, list" and its state. */
+  /**
+   * A to-do's name on a dense line (spec §16): "To-do, Title, due, list", its state, and what its
+   * check-off ended with where it ended unsaved or unconfirmed ({@link denseStatus}).
+   */
   const denseName = (session: Session, todo: DayTodo) => {
     const s = session.strings();
     const { row } = todo;
     const due = row.item.due.kind === 'datetime' ? timeText(row.item.due.at, session.clock()) : '';
     const state = row.done ? s.completed : row.due.overdue ? s.overdue : '';
     return session.inDirection(
-      [s.todo, row.item.summary, due, todo.list.name, state]
+      [s.todo, row.item.summary, due, todo.list.name, state, denseStatus(session, todo)]
         .filter(Boolean)
         .join(separator(session)),
     );
   };
+
+  /**
+   * What a dense line's, pill's or marker's check-off ended with, "Not saved: {reason}" or "Not
+   * confirmed yet", which a row says under its title (spec §15.3) and these, with no line to spare,
+   * say in their name and tooltip, their title in the error ink. Empty while there is nothing to say.
+   */
+  const denseStatus = (session: Session, todo: DayTodo) =>
+    checkoffText(todo.row.intent, session.strings());
 
   const monthLeaf = (todos: unknown, cell: TodoMonthDay): TodoMonthCell => {
     const day = todos as CalendarDay;
@@ -1016,14 +1027,16 @@ export function createCalendar(
         todo.row.item.due.kind === 'datetime'
           ? timeText(todo.row.item.due.at, session.clock())
           : '';
+      const status = denseStatus(session, todo);
       add(
         todo.row.key,
         html`<div
-          class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}${todo.row.checkable ? ' todo-checkable' : ''}`}
+          class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}${todo.row.checkable ? ' todo-checkable' : ''}${status ? ' todo-unsaved' : ''}`}
           id=${id}
           role="button"
           tabindex="-1"
           style=${`${at(track)}; --calendar-card-todo-ring: ${todo.list.ring}`}
+          title=${status || nothing}
           aria-label=${denseName(session, todo)}
           data-todo-day=${day.key}
           data-key=${todo.row.key}
@@ -1157,6 +1170,7 @@ export function createCalendar(
     moreText,
     moreParts,
     denseName,
+    denseStatus,
     glyph,
     laneOf: (session, listId) => session.laneOf(listId),
   });
