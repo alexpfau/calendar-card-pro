@@ -2644,6 +2644,14 @@ describe('the overdue entry', () => {
   it('stays drawn while its peek is open, through the last check-off, and leaves as it closes (602)', async () => {
     lists = { [CHORES]: [CHORE_ITEMS[3]], [SHOPPING]: [] };
     const card = await mount({ view: 'list', days_to_show: 7 }, 1200);
+    // Home Assistant takes the write: a peek's row leaves once its list shows it done (backlog
+    // item 611).
+    vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS').mockImplementation(
+      (message) =>
+        (message as { service?: string }).service === 'update_item'
+          ? Promise.resolve(null)
+          : new Promise(() => {}),
+    );
     await press(card);
     panelRoot()!.querySelector<HTMLInputElement>('.todo-peek input.todo-ring')!.click();
     await play(card, 100);

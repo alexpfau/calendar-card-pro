@@ -3,13 +3,14 @@
  * each read as it is now. A sidebar block's "+N more" opens one, a list's or a Today-mode
  * section's, and the calendar's overdue entry opens Overdue's. Its rows are a list's page's, two
  * lines each, a section's naming their list under the title as the sidebar's rows do; a row checks
- * off in place and leaves once its check-off has settled, as a calendar row does (spec §13.1), and
- * one completed or deleted elsewhere leaves it; nothing new comes in. A row opens its details above
- * the peek, as a to-do does from a day's Day Panel. The peek says each check-off's outcome in a
- * status line of its own, since the card behind it is inert, and "All done" once nothing is left.
- * Its name, where the To-dos view is reachable, opens the block there. A row that leaves with focus
- * hands it down the Day Panel's chain (spec §13.3): the next row's details, the previous row's,
- * Close; under its details, once they have closed.
+ * off in place and leaves once Home Assistant's list shows it done, a refused one staying where it
+ * is, saying so (`leftPeek`, backlog item 611), and one completed or deleted elsewhere leaves it;
+ * nothing new comes in. A row opens its details above the peek, as a to-do does from a day's Day
+ * Panel. The peek says each check-off's outcome in a status line of its own, since the card behind
+ * it is inert, and "All done" once nothing is left. Its name, where the To-dos view is reachable,
+ * opens the block there. A row that leaves with focus hands it down the Day Panel's chain (spec
+ * §13.3): the next row's details, the previous row's, Close; under its details, once they have
+ * closed.
  *
  * What a peek's opener does around it, holding the sidebar or keeping its entry drawn, is the
  * opener's own (`PeekSpec`).
@@ -27,6 +28,20 @@ import type { Session } from './session';
 import { shownLists, todayBlocks } from './sidebar-model';
 import { countText, dueDay, dueText, relativeDay, timeText, weekdayDay } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
+
+/**
+ * Whether a row has left a block's peek, and under the peek its sidebar slot (backlog items 609
+ * and 611): deleted, or completed with no check-off of its own still live. That is a check-off
+ * made here once Home Assistant's list shows it done, or one completed elsewhere at once. A
+ * check-off held, on its way, refused or uncertain keeps its row, so the peek and the sidebar let
+ * a row go together, and one that is refused never leaves either.
+ *
+ * @param row - The row as it is now
+ * @returns Whether it has gone
+ */
+export function leftPeek(row: RowModel | undefined): boolean {
+  return !row || (row.done && !row.intent);
+}
 
 /** Where a Today-mode section's heading and its "+N more" open: Coming Up to Scheduled. */
 export const sectionRoute = (key: string): string => (key === 'coming' ? 'scheduled' : 'today');
@@ -282,11 +297,11 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
     },
     rows: () => {
       const now = session.model();
-      // A row completed here leaves once its check-off has settled, as on a calendar day (spec
-      // §13.1); one completed elsewhere leaves at once, and a deleted one is gone.
+      // A row completed here leaves once Home Assistant's list shows it done; one completed
+      // elsewhere leaves at once, and a deleted one is gone (`leftPeek`).
       const rows = keys
         .map((each) => findRow(now, each))
-        .filter((row): row is RowModel => !!row && (!row.done || row.intent?.state === 'held'));
+        .filter((row): row is RowModel => !leftPeek(row));
       const clock = session.clock();
       queueMicrotask(handOn);
       const meta = (row: RowModel) =>

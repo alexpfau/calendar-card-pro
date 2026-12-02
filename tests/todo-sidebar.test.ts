@@ -17,7 +17,8 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
-import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import { SETTLED_CLEAR_MS, TODO_GRACE_MS, modality } from '../src/todos/checkoff';
+import { SEND_TIMEOUT } from '../src/todos/ops';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
 import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
@@ -2408,14 +2409,14 @@ describe('a sidebar block’s peek', () => {
     await vi.advanceTimersByTimeAsync(100);
     await settle([card, panel]);
     expect(ring().checked).toBe(true);
-    // ...and leaves as the write is sent, as it does from a day's Day Panel (backlog item 609)...
+    // ...and while the write is on its way, since it leaves only once Home Assistant's list shows
+    // it done (backlog items 609 and 611)...
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
     await settle([card, panel]);
-    expect(rowsOf(panel).map((each) => each.title)).toEqual(
-      order.filter((title) => title !== 'Paint the fence'),
-    );
-    // ...and where Home Assistant refuses it, it comes back in its place, open and saying so, and
-    // the peek says so itself, as the card behind it is inert.
+    expect(rowsOf(panel).map((each) => each.title)).toEqual(order);
+    expect(ring().checked).toBe(true);
+    // ...and where Home Assistant refuses it, it opens again where it is, saying so, and the peek
+    // says so itself, as the card behind it is inert.
     at.fake.calls[at.fake.calls.length - 1].reject({ code: 'failed', message: 'Refused' });
     await vi.advanceTimersByTimeAsync(100);
     await settle([card, panel]);
@@ -2461,19 +2462,360 @@ describe('a sidebar block’s peek', () => {
     );
   });
 
+  it('takes a row checked off in it out of the sidebar as it leaves the peek', async () => {
+    // Backlog item 611: the sidebar kept it, checked, until its hold let go, long after the peek
+    // had let it go.
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(text(more(card))).toBe('+3 more');
+    const panel = await peek(card, at, `list:${CHORES}`);
+    const titles = () => rowsOf(panel).map((row) => row.title);
+    bodyOf(panel, 'Bins out')!
+      .closest('.todo-row')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .click();
+    // Through its cancel window it stays in both, checked.
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(titles()).toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    // Sent, it stays in both until Home Assistant's list shows it done...
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    await settle([card, panel]);
+    expect(titles()).toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    // ...then leaves both at once, the next to-do the block held taking its slot.
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(titles()).not.toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 't1', 'v1']);
+    expect(text(more(card))).toBe('+2 more');
+    // The peek closed: the sidebar stays as it is through its 5 s of quiet.
+    (panel.shadowRoot!.querySelector('.day-panel-close') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 't1', 'v1']);
+  });
+
+  it('keeps a row checked off in it in its sidebar slot once saved, closed first', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Bins out')!
+      .closest('.todo-row')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .click();
+    // Closed within its window, which closing does not end (spec §13.1): the write still goes.
+    (panel.shadowRoot!.querySelector('.day-panel-close') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card]);
+    expect(at.fake.calls).toHaveLength(1);
+    // Saved after the peek closed: the row is the sidebar's now, and keeps its slot, checked,
+    // rather than leaving a placeholder.
+    at.fake.calls[0].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(
+      $<HTMLInputElement>(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`)?.checked,
+    ).toBe(true);
+    // Once the sidebar is left alone, it goes, the next to-do taking its place.
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS + 1_000);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 't1', 'v1']);
+  });
+
+  it('moves no row in the sidebar, worked in again, as a check-off from it lands', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Bins out')!
+      .closest('.todo-row')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .click();
+    (panel.shadowRoot!.querySelector('.day-panel-close') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card]);
+    // The viewer checks another row in the sidebar as Home Assistant saves the first: nothing
+    // moves under the finger (spec §6.6).
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'w1'))}"] input`);
+    at.fake.calls[0].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+  });
+
+  it('takes a to-do completed elsewhere out of the sidebar at once while it is open', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 't1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await settle([card, panel]);
+    expect(rowsOf(panel).map((row) => row.title)).not.toContain('Take out the recycling');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 'v1']);
+    expect(text(more(card))).toBe('+2 more');
+  });
+
+  it('keeps drawing a row it checked as a reopen of it is taken back or refused', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const ring = `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`;
+    // Checked in the sidebar, and confirmed: it keeps its slot, checked (spec §6.7).
+    await press(card, ring);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    // Reopened, and taken back within its window: still its row, checked, not a placeholder.
+    await press(card, ring);
+    await press(card, ring);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect($<HTMLInputElement>(card, ring)?.checked).toBe(true);
+    // Reopened again, and refused: still its row, saying so.
+    await press(card, ring);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    at.fake.calls[at.fake.calls.length - 1].reject({ code: 'failed', message: 'Refused' });
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(
+      text($(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-line-status`)),
+    ).toMatch(/^Not saved/);
+  });
+
+  it('lets a row go under it, completed elsewhere, that the sidebar took back', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
+    expect(at.fake.calls).toHaveLength(0);
+    // Taken back, it is no longer the sidebar's: completed on another device under a peek, it
+    // leaves both.
+    const panel = await peek(card, at, `list:${CHORES}`);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await settle([card, panel]);
+    expect(rowsOf(panel).map((row) => row.title)).not.toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 't1', 'v1']);
+  });
+
+  it('lets a row go under it, checked off there, whose sidebar check was refused', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    // Checked in the sidebar and refused: open again, saying so.
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    at.fake.calls[at.fake.calls.length - 1].reject({ code: 'failed', message: 'Refused' });
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    // Checked off in the peek, it is the peek's check-off, and leaves both once it lands.
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Bins out')!
+      .closest('.todo-row')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(rowsOf(panel).map((row) => row.title)).not.toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 't1', 'v1']);
+  });
+
+  it('says All done in a block whose every row leaves under a peek of another', async () => {
+    const at = home();
+    // Shopping holds one to-do, so it draws no "+N more".
+    const card = await mount(CARD, at, 1200, { shopping: [SHOPPING_ITEMS[0]] });
+    await measure(card, { height: 300 });
+    expect(drawn(card, `list:${SHOPPING}`)).toEqual(['milk']);
+    expect(more(card)).not.toBeNull();
+    const panel = await peek(card, at, `list:${CHORES}`);
+    // Completed on another device while Chores' peek is open: the block says so, as one planned
+    // empty does, rather than drawing its header alone.
+    at.fake.push(SHOPPING, [{ ...SHOPPING_ITEMS[0], status: 'completed' }]);
+    await settle([card, panel]);
+    expect(drawn(card, `list:${SHOPPING}`)).toEqual([]);
+    expect(text($(card, `[data-block-key="list:${SHOPPING}"] .todo-sb-status`))).toBe('All done');
+  });
+
+  it('draws a row in its slot as the peek does while its check-off ends unconfirmed', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Bins out')!
+      .closest('.todo-row')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    // Seen in the list's snapshot, but never answered: it ends unknown.
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT + 100);
+    await settle([card, panel]);
+    // Both keep it, checked and saying so.
+    expect(rowsOf(panel).map((row) => row.title)).toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(text($(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-line-status`))).toBe(
+      'Not confirmed yet',
+    );
+    // Once that has been said, both let it go together, the next to-do taking its slot.
+    await vi.advanceTimersByTimeAsync(SETTLED_CLEAR_MS);
+    await settle([card, panel]);
+    expect(rowsOf(panel).map((row) => row.title)).not.toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 't1', 'v1']);
+  });
+
+  it('keeps a row Home Assistant refuses in its sidebar slot and in the peek alike', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Bins out')!
+      .closest('.todo-row')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card, panel]);
+    at.fake.calls[at.fake.calls.length - 1].reject({ code: 'failed', message: 'Refused' });
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    // Open again where it was in both, the row the sidebar draws next still under "+N more".
+    expect(rowsOf(panel).map((row) => row.title)).toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(text(more(card))).toBe('+3 more');
+    expect(
+      $<HTMLInputElement>(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`)?.checked,
+    ).toBe(false);
+  });
+
+  it('lets a row go under it that was checked in the sidebar and taken back', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    // Checked in the sidebar, and taken back within its window: nothing was sent.
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
+    expect(at.fake.calls).toHaveLength(0);
+    // Then checked off in the peek: it is the peek's check-off, and leaves both.
+    const panel = await peek(card, at, `list:${CHORES}`);
+    bodyOf(panel, 'Bins out')!
+      .closest('.todo-row')!
+      .querySelector<HTMLInputElement>('input.todo-ring')!
+      .click();
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(rowsOf(panel).map((row) => row.title)).not.toContain('Bins out');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 't1', 'v1']);
+  });
+
+  it('leaves a row checked off in the sidebar itself in its slot while it is open', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    await settle([card]);
+    const panel = await peek(card, at, `list:${CHORES}`);
+    // Its write lands while the peek is open: the sidebar's own check-off keeps its slot until the
+    // hold lets go (spec §6.7).
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'b1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card, panel]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
+    expect(
+      $<HTMLInputElement>(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`)?.checked,
+    ).toBe(true);
+  });
+
   it('hands focus on from a row its check-off took away', async () => {
     const at = home();
     const card = await mount(CARD, at);
     await measure(card, { height: 400 });
     const panel = await peek(card, at, `list:${CHORES}`);
     // Pressed with a pointer, its ring keeps focus but not the window, which only keyboard focus
-    // holds open; the row leaves with the send and hands focus down the chain.
+    // holds open; the row leaves once the write lands and hands focus down the chain.
     const ring = bodyOf(panel, 'Vacuum')!
       .closest('.todo-row')!
       .querySelector('input.todo-ring') as HTMLInputElement;
     ring.focus();
     ring.click();
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MS + 100);
+    at.fake.calls[at.fake.calls.length - 1].resolve();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        (item as { uid: string }).uid === 'v1' ? { ...item, status: 'completed' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(100);
     await settle([card, panel]);
     expect(rowsOf(panel).map((each) => each.title)).not.toContain('Vacuum');
     expect(focusedTitle(panel)).toBe('Paint the fence');

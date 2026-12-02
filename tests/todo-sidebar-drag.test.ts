@@ -29,6 +29,7 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { deliverWidth, settle } from './helpers/zero-impact';
+import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { HOLD_MS } from '../src/todos/drag';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
@@ -961,5 +962,88 @@ describe('the sidebar’s rows, dragged', () => {
     await pointer(card, body(card, CHORES, 'u3'), { x: 10, y: 50 });
     expect($(card, `.todo-sb [aria-keyshortcuts]`)).toBeNull();
     expect(moves(at)).toEqual([]);
+  });
+});
+
+describe('the sidebar’s rows, dragged, under a block’s peek (backlog item 611)', () => {
+  /** Presses a list's "+N more" and shows the peek it asks for, as Home Assistant would. */
+  const peek = async (
+    card: Card,
+    at: Home,
+    dialogs: Array<{ dialogTag: string; dialogParams: unknown }>,
+    listId: string,
+  ) => {
+    const before = dialogs.length;
+    $(card, `.todo-sb [data-block-key="list:${listId}"] > button.todo-sb-more`)!.click();
+    await settle([card]);
+    const asked = dialogs.slice(before).filter((each) => each.dialogTag === DAY_PANEL_TAG);
+    expect(asked).toHaveLength(1);
+    const panel = document.createElement(DAY_PANEL_TAG) as HTMLElement & {
+      hass?: unknown;
+      updateComplete?: Promise<unknown>;
+      showDialog(params: DayPanelParams): void;
+    };
+    panel.hass = at.hass;
+    panel.showDialog(asked[0].dialogParams as DayPanelParams);
+    document.body.appendChild(panel);
+    await settle([card, panel]);
+    return panel;
+  };
+  /** A sidebar cut short: Chores and Errands each draw two rows and "+2 more". */
+  const cutShort = async () => {
+    const opened = await sidebar();
+    const errands = ['e1', 'e2', 'e3', 'e4'].map((uid, at) => pushed(uid, `Errand ${at + 1}`));
+    opened.at.fake.push(ERRANDS, errands);
+    await opened.draw();
+    await measure(opened.card, 520);
+    expect(drawn(opened.card, CHORES)).toEqual(['t1', 'u1']);
+    expect(drawn(opened.card, ERRANDS)).toEqual(['e1', 'e2']);
+    return { ...opened, errands };
+  };
+
+  it('draws a row a drop brought up only once, as another leaves under a peek', async () => {
+    const { at, card, dialogs, draw } = await cutShort();
+    layOut(card, (y) => (y > 400 ? block(card, ERRANDS) : null));
+    // Bins out goes to Errands: Vacuum comes up from under Chores' "+N more".
+    await pointer(card, body(card, CHORES, 't1'), { x: 10, y: 500 });
+    expect(drawn(card, CHORES)).toEqual(['u1', 'u2']);
+    // Under Chores' peek, Dust is completed elsewhere: the next row Chores holds takes its slot,
+    // and Vacuum, drawn already, is not drawn twice.
+    const panel = await peek(card, at, dialogs, CHORES);
+    at.fake.push(
+      CHORES,
+      CHORES_NOW.map((item) => (item === DUST ? { ...item, status: 'completed' } : item)),
+    );
+    await draw();
+    await settle([card, panel]);
+    expect(drawn(card, CHORES)).toEqual(['u2', 'u3']);
+  });
+
+  it('keeps the slot a drop moved a row into, under a peek, once its copy lands', async () => {
+    const { at, card, dialogs, draw, errands } = await cutShort();
+    layOut(card, (y) => (y > 400 ? block(card, ERRANDS) : null));
+    // Bins out, dated, lands first among Errands' rows, Errand 2 going under its "+N more".
+    await pointer(card, body(card, CHORES, 't1'), { x: 10, y: 500 });
+    expect(drawn(card, ERRANDS)).toEqual(['t1', 'e1']);
+    const panel = await peek(card, at, dialogs, ERRANDS);
+    // The copy lands while the peek is open: its stand-in's slot draws it, and keeps it once the
+    // move ends.
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(ERRANDS, [pushed('x1', 'Bins out', { due: '2026-11-22' }), ...errands]);
+    await draw();
+    await settle([card, panel]);
+    expect(drawn(card, ERRANDS)).toEqual(['x1', 'e1']);
+    at.fake.reads[0].resolve({ items: CHORES_NOW });
+    await draw();
+    removes(at)[0].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      CHORES_NOW.filter((item) => item !== BINS),
+    );
+    await draw();
+    await settle([card, panel]);
+    expect(drawn(card, ERRANDS)).toEqual(['x1', 'e1']);
   });
 });
