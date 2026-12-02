@@ -118,6 +118,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.on_calendar': '{label} on {name}',
   'audit.same': 'Same as the Default',
   'audit.inactive': 'Not in Use until {when}',
+  'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
   'audit.kept_note': 'Lines this editor does not own. It keeps them exactly as written.',
   'audit.ha_own': 'Home Assistant’s own, from the Layout tab',
@@ -808,6 +809,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'chip.chosen_here': 'Chosen Here: {names}',
   // A part in those lines, with whether it is on: "Countdown (Off)".
   'chip.part_state': '{part} ({state})',
+  'chip.calendar_parts': '{name} ({parts})',
   // Why a layout's checkbox under "View Switcher offers" stays checked, drawn after its name: the
   // layout the card opens in is always offered, and a switcher of one layout is not drawn.
   'chip.kept_starting': 'Starting Layout',

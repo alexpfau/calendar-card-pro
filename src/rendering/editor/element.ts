@@ -5967,27 +5967,10 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderFullSizeLines(ctx: SchemaCtx): unknown {
     const t = this._t(ctx);
-    const layout = this._layoutName(ctx);
     const lines = Audit.fullSizeLines(this._rawConfig.overlay, this._config!);
     if (lines.length === 0) return nothing;
     return lines.map((line, at) => {
-      const field =
-        line.field === undefined
-          ? undefined
-          : (universeIndex(ctx.language, line.view ?? 'shared').fields.get(line.field) ??
-            Audit.anyField(line.field, ctx.language));
-      const own = line.text.slice(`${FullSize.FULL_SIZE_KEY}.`.length);
-      const name = field === undefined ? own : fieldLabel(field, ctx.language);
-      const label =
-        line.view === undefined || field === undefined
-          ? name
-          : t('audit.in_layout', { label: name, layout: layout(line.view) });
-      const value =
-        field === undefined
-          ? Audit.plainValue(line.value)
-          : Audit.outsideOptions(field.node, line.value)
-            ? t('value.from_yaml', { value: String(line.value) })
-            : this._auditWord(field, line.value, ctx);
+      const { label, value } = this._fullSizeLineWords(line, line, ctx);
       const next = lines[at + 1] ?? lines[at - 1];
       return keyed(
         line.text,
@@ -6006,6 +5989,42 @@ export class CalendarCardProEditor extends LitElement {
         }),
       );
     });
+  }
+
+  /**
+   * A line of `overlay:` beyond Full-Size Settings' own, as that page and Stored Settings word it:
+   * the card's setting for its option, "First Hour in Grid" for a layout's own, else its path
+   * inside `overlay:`; its value as the setting's control words it, else as YAML.
+   *
+   * @param line - The line: its path text and value
+   * @param by - The card's field for its option and the layout whose block holds it, where known
+   * @param ctx - Schema context
+   * @returns Its label and value
+   */
+  private _fullSizeLineWords(
+    line: Pick<Audit.AuditLine, 'text' | 'value'>,
+    by: { readonly field?: FieldId; readonly view?: Types.EffectiveView },
+    ctx: SchemaCtx,
+  ): { label: string; value: string } {
+    const t = this._t(ctx);
+    const field =
+      by.field === undefined
+        ? undefined
+        : (universeIndex(ctx.language, by.view ?? 'shared').fields.get(by.field) ??
+          Audit.anyField(by.field, ctx.language));
+    const own = line.text.slice(`${FullSize.FULL_SIZE_KEY}.`.length);
+    const name = field === undefined ? own : fieldLabel(field, ctx.language);
+    const label =
+      by.view === undefined || field === undefined
+        ? name
+        : t('audit.in_layout', { label: name, layout: this._layoutName(ctx)(by.view) });
+    const value =
+      field === undefined
+        ? Audit.plainValue(line.value)
+        : Audit.outsideOptions(field.node, line.value)
+          ? t('value.from_yaml', { value: String(line.value) })
+          : this._auditWord(field, line.value, ctx);
+    return { label, value };
   }
 
   /**
@@ -6869,6 +6888,8 @@ export class CalendarCardProEditor extends LitElement {
     const sources = new Map<ChipSource, string[]>();
     // The chips stored here, which the group's one Reset resets.
     const stored: IndexedField[] = [];
+    // The parts each calendar storing its own shows otherwise, by its key.
+    const overridden = new Map<number, string[]>();
     const chips = placed.flatMap(([id, appearance]): ChipsView.ChipModel[] => {
       if (!Chips.inScope(id, workspace)) return [];
       const field = present.get(id);
@@ -6904,6 +6925,9 @@ export class CalendarCardProEditor extends LitElement {
       });
       if (where !== undefined) sources.set(where, [...(sources.get(where) ?? []), named]);
       if (this._resetActionOf(id, appearance, pctx, CARD) !== undefined) stored.push(field);
+      for (const key of state?.calendars ?? []) {
+        overridden.set(key, [...(overridden.get(key) ?? []), label(id)]);
+      }
       return [
         {
           id,
@@ -7010,14 +7034,37 @@ export class CalendarCardProEditor extends LitElement {
       chips,
       kind === 'toolbar',
     );
+    // Under the facts, as under any setting a calendar stores its own of: each such calendar, in
+    // the card's order, with the parts it sets, "Ben (Location, Countdown)", opening its page.
+    const listOrder = this._entryKeysFor((this._config!.entities ?? []).length);
+    const calendars: ShownView.FieldLine['calendars'] =
+      overridden.size === 0
+        ? undefined
+        : {
+            label: t('state.set_on_calendars'),
+            links: [...overridden]
+              .sort(([a], [b]) => listOrder.indexOf(a) - listOrder.indexOf(b))
+              .map(([key, parts]) => ({
+                label: t('chip.calendar_parts', {
+                  name: this._entryName(key),
+                  parts: parts.join(', '),
+                }),
+                focus: `calendar-link:chips:${kind}:${key}`,
+                onPress: () =>
+                  this._open({ kind: 'entry', key }, `calendar-link:chips:${kind}:${key}`),
+              })),
+          };
     const jumped = chips.some(
       ({ id }) => this._jump?.target.kind === 'field' && this._jump.target.id === id,
     );
     return html`${jumped ? this._jumpTo(ctx, group) : group}
       ${
-        facts.length > 0
-          ? html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>`
-          : ShownView.fieldLine({ notes: [], actions })
+        facts.length === 0
+          ? ShownView.fieldLine({ notes: [], actions, calendars })
+          : calendars === undefined
+            ? html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>`
+            : html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>
+                ${ShownView.fieldLine({ notes: [], actions: [], calendars })}`
       }
       ${
         absent.length > 0 && view !== undefined
@@ -11485,9 +11532,11 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Stored Settings: every stored line, grouped as Whole Card, All Layouts,
-   * each layout, each calendar and the lines kept as written. Each line is one button opening a
-   * strip with Change Here, which mounts its field's control in place and writes where the line
-   * lives, Open in its page, and Reset or Remove; Reset All per layout. The lines kept as written
+   * each layout, each calendar, Full Size and the lines kept as written. Each line is one button
+   * opening a strip with Change Here, which mounts its field's control in place and writes where
+   * the line lives, Open in its page, and Reset or Remove; Reset All per layout. Full Size leads to
+   * Full-Size Settings, and words the lines that page lists under Also Set for Full Size as it
+   * does, read-only here as they were among the lines kept as written. The lines kept as written
    * are read-only.
    *
    * @param ctx - Schema context
@@ -11532,6 +11581,20 @@ export class CalendarCardProEditor extends LitElement {
             label: t('audit.go_to', { name }),
             focus: `audit-entry:${entry}`,
             onPress: () => this._open({ kind: 'entry', key: entry }, `audit-entry:${entry}`),
+          },
+          rows,
+        });
+      }
+      if (group.kind === 'full_size') {
+        const page = t('page.full_size');
+        return AuditView.auditGroup({
+          key,
+          title: t('overview.full_size'),
+          note: t('audit.full_size_note'),
+          action: {
+            label: t('audit.go_to', { name: page }),
+            focus: 'audit-full-size',
+            onPress: () => this._open({ kind: 'page', page: 'full_size' }, 'audit-full-size'),
           },
           rows,
         });
@@ -11595,7 +11658,11 @@ export class CalendarCardProEditor extends LitElement {
           : nothing
       }
       ${groups.length === 0 ? PageView.pageLine(t('audit.none')) : nothing}
-      ${groups.filter((group) => group.kind !== 'entry' && group.kind !== 'kept').map(view)}
+      ${groups
+        .filter(
+          (group) => group.kind !== 'entry' && group.kind !== 'full_size' && group.kind !== 'kept',
+        )
+        .map(view)}
       ${
         entries.length > 0
           ? html`<section class="page-group" data-heading="audit:calendars">
@@ -11604,6 +11671,7 @@ export class CalendarCardProEditor extends LitElement {
             </section>`
           : nothing
       }
+      ${groups.filter((group) => group.kind === 'full_size').map(view)}
       ${groups.filter((group) => group.kind === 'kept').map(view)}
       ${PageView.footBack(t, this._back, docsUrl('audit'))}
     </div>`;
@@ -11769,6 +11837,14 @@ export class CalendarCardProEditor extends LitElement {
             ),
           ],
         },
+      });
+    }
+    if (line.alsoForFullSize !== undefined) {
+      return AuditView.auditRow({
+        path: line.text,
+        ...this._fullSizeLineWords(line, line.alsoForFullSize, ctx),
+        yaml,
+        tags: [],
       });
     }
     if (line.field === undefined) return kept();

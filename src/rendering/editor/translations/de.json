@@ -57,6 +57,7 @@
   "audit.on_calendar": "{label} bei {name}",
   "audit.same": "Entspricht dem Standard",
   "audit.inactive": "Nicht verwendet, bis {when}",
+  "audit.full_size_note": "Was die Großansicht statt der Einstellungen der Karte verwendet.",
   "audit.kept": "Unverändert belassen",
   "audit.kept_note": "Zeilen, die dieser Editor nicht verwaltet. Er behält sie genau so bei, wie sie geschrieben sind.",
   "audit.ha_own": "Von Home Assistant selbst, aus dem Tab „Layout“",

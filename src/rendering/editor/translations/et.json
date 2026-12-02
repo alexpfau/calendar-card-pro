@@ -57,6 +57,7 @@
   "audit.on_calendar": "{label} kalendris {name}",
   "audit.same": "Sama mis vaikeväärtus",
   "audit.inactive": "Kasutuseta, kuni {when}",
+  "audit.full_size_note": "Mida täissuuruses vaade kasutab kaardi enda väärtuste asemel.",
   "audit.kept": "Jäetud nii, nagu kirjutatud",
   "audit.kept_note": "Read, mis ei kuulu sellele redaktorile. See säilitab need täpselt nii, nagu need on kirjutatud.",
   "audit.ha_own": "Home Assistanti enda seade, vahekaardilt „Paigutus“",

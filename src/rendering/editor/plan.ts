@@ -326,8 +326,16 @@ const LIVE_ESSENTIAL: FieldState = { kind: 'live', why: 'essential' };
 const NONE: FieldState = { kind: 'none' };
 
 /**
- * The card setting each calendar option overrides, read where the card reads it. `days_of_week`
- * has none: the card shows every day, and only a calendar can narrow it.
+ * The card setting each calendar option overrides, read where the card reads it: a card setting a
+ * calendar replaces for its own events says "Set on Calendars" with each calendar storing its own,
+ * and the calendar's field says what it follows. `days_of_week` has none: the card shows every
+ * day, and only a calendar can narrow it. `compact_events_to_show` is left out on purpose: a
+ * calendar's limit caps its own events while the card's still caps them all (`events.ts`), so
+ * neither replaces the other, and the calendar's field reads the card's value as the one that
+ * applies when it stores none. A calendar's `color` is left out too: it replaces the card's Event
+ * Color in rows, Grid's blocks and Month's lines, but Grid's banners and the wide month's bars
+ * draw every title in the card's (`--calendar-card-color-event`), so "Set on Calendars" would be
+ * false for them.
  */
 const CARD_COUNTERPART: Readonly<Record<string, string | undefined>> = {
   show_time: 'show_time',
@@ -338,6 +346,14 @@ const CARD_COUNTERPART: Readonly<Record<string, string | undefined>> = {
   multiday_banners: 'multiday_banners',
   event_type: 'event_type',
   days_of_week: undefined,
+  // The accent (`events.ts` › `resolveAccentColor`).
+  accent_color: 'accent_color',
+  // Read together, the calendar's before the card's (`presentation.ts` › `countdownSettings`).
+  show_countdown: 'show_countdown',
+  show_countdown_allday: 'show_countdown_allday',
+  countdown_max_days: 'countdown_max_days',
+  countdown_exact_days: 'countdown_exact_days',
+  show_time_left: 'show_time_left',
 };
 
 /** Per root option, whether an empty string stored for it reads otherwise than none. */
@@ -1227,6 +1243,27 @@ function layoutsIgnoring(field: Pick<IndexedField, 'configKeys'>): Types.Effecti
 }
 
 /**
+ * The card paths a field speaks for: its own, and for a mode each value drawn with it, as Accent
+ * Color's mode draws the accent itself, so the row a user sees names the calendars storing their
+ * own.
+ *
+ * @param field - A card field
+ * @param ctx - Plan context
+ * @returns The paths, the field's own first
+ */
+function counterpartPaths(field: IndexedField, ctx: PlanCtx): string[] {
+  const pathOf = (each: IndexedField): string => [...each.dataPath, each.node.name].join('.');
+  appearanceOf(field.id);
+  const drawn = [...(appearances ?? [])].flatMap(([id, appearance]) => {
+    if (typeof appearance !== 'object' || !('with' in appearance)) return [];
+    const modes = typeof appearance.with === 'string' ? [appearance.with] : appearance.with;
+    const value = modes.includes(field.id) ? ctx.universe.fields.get(id) : undefined;
+    return value === undefined ? [] : [pathOf(value)];
+  });
+  return [pathOf(field), ...drawn];
+}
+
+/**
  * The entries storing their own value for the calendar option a card field is overridden by.
  *
  * @param field - A card field
@@ -1234,8 +1271,10 @@ function layoutsIgnoring(field: Pick<IndexedField, 'configKeys'>): Types.Effecti
  * @returns Their keys, in list order
  */
 function overridingEntries(field: IndexedField, ctx: PlanCtx): number[] {
-  const path = [...field.dataPath, field.node.name].join('.');
-  const option = Object.keys(CARD_COUNTERPART).find((each) => CARD_COUNTERPART[each] === path);
+  const paths = counterpartPaths(field, ctx);
+  const option = Object.keys(CARD_COUNTERPART).find((each) =>
+    paths.includes(CARD_COUNTERPART[each] ?? ''),
+  );
   if (option === undefined) return [];
   const entities = (Array.isArray(ctx.raw.entities) ? ctx.raw.entities : []) as ReadonlyArray<
     string | Types.EntityConfig

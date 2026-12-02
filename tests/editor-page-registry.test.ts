@@ -999,13 +999,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('draws each extra once, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
-    expect(extras.sort()).toEqual([
-      'full-size-lines',
-      'full-size-link',
-      'own-buttons',
-      'split',
-      'weather-calendar-links',
-    ]);
+    expect(extras.sort()).toEqual(['full-size-lines', 'full-size-link', 'own-buttons', 'split']);
 
     const own = HEADINGS.find((heading) => heading.extras?.includes('own-buttons'));
     expect(own?.fields.map(([id]) => id)).toEqual(

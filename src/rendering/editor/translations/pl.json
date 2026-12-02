@@ -57,6 +57,7 @@
   "audit.on_calendar": "{label}, kalendarz {name}",
   "audit.same": "Taka sama jak domyślna",
   "audit.inactive": "Nieużywane do chwili, gdy {when}",
+  "audit.full_size_note": "Czego karta w pełnym rozmiarze używa zamiast wartości karty.",
   "audit.kept": "Zachowane bez zmian",
   "audit.kept_note": "Wiersze, którymi ten edytor nie zarządza. Zachowuje je dokładnie w zapisanej postaci.",
   "audit.ha_own": "Ustawienia Home Assistant z zakładki „Układ”",
