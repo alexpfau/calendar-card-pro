@@ -3878,9 +3878,22 @@ class CalendarCardPro extends LitElement {
    * @returns The layout's width
    */
   private _layoutWidth(cardPx: number): number {
-    return this._docked && this._sidebarShown && !this._showsTodos
-      ? TodoConfig.calendarWidth(cardPx)
-      : cardPx;
+    return this._showsTodos ? cardPx : this._calendarBodyWidth(cardPx);
+  }
+
+  /**
+   * The width the calendar body's layout fits, whichever body shows: the calendar column's beside
+   * a docked, open sidebar, else the card's own. The toolbar is planned at it in both bodies, and
+   * the legend's chips are folded by it, so a switch between a layout and the To-dos view keeps
+   * the switcher's form, the start group's folds and the filter's place (spec §7.10, backlog
+   * item 617). The To-dos view's rail is the sidebar's state, so the calendar body this names is
+   * the one a switch back draws.
+   *
+   * @param cardPx - The card's width
+   * @returns The calendar body's width
+   */
+  private _calendarBodyWidth(cardPx: number): number {
+    return this._docked && this._sidebarShown ? TodoConfig.calendarWidth(cardPx) : cardPx;
   }
 
   /**
@@ -4702,16 +4715,18 @@ class CalendarCardPro extends LitElement {
       const width = entries[0]?.contentRect?.width;
 
       if (typeof width === 'number' && width > 0) {
-        // The toolbar and the layout are as wide as the calendar column beside a docked sidebar.
+        // The layout is as wide as the calendar column beside a docked sidebar, and the toolbar is
+        // planned at the calendar body's width in either body.
         const layoutPx = this._layoutWidth(width);
+        const toolbarPx = this._calendarBodyWidth(width);
         // The card moved under an open menu, which is placed by where its button was, and
         // under the search panel, whose beak points at the magnifier.
-        if (this._toolbarWidthPx !== null && Math.abs(layoutPx - this._toolbarWidthPx) > 0.5) {
+        if (this._toolbarWidthPx !== null && Math.abs(toolbarPx - this._toolbarWidthPx) > 0.5) {
           Menu.closeMenus(this.renderRoot);
           this._search?.close();
           this._dayPanel?.close();
         }
-        this._syncToolbarLabels(layoutPx);
+        this._syncToolbarLabels(toolbarPx);
         // A month's form is decided from the width alone.
         if (this._syncMonthForm(layoutPx) && this.effectiveView === 'month') {
           this.requestUpdate();
@@ -7275,8 +7290,9 @@ class CalendarCardPro extends LitElement {
     const widthPx = this._layoutWidth(cardPx);
     // The toolbar and a month's form follow the calendar column's width whenever it moves, not only
     // when the dock moves here: `◧`, a layout switch and Reset decide the dock before this runs
-    // (`_reconcileDock`), and a card whose height stays put measures nothing more to catch up.
-    this._syncToolbarLabels(widthPx);
+    // (`_reconcileDock`), and a card whose height stays put measures nothing more to catch up. The
+    // toolbar keeps the calendar body's width while the To-dos view shows (`_calendarBodyWidth`).
+    this._syncToolbarLabels(this._calendarBodyWidth(cardPx));
     if (this._syncMonthForm(widthPx) || docked) this.requestUpdate();
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
     // measurement has confirmed it, as `_chooseView` fitted it; the cold entry rule is the
@@ -13660,8 +13676,9 @@ class CalendarCardPro extends LitElement {
       // The chips and the arrows beside them are larger under `large`.
       Config.resolveToolbar(this.config).size,
       ...calendars.map((calendar) => `${calendar.id}\u0001${calendar.name}`),
-      // Beside a docked sidebar the heading row is the calendar column's, narrower than the card.
-      ...(this._todoSetup.kind === 'none' ? [] : [`dock:${this._layoutWidth(1000)}`]),
+      // Beside a docked sidebar the heading row is the calendar column's, narrower than the card;
+      // the calendar body's in the To-dos view too, so a fold holds there (backlog item 617).
+      ...(this._todoSetup.kind === 'none' ? [] : [`dock:${this._calendarBodyWidth(1000)}`]),
     ].join('\u0000');
   }
 
