@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
+import { NOT_LOADED_RETRIES } from '../src/utils/weather';
 
 interface SubRecord {
   forecastType: string;
@@ -52,13 +53,21 @@ function makeConnection() {
   let gate: Promise<void> | null = null;
   let openGate: (() => void) | null = null;
   let refusals = 0;
+  let refusal = 'invalid_entity_id';
+  /** Every forecast subscription asked for, refused ones included. */
+  let asked = 0;
 
   return {
     subs,
-    /** Home Assistant refuses the next forecast subscriptions, as while it loads the entity. */
-    refuse(count: number) {
+    /**
+     * Home Assistant refuses the next forecast subscriptions: by default as for an entity it has
+     * not loaded, as just after a restart.
+     */
+    refuse(count: number, code = 'invalid_entity_id') {
       refusals = count;
+      refusal = code;
     },
+    asked: () => asked,
     /** The connection came back: Home Assistant's library fires `ready`. */
     fireReady() {
       for (const listener of ready) listener();
@@ -85,9 +94,10 @@ function makeConnection() {
         // Calendar subscriptions answered as Home Assistant before 2026.5 does.
         if (payload.type === 'calendar/event/subscribe') throw { code: 'unknown_command' };
         if (gate) await gate;
+        asked += 1;
         if (refusals > 0) {
           refusals -= 1;
-          throw { code: 'not_found', message: 'Weather entity not found' };
+          throw { code: refusal, message: 'Refused' };
         }
         const record: SubRecord = {
           forecastType: payload.forecast_type,
@@ -448,13 +458,13 @@ describe('weather subscriptions: across a reconnect', () => {
     expect(conn.subs[1].unsubscribed).toBe(0);
   });
 
-  it('subscribes again after Home Assistant refused the first attempt', async () => {
+  it('subscribes again after Home Assistant refused the first attempt for an entity not loaded', async () => {
     const mounted = mount({ entity: 'weather.home', position: 'date' }, 2);
     await vi.advanceTimersByTimeAsync(10);
     const { card, conn } = await mounted;
     expect(conn.subs).toHaveLength(0);
 
-    // Asked again as one silent after a reconnect is: refused once more, then answered.
+    // Asked again at the waits a lost subscription gets: refused once more, then answered.
     await vi.advanceTimersByTimeAsync(30_000);
     expect(conn.subs).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -483,6 +493,43 @@ describe('weather subscriptions: across a reconnect', () => {
     await card.updateComplete;
     expect(condition(card)).toBe('sunny');
   });
+
+  it('stops asking for an entity still not loaded after half an hour, reconnects included', async () => {
+    const mounted = mount({ entity: 'weather.home', position: 'date' }, Infinity);
+    await vi.advanceTimersByTimeAsync(10);
+    const { conn } = await mounted;
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    conn.fireReady();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(conn.asked()).toBe(1 + NOT_LOADED_RETRIES);
+    conn.fireReady();
+    await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+    expect(conn.asked()).toBe(1 + NOT_LOADED_RETRIES);
+  });
+
+  it.each(['forecast_not_supported', 'unknown_error'])(
+    'never asks again after the first attempt is refused with %s',
+    async (code) => {
+      // The card asks for the types its layouts draw; an entity that does not offer one refuses
+      // it for good.
+      const conn = makeConnection();
+      conn.refuse(1, code);
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardElement;
+      card.setConfig(
+        buildConfig({ weather: { entity: 'weather.home', position: 'date' } }) as Types.Config,
+      );
+      card.hass = makeHass(conn);
+      card.isInitialLoad = false;
+      document.body.appendChild(card);
+      await vi.advanceTimersByTimeAsync(10);
+
+      conn.fireReady();
+      await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+      expect(conn.asked()).toBe(1);
+      expect(card._weatherUnsubscribers).toHaveLength(0);
+    },
+  );
 
   it('stops asking once the card has left the page', async () => {
     const { card, conn } = await mountLive();

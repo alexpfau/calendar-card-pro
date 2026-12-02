@@ -334,6 +334,19 @@ export const RECONNECT_TIMEOUT = 30_000;
 /** The longest wait between two attempts to make a lost forecast subscription again. */
 const RESUBSCRIBE_MAX_WAIT = 30 * 60_000;
 
+/**
+ * Home Assistant's refusal of a forecast for a weather entity it has not loaded: still loading
+ * after a restart, or a name that is wrong. Any other refusal is final, `forecast_not_supported`
+ * above all, for a type the entity does not offer.
+ */
+const ENTITY_NOT_LOADED = 'invalid_entity_id';
+
+/**
+ * How many more times a forecast refused for an entity not loaded is asked for, at the waits a
+ * lost subscription gets: about half an hour in all, after which the entity counts as missing.
+ */
+export const NOT_LOADED_RETRIES = 6;
+
 type Connection = NonNullable<Types.Hass['connection']>;
 
 /** What each connection tells its forecast subscriptions when it comes back. */
@@ -386,8 +399,11 @@ interface ForecastAttempt {
  * pushes. One the library subscribed again by itself pushes first, so it is never doubled. One
  * made before the reconnect is not unsubscribed while silent: the library would send the id it
  * had on the old connection, which may name another subscription by then. Should it push after
- * all, it is unsubscribed then, and again at every push after. A first attempt Home Assistant
- * refuses, as while it is still loading the weather entity, is made again the same way.
+ * all, it is unsubscribed then, and again at every push after.
+ *
+ * Until Home Assistant has accepted one, a subscription it refuses because the entity is not
+ * loaded, as just after a restart, is asked for again at those waits, `NOT_LOADED_RETRIES` times
+ * at most, a reconnect included; any other refusal is final.
  *
  * @param hass Home Assistant instance
  * @param config Calendar card configuration, naming the entity (`weatherEntityOf`)
@@ -417,6 +433,10 @@ export async function subscribeToWeatherForecast(
   let pushedSinceReady = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let wait = RECONNECT_TIMEOUT;
+  /** No attempt accepted yet. */
+  let waiting = true;
+  /** Attempts made again for an entity not loaded. */
+  let retries = 0;
 
   const release = (attempt: ForecastAttempt, again = false): void => {
     if (attempt.released && !again) return;
@@ -501,8 +521,63 @@ export async function subscribeToWeatherForecast(
     }, wait);
   };
 
+  /**
+   * Whether a refusal before any attempt was accepted is worth asking again: the entity is not
+   * loaded, and the retries have not run out.
+   *
+   * @param error What Home Assistant answered
+   * @returns True to ask again
+   */
+  const loading = (error: unknown): boolean =>
+    (error as { code?: unknown } | undefined)?.code === ENTITY_NOT_LOADED &&
+    retries < NOT_LOADED_RETRIES;
+
+  const giveUp = (error: unknown): void => {
+    clearTimeout(timer);
+    timer = undefined;
+    stopListening();
+    Logger.error('Failed to subscribe to weather forecast', {
+      entity: entityId,
+      forecast_type: forecastType,
+      error,
+    });
+  };
+
+  /** Asks again for an entity not loaded, once the wait is over and the connection is up. */
+  const askAgain = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (!waiting || closed || connection.connected === false) return;
+      retries += 1;
+      const attempt = send();
+      current = attempt;
+      attempt.unsubscribe.then(
+        () => {
+          waiting = false;
+          wait = RECONNECT_TIMEOUT;
+        },
+        (error: unknown) => {
+          attempt.stale = true;
+          if (closed) return;
+          if (!loading(error)) {
+            giveUp(error);
+            return;
+          }
+          wait = Math.min(wait * 2, RESUBSCRIBE_MAX_WAIT);
+          askAgain();
+        },
+      );
+    }, wait);
+  };
+
   const stopListening = onReady(connection, () => {
     epoch += 1;
+    if (waiting) {
+      // Not accepted yet: the next attempt comes a wait from now, counted as any other.
+      askAgain();
+      return;
+    }
     pushedSinceReady = false;
     wait = RECONNECT_TIMEOUT;
     arm();
@@ -510,16 +585,17 @@ export async function subscribeToWeatherForecast(
 
   try {
     await current.unsubscribe;
+    waiting = false;
   } catch (error) {
-    // Refused, as while Home Assistant is still loading the weather entity: asked again as one
-    // silent after a reconnect is, with longer waits until one pushes, and whenever the
-    // connection comes back.
     current.stale = true;
-    Logger.warn(`Could not subscribe to the weather forecast for ${entityId}; trying again`, {
+    if (!loading(error)) {
+      giveUp(error);
+      return undefined;
+    }
+    Logger.warn(`Weather entity ${entityId} is not loaded yet; asking for its forecast again`, {
       forecast_type: forecastType,
-      error,
     });
-    arm();
+    askAgain();
   }
 
   return () => {
