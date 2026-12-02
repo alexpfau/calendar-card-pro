@@ -1682,6 +1682,51 @@ describe('the to-do popover', () => {
     ]);
   });
 
+  it('saves no due while a date or time switched on is empty, and says it is required', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    const root = await popover(card, at);
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await settle([card]);
+    const required = () => {
+      const line = root.querySelector('.todo-due .todo-required');
+      return line ? `${text(line)}${line.classList.contains('todo-error') ? ' (error)' : ''}` : '';
+    };
+    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
+    // The date emptied with Due date on: Save keeps the due, and says why.
+    await typeIn(card, date, '');
+    expect(required()).toBe('Required');
+    button(root, 'Save')!.click();
+    await settle([card]);
+    expect([at.fake.calls.length, required()]).toEqual([0, 'Required (error)']);
+    await typeIn(card, date, '2026-11-24');
+    expect(required()).toBe('');
+    // The time emptied with Time on: the same, where it would have saved the date alone.
+    await flip(
+      card,
+      root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]')[1],
+      true,
+    );
+    await typeIn(card, root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!, '');
+    button(root, 'Save')!.click();
+    await settle([card]);
+    expect([at.fake.calls.length, required()]).toEqual([0, 'Required (error)']);
+    // Turned off, the date alone saves.
+    await flip(
+      card,
+      root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]')[1],
+      false,
+    );
+    button(root, 'Save')!.click();
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'b1', due_date: '2026-11-24' },
+    ]);
+  });
+
   it('starts Time at the next full hour on the due day, otherwise at the current hour', () => {
     const at = (iso: string) => Date.parse(`${iso}Z`);
     expect(
