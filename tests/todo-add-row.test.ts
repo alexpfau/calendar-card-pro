@@ -18,7 +18,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { closeMenu } from '../src/rendering/menu';
-import { presets, weekendDays } from '../src/todos/add-row';
+import { PRESS_CLICK_WAIT, presets, weekendDays } from '../src/todos/add-row';
 import { retire } from '../src/todos/motion';
 import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
@@ -888,11 +888,89 @@ describe('sending', () => {
     }
   });
 
+  it('sends what an untouched field shows when a tap on Add blurs it after its release', async () => {
+    // A tap's release on Add comes first; its mouse events, the field's blur and Add's click among
+    // them, follow in a later task, in iOS WebKit and often in Android Chromium.
+    for (const toward of ['add', 'nothing'] as const) {
+      const at = home();
+      const card = await onList(CHORES, at);
+      await open(card);
+      await type(card, field(card), 'Bins in');
+      await choose(card, 'date', 'Tomorrow');
+      await choose(card, 'time', 'Pick a Time…');
+      const add = $<HTMLButtonElement>(card, '.todo-add-send')!;
+      const touch = (type: string) =>
+        add.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            composed: true,
+            pointerId: 2,
+            pointerType: 'touch',
+          }),
+        );
+      touch('pointerdown');
+      touch('pointerup');
+      await vi.advanceTimersByTimeAsync(50);
+      if (toward === 'add') add.focus();
+      else $<HTMLInputElement>(card, '.todo-add-time')!.blur();
+      add.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+      await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT);
+      await settle([card]);
+      expect(calls(at), toward).toEqual([
+        ['add_item', { item: 'Bins in', due_datetime: '2026-11-21T10:00:00+00:00' }],
+      ]);
+      card.remove();
+    }
+  });
+
+  it('keeps a second tap on Add whole while the first one’s wait runs out', async () => {
+    // The first tap never clicks and leaves the field focused; the second comes before the first's
+    // wait ends, and its blur and click come after it.
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await choose(card, 'date', 'Tomorrow');
+    await choose(card, 'time', 'Pick a Time…');
+    const add = $<HTMLButtonElement>(card, '.todo-add-send')!;
+    const tap = () => {
+      for (const type of ['pointerdown', 'pointerup']) {
+        add.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            composed: true,
+            pointerId: 3,
+            pointerType: 'touch',
+          }),
+        );
+      }
+    };
+    tap();
+    await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT / 2);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '.todo-add-time'));
+    tap();
+    await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT / 2 + 50);
+    $<HTMLInputElement>(card, '.todo-add-time')!.blur();
+    add.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT);
+    await settle([card]);
+    expect(calls(at)).toEqual([
+      ['add_item', { item: 'Bins in', due_datetime: '2026-11-21T10:00:00+00:00' }],
+    ]);
+  });
+
   it('backs out of an untouched field when a press on Add never becomes its click', async () => {
     // Each press blurs the field and ends with no click on Add: Add disabled while there is no
-    // title, a release away from it, and a touch the browser takes for a scroll. The field backs
-    // out as for any other press, so the next send carries no time nobody picked.
-    for (const ending of ['disabled', 'released away', 'canceled'] as const) {
+    // title, a release away from it with its click there or none, a touch the browser takes for a
+    // scroll, and a tap released on Add whose click never comes. The field backs out as for any
+    // other press, so the next send carries no time nobody picked.
+    for (const ending of [
+      'disabled',
+      'clicked away',
+      'released away',
+      'canceled',
+      'tapped',
+    ] as const) {
       const at = home();
       const card = await onList(CHORES, at);
       await open(card);
@@ -906,12 +984,24 @@ describe('sending', () => {
           new PointerEvent(type, { bubbles: true, composed: true, pointerId: 1 }),
         );
       pointer('pointerdown', add);
+      if (ending === 'tapped') pointer('pointerup', add);
       $<HTMLInputElement>(card, '.todo-add-time')!.blur();
       // A disabled control may hear nothing more of the press, so nothing waits for its end.
       if (ending === 'canceled') pointer('pointercancel', add);
-      else if (ending === 'released away') pointer('pointerup', document.body);
+      else if (ending === 'released away' || ending === 'clicked away') {
+        pointer('pointerup', document.body);
+      }
+      if (ending === 'clicked away') {
+        document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      }
       await vi.advanceTimersByTimeAsync(0);
       await settle([card]);
+      if (ending === 'tapped' || ending === 'released away') {
+        // A release with no click yet may still bring one, so the field waits for it.
+        expect($(card, '.todo-add-time'), ending).not.toBeNull();
+        await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT);
+        await settle([card]);
+      }
       expect(pickers(card), ending).toEqual(['Tomorrow', 'Add Time']);
       if (ending === 'disabled') await type(card, field(card), 'Bins in');
       await key(card, field(card), 'Enter');
