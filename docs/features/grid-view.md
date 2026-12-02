@@ -421,7 +421,9 @@ time_grid:
   events it cannot show and opens the day's panel, so a week of long events cannot push the hours
   off the bottom of the card. A banner is drawn only where every day it spans has room for it, so
   one crossing such a day is counted on each of its days, as Month counts a bar. Positive
-  fractional caps round down to whole rows, with a minimum of one.
+  fractional caps round down to whole rows, with a minimum of one. A
+  [search](/features/header-toolbar#searching-the-card) pick it counts opens that day's panel, with
+  the event rung there.
 - A [to-do](/features/todos#on-calendar-days) with a date alone takes a row of the band its
   day's all-day events leave free, and one with a time is a marker at its time.
 
