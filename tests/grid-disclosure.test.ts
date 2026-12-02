@@ -1566,16 +1566,17 @@ describe('grid disclosure layout order', () => {
 });
 
 /**
- * The 2px a labeled grid title keeps under its text, against the rows beneath it.
+ * The 2px a grid title keeps under its text, against the rows beneath it.
  *
  * The gap is spacing, so it gives way before any row or line does, and comes back wherever the
  * rows that stayed leave room for it. A one-hour block at `hour_height: 36px` has a 29px content
  * box, and a labeled title (15px), its gap and the time row (14.4px) need 31.4px of it: with the
- * gap the time row went, and the title was centered alone, where v5.0.1 drew both.
+ * gap the time row went, and the title was centered alone, where v5.0.1 drew both. An unlabeled
+ * title carries the same 2px as its own padding and gives it up the same way.
  *
- * happy-dom has no layout, so the stub below stands in for the stylesheet: a labeled summary is
- * 2px taller unless its block carries `data-grid-title-gap="yielded"`, which is what the rule
- * that draws the gap excludes. `grid-inline-labels.test.ts` pins that exclusion in the rule.
+ * happy-dom has no layout, so the stub below stands in for the stylesheet: a title is 2px
+ * taller unless its block carries `data-grid-title-gap="yielded"`, which is what the rules that
+ * draw the gap exclude. `grid-inline-labels.test.ts` pins that exclusion in the rules.
  * Heights are rounded, as `scrollHeight` is.
  */
 describe('grid disclosure title gap', () => {
@@ -1651,7 +1652,7 @@ describe('grid disclosure title gap', () => {
           ? ({ 0: {} as DOMRect, length: 1, item: () => null } as unknown as DOMRectList)
           : ({} as DOMRectList);
     }
-    const gap = () => (labeled && grid.dataset.gridTitleGap !== 'yielded' ? GAP : 0);
+    const gap = () => (grid.dataset.gridTitleGap !== 'yielded' ? GAP : 0);
     Object.defineProperties(content, {
       clientHeight: { get: () => height },
       scrollHeight: {
@@ -1689,16 +1690,18 @@ describe('grid disclosure title gap', () => {
     expect(grid.dataset.gridTitleFit).toBeUndefined();
   });
 
-  it('leaves an unlabeled block as it was, having no gap to give', () => {
-    // An unlabeled title (16.4px with its own padding) and the time need 30.8px, as in v5.0.1.
-    const { card, grid, time } = block(29, { labeled: false, title: 16.4 });
+  it('takes an unlabeled title its own 2px out on the same terms', () => {
+    // An unlabeled title carries the gap as its own padding. With it, title and time need
+    // 30.8px of a 29px box, a one-hour block on the hour at hour_height: 36px, where one
+    // starting at a quarter past has 31px and kept its time.
+    const { card, grid, time } = block(29, { labeled: false, title: 14.4 });
 
     card._applyGridDisclosureSafety();
 
-    expect(time.classList).toContain('grid-event-detail-clipped');
-    expect(grid.dataset.gridTitleGap, 'no attribute is left where it decides nothing').toBe(
-      undefined,
+    expect(time.classList, 'title and time end at 28.8px without the gap').not.toContain(
+      'grid-event-detail-clipped',
     );
+    expect(grid.dataset.gridTitleGap).toBe('yielded');
   });
 
   it('gives the gap up before any other row, not only the time', () => {

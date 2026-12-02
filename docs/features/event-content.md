@@ -770,7 +770,9 @@ time_grid:
 ::: details More About Scrolling
 
 - A short label keeps its single-line width while the labels leave room for useful title text;
-  longer or merged labels wrap when they need the space, in narrow grid columns too. A label
+  longer or merged labels wrap when they need the space. In a narrow grid block whose text
+  labels leave no useful room beside them, the title takes a line of its own below the labels
+  and scrolls there, and a label word too wide for its line ends in "…". A label
   and the title beside it share one vertical center, whether the label is text, an emoji, an
   icon, a picture, or several of those merged together.
 - Visible titles on a card scroll as a group: they start each pass together, and each then

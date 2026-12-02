@@ -215,6 +215,30 @@ describe('timed Grid labels share the title line', () => {
     );
   });
 
+  it.each([
+    { kind: 'an unlabeled', options: {} },
+    { kind: 'a scrolling', options: { time_grid: { scroll_long_titles: true } } },
+  ])('takes the 2px under $kind title out where the host yields it', ({ options }) => {
+    // Its own bottom padding, the gap a labeled title keeps in its summary (the rule above).
+    // Kept, it cost a one-hour block on the hour its time row at hour_height: 36px, while one
+    // starting at a quarter past, 2px taller for clearing no hour line, kept it. happy-dom
+    // resolves the cascade, so this sees a rule that stops reaching the title.
+    const host = render([{ entity: 'calendar.anna' }], options as Partial<Types.Config>);
+    const root = document.body.appendChild(document.createElement('div')).attachShadow({
+      mode: 'open',
+    });
+    const style = document.createElement('style');
+    style.textContent = cardStyles.cssText;
+    root.append(style, host);
+    const block = root.querySelector<HTMLElement>('.grid-event')!;
+    const under = () => getComputedStyle(root.querySelector('.event-title')!).paddingBottom;
+
+    expect(under(), 'the gap where the block has room for it').toBe('2px');
+    block.dataset.gridTitleGap = 'yielded';
+    expect(under(), 'none where it alone would cost a row').toBe('0px');
+    root.host.remove();
+  });
+
   it('leaves scrolling titles in their separate flex-row mode', () => {
     const host = render([{ entity: 'calendar.anna', label: 'Anna' }], {
       time_grid: { scroll_long_titles: true, title_max_lines: 2 },

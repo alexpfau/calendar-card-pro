@@ -279,8 +279,15 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(286_000);
-    // A calendar's label inside the all-day title pill moved the ceiling last, from 282,000 to
+    expect(saved).toBeLessThan(290_000);
+    // Three render fixes moved the ceiling last, from 286,000 to 290,000 (backlog items 436, 443
+    // and 447): the notes on an unlabeled title's 2px giving way to a time row as a labeled one's
+    // does, on a scrolling title taking a line of its own below text labels that leave it no
+    // room, and on a filled pill's fallback ink being the page's color because the card's can be
+    // see-through. The reading went to 287,296 with them merged into feature/v6.2 at 8d14e0a1,
+    // taken with stripComments after the last comment was written.
+    //
+    // A calendar's label inside the all-day title pill moved the ceiling before that, from 282,000 to
     // 286,000 (backlog item 432): the notes on an icon cut out of a circle in the pill's own two
     // colors, on the copy of it drawn underneath for a wash that is not opaque, on the text
     // source's ground and the fallback without color-mix(), and on the icon turning black or
