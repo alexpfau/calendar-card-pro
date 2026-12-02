@@ -114,16 +114,6 @@ interface WideLoad {
 const NO_TODOS: ReadonlyArray<Search.SearchRow> = [];
 
 /**
- * Each calendar the configuration names, once, in the order it first appears.
- *
- * @param entities - The configured calendars
- * @returns Their ids
- */
-function calendarIds(entities: Types.Config['entities']): string[] {
-  return [...new Set(entities.map((entry) => (typeof entry === 'string' ? entry : entry.entity)))];
-}
-
-/**
  * Rows with an id each. A calendar listed twice, with two blocks that both take an event, draws
  * that event twice, and the search lists both copies; the panel tells its results apart by id,
  * so a copy after the first gets its place among the copies added to its id.
@@ -239,7 +229,7 @@ export class SearchSession implements SearchSource {
    * @returns True while it can be trusted
    */
   private _current(load: WideLoad, host: SearchHost, now: number): boolean {
-    const ids = calendarIds(host.config.entities);
+    const ids = EventUtils.calendarEntityIds(host.config.entities);
     return (
       load.window.key === Search.searchWindow(new Date(now)).key &&
       load.ids === ids.join('\u0000') &&
@@ -257,7 +247,7 @@ export class SearchSession implements SearchSource {
    * @param now - The current moment, in epoch milliseconds
    */
   private _start(host: SearchHost, hass: Types.Hass, now: number): void {
-    const ids = calendarIds(host.config.entities);
+    const ids = EventUtils.calendarEntityIds(host.config.entities);
     const next: WideLoad = {
       window: Search.searchWindow(new Date(now)),
       ids: ids.join('\u0000'),

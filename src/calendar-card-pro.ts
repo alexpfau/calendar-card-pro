@@ -11234,13 +11234,7 @@ class CalendarCardPro extends LitElement {
       }
       Logger.error('Failed to update events:', error);
       this._failureCountHint += 1;
-      this._setFailures(
-        Array.from(
-          new Set(
-            config.entities.map((entity) => (typeof entity === 'string' ? entity : entity.entity)),
-          ),
-        ),
-      );
+      this._setFailures(EventUtils.calendarEntityIds(config.entities));
       this.isLoading = false;
       this.isInitialLoad = false;
       this._scheduleRefresh(
