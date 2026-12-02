@@ -1617,6 +1617,18 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
 ]);
 
 /**
+ * Keys whose English is a term's word in another sense, so the term's decided form would name
+ * the wrong setting. Keyed `lang:key`.
+ */
+const GLOSSARY_OTHER_SENSE_OK = new Set([
+  // The sidebar's Compact density (backlog item 605) is a size, not Compact Mode, List's short
+  // form: the bare adjective, so the two settings stay apart. Japanese decided the bare word.
+  ...['de', 'et', 'it', 'ko', 'lt', 'lv', 'nb', 'pl', 'sk', 'sv'].map(
+    (code) => `${code}:todos.sidebar_density.option.compact.label`,
+  ),
+]);
+
+/**
  * Keys where the decided term is deliberately *qualified* rather than used bare.
  *
  * The term is still used, with a word added so two settings stay distinguishable.
@@ -1977,6 +1989,7 @@ function checkGlossaryAdherence(where, code, data, strings, glossary) {
     for (const key of Object.keys(strings)) {
       if (strings[key].trim().toLowerCase() !== term.name) continue;
       if (GLOSSARY_QUALIFIED_OK.has(`${code}:${key}`)) continue;
+      if (GLOSSARY_OTHER_SENSE_OK.has(`${code}:${key}`)) continue;
       const value = data[key];
       if (typeof value === 'string' && value !== decided) {
         warn(

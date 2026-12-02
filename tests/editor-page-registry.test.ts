@@ -660,7 +660,8 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   // On a card with to-do lists alone (spec §18.3): how the sidebar starts, its two refinements,
   // folded until opened; then where the To-dos view is offered, folded too; then how to-dos show
-  // on calendar days; then the lock. The first three wait on a calendar.
+  // on calendar days; then the sidebar's and the list rail's density and text (backlog item 605),
+  // every one folded; then the lock. The first three wait on a calendar.
   [
     'To-dos',
     'Sidebar',
@@ -669,6 +670,21 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   ['To-dos', 'To-dos View', '', ['card:todos.view_in A']],
   ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
+  [
+    'To-dos',
+    'Text & Spacing',
+    '',
+    [
+      'card:todos.sidebar_density A',
+      'card:todos.sidebar_list_name_font_size A',
+      'card:todos.sidebar_list_name_color A',
+      'card:todos.sidebar_todo_font_size A',
+      'card:todos.sidebar_todo_color A',
+      'card:todos.sidebar_secondary_font_size A',
+      'card:todos.sidebar_secondary_color A',
+      'card:todos.sidebar_row_height A',
+    ],
+  ],
   ['To-dos', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
   [
     'Calendar Entry',
@@ -778,16 +794,17 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
-    // Then the sixteen only a card with to-do lists builds: the Sidebar Button, the Day Line and
-    // the To-dos page's, and a list's page's ten: its name, its Linked Calendar, its color, its label's five (as
-    // a calendar's, less Image Size), Show on Calendar Days and its Lane.
+    // Then the twenty-four only a card with to-do lists builds: the Sidebar Button, the Day Line and
+    // the To-dos page's, Text & Spacing's eight among them, and a list's page's ten: its name, its
+    // Linked Calendar, its color, its label's five (as a calendar's, less Image Size), Show on
+    // Calendar Days and its Lane.
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(289);
-    expect(PLACED).toHaveLength(289);
+    expect(BUILT.size).toBe(297);
+    expect(PLACED).toHaveLength(297);
   });
 
   it('has no field built but unplaced', () => {

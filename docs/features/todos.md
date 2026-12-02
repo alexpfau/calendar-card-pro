@@ -407,9 +407,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
   day's **+N more** opens its day: check one off there, or press it for its details. The panel's
   name opens the list, or Today or Scheduled, in the To-dos view, where the card offers it.
-- Its text keeps the card's own `event_font_size` and `time_font_size` in every layout, as the
-  To-dos view's does: a size set for one layout, such as Grid's smaller titles, stays in that
-  layout's calendar.
+- Its text follows the card's own `event_font_size` and `time_font_size` in every layout, a
+  little smaller as its [density](#density-text) sets it: a size set for one layout, such as
+  Grid's smaller titles, stays in that layout's calendar.
 - A list's header and a Today heading open the [To-dos view](#the-to-dos-view) on that list, on
   Today or on Scheduled; the **+** beside a list's header adds to it.
 - In Lists mode, [drag a to-do](#drag-drop) up or down to reorder its list, or onto another list's
@@ -420,6 +420,58 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - The viewer's mode is remembered on their device, as the sidebar's open or closed state is when
   the toolbar draws its button. It stays as chosen while the card is open, through the To-dos view
   and a change of layout, in the full-size card too, which remembers nothing after it closes.
+
+### Density & Text
+
+`sidebar_density` sets every size in the sidebar and the To-dos view's list rail: `default` for a
+roomy sidebar, or `compact` for smaller text on tighter rows when the lists hold many to-dos. In
+both, the rows, headers and gaps grow into whatever room the lists leave.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+  - todo.groceries
+todos:
+  sidebar_density: compact
+  sidebar_list_name_font_size: 15px
+  sidebar_todo_color: var(--primary-text-color)
+```
+
+| Option                                | Type   | Default                       | Description                                                |
+| ------------------------------------- | ------ | ----------------------------- | ---------------------------------------------------------- |
+| `todos → sidebar_density`             | string | `default`                     | `default` or `compact`                                     |
+| `todos → sidebar_list_name_font_size` | string | from `sidebar_density`        | Each list's name, and Today mode's headings                |
+| `todos → sidebar_list_name_color`     | string | each list's own color         | Every list's name; each list's rings keep its own color    |
+| `todos → sidebar_todo_font_size`      | string | from `sidebar_density`        | A to-do's title, and its ring                              |
+| `todos → sidebar_todo_color`          | string | `var(--primary-text-color)`   | An open to-do's title                                      |
+| `todos → sidebar_secondary_font_size` | string | from `sidebar_density`        | Due words, Today mode's list names, counts and **+N more** |
+| `todos → sidebar_secondary_color`     | string | `var(--secondary-text-color)` | The same text                                              |
+| `todos → sidebar_row_height`          | string | from `sidebar_density`        | A one-line row's height, at least 24 px                    |
+
+- **Default** draws titles 1 px under `event_font_size` and due words 1 px under
+  `time_font_size`, one-line rows from 32 px and list headers from 32 px. **Compact** draws them at
+  90% and its rows from 28 px.
+- With only a few to-dos, every row, header and gap grows to its most, up to rows of 40 px, or 36
+  in `compact`, and the sidebar's shaded panel ends under the last list rather than running on to
+  the bottom of the card. With more, the spacing shrinks back toward the least sizes before any
+  list is cut to **+N more**.
+- The sizes and colors take any CSS length or color; a bare number is pixels. Each one set
+  replaces its one part of either density.
+- `sidebar_row_height` fixes the rows at that height whatever the room, and Today mode's two-line
+  rows at it plus 6 px, or 4 in `compact`. Headers, gaps and the panel still fit the room.
+- The list rail takes the density, the list names and the secondary text; to-do titles and rows
+  are the sidebar's alone.
+- A list name color replaces each list's own on its name. Overdue words and counts keep
+  `--calendar-card-todo-overdue`, and a done to-do keeps `--calendar-card-todo-completed-ink`.
+
+::: details When the Spacing Changes
+While you check something off or otherwise use the sidebar, its spacing holds with its rows, and
+settles 5 seconds after you leave it. When to-dos come or go it eases into the new spacing, unless
+the device asks for reduced motion; a new card size takes effect at once.
+:::
 
 ::: details Where the Sidebar Does Not Show
 It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too

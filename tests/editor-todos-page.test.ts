@@ -117,6 +117,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
       'Sidebar',
       'To-dos View',
       'In the Calendar',
+      'Text & Spacing',
       'Changing To-dos',
     ]);
     // Every setting the page holds, Show and Minimum Rows folded until opened, and the Sidebar
@@ -206,6 +207,53 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     expect(valueOf(editor, 'card:todos.sidebar_min_rows')).toBe(2);
   });
 
+  it('writes the sidebar’s density and text under todos:, folding each one unset to what applies (backlog item 605)', async () => {
+    const editor = await mountEditor(mixed());
+    await goPage(editor, 'todos');
+    const fields = drawn(group(editor, 'heading.todos_text_spacing'));
+    expect(fields).toEqual([
+      'card:todos.sidebar_density',
+      'card:todos.sidebar_list_name_font_size',
+      'card:todos.sidebar_list_name_color',
+      'card:todos.sidebar_todo_font_size',
+      'card:todos.sidebar_todo_color',
+      'card:todos.sidebar_secondary_font_size',
+      'card:todos.sidebar_secondary_color',
+      'card:todos.sidebar_row_height',
+    ]);
+    // Folded, each names what it uses: the density's sizes, each list's color, the theme's text.
+    const folded = (id: string) =>
+      editor
+        .shadowRoot!.querySelector(`[data-setting="${id}"] .setting-value`)
+        ?.textContent?.trim();
+    expect(fields.map(folded)).toEqual([
+      'Default',
+      'Depends on Density',
+      "Each List's Color",
+      'Depends on Density',
+      'Primary Text',
+      'Depends on Density',
+      'Secondary Text',
+      'Depends on Density',
+    ]);
+    await changeField(editor, 'card:todos.sidebar_density', 'compact');
+    await changeField(editor, 'card:todos.sidebar_list_name_font_size', '1.1em');
+    await changeField(editor, 'card:todos.sidebar_todo_color', 'var(--primary-color)');
+    await changeField(editor, 'card:todos.sidebar_row_height', '2.25rem');
+    expect(lastConfig(editor)?.todos).toEqual({
+      sidebar_density: 'compact',
+      sidebar_list_name_font_size: '1.1em',
+      sidebar_todo_color: 'var(--primary-color)',
+      sidebar_row_height: '2.25rem',
+    });
+    await changeField(editor, 'card:todos.sidebar_density', 'default');
+    await pressReset(editor, 'card:todos.sidebar_row_height');
+    expect(lastConfig(editor)?.todos).toEqual({
+      sidebar_list_name_font_size: '1.1em',
+      sidebar_todo_color: 'var(--primary-color)',
+    });
+  });
+
   it('keeps the To-dos view for the full-size card under To-dos View (backlog item 464)', async () => {
     const editor = await mountEditor(mixed());
     await goPage(editor, 'todos');
@@ -250,7 +298,7 @@ describe('Back from the To-dos page', () => {
 });
 
 describe('the To-dos page on a card with lists alone', () => {
-  it('is a row under Whole Card, and draws Changing To-dos alone', async () => {
+  it('is a row under Whole Card, and draws Text & Spacing and Changing To-dos alone', async () => {
     const editor = await mountEditor(todoOnly({ toolbar: { show: true } }));
     const root = editor.shadowRoot!;
     expect(root.querySelector('[data-focus="view:todos"]')).toBeNull();
@@ -258,24 +306,42 @@ describe('the To-dos page on a card with lists alone', () => {
     expect(row?.textContent).toContain('To-dos');
 
     await goPage(editor, 'todos');
-    // Sidebar and In the Calendar give way to one line; the Sidebar Button's row goes under
-    // Changing To-dos, after its two settings.
-    expect(headings(editor)).toEqual(['Changing To-dos']);
+    // Sidebar, To-dos View and In the Calendar give way to one line; Text & Spacing keeps what
+    // the list rail draws, the sidebar's own three each saying when it appears. The Sidebar
+    // Button's row goes under Text & Spacing, the next heading drawn, after its settings.
+    expect(headings(editor)).toEqual(['Text & Spacing', 'Changing To-dos']);
     const withheld = [...root.querySelectorAll('.withheld-group')];
     expect(withheld.map((each) => each.textContent?.trim())).toEqual([
       'Appears once the card has a calendar.',
     ]);
+    expect(
+      [
+        ...group(editor, 'heading.todos_text_spacing')!.querySelectorAll<HTMLElement>(
+          '.setting-gated',
+        ),
+      ].map((each) => `${each.dataset.field}: ${each.getAttribute('aria-label')}`),
+    ).toEqual([
+      'card:todos.sidebar_todo_font_size: Appears once the card has a calendar: To-do Font Size, To-do Color.',
+      'card:todos.sidebar_row_height: Row Height. Appears once the card has a calendar.',
+    ]);
+    expect(drawn(group(editor, 'heading.todos_text_spacing'))).toEqual([
+      'card:todos.sidebar_density',
+      'card:todos.sidebar_list_name_font_size',
+      'card:todos.sidebar_list_name_color',
+      'card:todos.sidebar_secondary_font_size',
+      'card:todos.sidebar_secondary_color',
+      '→ card:toolbar.todos',
+    ]);
     expect(drawn(group(editor, 'heading.todos_changing'))).toEqual([
       'card:todos.allow_edit',
       'card:todos.allow_delete',
-      '→ card:toolbar.todos',
     ]);
   });
 
   it('draws a Sidebar setting stored all the same, with its line and Reset', async () => {
     const editor = await mountEditor(todoOnly({ todos: { sidebar: 'open' } }));
     await goPage(editor, 'todos');
-    expect(headings(editor)).toEqual(['Sidebar', 'Changing To-dos']);
+    expect(headings(editor)).toEqual(['Sidebar', 'Text & Spacing', 'Changing To-dos']);
     const line = group(editor, 'heading.todos_sidebar')!.querySelector('.inactive-line');
     expect(line?.textContent).toContain('Sidebar');
     const writes = reportsOf(editor).length;

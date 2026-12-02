@@ -869,8 +869,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
   {
     // The card's to-do settings, on a card with lists alone (spec §18.3): how the sidebar starts
     // beside the calendar, where the To-dos view is offered in its place, how to-dos show on its
-    // days, then who may change them. The first three wait on a calendar; changing to-dos is every
-    // list card's.
+    // days, how the sidebar and the list rail look, then who may change them. The first three wait
+    // on a calendar; the rest are every list card's, but for the sidebar's own text and rows.
     id: 'todos',
     titleKey: 'page.todos',
     iconPath: mdiCheckboxMultipleMarkedOutline,
@@ -898,6 +898,24 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // It acts on the calendar's days alone.
         key: 'heading.todos_in_calendar',
         fields: [['card:todos.show_completed', E]],
+      },
+      {
+        // How the sidebar and the rail look (backlog item 605): the density that sets every size,
+        // then the three kinds of text it holds, coarse to fine, each size before its color, and
+        // last the row, which a set height takes out of the density's fitting. Most cards keep
+        // the density's own, so every one is added rather than shown. After In the Calendar, so on
+        // a card with lists alone the three headings it withholds whole stay one line.
+        key: 'heading.todos_text_spacing',
+        fields: [
+          ['card:todos.sidebar_density', A],
+          ['card:todos.sidebar_list_name_font_size', A],
+          ['card:todos.sidebar_list_name_color', A],
+          ['card:todos.sidebar_todo_font_size', A],
+          ['card:todos.sidebar_todo_color', A],
+          ['card:todos.sidebar_secondary_font_size', A],
+          ['card:todos.sidebar_secondary_color', A],
+          ['card:todos.sidebar_row_height', A],
+        ],
       },
       {
         // The wall tablet's lock, where people setting up to-dos look for it.

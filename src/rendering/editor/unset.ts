@@ -158,6 +158,18 @@ export function unsetWord(
       return t('value.no_limit');
     case 'skip_first_events':
       return t('value.none');
+    // The sidebar's sizes, left empty, are the density's (backlog item 605).
+    case 'sidebar_list_name_font_size':
+    case 'sidebar_todo_font_size':
+    case 'sidebar_secondary_font_size':
+    case 'sidebar_row_height':
+      return t('value.depends_on', { label: label('todos.sidebar_density') });
+    case 'sidebar_list_name_color':
+      return t('value.list_color');
+    case 'sidebar_todo_color':
+      return t('color.theme.primary_text');
+    case 'sidebar_secondary_color':
+      return t('color.theme.secondary_text');
     default:
       return undefined;
   }
