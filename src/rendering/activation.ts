@@ -205,6 +205,11 @@ export const TODO_TARGET_CLASS = 'todo-target';
  *   event is all-day.
  * - `covered`: an event, or a grid `+N` block standing for several. It covers the day
  *   beneath it, so a press on it never adds there.
+ * - `rows`: a narrow month's Day List rows, the gaps between them and the room under them
+ *   included. It covers the day as an event does, and where a tap on the day runs something, a
+ *   press that starts there and misses every row runs nothing at all, not even the card's tap
+ *   (`startsAmongRows`): a finger that just missed a row should not open a new event or leave the
+ *   page (backlog item 603).
  *
  * Set through a Lit property binding like the tap target, so it leaves no trace in the markup.
  */
@@ -228,7 +233,8 @@ export type DaySlot =
       readonly among: 'children' | 'head';
       readonly allDay?: boolean;
     }
-  | { readonly kind: 'covered' };
+  | { readonly kind: 'covered' }
+  | { readonly kind: 'rows' };
 
 /** A rendered element that may carry a day slot. */
 export interface DaySlotElement extends Element {
@@ -237,6 +243,9 @@ export interface DaySlotElement extends Element {
 
 /** The slot every event and `+N` block carries. */
 export const COVERED: DaySlot = Object.freeze({ kind: 'covered' });
+
+/** The slot of a narrow month's Day List rows (`rows`). */
+export const ROWS: DaySlot = Object.freeze({ kind: 'rows' });
 
 /** The slot of a column-view grid, whose day columns are its children. */
 export const COLUMNS_AMONG_CHILDREN: DaySlot = Object.freeze({
@@ -443,8 +452,13 @@ export function findDayHit(
   for (const node of path) {
     if (node === boundary) return undefined;
     const slot = daySlotOn(node);
-    if (!throughEvents && (slot?.kind === 'covered' || tapTargetOn(node))) return undefined;
-    if (!slot || slot.kind === 'covered') continue;
+    if (
+      !throughEvents &&
+      (slot?.kind === 'covered' || slot?.kind === 'rows' || tapTargetOn(node))
+    ) {
+      return undefined;
+    }
+    if (!slot || slot.kind === 'covered' || slot.kind === 'rows') continue;
 
     const element = node as Element;
     if (slot.kind === 'day') {
@@ -476,6 +490,29 @@ export function findDayHit(
     return found && slot.allDay ? { ...found, allDay: true } : found;
   }
   return undefined;
+}
+
+/**
+ * Whether an input event started among a narrow month's Day List rows without starting on one of
+ * them: on a gap between two, or in the room under the last (`ROWS`). Innermost first, so an
+ * event's own row, which covers the day, or an event's tap target ends the walk with false.
+ * Stops at `boundary`, like `findDayHit`.
+ *
+ * @param path - The input event's composed path, innermost first
+ * @param boundary - Where the walk ends, exclusive
+ * @returns True for a press among the rows that missed them
+ */
+export function startsAmongRows(
+  path: ReadonlyArray<EventTarget>,
+  boundary: EventTarget | null,
+): boolean {
+  for (const node of path) {
+    if (node === boundary) return false;
+    if (tapTargetOn(node)) return false;
+    const slot = daySlotOn(node);
+    if (slot) return slot.kind === 'rows';
+  }
+  return false;
 }
 
 /**
