@@ -1,3 +1,4 @@
+import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { fakeViewport } from './helpers/visual-viewport';
@@ -2618,6 +2619,45 @@ describe('a button the keyboard revealed', () => {
       hour24: true,
       dark: false,
     } as PopoverParams);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('leaves nothing held for the to-do Add form it opens on next', async () => {
+    // The to-do Add form draws the same keyboard-only Close (todos/popover.ts › addSession), and a
+    // to-do's showing takes a branch of showDialog of its own. Lit keeps the button from one Add
+    // to the next, so a hold a press with no click left there drew Close, unfocused, on the next.
+    const addForm = () =>
+      html`<button class="btn reveal">Close</button>
+        <div class="cell title">Water the plants</div>`;
+    const showing = (): PopoverParams => ({
+      mode: 'event',
+      todo: { render: () => addForm(), dispose: () => {} },
+      calendarId: '',
+      calendars: [],
+      canEdit: false,
+      canDelete: false,
+      updated: () => undefined,
+      language: 'en',
+      hour24: true,
+      dark: false,
+    });
+    const el = document.createElement(EVENT_POPOVER_TAG) as Popover;
+    el.hass = { states: {}, callWS: vi.fn(), localize: () => '' } as unknown as Types.Hass;
+    el.showDialog(showing());
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const reveal = await revealed(root, '.reveal');
+    const title = root.querySelector('.cell.title')!;
+    pointer(title, 'pointerdown');
+    reveal.blur();
+    pointer(title, 'pointerup');
+    expect(reveal.hasAttribute('data-held'), 'no click followed').toBe(true);
+
+    el.showDialog(showing());
+    await el.updateComplete;
+    expect(root.querySelector('.reveal'), 'the same button, kept by Lit').toBe(reveal);
     expect(reveal.hasAttribute('data-held')).toBe(false);
   });
 

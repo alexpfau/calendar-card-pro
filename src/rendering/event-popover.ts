@@ -263,6 +263,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._onClosed = params.closed;
       this._followPress(false);
       this._press = undefined;
+      this._releaseReveal();
       this._keyed = false;
       const pressedWith = params.anchor?.pointerType;
       this._touched = pressedWith === 'touch' || pressedWith === 'pen';
