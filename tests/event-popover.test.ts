@@ -2357,21 +2357,68 @@ describe('a button the keyboard revealed', () => {
   it('lets go of it when the browser takes the press back', async () => {
     const { root } = await open({});
     const reveal = await revealed(root, '.reveal:not([aria-label])');
-    pointer(root.querySelector('.notes')!, 'pointerdown');
-    pointer(root.querySelector('.notes')!, 'pointercancel');
+    const notes = root.querySelector('.notes')!;
+    pointer(notes, 'pointerdown');
+    reveal.blur();
+    expect(reveal.hasAttribute('data-held'), 'held through the press').toBe(true);
+    pointer(notes, 'pointercancel');
     expect(reveal.hasAttribute('data-held')).toBe(false);
   });
 
-  it('holds nothing the keyboard has not revealed, nor for the middle button', async () => {
+  it('keeps a hold a press left without a click through the next press, until that one ends', async () => {
+    // A finger or a pen held long, or a Control-click on a Mac, lifts with no click, its focus
+    // gone from the button. The next press released that hold as it went down, before the browser
+    // looked again for what was pressed: the same 37px moved under it a press later.
+    const { root } = await open({});
+    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const notes = root.querySelector('.notes')!;
+    pointer(notes, 'pointerdown');
+    reveal.blur();
+    pointer(notes, 'pointerup');
+    expect(reveal.hasAttribute('data-held'), 'no click followed').toBe(true);
+
+    const del = root.querySelector('.foot .btn')!;
+    pointer(del, 'pointerdown');
+    expect(reveal.hasAttribute('data-held'), 'held through the next press').toBe(true);
+    pointer(del, 'pointerup');
+    expect(reveal.hasAttribute('data-held'), 'until its click').toBe(true);
+    click(del);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('keeps it through a context menu, which WebKit follows with a click', async () => {
+    // A Control-click on a Mac opens a context menu as it goes down. Chromium sends no click after
+    // it and WebKit does; released at the menu, the button gave its room back before that click,
+    // which went to the panel instead of the description.
+    const { root } = await open({});
+    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const notes = root.querySelector('.notes')!;
+    pointer(notes, 'pointerdown');
+    reveal.blur();
+    notes.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true }));
+    expect(reveal.hasAttribute('data-held'), 'held through the menu').toBe(true);
+    pointer(notes, 'pointerup');
+    click(notes);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('holds only what the keyboard revealed, and only for the main button', async () => {
     const { root } = await open({});
     const close = root.querySelector<HTMLElement>('.reveal:not([aria-label])')!;
-    pointer(root.querySelector('.notes')!, 'pointerdown');
-    expect(close.hasAttribute('data-held'), 'not focused').toBe(false);
-    pointer(root.querySelector('.notes')!, 'pointercancel');
+    const notes = root.querySelector('.notes')!;
+    // Focused, but not by the keyboard: hidden, so a press must not show it.
+    close.focus();
+    expect(root.activeElement).toBe(close);
+    pointer(notes, 'pointerdown');
+    expect(close.hasAttribute('data-held'), 'not focus-visible').toBe(false);
+    pointer(notes, 'pointercancel');
 
     await revealed(root, '.reveal:not([aria-label])');
-    pointer(root.querySelector('.notes')!, 'pointerdown', { button: 1 });
-    expect(close.hasAttribute('data-held'), 'no click follows it').toBe(false);
+    pointer(notes, 'pointerdown', { button: 1 });
+    expect(close.hasAttribute('data-held'), 'no click follows the middle button').toBe(false);
+    // The same button, by the main one: the two answers above are the guards', not the setup's.
+    pointer(notes, 'pointerdown');
+    expect(close.hasAttribute('data-held')).toBe(true);
   });
 
   it('leaves nothing held for the next event it opens on', async () => {

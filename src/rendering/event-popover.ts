@@ -152,10 +152,10 @@ export class EventPopover extends Shell.PopoverShell {
   /** The cell a field left during the press under way, which stops being edited as it ends. */
   private _leftDuringPress?: Cell;
   /**
-   * The button the keyboard had revealed (`.reveal`) when the press under way began, which keeps
-   * its room until the press ends (`_holdReveal`).
+   * The buttons the keyboard had revealed (`.reveal`) when a press began, which keep their room
+   * until a press ends with its click (`_holdReveal`).
    */
-  private _heldReveal?: HTMLElement;
+  private readonly _heldReveals = new Set<HTMLElement>();
   /** Whether a key has been pressed in it since it opened: a field focused since may be its. */
   private _keyed = false;
   /** Whether the popover is moving the focus into a field itself (`_focusOnPurpose`). */
@@ -556,10 +556,16 @@ export class EventPopover extends Shell.PopoverShell {
    * mouse's press moves the focus as it goes down: whatever was under it moved up by its height
    * before the press came up, the browser looked again for what was pressed and found the panel,
    * and the click went nowhere, a press on the calendar, the description or Delete among them.
-   * Released as the press ends (`_endPress`), once its click has found what it was meant for.
+   * Released as a press ends (`_endPress`), once its click has found what it was meant for.
+   *
+   * A hold still in place when a press begins is kept, not released: it is left by a press no
+   * click followed, a finger or a pen held long or a Control-click in Chromium on a Mac, whose
+   * focus has moved on. Released here, the button gave its room back as this press went down, and
+   * the same 37px moved under it a press later. This press's end releases it with the rest. Nor
+   * does the context menu such a press opens release it: WebKit sends a Control-click's click
+   * after its context menu, which then went to the panel.
    */
   private _holdReveal(): void {
-    this._releaseReveal();
     const active = this.shadowRoot?.activeElement;
     if (!(active instanceof HTMLElement) || !active.classList.contains('reveal')) return;
     try {
@@ -569,13 +575,13 @@ export class EventPopover extends Shell.PopoverShell {
       return;
     }
     active.setAttribute('data-held', '');
-    this._heldReveal = active;
+    this._heldReveals.add(active);
   }
 
-  /** Gives a held button its room back (`_holdReveal`). */
+  /** Gives every held button its room back (`_holdReveal`). */
   private _releaseReveal(): void {
-    this._heldReveal?.removeAttribute('data-held');
-    this._heldReveal = undefined;
+    for (const reveal of this._heldReveals) reveal.removeAttribute('data-held');
+    this._heldReveals.clear();
   }
 
   /**
