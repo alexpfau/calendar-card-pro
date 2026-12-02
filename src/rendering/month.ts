@@ -371,6 +371,7 @@ export function monthDrawsRing(
 const firstOfMonthFormats = intlCache<string, Intl.DateTimeFormat | null>();
 const fullDateFormats = intlCache<string, Intl.DateTimeFormat>();
 const shorterTitleFormats = intlCache<string, ReadonlyArray<Intl.DateTimeFormat>>();
+const backTitleFormats = intlCache<string, Intl.DateTimeFormat>();
 const pluralRules = intlCache<string, Intl.PluralRules | null>();
 const weekdayFormats = intlCache<string, Intl.DateTimeFormat | null>();
 
@@ -536,6 +537,28 @@ export function monthDayTitle(date: Date, language: string): string {
       timeZone: 'UTC',
     });
     fullDateFormats.set(language, format);
+  }
+  return format.format(utcCalendarDay(date));
+}
+
+/**
+ * A day as the Day Panel's back button names it, from a page turned over its day (backlog item
+ * 602): its weekday, month and number, short, "Wed, Dec 2".
+ *
+ * @param date - The day
+ * @param language - Card language
+ * @returns The title
+ */
+export function monthDayBackTitle(date: Date, language: string): string {
+  let format = backTitleFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlLocales(language), {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+    backTitleFormats.set(language, format);
   }
   return format.format(utcCalendarDay(date));
 }

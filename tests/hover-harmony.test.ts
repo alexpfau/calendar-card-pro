@@ -200,6 +200,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-fold:active::before | wash',
       'todos | .todo-sb-head .todo-add-to:active::before | wash',
       'todos | .todo-card-head .todo-add-to:active::before | wash',
+      // The Day Panel's way back from Overdue's peek, as the panel's Close answers.
+      'todos | .day-panel-back:hover | wash',
+      'todos | .day-panel-back:active | wash',
       'todos | .day-line .date-column:has(> .day-heading > .day-add-button):hover | wash',
       'todos | .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover | wash',
       // A ring's own color previews its check.

@@ -1862,14 +1862,6 @@ class CalendarCardPro extends LitElement {
       calendar: () => this._todoCalendar(),
       emptyDay: (date) =>
         EventUtils.emptyDay(date, this.effectiveConfig, this.effectiveLanguage, this.hass),
-      openSidebar: () => {
-        if (this._sidebarShown) return;
-        this._sidebarShown = this._storedSidebar = true;
-        this._sidebarOpening = true;
-        this._storeTodoChoice({ sidebarOpen: true });
-        this._reconcileLeft();
-        this.requestUpdate();
-      },
       openDay: (date, anchor) => this._openDayPanel(date, anchor, false, true),
       openPeek: (peek, anchor) => this._openTodoPeek(peek, anchor),
       leftOpen: () => this._sidebarShown,
@@ -1879,8 +1871,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * What the to-dos on calendar days read of the body on screen (spec §4.1): the page's days,
-   * whether a compact list is collapsed, its order, and the sidebar the overdue entry can open,
-   * which needs `◧` unless the sidebar is open already.
+   * whether a compact list is collapsed, its order, and the sidebar beside it, which takes the
+   * overdue entry to the date's mark while it is open.
    *
    * @returns The calendar
    */
@@ -1981,8 +1973,8 @@ class CalendarCardPro extends LitElement {
   private _sidebarShown = false;
 
   /**
-   * Whether a viewer just opened the sidebar, by `◧` or the overdue entry's route, which is the one
-   * time it fades in (spec §6.9): until it is next not drawn. A sidebar drawn again on the way back
+   * Whether a viewer just opened the sidebar, by `◧`, which is the one time it fades in (spec
+   * §6.9): until it is next not drawn. A sidebar drawn again on the way back
    * from the To-dos view, docked by a resize, reset or reconnected appears at once (backlog item
    * 547).
    */
@@ -6508,57 +6500,53 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Opens a sidebar block's peek (backlog item 559): the Day Panel fed a list's or a section's
-   * to-dos, which `todos.js` draws in the panel's root. It opens past the sidebar's edge, on its
-   * "+N more" line, so the block it peeks into stays in view, and belongs to that line, closing
+   * Opens a block's peek (backlog items 559, 602): the Day Panel fed a sidebar list's or section's
+   * to-dos, or Overdue's from the calendar's overdue entry, which `todos.js` draws in the panel's
+   * root. A sidebar block's opens past the sidebar's edge, on its "+N more" line, so the block it
+   * peeks into stays in view; an entry's opens beside the entry. It belongs to its opener, closing
    * as a day's panel does with its own; focus comes back to it. Its rows are to-dos, which answer
    * presses themselves, so it runs nothing on an event, and its title, where the To-dos view is
    * reachable, opens the block there once it has gone.
    *
+   * The overdue entry in an open Day Panel's own head turns that panel's body to the peek instead,
+   * a page over the day with a button back to it named by the day (`DayPanelHandle.open`): the
+   * peek and the panel are one dialog, so a second could only replace the first.
+   *
    * @param peek - The block, read live
-   * @param anchor - Its "+N more"
+   * @param anchor - Its "+N more", or the overdue entry
    */
   private _openTodoPeek(peek: TodoPeek, anchor: HTMLElement): void {
     if (this._isBeingEdited) return;
+    const panel = this._dayPanel;
+    const root = panel?.root();
+    if (panel && root && anchor.getRootNode() === root) {
+      const day = this._dayPanelOrigin?.day;
+      panel.open(
+        this._peekSource(peek, () => () => peek.closed()),
+        {
+          label: day ? MonthRender.monthDayBackTitle(day, this.effectiveLanguage) : '',
+          refocus: () =>
+            root.querySelector<HTMLElement>('.day-panel-head [aria-haspopup="dialog"]'),
+        },
+      );
+      return;
+    }
     this._dayPanel?.close();
     this._dayPanelOrigin = { view: this.effectiveView, anchor };
     anchor.focus({ preventScroll: true });
     const line = anchor.getBoundingClientRect();
     const aside = anchor.closest('.todo-sidebar')?.getBoundingClientRect();
     const origin = originOf(anchor);
-    const route = peek.route;
     const params: DayPanel.DayPanelParams = {
-      source: {
-        rows: () => {
-          const root = this._dayPanel?.root();
-          if (root) this._todos?.attachStyles(root);
-          return peek.rows() as TemplateResult;
-        },
-        titleFit: () => ({ cutLines: 0, capped: false, oneLine: false }),
-        styles: () => {
-          const ring = peek.ring();
-          return {
-            ...Styles.generateCustomPropertiesObject(this.effectiveConfig),
-            ...this._todoSurfaceType(),
-            ...(ring && { '--calendar-card-todo-ring': ring }),
-          };
-        },
-        title: () => peek.title(),
-        language: () => this.effectiveLanguage,
-        head: () => peek.head(),
-        titleColor: () => peek.titleColor(),
-        attach: (panel) => {
-          this._dayPanel = panel;
-          return () => {
-            if (this._dayPanel !== panel) return;
-            this._dayPanel = null;
-            this._dayPanelOrigin = null;
-            peek.closed();
-          };
-        },
-        activate: () => undefined,
-        ...(route && { dayButton: () => ({}), tapDay: () => route() }),
-      },
+      source: this._peekSource(peek, (opened) => {
+        this._dayPanel = opened;
+        return () => {
+          if (this._dayPanel !== opened) return;
+          this._dayPanel = null;
+          this._dayPanelOrigin = null;
+          peek.closed();
+        };
+      }),
       title: peek.title(),
       anchor: origin && {
         ...origin,
@@ -6574,6 +6562,43 @@ class CalendarCardPro extends LitElement {
       dialogParams: params,
     };
     this.dispatchEvent(showDialog);
+  }
+
+  /**
+   * What the Day Panel draws of a block's peek (`_openTodoPeek`).
+   *
+   * @param peek - The block, read live
+   * @param attach - What the panel calls as it opens the peek, and what that returns, as it closes
+   * @returns The source
+   */
+  private _peekSource(
+    peek: TodoPeek,
+    attach: DayPanel.DayPanelSource['attach'],
+  ): DayPanel.DayPanelSource {
+    const route = peek.route;
+    return {
+      rows: () => {
+        const root = this._dayPanel?.root();
+        if (root) this._todos?.attachStyles(root);
+        return peek.rows() as TemplateResult;
+      },
+      titleFit: () => ({ cutLines: 0, capped: false, oneLine: false }),
+      styles: () => {
+        const ring = peek.ring();
+        return {
+          ...Styles.generateCustomPropertiesObject(this.effectiveConfig),
+          ...this._todoSurfaceType(),
+          ...(ring && { '--calendar-card-todo-ring': ring }),
+        };
+      },
+      title: () => peek.title(),
+      language: () => this.effectiveLanguage,
+      head: () => peek.head(),
+      titleColor: () => peek.titleColor(),
+      attach,
+      activate: () => undefined,
+      ...(route && { dayButton: () => ({}), tapDay: () => route() }),
+    };
   }
 
   /**

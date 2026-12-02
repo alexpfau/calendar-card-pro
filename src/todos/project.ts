@@ -139,7 +139,7 @@ export function projectTodos(input: ProjectionInput): Map<string, DayTodo[]> {
 /**
  * Whether an open to-do is overdue from an earlier day: what "Overdue" means on every to-do
  * surface (backlog item 559). One timed earlier today is overdue on its own row, on today, and is
- * none of the overdue entry's, which leads to the sidebar's Overdue section, holding earlier days.
+ * none of the overdue entry's, whose peek is the sidebar's Overdue section, holding earlier days.
  *
  * @param due - Its due
  * @param now - The moment

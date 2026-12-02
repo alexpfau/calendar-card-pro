@@ -816,7 +816,7 @@
     #comment ""
     <span class="todo-cal todo-dl-after">
       #comment "?lit$#$"
-      <button type="button" class="todo-entry todo-entry-date todo-cal todo-target" data-todo-focus="entry" data-todo-day="2026-06-17" aria-label="2 overdue, To-do lists">
+      <button type="button" class="todo-entry todo-entry-date todo-cal todo-target" data-todo-focus="entry" aria-haspopup="dialog" data-todo-day="2026-06-17" aria-label="2 overdue">
         #text "\n      "
         #comment "?lit$#$"
         #comment "?lit$#$"

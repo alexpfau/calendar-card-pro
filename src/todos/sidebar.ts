@@ -25,9 +25,10 @@ import { type PressResult, deepActive, inClosedDialog, modality } from './checko
 import { NO_DUE } from './due';
 import { fillLists, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
-import type { TodoHost, TodoPeek, TodoSurfaceHandle } from './kit';
+import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
+import { createPeek, peekWords, sectionRoute } from './peek';
 import { addSession, checkoffText, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
@@ -42,24 +43,10 @@ import {
   todayBlocks,
   todayCount,
 } from './sidebar-model';
-import {
-  countText,
-  dueDay,
-  dueText,
-  fill,
-  relativeDay,
-  shortDue,
-  timeText,
-  weekdayDay,
-} from './text';
+import { countText, fill, relativeDay, shortDue } from './text';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
-/**
- * How long after the overdue entry's press the sidebar may still move focus to its Overdue heading,
- * once it is drawn (backlog item 559).
- */
-export const OVERDUE_FOCUS_MS = 2_000;
 /** How long the sidebar stays held after the last press, keyboard focus or popover (spec §6.6). */
 export const HOLD_IDLE_MS = 5_000;
 /** How long after its send a check-off made here still holds the sidebar (spec §6.6). */
@@ -135,11 +122,6 @@ export interface SidebarSurface extends TodoSurfaceHandle {
   mode(): SidebarMode;
   /** Whether that mode is other than the one the author's `sidebar_mode` would draw now. */
   differs(): boolean;
-  /**
-   * Today mode, chosen as a press chooses it, with focus on its Overdue heading once drawn: where
-   * the overdue entry on a calendar day leads (spec §4.1, §8.7).
-   */
-  showOverdue(): void;
 }
 
 /**
@@ -152,10 +134,10 @@ export interface SidebarSurface extends TodoSurfaceHandle {
 export function createSidebar(
   session: Session,
   handoff: (destination: string) => void,
-  overdue = false,
 ): SidebarSurface {
   const { host, kit } = session;
   const { html, nothing, repeat } = kit.lit;
+  const { sectionWord, countsOf, todayMeta } = peekWords(session);
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
@@ -163,9 +145,9 @@ export function createSidebar(
   let twoLine = lastReadings.get(host)?.twoLine ?? false;
   /**
    * Whether this sidebar has taken a reading of its own. Until then a plan drawn from the card's
-   * last reading is provisional, so the first reading always replaces it, held or not: opened on
-   * the overdue entry's heading, the focus holds it at once, and the dashboard may have changed
-   * size while it was closed.
+   * last reading is provisional, so the first reading always replaces it, held or not: opened with
+   * the keyboard on a heading, the focus holds it at once, and the dashboard may have changed size
+   * while it was closed.
    */
   let measuredHere = false;
   let plan: Plan | undefined;
@@ -219,10 +201,6 @@ export function createSidebar(
   let peekLine: { key: string; count: number } | undefined;
   let dues: string[] = [];
   let disposed = false;
-  /** Whether focus goes to the Overdue heading once it is drawn. */
-  let toOverdue = false;
-  /** Until when the overdue entry's press may still move focus to the Overdue heading. */
-  let toOverdueUntil = 0;
   const stopModality = session.trackModality();
   const stopPointer = () => {
     if (!pointerDown) return;
@@ -719,18 +697,9 @@ export function createSidebar(
   };
 
   /**
-   * Opens a block's peek beside its "+N more" (backlog item 559): the Day Panel fed every to-do the
-   * block held as it opened, each read as it is now, so nothing in it moves; a to-do completed or
-   * deleted elsewhere leaves it. Its rows are a list's page's, two lines each, a section's naming
-   * their list under the title as its rows here do. A row checks off in place and opens its details
-   * above the peek, as a to-do does from a day's Day Panel; checked off, it stays through its
-   * cancel window and leaves as its check-off is sent, as it does from a day's (`onDays` in
-   * project.ts), and comes back in its place where Home Assistant refuses it. The peek says each
-   * check-off's outcome in a status line of its own, since the card behind it is inert. It holds
-   * the sidebar while it is open, and its name, where the To-dos view is reachable, opens the block
-   * there. Its "+N more" stays drawn while it is open, though nothing is left hidden (`moreLine`).
-   * A row that leaves with focus hands it down the Day Panel's chain (spec §13.3): the next row's
-   * details, the previous row's, Close; under its details, once they have closed.
+   * Opens a block's peek beside its "+N more" (backlog item 559; `peek.ts`), every to-do the block
+   * held as it opened. It holds the sidebar while it is open, its rows' check-offs counting as the
+   * sidebar's own, and its "+N more" stays drawn, though nothing is left hidden (`moreLine`).
    *
    * @param key - The block's key
    * @param anchor - Its "+N more"
@@ -745,164 +714,21 @@ export function createSidebar(
       shownLists(model, new Set(host.hiddenLists())),
     ).find((each) => each.key === key);
     if (!block) return;
-    const keys = block.rows.map((row) => row.key);
-    const { list, tomorrow = false } = block;
-    let status = '';
-    /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
-    let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
-    /**
-     * The details open from its rows, until their session ends, once they have closed: focus can
-     * leave them for the page while they are still open, as a confirm group gives way to a spinner
-     * or the panel goes inert on its way out, and the peek under them takes none.
-     */
-    let details = 0;
-    const noteFocus = (ev: FocusEvent) => {
-      const peek = ev.currentTarget as HTMLElement;
-      const row = (ev.target as HTMLElement).closest<HTMLElement>('[data-key]');
-      const root = peek.getRootNode();
-      if (!row || !(root instanceof ShadowRoot)) return;
-      focused = {
-        key: row.dataset.key!,
-        order: [...peek.querySelectorAll<HTMLElement>('.todo-rows > [data-key]')].map(
-          (each) => each.dataset.key!,
-        ),
-        root,
-      };
-    };
-    // Run once the rows are drawn: where the row focus was on has gone and taken focus with it, or
-    // its details closed with their opener gone, the next row's details, the previous one's, Close;
-    // never while details are open over the peek, and again on the next draw where focus could not
-    // move.
-    const handOn = () => {
-      const was = focused;
-      if (!was || details > 0) return;
-      const { root } = was;
-      const drawn = (key: string | undefined) =>
-        key
-          ? root.querySelector<HTMLElement>(`.todo-peek [data-key="${CSS.escape(key)}"] .todo-body`)
-          : null;
-      if (drawn(was.key)) return;
-      const active = deepActive();
-      if (
-        active &&
-        active.isConnected &&
-        active !== document.body &&
-        active !== root.host &&
-        !inClosedDialog(active)
-      ) {
-        focused = undefined;
-        return;
-      }
-      const at = was.order.indexOf(was.key);
-      const target =
-        drawn(was.order.slice(at + 1).find((each) => drawn(each))) ??
-        drawn([...was.order.slice(0, at)].reverse().find((each) => drawn(each))) ??
-        root.querySelector<HTMLElement>('.day-panel-close');
-      target?.focus({ preventScroll: true });
-      // Done where focus moved, unless it moved to a row, which noted itself as it took it.
-      if (target && deepActive() === target && focused === was) focused = undefined;
-    };
-    const say = (text: string) => {
-      status = text;
-      host.requestUpdate();
-    };
-    const live = () =>
-      list ? session.model().lists.find((each) => each.id === list.id) : undefined;
-    const peek: TodoPeek = {
-      title: () => live()?.name ?? (list ? list.name : sectionWord(key, tomorrow)),
-      // As its header names it, in the heading ink the to-do stylesheet mixes on the panel's title
-      // from `ring`: a list's from its color, Today's from the primary, Overdue's from the warning
-      // color, which a theme's overdue color overrides; Coming Up in the panel's own.
-      titleColor: () =>
-        list || key === 'today'
-          ? 'var(--todo-heading-ink)'
-          : key === 'overdue'
-            ? 'var(--calendar-card-todo-overdue, var(--todo-heading-ink))'
-            : undefined,
-      ring: () =>
-        list
-          ? (live()?.color ?? list.color)
-          : key === 'overdue'
-            ? 'var(--warning-color, #ffa600)'
-            : undefined,
-      head: () => {
-        const s = strings();
-        const language = host.language();
-        const now = session.model();
-        const at = live();
-        const overdue = at ? at.overdueCount : 0;
-        const count = at
-          ? at.available
-            ? at.openCount
-            : 0
-          : (todayBlocks(shownLists(now, new Set(host.hiddenLists())), now.now).find(
-              (each) => each.key === key,
-            )?.count ?? 0);
-        const said = [
-          countText(s.todoCount, language, count),
-          overdue ? countText(s.overdueCount, language, overdue) : '',
-        ].filter(Boolean);
-        return html`${countsOf(overdue, count, true)}<span class="todo-visually-hidden"
-            >${session.inDirection(said.join(', '))}</span
-          >`;
-      },
-      rows: () => {
-        const now = session.model();
-        const rows = keys
-          .map((each) => findRow(now, each))
-          .filter((row): row is RowModel => !!row && (!row.done || row.intent?.state === 'held'));
-        const clock = session.clock();
-        queueMicrotask(handOn);
-        const meta = (row: RowModel) =>
-          list
-            ? row.item.due.kind === 'none'
-              ? ''
-              : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : nothing}
-                  >${dueText(row.item.due, row.due, clock, strings().overdue)}</bdi
-                >`
-            : todayMeta(now, row, key, tomorrow);
-        return html`<div class="todo-surface todo-peek" @focusin=${noteFocus}>
-          <span hidden id="todo-peek-edit"
-            >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
-          >
-          <div class="todo-rows">
-            ${repeat(
-              rows,
-              (row) => row.key,
-              (row) => {
-                const owner = now.lists.find((each) => each.id === row.listId)!;
-                return rowTemplate(session, owner, row, meta(row), {
-                  label: list ? undefined : session.label(owner),
-                  labelInMeta: true,
-                  press: (ev) => press(ev, row, say),
-                  open: (opener, ev) => {
-                    if (motion.moving(opener, ev) || host.inert()) return;
-                    details += 1;
-                    openPopover(
-                      whenEnded(
-                        itemSession(session, row.listId, row.key, () => host.requestUpdate()),
-                        () => (details -= 1),
-                      ),
-                      opener,
-                    );
-                  },
-                  prefix: 'todo-peek',
-                });
-              },
-            )}
-          </div>
-          <span class="todo-visually-hidden" role="status">${status}</span>
-        </div>`;
-      },
-      ...(host.setup().reachable && {
-        route: () => route(list ? `list:${list.id}` : sectionRoute(key)),
-      }),
+    const peek = createPeek(session, {
+      key,
+      keys: block.rows.map((row) => row.key),
+      list: block.list,
+      tomorrow: block.tomorrow,
+      press: (ev, row, say) => press(ev, row, say),
+      moving: (opener, ev) => motion.moving(opener, ev),
+      openDetails: (inner, opener) => openPopover(inner, opener),
+      ...(host.setup().reachable && { route }),
       closed: () => {
         popovers -= 1;
         touch();
         host.requestUpdate();
       },
-    };
+    });
     popovers += 1;
     peekLine = { key, count };
     host.openPeek(peek, anchor);
@@ -922,26 +748,6 @@ export function createSidebar(
   };
 
   /**
-   * A Today-mode section's word: Overdue, Today, and Coming Up, or Tomorrow when every to-do in
-   * it is due tomorrow.
-   *
-   * @param key - The section
-   * @param tomorrow - Whether every to-do in Coming Up is due tomorrow
-   * @returns The word
-   */
-  const sectionWord = (key: string, tomorrow: boolean) => {
-    const s = strings();
-    const language = host.language();
-    return key === 'overdue'
-      ? s.overdue
-      : key === 'today'
-        ? relativeDay(language, 0)
-        : tomorrow
-          ? relativeDay(language, 1)
-          : s.comingUp;
-  };
-
-  /**
    * The ink class a Today-mode section's word and chevron share: Overdue's own, Today's a
    * heading ink of the primary color (`.todo-list-heading` with no list color), Coming Up none.
    *
@@ -950,9 +756,6 @@ export function createSidebar(
    */
   const sectionInk = (key: string) =>
     key === 'overdue' ? ' todo-sb-section-overdue' : key === 'today' ? ' todo-list-heading' : '';
-
-  /** Where a Today-mode section's heading and its "+N more" open: Coming Up to Scheduled. */
-  const sectionRoute = (key: string) => (key === 'coming' ? 'scheduled' : 'today');
 
   /**
    * A route into the To-dos view (spec §8.7).
@@ -974,25 +777,6 @@ export function createSidebar(
 
   /** A route's chevron: in a header the ink of the title it follows, at the foot the secondary. */
   const chevron = (ink = '') => svg(ICON_CHEVRON, `todo-icon todo-chevron${ink && ` ${ink}`}`);
-
-  /**
-   * A header's counts, plain text at its inline end beside its +, opening nothing of their own:
-   * the overdue count in the overdue ink, then the total; none for a zero. A route's label already
-   * says them, so they are hidden from assistive technology where the header is one.
-   *
-   * @param overdue - Its overdue to-dos
-   * @param count - Its open to-dos
-   * @param reachable - Whether the header is a route
-   * @returns The counts
-   */
-  const countsOf = (overdue: number, count: number, reachable: boolean) =>
-    overdue || count
-      ? html`<span class="todo-counts" aria-hidden=${reachable ? 'true' : nothing}
-          >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}${
-            count ? html`<span class="todo-count">${count}</span>` : nothing
-          }</span
-        >`
-      : nothing;
 
   /**
    * The line under a block cut short (spec §6.4): how many more it holds, in the calendar's quiet
@@ -1183,46 +967,6 @@ export function createSidebar(
         }${countsOf(0, count, reachable)}
       </h3>
     </div>`;
-  };
-
-  /**
-   * The line under a Today-mode row's title (spec §6.5): the list, and what its heading does not
-   * already say.
-   *
-   * @param model - The model
-   * @param row - The row
-   * @param key - Its section
-   * @param tomorrow - Whether Coming Up reads Tomorrow
-   * @returns The line
-   */
-  const todayMeta = (model: Model, row: RowModel, key: string, tomorrow: boolean) => {
-    const name = model.lists.find((list) => list.id === row.listId)?.name ?? '';
-    const due = row.item.due;
-    const clock = session.clock();
-    const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
-    let word: TemplateResult | string = '';
-    if (key === 'overdue') {
-      // Every to-do here is from an earlier day (todayBlocks), so its day says when.
-      const day = dueDay(due);
-      word = html`<bdi class="todo-overdue-word"
-        >${day ? weekdayDay(day, clock.language) : ''}</bdi
-      >`;
-    } else if (key === 'today' || tomorrow) {
-      // A time passed today says so under Today, in the overdue ink, as a period of the To-dos
-      // view's Today says it: "Overdue, 14:00" (backlog item 559). Not by ink alone.
-      word = row.due.overdue
-        ? html`<bdi class="todo-overdue-word"
-            >${dueText(due, row.due, clock, strings().overdue)}</bdi
-          >`
-        : time
-          ? html`<bdi>${time}</bdi>`
-          : '';
-    } else {
-      word = html`<bdi>${dueText(due, row.due, clock, strings().overdue)}</bdi>`;
-    }
-    return word
-      ? html`<bdi dir="auto">${name}</bdi> · ${word}`
-      : html`<bdi dir="auto">${name}</bdi>`;
   };
 
   /**
@@ -1469,27 +1213,8 @@ export function createSidebar(
     }
   };
 
-  /**
-   * Today mode from the overdue entry, a press, and focus on its Overdue heading, drawn by then:
-   * only for a moment after the press, so a heading that comes later, as at midnight, never takes
-   * focus from whatever holds it then (backlog item 559).
-   */
-  const showOverdue = () => {
-    if (host.inert()) return;
-    if (modeOf(session.model()) !== 'today') {
-      host.store({ sidebarMode: 'today' });
-      motion.skip();
-      release();
-    }
-    toOverdue = true;
-    toOverdueUntil = Date.now() + OVERDUE_FOCUS_MS;
-    host.requestUpdate();
-  };
-  if (overdue) showOverdue();
-
   return {
     mode: () => modeOf(session.model()),
-    showOverdue,
 
     differs: () => {
       const model = session.model();
@@ -1664,19 +1389,6 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
-      if (toOverdue && Date.now() > toOverdueUntil) toOverdue = false;
-      if (toOverdue) {
-        const heading = [...surface.querySelectorAll<HTMLElement>('.todo-sb-section-overdue')].find(
-          (each) => !leaving(each),
-        );
-        if (heading) {
-          toOverdue = false;
-          const target =
-            heading.closest<HTMLElement>('button') ?? heading.closest<HTMLElement>('h3');
-          if (target?.localName === 'h3') target.tabIndex = -1;
-          target?.focus({ preventScroll: true });
-        }
-      }
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
       if (!observer && typeof ResizeObserver === 'function') {
