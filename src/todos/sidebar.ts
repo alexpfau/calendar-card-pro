@@ -540,12 +540,14 @@ export function createSidebar(
    * block held as it opened, each read as it is now, so nothing in it moves; a to-do completed or
    * deleted elsewhere leaves it. Its rows are a list's page's, two lines each, a section's naming
    * their list under the title as its rows here do. A row checks off in place and opens its details
-   * above the peek, as a to-do does from a day's Day Panel; the peek says each check-off's outcome
-   * in a status line of its own, since the card behind it is inert. It holds the sidebar while it is
-   * open, and its name, where the To-dos view is reachable, opens the block there. Its "+N more"
-   * stays drawn while it is open, though nothing is left hidden (`moreLine`). A row that leaves
-   * with focus hands it down the Day Panel's chain (spec §13.3): the next row's details, the
-   * previous row's, Close; under its details, once they have closed.
+   * above the peek, as a to-do does from a day's Day Panel; checked off, it stays through its
+   * cancel window and leaves as its check-off is sent, as it does from a day's (`onDays` in
+   * project.ts), and comes back in its place where Home Assistant refuses it. The peek says each
+   * check-off's outcome in a status line of its own, since the card behind it is inert. It holds
+   * the sidebar while it is open, and its name, where the To-dos view is reachable, opens the block
+   * there. Its "+N more" stays drawn while it is open, though nothing is left hidden (`moreLine`).
+   * A row that leaves with focus hands it down the Day Panel's chain (spec §13.3): the next row's
+   * details, the previous row's, Close; under its details, once they have closed.
    *
    * @param key - The block's key
    * @param anchor - Its "+N more"
@@ -663,7 +665,9 @@ export function createSidebar(
       },
       rows: () => {
         const now = session.model();
-        const rows = keys.map((each) => findRow(now, each)).filter((row) => !!row);
+        const rows = keys
+          .map((each) => findRow(now, each))
+          .filter((row): row is RowModel => !!row && (!row.done || row.intent?.state === 'held'));
         const clock = session.clock();
         queueMicrotask(handOn);
         const meta = (row: RowModel) =>
