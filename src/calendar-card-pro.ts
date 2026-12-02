@@ -1777,7 +1777,9 @@ class CalendarCardPro extends LitElement {
   private _measuredWidthPx: number | null = null;
 
   /**
-   * Card width as the observer last reported it, which is what the switcher's words follow.
+   * Card width as the observer last reported it, which is what the switcher's words follow: the
+   * action row spans the card beside a docked sidebar too, so it is planned at this in every
+   * layout, in the To-dos view and with `◧` open or closed (spec §6.2, backlog item 617).
    *
    * Set from the observer's own callback rather than after the settle delay the view fit
    * waits for: the browser delivers that callback after layout and before paint, and the
@@ -3883,11 +3885,11 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The width the calendar body's layout fits, whichever body shows: the calendar column's beside
-   * a docked, open sidebar, else the card's own. The toolbar is planned at it in both bodies, and
-   * the legend's chips are folded by it, so a switch between a layout and the To-dos view keeps
-   * the switcher's form, the start group's folds and the filter's place (spec §7.10, backlog
-   * item 617). The To-dos view's rail is the sidebar's state, so the calendar body this names is
-   * the one a switch back draws.
+   * a docked, open sidebar, else the card's own. The toolbar's heading row is drawn in it, so the
+   * month's form and the legend's chips are fitted to it, and in the To-dos view too, which keeps
+   * the filter's place (spec §7.10, backlog item 617). The action row spans the card in every
+   * state and is planned at the card's width (`_syncToolbarLabels`). The To-dos view's rail is the
+   * sidebar's state, so the calendar body this names is the one a switch back draws.
    *
    * @param cardPx - The card's width
    * @returns The calendar body's width
@@ -3904,13 +3906,9 @@ class CalendarCardPro extends LitElement {
   private _reconcileDock(): void {
     const width = this._cardWidthPx;
     if (width === null) return;
-    // The calendar body's width moves the toolbar's plan in the To-dos view too, where `◧` on the
-    // rail opens or closes the sidebar without moving the To-dos view's own width.
-    if (
-      this._syncDock(width) ||
-      this._layoutWidth(width) !== this._measuredWidthPx ||
-      this._calendarBodyWidth(width) !== this._toolbarWidthPx
-    ) {
+    // The toolbar is planned at the card's width, which neither the dock nor `◧` moves; its
+    // heading row reads the calendar body's width at render (`_monthFormShort`).
+    if (this._syncDock(width) || this._layoutWidth(width) !== this._measuredWidthPx) {
       this._handleWidthMeasured(width);
       this.requestUpdate();
     }
@@ -4721,18 +4719,17 @@ class CalendarCardPro extends LitElement {
       const width = entries[0]?.contentRect?.width;
 
       if (typeof width === 'number' && width > 0) {
-        // The layout is as wide as the calendar column beside a docked sidebar, and the toolbar is
-        // planned at the calendar body's width in either body.
+        // The layout is as wide as the calendar column beside a docked sidebar; the action row
+        // spans the card in every state, and is planned at its width (`_syncToolbarLabels`).
         const layoutPx = this._layoutWidth(width);
-        const toolbarPx = this._calendarBodyWidth(width);
         // The card moved under an open menu, which is placed by where its button was, and
         // under the search panel, whose beak points at the magnifier.
-        if (this._toolbarWidthPx !== null && Math.abs(toolbarPx - this._toolbarWidthPx) > 0.5) {
+        if (this._toolbarWidthPx !== null && Math.abs(width - this._toolbarWidthPx) > 0.5) {
           Menu.closeMenus(this.renderRoot);
           this._search?.close();
           this._dayPanel?.close();
         }
-        this._syncToolbarLabels(toolbarPx);
+        this._syncToolbarLabels(width);
         // A month's form is decided from the width alone.
         if (this._syncMonthForm(layoutPx) && this.effectiveView === 'month') {
           this.requestUpdate();
@@ -4780,8 +4777,18 @@ class CalendarCardPro extends LitElement {
       this._toolbarLabelMinWidthPx,
       this._monthFit?.fullFromPx,
     ].filter((threshold): threshold is number => typeof threshold === 'number');
+    // The month is drawn in the heading row, the calendar column's beside a docked sidebar.
     const band = (width: number | null): string =>
-      width === null ? '' : thresholds.map((threshold) => (width >= threshold ? 1 : 0)).join('');
+      width === null
+        ? ''
+        : thresholds
+            .map((threshold) =>
+              (threshold === this._monthFit?.fullFromPx ? this._calendarBodyWidth(width) : width) >=
+              threshold
+                ? 1
+                : 0,
+            )
+            .join('');
     const crossed = band(widthPx) !== band(this._toolbarWidthPx);
     const replanned = this._rowPlanKey(widthPx) !== this._rowPlanKey(this._toolbarWidthPx);
     // Words that overflowed at some width are tried again once the card grows past it.
@@ -7294,11 +7301,12 @@ class CalendarCardPro extends LitElement {
     }
     const docked = this._syncDock(cardPx);
     const widthPx = this._layoutWidth(cardPx);
-    // The toolbar and a month's form follow the calendar column's width whenever it moves, not only
-    // when the dock moves here: `◧`, a layout switch and Reset decide the dock before this runs
+    // A month's form follows the calendar column's width whenever it moves, not only when the dock
+    // moves here: `◧`, a layout switch and Reset decide the dock before this runs
     // (`_reconcileDock`), and a card whose height stays put measures nothing more to catch up. The
-    // toolbar keeps the calendar body's width while the To-dos view shows (`_calendarBodyWidth`).
-    this._syncToolbarLabels(this._calendarBodyWidth(cardPx));
+    // toolbar is planned at the card's width, which the dock never moves, and its heading row reads
+    // the calendar body's from it (`_monthFormShort`).
+    this._syncToolbarLabels(cardPx);
     if (this._syncMonthForm(widthPx) || docked) this.requestUpdate();
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
     // measurement has confirmed it, as `_chooseView` fitted it; the cold entry rule is the
@@ -12712,10 +12720,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the month heading takes its short form at the toolbar's width now, the card's or,
-   * beside a docked sidebar, the calendar column's: only once a measurement found that every
-   * month in full does not fit there, with the same language, view, fonts, navigation, title
-   * size and control size.
+   * Whether the month heading takes its short form at the heading row's width now, the card's or,
+   * beside a docked sidebar, the calendar column's (`_calendarBodyWidth`): only once a measurement
+   * found that every month in full does not fit there, with the same language, view, fonts,
+   * navigation, title size and control size.
    *
    * @returns True to draw the short form
    */
@@ -12723,17 +12731,17 @@ class CalendarCardPro extends LitElement {
     const fit = this._monthFit;
     if (!fit || this._toolbarWidthPx === null) return false;
     if (fit.signature !== this._monthFitSignature()) return false;
-    return this._toolbarWidthPx < fit.fullFromPx;
+    return this._calendarBodyWidth(this._toolbarWidthPx) < fit.fullFromPx;
   }
 
   /**
-   * Measures the toolbar width from which every month in full fits in the heading row beside the
-   * arrows, and re-renders when that moves the month into the other form at this width.
+   * Measures the heading row's width from which every month in full fits in it beside the arrows,
+   * and re-renders when that moves the month into the other form at this width.
    *
-   * The toolbar's width is the one `_monthFormShort` compares with it: the card's, or beside a
-   * docked sidebar the calendar column's (`_layoutWidth`), where the heading row is drawn. So the
-   * answer is the same whether it was measured with the sidebar open or closed, and in any layout
-   * whose row has the same padding.
+   * The heading row's width is the one `_monthFormShort` compares with it: the card's, or beside a
+   * docked sidebar the calendar column's (`_calendarBodyWidth`), where the heading row is drawn. So
+   * the answer is the same whether it was measured with the sidebar open or closed, and in any
+   * layout whose row has the same padding.
    *
    * The heading's room is everything from its own start to the row's end, less the arrows, when
    * there are any, and the gap before the group at the row's end, which is drawn either way:
@@ -12758,14 +12766,14 @@ class CalendarCardPro extends LitElement {
     if (!row || !month || !probe) return;
     this._watchToolbarFonts();
 
-    const toolbarWidth = this._layoutWidth(this.getBoundingClientRect().width);
+    const headingWidth = this._calendarBodyWidth(this.getBoundingClientRect().width);
     const full = probe.getBoundingClientRect().width;
     const rowBox = row.getBoundingClientRect();
     const monthBox = month.getBoundingClientRect();
     const blockBox = (
       month.closest<HTMLElement>('.toolbar-identity') ?? month
     ).getBoundingClientRect();
-    if (toolbarWidth <= 0 || full <= 0 || rowBox.width <= 0) return;
+    if (headingWidth <= 0 || full <= 0 || rowBox.width <= 0) return;
 
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
@@ -12782,14 +12790,14 @@ class CalendarCardPro extends LitElement {
     const room = content - inset;
     // Half a pixel of give: layout widths are fractional, and a month that fits exactly must
     // not be judged short by the rounding.
-    const fullFromPx = toolbarWidth + full - (room - navigationRoom) - 0.5;
+    const fullFromPx = headingWidth + full - (room - navigationRoom) - 0.5;
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
     this._monthFit = { signature: this._monthFitSignature(), fullFromPx };
     if (this._monthFormShort() !== wasShort) {
       Logger.debug(
-        `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(toolbarWidth)}px`,
+        `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(headingWidth)}px`,
       );
       this.requestUpdate();
     }
