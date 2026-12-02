@@ -875,12 +875,48 @@ describe('sending', () => {
       add.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
       if (toward === 'add') add.focus();
       else time.blur();
-      await vi.advanceTimersByTimeAsync(0);
       await settle([card]);
+      // Released on Add: its click follows in the same task.
+      add.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
       add.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+      await vi.advanceTimersByTimeAsync(0);
       await settle([card]);
       expect(calls(at), toward).toEqual([
         ['add_item', { item: 'Bins in', due_datetime: '2026-11-21T10:00:00+00:00' }],
+      ]);
+      card.remove();
+    }
+  });
+
+  it('backs out of an untouched field when a press on Add never becomes its click', async () => {
+    // Each press blurs the field and ends with no click on Add: Add disabled while there is no
+    // title, a release away from it, and a touch the browser takes for a scroll. The field backs
+    // out as for any other press, so the next send carries no time nobody picked.
+    for (const ending of ['disabled', 'released away', 'canceled'] as const) {
+      const at = home();
+      const card = await onList(CHORES, at);
+      await open(card);
+      if (ending !== 'disabled') await type(card, field(card), 'Bins in');
+      await choose(card, 'date', 'Tomorrow');
+      await choose(card, 'time', 'Pick a Time…');
+      const add = $<HTMLButtonElement>(card, '.todo-add-send')!;
+      expect(add.disabled, ending).toBe(ending === 'disabled');
+      const pointer = (type: string, target: EventTarget) =>
+        target.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, composed: true, pointerId: 1 }),
+        );
+      pointer('pointerdown', add);
+      $<HTMLInputElement>(card, '.todo-add-time')!.blur();
+      // A disabled control may hear nothing more of the press, so nothing waits for its end.
+      if (ending === 'canceled') pointer('pointercancel', add);
+      else if (ending === 'released away') pointer('pointerup', document.body);
+      await vi.advanceTimersByTimeAsync(0);
+      await settle([card]);
+      expect(pickers(card), ending).toEqual(['Tomorrow', 'Add Time']);
+      if (ending === 'disabled') await type(card, field(card), 'Bins in');
+      await key(card, field(card), 'Enter');
+      expect(calls(at), ending).toEqual([
+        ['add_item', { item: 'Bins in', due_date: '2026-11-21' }],
       ]);
       card.remove();
     }

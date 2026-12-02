@@ -96,10 +96,15 @@ interface RowState {
   /** Whether that field was typed in or picked from since it opened (backlog item 562). */
   edited?: boolean;
   /**
-   * Whether a press on Add began while that field was open: the press blurs the field before its
-   * click, toward Add or, in WebKit, toward nothing, and Add takes the field as it shows.
+   * Whether a press on an enabled Add began while that field was open: the press blurs the field
+   * before its click, toward Add or, in WebKit, toward nothing, and Add takes the field as it shows.
    */
   pressingAdd?: boolean;
+  /**
+   * What leaving that field does, held while such a press is under way: run once the press ends
+   * without Add's click (released away from it, or taken for a scroll), dropped where Add sent.
+   */
+  leave?: () => void;
   /** Whether a send was tried while a required time was empty, which shows its error ink. */
   touched: boolean;
   /** Whether the last draw drew it open; undefined before its first. */
@@ -358,6 +363,37 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const state = stateOf(rowKey);
     state.picking = undefined;
     state.touched = false;
+    state.pressingAdd = false;
+    state.leave = undefined;
+  };
+
+  /**
+   * Follows a press on Add that began while a native field was open, to its end: released, a
+   * task later, after the click a release on Add brings; taken for a scroll, at once. Where Add's
+   * click did not send, what leaving the field held runs then, as it would have on the blur.
+   *
+   * @param rowKey - The row
+   * @param pointerId - The pressing pointer
+   */
+  const followAddPress = (rowKey: string, pointerId: number) => {
+    const state = stateOf(rowKey);
+    state.pressingAdd = true;
+    const settle = () => {
+      if (!state.pressingAdd) return;
+      state.pressingAdd = false;
+      const leave = state.leave;
+      state.leave = undefined;
+      leave?.();
+    };
+    const ended = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      document.removeEventListener('pointerup', ended, true);
+      document.removeEventListener('pointercancel', ended, true);
+      if (ev.type === 'pointercancel') settle();
+      else setTimeout(settle, 0);
+    };
+    document.addEventListener('pointerup', ended, true);
+    document.addEventListener('pointercancel', ended, true);
   };
 
   const svg = (path: string, cls = 'todo-icon') =>
@@ -576,8 +612,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param close - How Add or Ctrl+Return asked to close the row; it stays open where omitted
    */
   const send = (list: ListModel, rowKey: string, close?: 'key' | 'press') => {
-    // A native field still open is sent as it shows, whether or not anything was typed in it.
-    stateOf(rowKey).pressingAdd = false;
+    // A native field still open is sent as it shows, whether or not anything was typed in it; a
+    // press that blurred it ends here, what leaving it held with it.
+    const pressed = stateOf(rowKey);
+    pressed.pressingAdd = false;
+    pressed.leave = undefined;
     takeTyped(list, rowKey);
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
@@ -1072,18 +1111,23 @@ export function createAddRows(parts: AddRowParts): AddRows {
       @blur=${(ev: FocusEvent) => {
         const state = stateOf(rowKey);
         if (state.picking !== which) return;
-        // Left for Add, which sends what the field shows (`send`): kept open for its click.
-        if (state.pressingAdd) {
-          state.pressingAdd = false;
-          return;
-        }
         const value = (ev.currentTarget as HTMLInputElement).value;
-        if (whole(which, value) && (state.edited || value !== state.start)) {
-          take(list, rowKey, which, value, false);
+        const leave = () => {
+          if (state.picking !== which) return;
+          if (whole(which, value) && (state.edited || value !== state.start)) {
+            take(list, rowKey, which, value, false);
+            return;
+          }
+          state.picking = undefined;
+          host.requestUpdate();
+        };
+        // Left for Add, which sends what the field shows (`send`): what leaving does waits for the
+        // press to end, and is done then only where Add did not send (`followAddPress`).
+        if (state.pressingAdd) {
+          state.leave = leave;
           return;
         }
-        state.picking = undefined;
-        host.requestUpdate();
+        leave();
       }}
     />`;
   };
@@ -1479,8 +1523,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       type="button"
                       class="todo-add-send"
                       ?disabled=${!draft.title.trim()}
-                      @pointerdown=${() => {
-                        state.pressingAdd = state.picking !== undefined;
+                      @pointerdown=${(ev: PointerEvent) => {
+                        // A disabled Add takes the press and never clicks.
+                        const add = ev.currentTarget as HTMLButtonElement;
+                        if (!add.disabled && state.picking !== undefined) {
+                          followAddPress(rowKey, ev.pointerId);
+                        }
                       }}
                       @click=${(ev: MouseEvent) => send(list, rowKey, ev.detail === 0 ? 'key' : 'press')}
                     >
