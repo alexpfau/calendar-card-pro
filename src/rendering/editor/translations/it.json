@@ -994,7 +994,7 @@
   "todos.sidebar_mode.option.today.label": "Oggi",
   "todos.sidebar_mode.aliases": "modalità, modalità iniziale",
   "todos.sidebar_min_rows": "Righe minime",
-  "todos.sidebar_min_rows.helper": "In modalità «Liste» ogni lista mantiene almeno queste righe; in modalità «Oggi» lo fa la sezione «Prossime», quando c’è spazio.",
+  "todos.sidebar_min_rows.helper": "In modalità «Liste» ogni lista, e in modalità «Oggi» ogni sezione, mantiene almeno queste righe prima che la barra laterale scorra.",
   "todos.sidebar_min_rows.aliases": "righe, elementi per lista, quanti",
   "todos.show_completed": "Mostra attività completate",
   "todos.show_completed.helper": "Le attività completate restano attenuate nel loro giorno.",

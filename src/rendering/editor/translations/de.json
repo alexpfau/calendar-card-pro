@@ -997,7 +997,7 @@
   "todos.sidebar_mode.option.today.label": "Heute",
   "todos.sidebar_mode.aliases": "Modus, Startmodus",
   "todos.sidebar_min_rows": "Mindestanzahl Zeilen",
-  "todos.sidebar_min_rows.helper": "Im Modus „Listen“ behält jede Liste mindestens so viele Zeilen; im Modus „Heute“ gilt das für „Demnächst“, wenn Platz ist.",
+  "todos.sidebar_min_rows.helper": "Im Modus „Listen“ behält jede Liste und im Modus „Heute“ jeder Abschnitt mindestens so viele Zeilen, bevor die Seitenleiste scrollt.",
   "todos.sidebar_min_rows.aliases": "Zeilen, Einträge pro Liste, Aufgaben pro Liste, wie viele",
   "todos.show_completed": "Erledigte Aufgaben anzeigen",
   "todos.show_completed.helper": "Erledigte Aufgaben bleiben an ihrem Tag, abgeschwächt dargestellt.",

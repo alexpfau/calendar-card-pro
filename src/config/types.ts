@@ -1418,7 +1418,10 @@ export interface TodosConfig {
   sidebar?: TodoSidebarPolicy;
   /** The mode the sidebar starts in. */
   sidebar_mode?: TodoSidebarMode;
-  /** The fewest rows each list keeps in the sidebar before it scrolls, 1 to 10. */
+  /**
+   * The fewest rows each list, or each of Today mode's sections, keeps in the sidebar before it
+   * scrolls, 1 to 10.
+   */
   sidebar_min_rows?: number;
   /** Whether a to-do can be renamed, dated, noted or moved. Narrows only. */
   allow_edit?: boolean;

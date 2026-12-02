@@ -997,7 +997,7 @@
   "todos.sidebar_mode.option.today.label": "I dag",
   "todos.sidebar_mode.aliases": "läge, startläge",
   "todos.sidebar_min_rows": "Minsta antal rader",
-  "todos.sidebar_min_rows.helper": "I läget ”Listor” behåller varje lista minst så många rader; i läget ”I dag” gäller det ”Kommande” när det finns plats.",
+  "todos.sidebar_min_rows.helper": "I läget ”Listor” behåller varje lista, och i läget ”I dag” varje sektion, minst så många rader innan sidofältet rullar.",
   "todos.sidebar_min_rows.aliases": "rader, uppgifter per lista, objekt per lista, hur många",
   "todos.show_completed": "Visa slutförda uppgifter",
   "todos.show_completed.helper": "Slutförda uppgifter ligger kvar nedtonade på sin dag.",

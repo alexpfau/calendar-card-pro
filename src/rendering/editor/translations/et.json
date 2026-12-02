@@ -996,7 +996,7 @@
   "todos.sidebar_mode.option.today.label": "Täna",
   "todos.sidebar_mode.aliases": "režiim, algrežiim, vaade",
   "todos.sidebar_min_rows": "Vähim ridade arv",
-  "todos.sidebar_min_rows.helper": "Režiimis „Loendid“ on igal loendil vähemalt nii palju ridu; režiimis „Täna“ kehtib see jaotisele „Tulekul“, kui ruumi on.",
+  "todos.sidebar_min_rows.helper": "Režiimis „Loendid“ on igal loendil ja režiimis „Täna“ igal jaotisel vähemalt nii palju ridu, enne kui külgriba kerib.",
   "todos.sidebar_min_rows.aliases": "read, ridu, kirjeid loendis, mitu",
   "todos.show_completed": "Näita lõpetatud ülesandeid",
   "todos.show_completed.helper": "Tehtud ülesanded jäävad tuhmistatuna oma päevale.",

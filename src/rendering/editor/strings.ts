@@ -1727,7 +1727,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.sidebar_mode.aliases': 'mode, starting mode',
   'todos.sidebar_min_rows': 'Minimum Rows',
   'todos.sidebar_min_rows.helper':
-    'In Lists mode each list keeps at least this many rows; in Today mode, Coming Up does when there’s room.',
+    'Each list in Lists mode, and each section in Today mode, keeps at least this many rows before the sidebar scrolls.',
   'todos.sidebar_min_rows.aliases': 'rows, items per list, how many',
   'todos.view_in': 'Offered On',
   'todos.view_in.helper':

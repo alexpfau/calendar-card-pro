@@ -1,8 +1,7 @@
 /**
  * How many rows each block of the sidebar draws (spec §6.6, R2-2): no fixed cap, the rows filling
- * the room the sidebar has. Lists mode shares the room max-min fairly with a minimum per list, so a
- * short list takes only what it holds and the rest goes to the lists that hold more; Today mode
- * fills by priority, Overdue and Today first and Coming Up from what is left.
+ * the room the sidebar has. Both modes share the room max-min fairly with a minimum per block, so
+ * a short list or section takes only what it holds and the rest goes to those that hold more.
  *
  * Pure: the sidebar measures the room and hands it here, never measuring the rows being planned.
  */
@@ -43,7 +42,8 @@ export function room(
 }
 
 /**
- * Lists mode's max-min fair share: every block keeps its minimum or all it holds, the largest
+ * The max-min fair share, Lists mode's lists' and Today mode's sections' (backlog item 559): every
+ * block keeps its minimum or all it holds, the largest
  * share what is left as evenly as whole rows allow, and leftovers go to the earliest of them.
  * Everything fitting, every block draws everything; the minimums not fitting, every block draws
  * its minimum and the sidebar scrolls.
@@ -84,43 +84,6 @@ export function fillLists(
     }
   }
   return { rows, scrolls: over };
-}
-
-/** Today mode's three sections' rows. */
-export interface TodayFill {
-  readonly overdue: number;
-  readonly today: number;
-  readonly comingUp: number;
-  readonly scrolls: boolean;
-}
-
-/**
- * Today mode's priority fill: Overdue and Today are never cut; Coming Up takes what is left, and
- * nothing where what is left is under its minimum, keeping its heading.
- *
- * @param overdue - Overdue's item rows
- * @param today - Today's item rows
- * @param comingUp - Coming Up's item rows
- * @param minimum - `todos.sidebar_min_rows`
- * @param fits - The item rows that fit
- * @param over - Whether the fixed chrome alone overflows
- * @returns Each section's rows
- */
-export function fillToday(
-  overdue: number,
-  today: number,
-  comingUp: number,
-  minimum: number,
-  fits: number,
-  over: boolean,
-): TodayFill {
-  const left = fits - overdue - today;
-  return {
-    overdue,
-    today,
-    comingUp: left < Math.min(minimum, comingUp) ? 0 : Math.min(comingUp, left),
-    scrolls: over || overdue + today > fits,
-  };
 }
 
 /**
