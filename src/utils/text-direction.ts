@@ -34,9 +34,9 @@
  * Where the two directions agree, or where `hass` does not say which way the dashboard runs,
  * nothing is added, and every node holds the text it always did.
  */
+import { titleDirection } from './title-words';
 import type * as Types from '../config/types';
 import { languageDirection } from '../translations/language-codes';
-import { titleDirection } from './title-words';
 
 const LEFT_TO_RIGHT_MARK = '\u200e';
 const RIGHT_TO_LEFT_MARK = '\u200f';
