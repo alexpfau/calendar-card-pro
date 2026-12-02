@@ -79,6 +79,8 @@
   "value.theme_default": "Predefinito del tema",
   "value.map_marker": "Segnaposto",
   "value.text_height": "Altezza del testo",
+  "value.first_calendar_color": "Colore del primo calendario",
+  "value.text_or_calendar_color": "Colore del testo, nelle corsie colore del calendario",
   "quick_setup.dismiss": "Chiudi la configurazione rapida",
   "nav.back": "Indietro",
   "nav.opens": "Apre {page}",

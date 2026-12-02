@@ -79,6 +79,8 @@
   "value.theme_default": "Temats standard",
   "value.map_marker": "Kartnål",
   "value.text_height": "Texthöjd",
+  "value.first_calendar_color": "Den första kalenderns färg",
+  "value.text_or_calendar_color": "Textfärg, i banor kalenderfärg",
   "quick_setup.dismiss": "Stäng snabbinställningen",
   "nav.back": "Tillbaka",
   "nav.opens": "Öppnar ”{page}”",

@@ -18,6 +18,7 @@ import {
   keysOf,
   mountEditor,
 } from './helpers/editor-host';
+import type * as Types from '../src/config/types';
 import { topicsFor } from '../src/rendering/editor/pages';
 import { FOLLOWS, unsetWord } from '../src/rendering/editor/unset';
 import { WORKSPACES } from '../src/rendering/editor/workspace';
@@ -73,45 +74,143 @@ describe('a folded value', () => {
     await goPage(editor, 'day_header');
     expect(folded(root, 'layout:month.today_background_color')).toBe('None');
   });
-});
 
-describe('folded rows', () => {
-  it('name the value that applies on every page, in every scope, and on every entry', async () => {
+  it('names what a gated setting uses, as its page draws it', async () => {
     const editor = await mountEditor(
       {
         type: 'custom:calendar-card-pro',
-        config_version: 5,
-        entities: ['calendar.anna', 'calendar.ben', 'calendar.anna'],
-        // On, so what a countdown does is drawn, on the card's pages and each calendar's.
-        show_countdown: true,
+        config_version: 6,
+        entities: [{ entity: 'calendar.anna', label: 'mdi:home-heart' }],
+        filter_duplicates: true,
+        show_progress_bar: true,
+        weather_entity: 'weather.home',
+        list: { weather: { position: 'both' } },
+        column: { weather: { position: 'both' } },
+        time_grid: { weather: { position: 'both' } },
       },
       { hass: HASS },
     );
     const root = editor.shadowRoot!;
-    const empty: string[] = [];
-    let folded = 0;
-    for (const scope of WORKSPACES) {
-      await editLayout(editor, scope);
-      await goOverview(editor);
-      // Whole Card's pages, and the topics the scope has (Layout Defaults has no Weather).
-      const pages = [
-        ...[...root.querySelectorAll('[data-focus^="nav:"]')].map((row) =>
-          row.getAttribute('data-focus')!.slice('nav:'.length),
-        ),
-        ...topicsFor(scope).map((page) => page.id),
-      ];
-      for (const page of pages) {
-        await goPage(editor, page);
-        folded += root.querySelectorAll('.setting-head.folds').length;
-        empty.push(...emptyRows(root, `${scope}/${page}`));
-      }
-    }
-    for (const key of keysOf(editor, 'entry')) {
-      await goEntry(editor, key);
+    await editLayout(editor, 'list');
+    await goPage(editor, 'which_events');
+    expect(folded(root, 'content:duplicate_accent_color')).toBe("First Calendar's Color");
+    await goPage(editor, 'events');
+    expect(folded(root, 'events:progress_bar_width')).toBe('Depends on Time Position');
+    await goPage(editor, 'weather');
+    expect(folded(root, 'weather:weather.date.color')).toBe('Primary Text');
+    expect(folded(root, 'weather:weather.event.color')).toBe('Secondary Text');
+    // Columns always draws the bar on a row of its own.
+    await editLayout(editor, 'column');
+    await goPage(editor, 'events');
+    expect(folded(root, 'events:progress_bar_width')).toBe('80%');
+    await goPage(editor, 'weather');
+    expect(folded(root, 'weather:weather.event.color')).toBe('Secondary Text');
+    // Grid's Event Color is the calendar's by default, and the weather beside an event takes it.
+    await editLayout(editor, 'grid');
+    await goPage(editor, 'weather');
+    expect(folded(root, 'weather:weather.event.color')).toBe('Calendar Color');
+    // Layout Defaults reaches List, Columns and Grid, whose bars differ.
+    await editLayout(editor, 'shared');
+    await goPage(editor, 'events');
+    expect(folded(root, 'events:progress_bar_width')).toBe('Depends on Layout');
+    await goEntry(editor, keysOf(editor, 'entry')[0]);
+    expect(folded(root, 'calendar:label_icon_color')).toBe(
+      'Text Color, or Calendar Color in Lanes',
+    );
+  });
+});
+
+/**
+ * Every page in every scope and every calendar entry's page, on the card `config` describes.
+ *
+ * @param config - The card
+ * @returns How many folded rows the walk saw, and those whose value column is empty
+ */
+async function walk(config: Record<string, unknown>): Promise<{ folded: number; empty: string[] }> {
+  const editor = await mountEditor(config, { hass: HASS });
+  const root = editor.shadowRoot!;
+  const empty: string[] = [];
+  let folded = 0;
+  for (const scope of WORKSPACES) {
+    await editLayout(editor, scope);
+    await goOverview(editor);
+    // Whole Card's pages, and the topics the scope has (Layout Defaults has no Weather).
+    const pages = [
+      ...[...root.querySelectorAll('[data-focus^="nav:"]')].map((row) =>
+        row.getAttribute('data-focus')!.slice('nav:'.length),
+      ),
+      ...topicsFor(scope).map((page) => page.id),
+    ];
+    for (const page of pages) {
+      await goPage(editor, page);
       folded += root.querySelectorAll('.setting-head.folds').length;
-      empty.push(...emptyRows(root, `entry ${key}`));
+      empty.push(...emptyRows(root, `${scope}/${page}`));
     }
+  }
+  for (const key of keysOf(editor, 'entry')) {
+    await goEntry(editor, key);
+    folded += root.querySelectorAll('.setting-head.folds').length;
+    empty.push(...emptyRows(root, `entry ${key}`));
+  }
+  return { folded, empty };
+}
+
+describe('folded rows', () => {
+  it('name the value that applies on every page, in every scope, and on every entry', async () => {
+    const { folded, empty } = await walk({
+      type: 'custom:calendar-card-pro',
+      config_version: 5,
+      entities: ['calendar.anna', 'calendar.ben', 'calendar.anna'],
+      // On, so what a countdown does is drawn, on the card's pages and each calendar's.
+      show_countdown: true,
+    });
     // The walk saw rows to judge: an empty list from no rows proves nothing.
+    expect(folded).toBeGreaterThan(200);
+    expect(empty).toEqual([]);
+  });
+
+  it('name it as well on a card that opens the gates most settings sit behind (backlog item 593)', async () => {
+    // A card storing only its calendars keeps a setting behind a gate unbuilt, so the walk above
+    // never folds it. This one opens what most gates ask for: duplicates filtered; countdowns,
+    // progress bars, locations, descriptions and empty days shown; week numbers and separators;
+    // a toolbar with its controls; a compact limit and a tap action; lanes in List and Columns;
+    // weather beside dates and events in every layout; and calendars labeled with an icon, a
+    // picture and text.
+    const weather = { weather: { position: 'both' } };
+    const { folded, empty } = await walk({
+      type: 'custom:calendar-card-pro',
+      config_version: 6,
+      entities: [
+        { entity: 'calendar.anna', label: 'mdi:home-heart' },
+        { entity: 'calendar.ben', label: '/local/ben.png' },
+        { entity: 'calendar.cleo', label: 'C' },
+      ],
+      filter_duplicates: true,
+      show_countdown: true,
+      show_progress_bar: true,
+      show_location: true,
+      show_description: true,
+      show_empty_days: true,
+      show_week_numbers: 'iso',
+      day_separator_width: '1px',
+      week_separator_width: '1px',
+      month_separator_width: '2px',
+      compact_events_to_show: 3,
+      tap_action: { action: 'expand' },
+      toolbar: {
+        show: true,
+        navigation: true,
+        search: true,
+        view_switcher: true,
+        legend: 'chips',
+        add_event: true,
+      },
+      weather_entity: 'weather.home',
+      list: { ...weather, lanes: true },
+      column: { ...weather, lanes: true },
+      time_grid: weather,
+      month: { weather: { position: 'event' } },
+    });
     expect(folded).toBeGreaterThan(200);
     expect(empty).toEqual([]);
   });
@@ -131,6 +230,30 @@ describe('folded rows', () => {
     // walk above reaches it once the card's last scope shows locations, which Month does and
     // Grid did not.
     expect(unsetWord('calendar:location_icon', t, label)).toBe('value.map_marker');
+    // What the settings behind a gate use while unset (backlog item 593).
+    expect(unsetWord('calendar:label_icon_color', t, label)).toBe('value.text_or_calendar_color');
+    expect(unsetWord('content:duplicate_accent_color', t, label)).toBe(
+      'value.first_calendar_color',
+    );
+    expect(unsetWord('weather:weather.date.color', t, label)).toBe('color.theme.primary_text');
+    expect(unsetWord('weather:weather.event.color', t, label)).toBe('color.theme.secondary_text');
+    // Where the scope's Event Color is the calendar's, as Grid's is by default.
+    expect(
+      unsetWord('weather:weather.event.color', t, label, false, {
+        config: { event_color: 'accent' } as Types.Config,
+      }),
+    ).toBe('color.calendar_color');
+    // Month draws no progress bar (VIEW_SCOPE), so it is not asked.
+    expect(
+      (['shared', 'list', 'column', 'grid'] as const).map((workspace) =>
+        unsetWord('events:progress_bar_width', t, label, false, { workspace }),
+      ),
+    ).toEqual([
+      'value.depends_on{"label":"layouts.layout"}',
+      'value.depends_on{"label":"<time_position>"}',
+      '80%',
+      '100%',
+    ]);
     expect(unsetWord('separators:month_separator_label_color', t, label)).toBe(
       'value.same_as{"label":"<month_separator_color>"}',
     );
