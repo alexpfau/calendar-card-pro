@@ -165,6 +165,22 @@ export function needsCalendar(id: FieldId): boolean {
 }
 
 /**
+ * The settings every card with to-do lists withholds, since the card ignores them there: Hide The
+ * Card When Empty, as the lists are always something to show (spec §2.2).
+ */
+export const NO_LIST_FIELDS: ReadonlyArray<FieldId> = ['content:hide_when_empty'];
+
+/**
+ * Whether a field waits on a card without to-do lists.
+ *
+ * @param id - Field id
+ * @returns `true` for a field every card with a list withholds
+ */
+export function needsNoList(id: FieldId): boolean {
+  return NO_LIST_FIELDS.includes(id);
+}
+
+/**
  * What a switcher's list offers to choose: the layouts, and To-dos after them on a card with to-do
  * lists and a calendar. The editor draws the list as checkboxes of its own (`chips.ts`); its
  * options name each one's label.

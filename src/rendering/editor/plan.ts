@@ -40,6 +40,8 @@ import {
   HAS_CALENDAR,
   LANES_DRAWN,
   LANE_GATE,
+  NO_LIST_GATE,
+  NO_TODO_LIST,
   type Prereq,
   firstUnmet,
   needsText,
@@ -76,6 +78,7 @@ import {
   SIDEBAR_BUTTON,
   isTodoField,
   needsCalendar,
+  needsNoList,
   todoFieldApplies,
   todoOnly,
   todosApply,
@@ -968,8 +971,9 @@ function otherLayouts(id: FieldId, ctx: PlanCtx): Types.EffectiveView[] {
 /**
  * What withholds a field the kind of card decides (`todos.ts`): a to-do field, which a card
  * without lists never builds, names nothing there; the sidebar button waits on the toolbar, as
- * every toolbar control does; and on a card with lists and no calendar, what acts beside a
- * calendar waits on one (`gates.ts` › `HAS_CALENDAR`). The toolbar comes first, as the outer
+ * every toolbar control does; on a card with lists and no calendar, what acts beside a calendar
+ * waits on one (`gates.ts` › `HAS_CALENDAR`); and on any card with lists, what the card ignores
+ * there waits on none (`gates.ts` › `NO_TODO_LIST`). The toolbar comes first, as the outer
  * condition.
  *
  * @param id - Field id, withheld here
@@ -979,8 +983,10 @@ function otherLayouts(id: FieldId, ctx: PlanCtx): Types.EffectiveView[] {
  */
 function todoGate(id: FieldId, ctx: PlanCtx): { gate: Gate; unmet: Prereq } | null | undefined {
   const own = isTodoField(id);
-  if (!own && !needsCalendar(id)) return undefined;
+  const noList = needsNoList(id);
+  if (!own && !noList && !needsCalendar(id)) return undefined;
   if (!todosApply(ctx.config)) return own ? null : undefined;
+  if (noList) return { gate: NO_LIST_GATE, unmet: NO_TODO_LIST };
   const gate = gateOf(id) ?? (id === SIDEBAR_BUTTON ? GATES.toolbar : undefined);
   const unmet = gate && firstUnmet(gate, gateData(ctx));
   if (gate !== undefined && unmet !== undefined) return { gate, unmet };

@@ -18,6 +18,8 @@ import {
   mountEditor,
   pressReset,
   reportsOf,
+  resultRows,
+  searchFor,
   unfoldAll,
   valueOf,
 } from './helpers/editor-host';
@@ -733,5 +735,55 @@ describe('what the Day Line brings, in the editor', () => {
     const untinted = { ...brought, event_background_opacity: 0 } as Types.Config;
     const keys = new Set([...Object.keys(bare), 'event_background_opacity']);
     expect(Value.toStoredConfig(untinted, keys, bare)).not.toHaveProperty('event_gap');
+  });
+});
+
+describe('Hide The Card When Empty on a card with lists (backlog item 582)', () => {
+  const FIELD = '[data-field="content:hide_when_empty"]';
+  /** What the page draws for it: its gate row's words, else the setting's own id. */
+  const shown = (editor: Editor) => {
+    const row = editor.shadowRoot!.querySelector<HTMLElement>(FIELD);
+    if (row === null) return null;
+    return row.classList.contains('setting-gated')
+      ? row.textContent!.replace(/\s+/g, ' ').trim()
+      : row.dataset.field;
+  };
+
+  it('is withheld, saying why, on every card with a list, and offered on one without', async () => {
+    for (const config of [mixed(), todoOnly()]) {
+      const editor = await mountEditor(config);
+      await goPage(editor, 'events_weather_language');
+      await unfoldAll(editor);
+      expect(shown(editor)).toBe(
+        'Hide The Card When Empty Appears once the card has no to-do lists.',
+      );
+      editor.remove();
+    }
+    // Control: without lists it is the switch it always was.
+    const plain = await mountEditor(mixed({ todo_lists: undefined }));
+    await goPage(plain, 'events_weather_language');
+    await unfoldAll(plain);
+    expect(shown(plain)).toBe('content:hide_when_empty');
+  });
+
+  it('names a value stored for it as not in use, with Reset, and search says what it needs', async () => {
+    const editor = await mountEditor(mixed({ hide_when_empty: true }));
+    await goPage(editor, 'events_weather_language');
+    const line = [...editor.shadowRoot!.querySelectorAll('.inactive-line')].find((each) =>
+      each.textContent?.includes('Hide The Card When Empty'),
+    );
+    expect(line?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Stored but not in use: Hide The Card When Empty (On) Reset',
+    );
+    expect(line?.parentElement?.textContent).toContain('Appears once the card has no to-do lists.');
+    line!.querySelector('button')!.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)).not.toHaveProperty('hide_when_empty');
+    expect(reportsOf(editor)).toHaveLength(1);
+
+    await goOverview(editor);
+    await searchFor(editor, 'hide the card');
+    const hit = resultRows(editor).find((row) => row.id === 'content:hide_when_empty');
+    expect(hit?.tag).toBe('Needs a card without to-do lists');
   });
 });

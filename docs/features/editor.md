@@ -778,11 +778,12 @@ nothing, since the card leaves it out by choice, and the To-dos row's radio cann
 ::: details What the Editor Points Out
 
 - A `todo.*` list among the calendars, where the card cannot read it, with **Move to To-do
-  Lists**.
+  Lists**, under Calendars on a card that has no list yet.
+- A `todo_lists` written as something other than a list, which the card reads as none.
 - A list and a calendar from one integration that puts its tasks on calendars too, with **Hide
   From Calendar**; see [On Calendar Days](/features/todos#on-calendar-days).
 - A list named twice, which the card reads from its first entry, and entries that name no to-do
-  list, which it skips.
+  list, which it skips. Both are named under the To-do Lists block, once the card has a list.
 - A lock written as something other than on or off, which reads as on.
 - A Home Assistant too old to show to-do lists, before 2023.12, or to change them, before 2024.1.
 

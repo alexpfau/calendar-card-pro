@@ -458,6 +458,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.calendar': 'the card has a calendar',
   // What a to-do list's Lane waits on (`gates.ts` › `LANES_DRAWN`).
   'gate.when.lanes_drawn': 'a layout draws Calendar Lanes',
+  // What a card with to-do lists withholds, as it ignores it there (`gates.ts` › `NO_TODO_LIST`).
+  'gate.when.no_todo_list': 'the card has no to-do lists',
   // The same, as noun phrases for search's Needs tag, where the control's own label does not say
   // it. Read from the gate table by a condition, or by a gate for any of its conditions without a
   // phrase of its own: "Needs the forecast beside each event".
@@ -473,6 +475,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.lanes_drawn': 'Calendar Lanes in a layout',
+  'gate.needs.no_todo_list': 'a card without to-do lists',
 
   // --- View -----------------------------------------------------------------
   // The overview's frame heading as well, over a group with no visible label of its own.
@@ -860,6 +863,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'To-dos need Home Assistant 2023.12 or later; until then the card doesn’t show them.',
   'hint.todo_list_repeated': '{name} is listed more than once; the card reads its first entry.',
   'hint.todo_list_invalid': 'Entries naming no to-do list: {count}. The card skips them.',
+  'hint.todo_list_not_list':
+    'To-do Lists isn’t written as a list, so the card reads no list from it.',
   'hint.todo_list_among_calendars':
     '{name} is a to-do list among the calendars, where the card can’t read it.',
   'hint.move_to_todo_lists': 'Move to To-do Lists',

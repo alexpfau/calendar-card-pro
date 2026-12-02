@@ -6767,13 +6767,17 @@ export class CalendarCardProEditor extends LitElement {
       ),
     );
     // A card with lists draws its To-do Lists block under Calendars, or first where it has no
-    // calendar (spec §18.1); a card without lists draws Calendars alone, as it always did.
+    // calendar (spec §18.1); a card without lists draws Calendars alone, as it always did, with
+    // what keeps it from having a list under it where there is anything to say.
     const config = this._config!;
+    const notices = Todos.todosApply(config) ? undefined : this._renderListNotices(ctx);
     const calendars = Todos.todosApply(config)
       ? Todos.todoOnly(config)
         ? html`${this._renderTodoLists(ctx)} ${this._renderCalendars(ctx)}`
         : html`${this._renderCalendars(ctx)} ${this._renderTodoLists(ctx)}`
-      : this._renderCalendars(ctx);
+      : notices === undefined
+        ? this._renderCalendars(ctx)
+        : html`${this._renderCalendars(ctx)} ${notices}`;
     return html`${calendars}
     ${Overview.rowGroup(
       t('overview.whole_card'),
@@ -9835,8 +9839,9 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * What `todo_lists` holds that the card reads otherwise than written, named under the block and
-   * never rewritten (spec §18.6): a list named twice, whose first entry the card reads, an entry
-   * naming no list, and a value that is no list.
+   * never rewritten (spec §18.6): a list named twice, whose first entry the card reads, and an entry
+   * naming no list. A value that is no list leaves the card without lists, so it is said under
+   * Calendars instead ({@link _renderListNotices}).
    *
    * @param ctx - Schema context
    * @returns The lines, or nothing
@@ -9868,6 +9873,27 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * On a card without a valid list, what keeps it from having one, under the Calendars block (spec
+   * §18.6): a `todo_lists` that is no list at all, and a list listed among the calendars, with Move
+   * to To-do Lists, which gives the card its first list. Nothing where there is neither, so a card
+   * that writes no lists draws exactly what it always did. Entries naming no list are left to the
+   * To-do Lists block: a card whose `todo_lists` holds only those draws what a card without lists
+   * draws (spec §21, `tests/todo-zero-impact.test.ts`).
+   *
+   * @param ctx - Schema context
+   * @returns The lines, or `undefined` where there are none
+   */
+  private _renderListNotices(ctx: SchemaCtx): TemplateResult[] | undefined {
+    const lines = this._amongCalendarsHints(ctx);
+    if (TodoList.entryProblems(this._rawConfig.todo_lists).notList) {
+      lines.unshift(
+        CalendarView.hintLine(this._string(ctx, 'hint.todo_list_not_list'), true, [], 'not-list'),
+      );
+    }
+    return lines.length === 0 ? undefined : lines;
+  }
+
+  /**
    * The hints under the To-do Lists block (spec §18.6): To-dos missing from the switcher, with Add
    * To-dos to Switcher; Home Assistant too old to change or show lists; and a list listed among the
    * calendars, with Move to To-do Lists.
@@ -9890,25 +9916,34 @@ export class CalendarCardProEditor extends LitElement {
         ),
       );
     }
-    for (const entity of TodoList.listsAmongCalendars(this._config!)) {
-      const name = TodoList.listName(entity, this.hass ?? undefined);
-      hints.push(
-        CalendarView.hintLine(
-          this._string(ctx, 'hint.todo_list_among_calendars', { name }),
-          true,
-          [
-            {
-              label: this._string(ctx, 'hint.move_to_todo_lists'),
-              name: this._string(ctx, 'hint.move_to_todo_lists_named', { name }),
-              focus: `move-to-lists:${entity}`,
-              onPress: () => this._moveToLists(entity),
-            },
-          ],
-          `among-calendars:${entity}`,
-        ),
-      );
-    }
+    hints.push(...this._amongCalendarsHints(ctx));
     return hints;
+  }
+
+  /**
+   * A hint for each to-do list listed among the calendars, where the card cannot read it, with
+   * Move to To-do Lists.
+   *
+   * @param ctx - Schema context
+   * @returns The hints, none where no list is listed there
+   */
+  private _amongCalendarsHints(ctx: SchemaCtx): TemplateResult[] {
+    return TodoList.listsAmongCalendars(this._config!).map((entity) => {
+      const name = TodoList.listName(entity, this.hass ?? undefined);
+      return CalendarView.hintLine(
+        this._string(ctx, 'hint.todo_list_among_calendars', { name }),
+        true,
+        [
+          {
+            label: this._string(ctx, 'hint.move_to_todo_lists'),
+            name: this._string(ctx, 'hint.move_to_todo_lists_named', { name }),
+            focus: `move-to-lists:${entity}`,
+            onPress: () => this._moveToLists(entity),
+          },
+        ],
+        `among-calendars:${entity}`,
+      );
+    });
   }
 
   /**
