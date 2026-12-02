@@ -3856,18 +3856,7 @@ export function getBaseCacheKey(
     .sort()
     .join('_');
 
-  let normalizedStartDate = '';
-  if (startDate) {
-    try {
-      if (startDate.includes('T')) {
-        normalizedStartDate = startDate.split('T')[0];
-      } else {
-        normalizedStartDate = startDate;
-      }
-    } catch {
-      normalizedStartDate = startDate; // Fallback to original
-    }
-  }
+  const normalizedStartDate = Helpers.startDateKeyPart(startDate);
 
   const startDatePart = normalizedStartDate ? `_${normalizedStartDate}` : '';
 
