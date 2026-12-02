@@ -1681,9 +1681,11 @@ export class CalendarCardProEditor extends LitElement {
       this._split = this._splitDone = undefined;
       this._newEntries = new Set();
       this._colorDrafts = new Map();
-      // Chosen or typed against values the YAML may have changed since, as the drafts beside them.
+      // Chosen or typed against values the YAML may have changed since, as the drafts beside them;
+      // a list's Belongs To too, which the YAML's link_calendar or lane says again (`laneModeOf`).
       this._wordModes = new Map();
       this._wordDrafts = new Map();
+      this._laneModes = new Map();
       this._entryNotice = undefined;
       this._pending = {};
       this._gridReconciliation = [];

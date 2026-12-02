@@ -592,6 +592,28 @@ describe('a list’s page', () => {
     expect(settings()).toContain('todo_list:lane');
   });
 
+  it('reads Belongs To from the YAML again once a change from outside takes its lane away', async () => {
+    const editor = await mountEditor(
+      card({ lanes: true, todo_lists: [{ entity: 'todo.chores', lane: 'Household' }] }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    const mode = () =>
+      editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+        '[data-field="todo_list:lane_mode"] ha-form',
+      )?.data.lane_mode;
+    // Any edit on the page holds its Belongs To for the session.
+    await changeList(editor, 'name', 'Chores');
+    expect(mode()).toBe('own');
+    // The YAML edited elsewhere: no lane any more, so it belongs to nobody.
+    editor.setConfig({
+      ...lastConfig(editor),
+      todo_lists: [{ entity: 'todo.chores', name: 'Chores' }],
+    } as Types.Config);
+    await editor.updateComplete;
+    expect(mode()).toBe('none');
+  });
+
   it('says a list that cannot take due dates still shows the dates its integration sends', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.groceries'] }), { hass: hass() });
     await press(editor, 'todo-row:0');
