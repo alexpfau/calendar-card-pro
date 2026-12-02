@@ -456,9 +456,8 @@ export interface TodoRuntime {
    */
   gridPreviewed?(host: TodoHost): void;
   /**
-   * The host's Day Panel closed: a to-do's details stacked above it close with it, an overdue
-   * entry pressed in it routes, and where its anchor went (`lost`, the day it opened for) focus
-   * goes to that day (spec §4.7).
+   * The host's Day Panel closed: a to-do's details stacked above it close with it, and where its
+   * anchor went (`lost`, the day it opened for) focus goes to that day (spec §4.7).
    */
   panelClosed?(host: TodoHost, lost?: Date): void;
   /**

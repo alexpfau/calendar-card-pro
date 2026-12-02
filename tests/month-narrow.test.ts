@@ -359,12 +359,13 @@ function hass(): Types.Hass {
       const to = Date.parse(params.get('end')!);
       const at = (point: { date?: string; dateTime?: string }) =>
         Date.parse(point.dateTime ?? `${point.date}T00:00:00Z`);
-      return Promise.resolve(
-        [...EVENTS, ...extraEvents]
-          .filter((event) => event.calendar === id && at(event.start) < to && at(event.end) > from)
-          .filter((event) => !deleted.has(event.summary))
-          .map(({ calendar: _calendar, ...event }) => ({ ...event })),
-      );
+      const found = [...EVENTS, ...extraEvents]
+        .filter((event) => event.calendar === id && at(event.start) < to && at(event.end) > from)
+        .filter((event) => !deleted.has(event.summary))
+        .map(({ calendar: _calendar, ...event }) => ({ ...event }));
+      return fetchDelay
+        ? new Promise((resolve) => setTimeout(() => resolve(found), fetchDelay))
+        : Promise.resolve(found);
     }),
     callService: vi.fn(),
   } as unknown as Types.Hass;
@@ -386,6 +387,8 @@ let dialogs: Array<{ dialogTag: string; dialogParams: unknown }> = [];
 let extraEvents: RawEvent[] = [];
 /** Events deleted since the test began, by title, which Home Assistant no longer returns. */
 let deleted = new Set<string>();
+/** How long Home Assistant takes to answer a fetch, in milliseconds; at once where 0. */
+let fetchDelay = 0;
 /** The dialog manager's stand-in, while a test plays one (`playDialogManager`). */
 let manager: ((event: Event) => void) | null = null;
 let hassActions: Array<{ action: string; config: Record<string, unknown> }> = [];
@@ -513,6 +516,7 @@ beforeEach(() => {
   dialogs = [];
   extraEvents = [];
   deleted = new Set();
+  fetchDelay = 0;
   hassActions = [];
   document.addEventListener('show-dialog', record);
   // Room for eight rows, so a test that reads a day's rows reads them all.
@@ -1897,6 +1901,44 @@ describe('the day panel', () => {
       return text(deepActive());
     };
     // The row in its place, then the one before it where it was the last.
+    expect(await deleteFrom('Review')).toMatch(/^Lunch with Ben/);
+    expect(await deleteFrom('Gym')).toMatch(/^Planning/);
+  });
+
+  it('hands focus down its rows when the row leaves after its details have closed (604)', async () => {
+    // A slow calendar: the write's refresh draws the panel a second after the details closed and
+    // Home Assistant put focus back on the row. A card without lists keeps its rows by their place,
+    // so a middle row's element draws the row in its place and keeps focus; the last row's element
+    // leaves with focus in it, which goes to the row before.
+    const manager = playDialogManager([DAY_PANEL_TAG, EVENT_POPOVER_TAG]);
+    const card = await mount({ event_tap_action: { action: 'details' } });
+    more(card).click();
+    await settle(card);
+    const panel = manager.panel()!;
+    await panel.updateComplete;
+    const popover = () => manager.dialog(EVENT_POPOVER_TAG)!;
+    fetchDelay = 1000;
+    /** Opens a row's details, deletes its event and closes them before the refresh is drawn. */
+    const deleteFrom = async (title: string) => {
+      rowNamed(panel, title).focus();
+      rowNamed(panel, title).click();
+      await afterClose(card);
+      deleted.add(title);
+      const params = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG).pop()!
+        .dialogParams as PopoverParams;
+      params.updated(params.calendarId);
+      popover()
+        .shadowRoot!.querySelector('dialog')!
+        .dispatchEvent(new Event('cancel', { cancelable: true }));
+      await afterClose(card);
+      expect(rows(panel)).toContain(title);
+      expect(text(deepActive())).toMatch(new RegExp(`^${title}`));
+      vi.advanceTimersByTime(fetchDelay);
+      await afterClose(card);
+      expect(rows(panel)).not.toContain(title);
+      expect(isOpen(panel)).toBe(true);
+      return text(deepActive());
+    };
     expect(await deleteFrom('Review')).toMatch(/^Lunch with Ben/);
     expect(await deleteFrom('Gym')).toMatch(/^Planning/);
   });

@@ -386,6 +386,13 @@ export class DayPanel extends Shell.PopoverShell {
   /** What closes each popover open above the panel from a press in it (`DayPanelStack`). */
   private readonly _stacked = new Set<() => void>();
   /**
+   * The row whose details above the panel have closed, while focus may still have to move off it
+   * (`_handFocusOn`): its element, its event, and where it was among the rows.
+   */
+  private _handOff?: { row: HTMLElement; target: unknown; at: number };
+  /** Whether a look at `_handOff` is waiting for its frame (`_settleHandOff`). */
+  private _handOffQueued = false;
+  /**
    * The row a hold has just run on, and until when, whose derived click picks nothing: the panel
    * stays for a hold that runs above it or in place (backlog item 604), so that click would
    * otherwise run the tap as well.
@@ -579,6 +586,7 @@ export class DayPanel extends Shell.PopoverShell {
       opened: (close) => {
         const rows = this._eventRows();
         const at = rows.indexOf(row);
+        this._handOff = undefined;
         this._stacked.add(close);
         if (at >= 0) row.toggleAttribute('data-stacked', true);
         let done = false;
@@ -604,39 +612,76 @@ export class DayPanel extends Shell.PopoverShell {
   }
 
   /**
-   * Once a popover above the panel has closed and Home Assistant has put focus back where it was,
-   * moves it down the rows where that found nothing: the row pressed having left, deleted or moved
-   * to another day.
+   * Once a popover above the panel has closed, keeps watch on the row it opened from for as long as
+   * focus may have to move off it: until the row leaves, deleted or moved to another day, or focus
+   * goes somewhere of the viewer's choosing. A write's refresh can draw the panel well after its
+   * details have closed and Home Assistant has put focus back on the row, which then leaves with
+   * focus in it; so the panel looks again each time it draws (`updated`), not once.
    *
    * @param row - The row pressed
    * @param at - Where it was among the rows
    */
   private _handFocusOn(row: HTMLElement, at: number): void {
+    this._handOff = { row, target: Activation.tapTargetOn(row), at };
+    this._queueHandOff();
+  }
+
+  /**
+   * Looks at the row being watched (`_handOff`) after the next frame and a task, the time Home
+   * Assistant takes to put focus back where it was once a dialog has closed: focus moved before
+   * that would be taken off again.
+   */
+  private _queueHandOff(): void {
+    if (!this._handOff || this._handOffQueued) return;
+    this._handOffQueued = true;
     requestAnimationFrame(() =>
       setTimeout(() => {
-        if (!this._dialog?.open || this._closing || row.isConnected) return;
-        const active = Shell.deepActiveElement();
-        const nowhere =
-          !active ||
-          active === document.body ||
-          active === this ||
-          active.localName === 'dialog' ||
-          !active.isConnected;
-        if (!nowhere) return;
-        const rows = this._eventRows();
-        const target =
-          rows[at] ??
-          rows[at - 1] ??
-          this.renderRoot.querySelector<HTMLElement>('.day-panel-close');
-        target?.focus({ preventScroll: true });
+        this._handOffQueued = false;
+        this._settleHandOff();
       }),
     );
   }
 
-  /** Closes every popover open above the panel, as Back closes it. */
+  /**
+   * Moves focus down the rows where the row being watched has left with focus in it, or where
+   * closing its details found nowhere to put focus back: to the row now in its place, the one
+   * before it, then Close. Keeps watching while the row is still there with focus on it or nowhere,
+   * and stops once focus is elsewhere, the row has left, or Lit has drawn another event in its
+   * element, which is then the row in its place.
+   */
+  private _settleHandOff(): void {
+    const watched = this._handOff;
+    if (!watched) return;
+    if (!this._dialog?.open || this._closing) {
+      this._handOff = undefined;
+      return;
+    }
+    const { row, target, at } = watched;
+    const active = Shell.deepActiveElement();
+    const nowhere =
+      !active ||
+      active === document.body ||
+      active === this ||
+      active.localName === 'dialog' ||
+      !active.isConnected;
+    if (row.isConnected) {
+      const same = Activation.tapTargetOn(row) === target;
+      if (!same || (active !== row && !nowhere)) this._handOff = undefined;
+      return;
+    }
+    this._handOff = undefined;
+    if (!nowhere) return;
+    const rows = this._eventRows();
+    const next =
+      rows[at] ?? rows[at - 1] ?? this.renderRoot.querySelector<HTMLElement>('.day-panel-close');
+    next?.focus({ preventScroll: true });
+  }
+
+  /** Closes every popover open above the panel, as Back closes it, and stops watching its row. */
   private _closeStacked(): void {
     for (const close of [...this._stacked]) close();
     this._stacked.clear();
+    this._handOff = undefined;
   }
 
   /**
@@ -665,6 +710,8 @@ export class DayPanel extends Shell.PopoverShell {
     super.updated(changed);
     this._syncTitleFits();
     if (this._pageFocus !== undefined || this._pageScroll !== undefined) this._settlePage();
+    // A row drawn away with focus in it, its details closed before the write's refresh drew it.
+    this._queueHandOff();
   }
 
   /**

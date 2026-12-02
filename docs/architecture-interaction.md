@@ -345,9 +345,12 @@ path changes.
   (`TodoRuntime.panelClosed`). An event's details and the add form opened from it do the same
   (backlog item 604): the card runs the press with the panel's `DayPanelStack` at hand
   (`_runAbove`), the popover it opens hands the panel its close (`PopoverParams.attach`), the row
-  stays marked with the hover wash while they are open, and a row that left under them, deleted or
-  moved, hands focus to the row now in its place, the one before it, then Close. Closing the panel
-  closes them as Back does, throwing away what changed; a write under way finishes first.
+  stays marked with the hover wash while they are open, and a row that leaves, deleted or moved,
+  hands focus to the row now in its place, the one before it, then Close. A write only starts the
+  refresh, so the row can leave well after its details closed and focus went back to it; the panel
+  keeps watching it each time it draws until it leaves or focus moves elsewhere (`_handOff`).
+  Closing the panel closes them as Back does, throwing away what changed; a write under way
+  finishes first.
 
 ### The Shared Add Form
 
