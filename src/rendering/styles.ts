@@ -3477,11 +3477,25 @@ export const cardStyles = css`
     margin-inline-end: 4px;
   }
 
+  /* Until a picture has loaded it has no shape of its own, and width: auto made it 0 wide, so a
+     row was laid out without it and again once it came. It keeps a square till then, the shape
+     the hanging indent above already assumes, and takes its own once known. A browser that has
+     to fetch the picture again, as a phone may on every layout switch, then lays the row out
+     once. Grid measures a title against this box while the picture loads (imagesReady in
+     grid-title-fit.ts). */
   .label-image {
     height: var(--calendar-card-label-image-size, 1em);
     width: auto;
+    aspect-ratio: auto 1 / 1;
     vertical-align: middle;
     margin-inline-end: 4px;
+  }
+
+  /* One that failed to load has no shape to wait for, and is drawn as the browser draws a broken
+     picture: held to the square, Chromium squeezed its alt text, a person's name, into it in a
+     flex row (markPictureFailed in leaves.ts). */
+  .label-image[data-label-failed] {
+    aspect-ratio: auto;
   }
 
   .event-weather {

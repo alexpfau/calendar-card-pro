@@ -73,8 +73,12 @@ interface Fitted {
   lane?: boolean;
   /** The title's text, and its width at scale 1. */
   title?: { text: string; width: number };
-  /** Whether a picture label has loaded. */
-  loaded?: boolean;
+  /**
+   * Where a picture label's load stands. Its box is its label's width either way: a picture
+   * still loading is held in a square by the stylesheet, and one that failed keeps a box or
+   * none, as the browser draws it.
+   */
+  picture?: 'loaded' | 'loading' | 'failed';
 }
 
 /** The block's height, and the disclosure's: 20px inside a 22px block, from y = 1. */
@@ -101,7 +105,7 @@ function fitted({
   labels,
   lane = true,
   title = { text: 'Swim', width: 40 },
-  loaded = true,
+  picture = 'loaded',
 }: Fitted): HTMLElement {
   const block = document.createElement('div');
   block.className = 'grid-event';
@@ -174,8 +178,8 @@ function fitted({
       element.getClientRects = () => [box()] as unknown as DOMRectList;
     }
     if (label.kind === 'picture') {
-      Object.defineProperty(element, 'complete', { value: loaded });
-      Object.defineProperty(element, 'naturalWidth', { value: loaded ? 64 : 0 });
+      Object.defineProperty(element, 'complete', { value: picture !== 'loading' });
+      Object.defineProperty(element, 'naturalWidth', { value: picture === 'loaded' ? 64 : 0 });
     }
     if (label.text) {
       text(
@@ -334,12 +338,54 @@ describe('a blank block in a lane', () => {
     expect(block.querySelector(`[${LABEL_OMITTED}]`)).toBeNull();
   });
 
-  it('waits for a picture to load, as the title does', () => {
-    const block = fitted({ room: 28, labels: [PICTURE], loaded: false });
+  it('fits a block whose picture is still loading in its square as one whose picture has loaded', () => {
+    // Grid draws a layout anew on every switch, and a browser that fetches its pictures again
+    // left every block holding one blank until they came, its title hidden with them.
+    const fits = (picture: 'loaded' | 'loading') => {
+      const blocks = [
+        fitted({ room: 28, labels: [PICTURE], picture }),
+        fitted({ room: 150, labels: [PICTURE], picture }),
+      ];
+      fit(...blocks);
+      return blocks.map((block) => [block.dataset.gridTitleFit, block.hasAttribute(LABELS_ALONE)]);
+    };
 
-    fit(block);
+    expect(fits('loading')).toEqual([
+      ['blank', true],
+      ['compact', false],
+    ]);
+    expect(fits('loading')).toEqual(fits('loaded'));
+  });
 
-    expect(block.hasAttribute(LABELS_ALONE)).toBe(false);
+  it('waits for a picture still loading with no box at all, as where a theme sizes it', () => {
+    const blocks = [
+      fitted({ room: 28, labels: [{ kind: 'picture', width: 0 }], picture: 'loading' }),
+      fitted({ room: 150, labels: [{ kind: 'picture', width: 0 }], picture: 'loading' }),
+    ];
+
+    fit(...blocks);
+
+    expect(blocks.map((block) => block.dataset.gridTitleFit)).toEqual(['blank', 'blank']);
+    expect(blocks.map((block) => block.hasAttribute(LABELS_ALONE))).toEqual([false, false]);
+  });
+
+  it('counts a picture that failed to load as settled, at whatever box it keeps', () => {
+    // A picture that never loads has no natural size, and its blocks waited for one for good.
+    // Chromium keeps the square for a picture with no alt text; WebKit draws it at no width.
+    const blocks = [
+      fitted({ room: 150, labels: [PICTURE], picture: 'failed' }),
+      fitted({ room: 150, labels: [{ kind: 'picture', width: 0 }], picture: 'failed' }),
+      fitted({ room: 28, labels: [PICTURE], picture: 'failed' }),
+    ];
+
+    fit(...blocks);
+
+    expect(blocks.map((block) => block.dataset.gridTitleFit)).toEqual([
+      'compact',
+      'compact',
+      'blank',
+    ]);
+    expect(blocks[2].hasAttribute(LABELS_ALONE)).toBe(true);
   });
 
   it('decides each block of a pass on its own', () => {

@@ -81,7 +81,7 @@ interface CompactMeasurement {
   textFits: boolean;
   readable: boolean;
   /**
-   * A calendar label, every label inside the summary across, every picture loaded, and every
+   * A calendar label, every label inside the summary across, every picture laid out, and every
    * label cut short still showing its first character and an ellipsis.
    */
   labelsFit: boolean;
@@ -371,10 +371,15 @@ function runsWidth(runs: TextRun[]): number {
 
 /**
  * A label's rectangles: a text label's glyphs, line by line, or the box of anything else. A text
- * label cut short (cutGridLabels) is its box, since its text runs on past the clip it draws.
+ * label cut short (cutGridLabels) is its box, since its text runs on past the clip it draws. A
+ * picture drawn at no width, as WebKit draws one that failed to load and has no alt text, shows
+ * nothing, so it has none.
  */
 function labelBoxes(label: Element): DOMRect[] {
   if (label.hasAttribute(LABEL_CUT)) return [inlineContentBox(label)];
+  if (label.localName === 'img') {
+    return Array.from(label.getClientRects()).filter((rect) => rect.width > 0);
+  }
   return label.matches('.calendar-label')
     ? textRuns(label).flatMap((run) => run.rects)
     : Array.from(label.getClientRects());
@@ -476,10 +481,17 @@ function titleRowEligible(target: GridTitleTarget): boolean {
   );
 }
 
-/** Whether every picture in the group has the natural size the layout was computed with. */
+/**
+ * Whether every picture in the group is laid out at a size worth measuring: loaded; failed, which
+ * keeps the box it has; or still loading in the square the stylesheet holds for it
+ * (`.label-image`). One of another shape takes its own once it loads, and its load fits the block
+ * again (`_watchGridDisclosureFonts` in the card). Only a picture still loading with no box at
+ * all, as where a theme sizes it without that square, is waited for: measured, it would leave a
+ * title in room its picture takes once it comes.
+ */
 function imagesReady(summary: HTMLElement): boolean {
   return Array.from(summary.querySelectorAll('img')).every(
-    (image) => image.complete && image.naturalWidth > 0,
+    (image) => image.complete || image.getBoundingClientRect().width > 0,
   );
 }
 
