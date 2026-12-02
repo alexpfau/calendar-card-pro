@@ -165,6 +165,27 @@ describe('Layouts and the preview', () => {
     ).toEqual(['nav:which_events', 'nav:day_header', 'nav:events', 'nav:size_spacing']);
   });
 
+  it('previews the layout To-dos returns to on its page, and says the card opens in To-dos', async () => {
+    const editor = await mountEditor({
+      ...THREE,
+      view: 'todos',
+      todo_lists: ['todo.chores'],
+      toolbar: { show: true, view_switcher_layouts: ['list', 'grid', 'todos'] },
+    });
+    // The card opens in To-dos, so List's page draws List, though To-dos returns to it.
+    await press(editor, 'layout:list');
+    expect([previewed(editor), line(editor)]).toEqual([
+      'list',
+      'Preview shows List · The card opens in To-dos',
+    ]);
+    await press(editor, 'back-top');
+    await press(editor, 'layout:grid');
+    expect([previewed(editor), line(editor)]).toEqual([
+      'grid',
+      'Preview shows Grid · The card opens in To-dos',
+    ]);
+  });
+
   it('names a topic’s layout, jumps to the same topic in another, and walks on', async () => {
     const editor = await mountEditor(THREE);
     await press(editor, 'layout:grid');

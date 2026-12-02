@@ -1503,7 +1503,9 @@ export class CalendarCardProEditor extends LitElement {
         ? (this._auditEdit?.group.workspace ?? 'shared')
         : this._workspace;
     const view = Workspace.viewForWorkspace(edited);
-    if (view === undefined || view === this._viewForConfig(this._config)) return undefined;
+    if (view === undefined) return undefined;
+    // A card that starts on To-dos opens in no layout, not even the one To-dos returns to.
+    if (view === this._viewForConfig(this._config) && !this._startsOnTodos()) return undefined;
     return {
       view,
       config: this._previewConfig(this._rawConfig, view),
@@ -1542,7 +1544,9 @@ export class CalendarCardProEditor extends LitElement {
     if (previewed === undefined) return undefined;
     return this._string(ctx, 'settings_for.preview', {
       layout: this._layoutTitle(previewed, ctx),
-      displayed: this._layoutTitle(this._viewForConfig(this._config!), ctx),
+      displayed: this._startsOnTodos()
+        ? this._string(ctx, 'view.option.todos.label')
+        : this._layoutTitle(this._viewForConfig(this._config!), ctx),
     });
   }
 
