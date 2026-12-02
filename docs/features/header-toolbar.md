@@ -139,6 +139,8 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   app have swipes of their own. A grid that
   [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards) has crammed narrower
   than `min_day_width` scrolls sideways under the finger instead, and pages with the arrows only.
+- The [To-dos view](/features/todos) takes no swipe: a flick on it, its heading included, leaves
+  the calendar behind it on the page it was on.
 - At midnight a paged card stays on its dates while its own days move on.
 - A list in [latest-first order](/features/list-view#event-order) is named by the day at its
   top, its last: the month, the house's tooltip away from today and the date picker all read

@@ -4222,14 +4222,17 @@ class CalendarCardPro extends LitElement {
    * while the card is being edited, where the arrows do nothing either, and not while it shows
    * a crammed grid, whose days scroll sideways under the finger instead: one holding its
    * `min_days_to_show` floor below `min_day_width` under `min_days_fallback: cramp`
-   * (`columnFitCrams`). A grid configured to cramp that has room for its days swipes. Everywhere
-   * else the card keeps the browser's own touch behavior: a card that does not swipe changes
-   * nothing at all.
+   * (`columnFitCrams`). A grid configured to cramp that has room for its days swipes. Nor while
+   * the To-dos view is the body, a to-do-only card's always: it draws no days to turn, and a
+   * flick on it, its heading included, must not page the calendar hidden behind it (spec §16).
+   * Everywhere else the card keeps the browser's own touch behavior: a card that does not swipe
+   * changes nothing at all.
    */
   private get _swipeAvailable(): boolean {
     return (
       this._wantsNavigation &&
       !this._isBeingEdited &&
+      !this._showsTodos &&
       // A list's lanes scrolling sideways take a sideways finger, as a crammed grid's days do.
       !this._listLanesScroll &&
       !(
