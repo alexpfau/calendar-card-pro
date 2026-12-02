@@ -1484,8 +1484,11 @@ class CalendarCardPro extends LitElement {
     params: Omit<PopoverModel.PopoverParams, 'language' | 'hour24' | 'dark'>,
   ): void {
     const hass = this.safeHass;
+    const above = this._openingAbove;
+    this._openingAbove = undefined;
     const dialogParams: PopoverModel.PopoverParams = {
       ...params,
+      ...(above && { attach: (close: () => void) => above.opened(close) }),
       language: hass?.locale?.language ?? this._language ?? 'en',
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       dark: this._panelsDark(),
@@ -1631,6 +1634,43 @@ class CalendarCardPro extends LitElement {
       gesture,
     );
     Logger.debug(`Delegated event ${gesture} action (${filled.action}) to HA native handler`);
+  }
+
+  /**
+   * The action a press on an event runs in the Day Panel: a tap its tap where it has one, else its
+   * hold (`_activate`); a hold its hold where it has one, else the card's (`_runEventHold`).
+   *
+   * @param gesture - A tap or a hold
+   * @returns The action, as configured
+   */
+  private _eventPressAction(gesture: 'tap' | 'hold'): Types.ActionConfig | undefined {
+    if (gesture === 'hold') {
+      return this._eventHoldRuns ? this.config.event_hold_action : this.config.hold_action;
+    }
+    return this._eventTapRuns ? this.config.event_tap_action : this.config.event_hold_action;
+  }
+
+  /**
+   * The Day Panel that the popover about to open opens above (`_runAbove`), which takes it along
+   * as it closes; the popover's opener (`_openPopover`) takes it.
+   */
+  private _openingAbove?: DayPanel.DayPanelStack;
+
+  /**
+   * Runs what a press in the Day Panel runs above the panel (backlog item 604), so the popover it
+   * opens, if any, is the panel's to close as it closes (`_openPopover`). What runs in place, or
+   * opens a dialog of Home Assistant's, runs as it would anywhere.
+   *
+   * @param stack - What the panel hands, where it runs above it
+   * @param run - The press's action
+   */
+  private _runAbove(stack: DayPanel.DayPanelStack | undefined, run: () => void): void {
+    this._openingAbove = stack;
+    try {
+      run();
+    } finally {
+      this._openingAbove = undefined;
+    }
   }
 
   /**
@@ -6475,13 +6515,18 @@ class CalendarCardPro extends LitElement {
             this._todos?.panelClosed?.(this._todoHost, lost);
           };
         },
-        activate: (target, origin, gesture) =>
-          gesture === 'hold'
-            ? this._runEventHold(target, origin)
-            : this._activate({ event: target }, origin),
+        activate: (target, origin, gesture, stack) =>
+          this._runAbove(stack, () =>
+            gesture === 'hold'
+              ? this._runEventHold(target, origin)
+              : this._activate({ event: target }, origin),
+          ),
+        stacks: (_target, gesture) => !EventActions.actionLeaves(this._eventPressAction(gesture)),
         holds: () => this._eventHoldRuns || this._hasHoldAction,
         dayButton: () => this._dayAddButtonsFor(true),
-        tapDay: (origin) => this._activate({ day: day.getTime() }, origin, true),
+        tapDay: (origin, stack) =>
+          this._runAbove(stack, () => this._activate({ day: day.getTime() }, origin, true)),
+        dayStacks: () => !EventActions.actionLeaves(this.config.day_tap_action),
       },
       title: MonthRender.monthDayTitle(day, language),
       anchor: at && { ...at, rect: at.rect ?? anchor.getBoundingClientRect() },
@@ -13148,7 +13193,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     const session = (this._search ??= new SearchSession(() => this._searchHost(), {
-      picked: (row) => this._pickSearchResult(row),
+      picked: (row, result) => this._pickSearchResult(row, result),
       gone: () => this._searchGone(),
     }));
     if (session.isOpen) return;
@@ -13228,14 +13273,17 @@ class CalendarCardPro extends LitElement {
    * discloses (`render`, `_syncSearchRing`).
    *
    * @param row - The result picked
+   * @param result - Its option in the panel, for a to-do's details to open beside
    */
-  private _pickSearchResult(row: Search.SearchRow): void {
+  private _pickSearchResult(row: Search.SearchRow, result?: Element): void {
     // An earlier pick's ring, still waiting for its page, would otherwise open its day later.
     this._settleSearchRing();
     if (row.todo) {
-      // A to-do's details open once the panel has gone and focus is back on the magnifier, which
-      // they open beside and give focus back to (`_searchGone`); nothing pages.
-      this._searchTodoPick = row;
+      // A to-do's details open above the panel, beside the result, which keeps its query, and give
+      // focus back to it (backlog item 604); nothing pages. Picked with no result to open beside,
+      // they open once the panel has gone and focus is back on the magnifier (`_searchGone`).
+      if (result) this._todos?.openTodo?.(this._todoHost, row, result);
+      else this._searchTodoPick = row;
       return;
     }
     this._pickDate(row.day);
