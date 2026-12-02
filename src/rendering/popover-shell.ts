@@ -690,8 +690,10 @@ export const shellStyles = css`
     stroke: var(--pop-outline);
     stroke-width: 0.5;
   }
-  /* Hidden until the keyboard reaches it, then a button like the others. */
-  .reveal:not(:focus-visible),
+  /* Hidden until the keyboard reaches it, then a button like the others. A press that begins
+     while it is shown keeps it in place until the press ends ([data-held], event-popover.ts ›
+     _holdReveal), since the press moves the focus away as it goes down. */
+  .reveal:not(:focus-visible):not([data-held]),
   .visually-hidden {
     position: absolute;
     width: 1px;

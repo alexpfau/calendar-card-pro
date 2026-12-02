@@ -6605,12 +6605,12 @@ class CalendarCardPro extends LitElement {
    * tighten: the line count is measured after the user's configured limit has applied, so a
    * `location_max_lines: 2` stays at two even where four would have fitted.
    *
-   * The 2px a labeled title keeps under its text gives way before any of that. It is spacing,
-   * and where it would cost a row or a line the block has no room for it: a one-hour block at
-   * `hour_height: 36px` lost its time row to it. So it is taken out wherever the content
-   * overflows, before any row is shortened or withdrawn, and handed back once the rows are
-   * settled wherever they leave room for it. It stays out only where it alone decides the
-   * fit, which never happens to an unlabeled title, whose summary has no such gap.
+   * The 2px a title keeps under its text gives way before any of that, a labeled title's in its
+   * summary and any other title's as its own padding. It is spacing, and where it would cost a
+   * row or a line the block has no room for it: a one-hour block at `hour_height: 36px` lost
+   * its time row to it. So it is taken out wherever the content overflows, before any row is
+   * shortened or withdrawn, and handed back once the rows are settled wherever they leave room
+   * for it. It stays out only where it alone decides the fit.
    *
    * Measuring requires restoring every hidden and every clamped detail row first, so every
    * apply can reflow observed title/block nodes even when the final result is unchanged.
@@ -6669,9 +6669,9 @@ class CalendarCardPro extends LitElement {
       GridTitleFit.leadGridTitles(titles);
       GridTitleFit.cutGridTitleLines(titles);
 
-      // Take the labeled title's 2px out of every block it does not fit in, before the wrap or
-      // any row is asked to pay for it. Harmless where the block has no such gap: the rule
-      // that draws it matches nothing there, and the hand-back below clears the attribute.
+      // Take the title's 2px out of every block it does not fit in, before the wrap or any row
+      // is asked to pay for it. Harmless where the block has no such gap, as a cut title has
+      // none: the hand-back below clears the attribute.
       const tight = transactions.filter(({ content }) => gridContentOverflows(content));
       for (const { block } of tight) block.dataset.gridTitleGap = 'yielded';
 

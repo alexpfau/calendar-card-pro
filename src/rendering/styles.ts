@@ -4898,7 +4898,7 @@ export const cardStyles = css`
 
   /* The loud one, for people who want the calendar color to read as a solid chip.
 
-     Text is the CARD BACKGROUND rather than a derivation of the accent, because on a
+     Text is the theme's BACKGROUND rather than a derivation of the accent, because on a
      saturated ground the only reliably legible ink is the page's own extreme -- near-white
      on a light theme, near-black on a dark one. That inverts with the theme for free, and is
      the same choice Google Calendar exposes as Modern/Classic.
@@ -4906,9 +4906,20 @@ export const cardStyles = css`
      In sRGB this is a heuristic rather than a guarantee: it assumes a light theme's accents
      are mid-dark and a dark theme's are bright, which holds for the usual palette and fails
      for a pale yellow on a light theme. The relative-color block below replaces the heuristic with an
-     actual per-accent decision, so this rule is the floor rather than the intent. */
+     actual per-accent decision, so this rule is the floor rather than the intent.
+
+     The PAGE's background rather than the card's, because the ink has to be opaque and the
+     card's need not be: on background_color: transparent, or a theme's see-through card, the
+     card's color drew the title in nothing, and an icon in the pill with it, since its circle
+     is the ink. The page's color is on the same side of the theme as the card's, as the text
+     drawn on both says, and the icon's under-copy already trusts it to be opaque. A plain var()
+     chain, so nothing here can reach the color-function faults the tiers below are gated on
+     (#731, #742). */
   .allday-pill-filled {
-    color: var(--calendar-card-background-color, var(--card-background-color));
+    color: var(
+      --primary-background-color,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
     --badge-ground: color-mix(
       in srgb,
       var(--badge-solid) 85%,
@@ -7879,6 +7890,58 @@ export const cardStyles = css`
     }
   }
 
+  /* A scrolling title whose text labels leave it no readable room beside them takes a line of
+     its own below them, across the block, where it scrolls as it would anywhere. Beside them it
+     was squeezed to nothing: in a 40px lane, "David" and no title at all. The labels are those
+     reserveScrollingLabelWidths leaves unreserved (grid-title-fit.ts), so a run that leaves the
+     title a useful start keeps its line beside it. They wrap between their words, never inside
+     one, and a word too wide for its line is cut with "…", as beside a title that wraps
+     (cutGridLabels). Only in the normal fit: the measuring, compact and blank fits lay the line
+     out themselves. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji)) {
+    flex-wrap: wrap;
+  }
+
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji))
+    > .event-title.title-scrollable {
+    flex-basis: 100%;
+  }
+
+  /* The gap the last label keeps before the title, which is below it now. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji))
+    > :has(+ .event-title) {
+    margin-inline-end: 0;
+  }
+
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels])
+    > .calendar-label:not(.label-emoji) {
+    min-width: 0;
+  }
+
   /* The first word of a labeled title fits the rest of the label's line, and is cut with its
      own ellipsis when it is wider: "Birth… / lunch" beside a picture. Without this a word
      too wide for what the labels leave wraps below them, and the label sits alone on the
@@ -8007,6 +8070,15 @@ export const cardStyles = css`
       > .event-title:not(:only-child)
     ) {
     padding-bottom: 2px;
+  }
+
+  /* The same 2px under every other title, its own bottom padding, given way on the same terms.
+     Kept, it cost a one-hour block on the hour its time row at hour_height: 35px or 36px, the
+     Family Hub's, while one starting at a quarter past, 2px taller for clearing no hour line,
+     kept it. A labeled title is inline, where the padding takes no room, so this changes
+     nothing there. */
+  .grid-event[data-grid-title-gap='yielded'] .grid-event-disclosure .event-title {
+    padding-bottom: 0;
   }
 
   .grid-event-disclosure

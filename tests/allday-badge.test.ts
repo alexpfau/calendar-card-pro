@@ -1023,6 +1023,27 @@ describe('allday_badge', () => {
       // And it is drawn at a size: both copies share one, a little inside the circle.
       expect(value('.pill-label-icon > ha-icon', '--mdc-icon-size')).toBe('0.78em');
     });
+
+    it("inks a filled pill in the page's color below relative color, which is opaque", () => {
+      // The fallback ink was the card's background, which background_color: transparent or a
+      // see-through theme makes transparent: Chromium 124 drew such a pill's title, and its icon,
+      // whose circle is the ink, at 1.00:1. The page's color is opaque and on the same side of
+      // the theme. Only var() fallbacks, nothing a pre-125 Chromium or pre-18 Safari could stop
+      // on (#731, #742); the relative-color tier still decides the ink above it.
+      const css = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+      const rules = [...css.matchAll(/(@supports[^{]*\{)?\s*\.allday-pill-filled \{([^}]*)\}/g)];
+      const inks = rules.flatMap(([, gate, body]) => {
+        const color = /(?:^|;)\s*color:\s*([^;]+)/.exec(body)?.[1].trim();
+        return color ? [[gate ? 'gated' : 'base', color]] : [];
+      });
+      expect(inks).toEqual([
+        [
+          'base',
+          'var( --primary-background-color, var(--calendar-card-background-color, var(--card-background-color)) )',
+        ],
+        ['gated', 'oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h)'],
+      ]);
+    });
   });
 
   describe('the editor offers exactly the values the resolvers accept', () => {
