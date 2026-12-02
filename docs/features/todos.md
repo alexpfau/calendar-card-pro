@@ -394,7 +394,10 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - Rows fill the room the sidebar has, with no fixed number: each list, or each of Today's
   sections, keeps at least `sidebar_min_rows` of them, a short one takes only what it holds, and the
   longer ones share the rest. One that shows fewer than it holds says **+N more** under its rows,
-  which opens the list, and a list's header counts its overdue and open to-dos.
+  and a list's header counts its overdue and open to-dos.
+- **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
+  day's **+N more** opens its day: check one off there, or press it for its details. The panel's
+  name opens the list, or Today or Scheduled, in the To-dos view, where the card offers it.
 - Its text keeps the card's own `event_font_size` and `time_font_size` in every layout, as the
   To-dos view's does: a size set for one layout, such as Grid's smaller titles, stays in that
   layout's calendar.

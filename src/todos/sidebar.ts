@@ -24,7 +24,7 @@ import { type PressResult, deepActive, inClosedDialog, modality } from './checko
 import { NO_DUE } from './due';
 import { fillLists, fillWithMore, room } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
-import type { TodoHost, TodoSurfaceHandle } from './kit';
+import type { TodoHost, TodoPeek, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { addSession, checkoffText, itemSession } from './popover';
@@ -169,7 +169,11 @@ export function createSidebar(
   let measuredHere = false;
   let plan: Plan | undefined;
   let pointerDown = false;
-  let popoverOpen = false;
+  /**
+   * Popovers of the sidebar's open now, each holding it: a to-do's details, an add, a block's peek,
+   * and a to-do's details opened from that peek, above it.
+   */
+  let popovers = 0;
   let idleUntil = 0;
   let idle: ReturnType<typeof setTimeout> | undefined;
   /** Check-offs pressed here that hold the sidebar, by row key, with when they were first seen sent. */
@@ -315,7 +319,7 @@ export function createSidebar(
    * @returns Whether it is
    */
   const held = (model: Model) =>
-    pending(model) || pointerDown || popoverOpen || keyboardInside() || Date.now() < idleUntil;
+    pending(model) || pointerDown || popovers > 0 || keyboardInside() || Date.now() < idleUntil;
 
   /**
    * A reorder made here went out or settled: its list's block draws its undated rows in the order
@@ -396,16 +400,17 @@ export function createSidebar(
    * @param lists - The shown lists
    * @returns The blocks
    */
+  /** A mode's blocks as they are now, each with every row it holds, before any plan. */
+  const freshBlocks = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) =>
+    mode === 'today'
+      ? todayBlocks(lists, model.now)
+      : // A reorder made here and still on its way draws as it will be (`row-drag.ts`).
+        listBlocks(lists).map((block) =>
+          block.list ? { ...block, rows: rowDrag.drawnOrder(block.list, [...block.rows]) } : block,
+        );
+
   const blocksToDraw = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) => {
-    // A reorder made here and still on its way draws as it will be (`row-drag.ts`).
-    const fresh =
-      mode === 'today'
-        ? todayBlocks(lists, model.now)
-        : listBlocks(lists).map((block) =>
-            block.list
-              ? { ...block, rows: rowDrag.drawnOrder(block.list, [...block.rows]) }
-              : block,
-          );
+    const fresh = freshBlocks(model, mode, lists);
     const shown = lists.map((list) => list.id).join('\n');
     if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
     if (!plan || plan.provisional || !held(model)) {
@@ -464,8 +469,9 @@ export function createSidebar(
    *
    * @param ev - The click
    * @param row - The row
+   * @param say - Where its outcome is said: the card's status region, or a peek's of its own
    */
-  const press = (ev: MouseEvent, row: RowModel) => {
+  const press = (ev: MouseEvent, row: RowModel, say = (text: string) => host.announce(text)) => {
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
     const moved =
@@ -490,7 +496,7 @@ export function createSidebar(
         checkbox: box,
         gate: session.gate(row.listId),
         settled: (settledIntent) =>
-          host.announce(
+          say(
             session.inDirection(`${row.item.summary}: ${checkoffText(settledIntent, strings())}`),
           ),
       }) ?? 'ignored';
@@ -511,15 +517,137 @@ export function createSidebar(
    */
   const openPopover = (inner: TodoPopoverSession, anchor: Element) => {
     if (host.inert()) return;
-    popoverOpen = true;
+    popovers += 1;
     host.openPopover(
       whenEnded(inner, () => {
-        popoverOpen = false;
+        popovers -= 1;
         touch();
         host.requestUpdate();
       }),
       anchor,
     );
+  };
+
+  /**
+   * Opens a block's peek beside its "+N more" (backlog item 559): the Day Panel fed every to-do the
+   * block held as it opened, each read as it is now, so nothing in it moves; a to-do completed or
+   * deleted elsewhere leaves it. Its rows are a list's page's, two lines each, a section's naming
+   * their list under the title as its rows here do. A row checks off in place and opens its details
+   * above the peek, as a to-do does from a day's Day Panel; the peek says each check-off's outcome
+   * in a status line of its own, since the card behind it is inert. It holds the sidebar while it is
+   * open, and its name, where the To-dos view is reachable, opens the block there.
+   *
+   * @param key - The block's key
+   * @param anchor - Its "+N more"
+   */
+  const openPeek = (key: string, anchor: HTMLElement) => {
+    if (host.inert()) return;
+    const model = session.model();
+    const block = freshBlocks(
+      model,
+      modeOf(model),
+      shownLists(model, new Set(host.hiddenLists())),
+    ).find((each) => each.key === key);
+    if (!block) return;
+    const keys = block.rows.map((row) => row.key);
+    const { list, tomorrow = false } = block;
+    let status = '';
+    const say = (text: string) => {
+      status = text;
+      host.requestUpdate();
+    };
+    const live = () =>
+      list ? session.model().lists.find((each) => each.id === list.id) : undefined;
+    const peek: TodoPeek = {
+      title: () => live()?.name ?? (list ? list.name : sectionWord(key, tomorrow)),
+      // As its header names it, in the heading ink the to-do stylesheet mixes on the panel's title
+      // from `ring`: a list's from its color, Today's from the primary, Overdue's from the warning
+      // color, which a theme's overdue color overrides; Coming Up in the panel's own.
+      titleColor: () =>
+        list || key === 'today'
+          ? 'var(--todo-heading-ink)'
+          : key === 'overdue'
+            ? 'var(--calendar-card-todo-overdue, var(--todo-heading-ink))'
+            : undefined,
+      ring: () =>
+        list
+          ? (live()?.color ?? list.color)
+          : key === 'overdue'
+            ? 'var(--warning-color, #ffa600)'
+            : undefined,
+      head: () => {
+        const s = strings();
+        const language = host.language();
+        const now = session.model();
+        const at = live();
+        const overdue = at ? at.overdueCount : 0;
+        const count = at
+          ? at.available
+            ? at.openCount
+            : 0
+          : (todayBlocks(shownLists(now, new Set(host.hiddenLists())), now.now).find(
+              (each) => each.key === key,
+            )?.count ?? 0);
+        const said = [
+          countText(s.todoCount, language, count),
+          overdue ? countText(s.overdueCount, language, overdue) : '',
+        ].filter(Boolean);
+        return html`${countsOf(overdue, count, true)}<span class="todo-visually-hidden"
+            >${session.inDirection(said.join(', '))}</span
+          >`;
+      },
+      rows: () => {
+        const now = session.model();
+        const rows = keys.map((each) => findRow(now, each)).filter((row) => !!row);
+        const clock = session.clock();
+        const meta = (row: RowModel) =>
+          list
+            ? row.item.due.kind === 'none'
+              ? ''
+              : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : nothing}
+                  >${dueText(row.item.due, row.due, clock, strings().overdue)}</bdi
+                >`
+            : todayMeta(now, row, key, tomorrow);
+        return html`<div class="todo-surface todo-peek">
+          <span hidden id="todo-peek-edit"
+            >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
+          >
+          <div class="todo-rows">
+            ${repeat(
+              rows,
+              (row) => row.key,
+              (row) => {
+                const owner = now.lists.find((each) => each.id === row.listId)!;
+                return rowTemplate(session, owner, row, meta(row), {
+                  label: list ? undefined : session.label(owner),
+                  labelInMeta: true,
+                  press: (ev) => press(ev, row, say),
+                  open: (opener, ev) => {
+                    if (motion.moving(opener, ev)) return;
+                    openPopover(
+                      itemSession(session, row.listId, row.key, () => host.requestUpdate()),
+                      opener,
+                    );
+                  },
+                  prefix: 'todo-peek',
+                });
+              },
+            )}
+          </div>
+          <span class="todo-visually-hidden" role="status">${status}</span>
+        </div>`;
+      },
+      ...(host.setup().reachable && {
+        route: () => route(list ? `list:${list.id}` : sectionRoute(key)),
+      }),
+      closed: () => {
+        popovers -= 1;
+        touch();
+        host.requestUpdate();
+      },
+    };
+    popovers += 1;
+    host.openPeek(peek, anchor);
   };
 
   /**
@@ -609,29 +737,28 @@ export function createSidebar(
       : nothing;
 
   /**
-   * The line under a block cut short (spec §6.4): how many more it holds, a route to them where
-   * the To-dos view is reachable. While the sidebar is held a block keeps its line, empty if
-   * nothing is left hidden, so nothing under it moves.
+   * The line under a block cut short (spec §6.4): how many more it holds, in the calendar's quiet
+   * "+N more", which opens the block's peek beside it as a day's opens its Day Panel (backlog item
+   * 559). While the sidebar is held a block keeps its line, empty if nothing is left hidden, so
+   * nothing under it moves.
    *
    * @param more - The rows it holds and does not draw
-   * @param title - Its list's name or its section's word, which names the route
-   * @param destination - Where the route opens
-   * @param reachable - Whether the To-dos view is reachable
+   * @param title - Its list's name or its section's word, which names the line
+   * @param key - Its block's key
    * @returns The line
    */
-  const moreLine = (more: number, title: string, destination: string, reachable: boolean) => {
+  const moreLine = (more: number, title: string, key: string) => {
     if (more <= 0) return html`<div class="todo-sb-more" aria-hidden="true"></div>`;
     const text = session.inDirection(fill(session.t().moreEvents, { count: more }));
-    return reachable
-      ? html`<button
-          type="button"
-          class="todo-sb-more"
-          aria-label=${session.inDirection(`${title}: ${text}`)}
-          @click=${() => route(destination)}
-        >
-          ${text}
-        </button>`
-      : html`<div class="todo-sb-more">${text}</div>`;
+    return html`<button
+      type="button"
+      class="todo-sb-more"
+      aria-haspopup="dialog"
+      aria-label=${session.inDirection(`${title}: ${text}`)}
+      @click=${(ev: Event) => openPeek(key, ev.currentTarget as HTMLElement)}
+    >
+      ${text}
+    </button>`;
   };
 
   /** A list's tag after its name: Unavailable, Read only, or Add only (R1-10). */
@@ -1247,8 +1374,7 @@ export function createSidebar(
                               mode === 'lists'
                                 ? block.list!.name
                                 : sectionWord(block.key, !!block.tomorrow),
-                              mode === 'lists' ? `list:${block.list!.id}` : sectionRoute(block.key),
-                              reachable,
+                              block.key,
                             )
                           : nothing
                       }
@@ -1341,7 +1467,7 @@ export function createSidebar(
       // previous one's, the block's route, the pressed mode, then the card's. A row that left
       // under its details, moved or deleted, is handed on once they close.
       const memo = focusMemo;
-      if (memo && !popoverOpen && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
+      if (memo && !popovers && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
         const active = deepActive();
         if (
           !active ||
