@@ -840,6 +840,21 @@ describe('Grid’s to-dos', () => {
     await play(card, 100);
     expect(placed()).toEqual([false, '110px', '5px', '38px']);
 
+    // On a second line, where the date leaves it no room: as far under the dates as at full size.
+    setDateWidth(140);
+    document.body.replaceChildren();
+    setDrawnScale(0.5);
+    const narrow = await mount({ todos: { sidebar: 'open' } }, 1600);
+    const under = () => {
+      const each = $(narrow, '.todo-grid-mark')!;
+      return [each.classList.contains('below'), each.style.marginBlockStart];
+    };
+    expect(under()).toEqual([true, '50px']);
+    setDrawnScale(1);
+    await play(narrow, 100);
+    expect(under()).toEqual([true, '50px']);
+    setDateWidth(60);
+
     // The markers too: those that meet, and two 25 px apart, which stay apart because each hit
     // area reaches one layout pixel past its marker (HIT_EXTRA) at any scale. Read at half size,
     // that pixel would be two, and they would meet.
