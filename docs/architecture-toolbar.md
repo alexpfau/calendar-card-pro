@@ -280,6 +280,11 @@ fits (`railButton`).
   switcher stays where it is, and so does + wherever both bodies draw it; the configuration's own
   buttons and the menu button after the room close up by one place, which a gap would otherwise
   hold.
+- **One width for the action row.** The action row spans the card above a docked sidebar too, so
+  both bodies plan it at the card's width (`_syncToolbarLabels`), whatever the sidebar does. ◧, the
+  rail, and a layout whose sidebar opens where another's stays closed never change the switcher's
+  form. The heading row sits in the calendar column, so the month's short form is fitted to that
+  column's width instead (`_calendarBodyWidth`, `_monthFormShort`), as are the filter's chips.
 
 ### The To-dos Entry
 

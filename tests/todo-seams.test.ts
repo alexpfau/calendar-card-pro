@@ -721,12 +721,15 @@ describe('◧ and the sidebar', () => {
     expect(measured()).toBe(TodoConfig.calendarWidth(1200));
   });
 
-  it('plans the toolbar for the calendar column it sits in beside the sidebar', async () => {
+  it('plans the action row at the card’s width beside the sidebar, as it spans the card', async () => {
+    // The action row runs across the card above the sidebar too (spec §6.2), so ◧ and the dock
+    // leave its room alone (backlog item 617).
     const card = await mount({ ...LIST_CARD, view: 'list' }, 1200);
     const toolbar = () => (card as unknown as { _toolbarWidthPx: number })._toolbarWidthPx;
-    expect(toolbar()).toBe(TodoConfig.calendarWidth(1200));
+    expect($(card, '.todo-dock')).not.toBeNull();
+    expect(toolbar()).toBe(1200);
     deliverWidth(card, 1300);
-    expect(toolbar()).toBe(TodoConfig.calendarWidth(1300));
+    expect(toolbar()).toBe(1300);
   });
 
   it('decides the dock again for a layout the viewer switches to', async () => {

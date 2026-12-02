@@ -20,6 +20,7 @@ import { settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import * as Menu from '../src/rendering/menu';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -339,11 +340,16 @@ describe('Month beside the sidebar (backlog item 607)', () => {
     },
   );
 
-  it('plans the toolbar at the calendar column’s width after ◧, as a card drawn that way does', async () => {
+  it('plans the toolbar at the card’s width with ◧ open or closed, as a card drawn either way does', async () => {
+    // The action row spans the card beside the sidebar too, so it is planned at the card's width
+    // in both states (spec §6.2, backlog item 617). Planned at the calendar column's beside the
+    // sidebar, as it was, ◧ turned the switcher's words into pictograms and back, moving every
+    // segment under the finger.
     const hass = home();
     const labels = (card: Card) =>
       $(card, '.view-switcher-segment[data-view="list"]')?.textContent?.trim() ?? null;
     const seen: string[] = [];
+    let besideNarrower = 0;
     for (const [policy, width] of [
       ['closed', 800],
       ['open', 800],
@@ -353,8 +359,12 @@ describe('Month beside the sidebar (backlog item 607)', () => {
       const config = { view: 'list', toolbar: { show: true }, todo_lists: [CHORES] };
       const card = await mount({ ...config, todos: { sidebar: policy } }, hass);
       await widen([card], width);
+      const before = labels(card);
       await toggle(card);
       const after = { ...drawn(card), labels: labels(card) };
+      const needs = (card as unknown as { _toolbarLabelMinWidthPx: number })
+        ._toolbarLabelMinWidthPx;
+      if (needs > TodoConfig.calendarWidth(width)) besideNarrower += 1;
       // Drawn by the configuration alone, not the press just remembered.
       localStorage.clear();
       const fresh = await mount(
@@ -363,13 +373,18 @@ describe('Month beside the sidebar (backlog item 607)', () => {
       );
       await widen([fresh], width);
       const drawnFresh = { ...drawn(fresh), labels: labels(fresh) };
-      seen.push(`${policy} at ${width} px: ${after.labels} vs ${drawnFresh.labels}`);
+      seen.push(`${policy} at ${width} px: ${before} → ${after.labels} vs ${drawnFresh.labels}`);
       expect(after, `${policy} at ${width} px`).toEqual(drawnFresh);
+      expect(after.labels, `${policy} at ${width} px`).toBe(before);
       card.remove();
       fresh.remove();
     }
-    // Proves the switcher drew its words in one state and not in the other.
-    expect(new Set(seen.map((line) => line.split(': ')[1])).size, seen.join('\n')).toBe(2);
+    // The switcher drew its words in every state, though the calendar column beside the sidebar is
+    // narrower than they need, so the press would have changed them at the column's width.
+    expect(new Set(seen.map((line) => line.split(': ')[1])), seen.join('\n')).toEqual(
+      new Set(['List → List vs List']),
+    );
+    expect(besideNarrower).toBe(3);
   });
 
   it('docks from 720 px where Month is narrow across the card too', async () => {
@@ -516,6 +531,32 @@ describe('the month heading beside the sidebar (backlog item 615)', () => {
     expect(heading(card)).toEqual({ month: 'November 2026', short: false });
   });
 
+  it('shortens it as the card narrows the calendar column past it, with nothing else to draw', async () => {
+    // The action row is planned at the card's width, so the heading's own threshold, read at the
+    // calendar column's width, is the one thing that can tell the card to draw again here.
+    const card = await docked(210);
+    const fit = () =>
+      (card as unknown as { _monthFit: { fullFromPx: number } })._monthFit.fullFromPx;
+    const narrower = layout.card - 4;
+    // Months in full that fit beside the sidebar at 803 px, and not at 799 px.
+    const target = (TodoConfig.calendarWidth(layout.card) + TodoConfig.calendarWidth(narrower)) / 2;
+    layout.full += target - fit();
+    await measure(card);
+    expect(fit()).toBeCloseTo(target);
+    expect(heading(card)).toEqual({ month: 'November 2026', short: false });
+    try {
+      layout.card = narrower;
+      deliverWidth(card, narrower);
+      await settle([card]);
+      expect(heading(card), 'as the width arrives').toEqual({ month: 'Nov 2026', short: true });
+      await vi.advanceTimersByTimeAsync(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+      expect(heading(card), 'once it settles').toEqual({ month: 'Nov 2026', short: true });
+    } finally {
+      layout.card = 803;
+    }
+  });
+
   it.each([
     // Opening: the title's block is drawn where it stood across the card, the row already beside
     // the sidebar. The month in full must not be judged to fit there.
@@ -609,45 +650,122 @@ describe('the action row across the To-dos view (backlog item 617)', () => {
     240_000,
   );
 
-  it.each(['open', 'closed'])(
-    'plans the toolbar again as ◧ on the rail opens or closes the sidebar in To-dos, from 720 to 1,100 px, sidebar %s',
+  it.each(['auto', 'open', 'closed'])(
+    'draws the switcher in one form at each width, in every layout and in To-dos, with ◧ open or closed, sidebar %s, from 400 to 1,100 px',
     async (sidebar) => {
+      // The action row spans the card in every state (spec §6.2), so nothing that moves only the
+      // calendar column, the layout's own sidebar policy or a press of ◧ in a layout or on the
+      // To-dos rail, may change how much room the switcher has.
       const hass = home();
       const card = await mount(
-        { view: 'list', toolbar: { show: true }, todo_lists: [CHORES], todos: { sidebar } },
+        {
+          view: 'list',
+          toolbar: { show: true },
+          todo_lists: [CHORES],
+          ...(sidebar === 'auto' ? {} : { todos: { sidebar } }),
+        },
         hass,
       );
+      const forms = new Set<string>();
       const seen: string[] = [];
-      let moved = 0;
-      for (let width = 720; width <= 1100; width += 10) {
+      let beside = 0;
+      let besideNarrower = 0;
+      for (let width = 400; width <= 1100; width += 10) {
         await macrotask();
         await widen([card], width);
-        for (const layout of LAYOUTS) {
-          await pick(card, layout);
-          const before = switcherForm(card);
-          await pick(card, 'todos');
-          const rail = $(card, '.todos-button');
-          if (!rail) continue;
-          rail.click();
-          await settle([card]);
-          const pressed = switcherForm(card);
-          await pick(card, layout);
-          const back = switcherForm(card);
-          seen.push(`${width} ${layout}: ${before} → ◧ in To-dos ${pressed} → ${layout} ${back}`);
-          expect(pressed, `at ${width} px: ${seen[seen.length - 1]}`).toBe(back);
-          if (back !== before) moved += 1;
-          // Back as it was, through the rail again.
-          await pick(card, 'todos');
-          $(card, '.todos-button')!.click();
-          await settle([card]);
-          await pick(card, layout);
-          expect(switcherForm(card), `at ${width} px, restored`).toBe(before);
+        const states: string[] = [];
+        for (const view of [...LAYOUTS, 'todos']) {
+          await pick(card, view);
+          const note = async () => {
+            const shown = !!$(card, '.todo-sidebar');
+            const state = `${view}${shown ? ' beside the sidebar' : ''}`;
+            states.push(`${state}: ${switcherForm(card)}`);
+            if (shown && view !== 'todos') {
+              beside += 1;
+              const needs = (card as unknown as { _toolbarLabelMinWidthPx: number })
+                ._toolbarLabelMinWidthPx;
+              if (switcherForm(card) === 'words' && needs > TodoConfig.calendarWidth(width)) {
+                besideNarrower += 1;
+              }
+            }
+            // A change of height alone, which a browser reports with the same width.
+            deliverWidth(card, width, 640);
+            await settle([card]);
+            states.push(`${state}, its height changed: ${switcherForm(card)}`);
+          };
+          await note();
+          if (!$(card, '.todos-button')) continue;
+          // ◧ and back, so the next view starts from the policy's own state.
+          for (let press = 0; press < 2; press += 1) {
+            $(card, '.todos-button')!.click();
+            await settle([card]);
+            await note();
+          }
         }
+        const line = `${width} px: ${states.join(', ')}`;
+        seen.push(line);
+        const at = new Set(states.map((state) => state.split(': ')[1]));
+        expect(at.size, line).toBe(1);
+        forms.add([...at][0]);
       }
-      // Proves the sweep met a press that moves the sidebar's width into the switcher's.
-      expect(moved, seen.join('\n')).toBeGreaterThan(0);
+      // Proves the sweep met the switcher in both forms, and in words beside a sidebar whose
+      // calendar column is narrower than the words need.
+      expect([...forms].sort(), seen.join('\n')).toEqual(
+        expect.arrayContaining(['pictograms', 'words']),
+      );
+      expect(beside, seen.join('\n')).toBeGreaterThan(0);
+      expect(besideNarrower, seen.join('\n')).toBeGreaterThan(0);
     },
-    240_000,
+    480_000,
+  );
+
+  it.each(['open', 'closed'])(
+    'keeps the filter’s menu open through a change of height, beside the sidebar and after ◧, sidebar %s',
+    async (sidebar) => {
+      // The card closes its menus when its width moves under them. A change of height alone moves
+      // nothing, whichever width the calendar column has.
+      const hass = home();
+      const card = await mount(
+        {
+          view: 'list',
+          toolbar: { show: true, legend: 'menu' },
+          todo_lists: [CHORES],
+          todos: { sidebar },
+        },
+        hass,
+      );
+      await widen([card], 900);
+      const held: string[] = [];
+      const check = async (state: string) => {
+        $(card, '.legend-button')!.click();
+        await settle([card]);
+        expect(Menu.hasOpenMenu(card.shadowRoot!, 'legend'), `${state}, opened`).toBe(true);
+        deliverWidth(card, 900, 640);
+        await settle([card]);
+        held.push(`${state}: ${Menu.hasOpenMenu(card.shadowRoot!, 'legend')}`);
+        Menu.closeMenus(card.shadowRoot!);
+        await settle([card]);
+      };
+      const states: boolean[] = [];
+      await check(`List${drawn(card).sidebar ? ' beside the sidebar' : ''}`);
+      states.push(drawn(card).sidebar);
+      await toggle(card);
+      await check(`List after ◧${drawn(card).sidebar ? ', beside the sidebar' : ''}`);
+      states.push(drawn(card).sidebar);
+      await toggle(card);
+      await pick(card, 'todos');
+      $(card, '.todos-button')!.click();
+      await settle([card]);
+      await pick(card, 'list');
+      await check(`List after ◧ on the rail${drawn(card).sidebar ? ', beside the sidebar' : ''}`);
+      states.push(drawn(card).sidebar);
+      expect(
+        held.every((line) => line.endsWith('true')),
+        held.join('\n'),
+      ).toBe(true);
+      // Proves the menu was held both beside the sidebar and without it.
+      expect(new Set(states)).toEqual(new Set([true, false]));
+    },
   );
 
   it('keeps the filter’s place in To-dos where its chips fold beside the sidebar', async () => {
