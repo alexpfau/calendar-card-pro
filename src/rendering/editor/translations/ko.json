@@ -57,6 +57,7 @@
   "audit.on_calendar": "{name} 캘린더의 {label}",
   "audit.same": "기본값과 같음",
   "audit.inactive": "미사용 · {when} 사용됨",
+  "audit.full_size_note": "크게 보기가 카드 자체의 값 대신 사용하는 항목입니다.",
   "audit.kept": "작성된 그대로 유지",
   "audit.kept_note": "이 편집기가 관리하지 않는 줄입니다. 작성된 그대로 유지합니다.",
   "audit.ha_own": "Home Assistant 자체 값, 레이아웃 탭에서 설정",

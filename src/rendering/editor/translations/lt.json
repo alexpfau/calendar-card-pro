@@ -57,6 +57,7 @@
   "audit.on_calendar": "{label} ({name})",
   "audit.same": "Sutampa su numatytąja",
   "audit.inactive": "Naudojama tik tada, kai {when}",
+  "audit.full_size_note": "Ką rodinys visu dydžiu naudoja vietoj kortelės reikšmių.",
   "audit.kept": "Palikta kaip parašyta",
   "audit.kept_note": "Eilutės, kurių šis redaktorius netvarko. Jis palieka jas tiksliai tokias, kokios parašytos.",
   "audit.ha_own": "Priklauso Home Assistant, iš skirtuko „Išdėstymas“",

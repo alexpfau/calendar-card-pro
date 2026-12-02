@@ -22,6 +22,7 @@ import { HA_CARD_KEYS } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as Audit from '../src/rendering/editor/audit';
 import { corpus } from '../src/rendering/editor/gates';
+import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { EDITOR_STRINGS, interpolate } from '../src/rendering/editor/strings';
 import { isConfigBlock } from '../src/utils/helpers';
 
@@ -1085,5 +1086,86 @@ describe('Stored Settings, list and nested values', () => {
     );
     // A top-level string is the whole line, so nothing can misread it.
     expect(Audit.plainValue('a, b')).toBe('a, b');
+  });
+});
+
+describe('Stored Settings, the card opened full size (backlog item 612)', () => {
+  /** A card with an `overlay:` block: its page's own settings, and lines it takes over the card's. */
+  const FULL = {
+    config_version: VERSION,
+    entities: ['calendar.anna'],
+    view: 'list',
+    days_to_show: 5,
+    title: 'Family',
+    tap_action: { action: 'overlay' },
+    overlay: {
+      view: 'month',
+      days_to_show: 14,
+      toolbar: { search: false },
+      title: 'Big Family',
+      time_grid: { start_time: '08:00' },
+    },
+  };
+
+  /** Each row of a group, as its label and value read. */
+  const groupRows = (editor: Editor, key: string): string[][] =>
+    [
+      ...editor.shadowRoot!.querySelectorAll<HTMLElement>(`[data-heading="${key}"] [data-audit]`),
+    ].map((row) => [
+      row.dataset.audit!,
+      text(row.querySelector('.audit-line > span:first-child')),
+      text(row.querySelector('.audit-value')),
+    ]);
+
+  it('files every line of overlay: under Full Size, worded as Full-Size Settings words it', async () => {
+    const editor = await mountEditor(FULL);
+    await openAudit(editor);
+    const found = rows(editor);
+    // None reads as the whole card's, beside Starting Layout, or as a line nothing owns.
+    for (const [path, row] of Object.entries(found)) {
+      if (path.startsWith('overlay.')) expect(row.group, path).toBe('audit:full_size');
+    }
+    expect($(editor, '[data-heading="audit:kept"]')).toBeNull();
+    expect(groupRows(editor, 'audit:whole').map(([path]) => path)).not.toContain('overlay.view');
+    expect(groupRows(editor, 'audit:full_size')).toEqual([
+      ['overlay.view', 'Layout', 'Month'],
+      ['overlay.days_to_show', 'Days To Show', '14'],
+      ['overlay.toolbar.search', 'Search Button', 'Off'],
+      ['overlay.title', 'Title', 'Big Family'],
+      ['overlay.time_grid.start_time', 'First Hour in Grid', '08:00'],
+    ]);
+    // Titled as the overview's block is, after the layouts.
+    const group = $(editor, '[data-heading="audit:full_size"]')!;
+    expect(text(group.querySelector('.heading'))).toBe('Full Size');
+    const headings = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.audit-group')].map(
+      (each) => each.dataset.heading,
+    );
+    expect(headings.indexOf('audit:full_size')).toBeGreaterThan(headings.indexOf('audit:whole'));
+  });
+
+  it('keeps each line’s actions: the page’s own settings change in place, the rest are read-only', async () => {
+    const editor = await mountEditor(FULL);
+    await openAudit(editor);
+    expect((await strip(editor, 'overlay.view')).map(({ id }) => id)).toEqual([
+      'change',
+      'open',
+      'reset',
+    ]);
+    // A line Full-Size Settings lists under Also Set for Full Size has no strip here, as before.
+    expect($(editor, rowKey('overlay.title'))).toBeNull();
+    // The group leads to the page that edits them all.
+    await click(editor, '[data-focus="audit-full-size"]');
+    expect($(editor, '[data-page="full_size"]')).not.toBeNull();
+  });
+
+  it('counts the lines as it did, and Quick Setup still lists the page’s own settings it replaces', () => {
+    const config = { ...Config.DEFAULT_CONFIG, ...FULL } as unknown as Types.Config;
+    const groups = Audit.auditGroups({ raw: FULL, config, entryKeys: [0] });
+    // view, days_to_show, title, tap_action, and overlay's view, days_to_show and toolbar.search.
+    expect(Audit.auditCounts(groups)).toEqual({ set: 7, inactive: 0 });
+    const replaced = QuickSetup.replacements(FULL, { ...FULL, overlay: { view: 'grid' } });
+    expect(
+      replaced.map(({ line }) => line.text).filter((path) => path.startsWith('overlay.')),
+    ).toEqual(['overlay.view', 'overlay.days_to_show', 'overlay.toolbar.search']);
   });
 });

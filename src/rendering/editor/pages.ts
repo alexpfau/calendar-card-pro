@@ -94,8 +94,7 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
  * page, drawn while a tap or a hold opens it.
  */
-export type HeadingExtra =
-  'own-buttons' | 'weather-calendar-links' | 'split' | 'full-size-lines' | 'full-size-link';
+export type HeadingExtra = 'own-buttons' | 'split' | 'full-size-lines' | 'full-size-link';
 
 /** One heading of a page, and the fields under it in order. */
 export interface HeadingDef {
@@ -735,7 +734,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
         keyByView: { month: 'heading_day_list_panel' },
         namesDayList: true,
         helperKey: 'weather.event.helper',
-        extras: ['weather-calendar-links'],
         fields: [
           [`${W}event.show_conditions`, E],
           [`${W}event.show_temp`, E],

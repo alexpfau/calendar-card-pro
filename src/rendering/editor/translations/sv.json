@@ -57,6 +57,7 @@
   "audit.on_calendar": "{label} för {name}",
   "audit.same": "Samma som standard",
   "audit.inactive": "Används inte förrän {when}",
+  "audit.full_size_note": "Det som används i full storlek i stället för kortets egna värden.",
   "audit.kept": "Behålls som de är skrivna",
   "audit.kept_note": "Rader som den här redigeraren inte hanterar. Den behåller dem exakt som de är skrivna.",
   "audit.ha_own": "Home Assistants egen, från fliken ”Layout”",
