@@ -1102,7 +1102,6 @@ describe('the page registry is consistent with itself', () => {
       'split',
       'todo-facts',
       'todos-full-size-link',
-      'weather-calendar-links',
     ]);
 
     const own = HEADINGS.find((heading) => heading.extras?.includes('own-buttons'));

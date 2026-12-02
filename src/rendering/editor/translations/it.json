@@ -59,6 +59,7 @@
   "audit.on_list": "{label} nella lista {name}",
   "audit.same": "Uguale al predefinito",
   "audit.inactive": "Non in uso, si attiva quando {when}",
+  "audit.full_size_note": "Ciò che la scheda aperta a dimensione intera usa al posto dei valori della scheda.",
   "audit.kept": "Mantenuto come scritto",
   "audit.kept_note": "Righe che questo editor non gestisce. Le mantiene esattamente come sono scritte.",
   "audit.ha_own": "Gestito da Home Assistant, nel tab «Layout»",
