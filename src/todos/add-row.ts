@@ -95,6 +95,11 @@ interface RowState {
   start?: string;
   /** Whether that field was typed in or picked from since it opened (backlog item 562). */
   edited?: boolean;
+  /**
+   * Whether a press on Add began while that field was open: the press blurs the field before its
+   * click, toward Add or, in WebKit, toward nothing, and Add takes the field as it shows.
+   */
+  pressingAdd?: boolean;
   /** Whether a send was tried while a required time was empty, which shows its error ink. */
   touched: boolean;
   /** Whether the last draw drew it open; undefined before its first. */
@@ -572,6 +577,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    */
   const send = (list: ListModel, rowKey: string, close?: 'key' | 'press') => {
     // A native field still open is sent as it shows, whether or not anything was typed in it.
+    stateOf(rowKey).pressingAdd = false;
     takeTyped(list, rowKey);
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
@@ -1066,6 +1072,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
       @blur=${(ev: FocusEvent) => {
         const state = stateOf(rowKey);
         if (state.picking !== which) return;
+        // Left for Add, which sends what the field shows (`send`): kept open for its click.
+        if (state.pressingAdd) {
+          state.pressingAdd = false;
+          return;
+        }
         const value = (ev.currentTarget as HTMLInputElement).value;
         if (whole(which, value) && (state.edited || value !== state.start)) {
           take(list, rowKey, which, value, false);
@@ -1468,6 +1479,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       type="button"
                       class="todo-add-send"
                       ?disabled=${!draft.title.trim()}
+                      @pointerdown=${() => {
+                        state.pressingAdd = state.picking !== undefined;
+                      }}
                       @click=${(ev: MouseEvent) => send(list, rowKey, ev.detail === 0 ? 'key' : 'press')}
                     >
                       ${session.ha('ui.common.add', 'Add')}

@@ -859,6 +859,33 @@ describe('sending', () => {
     ]);
   });
 
+  it('sends what an untouched field shows when Add is pressed, its blur first, in either engine', async () => {
+    // A press on Add blurs the field before its click: toward Add in Chromium and Firefox, toward
+    // nothing in WebKit, which focuses no pressed button. Either way Add takes the field.
+    for (const toward of ['add', 'nothing'] as const) {
+      const at = home();
+      const card = await onList(CHORES, at);
+      await open(card);
+      await type(card, field(card), 'Bins in');
+      await choose(card, 'date', 'Tomorrow');
+      await choose(card, 'time', 'Pick a Time…');
+      const add = $<HTMLButtonElement>(card, '.todo-add-send')!;
+      const time = $<HTMLInputElement>(card, '.todo-add-time')!;
+      expect(card.shadowRoot!.activeElement).toBe(time);
+      add.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      if (toward === 'add') add.focus();
+      else time.blur();
+      await vi.advanceTimersByTimeAsync(0);
+      await settle([card]);
+      add.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+      await settle([card]);
+      expect(calls(at), toward).toEqual([
+        ['add_item', { item: 'Bins in', due_datetime: '2026-11-21T10:00:00+00:00' }],
+      ]);
+      card.remove();
+    }
+  });
+
   it('counts a field typed back to the value it opened on as chosen (backlog item 562)', async () => {
     const card = await onList(CHORES, home());
     await open(card);
