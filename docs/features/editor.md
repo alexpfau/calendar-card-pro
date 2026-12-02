@@ -1013,7 +1013,7 @@ Assistant's code editor, ends what Undo can reach.
 **Stored Settings**, under **More** on the overview, lists every value this card stores, in
 words, grouped by where it lives: **Whole Card** for settings with one value for every layout,
 **Layout Defaults** for the values every layout uses unless it has its own, then each layout,
-and each calendar entry. It lists a value written equal to its default, one stored but not in
+each calendar entry and each to-do list. It lists a value written equal to its default, one stored but not in
 use, and a line written as `null` or empty, too; an action written as `null` reads **Nothing**. Anything not listed uses its default; a card that stores nothing says **No Stored
 Settings**.
 
@@ -1022,7 +1022,8 @@ Pressing a line opens its actions under it:
 
 - **Change Here**, which opens the setting's control right there and writes where the line lives;
 - **Open in** its page, as in **Open in Days**, which opens the page at the setting, under the
-  line's layout; the layout the card opens in and your own toolbar buttons are changed there;
+  line's layout, or a calendar's or a to-do list's own page for its lines; the layout the card
+  opens in and your own toolbar buttons are changed there;
 - **Reset**, or **Remove** where the setting leaves its page, which removes the line. The line
   left in its place says what was reset, with **Undo**.
 
@@ -1030,7 +1031,7 @@ A layout's group adds **Reset All in Grid**. A line written at its default says 
 Default**, one stored but not in use says when it would apply, and a line under Layout Defaults
 says, a line per layout, which layouts keep a value of their own (**Grid Has Its Own**) or a
 default of their own (**Grid Default**). Lines the editor does not own, such as options it
-does not know, are listed under **Kept as Written**, and the editor keeps them exactly as written.
+does not know or a to-do list named a second time, are listed under **Kept as Written**, and the editor keeps them exactly as written.
 
 ## ⚖️ View Exceptions
 
