@@ -57,6 +57,23 @@ const WALL = {
 
 afterEach(() => document.body.replaceChildren());
 
+/**
+ * A card with to-do lists: Chores with options of its own, Groceries by its id alone, Chores
+ * named again, and an entry naming no list.
+ */
+const LISTED = {
+  type: 'custom:calendar-card-pro',
+  config_version: VERSION,
+  view: 'list',
+  entities: ['calendar.anna'],
+  todo_lists: [
+    { entity: 'todo.chores', name: 'Chores', color: '#4CAF50', glitter: 1 },
+    'todo.groceries',
+    'todo.chores',
+    { name: 'Nobody' },
+  ],
+};
+
 const $ = (editor: Editor, selector: string): HTMLElement | null =>
   editor.shadowRoot!.querySelector<HTMLElement>(selector);
 
@@ -149,11 +166,33 @@ function storedLeaves(raw: Readonly<Record<string, unknown>>): string[] {
       out.push(path);
     }
   };
+  // A list of lists is read a list at a time where it names one: each list's first entry by its
+  // own members, a bare id by nothing, and an entry no list's page edits, a list named again or
+  // one naming no list, whole.
+  const listId = (entry: unknown) => {
+    const id = isConfigBlock(entry) ? entry.entity : entry;
+    return typeof id === 'string' && /^todo\.[a-z0-9_]+$/.test(id) ? id : undefined;
+  };
+  const lists = Array.isArray(raw.todo_lists) && raw.todo_lists.some(listId) ? raw.todo_lists : [];
   for (const [key, value] of Object.entries(raw)) {
     if (['type', 'config_version', 'entities'].includes(key)) continue;
     if (key in Config.DEPRECATED_CONFIG_MAP) continue;
+    if (key === 'todo_lists' && lists.length > 0) continue;
     walk(value, key);
   }
+  const named = new Set<string>();
+  lists.forEach((entry: unknown, at: number) => {
+    const id = listId(entry);
+    if (id === undefined || named.has(id)) {
+      out.push(`todo_lists[${at}]`);
+      return;
+    }
+    named.add(id);
+    if (!isConfigBlock(entry)) return;
+    for (const [key, value] of Object.entries(entry)) {
+      if (key !== 'entity') walk(value, `todo_lists[${at}].${key}`);
+    }
+  });
   (Array.isArray(raw.entities) ? raw.entities : []).forEach((entry: unknown, at: number) => {
     if (!isConfigBlock(entry)) return;
     for (const [key, value] of Object.entries(entry)) {
@@ -233,6 +272,44 @@ describe('Stored Settings, its groups', () => {
     expect(text($(editor, '.audit'))).not.toMatch(/Set: \d/);
   });
 
+  it('groups each to-do list’s own lines under To-do Lists, and keeps what no list’s page edits', async () => {
+    const editor = await mountEditor(LISTED);
+    await openAudit(editor);
+    const all = rows(editor);
+    const groups: Record<string, string[]> = {};
+    for (const [path, row] of Object.entries(all)) {
+      const group = row.group.startsWith('audit:todo_list:') ? 'audit:todo_list' : row.group;
+      (groups[group] ??= []).push(path);
+    }
+    expect(groups).toEqual({
+      'audit:whole': ['view'],
+      'audit:todo_list': ['todo_lists[0].name', 'todo_lists[0].color', 'todo_lists[0].glitter'],
+      'audit:kept': ['todo_lists[2]', 'todo_lists[3]'],
+    });
+    const lists = $(editor, '[data-heading="audit:todo_lists"]')!;
+    expect(text(lists.querySelector('h3'))).toBe('To-do Lists');
+    expect([...lists.querySelectorAll('h4')].map((title) => text(title))).toEqual(['Chores']);
+    expect(
+      [...editor.shadowRoot!.querySelectorAll('.audit h3')].map((title) => text(title)),
+    ).toEqual(['Whole Card', 'To-do Lists', 'Kept as Written']);
+    // Its own lines are worded as its page words them, each one stop; one it does not know is
+    // read-only, as a calendar's is.
+    expect(all['todo_lists[0].name'].value).toBe('Chores');
+    expect(all['todo_lists[0].name'].buttons).toEqual(['Name on Chores: Chores']);
+    expect(all['todo_lists[0].glitter'].buttons).toEqual([]);
+    expect(await strip(editor, 'todo_lists[0].name')).toEqual([
+      { id: 'change', label: 'Change Here', name: 'Change Here: Name on Chores' },
+      { id: 'open', label: 'Open in Chores', name: 'Open in Chores: Name on Chores' },
+      { id: 'reset', label: 'Reset', name: 'Reset Name on Chores' },
+    ]);
+    // The group's own action opens the list's page, as a calendar's opens its entry's.
+    const go = lists.querySelector<HTMLElement>('[data-focus^="audit-list:"]')!;
+    expect(text(go)).toBe('Go to Chores');
+    await click(editor, `[data-focus="${go.dataset.focus}"]`);
+    expect($(editor, '.page')!.dataset.page).toBe(`todo_list:${go.dataset.focus!.slice(11)}`);
+    expect(text($(editor, '.page-title'))).toBe('Chores');
+  });
+
   /**
    * Reconciled against an independent walk of each configuration of the gate corpus: every
    * stored leaf lies under exactly one listed line, and every listed line holds what the YAML
@@ -243,6 +320,7 @@ describe('Stored Settings, its groups', () => {
     let leaves = 0;
     for (const state of corpus()) {
       const name = `${state.workspace} ${state.display} ${state.gate ?? 'fresh'}`;
+      const lists = state.config.todo_lists;
       const raw = {
         ...(state.config as unknown as Record<string, unknown>),
         card_mod: { style: 'x' },
@@ -250,6 +328,15 @@ describe('Stored Settings, its groups', () => {
           ...((state.config.entities ?? []) as unknown[]),
           { entity: 'calendar.leo', label: '🦁', glitter: 1 },
         ],
+        // A card with lists: one with options of its own, then named again, and one naming none.
+        ...(Array.isArray(lists) && {
+          todo_lists: [
+            ...lists,
+            { entity: 'todo.leo', name: 'Leo', color: '#4CAF50', glitter: 1 },
+            'todo.leo',
+            { name: 'Nobody' },
+          ],
+        }),
       };
       const config = { ...Config.DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
       const keys = (raw.entities as unknown[]).map((_, at) => at);
@@ -730,6 +817,51 @@ describe('Stored Settings, its actions', () => {
     );
     await editor.updateComplete;
     expect(reportsOf(editor)).toEqual([]);
+  });
+
+  it('changes, resets and opens a to-do list’s line on the list’s own entry', async () => {
+    const editor = await mountEditor(LISTED);
+    await openAudit(editor);
+    await act(editor, 'todo_lists[0].name', 'change');
+    const form = $(editor, '[data-audit="todo_lists[0].name"] ha-form') as HTMLElement & {
+      data: Record<string, unknown>;
+    };
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { ...form.data, name: 'House' } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+    const written = () => lastConfig(editor)!.todo_lists as unknown[];
+    expect(written()).toEqual([
+      { entity: 'todo.chores', name: 'House', color: '#4CAF50', glitter: 1 },
+      ...LISTED.todo_lists.slice(1),
+    ]);
+
+    await act(editor, 'todo_lists[0].color', 'reset');
+    expect(written()[0]).toEqual({ entity: 'todo.chores', name: 'House', glitter: 1 });
+
+    // Still open on its new value, as any line is; Escape closes it, focus back on its row.
+    form.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+    );
+    await editor.updateComplete;
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.activeElement?.getAttribute('data-focus')).toBe(
+      'more:audit:todo_lists[0].name',
+    );
+    expect(rows(editor)['todo_lists[0].name'].value).toBe('House');
+
+    await act(editor, 'todo_lists[0].name', 'open');
+    expect($(editor, '.page')!.dataset.page).toMatch(/^todo_list:/);
+    expect(
+      editor.shadowRoot!.activeElement?.closest('[data-field]')?.getAttribute('data-field'),
+    ).toBe('todo_list:name');
+    expect($(editor, '[data-focus="return"]')?.textContent?.trim()).toBe('Back to Stored Settings');
+    await click(editor, '[data-focus="return"]');
+    expect($(editor, '.page')!.dataset.page).toBe('audit');
   });
 
   it('resets all of Grid in one undo step, and says so', async () => {
