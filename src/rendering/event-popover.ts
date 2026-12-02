@@ -368,11 +368,12 @@ export class EventPopover extends Shell.PopoverShell {
     if (!params || !draft || !hass) return;
 
     const openId = this._openId;
+    const focused = this._focused;
     this._phase = 'saving';
     this._editing = undefined;
     this._error = undefined;
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
-      await this._move(hass, params, draft, original, range, openId);
+      await this._move(hass, params, draft, original, range, openId, focused);
       return;
     }
     try {
@@ -392,6 +393,7 @@ export class EventPopover extends Shell.PopoverShell {
       if (openId !== this._openId) return;
       this._phase = 'edit';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
+      this._refocusAfterFailure(focused, openId);
       return;
     }
     params.updated(draft.calendarId);
@@ -415,6 +417,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @param original - The draft the popover opened with
    * @param range - For a repeating event, which occurrences
    * @param openId - The open this move belongs to
+   * @param focused - What had the focus as the save began (`_refocusAfterFailure`)
    */
   private async _move(
     hass: Types.Hass,
@@ -423,6 +426,7 @@ export class EventPopover extends Shell.PopoverShell {
     original: Model.Draft | undefined,
     range: Writes.RecurrenceRange | undefined,
     openId: number,
+    focused: HTMLElement | null,
   ): Promise<void> {
     const entry = params.entry;
     const from = params.calendarId;
@@ -453,6 +457,7 @@ export class EventPopover extends Shell.PopoverShell {
       // Added but not deleted: the event is in both calendars, and the copy added cannot be
       // reached from here, so nothing more is offered that would write it a third time.
       if (added) this._settle(draft);
+      this._refocusAfterFailure(focused, openId);
       return;
     }
     params.updated(draft.calendarId, from);
@@ -724,6 +729,57 @@ export class EventPopover extends Shell.PopoverShell {
     } finally {
       this._focusing = false;
     }
+  }
+
+  /**
+   * Opens the time's editor, and takes the focus into it: the button pressed is drawn no more, and
+   * the focus would fall to the page with it.
+   */
+  private _openTime(): void {
+    this._editing = 'time';
+    void this.updateComplete.then(() => {
+      if (this._editing !== 'time') return;
+      this._focusOnPurpose(
+        this.renderRoot.querySelector<HTMLElement>('.cell.time.open input, .cell.time.open select'),
+      );
+    });
+  }
+
+  /** Closes the time's editor with Done, and puts the focus back on the time, as on opening. */
+  private _closeTime(): void {
+    this._editing = undefined;
+    void this.updateComplete.then(() => {
+      if (this._editing !== undefined) return;
+      this._focusOnPurpose(this.renderRoot.querySelector<HTMLElement>('button.cell.time'));
+    });
+  }
+
+  /** The control in the popover that has the focus, if any. */
+  private get _focused(): HTMLElement | null {
+    const active = (this.renderRoot as ShadowRoot).activeElement;
+    return active instanceof HTMLElement ? active : null;
+  }
+
+  /**
+   * Gives the focus back after a save that failed. The panel took no input while it saved, which
+   * dropped the focus to the page, and the control pressed may be drawn anew or gone: Save, or a
+   * choice of the question. So it goes back to that control where it is still there, else to Save,
+   * else where the popover starts.
+   *
+   * @param from - What had the focus as the save began
+   * @param openId - The open the save belongs to
+   */
+  private _refocusAfterFailure(from: HTMLElement | null, openId: number): void {
+    void this.updateComplete.then(() => {
+      if (openId !== this._openId || this._busy) return;
+      const now = this._focused;
+      if (now?.isConnected) return;
+      const back = from?.isConnected
+        ? from
+        : this.renderRoot.querySelector<HTMLElement>('.foot .btn.primary');
+      if (back) this._focusOnPurpose(back);
+      else this._focusStart();
+    });
   }
 
   private _update(changes: Partial<Model.Draft>): void {
@@ -1015,11 +1071,7 @@ export class EventPopover extends Shell.PopoverShell {
               : nothing
         }`;
       return this._editable
-        ? html`<button
-            class="cell time"
-            aria-expanded="false"
-            @click=${() => (this._editing = 'time')}
-          >
+        ? html`<button class="cell time" aria-expanded="false" @click=${() => this._openTime()}>
             ${summary}
           </button>`
         : html`<div class="cell time">${summary}</div>`;
@@ -1081,7 +1133,7 @@ export class EventPopover extends Shell.PopoverShell {
       </div>
       <div class="divider"></div>
       ${this._renderRepeat()}
-      <button class="done" @click=${() => (this._editing = undefined)}>${span}</button>
+      <button class="done" @click=${() => this._closeTime()}>${span}</button>
     </div>`;
   }
 
