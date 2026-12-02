@@ -84,6 +84,7 @@ export type Reason =
   | 'unsupported'
   | 'timeout'
   | 'canceled'
+  | 'busy'
   | (string & {});
 
 /**
@@ -536,7 +537,7 @@ export class TodoOps {
     // first from being confirmed.
     if (request.service === 'move_item') {
       if (this.reordered.has(request.listId)) {
-        write.move('busy');
+        write.move('busy', 'busy');
         return write;
       }
       this.reordered.add(request.listId);
@@ -546,7 +547,7 @@ export class TodoOps {
     const held = this.reserved.get(key);
     const own = held !== undefined && !(held instanceof Write) && held.owner === request.owner;
     if ((held && !own) || this.heldElsewhere(request.listId, request.uid)) {
-      write.move('busy');
+      write.move('busy', 'busy');
       return write;
     }
     if (!own) this.reserved.set(key, write);
@@ -1319,9 +1320,10 @@ export class TodoOps {
 
   /**
    * An item's gates (spec §3.4): the connection open, the list available, writes allowed by
-   * version and transport, the list's current lease delivered a snapshot, the uid present exactly
-   * once in it, no item titled with that uid (Home Assistant finds an item by uid **or** title),
-   * every needed bit, and the starter's own gates.
+   * version and transport, the list's current lease delivered a snapshot and, since the connection
+   * last came back, answered again, the uid present exactly once in it, no item titled with that
+   * uid (Home Assistant finds an item by uid **or** title), every needed bit, and the starter's own
+   * gates.
    *
    * @param listId - The list
    * @param uid - The item
@@ -1336,8 +1338,10 @@ export class TodoOps {
     if (!state || state.state === 'unavailable' || state.state === 'unknown') return 'unavailable';
     if (!canWrite(hass)) return 'version';
     const list = this.host.list(listId);
-    // Items from before a new lease delivered may be gone, and nothing sent now could be confirmed.
-    if (list && !list.fresh) return 'lease';
+    // Items from before a new lease delivered may be gone, and nothing sent now could be confirmed;
+    // nor from before the connection came back, which may lack a change made meanwhile, and whose
+    // next push is a baseline that confirms nothing sent before it. An add waits for it instead.
+    if (list && (!list.fresh || list.behind)) return 'lease';
     const items = list?.items ?? [];
     if (!uid || items.filter((item) => item.uid === uid).length !== 1) return 'missing';
     if (items.some((item) => item.summary === uid)) return 'ambiguous';

@@ -18,7 +18,7 @@ import { sidebarWidth } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { ringColor } from '../src/todos/colors';
-import { SEND_TIMEOUT } from '../src/todos/ops';
+import { CONFIRM_TIMEOUT, SEND_TIMEOUT } from '../src/todos/ops';
 import { grow, oneLine, startTime } from '../src/todos/popover';
 import { LINGER } from '../src/todos/store';
 import { todoStyles } from '../src/todos/styles';
@@ -623,7 +623,7 @@ describe('the To-dos view', () => {
     await settle([card]);
     expect(at.fake.calls).toEqual([]);
     expect($$(card, '.todo-pending-row.todo-failed').map(text)).toEqual([
-      'Bread Not saved: offline',
+      'Bread Not saved: The connection to Home Assistant was lost.',
     ]);
   });
 
@@ -943,7 +943,9 @@ describe('a write keeps to the connection and the lock it started under', () => 
     await settle([first, second]);
     // Gone from the connection it was pressed on at once, and said where it was pressed.
     expect(uids(second, `list:${SHOPPING}`)).toEqual(['m1', 'e1']);
-    expect(text($(first, '.todo-status'))).toBe('Milk: Not saved: connection');
+    expect(text($(first, '.todo-status'))).toBe(
+      'Milk: Not saved: The connection to Home Assistant was lost.',
+    );
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
     expect(services(a)).toEqual([['update_item', { item: 'e1', status: 'completed' }]]);
     expect(b.fake.calls).toEqual([]);
@@ -1760,6 +1762,85 @@ describe('the to-do popover', () => {
     expect(text($(card, '.todo-status'))).toBe('Vacuum: Not saved: No such item');
   });
 
+  /** Renames Dust the shelves in its open details, and saves. */
+  async function rename(card: Card, root: ShadowRoot): Promise<void> {
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Dust the bookshelves';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    button(root, 'Save')!.click();
+    await settle([card]);
+  }
+
+  it('says in the card what a save or a delete came to once it closed (backlog item 584)', async () => {
+    // Closed on Home Assistant's result, a save no snapshot confirms says so in the card.
+    let { at, card, root } = await details();
+    await rename(card, root);
+    at.fake.calls[0].resolve(null);
+    await settle([card]);
+    expect(text($(card, '.todo-status'))).not.toContain('Dust the shelves');
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(root.querySelector('dialog')?.open).toBe(false);
+    expect(text($(card, '.todo-status'))).toBe('Dust the shelves: Not confirmed yet');
+
+    // Closed by the viewer while it was sent, a refusal says so in the card.
+    document.body.replaceChildren();
+    requests = [];
+    ({ at, card, root } = await details());
+    await rename(card, root);
+    (root.host as HTMLElement).remove();
+    await settle([card]);
+    at.fake.calls[0].reject({ code: 'service_validation_error', message: 'Locked' });
+    await settle([card]);
+    expect(text($(card, '.todo-status'))).toBe('Dust the shelves: Not saved: Locked');
+
+    // A delete no snapshot confirms says so too.
+    document.body.replaceChildren();
+    requests = [];
+    ({ at, card, root } = await details());
+    button(root, 'Delete')!.click();
+    await settle([card]);
+    root.querySelector<HTMLButtonElement>('.ask .btn.danger')!.click();
+    await settle([card]);
+    at.fake.calls[0].resolve(null);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(root.querySelector('dialog')?.open).toBe(false);
+    expect(text($(card, '.todo-status'))).toBe('Dust the shelves: Not confirmed yet');
+
+    // Control: a save a snapshot confirms says nothing.
+    document.body.replaceChildren();
+    requests = [];
+    ({ at, card, root } = await details());
+    await rename(card, root);
+    at.fake.calls[0].resolve(null);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((item) =>
+        item.uid === 'd1' ? { ...item, summary: 'Dust the bookshelves' } : item,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(text($(card, '.todo-status'))).not.toContain('Dust the');
+  });
+
+  it('says a refusal for a write that was never sent in words, never as the card’s token (backlog item 584)', async () => {
+    const { at, card, root } = await details();
+    // A check-off held on the item: Save finds it busy.
+    root.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
+    await settle([card]);
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Dust the bookshelves';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    button(root, 'Save')!.click();
+    await settle([card]);
+    expect(text(root.querySelector('[role="alert"]'))).toBe(
+      "Not saved: Another change to it isn't finished yet.",
+    );
+    expect(at.fake.calls).toEqual([]);
+  });
+
   it('says the item is gone when a snapshot drops it, and offers no save', async () => {
     const { at, card, root } = await details();
     at.fake.push(
@@ -1803,6 +1884,18 @@ describe('the to-do popover', () => {
     enter();
     await settle([card]);
     expect(at.fake.calls).toHaveLength(1);
+  });
+
+  it('says in the card when an add it closed on goes unconfirmed (backlog item 584)', async () => {
+    const at = home();
+    const { card, root, enter } = await addForm(at, 'Bins in');
+    enter();
+    await settle([card]);
+    at.fake.calls[0].resolve(null);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(root.querySelector('dialog')?.open).toBe(false);
+    expect(text($(card, '.todo-status'))).toBe('Bins in: Not confirmed yet');
   });
 
   it('keeps its list while that list cannot take a to-do, and adds there once it can', async () => {
@@ -2152,6 +2245,18 @@ describe('Clear, at the end of a Completed heading', () => {
     await press(card, '.todo-danger');
     expect(at.fake.calls.map((call) => call.message.service)).toEqual(['remove_item']);
     expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
+  });
+
+  it('says a removal no snapshot confirmed, in its line and in the card (backlog item 584)', async () => {
+    const { at, card } = await onChores();
+    await press(card, '.todo-clear');
+    await press(card, '.todo-danger');
+    at.fake.calls[0].resolve(null);
+    await settle([card]);
+    expect(text($(card, '.todo-progress'))).toBe('Removed 0 of 1');
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(text($(card, '.todo-progress'))).toBe('Removed 0 of 1 Not confirmed yet');
+    expect(text($(card, '.todo-status'))).toBe('Removed 0 of 1 Not confirmed yet');
   });
 
   it('hands focus to the title menu’s button after confirming in one pane, the heading left alone', async () => {

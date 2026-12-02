@@ -17,7 +17,9 @@ import {
   CONFIRM_TIMEOUT,
   SEND_TIMEOUT,
 } from '../src/todos/ops';
+import { reasonText } from '../src/todos/popover';
 import { LINGER, createTodoStore } from '../src/todos/store';
+import { TODO_STRINGS, type TodoStrings } from '../src/todos/strings';
 import {
   type ClearProgress,
   addData,
@@ -439,6 +441,64 @@ describe('Remove Completed Items', () => {
     expect(end.failed).toEqual([{ uid: 'a', reason: 'Locked' }]);
     expect(end.unknown).toBe('b');
     expect(fake.calls).toHaveLength(2);
+  });
+
+  it('records a removal Home Assistant took that no snapshot showed, after the run (backlog item 584)', async () => {
+    const { fake, card, ops } = await setup(ITEMS);
+    const progress: ClearProgress[] = [];
+    const run = clearCompleted(
+      ops,
+      () => card.list(CHORES)!.items,
+      CHORES,
+      ['a', 'b'],
+      () => null,
+      (state) => progress.push(state),
+    );
+    await settle();
+    fake.calls[0].resolve();
+    await settle();
+    fake.calls[1].resolve();
+    const end = await run;
+    // Both taken, neither shown gone yet: the run is over, its removals still to be confirmed.
+    expect(end).toMatchObject({ done: 0, running: false, unconfirmed: [] });
+    fake.push(CHORES, [done('b', 'Sweep'), pushed('c', 'Dust'), done('d', 'Mop')]);
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(progress[progress.length - 1]).toMatchObject({ done: 1, total: 2, unconfirmed: ['b'] });
+  });
+});
+
+describe('what a refusal says (backlog item 584)', () => {
+  it('names every reason the card gives in words of the card’s language, and passes Home Assistant’s message on', () => {
+    const words: Record<string, keyof TodoStrings> = {
+      connection: 'reasonConnection',
+      offline: 'reasonConnection',
+      lease: 'reasonLoading',
+      busy: 'reasonBusy',
+      claim: 'reasonBusy',
+      edited: 'reasonEditing',
+      unconfigured: 'reasonNotOnCard',
+      ambiguous: 'reasonAmbiguous',
+      unavailable: 'unavailable',
+      unsupported: 'readOnly',
+      locked: 'readOnly',
+      missing: 'itemGone',
+      // Never said as a refusal, so nothing in particular; and an error code without a message.
+      timeout: 'reasonUnknown',
+      canceled: 'reasonUnknown',
+      service_validation_error: 'reasonUnknown',
+    };
+    for (const language of ['en', 'de']) {
+      const strings = TODO_STRINGS[language];
+      for (const [reason, key] of Object.entries(words)) {
+        expect(reasonText(reason, strings), `${language} ${reason}`).toBe(strings[key]);
+      }
+      expect(reasonText('version', strings)).toBe(
+        strings.needsVersion.replace('{version}', '2024.1'),
+      );
+      expect(reasonText(undefined, strings)).toBe(strings.reasonUnknown);
+      expect(reasonText('Item not found', strings)).toBe('Item not found');
+    }
+    expect(reasonText('lease', TODO_STRINGS.de)).not.toBe(reasonText('lease', TODO_STRINGS.en));
   });
 });
 

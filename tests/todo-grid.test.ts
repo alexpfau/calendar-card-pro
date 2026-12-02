@@ -1079,6 +1079,58 @@ describe('a press on a Grid pill or marker', () => {
     ]);
   });
 
+  it('marks a pill or a marker whose check-off is not saved, saying why in its name and tooltip (backlog item 584)', async () => {
+    const { card, titled } = await setUp();
+    // Home Assistant refuses the check-off; it answers nothing else here.
+    const callWS = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+    callWS.mockImplementation((message) =>
+      (message as { type?: string }).type === 'call_service'
+        ? Promise.reject({ code: 'service_validation_error', message: 'Locked' })
+        : new Promise(() => {}),
+    );
+    for (const title of ['Pack the swim bag', 'Pick up the parcel']) {
+      expect(titled(title)().hasAttribute('title')).toBe(false);
+      pressLine(titled(title)(), 'mouse', ON_RING);
+    }
+    await play(card, 100);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    for (const title of ['Pack the swim bag', 'Pick up the parcel']) {
+      const part = titled(title)();
+      expect(part.className, title).toContain('todo-unsaved');
+      expect(part.title, title).toBe('Not saved: Locked');
+      expect(part.getAttribute('aria-label'), title).toMatch(/Not saved: Locked$/);
+    }
+    // Its title takes the error ink, after every other ink a rule gives that title; a completed pill's
+    // ink is the pill's own, which the title's rule overrides.
+    const color = declarations(todoStyles(css).cssText).filter((each) => each.property === 'color');
+    for (const [title, others] of [
+      [
+        '.todo-line.todo-unsaved .month-line-title',
+        [
+          '.todo-line.todo-overdue .month-line-title',
+          '.todo-line.todo-completed .month-line-title',
+        ],
+      ],
+      [
+        '.todo-grid-pill.todo-unsaved .todo-grid-title',
+        ['.todo-grid-pill.todo-overdue .todo-grid-title'],
+      ],
+      [
+        '.todo-grid-marker.todo-unsaved .todo-grid-title',
+        ['.todo-grid-marker.todo-overdue .todo-grid-title'],
+      ],
+    ] as const) {
+      const unsaved = color.find((each) => each.selectors.includes(title));
+      expect(unsaved?.value, title).toBe('var(--todo-error-ink)');
+      for (const other of others) {
+        const before = color.filter((each) => each.selectors.includes(other));
+        expect(before.length, other).toBeGreaterThan(0);
+        for (const each of before) expect(each.index, other).toBeLessThan(unsaved!.index);
+      }
+    }
+  });
+
   it('opens their details from a mouse on the title, a touch or a pen, sending nothing', async () => {
     const { card, shown, sent, titled } = await setUp();
     for (const title of ['Pack the swim bag', 'Pick up the parcel']) {

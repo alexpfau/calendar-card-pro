@@ -132,6 +132,16 @@ export interface ViewSurface extends TodoSurfaceHandle {
 }
 
 /**
+ * Whether a Remove Completed Items run left a removal it cannot vouch for: a call that got no
+ * answer, or one Home Assistant took that no snapshot showed done (spec §3.7 step 5).
+ *
+ * @param progress - The run
+ * @returns Whether it did
+ */
+const uncertain = (progress: ClearProgress) =>
+  progress.unknown !== undefined || progress.unconfirmed.length > 0;
+
+/**
  * Makes the To-dos view for a host.
  *
  * @param session - The host's session
@@ -517,9 +527,13 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
       session.gate(list.id, 'allow_delete'),
       (progress) => {
         clears.set(list.id, progress);
+        const counted = fill(strings().clearProgress, {
+          done: progress.done,
+          total: progress.total,
+        });
         host.announce(
           session.inDirection(
-            fill(strings().clearProgress, { done: progress.done, total: progress.total }),
+            uncertain(progress) ? `${counted} ${strings().notConfirmed}` : counted,
           ),
         );
         host.requestUpdate();
@@ -1249,7 +1263,7 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
                 >`
               : nothing
           }
-          ${progress.unknown ? html`<span class="todo-error">${s.notConfirmed}</span>` : nothing}
+          ${uncertain(progress) ? html`<span class="todo-error">${s.notConfirmed}</span>` : nothing}
         </p>`
       : nothing;
     if (!list.can.delete || !rows.length) return progressLine;

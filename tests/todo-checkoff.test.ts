@@ -253,6 +253,44 @@ describe('after the window', () => {
     expect(fake.calls).toEqual([]);
   });
 
+  it('says it was not saved, sending nothing, when a reconnect or a reload ends it while held (backlog item 584)', async () => {
+    type Context = Awaited<ReturnType<typeof setup>>;
+    const cases: ReadonlyArray<readonly [(context: Context) => void, string]> = [
+      [
+        ({ fake }) => {
+          fake.emit('disconnected');
+          fake.emit('ready');
+        },
+        'connection',
+      ],
+      [({ card }) => card.refresh(), 'lease'],
+    ];
+    for (const [lose, reason] of cases) {
+      const context = await setup();
+      const settled = vi.fn();
+      tap();
+      expect(context.press({ settled })).toBe('held');
+      lose(context);
+      await settle();
+      expect(context.checkoffs.of(CHORES, 'a')).toMatchObject({ state: 'failed', reason });
+      expect(settled).toHaveBeenCalledWith(expect.objectContaining({ state: 'failed', reason }));
+      await vi.advanceTimersByTimeAsync(SETTLED_CLEAR_MS);
+      expect(context.checkoffs.of(CHORES, 'a')).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(TODO_GRACE_MAX_MS);
+      expect(context.fake.calls).toEqual([]);
+      document.body.replaceChildren();
+    }
+
+    // Control: canceled by its second press, it says nothing.
+    const { press, checkoffs } = await setup();
+    const settled = vi.fn();
+    tap();
+    press({ settled });
+    expect(press({ settled })).toBe('canceled');
+    expect(checkoffs.of(CHORES, 'a')).toBeUndefined();
+    expect(settled).not.toHaveBeenCalled();
+  });
+
   it('reopens a completed item as needs_action', async () => {
     const { fake, press } = await setup();
     fake.push(CHORES, done('a'));
