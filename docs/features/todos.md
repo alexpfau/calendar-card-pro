@@ -370,7 +370,8 @@ calendar takes new events and the action adds nothing anywhere else.
 The sidebar sits beside the calendar and shows each list's next to-dos at a glance, so a family
 sees what needs doing without leaving the month. It docks at the start of the card wherever the
 calendar keeps its layout beside it, from 720 px wide. Columns and Grid may show fewer days there,
-as on a narrower card.
+as on a narrower card, and a month shows its [narrow form](/features/month-view#the-narrow-month)
+where its days would be too narrow beside it, and its wide form again once the sidebar closes.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -425,10 +426,10 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   and a change of layout, in the full-size card too, which remembers nothing after it closes.
 
 ::: details Where the Sidebar Does Not Show
-It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: a Month too
-narrow for its wide form, or Columns or Grid that would switch to the list layout or cram their
-days, leaves it out, and its button with it. Opening and closing it refits the days Columns and
-Grid show.
+It needs a card at least 720 px wide, and a calendar that keeps its layout beside it: Columns or
+Grid that would switch to the list layout or cram their days leave it out, and its button with it.
+Opening and closing it refits the days Columns and Grid show, and switches a month between its
+wide and narrow form where its days need it.
 In the editor's preview it starts as configured and does nothing when pressed.
 :::
 
@@ -495,11 +496,11 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
   part of the day gets one. Narrower, the sections sit in one column. Any Time and every part of
   the day show on every width, empty or not, each with its **Add item**, wherever a list can add
   to it, so nothing comes or goes as the clock passes 12:00 and 17:00.
-- **Add item** says where a to-do goes before you press it, such as "Anna · 11:00". Morning starts
-  a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has passed, at the
-  next full hour, so a new to-do is never overdue as it lands. Once a part of the day has no full
-  hour left, its **Add item** asks you to pick a time, which is kept even if it has passed. Any
-  Time's adds a to-do due today with no time.
+- Morning starts a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has
+  passed, at the next full hour, so a new to-do is never overdue as it lands. A screen reader hears
+  the list and the time on **Add item** before it opens. Once a part of the day has no full hour
+  left, its **Add item** asks you to pick a time, which is kept even if it has passed. Any Time's
+  adds a to-do due today with no time.
 - Open, it shows the list and, in a part of the day, the time. Press the list to choose another; a
   list that can't keep what the section needs is shown with the reason, and can't be chosen. Every
   section starts on the list you chose last, where it can take the section's to-dos, until the page
@@ -675,10 +676,11 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   up into its place; a new one opens its own room, and so does a list's add row as it opens and
   closes. To-dos on the calendar's days do the same in List, Columns and a narrow month's day
   list, while the Day Panel, Grid and a wide month change at once. **◧** slides the sidebar or the
-  rail in and out, with the calendar or the list beside it, while the arrows stay where they are,
-  and the to-dos of the page you pick in the To-dos view's rail fade in under headings and list
-  pictures that appear at once. With the system's reduce motion setting on, every change happens
-  at once instead.
+  rail in and out, with the calendar or the list beside it, while the arrows stay where they are;
+  a month that switches between its wide and narrow form as it does fades the new form in as it
+  slides. The to-dos of the page you pick in the To-dos view's rail fade in under headings and
+  list pictures that appear at once. With the system's reduce motion setting on, every change
+  happens at once instead.
 
 ::: details When a Change Does Not Save
 **Not saved** says why a change was not made, and **Not confirmed yet** means Home Assistant did not
@@ -847,9 +849,11 @@ up or down to put a list in your own order, or onto another list to move it ther
   order, ahead of the rest. The list saves the new order, so every device shows it.
 - **Move** by dropping a to-do on a list under **My Lists**, on another list's card under **All**,
   or on another list's block in the sidebar. The list is highlighted while the to-do is over it. If
-  that list keeps everything the to-do has, it [moves](#moving-a-to-do) at once. If it would lose a
-  due date, a time or notes, or the to-do repeats, its details open with that list chosen, to check
-  before **Save**.
+  that list keeps everything the to-do has, it [moves](#moving-a-to-do) at once: it leaves its own
+  list and shows in the new one straight away, dimmed until the move is done, and if the move stops
+  partway, each list shows what it holds again and the card says why. If it would lose a due date, a
+  time or notes, or the to-do repeats, its details open with that list chosen, to check before
+  **Save**.
 - **With a mouse**, press a to-do's title and drag it. **On a touch screen**, hold it for half a
   second until it lifts, then drag; a finger that moves straight away scrolls as usual. Near the
   top or bottom of the list or the sidebar, it scrolls.

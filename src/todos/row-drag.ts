@@ -15,7 +15,7 @@
 import { deepActive } from './checkoff';
 import { type DragSource, type Drop, attachDrag, targetList } from './drag';
 import type { ListModel, Model, RowModel } from './model';
-import { moveOffer, moveText, repeats } from './move';
+import { type MoveDraft, matchesPayload, moveOffer, moveText, repeats } from './move';
 import type { Operation } from './ops';
 import { reasonText } from './popover';
 import {
@@ -51,6 +51,39 @@ export interface RowDragOptions {
   readonly moved: (lifted: boolean) => void;
   /** A reorder sent from here went out or settled: the order its list draws changed. */
   readonly reordered?: (listId: string) => void;
+  /**
+   * A drop here started moving a row to another list, or that move ended (backlog item 606): from
+   * the drop the surface draws the row in its new list (`project`), and once the move ends, what
+   * both lists hold.
+   */
+  readonly landing?: (landing: Landing) => void;
+}
+
+/**
+ * A row a drop here is moving to another list (backlog item 606): drawn there, and gone from its
+ * own list, from the drop until its move ends, as a reorder on its way is drawn as it will be.
+ */
+export interface Landing {
+  /** The row as it was dropped, in its own list. */
+  readonly row: RowModel;
+  /** The list it was dropped on. */
+  readonly target: string;
+  /** The key of the row that stands in for it there until its copy shows. */
+  readonly key: string;
+  /** Once the move ended: the copy's key, where the move confirmed one. */
+  readonly ended?: { readonly copy?: string };
+}
+
+/** A landing under way: what its copy carries, and the uids its list held at the drop. */
+interface LiveLanding extends Landing {
+  readonly draft: MoveDraft;
+  readonly before: ReadonlySet<string>;
+  /**
+   * The copy an earlier move of the row left in that list, its delete refused or unconfirmed,
+   * which this move takes up rather than adding one (`move.ts` › `reuse`): drawn as the move, and
+   * nothing stands in for it.
+   */
+  readonly kept?: string;
 }
 
 /** What a surface asks of its rows' drag. */
@@ -59,6 +92,21 @@ export interface RowDrag {
   ownOrder(list: ListModel): readonly string[];
   /** A list's open rows in the order drawn: a reorder on its way shows before a snapshot does. */
   drawnOrder(list: ListModel, rows: RowModel[]): RowModel[];
+  /**
+   * The model as the surface draws it: each row a drop here is moving gone from its own list and in
+   * the list it was dropped on, until its move ends (backlog item 606).
+   */
+  project(model: Model): Model;
+  /**
+   * The key of the row a stand-in's slot draws: the copy's, once the list it was dropped on shows
+   * it, else the stand-in's own.
+   */
+  landed(key: string, model: Model): string;
+  /**
+   * The key a row is drawn under: for a copy a drop here moved, its stand-in's, so a surface keeps
+   * the row it drew from the drop rather than drawing it away and in again as the copy arrives.
+   */
+  drawKey(key: string): string;
   /** Whether a row can take a place of its own in its list from here. */
   reorderable(list: ListModel, row: RowModel): boolean;
   /** Whether a pointer holds a row lifted, or the keyboard holds one. */
@@ -95,7 +143,7 @@ export interface RowDrag {
  * @returns Whether it does
  */
 export function inRun(row: RowModel, listId: string): boolean {
-  return row.listId === listId && !!row.item.uid && row.item.due.kind === 'none';
+  return row.listId === listId && !!row.item.uid && row.item.due.kind === 'none' && !row.moving;
 }
 
 /**
@@ -150,6 +198,15 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
   let notice: string | undefined;
   /** Whether a pointer holds a row lifted. */
   let dragging = false;
+  /** The rows drops here are moving to other lists, by the row's key (backlog item 606). */
+  const landings = new Map<string, LiveLanding>();
+  /** Each copy a drop here moved, by its key, to its stand-in's (`drawKey`). */
+  const aliases = new Map<string, string>();
+  /** The drops made here, which give each stand-in a key of its own. */
+  let drops = 0;
+  /** The model last projected, and the landings it was projected with. */
+  let projected: { from: Model; landings: number; model: Model } | undefined;
+  let landingsMoved = 0;
   let drag:
     | {
         readonly surface: HTMLElement;
@@ -183,6 +240,76 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
 
   const drawnOrder = (list: ListModel, rows: RowModel[]): RowModel[] =>
     pendingMoves.has(list.id) ? inOrder(rows, ownOrder(list)) : rows;
+
+  /**
+   * A landing's copy, once the list it was dropped on shows one: an item that list did not hold at
+   * the drop, equal to what the move sends (`matchesPayload`), as the move itself tells its copy.
+   *
+   * @param model - The model
+   * @param landing - The landing
+   * @returns The copy's row
+   */
+  const copyOf = (model: Model, landing: LiveLanding): RowModel | undefined =>
+    model.lists
+      .find((list) => list.id === landing.target)
+      ?.rows.find(
+        (row) =>
+          !!row.item.uid &&
+          !landing.before.has(row.item.uid) &&
+          matchesPayload(row.item, landing.draft),
+      );
+
+  const project = (model: Model): Model => {
+    if (!landings.size) return model;
+    if (projected?.from === model && projected.landings === landingsMoved) return projected.model;
+    const lists = model.lists.map((list) => {
+      let rows = list.rows;
+      for (const landing of landings.values()) {
+        if (landing.row.listId === list.id) {
+          rows = rows.filter((row) => row.key !== landing.row.key);
+        }
+        if (landing.kept && landing.target === list.id) {
+          rows = rows.map((row) => (row.key === landing.kept ? { ...row, moving: true } : row));
+          continue;
+        }
+        const copy = landing.target === list.id ? copyOf(model, landing) : undefined;
+        if (copy) aliases.set(copy.key, landing.key);
+        if (landing.target === list.id && !copy) {
+          // Last in the list's own order, where Home Assistant adds it.
+          const last = Math.max(-1, ...list.rows.map((row) => row.item.providerIndex));
+          rows = [
+            ...rows,
+            {
+              ...landing.row,
+              key: landing.key,
+              listId: list.id,
+              item: { ...landing.row.item, providerIndex: last + 1 },
+              intent: undefined,
+              checkable: landing.row.checkable && list.can.check,
+              moving: true,
+            },
+          ];
+        }
+      }
+      if (rows === list.rows) return list;
+      const open = rows.filter((row) => !row.done);
+      return {
+        ...list,
+        rows,
+        openCount: list.available ? open.length : 0,
+        overdueCount: list.available ? open.filter((row) => row.due.overdue).length : 0,
+      };
+    });
+    projected = { from: model, landings: landingsMoved, model: { ...model, lists } };
+    return projected.model;
+  };
+
+  const landed = (key: string, model: Model): string => {
+    for (const landing of landings.values()) {
+      if (landing.key === key) return copyOf(model, landing)?.key ?? key;
+    }
+    return key;
+  };
 
   /**
    * Whether a run is drawn in its list's own order. A surface that holds its rows still while a
@@ -344,21 +471,57 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     }
     const names = { source: source.name, target: target.name };
     const { summary, due, description } = row.item;
-    const moving = session.move(
-      row.listId,
-      uid,
-      target.id,
-      { summary, due, description },
-      (each) => {
-        if (each.step !== 'done') return;
-        const line = moveText(each.outcome, strings(), names);
-        const said = each.error ? `${line} ${each.error}` : line;
-        if (each.outcome === 'moved') session.announce(said);
-        else sayNotice(said);
-        host.requestUpdate();
-      },
-    );
-    if (!moving) sayNotice(strings().moveNotStarted);
+    const draft: MoveDraft = { summary, due, description };
+    // A copy an earlier move left there, which the move takes up as `move.ts` › `reuse` does: held
+    // by the list exactly once, as it was sent.
+    const ops = session.consumer.ops;
+    const remembered = ops?.rememberedCopy(row.listId, uid, target.id);
+    const there = target.rows.filter((each) => each.item.uid === remembered);
+    const kept =
+      remembered !== undefined &&
+      !ops?.list(target.id)?.behind &&
+      there.length === 1 &&
+      there[0].item.identity &&
+      matchesPayload(there[0].item, draft)
+        ? there[0].key
+        : undefined;
+    // Drawn in its new list from the drop, not once the move has run (backlog item 606). Each drop's
+    // stand-in has a key of its own, which no copy an earlier drop left there is drawn under.
+    drops += 1;
+    const landing: LiveLanding = {
+      row,
+      target: target.id,
+      key: `moving\n${target.id}\n${uid}\n${drops}`,
+      draft,
+      before: new Set(target.rows.flatMap((each) => (each.item.uid ? [each.item.uid] : []))),
+      kept,
+    };
+    landings.set(row.key, landing);
+    landingsMoved += 1;
+    const moving = session.move(row.listId, uid, target.id, draft, (each) => {
+      if (each.step !== 'done') return;
+      // Ended: each list draws what it holds, the copy and, where the move left it, the original.
+      if (landings.get(row.key) === landing) {
+        landings.delete(row.key);
+        landingsMoved += 1;
+        const copy = each.copy ? `uid\n${target.id}\n${each.copy}` : undefined;
+        // A copy taken up keeps the key it was drawn under.
+        if (copy && !aliases.has(copy)) aliases.set(copy, landing.key);
+        options.landing?.({ row, target: target.id, key: landing.key, ended: { copy } });
+      }
+      const line = moveText(each.outcome, strings(), names);
+      const said = each.error ? `${line} ${each.error}` : line;
+      if (each.outcome === 'moved') session.announce(said);
+      else sayNotice(said);
+      host.requestUpdate();
+    });
+    if (!moving) {
+      landings.delete(row.key);
+      landingsMoved += 1;
+      sayNotice(strings().moveNotStarted);
+    } else if (landings.get(row.key) === landing) {
+      options.landing?.({ row, target: target.id, key: landing.key });
+    }
     host.requestUpdate();
   };
 
@@ -662,6 +825,9 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
   return {
     ownOrder,
     drawnOrder,
+    project,
+    landed,
+    drawKey: (key) => aliases.get(key) ?? key,
     reorderable,
     busy: () => dragging || !!grab,
     notice: () => notice,

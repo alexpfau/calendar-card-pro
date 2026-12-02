@@ -1,6 +1,7 @@
 /**
  * Stored Settings: every line the YAML stores, grouped by where it
- * lives (the whole card, All Layouts, each layout, each calendar, then the lines kept as written),
+ * lives (the whole card, All Layouts, each layout, each calendar, each to-do list, then the lines
+ * kept as written),
  * each with the field that writes it where the editor has one. DOM-free, so the tests read the
  * groups the page draws.
  *
@@ -19,6 +20,7 @@ import {
   entrySchemaAcross,
   parseFieldId,
   schemaCtx,
+  todoListFieldIndex,
 } from './field-index';
 import { FULL_SIZE_PATHS } from './full-size';
 import type { Gate, Prereq } from './gates';
@@ -27,6 +29,7 @@ import type { PageId } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy } from './plan';
 import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
+import { labelShape, listFormData, listRows } from './todo-list';
 import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
@@ -55,12 +58,15 @@ export interface AuditGroup {
   /**
    * `whole`: the card's top-level lines with one value for every layout; `card`: those every
    * layout uses unless it has its own (All Layouts); then a layout's block, a calendar entry's
-   * lines, and the lines kept as written.
+   * lines, a to-do list's, and the lines kept as written.
    */
-  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'kept';
-  /** Where its lines are written: All Layouts for the card's, a calendar's and the kept lines. */
+  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'todo_list' | 'kept';
+  /**
+   * Where its lines are written: All Layouts for the card's, a list's and the kept lines, the
+   * layout a calendar's page opens in for a calendar's.
+   */
   readonly workspace: EditorWorkspace;
-  /** A calendar entry's key, for its group. */
+  /** A calendar entry's key, or a to-do list's, for its group. */
   readonly key?: number;
   readonly lines: ReadonlyArray<AuditLine>;
 }
@@ -72,6 +78,8 @@ export interface AuditCtx {
   /** The configuration as the editor holds it, merged with root defaults. */
   readonly config: Readonly<Types.Config>;
   readonly entryKeys: ReadonlyArray<number>;
+  /** A key per entry of `todo_lists`, as the editor holds them; each entry's place where omitted. */
+  readonly listKeys?: ReadonlyArray<number>;
   readonly pending?: Readonly<Record<string, string>>;
   /**
    * Whether the to-do settings own their lines (`todos.ts` › `TODO_FIELDS`): on a card with lists
@@ -134,6 +142,25 @@ function ownersIn(workspace: EditorWorkspace | 'calendar'): Map<string, FieldId[
   }
   owners.set(workspace, map);
   return map;
+}
+
+let listOwnerMap: Map<string, FieldId[]> | undefined;
+
+/**
+ * The fields that write each member of a to-do list's entry, from every field a list's page can
+ * draw, whatever its label's shape.
+ *
+ * @returns Field ids by member
+ */
+function listOwners(): Map<string, FieldId[]> {
+  if (listOwnerMap) return listOwnerMap;
+  listOwnerMap = new Map();
+  for (const field of todoListFieldIndex('en').fields.values()) {
+    for (const key of field.configKeys) {
+      listOwnerMap.set(key, [...(listOwnerMap.get(key) ?? []), field.id]);
+    }
+  }
+  return listOwnerMap;
 }
 
 /**
@@ -265,8 +292,8 @@ function listed(value: unknown): boolean {
 /**
  * Every line the YAML stores, by group: the card's top level, split into the lines with one value
  * for every layout and those a layout can have its own of, then each layout's block, each calendar
- * entry storing more than its id, then what the editor keeps as written. A group with no line is
- * left out.
+ * entry storing more than its id, each to-do list's entry storing more than its id, then what the
+ * editor keeps as written. A group with no line is left out.
  *
  * @param ctx - Audit context
  * @returns The groups, in page order
@@ -274,6 +301,9 @@ function listed(value: unknown): boolean {
 export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   const raw = ctx.raw;
   const todos = ctx.todos ?? todosApply(ctx.config);
+  // A list of lists is walked a list at a time, below, as `entities` is: anything else that
+  // `todo_lists` holds is kept as written, as on a card without lists.
+  const lists = todos && Array.isArray(raw.todo_lists) ? (raw.todo_lists as unknown[]) : undefined;
   const blocks = new Map<string, Types.EffectiveView>(
     VIEWS.flatMap((view) => {
       const block = viewBlockFor(view)?.blockKey;
@@ -295,7 +325,10 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       if (
         !listed(value) ||
         (prefix.length === 0 &&
-          (SKIPPED.has(key) || blocks.has(key) || key in Config.DEPRECATED_CONFIG_MAP))
+          (SKIPPED.has(key) ||
+            blocks.has(key) ||
+            key in Config.DEPRECATED_CONFIG_MAP ||
+            (key === 'todo_lists' && lists !== undefined)))
       ) {
         continue;
       }
@@ -362,6 +395,36 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     });
     groups.push({ kind: 'entry', workspace: onPage, key: ctx.entryKeys[at], lines });
   });
+
+  // Each list's own entry, as its page edits it: its first entry, which the card reads. A list's
+  // id alone stores nothing of its own; a list named again and an entry naming no list, which no
+  // page edits, are kept as written.
+  if (lists !== undefined) {
+    const keys = ctx.listKeys ?? lists.map((_, at) => at);
+    const first = new Set(listRows({ todo_lists: lists, keys }).map((row) => row.index));
+    const members = listOwners();
+    let shared: PlanCtx | undefined;
+    lists.forEach((entry: unknown, at) => {
+      if (!first.has(at)) {
+        kept.push({ path: ['todo_lists', String(at)], text: `todo_lists[${at}]`, value: entry });
+        return;
+      }
+      if (!isConfigBlock(entry)) return;
+      shared ??= planCtx(ctx, 'shared');
+      const pctx: PlanCtx = {
+        ...shared,
+        present: todoListFieldIndex('en', labelShape(listFormData(entry, ctx.config))),
+      };
+      const lines = Object.entries(entry).flatMap(([key, value]): AuditLine[] => {
+        if (key === 'entity' || !listed(value)) return [];
+        const path = ['todo_lists', String(at), key];
+        const text = `todo_lists[${at}].${key}`;
+        const ids = members.get(key);
+        return [ids ? ownedLine(path, text, value, ids, pctx) : { path, text, value }];
+      });
+      groups.push({ kind: 'todo_list', workspace: 'shared', key: keys[at], lines });
+    });
+  }
   groups.push({ kind: 'kept', workspace: 'shared', lines: kept });
   return groups.filter((group) => group.lines.length > 0);
 }

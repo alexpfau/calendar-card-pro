@@ -303,6 +303,10 @@ flicker between the two. In the visual editor, **Minimum Day Width** sits under 
 Month** on Month's Size & Spacing, where **This card renders** gives both widths for the card as it is
 set up; see [Narrow Cards](/features/editor#narrow-cards).
 
+Beside the [to-do sidebar](/features/todos#the-sidebar), the width that counts is the calendar's
+beside it: a card from 720 to 865 pixels wide, or to 888 with week numbers, draws the narrow form
+while the sidebar is open, and the wide form once it closes.
+
 - **Choosing a day:** a tap selects it. The month opens with its `start_date` selected, or today
   for Tomorrow, Start of Week or no `start_date`. Paging to another month selects today where the
   heading's month holds it, and otherwise the 1st, and the home and
