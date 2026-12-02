@@ -5,7 +5,7 @@ import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
-import { keepInView, roomOf } from '../src/rendering/popover-shell';
+import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
 
 /**
  * The event popover as Home Assistant's dialog manager drives it: `showDialog` before the
@@ -2300,6 +2300,156 @@ describe('a press that leaves a field', () => {
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
     expect(root.querySelector('textarea')).toBeNull();
+  });
+});
+
+describe('a button the keyboard revealed', () => {
+  // Close and Edit Description take their room only while the keyboard has them, and a mouse's
+  // press moves the focus as it goes down. In Chromium and WebKit everything under Close moved up
+  // 37px before the press came up, and a press on the calendar, the description or Delete went
+  // to the panel instead. The press keeps the button in place until it ends.
+  const pointer = (target: Element, type: string, extra: Record<string, unknown> = {}) =>
+    target.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true, composed: true }), {
+        pointerType: 'mouse',
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        ...extra,
+      }),
+    );
+  const click = (target: Element) =>
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+  /**
+   * Gives the keyboard a revealed button. happy-dom moves the focus but matches neither :focus nor
+   * :focus-visible in a shadow root, so the button says what a browser says of it once the
+   * keyboard reached it, and nothing else of itself changes.
+   */
+  const revealed = async (root: ShadowRoot, selector: string) => {
+    const reveal = root.querySelector<HTMLElement>(selector)!;
+    const matches = reveal.matches.bind(reveal);
+    vi.spyOn(reveal, 'matches').mockImplementation(
+      (query: string) =>
+        (query === ':focus-visible' && root.activeElement === reveal) || matches(query),
+    );
+    reveal.focus();
+    expect(root.activeElement).toBe(reveal);
+    return reveal;
+  };
+
+  it.each([
+    ['Close', '.reveal:not([aria-label])'],
+    ['Edit Description', '.notes .reveal'],
+  ])('keeps %s in place until a press begun while it shows has ended', async (_, selector) => {
+    const { root } = await open({});
+    const reveal = await revealed(root, selector);
+    const target = root.querySelector('.foot .btn')!;
+
+    pointer(target, 'pointerdown');
+    reveal.blur();
+    expect(reveal.hasAttribute('data-held'), 'held through the press').toBe(true);
+    pointer(target, 'pointerup');
+    expect(reveal.hasAttribute('data-held'), 'until its click').toBe(true);
+    click(target);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('lets go of it when the browser takes the press back', async () => {
+    const { root } = await open({});
+    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const notes = root.querySelector('.notes')!;
+    pointer(notes, 'pointerdown');
+    reveal.blur();
+    expect(reveal.hasAttribute('data-held'), 'held through the press').toBe(true);
+    pointer(notes, 'pointercancel');
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('keeps a hold a press left without a click through the next press, until that one ends', async () => {
+    // A finger or a pen held long, or a Control-click on a Mac, lifts with no click, its focus
+    // gone from the button. The next press released that hold as it went down, before the browser
+    // looked again for what was pressed: the same 37px moved under it a press later.
+    const { root } = await open({});
+    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const notes = root.querySelector('.notes')!;
+    pointer(notes, 'pointerdown');
+    reveal.blur();
+    pointer(notes, 'pointerup');
+    expect(reveal.hasAttribute('data-held'), 'no click followed').toBe(true);
+
+    const del = root.querySelector('.foot .btn')!;
+    pointer(del, 'pointerdown');
+    expect(reveal.hasAttribute('data-held'), 'held through the next press').toBe(true);
+    pointer(del, 'pointerup');
+    expect(reveal.hasAttribute('data-held'), 'until its click').toBe(true);
+    click(del);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('keeps it through a context menu, which WebKit follows with a click', async () => {
+    // A Control-click on a Mac opens a context menu as it goes down. Chromium sends no click after
+    // it and WebKit does; released at the menu, the button gave its room back before that click,
+    // which went to the panel instead of the description.
+    const { root } = await open({});
+    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const notes = root.querySelector('.notes')!;
+    pointer(notes, 'pointerdown');
+    reveal.blur();
+    notes.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true }));
+    expect(reveal.hasAttribute('data-held'), 'held through the menu').toBe(true);
+    pointer(notes, 'pointerup');
+    click(notes);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('holds only what the keyboard revealed, and only for the main button', async () => {
+    const { root } = await open({});
+    const close = root.querySelector<HTMLElement>('.reveal:not([aria-label])')!;
+    const notes = root.querySelector('.notes')!;
+    // Focused, but not by the keyboard: hidden, so a press must not show it.
+    close.focus();
+    expect(root.activeElement).toBe(close);
+    pointer(notes, 'pointerdown');
+    expect(close.hasAttribute('data-held'), 'not focus-visible').toBe(false);
+    pointer(notes, 'pointercancel');
+
+    await revealed(root, '.reveal:not([aria-label])');
+    pointer(notes, 'pointerdown', { button: 1 });
+    expect(close.hasAttribute('data-held'), 'no click follows the middle button').toBe(false);
+    // The same button, by the main one: the two answers above are the guards', not the setup's.
+    pointer(notes, 'pointerdown');
+    expect(close.hasAttribute('data-held')).toBe(true);
+  });
+
+  it('leaves nothing held for the next event it opens on', async () => {
+    const { el, root } = await open({});
+    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    pointer(root.querySelector('.notes')!, 'pointerdown');
+    expect(reveal.hasAttribute('data-held')).toBe(true);
+
+    el.showDialog({
+      mode: 'event',
+      calendarId: BEN.id,
+      entry: SWIM,
+      canEdit: true,
+      canDelete: true,
+      color: BEN.color,
+      calendars: [BEN],
+      language: 'en',
+      hour24: true,
+      dark: false,
+    } as PopoverParams);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('is laid out while held, as while the keyboard has it', () => {
+    const css = shellStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+    const hidden = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selectors]) =>
+      selectors.includes('.visually-hidden'),
+    );
+    expect(hidden?.[1].trim()).toBe(
+      '.reveal:not(:focus-visible):not([data-held]), .visually-hidden',
+    );
   });
 });
 
