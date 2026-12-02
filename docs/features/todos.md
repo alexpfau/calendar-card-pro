@@ -23,6 +23,9 @@ todo_lists:
   list named twice is read from its first entry.
 - A `todo.*` entity under `entities` is not read there, since a to-do list is not a calendar. The
   visual editor says so and offers **Move to To-do Lists**.
+- A card with a list never hides itself with
+  [`hide_when_empty`](/features/event-content#hiding-the-card-when-empty), since its lists are
+  always something to show. The visual editor holds that switch back on such a card.
 - `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
   for a list such as groceries that has no dates worth showing there.
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the

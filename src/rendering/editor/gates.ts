@@ -26,6 +26,7 @@ import { interpolate } from './strings';
 import { WEATHER_ENTITY } from './weather-fields';
 import * as Workspace from './workspace';
 import * as Config from '../../config/config';
+import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS, isZeroLength } from '../../config/view';
 import { eventActionKind } from '../../interaction/event-action-kind';
@@ -700,10 +701,28 @@ export const LANES_DRAWN: Prereq = {
 /** The gate {@link LANES_DRAWN} is the one condition of. */
 export const LANE_GATE: Gate = { fields: [], requires: [LANES_DRAWN], kind: 'gate' };
 
+/**
+ * The condition a card with to-do lists leaves unmet: what Hide The Card When Empty waits on,
+ * since the card ignores `hide_when_empty` while it has a list (spec §2.2). Read from the card's
+ * lists, which no control of a page writes, so it is no gate of `GATES`: removing the last list
+ * opens it, and the plan names it on a card with lists alone (`plan.ts` › `todoGate`).
+ */
+export const NO_TODO_LIST: Prereq = {
+  field: 'card:todo_lists',
+  opens: [],
+  holds: (value) => todoListIds(value).length === 0,
+  needsKey: 'gate.needs.no_todo_list',
+  whenKey: 'gate.when.no_todo_list',
+};
+
+/** The gate {@link NO_TODO_LIST} is the one condition of. */
+export const NO_LIST_GATE: Gate = { fields: [], requires: [NO_TODO_LIST], kind: 'gate' };
+
 /** The gates outside `GATES` and `ENTRY_GATES`, which the kind of card opens, by name. */
 export const KIND_GATES: Readonly<Record<string, Gate>> = {
   calendar: CALENDAR_GATE,
   lanes: LANE_GATE,
+  no_list: NO_LIST_GATE,
 };
 
 /**

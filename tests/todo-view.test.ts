@@ -2041,6 +2041,36 @@ describe('a to-do-only card', () => {
     at('pointerup', 480);
   }
 
+  it('is never hidden by hide_when_empty, nor is a card with lists beside its calendars (backlog item 582)', async () => {
+    // Home Assistant sends no event, so only the lists are left to keep either card.
+    const hidden = (card: Card) => [card.hidden, card.style.display];
+    const only = await mount({ ...LIST_CARD, entities: [], hide_when_empty: true }, home());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect($(only, '.todo-view-surface')).not.toBeNull();
+    expect(hidden(only)).toEqual([false, '']);
+
+    document.body.replaceChildren();
+    const mixed = await mount({ ...LIST_CARD, hide_when_empty: true }, home());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hidden(mixed)).toEqual([false, '']);
+
+    // Control: the same card without lists hides, and taking its lists away hides the mixed one.
+    document.body.replaceChildren();
+    const plain = await mount({ view: 'month', hide_when_empty: true }, home());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hidden(plain)).toEqual([true, 'none']);
+    document.body.appendChild(mixed);
+    mixed.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      view: 'month',
+      hide_when_empty: true,
+    });
+    await settle([mixed]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hidden(mixed)).toEqual([true, 'none']);
+  });
+
   const pageAskedFor = (card: Card) =>
     (card as unknown as { _pageRequested: string | null })._pageRequested;
 

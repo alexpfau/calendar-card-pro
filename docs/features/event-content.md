@@ -150,6 +150,8 @@ hide_when_empty: true
   from its own days stays, so its arrows can bring it back.
 - A card with a calendar hidden by the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars) stays, with its filter.
+- A card with a [to-do list](/features/todos) never hides: its lists are always something to
+  show, and a card of lists alone has no events to count.
 - The card hides for the layout on screen, even where another layout it can switch to, with
   [more days](/features/layouts#showing-a-different-number-of-days-in-each-layout), would draw an
   event. A layout picked with the

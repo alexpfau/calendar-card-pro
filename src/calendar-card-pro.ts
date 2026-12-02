@@ -7564,7 +7564,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Hide the card entirely when it has no events and `hide_when_empty` is on.
+   * Hide the card entirely when it has no events and `hide_when_empty` is on. Never a card with a
+   * to-do list (spec §2.2): its lists are always content, and on a card of lists alone, which loads
+   * no events, it would hide the card for good.
    */
   private _applyVisibility(): void {
     const isErrorState =
@@ -7578,6 +7580,7 @@ class CalendarCardPro extends LitElement {
     // failure keep the card, and the legend hiding it changes nothing.
     const shouldHide =
       this.config.hide_when_empty === true &&
+      this._todoSetup.kind === 'none' &&
       this._pageRequested === null &&
       this._pageShown === null &&
       !this._legendHidesAShownCalendar &&
