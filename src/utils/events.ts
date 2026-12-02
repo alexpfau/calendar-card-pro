@@ -538,7 +538,7 @@ function resultFromEntry(
     // By the cache's own record, so a failing calendar whose last answer held no events is
     // named, though `rawEvents` holds nothing of it.
     lastSuccess: Object.fromEntries(
-      uniqueEntityIds(config.entities).flatMap((entityId) => {
+      calendarEntityIds(config.entities).flatMap((entityId) => {
         const loadedAt = lastSuccessOf(entry, entityId);
         return loadedAt === undefined ? [] : [[entityId, loadedAt]];
       }),
@@ -639,7 +639,7 @@ function startRawFetch(
   const inFlight = {
     writeGeneration: currentWriteGeneration(),
     store: request.store,
-    calendars: uniqueEntityIds(config.entities) as ReadonlyArray<string>,
+    calendars: calendarEntityIds(config.entities) as ReadonlyArray<string>,
     expired: false,
     settled: new Map(),
     watchers: new Set(),
@@ -690,7 +690,7 @@ async function fetchRawEvents(
   inFlight: InFlightRequest,
 ): Promise<Types.CacheEntry> {
   Logger.info('Fetching events from API');
-  const entityIds = uniqueEntityIds(config.entities);
+  const entityIds = calendarEntityIds(config.entities);
   const carried =
     inFlight.load === 'live'
       ? notYetDue(hass, config, request, entityIds, Date.now())
@@ -844,7 +844,7 @@ export function liveScope(
 ): { window: { start: Date; end: Date }; entityIds: string[] } {
   return {
     window: resolveRequest(hass, config, '').window,
-    entityIds: uniqueEntityIds(config.entities),
+    entityIds: calendarEntityIds(config.entities),
   };
 }
 
@@ -876,7 +876,7 @@ export function liveDrift(
 ): string[] {
   const { window } = resolveRequest(hass, config, '');
   const drift: string[] = [];
-  for (const entityId of uniqueEntityIds(config.entities)) {
+  for (const entityId of calendarEntityIds(config.entities)) {
     const live = LiveCalendars.peek(hass, entityId, window);
     if (live?.state !== 'live' || live.reconnecting) continue;
     const held = drawn.filter((event) => event._entityId === entityId);
@@ -887,14 +887,32 @@ export function liveDrift(
   return drift;
 }
 
+/** Entities listed that are no calendars, each said once a page (`calendarEntityIds`). */
+const notCalendars = new Set<string>();
+
 /**
- * Configured calendar ids, each once, in the order they first appear.
+ * Configured calendar ids, each once, in the order they first appear: the calendars a load asks
+ * for and subscribes to, and so the ones anything waiting on a load's answers must wait for, as
+ * search does (`search-session.ts`).
+ *
+ * Calendars only: an entity of another domain listed among them, such as a to-do list, is
+ * refused by Home Assistant's calendar API and by a live subscription alike, and was retried as a
+ * failing calendar for as long as the card was open. It is left out of every load and
+ * subscription, and said once in the console.
  *
  * @param entities Configured calendars
  * @returns Unique entity ids
  */
-function uniqueEntityIds(entities: Array<string | Types.EntityConfig>): string[] {
-  return [...new Set(entities.map((e) => (typeof e === 'string' ? e : e.entity)))];
+export function calendarEntityIds(entities: Array<string | Types.EntityConfig>): string[] {
+  const ids = [...new Set(entities.map((e) => (typeof e === 'string' ? e : e.entity)))];
+  return ids.filter((id) => {
+    if (typeof id !== 'string' || id.startsWith('calendar.')) return true;
+    if (!notCalendars.has(id)) {
+      notCalendars.add(id);
+      Logger.error(`${id} is not a calendar entity, so the card skips it`);
+    }
+    return false;
+  });
 }
 
 /**
@@ -3647,7 +3665,7 @@ export async function fetchEvents(
   onSettled?: (entityId: string, events: Types.CalendarEventData[] | null) => void,
   live = false,
 ): Promise<Pick<Types.EventFetchResult, 'events' | 'failedEntities'>> {
-  const entityIds = uniqueEntityIds(entities);
+  const entityIds = calendarEntityIds(entities);
   const query = `start=${timeWindow.start.toISOString()}&end=${timeWindow.end.toISOString()}`;
   const release = live ? LiveCalendars.lease(hass, entityIds, timeWindow) : null;
 
