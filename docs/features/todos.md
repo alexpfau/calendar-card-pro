@@ -491,11 +491,11 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
   part of the day gets one. Narrower, the sections sit in one column. Any Time and every part of
   the day show on every width, empty or not, each with its **Add item**, wherever a list can add
   to it, so nothing comes or goes as the clock passes 12:00 and 17:00.
-- **Add item** says where a to-do goes before you press it, such as "Anna · 11:00". Morning starts
-  a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has passed, at the
-  next full hour, so a new to-do is never overdue as it lands. Once a part of the day has no full
-  hour left, its **Add item** asks you to pick a time, which is kept even if it has passed. Any
-  Time's adds a to-do due today with no time.
+- Morning starts a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has
+  passed, at the next full hour, so a new to-do is never overdue as it lands. A screen reader hears
+  the list and the time on **Add item** before it opens. Once a part of the day has no full hour
+  left, its **Add item** asks you to pick a time, which is kept even if it has passed. Any Time's
+  adds a to-do due today with no time.
 - Open, it shows the list and, in a part of the day, the time. Press the list to choose another; a
   list that can't keep what the section needs is shown with the reason, and can't be chosen. Every
   section starts on the list you chose last, where it can take the section's to-dos, until the page

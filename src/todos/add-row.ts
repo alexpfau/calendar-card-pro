@@ -1423,18 +1423,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const staleId = `todo-add-stale-${encodeId(rowKey)}`;
     const placeholder = session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item');
     const more = s.moreOptions;
-    // A section's row says where an add lands: its time, or today, and its list (backlog item 546).
+    // A section's row says where an add lands, its time, or today, and its list (backlog item 546),
+    // in its description alone: drawn at its end it read as a to-do's own time (backlog item 599).
     const sent = section ? dueFrom(draft.due, list) : undefined;
     const when =
       sent?.kind === 'datetime'
         ? timeText(sent.at, session.clock())
         : relativeDay(host.language(), 0);
-    const classes = [
-      'todo-add-row',
-      open && 'open',
-      open && list.keeps.notes && 'has-notes',
-      section && !open && 'has-where',
-    ];
+    const classes = ['todo-add-row', open && 'open', open && list.keeps.notes && 'has-notes'];
     return html`<div
         class=${classes.filter(Boolean).join(' ')}
         data-list=${list.id}
@@ -1506,17 +1502,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
         <span class="todo-visually-hidden" id=${describe}
           >${session.inDirection(`${section ? when : placeholder}, ${list.name}`)}</span
         >
-        ${
-          section && !open
-            ? html`<span class="todo-add-where" aria-hidden="true"
-                ><bdi class="todo-add-where-list" dir="auto">${list.name}</bdi>${
-                  section.timed && sent?.kind === 'datetime'
-                    ? html`<span class="todo-add-where-time">&nbsp;· <bdi>${when}</bdi></span>`
-                    : nothing
-                }</span
-              >`
-            : nothing
-        }
         ${
           open
             ? html`${
