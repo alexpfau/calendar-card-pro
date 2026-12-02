@@ -24,7 +24,7 @@
  * Assistant's "Close".
  */
 
-import { mdiClose } from '@mdi/js';
+import { mdiChevronLeft, mdiClose } from '@mdi/js';
 import { PropertyValues, TemplateResult, css, html, nothing, render } from 'lit';
 import { state } from 'lit/decorators.js';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
@@ -58,6 +58,24 @@ export interface DayPanelHandle {
   close(): void;
   /** The panel's shadow root once it draws, where a day's to-dos add their stylesheet. */
   root(): ShadowRoot | null;
+  /**
+   * Turns the panel's body to another source, a page over the one it draws (backlog item 602):
+   * the day's overdue to-dos from its overdue entry, the day's own page kept under it. A back
+   * button above the page's head, Escape and Home Assistant's Back return to the page under it,
+   * its rows' scroll as it was; Close and a press outside close the panel with every page.
+   *
+   * @param source - The page, which the panel attaches as it does a day
+   * @param back - What the back button says, and what takes focus on the way back
+   */
+  open(source: DayPanelSource, back: DayPanelBack): void;
+}
+
+/** The back button from a page to the one under it (`DayPanelHandle.open`). */
+export interface DayPanelBack {
+  /** What it shows: the day under the page, short ("Wed, Dec 2"). */
+  readonly label: string;
+  /** What takes focus once the page under it is drawn again, where it is drawn; else Close. */
+  refocus(): HTMLElement | null;
 }
 
 /** How the rows' titles are fitted beside their times, as the card decides it for its own. */
@@ -183,6 +201,9 @@ const PANEL_WIDTH = 360;
 /** Home Assistant's word for closing, and the English it falls back to for assistive technology. */
 const CLOSE = ['ui.common.close', 'Close'] as const;
 
+/** Home Assistant's word for going back, and the English it falls back to. */
+const BACK = ['ui.common.back', 'Back'] as const;
+
 /**
  * The rows' class: on the to-do axis, its class and, where the line is drawn, its stem form's
  * beside it (`DayLine.dayRowsClasses`); the source asked nothing more off it.
@@ -227,6 +248,35 @@ const beforeClose = directive(
   },
 );
 
+/** The head each panel's back button is drawn before (`beforeHead`). */
+const headAnchors = new WeakMap<Element, Element>();
+
+/**
+ * Draws a page's back button above the panel's head (`DayPanelHandle.open`), as `beforeClose`
+ * draws the head's own part: in a part Lit's `render` keeps there rather than one of the panel's
+ * template, which would add a node to every panel; until a page is turned, it adds nothing.
+ */
+const beforeHead = directive(
+  class extends Directive {
+    render(_value: unknown): typeof nothing {
+      return nothing;
+    }
+
+    update(part: ElementPart, [value]: [unknown]): typeof nothing {
+      const panel = part.element as HTMLElement;
+      let head = headAnchors.get(panel);
+      if (!head) {
+        if (value === nothing) return nothing;
+        head = panel.querySelector(':scope > .day-panel-head') ?? undefined;
+        if (!head) return nothing;
+        headAnchors.set(panel, head);
+      }
+      render(value, panel, { host: part.options?.host, renderBefore: head });
+      return nothing;
+    }
+  },
+);
+
 /**
  * A box as a press beside it: its center, and the box.
  *
@@ -256,6 +306,22 @@ export class DayPanel extends Shell.PopoverShell {
   @state() private _version = 0;
 
   private _detach?: () => void;
+  /** What the panel hands each source it attaches: a day's, and each page's. */
+  private _handle?: DayPanelHandle;
+  /**
+   * The pages turned over the day, last on top (`DayPanelHandle.open`): each with the source it
+   * covers, the rows' scroll there, its back button, and what lets go of the page itself.
+   */
+  @state() private _pages: ReadonlyArray<{
+    under: DayPanelSource;
+    scroll: number;
+    back: DayPanelBack;
+    detach: () => void;
+  }> = [];
+  /** What takes focus once the panel has drawn a page turned or turned back. */
+  private _pageFocus?: 'back' | DayPanelBack;
+  /** The rows' scroll to restore once the panel has drawn the page under one turned back. */
+  private _pageScroll?: number;
   /** The row pressed, whose action runs once the panel has gone, and whether it was held. */
   private _picked?: {
     target: Activation.EventTapTarget;
@@ -291,6 +357,7 @@ export class DayPanel extends Shell.PopoverShell {
   /** Drops what the panel showed, and runs the action of the row pressed, after it has gone. */
   protected _clear(): void {
     this._stopTitleFits();
+    this._dropPages();
     const detach = this._detach;
     const source = this._params?.source;
     const picked = this._picked;
@@ -326,6 +393,7 @@ export class DayPanel extends Shell.PopoverShell {
       this._adding = undefined;
       this._closeNow();
     }
+    this._dropPages();
     this._detach?.();
     this._params = params;
     this._onClosed = params.closed;
@@ -333,25 +401,103 @@ export class DayPanel extends Shell.PopoverShell {
     this._adding = undefined;
     this._place = undefined;
     this._maxHeight = undefined;
-    this._detach = params.source.attach({
+    this._handle ??= {
       changed: () => {
         this._version += 1;
       },
       close: () => this._close(),
       root: () => (this.renderRoot as ShadowRoot | undefined) ?? null,
-    });
+      open: (source, back) => this._openPage(source, back),
+    };
+    this._detach = params.source.attach(this._handle);
     this._wantOpen = true;
     this.requestUpdate();
   }
 
   /**
-   * Closes the panel for Home Assistant's Back.
+   * Closes the panel for Home Assistant's Back, or turns back the page on top of it. Back has taken
+   * the panel's history entry by the time it asks, and Home Assistant puts none back for a dialog
+   * that stays open, so a turned page puts it back as Home Assistant does when a dialog opens: the
+   * next Back closes the panel rather than leaving the dashboard. Asked before it navigates, with
+   * the entry still there, the panel closes, pages and all.
    *
-   * @returns Always true: there is nothing to keep it open for
+   * @returns False where a page was turned back, which keeps the panel open; else true
    */
   public closeDialog(): boolean {
+    if (this._pages.length && window.history.state?.opensDialog && this._turnBack()) {
+      window.history.pushState({ dialog: this.localName }, '');
+      return false;
+    }
     this._close();
     return true;
+  }
+
+  //---------------------------------------------------------------------------
+  // PAGES
+  //---------------------------------------------------------------------------
+
+  /**
+   * Turns the panel's body to a page over the source it draws (`DayPanelHandle.open`), focus on its
+   * back button once drawn, its rows from their top.
+   *
+   * @param source - The page
+   * @param back - Its back button
+   */
+  private _openPage(source: DayPanelSource, back: DayPanelBack): void {
+    const params = this._params;
+    if (!params || this._closing || !this._handle) return;
+    const rows = this.renderRoot?.querySelector<HTMLElement>('.day-panel-rows');
+    const detach = source.attach(this._handle);
+    this._pages = [
+      ...this._pages,
+      { under: params.source, scroll: rows?.scrollTop ?? 0, back, detach },
+    ];
+    this._params = { ...params, source };
+    this._pageFocus = 'back';
+    this._pageScroll = 0;
+  }
+
+  /**
+   * Turns back the page on top, to the source under it, its rows' scroll as it was, focus on
+   * what the page's back button names, else Close.
+   *
+   * @returns Whether there was a page to turn back
+   */
+  private _turnBack(): boolean {
+    const params = this._params;
+    const page = this._pages[this._pages.length - 1];
+    if (!params || !page || this._closing) return false;
+    this._pages = this._pages.slice(0, -1);
+    this._params = { ...params, source: page.under };
+    this._pageFocus = page.back;
+    this._pageScroll = page.scroll;
+    page.detach();
+    return true;
+  }
+
+  /** Lets go of every page, last first, as the panel closes or opens afresh. */
+  private _dropPages(): void {
+    const pages = this._pages;
+    this._pages = [];
+    this._pageFocus = undefined;
+    this._pageScroll = undefined;
+    for (const page of [...pages].reverse()) page.detach();
+  }
+
+  /** Puts focus and the rows' scroll where a page turned, or turned back, leaves them. */
+  private _settlePage(): void {
+    const focus = this._pageFocus;
+    const scroll = this._pageScroll;
+    this._pageFocus = undefined;
+    this._pageScroll = undefined;
+    const rows = this.renderRoot?.querySelector<HTMLElement>('.day-panel-rows');
+    if (rows && scroll !== undefined) rows.scrollTop = scroll;
+    if (!focus || !this._dialog?.open) return;
+    const target =
+      focus === 'back'
+        ? this.renderRoot.querySelector<HTMLElement>('.day-panel-back')
+        : (focus.refocus() ?? this.renderRoot.querySelector<HTMLElement>('.day-panel-close'));
+    target?.focus({ preventScroll: true });
   }
 
   /** Closes the panel, once, playing its way out. */
@@ -385,6 +531,7 @@ export class DayPanel extends Shell.PopoverShell {
   protected updated(changed: PropertyValues): void {
     super.updated(changed);
     this._syncTitleFits();
+    if (this._pageFocus !== undefined || this._pageScroll !== undefined) this._settlePage();
   }
 
   /**
@@ -666,6 +813,7 @@ export class DayPanel extends Shell.PopoverShell {
       .join(';');
     const close = this._named(...CLOSE);
     const dayButton = params.source.dayButton?.();
+    const page = this._pages[this._pages.length - 1];
     // Marked with the card's language, which may not be the page's; the add button around it is
     // named in Home Assistant's.
     const language = params.source.language?.() ?? params.language;
@@ -693,7 +841,25 @@ export class DayPanel extends Shell.PopoverShell {
         @click=${this._onClick}
         @keydown=${this._keepKeys}
       >
-        <div class="panel day-panel" style=${panelStyle} ?inert=${this._closing}>
+        <div
+          class="panel day-panel"
+          style=${panelStyle}
+          ?inert=${this._closing}
+          ${beforeHead(
+            page
+              ? html`<button
+                  type="button"
+                  class="day-panel-back"
+                  aria-label=${`${this._named(...BACK)}, ${page.back.label}`}
+                  @click=${() => this._turnBack()}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d=${mdiChevronLeft}></path></svg
+                  ><span lang=${params.language}>${page.back.label}</span>
+                </button>`
+              : nothing,
+          )}
+        >
           ${Shell.renderGrabber(this._sheet)}
           <div
             class="day-panel-head"
@@ -755,10 +921,10 @@ export class DayPanel extends Shell.PopoverShell {
   // INPUT
   //---------------------------------------------------------------------------
 
-  /** Escape, wherever focus is in the panel, closes it. */
+  /** Escape, wherever focus is in the panel, turns back a page, else closes it. */
   private readonly _onCancel = (ev: Event): void => {
     ev.preventDefault();
-    this._close();
+    if (!this._turnBack()) this._close();
   };
 
   /** Where a press begins: on the backdrop, it may close the panel (`_onClick`). */

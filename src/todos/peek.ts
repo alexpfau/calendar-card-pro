@@ -1,0 +1,339 @@
+/**
+ * A block's peek (backlog items 559, 602): the Day Panel fed every to-do a block held as it opened,
+ * each read as it is now. A sidebar block's "+N more" opens one, a list's or a Today-mode
+ * section's, and the calendar's overdue entry opens Overdue's. Its rows are a list's page's, two
+ * lines each, a section's naming their list under the title as the sidebar's rows do; a row checks
+ * off in place and leaves once its check-off has settled, as a calendar row does (spec §13.1), and
+ * one completed or deleted elsewhere leaves it; nothing new comes in. A row opens its details above
+ * the peek, as a to-do does from a day's Day Panel. The peek says each check-off's outcome in a
+ * status line of its own, since the card behind it is inert, and "All done" once nothing is left.
+ * Its name, where the To-dos view is reachable, opens the block there. A row that leaves with focus
+ * hands it down the Day Panel's chain (spec §13.3): the next row's details, the previous row's,
+ * Close; under its details, once they have closed.
+ *
+ * What a peek's opener does around it, holding the sidebar or keeping its entry drawn, is the
+ * opener's own (`PeekSpec`).
+ */
+
+import type { TemplateResult } from 'lit';
+
+import { deepActive, inClosedDialog } from './checkoff';
+import type { TodoPeek } from './kit';
+import type { ListModel, Model, RowModel } from './model';
+import { itemSession } from './popover';
+import { rowTemplate, whenEnded } from './row';
+import { findRow } from './row-drag';
+import type { Session } from './session';
+import { shownLists, todayBlocks } from './sidebar-model';
+import { countText, dueDay, dueText, relativeDay, timeText, weekdayDay } from './text';
+import type { TodoPopoverSession } from '../interaction/popover-model';
+
+/** Where a Today-mode section's heading and its "+N more" open: Coming Up to Scheduled. */
+export const sectionRoute = (key: string): string => (key === 'coming' ? 'scheduled' : 'today');
+
+/** The words a block is named and counted with, in a session's language and ink. */
+export interface PeekWords {
+  /** A Today-mode section's word: Overdue, Today, and Coming Up, or Tomorrow. */
+  sectionWord(key: string, tomorrow: boolean): string;
+  /** A header's counts: the overdue count in its ink, then the total; none for a zero. */
+  countsOf(overdue: number, count: number, reachable: boolean): unknown;
+  /** The line under a Today-mode row's title: its list, and what its heading does not say. */
+  todayMeta(model: Model, row: RowModel, key: string, tomorrow: boolean): TemplateResult;
+}
+
+/**
+ * The words of a session's blocks.
+ *
+ * @param session - The session
+ * @returns The words
+ */
+export function peekWords(session: Session): PeekWords {
+  const { host, kit } = session;
+  const { html, nothing } = kit.lit;
+  const strings = () => session.strings();
+
+  /**
+   * A Today-mode section's word: Overdue, Today, and Coming Up, or Tomorrow when every to-do in
+   * it is due tomorrow.
+   *
+   * @param key - The section
+   * @param tomorrow - Whether every to-do in Coming Up is due tomorrow
+   * @returns The word
+   */
+  const sectionWord = (key: string, tomorrow: boolean) => {
+    const s = strings();
+    const language = host.language();
+    return key === 'overdue'
+      ? s.overdue
+      : key === 'today'
+        ? relativeDay(language, 0)
+        : tomorrow
+          ? relativeDay(language, 1)
+          : s.comingUp;
+  };
+
+  /**
+   * A header's counts, plain text at its inline end beside its +, opening nothing of their own:
+   * the overdue count in the overdue ink, then the total; none for a zero. A route's label already
+   * says them, so they are hidden from assistive technology where the header is one.
+   *
+   * @param overdue - Its overdue to-dos
+   * @param count - Its open to-dos
+   * @param reachable - Whether the header is a route
+   * @returns The counts
+   */
+  const countsOf = (overdue: number, count: number, reachable: boolean) =>
+    overdue || count
+      ? html`<span class="todo-counts" aria-hidden=${reachable ? 'true' : nothing}
+          >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}${
+            count ? html`<span class="todo-count">${count}</span>` : nothing
+          }</span
+        >`
+      : nothing;
+
+  /**
+   * The line under a Today-mode row's title (spec §6.5): the list, and what its heading does not
+   * already say.
+   *
+   * @param model - The model
+   * @param row - The row
+   * @param key - Its section
+   * @param tomorrow - Whether Coming Up reads Tomorrow
+   * @returns The line
+   */
+  const todayMeta = (model: Model, row: RowModel, key: string, tomorrow: boolean) => {
+    const name = model.lists.find((list) => list.id === row.listId)?.name ?? '';
+    const due = row.item.due;
+    const clock = session.clock();
+    const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
+    let word: TemplateResult | string = '';
+    if (key === 'overdue') {
+      // Every to-do here is from an earlier day (todayBlocks), so its day says when, its month
+      // with it where that is not this month's.
+      const day = dueDay(due);
+      word = html`<bdi class="todo-overdue-word"
+        >${day ? weekdayDay(day, clock.language, clock.now) : ''}</bdi
+      >`;
+    } else if (key === 'today' || tomorrow) {
+      // A time passed today says so under Today, in the overdue ink, as a period of the To-dos
+      // view's Today says it: "Overdue, 14:00" (backlog item 559). Not by ink alone.
+      word = row.due.overdue
+        ? html`<bdi class="todo-overdue-word"
+            >${dueText(due, row.due, clock, strings().overdue)}</bdi
+          >`
+        : time
+          ? html`<bdi>${time}</bdi>`
+          : '';
+    } else {
+      word = html`<bdi>${dueText(due, row.due, clock, strings().overdue)}</bdi>`;
+    }
+    return word
+      ? html`<bdi dir="auto">${name}</bdi> · ${word}`
+      : html`<bdi dir="auto">${name}</bdi>`;
+  };
+
+  return { sectionWord, countsOf, todayMeta };
+}
+
+/** What a peek's opener gives it. */
+export interface PeekSpec {
+  /** The block: `list:<id>`, or a Today-mode section's key (`overdue`, `today`, `coming`). */
+  readonly key: string;
+  /** The rows the block held as the peek opened, by key, in its order. */
+  readonly keys: readonly string[];
+  /** The list, for a list's block. */
+  readonly list?: ListModel;
+  /** Whether Coming Up reads Tomorrow. */
+  readonly tomorrow?: boolean;
+  /**
+   * A press on a row's checkbox: its deferred check-off (spec §13.1).
+   *
+   * @param ev - The click
+   * @param row - The row
+   * @param say - Says its outcome in the peek's own status line
+   */
+  press(ev: MouseEvent, row: RowModel, say: (text: string) => void): void;
+  /** Whether a press on a row may have missed it, its row moving under it; never by default. */
+  moving?(opener: Element, ev: MouseEvent): boolean;
+  /**
+   * Opens a row's details above the peek.
+   *
+   * @param inner - Their session
+   * @param opener - The row's details button
+   */
+  openDetails(inner: TodoPopoverSession, opener: Element): void;
+  /** Opens the To-dos view on a destination, where it is reachable; absent where it is not. */
+  route?(destination: string): void;
+  /** Called once the peek has closed, however it closed. */
+  closed(): void;
+}
+
+/**
+ * A block's peek, as the card's Day Panel draws it (`TodoPeek`).
+ *
+ * @param session - The session
+ * @param spec - What its opener gives it
+ * @returns The peek
+ */
+export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
+  const { host, kit } = session;
+  const { html, nothing, repeat } = kit.lit;
+  const strings = () => session.strings();
+  const { sectionWord, countsOf, todayMeta } = peekWords(session);
+  const { key, keys, list, tomorrow = false } = spec;
+  let status = '';
+  /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
+  let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
+  /**
+   * The details open from its rows, until their session ends, once they have closed: focus can
+   * leave them for the page while they are still open, as a confirm group gives way to a spinner
+   * or the panel goes inert on its way out, and the peek under them takes none.
+   */
+  let details = 0;
+  const noteFocus = (ev: FocusEvent) => {
+    const peek = ev.currentTarget as HTMLElement;
+    const row = (ev.target as HTMLElement).closest<HTMLElement>('[data-key]');
+    const root = peek.getRootNode();
+    if (!row || !(root instanceof ShadowRoot)) return;
+    focused = {
+      key: row.dataset.key!,
+      order: [...peek.querySelectorAll<HTMLElement>('.todo-rows > [data-key]')].map(
+        (each) => each.dataset.key!,
+      ),
+      root,
+    };
+  };
+  // Run once the rows are drawn: where the row focus was on has gone and taken focus with it, or
+  // its details closed with their opener gone, the next row's details, the previous one's, Close;
+  // never while details are open over the peek, and again on the next draw where focus could not
+  // move.
+  const handOn = () => {
+    const was = focused;
+    if (!was || details > 0) return;
+    const { root } = was;
+    const drawn = (key: string | undefined) =>
+      key
+        ? root.querySelector<HTMLElement>(`.todo-peek [data-key="${CSS.escape(key)}"] .todo-body`)
+        : null;
+    if (drawn(was.key)) return;
+    const active = deepActive();
+    if (
+      active &&
+      active.isConnected &&
+      active !== document.body &&
+      active !== root.host &&
+      !inClosedDialog(active)
+    ) {
+      focused = undefined;
+      return;
+    }
+    const at = was.order.indexOf(was.key);
+    const target =
+      drawn(was.order.slice(at + 1).find((each) => drawn(each))) ??
+      drawn([...was.order.slice(0, at)].reverse().find((each) => drawn(each))) ??
+      root.querySelector<HTMLElement>('.day-panel-close');
+    target?.focus({ preventScroll: true });
+    // Done where focus moved, unless it moved to a row, which noted itself as it took it.
+    if (target && deepActive() === target && focused === was) focused = undefined;
+  };
+  const say = (text: string) => {
+    status = text;
+    host.requestUpdate();
+  };
+  const live = () => (list ? session.model().lists.find((each) => each.id === list.id) : undefined);
+  const route = spec.route;
+  return {
+    title: () => live()?.name ?? (list ? list.name : sectionWord(key, tomorrow)),
+    // As its header names it, in the heading ink the to-do stylesheet mixes on the panel's title
+    // from `ring`: a list's from its color, Today's from the primary, Overdue's from the warning
+    // color, which a theme's overdue color overrides; Coming Up in the panel's own.
+    titleColor: () =>
+      list || key === 'today'
+        ? 'var(--todo-heading-ink)'
+        : key === 'overdue'
+          ? 'var(--calendar-card-todo-overdue, var(--todo-heading-ink))'
+          : undefined,
+    ring: () =>
+      list
+        ? (live()?.color ?? list.color)
+        : key === 'overdue'
+          ? 'var(--warning-color, #ffa600)'
+          : undefined,
+    head: () => {
+      const s = strings();
+      const language = host.language();
+      const now = session.model();
+      const at = live();
+      const overdue = at ? at.overdueCount : 0;
+      const count = at
+        ? at.available
+          ? at.openCount
+          : 0
+        : (todayBlocks(shownLists(now, new Set(host.hiddenLists())), now.now).find(
+            (each) => each.key === key,
+          )?.count ?? 0);
+      const said = [
+        countText(s.todoCount, language, count),
+        overdue ? countText(s.overdueCount, language, overdue) : '',
+      ].filter(Boolean);
+      return html`${countsOf(overdue, count, true)}<span class="todo-visually-hidden"
+          >${session.inDirection(said.join(', '))}</span
+        >`;
+    },
+    rows: () => {
+      const now = session.model();
+      // A row completed here leaves once its check-off has settled, as on a calendar day (spec
+      // §13.1); one completed elsewhere leaves at once, and a deleted one is gone.
+      const rows = keys
+        .map((each) => findRow(now, each))
+        .filter((row): row is RowModel => !!row && (!row.done || row.intent?.state === 'held'));
+      const clock = session.clock();
+      queueMicrotask(handOn);
+      const meta = (row: RowModel) =>
+        list
+          ? row.item.due.kind === 'none'
+            ? ''
+            : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : nothing}
+                >${dueText(row.item.due, row.due, clock, strings().overdue)}</bdi
+              >`
+          : todayMeta(now, row, key, tomorrow);
+      return html`<div class="todo-surface todo-peek" @focusin=${noteFocus}>
+        <span hidden id="todo-peek-edit"
+          >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
+        >
+        <div class="todo-rows">
+          ${repeat(
+            rows,
+            (row) => row.key,
+            (row) => {
+              const owner = now.lists.find((each) => each.id === row.listId)!;
+              return rowTemplate(session, owner, row, meta(row), {
+                label: list ? undefined : session.label(owner),
+                labelInMeta: true,
+                press: (ev) => spec.press(ev, row, say),
+                open: (opener, ev) => {
+                  if (spec.moving?.(opener, ev) || host.inert()) return;
+                  details += 1;
+                  spec.openDetails(
+                    whenEnded(
+                      itemSession(session, row.listId, row.key, () => host.requestUpdate()),
+                      () => (details -= 1),
+                    ),
+                    opener,
+                  );
+                },
+                prefix: 'todo-peek',
+              });
+            },
+          )}
+        </div>
+        ${rows.length ? nothing : html`<p class="todo-empty">${strings().allDone}</p>`}
+        <span class="todo-visually-hidden" role="status">${status}</span>
+      </div>`;
+    },
+    ...(route && {
+      route: () => route(list ? `list:${list.id}` : sectionRoute(key)),
+    }),
+    closed: () => spec.closed(),
+  };
+}

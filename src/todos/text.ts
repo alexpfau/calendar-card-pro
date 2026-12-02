@@ -216,11 +216,26 @@ export function daysFrom(day: Date, now: number): number {
  * while the language's short date, as the card's toolbar writes it, leads with the weekday:
  * English's "23 Mon" beside "Mon, Nov 23". There the weekday leads, as the spec writes it (§6.5).
  *
+ * Given the moment it is read at, a day in another month names its month instead, as a due ahead
+ * of the week does ("Nov 25", and "Nov 25, 2025" in another year): read under a December page,
+ * "Wed 25" is the 25th of December.
+ *
  * @param day - The date
  * @param language - The card's language
+ * @param now - The moment it is read at; without it, the weekday and day alone
  * @returns The text
  */
-export function weekdayDay(day: Date, language: string): string {
+export function weekdayDay(day: Date, language: string, now?: number): string {
+  if (now !== undefined) {
+    const today = new Date(now);
+    if (day.getFullYear() !== today.getFullYear() || day.getMonth() !== today.getMonth()) {
+      return format(language, {
+        month: 'short',
+        day: 'numeric',
+        ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }),
+      }).format(day);
+    }
+  }
   const parts = format(language, { weekday: 'short', day: 'numeric' }).formatToParts(day);
   const leads =
     format(language, { weekday: 'short', month: 'short', day: 'numeric' }).formatToParts(day)[0]
@@ -232,6 +247,7 @@ export function weekdayDay(day: Date, language: string): string {
 
 /**
  * A due as a row says it (spec §6.4, §7.5): "Overdue, Mon 23" or "Overdue, 08:00" earlier today,
+ * "Overdue, Nov 25" from another month,
  * "Today" or the time today, "Tomorrow", a short weekday within the week, a month and day this
  * year, and the year as well beyond it; a time follows a timed due's day. Empty when undated.
  *
@@ -248,7 +264,7 @@ export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: st
   const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
   const days = daysFrom(day, now);
   if (state.overdue) {
-    return `${overdueWord}, ${days === 0 && time ? time : weekdayDay(day, language)}`;
+    return `${overdueWord}, ${days === 0 && time ? time : weekdayDay(day, language, now)}`;
   }
   if (days === 0) return time || relativeDay(language, 0);
   const date =

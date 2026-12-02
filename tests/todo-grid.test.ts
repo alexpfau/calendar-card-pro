@@ -745,6 +745,33 @@ describe('Grid’s to-dos', () => {
     expect(text($(full, '.todo-grid-mark .todo-grid-overdue'))).toContain('1');
   });
 
+  it('opens Overdue’s peek from its entry, in the band or in today’s header (602)', async () => {
+    const opened = async (card: Card, entry: HTMLElement) => {
+      const shown: string[] = [];
+      card.addEventListener('show-dialog', (ev) =>
+        shown.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag),
+      );
+      expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
+      entry.click();
+      await play(card);
+      expect(shown).toEqual([DAY_PANEL_TAG]);
+      const root = document.body.querySelector(DAY_PANEL_TAG)!.shadowRoot!;
+      expect(text(root.querySelector('#day-panel-day'))).toBe('Overdue');
+      expect($(card, '.todo-view')).toBeNull();
+    };
+    const open = await mount({ todos: { sidebar: 'open' } }, 1600);
+    await opened(open, $(open, 'button.todo-grid-overdue')!);
+    document.body.replaceChildren();
+
+    lists = {
+      [CHORES]: CHORE_ITEMS.filter((item) => !['g1', 'g4', 'g5'].includes(item.uid ?? '')),
+      [SHOPPING]: [],
+    };
+    unlayOut = layOutGrid();
+    const free = await mount({ time_grid: { allday_band_max_rows: 1 }, days_to_show: 4 });
+    await opened(free, $(free, 'button.todo-grid-entry')!);
+  });
+
   it('puts today’s overdue entry right after its date, on the date’s line, keeping its room', async () => {
     unlayOut = layOutGrid();
     const card = await mount({ todos: { sidebar: 'open' } }, 1600);

@@ -207,10 +207,13 @@ todos:
   **⊙ 2** on today's date in List, under the date, and in Columns, beside it in the day's header,
   where the day's weather gives way to it, or **2 overdue** at the top of today in Month and Grid.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
-  weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens the
-  [sidebar](#the-sidebar) on its Overdue section, or the [To-dos view](#the-to-dos-view) on Today
-  where no sidebar fits. A to-do timed earlier today is marked overdue on its own row, on today, and
-  is not in the count.
+  weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
+  with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
+  off there, or press it for its details. The count stays where it is until the panel closes, and
+  the panel's name opens Today in the [To-dos view](#the-to-dos-view), where the card offers it.
+  In the day's panel, the count turns that panel to the overdue to-dos, and **Back** above them,
+  Escape or Home Assistant's Back returns to the day. A to-do timed earlier today is marked overdue
+  on its own row, on today, and is not in the count.
 - On a folded compact List, `compact_events_to_show` counts a day's to-do rows with its events, in
   the order they are drawn, and `compact_days_to_show` counts a day of to-dos alone as a day; see
   [Compact Mode & Event Limits](/features/list-view#compact-mode-event-limits).
@@ -487,7 +490,8 @@ with no time, then **Morning**, **Afternoon** from 12:00 and **Tonight** from 17
 but Overdue ends with **Add item**, so a to-do lands in the part of the day you add it to.
 
 - A to-do timed earlier today stays in its part of the day, marked **Overdue** with its time, and
-  moves to Overdue at midnight. Under Overdue, a to-do shows its day alone.
+  moves to Overdue at midnight. Under Overdue, a to-do shows its day alone, such as **Mon 23**,
+  or its month and day from another month, such as **Nov 25**.
 - From about 1,150 px of room beside the rail, Overdue and Any Time share the first column and each
   part of the day gets one. Narrower, the sections sit in one column. Any Time and every part of
   the day show on every width, empty or not, each with its **Add item**, wherever a list can add
@@ -568,8 +572,8 @@ toolbar:
 
 - The view switcher offers the layouts alone, and without a toolbar the card draws no small
   switcher.
-- The sidebar's headers and headings open nothing. Today's overdue
-  count opens the sidebar where it shows or its button can open it, and is plain text elsewhere.
+- The sidebar's headers and headings open nothing. Today's overdue count still opens its panel of
+  overdue to-dos, whose name then opens nothing either.
 - A to-do without a due date shows only in the sidebar, so a card too narrow for one does not
   show it at all. The [visual editor](/features/editor#to-do-lists) says so, and offers **Add
   To-dos to Switcher**.

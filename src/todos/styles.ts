@@ -2059,7 +2059,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: inherit;
     }
 
-    /* A viewer opening it, by ◧ or the overdue entry, is the one time it fades in (spec 6.9). The
+    /* A viewer opening it, by ◧, is the one time it fades in (spec 6.9). The
        sidebar is drawn again on the way back from the To-dos view, and there it appears at once,
        as the calendar beside it does: fading in, its pictures and names came back after the
        calendar's every time (backlog item 547). */
@@ -2896,6 +2896,45 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* In the Day Panel's head, between its title and its close button. */
     .day-panel-head > .todo-entry {
       flex: none;
+    }
+
+    /* The Day Panel's way back from Overdue's peek to the day under it (backlog item 602), drawn
+       only once a day's entry turns that page, so here rather than in the panel's own stylesheet:
+       a quiet link in the accent's ink above the page's head, as the event popover's own links
+       are, with the panel's buttons' washes. */
+    .day-panel-back {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-block: -4px -2px;
+      margin-inline: -6px 0;
+      padding-block: 4px;
+      padding-inline: 2px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--accent-ink);
+      cursor: pointer;
+    }
+    .day-panel-back svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+    .day-panel-back svg:dir(rtl) {
+      transform: scaleX(-1);
+    }
+    @media (hover: hover) {
+      .day-panel-back:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    .day-panel-back:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
 
     .date-column > .todo-entry-date {
@@ -3869,15 +3908,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-grid-overdue .todo-entry-glyph {
       inline-size: 1.1em;
       block-size: 1.1em;
-    }
-
-    .todo-grid-words {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
 
     @supports not (color: color-mix(in srgb, red, blue)) {

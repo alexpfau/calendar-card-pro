@@ -7,8 +7,9 @@
  * leaves place the rows it hands them, and never draw one.
  *
  * Today leads with one overdue entry while a shown list holds an overdue to-do (spec §4.1). It
- * opens the sidebar in Today mode where the sidebar fits and a viewer may open it, else the
- * To-dos view on Today where that is reachable, and is a status line where neither is.
+ * opens Overdue's peek beside itself (backlog item 602; `peek.ts`), whatever the sidebar and the
+ * To-dos view, and in the Day Panel the panel's own overdue page; it stays drawn while its peek is
+ * open, so checking off the last overdue to-do there leaves the peek where it is.
  */
 
 import type { TemplateResult } from 'lit';
@@ -20,6 +21,7 @@ import { ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
 import { type Model, type RowModel, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
+import { createPeek } from './peek';
 import { checkoffText, itemSession } from './popover';
 import {
   type DayItem,
@@ -38,6 +40,7 @@ import {
 import { ringClicked, ringDown } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
+import { shownLists, todayBlocks } from './sidebar-model';
 import { countText, dayName, relativeDay, timeText } from './text';
 import type { CalendarEventData, EventsByDay } from '../config/types';
 import type {
@@ -47,9 +50,6 @@ import type {
   TodoNarrowMark,
   TodoRows,
 } from '../rendering/todo-seam';
-
-/** Where the overdue entry goes (spec §4.1): the sidebar, the To-dos view, or nowhere. */
-type Route = 'sidebar' | 'view' | null;
 
 /** A calendar day's to-dos, as `composeTodoDays` and `todosOn` attach them; opaque to the card. */
 export interface CalendarDay {
@@ -71,7 +71,6 @@ export interface CalendarDay {
   /** Today's overdue number on every day of a page today is on, for a Day List's header. */
   readonly todayOverdue: number;
   readonly latestFirst: boolean;
-  readonly route: Route;
   /** Whether the sidebar is open, which takes a wide month's entry to the date-row mark. */
   readonly sidebarOpen: boolean;
   /** How a List or Columns day writes an event's time, which its to-dos' times follow. */
@@ -113,13 +112,13 @@ export interface CalendarParts {
  *
  * @param kit - The card's kit
  * @param sessionOf - A host's session, or undefined for a card that is off the page
- * @param route - Takes the overdue entry where it routes, from the host that drew it
+ * @param handoff - Opens the To-dos view on a destination, as the overdue peek's name does
  * @returns The parts
  */
 export function createCalendar(
   kit: TodoKit,
   sessionOf: (host: TodoHost) => Session | undefined,
-  route: (host: TodoHost, to: 'sidebar' | 'view') => void,
+  handoff: (host: TodoHost, destination: string) => void,
 ): CalendarParts {
   const { html, svg, nothing, repeat, directive, Directive } = kit.lit;
 
@@ -237,8 +236,12 @@ export function createCalendar(
   const panels = new WeakMap<Session, { status: string; close?: () => void }>();
   /** The sessions whose calendar days hold to-dos, tracking the input modality until released. */
   const tracking = new WeakSet<Session>();
-  /** Where an overdue entry pressed in the Day Panel routes, once the panel has closed. */
-  const routes = new WeakMap<Session, 'sidebar' | 'view'>();
+  /**
+   * The overdue number today's entry keeps while its peek is open, by session: the last it drew
+   * while anything was overdue, so the entry, the peek's anchor, outlives its last overdue to-do
+   * checked off in the peek, as a sidebar block's "+N more" outlives its last hidden row.
+   */
+  const entryHolds = new WeakMap<Session, { count: number }>();
   /** Where focus goes once the details stacked above a closed Day Panel have closed too. */
   const afterStacked = new WeakMap<Session, () => void>();
 
@@ -338,8 +341,23 @@ export function createCalendar(
     readonly today: string;
   }
 
-  /** A session's to-dos by day, built once per model, filter and day. */
+  /**
+   * A session's to-dos by day, built once per model, filter and day; today's overdue number held
+   * while the entry's peek is open (`entryHolds`).
+   */
   const project = (session: Session): Projection => {
+    const value = projectOnce(session);
+    const hold = entryHolds.get(session);
+    if (!hold) return value;
+    if (value.overdue > 0) {
+      hold.count = value.overdue;
+      return value;
+    }
+    return { ...value, overdue: hold.count, entryPlace: true };
+  };
+
+  /** A session's to-dos by day, built once per model, filter and day. */
+  const projectOnce = (session: Session): Projection => {
     const model = session.model();
     const hidden = session.host.hiddenLists();
     const today = dayKey(new Date());
@@ -392,10 +410,6 @@ export function createCalendar(
       });
   };
 
-  /** Where the overdue entry routes from a host's calendar (spec §4.1, §8.7). */
-  const routeOf = (host: TodoHost, calendar: TodoCalendar): Route =>
-    calendar.sidebar ? 'sidebar' : host.setup().reachable ? 'view' : null;
-
   /** A day's to-dos as the card's layouts carry them. */
   const calendarDay = (
     session: Session,
@@ -416,7 +430,6 @@ export function createCalendar(
       entryPlace: key === projection.today && projection.entryPlace,
       todayOverdue,
       latestFirst: calendar.latestFirst,
-      route: routeOf(session.host, calendar),
       sidebarOpen: calendar.sidebar === 'open',
       time: calendar.time,
     };
@@ -522,8 +535,11 @@ export function createCalendar(
     }
   };
 
-  /** A press on a calendar to-do's checkbox: its check-off in place (spec §4.7, §13.1). */
-  const press = (session: Session, ev: MouseEvent, row: RowModel, inPanel: boolean) => {
+  /**
+   * A press on a calendar to-do's checkbox: its check-off in place (spec §4.7, §13.1), its outcome
+   * said where the press was: the card's status region, the Day Panel's, or a peek's (`say`).
+   */
+  const press = (session: Session, ev: MouseEvent, row: RowModel, say: (text: string) => void) => {
     const { host } = session;
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
@@ -547,9 +563,7 @@ export function createCalendar(
         checkbox: box,
         gate: session.gate(row.listId),
         settled: (settled) =>
-          announce(
-            session,
-            inPanel,
+          say(
             session.inDirection(`${row.item.summary}: ${checkoffText(settled, session.strings())}`),
           ),
       }) ?? 'ignored';
@@ -658,24 +672,39 @@ export function createCalendar(
   };
 
   /**
-   * The overdue entry's press: its route, which from the Day Panel waits until the panel has
-   * closed, since its modal leaves the card inert until then (spec §4.7, §8.7; `panelClosed`).
+   * The overdue entry's press (backlog item 602): Overdue's peek beside it, the to-dos Today mode's
+   * Overdue section holds, each checkable in place and opening its details above, its name opening
+   * the To-dos view on Today where that is reachable. Nothing else moves: no sidebar opens, no
+   * mode changes, nothing is stored. In the Day Panel the card turns the panel's own body to it.
+   * The entry keeps its place while the peek is open (`entryHolds`).
    */
   const pressEntry = (day: CalendarDay, ev: Event) => {
     ev.stopPropagation();
-    const { host } = day.session;
-    if (host.inert() || !day.route) return;
-    const root = (ev.currentTarget as Element).getRootNode();
-    const panel =
-      root instanceof ShadowRoot && root.querySelector('.day-panel')
-        ? (root.host as Element & { closeDialog?(): boolean })
-        : undefined;
-    if (panel?.closeDialog) {
-      routes.set(day.session, day.route);
-      panel.closeDialog();
-      return;
-    }
-    route(host, day.route);
+    const { session } = day;
+    const { host } = session;
+    if (host.inert()) return;
+    const model = session.model();
+    const block = todayBlocks(shownLists(model, new Set(host.hiddenLists())), model.now).find(
+      (each) => each.key === 'overdue',
+    );
+    if (!block) return;
+    const hold = { count: day.overdue };
+    entryHolds.set(session, hold);
+    const peek = createPeek(session, {
+      key: 'overdue',
+      keys: block.rows.map((row) => row.key),
+      press: (pressed, row, say) => press(session, pressed, row, say),
+      moving: (opener, pressed) => missed(session, opener, pressed),
+      openDetails: (inner, opener) => host.openPopover(inner, opener),
+      ...(host.setup().reachable && {
+        route: (destination: string) => handoff(host, destination),
+      }),
+      closed: () => {
+        if (entryHolds.get(session) === hold) entryHolds.delete(session);
+        host.requestUpdate();
+      },
+    });
+    host.openPeek(peek, ev.currentTarget as HTMLElement);
   };
 
   //---------------------------------------------------------------------------
@@ -699,7 +728,8 @@ export function createCalendar(
     time?: CalendarDay['time'],
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
-      press: (ev) => press(day.session, ev, todo.row, inPanel),
+      press: (ev) =>
+        press(day.session, ev, todo.row, (text) => announce(day.session, inPanel, text)),
       open: (anchor, ev) => {
         if (!missed(day.session, anchor, ev)) open(day.session, todo, anchor, inPanel);
       },
@@ -710,8 +740,8 @@ export function createCalendar(
   /**
    * Today's overdue entry: "⊙ N" on its warning tint, its words kept for assistive technology
    * alone, on today's date in List and Columns (backlog item 493), and beside the day's title in the
-   * Day Panel and the Day List (backlog item 553). A button where it routes, a status line where
-   * not (spec §4.1).
+   * Day Panel and the Day List (backlog item 553). A button that opens Overdue's peek (backlog item
+   * 602), wherever it is drawn.
    */
   const datedEntry = (day: CalendarDay) => {
     const { session } = day;
@@ -720,26 +750,19 @@ export function createCalendar(
       ><span class="todo-entry-count" aria-hidden="true"
         >${session.inDirection(String(day.overdue))}</span
       >`;
-    if (!day.route) {
-      return html`<span class="todo-entry todo-entry-date todo-cal" data-todo-day=${day.key}
-        >${inner}</span
-      >`;
-    }
     return html`<button
       type="button"
       class="todo-entry todo-entry-date todo-cal todo-target"
       data-todo-day=${day.key}
       data-todo-focus="entry"
-      aria-label=${session.inDirection(`${words}${separator(session)}${todoPanelName(session)}`)}
+      aria-haspopup="dialog"
+      aria-label=${session.inDirection(words)}
       @click=${(ev: Event) => pressEntry(day, ev)}
       .calendarCardDaySlot=${COVERED}
     >
       ${inner}
     </button>`;
   };
-
-  /** Home Assistant's "To-do lists" (`panel.todo`). */
-  const todoPanelName = (session: Session) => session.ha('panel.todo', 'To-do lists');
 
   /** The day's items in the order a layout draws them. */
   const itemsOf = (
@@ -982,37 +1005,25 @@ export function createCalendar(
       );
     } else if (plan.entryTrack !== undefined) {
       const id = monthId(day, 'entry');
-      if (day.route) owns.push(id);
+      owns.push(id);
       add(
         'entry',
-        day.route
-          ? html`<div
-              class="month-line todo-line todo-entry-line todo-cal todo-target"
-              id=${id}
-              role="button"
-              tabindex="-1"
-              style=${at(plan.entryTrack)}
-              aria-label=${session.inDirection(
-                `${overdueWords(session, day.overdue)}${separator(session)}${todoPanelName(session)}`,
-              )}
-              data-todo-day=${day.key}
-              @click=${(ev: Event) => pressEntry(day, ev)}
-              .calendarCardDaySlot=${COVERED}
-            >
-              ${glyph()}<span class="month-line-title"
-                >${session.inDirection(overdueWords(session, day.overdue))}</span
-              >
-            </div>`
-          : html`<div
-              class="month-line todo-line todo-entry-line todo-cal"
-              id=${id}
-              style=${at(plan.entryTrack)}
-              data-todo-day=${day.key}
-            >
-              ${glyph()}<span class="month-line-title"
-                >${session.inDirection(overdueWords(session, day.overdue))}</span
-              >
-            </div>`,
+        html`<div
+          class="month-line todo-line todo-entry-line todo-cal todo-target"
+          id=${id}
+          role="button"
+          tabindex="-1"
+          aria-haspopup="dialog"
+          style=${at(plan.entryTrack)}
+          aria-label=${session.inDirection(overdueWords(session, day.overdue))}
+          data-todo-day=${day.key}
+          @click=${(ev: Event) => pressEntry(day, ev)}
+          .calendarCardDaySlot=${COVERED}
+        >
+          ${glyph()}<span class="month-line-title"
+            >${session.inDirection(overdueWords(session, day.overdue))}</span
+          >
+        </div>`,
       );
     }
     for (const { todo, track } of plan.lines) {
@@ -1085,10 +1096,8 @@ export function createCalendar(
     // number's tile.
     if (plan.markOverdue) {
       const overdueId = monthId(day, 'mark');
-      if (plan.markOverdue && day.route) owns.push(overdueId);
-      const overdueName = session.inDirection(
-        `${overdueWords(session, day.overdue)}${separator(session)}${todoPanelName(session)}`,
-      );
+      owns.push(overdueId);
+      const overdueName = session.inDirection(overdueWords(session, day.overdue));
       const week = cell.column === 0 && cell.weekNumber !== null ? String(cell.weekNumber) : '';
       add(
         'mark',
@@ -1098,26 +1107,19 @@ export function createCalendar(
           data-todo-day=${day.key}
           data-week=${week || nothing}
         >
-          ${
-            day.route
-              ? html`<span
-                  class="todo-mark-overdue todo-target"
-                  id=${overdueId}
-                  role="button"
-                  tabindex="-1"
-                  aria-label=${overdueName}
-                  @click=${(ev: Event) => pressEntry(day, ev)}
-                  .calendarCardDaySlot=${COVERED}
-                  >${glyph()}<span class="todo-mark-overdue-n"
-                    >${session.inDirection(String(day.overdue))}</span
-                  ></span
-                >`
-              : html`<span class="todo-mark-overdue" aria-hidden="true"
-                  >${glyph()}<span class="todo-mark-overdue-n"
-                    >${session.inDirection(String(day.overdue))}</span
-                  ></span
-                >`
-          }<span class="todo-mark-room" aria-hidden="true"
+          ${html`<span
+            class="todo-mark-overdue todo-target"
+            id=${overdueId}
+            role="button"
+            tabindex="-1"
+            aria-haspopup="dialog"
+            aria-label=${overdueName}
+            @click=${(ev: Event) => pressEntry(day, ev)}
+            .calendarCardDaySlot=${COVERED}
+            >${glyph()}<span class="todo-mark-overdue-n"
+              >${session.inDirection(String(day.overdue))}</span
+            ></span
+          >`}<span class="todo-mark-room" aria-hidden="true"
             >${
               cell.monthText
                 ? html`<span class="todo-mark-room-month">${cell.monthText}</span>`
@@ -1161,7 +1163,6 @@ export function createCalendar(
     checkRing,
     pressEntry,
     overdueWords,
-    todoPanelName,
     separator,
     moreText,
     moreParts,
@@ -1535,8 +1536,6 @@ export function createCalendar(
       if (!session) return;
       const panel = panels.get(session);
       panels.delete(session);
-      const to = routes.get(session);
-      routes.delete(session);
       // Its anchor gone, focus goes to the day it opened for, else the card's terminal target
       // (spec §4.7), where closing has left it nowhere: once the details stacked above it have
       // played their way out too, since until then focus is theirs.
@@ -1561,12 +1560,8 @@ export function createCalendar(
           undefined;
         (focusable(day) ?? session.focusTarget()).focus({ preventScroll: true });
       };
-      if (panel?.close && !to && lost) afterStacked.set(session, toDay);
+      if (panel?.close && lost) afterStacked.set(session, toDay);
       panel?.close?.();
-      if (to) {
-        route(host, to);
-        return;
-      }
       if (!panel?.close) toDay();
     },
   };
