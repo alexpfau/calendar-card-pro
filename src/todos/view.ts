@@ -129,6 +129,8 @@ export interface ViewSurface extends TodoSurfaceHandle {
    * brings its first group after today into view and focus goes to that group's heading.
    */
   handoff(destination: string, anchor?: string): void;
+  /** Shows the picked row's list and unfolds Completed when needed. */
+  reveal(row: RowModel): void;
   /** Whether a list can take a new to-do. */
   canAdd(): boolean;
 }
@@ -246,6 +248,7 @@ export function createView(
   const kept = new Map<string, KeptRow>();
   const unfolded = new Set<string>();
   const pages = new Map<string, number>();
+  let revealKey: string | undefined;
   const clears = new Map<string, ClearProgress>();
   const positions = new Map<string, string>();
   const movedAt = new Map<string, number>();
@@ -756,7 +759,15 @@ export function createView(
     meta: (row: RowModel) => TemplateResult | string,
     side: 'open' | 'done' = 'open',
   ): TemplateResult => {
-    const shown = pages.get(group) ?? PAGE_ROWS;
+    let shown = pages.get(group) ?? PAGE_ROWS;
+    if (revealKey !== undefined) {
+      const at = rows.findIndex((row) => row.key === revealKey);
+      if (at >= 0) {
+        shown = Math.max(shown, (Math.floor(at / PAGE_ROWS) + 1) * PAGE_ROWS);
+        pages.set(group, shown);
+        revealKey = undefined;
+      }
+    }
     const drawn = rows.slice(0, shown);
     const now = Date.now();
     drawn.forEach((row, index) => {
@@ -1800,6 +1811,12 @@ export function createView(
       if (!known(next)) return;
       handoff(next, false, from);
       fadePane = false;
+    },
+    reveal(row) {
+      revealKey = row.key;
+      if (row.done) unfolded.add(row.listId);
+      choose(`list:${row.listId}`, false, false);
+      focusTitle = fadePane = false;
     },
     canAdd: () => session.model().lists.some((list) => list.can.add),
 

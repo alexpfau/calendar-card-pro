@@ -95,7 +95,7 @@ const ROWS = [
 function stubSource(rows = ROWS, state: { loading?: boolean; failed?: string[] } = {}) {
   const handle: { current?: SearchPanelHandle } = {};
   const gone = vi.fn();
-  const pick = vi.fn<(id: string, result?: Element) => void>();
+  const pick = vi.fn<(id: string) => void>();
   const source: SearchSource & { loading: boolean; failed: string[]; rows: Search.SearchRow[] } = {
     rows,
     loading: state.loading ?? false,
@@ -518,28 +518,33 @@ describe('a press', () => {
     expect(panel.closed).toHaveBeenCalledTimes(1);
   });
 
-  it('on a result that opens above it picks it there, keeping the panel and its query (604)', async () => {
-    const panel = await open();
-    const above = 'Dentist cleaning@2026-06-10T09:00:00.000Z';
-    panel.source.stacks = (id) => id === above;
-    await panel.type('dent');
-
-    const option = panel.options()[2];
-    option.click();
+  it.each(['click', 'Enter'])('closes before picking a to-do by %s', async (method) => {
+    const todo: Search.SearchRow = {
+      ...row('2026-06-20T09:00:00.000Z', 'Water the plants'),
+      id: 'todo:plants',
+      todo: {
+        listId: 'todo.chores',
+        key: 'plants',
+        done: false,
+        overdue: false,
+        dated: true,
+        word: 'To-do',
+      },
+    };
+    const stub = stubSource([todo]);
+    const panel = await open({}, { source: stub });
+    await panel.type('water');
+    if (method === 'click') panel.options()[0].click();
+    else {
+      await panel.key('ArrowDown');
+      await panel.key('Enter');
+    }
     await panel.el.updateComplete;
-    expect(panel.pick).toHaveBeenCalledWith(above, option);
-    expect(panel.closed).not.toHaveBeenCalled();
-    expect(panel.dialog().open).toBe(true);
-    expect(panel.field().value).toBe('dent');
-
-    // Enter on it does the same, beside the option the keyboard is on.
-    await panel.key('ArrowDown');
-    await panel.key('ArrowDown');
-    await panel.key('ArrowDown');
-    await panel.key('Enter');
-    const selected = panel.root.querySelector('[role="option"][aria-selected="true"]');
-    expect(panel.pick).toHaveBeenLastCalledWith(above, selected);
-    expect(panel.closed).not.toHaveBeenCalled();
+    expect(panel.pick).toHaveBeenCalledWith(todo.id);
+    expect(panel.closed).toHaveBeenCalledTimes(1);
+    expect(panel.closed.mock.invocationCallOrder[0]).toBeLessThan(
+      panel.pick.mock.invocationCallOrder[0],
+    );
   });
 
   it('empties the field from its ✕ and keeps focus there, where Close is the button beside it', async () => {

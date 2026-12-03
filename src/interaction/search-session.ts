@@ -84,12 +84,11 @@ export interface SearchHost {
 /** What a search tells the card. */
 export interface SearchEvents {
   /**
-   * A result was picked: page the card to it, and ring it; or for a to-do, open its details.
+   * A result was picked: reveal its row and ring it.
    *
    * @param row - The result
-   * @param result - Its option, where a to-do's details open above the panel beside it
    */
-  picked(row: Search.SearchRow, result?: Element): void;
+  picked(row: Search.SearchRow): void;
   /** The panel has closed, and focus has gone back where it was. */
   gone(): void;
 }
@@ -343,13 +342,9 @@ export class SearchSession implements SearchSource {
     };
   }
 
-  pick(id: string, result?: Element): void {
+  pick(id: string): void {
     const row = this._row(id);
-    if (row) this._events.picked(row, result);
-  }
-
-  stacks(id: string): boolean {
-    return !!this._row(id)?.todo;
+    if (row) this._events.picked(row);
   }
 
   /**

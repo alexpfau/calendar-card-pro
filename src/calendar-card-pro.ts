@@ -1926,6 +1926,11 @@ class CalendarCardPro extends LitElement {
         return [...this._activeHiddenCalendars].filter((id) => lists.has(id));
       },
       openTodos: (destination) => this._showTodos(true, { destination }),
+      openSearchSidebar: () => {
+        if (!this._drawsSidebar && this._drawsTodosButton) this._toggleLeft();
+        return this._drawsSidebar;
+      },
+      openSearchDay: (day) => this._pickSearchDay(day),
       showLists: () => this._showLists(),
       calendar: () => this._todoCalendar(),
       emptyDay: (date) =>
@@ -2377,7 +2382,7 @@ class CalendarCardPro extends LitElement {
   /** Whether the To-dos view showed as the search panel opened (`_syncSearchBody`). */
   private _searchBody = false;
 
-  /** The to-do a search picked, whose details open once the panel has gone (`_searchGone`). */
+  /** The to-do a search picked, revealed once the panel has gone (`_searchGone`). */
   private _searchTodoPick: Search.SearchRow | null = null;
 
   /**
@@ -7709,6 +7714,7 @@ class CalendarCardPro extends LitElement {
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     this._syncSearchRing();
+    this._todos?.searchUpdated?.(this._todoHost);
     this._syncSearchBody();
     this._syncMonthFocus();
     Legend.markShortenedChips(this.renderRoot);
@@ -13425,10 +13431,12 @@ class CalendarCardPro extends LitElement {
       return;
     }
     const session = (this._search ??= new SearchSession(() => this._searchHost(), {
-      picked: (row, result) => this._pickSearchResult(row, result),
+      picked: (row) => this._pickSearchResult(row),
       gone: () => this._searchGone(),
     }));
     if (session.isOpen) return;
+    this._searchTodoPick = null;
+    this._todos?.cancelSearchReveal?.(this._todoHost);
     this._searchBody = this._showsTodos;
     session.prepare();
 
@@ -13509,28 +13517,15 @@ class CalendarCardPro extends LitElement {
    * discloses (`render`, `_syncSearchRing`).
    *
    * @param row - The result picked
-   * @param result - Its option in the panel, for a to-do's details to open beside
    */
-  private _pickSearchResult(row: Search.SearchRow, result?: Element): void {
+  private _pickSearchResult(row: Search.SearchRow): void {
     // An earlier pick's ring, still waiting for its page, would otherwise open its day later.
     this._settleSearchRing();
     if (row.todo) {
-      // A to-do's details open above the panel, beside the result, which keeps its query, and give
-      // focus back to it (backlog item 604); nothing pages. Picked with no result to open beside,
-      // they open once the panel has gone and focus is back on the magnifier (`_searchGone`).
-      if (result) this._todos?.openTodo?.(this._todoHost, row, result);
-      else this._searchTodoPick = row;
+      this._searchTodoPick = row;
       return;
     }
-    this._pickDate(row.day);
-    if (this.effectiveView === 'month' && !this._isBeingEdited) {
-      // After the page, which lets go of a selection made on another.
-      this._monthSelection = MonthDay.monthSelectionOf(
-        Paging.pageStart(row.day),
-        this._pageRequested,
-      );
-      this._monthFocusDay = row.day;
-    }
+    this._pickSearchDay(row.day);
     this._searchRing = {
       target: row.target,
       page: this._pageRequested,
@@ -13541,6 +13536,16 @@ class CalendarCardPro extends LitElement {
     };
     Logger.debug(`Search: paging to ${row.day} to ring a result`);
     this.requestUpdate();
+  }
+
+  /** Pages to a search result's day and selects it in Month. */
+  private _pickSearchDay(day: string): void {
+    this._pickDate(day);
+    if (this.effectiveView === 'month' && !this._isBeingEdited) {
+      // After the page, which lets go of a selection made on another.
+      this._monthSelection = MonthDay.monthSelectionOf(Paging.pageStart(day), this._pageRequested);
+      this._monthFocusDay = day;
+    }
   }
 
   /**
@@ -13554,10 +13559,7 @@ class CalendarCardPro extends LitElement {
         this._searchPanelGone = true;
         const todo = this._searchTodoPick;
         this._searchTodoPick = null;
-        if (todo) {
-          const magnifier = this.renderRoot.querySelector<HTMLElement>('.search-button');
-          this._todos?.openTodo?.(this._todoHost, todo, magnifier ?? undefined);
-        }
+        if (todo) this._todos?.revealSearchTodo?.(this._todoHost, todo);
         this.requestUpdate();
       }),
     );
