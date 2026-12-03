@@ -29,6 +29,7 @@ import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as ColorMix from '../utils/color-mix';
+import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
@@ -1346,15 +1347,47 @@ export function renderBanner(
               titleDir,
             )
           : lasts
-            ? html`<span class="grid-banner-title" dir=${titleDir ?? nothing}
+            ? html`<span
+                  class="grid-banner-title"
+                  dir=${titleDir ?? nothing}
+                  style=${titleStyle(event)}
                   >${bannerTitle(event)}</span
                 >${duration}`
-            : html`<span class="grid-banner-title" dir=${titleDir ?? nothing}
+            : html`<span
+                class="grid-banner-title"
+                dir=${titleDir ?? nothing}
+                style=${titleStyle(event)}
                 >${bannerTitle(event)}</span
               >`
       }
     </div>
   `;
+}
+
+/**
+ * The color a calendar sets on its own for its events' text, where it sets one the title can
+ * take: not unset, and not the accent, which the banner already reads through the card's
+ * Event Color and its accent ink.
+ *
+ * @param event - The banner's event
+ * @returns The calendar's own color, or `undefined` where the card's Event Color applies
+ */
+function ownTitleColor(event: Types.CalendarEventData): string | undefined {
+  const color = event._matchedConfig?.color;
+  return color && !EntityColors.isAccentTextSentinel(color) ? color : undefined;
+}
+
+/**
+ * The inline style of a banner's title: a calendar's own `color`, as a row, a block and a
+ * month's line color their titles. Nothing where it sets none, so the title reads the card's
+ * Event Color through the stylesheet as it always has.
+ *
+ * @param event - The banner's event
+ * @returns The style attribute value, or `nothing`
+ */
+function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
+  const color = ownTitleColor(event);
+  return color ? `color: ${color};` : nothing;
 }
 
 /**
@@ -1365,7 +1398,7 @@ export function renderBanner(
  */
 function bannerTitle(event: Types.CalendarEventData): TemplateResult | string {
   return event._privateTitle
-    ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
+    ? html`${PrivateLock.renderRowLock(ownTitleColor(event))}${event.summary ?? ''}`
     : (event.summary ?? '');
 }
 
@@ -1483,7 +1516,8 @@ function renderTimedBannerContent(
       aria-hidden="true"
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class="grid-banner-title" dir=${titleDir ?? nothing}>${bannerTitle(event)}</span
+      <span class="grid-banner-title" dir=${titleDir ?? nothing} style=${titleStyle(event)}
+        >${bannerTitle(event)}</span
       >${duration}
       ${
         times.end === null

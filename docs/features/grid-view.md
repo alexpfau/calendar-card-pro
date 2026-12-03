@@ -408,7 +408,8 @@ time_grid:
   continuing past the card's edge. An end where the event really starts or finishes is
   rounded into a full pill.
 - All-day banners show the title only, filled with the calendar's color and with no accent bar.
-  They follow background opacity and past-event dimming, but time badges, location,
+  The title takes the calendar's own [`color`](/features/core-settings#available-options-for-entity-configuration-objects)
+  where one is set, and the card's `event_color` where it is not. They follow background opacity and past-event dimming, but time badges, location,
   description, event weather, countdowns, progress bars and label icons stay out of the band.
   A timed banner adds its start and end times and nothing else. With
   [`show_duration`](/features/event-content#event-duration) either kind adds the event's length
