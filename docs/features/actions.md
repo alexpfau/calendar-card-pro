@@ -763,7 +763,8 @@ tap_action:
   closes, and the card it opened from stays as it was.
 - **Its size** is the whole screen on a phone, below 600 pixels wide or 500 tall, and otherwise
   92% of the screen, up to 1600 pixels wide, and never under 720 pixels where the screen is that
-  wide, so a card that showed the To-dos sidebar keeps it. On a phone it keeps clear of the home indicator at
+  wide, so a card that showed the To-dos sidebar keeps it, and no narrower than the card it opened from
+  when that showed the sidebar docked. On a phone it keeps clear of the home indicator at
   the bottom of the screen, and a month's list scrolls under it.
 
 The toolbar's own [Open Full Size button](/features/header-toolbar#opening-the-card-full-size)

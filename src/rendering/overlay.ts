@@ -68,6 +68,11 @@ export interface OverlayParams {
   hidden: ReadonlyArray<string>;
   /** The opener's to-do state, from a card with lists alone (`OverlayFrame.todos`). */
   todos?: OverlayTodos;
+  /**
+   * The opener's own width in CSS pixels, where it drew a docked sidebar: the overlay then keeps at
+   * least that width, so the layouts that need more than the sidebar's floor to dock it still do.
+   */
+  dockWidth?: number;
   /** The overlay's accessible name: the card's title, or its first calendar's name. */
   label: string;
   /**
@@ -332,6 +337,11 @@ export class CardOverlay extends Shell.PopoverShell {
       <dialog
         class="overlay"
         data-docks=${params.todos ? '' : nothing}
+        style=${
+          params.dockWidth && params.dockWidth > 0
+            ? `--overlay-dock-width: ${Math.ceil(params.dockWidth)}px`
+            : nothing
+        }
         aria-label=${params.label || nothing}
         @cancel=${this._onCancel}
         @pointerdown=${this._onPointerDown}
@@ -426,11 +436,16 @@ export class CardOverlay extends Shell.PopoverShell {
       outline: none;
     }
     /* An opener with lists keeps its sidebar: never narrower than the width it docks on, where the
-       screen is as wide as that, which 92% of it is not in a band just above. A card without lists
-       draws as it always did. */
+       screen is as wide as that, which 92% of it is not in a band just above. One that drew the
+       sidebar docked is never narrower than itself either, capped at the screen, since a layout
+       may need more than the floor to dock it. A card without lists draws as it always did. */
     @media (min-width: 600px) and (min-height: 500px) {
       dialog[data-docks] {
-        width: min(max(92vw, ${DOCK_MIN_WIDTH}px), 100vw, ${MAX_WIDTH}px);
+        width: min(
+          max(92vw, ${DOCK_MIN_WIDTH}px, var(--overlay-dock-width, 0px)),
+          100vw,
+          max(${MAX_WIDTH}px, var(--overlay-dock-width, 0px))
+        );
       }
     }
     @media (max-width: 599.98px), (max-height: 499.98px) {

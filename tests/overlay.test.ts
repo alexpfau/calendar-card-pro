@@ -920,8 +920,16 @@ describe('how the overlay opens and closes', () => {
     expect(width('', 'dialog')).toBe(`min(92vw, ${MAX_WIDTH}px)`);
     // One with lists never goes under the floor, in the screens that are not a phone's.
     const rule = width('@media (min-width: 600px) and (min-height: 500px)', 'dialog[data-docks]')!;
-    expect(rule).toBe(`min(max(92vw, ${DOCK_MIN_WIDTH}px), 100vw, ${MAX_WIDTH}px)`);
-    const widthAt = (vw: number) => Math.min(Math.max(vw * 0.92, DOCK_MIN_WIDTH), vw, MAX_WIDTH);
+    expect(rule.replace(/\s+/g, ' ')).toBe(
+      `min( max(92vw, ${DOCK_MIN_WIDTH}px, var(--overlay-dock-width, 0px)), 100vw, max(${MAX_WIDTH}px, var(--overlay-dock-width, 0px)) )`,
+    );
+    const widthAt = (vw: number, dock = 0) =>
+      Math.min(Math.max(vw * 0.92, DOCK_MIN_WIDTH, dock), vw, Math.max(MAX_WIDTH, dock));
+    // An opener that docked its sidebar at 1,120px stays that wide on a 1,120px screen, which
+    // 92% of it, 1,030px, is not; on a narrower one it is the screen.
+    expect(widthAt(1120)).toBe(1030.4);
+    expect(widthAt(1120, 1120)).toBe(1120);
+    expect(widthAt(1000, 1120)).toBe(1000);
     for (const vw of [720, 747, 783, 800])
       expect(widthAt(vw)).toBeGreaterThanOrEqual(DOCK_MIN_WIDTH);
     expect(widthAt(1000)).toBe(920);
@@ -947,6 +955,32 @@ describe('how the overlay opens and closes', () => {
     overlay = element;
     await settle();
     expect(element.shadowRoot!.querySelector('dialog')!.hasAttribute('data-docks')).toBe(true);
+  });
+
+  it("carries the opener's docked width to the dialog, and nothing without one", async () => {
+    const open = async (extra: Record<string, unknown>) => {
+      document.body.replaceChildren();
+      const element = document.createElement(OVERLAY_TAG) as OverlayUnderTest;
+      element.hass = hass();
+      element.showDialog({
+        cardTag: 'calendar-card-pro-dev',
+        config: { entities: [ANNA], view: 'month' },
+        day: null,
+        hidden: [],
+        label: 'Family',
+        pointer: true,
+        todos: { sidebarOpen: true },
+        ...extra,
+      } as unknown as OverlayParams);
+      document.body.appendChild(element);
+      overlay = element;
+      await settle();
+      return element.shadowRoot!.querySelector('dialog')!;
+    };
+    expect((await open({ dockWidth: 1119.2 })).style.getPropertyValue('--overlay-dock-width')).toBe(
+      '1120px',
+    );
+    expect((await open({})).style.getPropertyValue('--overlay-dock-width')).toBe('');
   });
 
   it('opens exactly as the popovers do', () => {

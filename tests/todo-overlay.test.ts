@@ -485,8 +485,11 @@ describe('the full-size card of a card with lists', () => {
     card.shadowRoot!.querySelector<HTMLElement>('.todos-button')!.click();
     await settle([card]);
     expect(card.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
+    // It hands its own width over, so the overlay is never narrower than it while it docked one.
+    vi.spyOn(card, 'getBoundingClientRect').mockReturnValue({ width: 1119.2 } as DOMRect);
     const phone = await overlay(card, at, 390);
     expect((last().dialogParams.todos as TodoConfig.OverlayTodos).sidebarOpen).toBe(true);
+    expect(last().dialogParams).toHaveProperty('dockWidth', 1119.2);
     expect(phone.shadowRoot!.querySelector('.todo-sidebar')).toBeNull();
     document.body.querySelector(OVERLAY_TAG)?.remove();
     const wide = await overlay(card, at, 1100);
@@ -539,6 +542,7 @@ describe('the full-size card of a card with lists', () => {
     expect(card.shadowRoot!.querySelector('.todo-sidebar')).toBeNull();
     const inner = await overlay(card, at, 1100);
     expect(last().dialogParams.todos).not.toHaveProperty('sidebarOpen');
+    expect(last().dialogParams).not.toHaveProperty('dockWidth');
     expect(inner.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
   });
 
