@@ -347,8 +347,8 @@ describe('opening the overlay', () => {
   });
 
   it('counts the rows below where its list comes to rest in a pill, which pages down', async () => {
-    // A phone's overlay with a mouse; the list's box 200 pixels tall from 400, keeping 50 at its
-    // foot where its rows come to rest, at 550, and each row 50 tall from its top, scrolled.
+    // A phone's overlay; the list's box 200 pixels tall from 400, keeping 50 at its foot where its
+    // rows come to rest, at 550, and each row 50 tall from its top, scrolled.
     const realRect = HTMLElement.prototype.getBoundingClientRect;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
@@ -397,19 +397,11 @@ describe('opening the overlay', () => {
     expect(opened.hasAttribute('in-overlay')).toBe(true);
     expect(card.hasAttribute('in-overlay')).toBe(false);
     const box = opened.shadowRoot!.querySelector<HTMLElement>('.month-day-list-rows.scrolls')!;
-    const pill = () =>
-      opened.shadowRoot!.querySelector<HTMLButtonElement>('.month-day-list-below:not([data-idle])');
+    const pill = () => opened.shadowRoot!.querySelector<HTMLButtonElement>('.month-day-list-below');
     // Six rows ending at 450 to 700: the three past 550 are below.
     expect(pill()!.textContent!.trim()).toBe('+3 more');
     expect(pill()!.getAttribute('aria-hidden')).toBe('true');
     expect(pill()!.getAttribute('tabindex')).toBe('-1');
-    // The pill stands in a strip of its own after the box, so no row scrolls under it, and the
-    // strip is there with the pill gone, so the box keeps its height as the pill comes and goes.
-    const slot = () => opened.shadowRoot!.querySelector('.month-day-list-below-slot');
-    expect(box.contains(pill())).toBe(false);
-    expect(slot()!.previousElementSibling).toBe(box);
-    expect(slot()!.contains(pill())).toBe(true);
-    const drawn = () => slot()!.querySelector<HTMLButtonElement>('.month-day-list-below');
 
     const scrolled = async (top: number) => {
       box.scrollTop = top;
@@ -422,8 +414,6 @@ describe('opening the overlay', () => {
     // fractional scroll can leave it.
     await scrolled(150);
     expect(pill()).toBe(null);
-    expect(slot()).not.toBe(null);
-    expect(drawn()!.hasAttribute('data-idle')).toBe(true);
 
     // A press pages down, and another day's list starts at its top.
     await scrolled(0);

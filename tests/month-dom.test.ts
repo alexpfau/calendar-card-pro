@@ -271,7 +271,6 @@ beforeEach(() => {
 
 afterEach(() => {
   if (vi.isMockFunction(window.getComputedStyle)) vi.mocked(window.getComputedStyle).mockRestore();
-  if (vi.isMockFunction(window.matchMedia)) vi.mocked(window.matchMedia).mockRestore();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -479,36 +478,32 @@ describe('events in the cells', () => {
     expect(week().querySelectorAll('.month-more')).toHaveLength(0);
   });
 
-  it('takes two lines for "+N more" under a finger, the words centered in them', async () => {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) => ({ matches: query.includes('coarse'), media: query }) as MediaQueryList,
-    );
-    const card = await mount();
-    const week = () => month(card).querySelectorAll('.month-week')[2];
-    await withCapacity(card, 6);
-    const titles = () =>
-      linesIn(week(), '2').map((line) => text(line.querySelector('.month-line-title')));
-
-    // Five on six lines show all five; at four lines a mouse's "+2 more" would show three.
-    await withCapacity(card, 4);
-    expect(titles()).toEqual(['Standup', 'Review']);
-    const button = week().querySelector<HTMLButtonElement>('.month-more')!;
-    expect(button.style.alignSelf).toBe('stretch');
-    expect(button.style.gridRow).toBe('4 / span 2');
-    expect(button.style.minHeight).toBe('calc(2 * (1.2em + 2px))');
-    expect(text(button.querySelector('.month-more-text'))).toBe('+3 more');
-    expect(button.getAttribute('aria-label')).toBe('+3 more, Tuesday, November 10');
-
-    vi.mocked(window.matchMedia).mockRestore();
-
-    // A mouse keeps one line, as before, with no wrapper.
-    const mouse = await mount();
-    await withCapacity(mouse, 4);
-    const plain = month(mouse)
-      .querySelectorAll('.month-week')[2]
-      .querySelector<HTMLElement>('.month-more')!;
-    expect(plain.getAttribute('style')).toBe('grid-column: 2; grid-row: 5;');
-    expect(plain.querySelector('.month-more-text')).toBe(null);
+  it('shows as many lines under a finger as under a mouse, "+N more" in one line', async () => {
+    const lines = async (coarse: boolean) => {
+      document.body.replaceChildren();
+      const media = vi
+        .spyOn(window, 'matchMedia')
+        .mockImplementation(
+          (query: string) =>
+            ({ matches: coarse && query.includes('pointer: coarse') }) as MediaQueryList,
+        );
+      try {
+        const card = await mount();
+        const week = month(card).querySelectorAll('.month-week')[2];
+        const more = week.querySelector<HTMLButtonElement>('.month-more')!;
+        return [
+          linesIn(week, '2').length,
+          text(more),
+          more.style.gridRow,
+          // Nothing in the card's own styles sizes anything for a coarse pointer.
+          cardStyles.cssText.includes('pointer: coarse'),
+        ];
+      } finally {
+        media.mockRestore();
+      }
+    };
+    expect(await lines(true)).toEqual(await lines(false));
+    expect(await lines(true)).toEqual([3, '+2 more', '5', false]);
   });
 
   it('keeps a press on "+N more" from reaching the card', async () => {

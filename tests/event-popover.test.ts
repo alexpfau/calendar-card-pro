@@ -1,12 +1,10 @@
-import type { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { declarations } from './helpers/css-declarations';
 import { fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
 import type { PopoverParams } from '../src/interaction/popover-model';
-import { BEAK_EDGE, EVENT_POPOVER_TAG, EventPopover } from '../src/rendering/event-popover';
+import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
 
 /**
@@ -3095,22 +3093,5 @@ describe('lists of choices', () => {
     expect(lists.length).toBeGreaterThanOrEqual(2);
     expect(lists.every((count) => count > 1)).toBe(true);
     expect(root.querySelector('.cell.calendar select')).not.toBeNull();
-  });
-});
-
-describe('the buttons under a finger', () => {
-  it('are 44px tall where the pointer is coarse, the confirmations’ too, and 28px and 30px otherwise', () => {
-    const sheet = declarations((EventPopover.styles as CSSResult).cssText);
-    const height = (at: string[], selectors: string[]) =>
-      sheet.find(
-        (d) =>
-          d.property === 'height' &&
-          d.at.join() === at.join() &&
-          selectors.every((selector, index) => d.selectors[index] === selector),
-      )?.value;
-
-    expect(height([], ['.btn'])).toBe('28px');
-    expect(height([], ['.ask .btn'])).toBe('30px');
-    expect(height(['@media (pointer: coarse)'], ['.btn', '.ask .btn'])).toBe('44px');
   });
 });
