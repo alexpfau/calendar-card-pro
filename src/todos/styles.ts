@@ -2942,7 +2942,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .month-day-table td.todo-cell .todo-title,
     .column-events > .todo-cell .todo-title {
       margin-block-start: calc(-0.175em - var(--todo-ink-shift, 0em));
-      font-weight: 500;
+      font-weight: var(--calendar-card-font-weight-event, 500);
       line-height: 1.2;
       color: var(--calendar-card-color-event, var(--primary-text-color));
     }
@@ -3873,6 +3873,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-event);
     }
 
+    /* The time stands as far from the title as an event's does, its 4px, the line's gap taken
+       back as the label's is (backlog item 680). The box is in the line's font, so the gap it
+       takes back is the line's to the pixel; its digits take the times' size on their line, and
+       the box adds no line of its own around them, so the line keeps its height. */
+    .todo-line > .month-line-time {
+      font-size: inherit;
+      line-height: 0;
+      margin-inline-start: calc(4px - 0.3em);
+    }
+
+    .todo-line > .month-line-time::first-line {
+      font-size: var(--calendar-card-font-size-time);
+      line-height: 1.2;
+    }
+
     .todo-line-ring {
       --todo-ring-size: 0.85em;
       flex: none;
@@ -3940,7 +3955,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-entry-line .month-line-title {
       color: inherit;
-      font-weight: 500;
+      font-weight: var(--calendar-card-font-weight-event, 500);
     }
 
     /* The date-row mark, opposite the numeral: today's overdue entry, a 24px target of its own.
@@ -4162,6 +4177,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       text-overflow: ellipsis;
     }
 
+    /* In the weight of the titles around it, as an event's in the same layout (backlog item 680);
+       the pill's own weight, a button's, stays on what follows the title. Held at no specificity:
+       the title declared none before, so a card-mod rule naming its class set it, and this one,
+       later in the cascade, would otherwise win over it. */
+    :where(.todo-grid-title) {
+      font-weight: var(--calendar-card-font-weight-event, 500);
+    }
+
     .todo-grid-extra {
       flex: none;
       color: var(--secondary-text-color);
@@ -4272,7 +4295,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-grid-entry {
       background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
-      font-weight: 500;
+      font-weight: var(--calendar-card-font-weight-event, 500);
     }
 
     .todo-grid-entry .todo-entry-glyph {
