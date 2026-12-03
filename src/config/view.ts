@@ -566,6 +566,13 @@ export const RESOLVED_BLOCK_KEYS = ['weather'] as const;
 export const VIEWS_WITH_WIDTH_FALLBACK: ReadonlySet<Types.EffectiveView> =
   new Set<Types.EffectiveView>(['column', 'grid']);
 
+const SCOPE_LIST = new Set<Types.EffectiveView>(['list']);
+const SCOPE_LIST_COLUMN = new Set<Types.EffectiveView>(['list', 'column']);
+const SCOPE_LIST_GRID = new Set<Types.EffectiveView>(['list', 'grid']);
+const SCOPE_GRID_MONTH = new Set<Types.EffectiveView>(['grid', 'month']);
+const SCOPE_NOT_MONTH = new Set<Types.EffectiveView>(['list', 'column', 'grid']);
+const SCOPE_NOT_GRID = new Set<Types.EffectiveView>(['list', 'column', 'month']);
+
 /**
  * Which views each option actually affects. An absent key affects every view.
  *
@@ -585,96 +592,96 @@ export const VIEWS_WITH_WIDTH_FALLBACK: ReadonlySet<Types.EffectiveView> =
  * as well.
  */
 export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView>>> = {
-  date_vertical_alignment: new Set<Types.EffectiveView>(['list']),
-  today_indicator_position: new Set<Types.EffectiveView>(['list']),
-  compact_events_to_show: new Set<Types.EffectiveView>(['list']),
-  compact_days_to_show: new Set<Types.EffectiveView>(['list']),
-  compact_events_complete_days: new Set<Types.EffectiveView>(['list']),
+  date_vertical_alignment: SCOPE_LIST,
+  today_indicator_position: SCOPE_LIST,
+  compact_events_to_show: SCOPE_LIST,
+  compact_days_to_show: SCOPE_LIST,
+  compact_events_complete_days: SCOPE_LIST,
   // A compact card's height, which only a List card that can fold has.
-  compact_card_height: new Set<Types.EffectiveView>(['list']),
-  compact_card_max_height: new Set<Types.EffectiveView>(['list']),
+  compact_card_height: SCOPE_LIST,
+  compact_card_max_height: SCOPE_LIST,
   // A column reads left to right and a grid down its hours; both keep time running forward.
-  event_order: new Set<Types.EffectiveView>(['list']),
+  event_order: SCOPE_LIST,
   // A column or grid shows its days whatever their events, so a skip would leave holes rather
   // than continue a list.
-  skip_first_events: new Set<Types.EffectiveView>(['list']),
+  skip_first_events: SCOPE_LIST,
   // A column's or grid's month rule is a vertical line in the gutter between two days, which
   // has no room for words, and the Month layout draws no month separator at all.
-  month_separator_label: new Set<Types.EffectiveView>(['list']),
-  month_separator_label_color: new Set<Types.EffectiveView>(['list']),
-  month_separator_label_font_size: new Set<Types.EffectiveView>(['list']),
+  month_separator_label: SCOPE_LIST,
+  month_separator_label_color: SCOPE_LIST,
+  month_separator_label_font_size: SCOPE_LIST,
 
   // A month sizes its whole card with the four heights in its own block, title and toolbar
   // included, so the events area's shared height and cap have nothing to size there.
-  height: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  max_height: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  height: SCOPE_NOT_MONTH,
+  max_height: SCOPE_NOT_MONTH,
 
   // A month always draws its six weeks, every day of them, whatever their events: it has no day
   // count to set and no empty day to hide or fill.
-  days_to_show: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_empty_days: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_empty_today: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  days_to_show: SCOPE_NOT_MONTH,
+  show_empty_days: SCOPE_NOT_MONTH,
+  show_empty_today: SCOPE_NOT_MONTH,
 
   // A month rules its days with hairlines of its own, and its day list holds one day, so there
   // is no space or rule between days, weeks or months for these to set.
-  day_spacing: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  day_separator_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  day_separator_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  week_separator_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  week_separator_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  month_separator_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  month_separator_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  day_spacing: SCOPE_NOT_MONTH,
+  day_separator_width: SCOPE_NOT_MONTH,
+  day_separator_color: SCOPE_NOT_MONTH,
+  week_separator_width: SCOPE_NOT_MONTH,
+  week_separator_color: SCOPE_NOT_MONTH,
+  month_separator_width: SCOPE_NOT_MONTH,
+  month_separator_color: SCOPE_NOT_MONTH,
 
   // A month's week numbers are plain text, in a cell's corner or a narrow form's gutter.
-  week_number_background_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  week_number_background_color: SCOPE_NOT_MONTH,
 
   // A month sets its dates at one scale on every day, so the date line the card measures its
   // capacity from is the same in every week. Its dates take day_font_size and the 1st's month
   // month_font_size, as other layouts' do.
-  today_date_scale: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  past_date_scale: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  today_date_scale: SCOPE_NOT_MONTH,
+  past_date_scale: SCOPE_NOT_MONTH,
 
   // A month marks today with the tile or not at all; it draws none of the indicators this sizes.
-  today_indicator_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  today_indicator_size: SCOPE_NOT_MONTH,
 
   // A month names its weekdays once, over their columns, and no day by its weekday, so there is
   // no weekday of today's to color. A weekend's names take weekend_weekday_color.
-  today_weekday_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  today_weekday_color: SCOPE_NOT_MONTH,
 
   // Inert as a card-level grid override: the grid never uses the upstream list splitter.
   // All-day multi-day events become spanning banners. Grid's own daily coverage keeps
   // every timed segment timed before filters and empty-day omission run.
-  split_multiday_events: new Set<Types.EffectiveView>(['list', 'column']),
+  split_multiday_events: SCOPE_LIST_COLUMN,
 
   // Only grid has an all-day band above an hour axis for a timed event to move into, and month
   // draws its all-day events as bars across their days in the same way. A list or column row of
   // the same event already reads as one row per day.
-  multiday_banners: new Set<Types.EffectiveView>(['grid', 'month']),
+  multiday_banners: SCOPE_GRID_MONTH,
 
-  // The layouts that give each lane a fixed place in every day, as `Lanes.LANE_VIEWS` lists them;
-  // written out because `check:docs` reads this table as text. A month's day is a few lines
-  // tall, with no room to divide. How narrow a lane may be decides List's fit and Grid's days;
-  // Columns' lanes are rows, which no width decides. Only List falls back from its lanes.
-  lanes: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  // The layouts that give each lane a fixed place in every day, as `Lanes.LANE_VIEWS` lists them.
+  // A month's day is a few lines tall, with no room to divide. How narrow a lane may be
+  // decides List's fit and Grid's days; Columns' lanes are rows, which no width decides.
+  // Only List falls back from its lanes.
+  lanes: SCOPE_NOT_MONTH,
   // The line between two lanes: List's columns and Columns' rows. Grid's slices are told apart
   // by the labels on their blocks, and draw no line between them.
-  lane_separator_width: new Set<Types.EffectiveView>(['list', 'column']),
-  lane_separator_color: new Set<Types.EffectiveView>(['list', 'column']),
-  min_lane_width: new Set<Types.EffectiveView>(['list', 'grid']),
-  lanes_fallback: new Set<Types.EffectiveView>(['list']),
+  lane_separator_width: SCOPE_LIST_COLUMN,
+  lane_separator_color: SCOPE_LIST_COLUMN,
+  min_lane_width: SCOPE_LIST_GRID,
+  lanes_fallback: SCOPE_LIST,
 
   // The line through a day's items, which a List day's rows and a Columns day's stack have. A
   // grid's events sit on its hours and a month's in its cells, with no run of items to join.
-  day_line: new Set<Types.EffectiveView>(['list', 'column']),
+  day_line: SCOPE_LIST_COLUMN,
 
   // Grid discards _isEmptyDay rows in sortDayEvents. show_empty_days controls which columns exist;
   // only the placeholder's text and color are irrelevant there.
-  empty_day_text: new Set<Types.EffectiveView>(['list', 'column']),
-  empty_day_color: new Set<Types.EffectiveView>(['list', 'column']),
+  empty_day_text: SCOPE_LIST_COLUMN,
+  empty_day_color: SCOPE_LIST_COLUMN,
 
   // Grid shows "now" with its now line, and draws no chip: `gridTimedEventContentParts`
   // clears the label whatever this resolves to.
-  show_now_indicator: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  show_now_indicator: SCOPE_NOT_GRID,
 
   // Grid draws an all-day event as a banner in its own band, and `renderBanner` emits the
   // summary and nothing else — no time, no location, no description, no countdown. So the
@@ -687,55 +694,55 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   // value leaves all 302 elements identical on every computed longhand and both
   // pseudo-elements, while the same flip changes the element count outright in list and
   // column. See tests/view-scope-inert.test.ts, which is that comparison as a gate.
-  show_single_allday_time: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  show_single_allday_time: SCOPE_NOT_GRID,
   // Month leaves this one out as well: its day list and panel split every multi-day event across
   // its days, so no row it draws is the multi-day all-day row this decides, and a bar's length
   // follows show_duration alone.
-  show_multiday_allday_time: new Set<Types.EffectiveView>(['list', 'column']),
-  show_location_allday: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  show_multiday_allday_time: SCOPE_LIST_COLUMN,
+  show_location_allday: SCOPE_NOT_GRID,
   // Month keeps these two at their shipped values (`MONTH_PINNED`): its rows draw no
   // description and no countdown.
-  show_description_allday: new Set<Types.EffectiveView>(['list', 'column']),
-  show_countdown_allday: new Set<Types.EffectiveView>(['list', 'column']),
+  show_description_allday: SCOPE_LIST_COLUMN,
+  show_countdown_allday: SCOPE_LIST_COLUMN,
 
   // Grid banners are title-only; its timed blocks never qualify for an all-day badge. A month
   // says "All day" in a row's time and keeps its all-day events first, so it draws no badge
   // (`MONTH_PINNED`).
-  allday_badge: new Set<Types.EffectiveView>(['list', 'column']),
-  allday_badge_style: new Set<Types.EffectiveView>(['list', 'column']),
-  allday_badge_color: new Set<Types.EffectiveView>(['list', 'column']),
+  allday_badge: SCOPE_LIST_COLUMN,
+  allday_badge_style: SCOPE_LIST_COLUMN,
+  allday_badge_color: SCOPE_LIST_COLUMN,
 
   // What a month keeps at its shipped value (`MONTH_PINNED`): its rows draw an event's title,
   // time, location and forecast, each on one line under a narrow month's weeks and in full in
   // the panel, and leave the description, the countdown and the progress bar to the event's
   // details.
-  show_description: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_font_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_icon_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_max_lines: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_countdown: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  countdown_max_days: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  countdown_exact_days: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_time_left: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_progress_bar: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  progress_bar_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  progress_bar_height: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  progress_bar_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  title_max_lines: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  location_max_lines: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  event_icon_vertical_alignment: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  show_description: SCOPE_NOT_MONTH,
+  description_font_size: SCOPE_NOT_MONTH,
+  description_color: SCOPE_NOT_MONTH,
+  description_icon_size: SCOPE_NOT_MONTH,
+  description_max_lines: SCOPE_NOT_MONTH,
+  show_countdown: SCOPE_NOT_MONTH,
+  countdown_max_days: SCOPE_NOT_MONTH,
+  countdown_exact_days: SCOPE_NOT_MONTH,
+  show_time_left: SCOPE_NOT_MONTH,
+  show_progress_bar: SCOPE_NOT_MONTH,
+  progress_bar_color: SCOPE_NOT_MONTH,
+  progress_bar_height: SCOPE_NOT_MONTH,
+  progress_bar_width: SCOPE_NOT_MONTH,
+  title_max_lines: SCOPE_NOT_MONTH,
+  location_max_lines: SCOPE_NOT_MONTH,
+  event_icon_vertical_alignment: SCOPE_NOT_MONTH,
 
   // A month draws no clock beside a time: its lines show the time alone, and its day list's
   // rows put the time beside the title, whose template has none (`renderTimeBesideTitle`).
-  time_icon_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  time_icon_size: SCOPE_NOT_MONTH,
 
   // A grid block lays out its own rows and fits its time itself, so it has no title row for
   // the time to join: `renderTimedEvent` never passes the placement down, and the leaf never
   // reads the option for itself. tests/view-scope-inert.test.ts pins it. A month's day list puts
   // every row's time beside its title, as a phone's day list does, so a row is a line shorter
   // and its times line up at its end: `MonthDay.monthRowsConfig` sets it whatever this says.
-  time_position: new Set<Types.EffectiveView>(['list', 'column']),
+  time_position: SCOPE_LIST_COLUMN,
 
   // 🚨 Not the reason it looks like. `.event` IS emitted in grid — on the timed block, on
   // the banner and on the "+N more" overflow chip — so a grep for the class finds it and
@@ -746,28 +753,28 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   //
   // Recorded at this length because the class match is genuinely convincing and cost one
   // wrong verdict in review before the cascade was checked.
-  event_spacing: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  event_spacing: SCOPE_NOT_GRID,
 
   // A grid block is already a block of its own, placed by its time; the gap it keeps from
   // its neighbors belongs to the grid's own layout. Nothing in grid reads
   // --calendar-card-event-gap, and the class that draws the gap is only emitted by the list,
   // column and month renderers. A month draws it between the rows of a day's list, in the panel
   // and under a narrow month's weeks; its weeks' one-line entries sit on their lines.
-  event_gap: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  event_gap: SCOPE_NOT_GRID,
 
   // Grid neutralizes both of the option's clamp paths: the plain time span is blockified,
   // and `.grid-event-disclosure` resets the two properties the folded-countdown span reads
   // to what an unset option writes. Before that reset a clamp on the folded span hid the
   // whole time row. tests/view-scope-inert.test.ts pins both. A month keeps it at its shipped
   // value (`MONTH_PINNED`): one line under its weeks, in full in the panel.
-  time_max_lines: new Set<Types.EffectiveView>(['list', 'column']),
+  time_max_lines: SCOPE_LIST_COLUMN,
 
   // A grid block draws its words for the eye only, behind an accessible name of its own
   // (`.grid-event-disclosure` is aria-hidden), and reveals or withdraws its rows as it grows
   // and shrinks. A link in it would be a tab stop assistive technology cannot see, inside a
   // box often too small to aim at, so the grid draws its text as text. Its banners draw
   // titles alone.
-  open_links: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  open_links: SCOPE_NOT_GRID,
 };
 
 /**

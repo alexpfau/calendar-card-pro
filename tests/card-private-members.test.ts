@@ -86,6 +86,33 @@ describe('cardPrivateMembers', () => {
     expect(cardPrivateMembers(src).names).toEqual(['_both', '_card']);
   });
 
+  it('only adds plain to-do names that are safe to rename in the to-do bundle', () => {
+    const src = tree({
+      'todos/ops.ts': `
+        class Ops {
+          private pending = 0;
+          private ambiguous = false;
+          private foreign = 0;
+          constructor(private ledger: Ledger) {}
+          run(): number { return this.pending + this.ledger.count; }
+        }
+        class Surface extends LitElement {
+          protected render() {}
+        }
+      `,
+      'card.ts': `
+        class Card { private cardOnly = 0; }
+        const someState = 'ambiguous';
+        const kit = { foreign: 1 };
+      `,
+    });
+    expect(cardPrivateMembers(src).names).toEqual([]);
+    expect(cardPrivateMembers(src, true)).toEqual({
+      names: ['ledger', 'pending'],
+      kept: ['ambiguous', 'foreign'],
+    });
+  });
+
   it('allows a renamed name in a type, where it is erased', () => {
     const src = tree({
       'card.ts': `
@@ -112,5 +139,13 @@ describe('cardPrivateMembers', () => {
         'class Card { private _a = 0; render() { return html`<x-y\n  ._a=${1}></x-y>`; } }',
     });
     expect(() => cardPrivateMembers(src)).toThrow(/card\.ts binds \._a in a template/);
+  });
+
+  it('refuses to bind a renamed plain to-do member in a template', () => {
+    const src = tree({
+      'todos/render.ts':
+        'class Ops { private pending = 0; } const view = html`<x-y .pending=${1}></x-y>`;',
+    });
+    expect(() => cardPrivateMembers(src, true)).toThrow(/render\.ts binds \.pending in a template/);
   });
 });
