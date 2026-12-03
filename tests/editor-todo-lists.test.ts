@@ -14,11 +14,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   changeField,
+  chooseResult,
   fakeHass,
+  goOverview,
   goPage,
   lastConfig,
   mountEditor,
   reportsOf,
+  resultRows,
+  searchFor,
 } from './helpers/editor-host';
 import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
@@ -284,6 +288,80 @@ describe('the To-do Lists block', () => {
       'Layouts Layouts apply once the card has a calendar.',
     );
     expect(control(editor, 'nav:todos')?.closest('.row-group')).not.toBeNull();
+  });
+
+  it('sends a search for what needs a calendar to the Calendars block, Starting Layout included', async () => {
+    const editor = await mountEditor(
+      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
+      { hass: hass() },
+    );
+    for (const [query, key, label] of [
+      ['Show Completed To-dos', 'result:card:todos.show_completed', 'Show Completed To-dos'],
+      ['Starting Layout', 'result:overview:starting_layout', 'Starting Layout'],
+    ]) {
+      await searchFor(editor, query);
+      const found = resultRows(editor).find((row) => row.key === key);
+      expect(found?.label, query).toBe(label);
+      expect(found?.tag, query).toMatch(/calendar/i);
+      await chooseResult(editor, key);
+      // The overview's Calendars block, where Add Calendar is, not To-do Lists or a page.
+      const at = editor.shadowRoot!.activeElement;
+      expect(at?.closest('[data-heading="calendars"]'), query).not.toBeNull();
+      expect(editor.shadowRoot!.querySelector('.page'), query).toBeNull();
+      await searchFor(editor, '');
+    }
+  });
+
+  it('finds a list’s own settings by name, opens them on its page, and sends a withheld one to what it waits on', async () => {
+    const editor = await mountEditor(
+      card({
+        todo_lists: ['todo.chores', { entity: 'todo.groceries', label: 'person.anna' }],
+      }),
+      { hass: hass() },
+    );
+    await searchFor(editor, 'Show on Calendar Days');
+    const rowsFor = (id: string) => resultRows(editor).filter((row) => row.id === id);
+    expect(rowsFor('todo_list:show_in_calendar').map((row) => row.crumbs)).toEqual([
+      'To-do Lists › Chores',
+      'To-do Lists › Groceries',
+    ]);
+    await chooseResult(editor, 'result:todo_list:show_in_calendar:1');
+    expect(editor.shadowRoot!.querySelector('[data-page="todo_list:1"]')).not.toBeNull();
+    expect(
+      editor.shadowRoot!.querySelector('.jump [data-field="todo_list:show_in_calendar"]'),
+    ).not.toBeNull();
+
+    // A list's picture is found as its own, beside any calendar's.
+    await goOverview(editor);
+    await searchFor(editor, 'picture');
+    expect(rowsFor('todo_list:label_image_source').map((row) => row.crumbs)).toEqual([
+      'To-do Lists › Groceries',
+    ]);
+
+    // A lane it stores waits on a layout drawing lanes, as its page says, and opens at its line.
+    const laned = await mountEditor(
+      card({ todo_lists: [{ entity: 'todo.chores', lane: 'Kids' }] }),
+      { hass: hass() },
+    );
+    await searchFor(laned, 'Lane Name');
+    const lane = resultRows(laned).find((row) => row.id === 'todo_list:lane')!;
+    expect(lane.tag).toMatch(/^Not in Use/);
+    await chooseResult(laned, lane.key);
+    expect(laned.shadowRoot!.querySelector('[data-page="todo_list:0"]')).not.toBeNull();
+    expect(laned.shadowRoot!.activeElement?.getAttribute('data-focus')).toBe(
+      'reset:todo_list:lane',
+    );
+
+    // On a card with lists alone, what needs a calendar is sent to the Calendars block.
+    const alone = await mountEditor(
+      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
+      { hass: hass() },
+    );
+    await searchFor(alone, 'Show on Calendar Days');
+    const wait = resultRows(alone).find((row) => row.id === 'todo_list:show_in_calendar')!;
+    expect(wait.tag).toMatch(/calendar/i);
+    await chooseResult(alone, wait.key);
+    expect(alone.shadowRoot!.activeElement?.closest('[data-heading="calendars"]')).not.toBeNull();
   });
 
   it('reorders by the keyboard grab and by Alt+Arrow, each one step, the page keeping its list', async () => {

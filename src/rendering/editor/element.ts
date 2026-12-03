@@ -61,7 +61,7 @@ import {
 } from './field-index';
 import * as Filter from './filter';
 import * as FullSize from './full-size';
-import { CALENDAR_GATE, whenClause, whenText } from './gates';
+import { CALENDAR_GATE, HAS_CALENDAR, whenClause, whenText } from './gates';
 import { type HaFormSchema, warmSchema } from './ha-form';
 import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
@@ -4010,17 +4010,18 @@ export class CalendarCardProEditor extends LitElement {
       return drawn !== undefined && entityFieldIndex(drawn.schema).fields.has(target.id);
     }
     if (target.kind === 'button-field') return this._buttonKeys.includes(target.key);
+    if (target.kind === 'todo-list-field') return this._todoListKeys.includes(target.key);
     return this._drawing!.shown.has(target.id) && this._drawing!.present.has(target.id);
   }
 
   /**
-   * Whether a result opened a field of one calendar entry or one toolbar button.
+   * Whether a result opened a field of one calendar entry, toolbar button or to-do list.
    *
    * @param kind - Whose field
    * @param key - The entry's or button's key
    * @returns `true` for the one a result opened
    */
-  private _jumpsTo(kind: 'entry-field' | 'button-field', key: number): boolean {
+  private _jumpsTo(kind: 'entry-field' | 'button-field' | 'todo-list-field', key: number): boolean {
     const target = this._jump?.target;
     return target?.kind === kind && target.key === key;
   }
@@ -6011,6 +6012,8 @@ export class CalendarCardProEditor extends LitElement {
     this._closeDisclosures();
     if (target.kind === 'entry-field') {
       this._nav = Navigation.go(this._nav, this._entryRoute(target.key, scope), from);
+    } else if (target.kind === 'todo-list-field') {
+      this._nav = Navigation.go(this._nav, { kind: 'todo_list', key: target.key }, from);
     } else if (page) {
       this._nav = Navigation.go(this._nav, this._scoped({ kind: 'page', page }, scope), from);
     } else if (search) {
@@ -6019,7 +6022,7 @@ export class CalendarCardProEditor extends LitElement {
       this._nav = Navigation.OVERVIEW;
     }
     // A result that waits in an Add row is added, as choosing it there would: it writes nothing.
-    if (target.kind !== 'button-field') {
+    if (target.kind !== 'button-field' && target.kind !== 'todo-list-field') {
       const added = target.kind === 'entry-field' ? `entry:${target.key}:${target.id}` : target.id;
       if (!this._added.has(added)) this._added = new Set([...this._added, added]);
     }
@@ -7005,12 +7008,14 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @returns The lists, or undefined
    */
-  private _searchLists(): ReadonlyArray<{ entry: unknown; key: number }> | undefined {
+  private _searchLists():
+    ReadonlyArray<{ entry: unknown; key: number; index: number }> | undefined {
     if (!Todos.todosApply(this._config!)) return undefined;
     const state = this._todoListState();
     return TodoList.listRows(state).map((row) => ({
       entry: state.todo_lists[row.index],
       key: row.key,
+      index: row.index,
     }));
   }
 
@@ -7286,6 +7291,20 @@ export class CalendarCardProEditor extends LitElement {
     const { target, status } = entry;
     const ctx = this._ctx;
     if (target.kind === 'ha-tab') return;
+    // What waits on a calendar the card does not have opens the overview's Calendars block, where
+    // Add Calendar is, not a field or a block that no page draws.
+    if (status.kind === 'gated' && status.by === HAS_CALENDAR.field) {
+      this._chooseResult(
+        {
+          ...entry,
+          target: { kind: 'overview', block: 'calendars' },
+          label: this._string(ctx, CALENDARS_BLOCK.titleKey),
+          status: { kind: 'live' },
+        },
+        focusKey,
+      );
+      return;
+    }
     if (target.kind === 'todo-list') {
       this._leaveResults({ kind: 'todo_list', key: target.key }, focusKey);
       void this._afterMove();
@@ -7415,7 +7434,9 @@ export class CalendarCardProEditor extends LitElement {
     const route: Navigation.Route =
       target.kind === 'entry-field'
         ? this._entryRoute(target.key)
-        : { kind: 'page', page: (target.kind === 'field' && target.page) || 'card_header' };
+        : target.kind === 'todo-list-field'
+          ? { kind: 'todo_list', key: target.key }
+          : { kind: 'page', page: (target.kind === 'field' && target.page) || 'card_header' };
     this._leaveResults(route, focusKey);
     void this.updateComplete.then(() => {
       const line = Focus.focusFirst(this.renderRoot, [
@@ -11746,7 +11767,12 @@ export class CalendarCardProEditor extends LitElement {
       owner,
       present,
       { card: this._formData(), entry: data },
-      (field, show) => this._renderListField(field, key, data, ctx, show),
+      (field, show) => {
+        const drawn = this._renderListField(field, key, data, ctx, show);
+        return this._jumpsTo('todo-list-field', key) && this._jump!.target.id === field.id
+          ? this._jumpTo(ctx, drawn)
+          : drawn;
+      },
       (heading) =>
         heading.extras?.includes('todo-facts') ? this._renderTodoFacts(key, entity, ctx) : nothing,
     );
