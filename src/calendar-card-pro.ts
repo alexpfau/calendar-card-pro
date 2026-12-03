@@ -4673,6 +4673,7 @@ class CalendarCardPro extends LitElement {
     window.addEventListener(CalendarChanges.CALENDARS_CHANGED_EVENT, this._handleCalendarsChanged);
     window.addEventListener(Legend.LEGEND_CHANGED_EVENT, this._handleLegendChanged);
     window.addEventListener('storage', this._handleStorageChanged);
+    this.addEventListener('focusout', this._forgetFoldedChip);
     this._resyncHiddenCalendars();
 
     // Judged again on return, its listeners and timer taken up again by that update: a condition
@@ -4697,6 +4698,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.removeEventListener('focusout', this._forgetFoldedChip);
 
     this._stopWidthObserver();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
@@ -14605,6 +14607,24 @@ class CalendarCardPro extends LitElement {
       root.querySelector<HTMLElement>('.view-switcher-pill');
     target?.focus({ preventScroll: true });
   }
+
+  /**
+   * Forgets the chip the filter's button took focus from once focus moves on from the button, so
+   * focus that comes back to it before a render unfolds the chips to the first chip. A button the
+   * render removes moves focus nowhere, so it keeps the chip (backlog item 670).
+   *
+   * @param event - The focus leaving an element in the card
+   */
+  private readonly _forgetFoldedChip = (event: FocusEvent): void => {
+    const from = event.composedPath()[0];
+    if (
+      event.relatedTarget !== null &&
+      from instanceof HTMLElement &&
+      from.classList.contains('legend-button')
+    ) {
+      this._chipFoldedFrom = null;
+    }
+  };
 
   /**
    * The part of the legend holding focus: a chip, by its calendar's id, or the filter's button.
