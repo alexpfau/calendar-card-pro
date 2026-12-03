@@ -18,8 +18,13 @@ export default css`
      color itself. A ring must not touch a color it does not clear, such as the primary of a frame
      or the text color of a tooltip: tests/editor-focus-ring.test.ts holds the rings, the surfaces,
      the frames the rings reach and the tooltips. */
+  /* A phone draws its own gray flash on whatever is tapped, over the pressed fill the editor
+     draws itself: WebKit on a link, button, input or label, Chromium on the nearest pointer
+     target. The editor's controls answer a press themselves (the Pressed section at the end of
+     this sheet), so the flash is turned off here. It inherits into every control below. */
   :host {
     --calendar-card-editor-focus-ring: var(--primary-text-color);
+    -webkit-tap-highlight-color: transparent;
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
@@ -619,6 +624,10 @@ export default css`
   /* A filled button keeps its color under the pointer, a shade darker. */
   .text-button.filled:hover:not(:disabled) {
     background-image: linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.12));
+  }
+
+  .text-button.filled:active:not(:disabled) {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2));
   }
 
   .text-button:disabled {
@@ -3068,6 +3077,65 @@ export default css`
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  /* --- Pressed ----------------------------------------------------------------
+     Every control answers a press with a fill of its own, because the browser's tap flash is
+     turned off on :host: a phone has no hover, and a control that does not move under the finger
+     reads as dead. One answer per control: a row that holds a control and answers the press
+     itself says so in the rule, and the control inside it draws nothing. The pressed fill is the
+     one the inline text actions use. Each rule follows the hover rules above it and has their
+     specificity, so source order decides. tests/editor-tap-highlight.test.ts walks the editor and
+     fails on a control with no answer, and on one with two. */
+  .icon-button:active:not(:disabled),
+  .nav-row:active,
+  .layout-pick:active,
+  .layout-open:active,
+  .split-row:active,
+  .drag-handle:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* A calendar's or a toolbar button's row fills whole under its body, handle and ⋮ included, so
+     the body draws nothing of its own. */
+  .cal-row:has(> .cal-body:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .chip:active:not([aria-disabled='true']) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .chip[aria-pressed='true']:active:not([aria-disabled='true']) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.28);
+  }
+
+  .text-button.add-action:active:not(:disabled) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.3);
+  }
+
+  .color-toggle:active {
+    background-image: linear-gradient(
+      rgba(var(--rgb-primary-color, 3, 169, 244), 0.14),
+      rgba(var(--rgb-primary-color, 3, 169, 244), 0.14)
+    );
+  }
+
+  /* A link has no fill to deepen, so it dims. */
+  .docs-link:active,
+  .link:active {
+    opacity: 0.6;
+  }
+
+  /* A setting's row fills under its name, as it does for hover. ⓘ and the target button inside it
+     answer for themselves, and the row stands aside while one is pressed. */
+  .setting-head.folds:active:not(:has(.setting-info:active, .setting-target:active)) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .setting-info:active,
+  .setting-target:active {
+    color: var(--primary-color);
   }
 
   @media (prefers-reduced-motion: reduce) {
