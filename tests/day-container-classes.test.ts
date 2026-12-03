@@ -9,9 +9,11 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
 import * as Grid from '../src/rendering/grid';
+import * as LaneRender from '../src/rendering/lanes';
 import * as MonthRender from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
 import * as EventUtils from '../src/utils/events';
+import * as Lanes from '../src/utils/lanes';
 import * as MonthDay from '../src/utils/month-day';
 import * as Paging from '../src/utils/paging';
 
@@ -448,6 +450,15 @@ describe('theming.md card-mod selectors', () => {
       litRender(Render.renderGroupedEvents(days, config, 'en', undefined, null, true), container);
       collect(container);
     }
+    // Time left marks a running event's countdown place, and in list view shares a box with the
+    // progress bar on the time row; neither is on by default. EVENTS runs one at the frozen 10:00.
+    {
+      const config = buildConfig({ ...base, show_time_left: true, show_progress_bar: true });
+      const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'en', 'list');
+      const container = document.createElement('div');
+      litRender(Render.renderGroupedEvents(days, config, 'en', undefined, null, true), container);
+      collect(container);
+    }
     // A calendar's text_scale marks each of its events, and no calendar carries one by default.
     // The class is the same in every view, so one list render draws it.
     {
@@ -507,6 +518,86 @@ describe('theming.md card-mod selectors', () => {
           FROZEN_NOW,
           undefined,
           undefined,
+          true,
+        ),
+        container,
+      );
+      collect(container);
+    }
+    // Lanes are off by default. List draws them as a column each, side by side and scrolling, and
+    // Columns as a row each; two calendars, one labeled and one not, so a header draws a label and
+    // its name, and one its initial, and a day with nothing on draws its notice across the lanes.
+    // The card says its lanes scroll on itself. Its weeks are numbered, so List draws the first
+    // week's number in the row naming the lanes.
+    for (const view of ['list', 'column'] as const) {
+      const config = buildConfig({
+        ...base,
+        view,
+        lanes: true,
+        show_empty_days: true,
+        show_week_numbers: 'iso',
+        entities: [
+          { entity: 'calendar.personal', name: 'Anna', label: 'A' },
+          { entity: 'calendar.ben', name: 'Ben' },
+        ],
+      } as Partial<Types.Config>);
+      const effective = ViewConfig.resolveEffectiveConfig(config, view);
+      const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'en', view);
+      const heads = LaneRender.laneHeads(Lanes.laneUniverse(effective, view), effective, null);
+      for (const scrolls of view === 'list' ? [false, true] : [false]) {
+        const container = document.createElement('div');
+        litRender(
+          view === 'list'
+            ? Render.renderGroupedEvents(
+                days,
+                effective,
+                'en',
+                undefined,
+                null,
+                true,
+                undefined,
+                undefined,
+                {
+                  heads,
+                  scrolls,
+                },
+              )
+            : Column.renderColumnGroupedEvents(
+                days,
+                effective,
+                'en',
+                undefined,
+                null,
+                true,
+                undefined,
+                heads,
+              ),
+          container,
+        );
+        collect(container);
+      }
+    }
+    {
+      const container = document.createElement('div');
+      litRender(
+        Render.renderMainCardStructure(
+          {},
+          'Family',
+          html`<div></div>`,
+          HANDLERS,
+          false,
+          false,
+          'list',
+          false,
+          false,
+          undefined,
+          {},
+          false,
+          false,
+          'idle',
+          false,
+          undefined,
+          false,
           true,
         ),
         container,

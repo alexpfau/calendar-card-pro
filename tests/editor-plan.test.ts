@@ -17,7 +17,6 @@ import {
   entityFieldIndex,
   entrySchemaAcross,
   schemaCtx,
-  universeIndex,
 } from '../src/rendering/editor/field-index';
 import { GATES } from '../src/rendering/editor/gates';
 import { type Appearance, ENTRY_GROUPS, PAGES } from '../src/rendering/editor/pages';
@@ -35,6 +34,7 @@ import {
 } from '../src/rendering/editor/plan';
 import { reset } from '../src/rendering/editor/reset';
 import { workspaceFormData } from '../src/rendering/editor/routing';
+import { universeIndex } from '../src/rendering/editor/universe';
 import type { EditorWorkspace } from '../src/rendering/editor/workspace';
 import type { WriteState } from '../src/rendering/editor/write-frames';
 
@@ -618,6 +618,58 @@ describe('state words: every row of the stateOf table', () => {
     });
   });
 
+  it('names the calendars on every card option a calendar replaces for its own events (backlog item 612)', () => {
+    const raw = {
+      show_countdown: true,
+      compact_mode: true,
+      compact_events_to_show: 5,
+      entities: [
+        ANNA,
+        {
+          entity: 'calendar.ben',
+          color: '#e57373',
+          accent_color: '#64b5f6',
+          show_countdown: true,
+          show_countdown_allday: false,
+          countdown_max_days: 3,
+          countdown_exact_days: true,
+          show_time_left: true,
+          compact_events_to_show: 2,
+        },
+      ],
+    };
+    const calendarsOf = (ctx: PlanCtx, id: FieldId) => stateOf(fieldIn(ctx, id), ctx)?.calendars;
+    const ctx = cardCtx(raw, 'list');
+    // By value, each option the calendar sets: one dropped from the card's counterparts fails here.
+    expect(
+      Object.fromEntries(
+        [
+          'events:event_color',
+          'events:accent_color',
+          // The row that draws the accent: its mode.
+          'events:accent_color_mode',
+          'events:show_countdown',
+          'events:show_countdown_allday',
+          'events:countdown_max_days',
+          'events:countdown_exact_days',
+          'events:show_time_left',
+          'content:compact_events_to_show',
+        ].map((id) => [id, calendarsOf(ctx, id as FieldId)]),
+      ),
+    ).toEqual({
+      'events:event_color': [11],
+      'events:accent_color': [11],
+      'events:accent_color_mode': [11],
+      'events:show_countdown': [11],
+      'events:show_countdown_allday': [11],
+      'events:countdown_max_days': [11],
+      'events:countdown_exact_days': [11],
+      'events:show_time_left': [11],
+      // A calendar's limit caps its own events and the card's still caps them all: no replacing.
+      'content:compact_events_to_show': undefined,
+    });
+  });
+
   it('says nothing for anything else', () => {
     expect(words({}, 'shared', 'events:time_font_size')).toBeUndefined();
     expect(words({}, 'list', 'events:time_font_size')).toBeUndefined();
@@ -668,6 +720,17 @@ describe('the Reset outcome: every row of its table', () => {
     expect(resetOutcome(fieldIn(ctx, 'calendar:show_time'), ctx)).toEqual({
       kind: 'card',
       value: false,
+    });
+  });
+
+  it('on an entry, a color goes back to the card’s Event Color (backlog item 612)', () => {
+    const ctx = entryCtx(
+      { event_color: '#123456', entities: [{ entity: ANNA, color: '#e57373' }] },
+      'shared',
+    );
+    expect(resetOutcome(fieldIn(ctx, 'calendar:color'), ctx)).toEqual({
+      kind: 'card',
+      value: '#123456',
     });
   });
 

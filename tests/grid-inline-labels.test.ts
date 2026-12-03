@@ -2,6 +2,7 @@ import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { declarations as cssDeclarations } from './helpers/css-declarations';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import { renderGridGroupedEvents } from '../src/rendering/grid';
@@ -213,6 +214,107 @@ describe('timed Grid labels share the title line', () => {
     expect(declarations('.grid-event-disclosure .summary')).toMatch(
       /padding-block:\s*var\(--calendar-card-summary-ink-room, 0px\) 0;/,
     );
+  });
+
+  it.each([
+    { kind: 'an unlabeled', options: {} },
+    { kind: 'a scrolling', options: { time_grid: { scroll_long_titles: true } } },
+  ])('takes the 2px under $kind title out where the host yields it', ({ options }) => {
+    // Its own bottom padding, the gap a labeled title keeps in its summary (the rule above).
+    // Kept, it cost a one-hour block on the hour its time row at hour_height: 36px, while one
+    // starting at a quarter past, 2px taller for clearing no hour line, kept it. happy-dom
+    // resolves the cascade, so this sees a rule that stops reaching the title.
+    const host = render([{ entity: 'calendar.anna' }], options as Partial<Types.Config>);
+    const root = document.body.appendChild(document.createElement('div')).attachShadow({
+      mode: 'open',
+    });
+    const style = document.createElement('style');
+    style.textContent = cardStyles.cssText;
+    root.append(style, host);
+    const block = root.querySelector<HTMLElement>('.grid-event')!;
+    const under = () => getComputedStyle(root.querySelector('.event-title')!).paddingBottom;
+
+    expect(under(), 'the gap where the block has room for it').toBe('2px');
+    block.dataset.gridTitleGap = 'yielded';
+    expect(under(), 'none where it alone would cost a row').toBe('0px');
+    root.host.remove();
+  });
+
+  it.each([
+    { kind: 'an unlabeled', label: undefined, scroll: false, cut: false },
+    { kind: 'a labeled', label: 'W', scroll: false, cut: false },
+    { kind: 'a scrolling', label: undefined, scroll: true, cut: false },
+    { kind: 'a scrolling labeled', label: 'W', scroll: true, cut: false },
+    { kind: 'a picture-labeled scrolling', label: '/local/anna.png', scroll: true, cut: false },
+    { kind: 'a cut', label: undefined, scroll: false, cut: true },
+    { kind: 'a cut labeled', label: 'W', scroll: false, cut: true },
+  ])('keeps 2px between $kind title and the row under it', ({ label, scroll, cut }) => {
+    // Backlog item 681. A wrapped line of the time sits as close to its first line as the
+    // line-height puts it, so a title with no room of its own under it sat exactly that close
+    // to the time below, and closer than the time sits to the weather under it, whose 2px is its
+    // margin: two rows read as one. A scrolling title beside a label drops its padding to center
+    // on the label, and a cut title drops it so the next line cannot show through, so each kept
+    // none.
+    //
+    // The room is summed over the title's bottom padding, where the title is a box (inline in a
+    // labeled summary it takes none), and the summary's bottom padding and margin. Each is the
+    // last declaration in the stylesheet whose selector the element matches, outside container
+    // and media queries, which is the cascade for these rules: every one that overrides another
+    // comes after it. Not read through getComputedStyle, which happy-dom gets wrong for both
+    // elements here: it splits a selector list at the commas inside :not(), so the cut rule never
+    // reaches the title, and it returns nothing for the summary's bottom longhands beside its
+    // padding-block and margins of a var().
+    const host = render(
+      [{ entity: 'calendar.anna', ...(label ? { label } : {}) }],
+      scroll ? { time_grid: { scroll_long_titles: true } } : {},
+      'Quarterly planning with the whole team',
+    );
+    const root = document.body.appendChild(document.createElement('div')).attachShadow({
+      mode: 'open',
+    });
+    const style = document.createElement('style');
+    style.textContent = cardStyles.cssText;
+    root.append(style, host);
+    const block = root.querySelector<HTMLElement>('.grid-event')!;
+    const summary = root.querySelector<HTMLElement>('.grid-event-disclosure .summary')!;
+    const title = summary.querySelector<HTMLElement>('.event-title')!;
+    expect(summary.classList.contains('summary-scroll')).toBe(scroll);
+    if (cut) summary.setAttribute('data-grid-title-lines', '');
+
+    const sheet = cssDeclarations(cardStyles.cssText).filter(
+      ({ at }) => !at.some((prelude) => /^@(container|media)/.test(prelude)),
+    );
+    const bottom = (element: Element, side: 'padding' | 'margin'): number => {
+      let value = '0';
+      for (const { selectors, property, value: declared } of sheet) {
+        const words = declared.split(' ');
+        const read =
+          property === `${side}-bottom`
+            ? declared
+            : property === `${side}-block`
+              ? words[words.length - 1]
+              : property === side
+                ? words[words.length > 2 ? 2 : 0]
+                : null;
+        if (read !== null && selectors.some((selector) => element.matches(selector))) value = read;
+      }
+      expect(value, `${side}-bottom of .${element.className.trim()}`).toMatch(/^(0|0px|2px)$/);
+      return Number.parseFloat(value);
+    };
+    const under = () =>
+      (getComputedStyle(title).display === 'inline' ? 0 : bottom(title, 'padding')) +
+      bottom(summary, 'padding') +
+      bottom(summary, 'margin');
+
+    expect(under(), 'the gap where the block has room for it').toBe(2);
+    block.dataset.gridTitleGap = 'yielded';
+    expect(under(), 'none where it alone would cost a row').toBe(0);
+    delete block.dataset.gridTitleGap;
+    // No row left below the title: the margin goes, so a title alone is placed as before it had
+    // one, and every other title keeps the 2px it always had there.
+    block.dataset.gridTitleAlone = '';
+    expect(under(), 'with no row below it').toBe((scroll && label) || cut ? 0 : 2);
+    root.host.remove();
   });
 
   it('leaves scrolling titles in their separate flex-row mode', () => {

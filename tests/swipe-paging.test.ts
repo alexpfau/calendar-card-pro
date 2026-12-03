@@ -318,6 +318,20 @@ describe('a swipe across the days', () => {
     expect(range(card)).toBe(PREVIOUS);
   });
 
+  it('turns the page at once on a card with no calendars, which has nothing to wait for', async () => {
+    const card = await mount({ entities: [] });
+    swipe(content(card), ...LEFT);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    // Drawn, not left dimmed waiting for a load that never comes, so the next swipe turns too.
+    expect(content(card).className).toBe('content-container');
+    swipe(content(card), ...RIGHT);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+    expect(content(card).className).toBe('content-container');
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
   it('pages with a pen as with a finger, and never with a mouse', async () => {
     const card = await mount();
 
@@ -966,6 +980,28 @@ describe('the motion of a swipe', () => {
     });
     expect(springBack.cancel).toHaveBeenCalled();
     expect(arrival.cancel).not.toHaveBeenCalled();
+  });
+
+  it("ends the waiting days' dim under its motion, which would show once the arrival ends", async () => {
+    // Days waiting for another page dim through a transition (`.page-pending`), set and cleared
+    // around the update that starts an arrival. In Chromium and WebKit that transition outlived
+    // its class once the arrival animated the same opacity, and dropped the days to half opacity
+    // for 50 to 75 ms as the arrival ended. happy-dom runs no transition, so one stands in for it.
+    const card = await mount();
+    swipe(content(card), ...LEFT);
+    await settle(card);
+    const days = content(card);
+    const dim = { transitionProperty: 'opacity', cancel: vi.fn() };
+    const other = { transitionProperty: 'color', cancel: vi.fn() };
+    days.getAnimations = () => [dim, other] as unknown as Animation[];
+    const before = asked.length;
+
+    swipe(days, ...RIGHT);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+    expect(asked.slice(before).map((a) => a.element)).toEqual([days, days]);
+    expect(dim.cancel).toHaveBeenCalled();
+    expect(other.cancel).not.toHaveBeenCalled();
   });
 
   it('slides nothing in once the card no longer swipes, home included', async () => {

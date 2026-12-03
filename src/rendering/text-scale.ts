@@ -168,6 +168,9 @@ const CACHE = new WeakMap<Types.Config, Map<number, Readonly<Record<string, stri
 /** What an unscaled event writes: nothing, so its markup is what it always was. */
 const NONE: Readonly<Record<string, string>> = Object.freeze({});
 
+/** The properties that hold the room of a font size naming a custom property (`sizeRoom` in styles.ts). */
+const GRID_ROOM_PARTS = /^--calendar-card-(?:event|time|location|description)-room$/;
+
 /**
  * The custom properties an event drawn at `scale` writes on its own element.
  *
@@ -196,6 +199,19 @@ export function textScaleProperties(
 
   for (const [name, value] of Object.entries(scaled)) {
     if (base[name] !== value) properties[name] = value;
+  }
+
+  // The rooms combined into one expression read the same before and after scaling when every font
+  // names a custom property, so it is not different above. But a property it reads is, and what it
+  // inherited from `ha-card` was resolved there, ignoring the event's own: declared again here, it
+  // reads them where they are (`sizeRoom`).
+  const combined = '--calendar-card-grid-text-inline-room';
+  if (
+    combined in scaled &&
+    !(combined in properties) &&
+    Object.keys(properties).some((name) => GRID_ROOM_PARTS.test(name))
+  ) {
+    properties[combined] = scaled[combined];
   }
 
   const weatherIcon = base['--calendar-card-weather-event-icon-size'];

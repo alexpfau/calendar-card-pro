@@ -151,6 +151,11 @@ export class EventPopover extends Shell.PopoverShell {
   private _press?: { id: number; lifted: boolean };
   /** The cell a field left during the press under way, which stops being edited as it ends. */
   private _leftDuringPress?: Cell;
+  /**
+   * The buttons the keyboard had revealed (`.reveal`) when a press began, which keep their room
+   * until a press ends with its click (`_holdReveal`).
+   */
+  private readonly _heldReveals = new Set<HTMLElement>();
   /** Whether a key has been pressed in it since it opened: a field focused since may be its. */
   private _keyed = false;
   /** Whether the popover is moving the focus into a field itself (`_focusOnPurpose`). */
@@ -208,6 +213,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._followPress(false);
     this._press = undefined;
     this._leftDuringPress = undefined;
+    this._releaseReveal();
     this._keyed = false;
     // Only a finger or a pen leaves derived events behind: a mouse's click goes where its press
     // began, and the keyboard and assistive technology click what they mean to.
@@ -311,6 +317,11 @@ export class EventPopover extends Shell.PopoverShell {
     return this._phase === 'saving';
   }
 
+  /** A write under way keeps the popover open, to show how it went (`PopoverShell`). */
+  protected _holdsOpen(): boolean {
+    return this._busy;
+  }
+
   /**
    * Closes the popover, saving first unless asked to discard.
    *
@@ -348,6 +359,10 @@ export class EventPopover extends Shell.PopoverShell {
     return false;
   }
 
+  protected override _dismiss(): boolean {
+    return this._requestClose('discard');
+  }
+
   /**
    * Writes the draft, and closes once Home Assistant has saved it. The popover takes no input
    * meanwhile, so nothing typed during the save is silently left out of it.
@@ -362,11 +377,12 @@ export class EventPopover extends Shell.PopoverShell {
     if (!params || !draft || !hass) return;
 
     const openId = this._openId;
+    const focused = this._focused;
     this._phase = 'saving';
     this._editing = undefined;
     this._error = undefined;
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
-      await this._move(hass, params, draft, original, range, openId);
+      await this._move(hass, params, draft, original, range, openId, focused);
       return;
     }
     try {
@@ -386,6 +402,7 @@ export class EventPopover extends Shell.PopoverShell {
       if (openId !== this._openId) return;
       this._phase = 'edit';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
+      this._refocusAfterFailure(focused, openId);
       return;
     }
     params.updated(draft.calendarId);
@@ -409,6 +426,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @param original - The draft the popover opened with
    * @param range - For a repeating event, which occurrences
    * @param openId - The open this move belongs to
+   * @param focused - What had the focus as the save began (`_refocusAfterFailure`)
    */
   private async _move(
     hass: Types.Hass,
@@ -417,6 +435,7 @@ export class EventPopover extends Shell.PopoverShell {
     original: Model.Draft | undefined,
     range: Writes.RecurrenceRange | undefined,
     openId: number,
+    focused: HTMLElement | null,
   ): Promise<void> {
     const entry = params.entry;
     const from = params.calendarId;
@@ -447,6 +466,7 @@ export class EventPopover extends Shell.PopoverShell {
       // Added but not deleted: the event is in both calendars, and the copy added cannot be
       // reached from here, so nothing more is offered that would write it a third time.
       if (added) this._settle(draft);
+      this._refocusAfterFailure(focused, openId);
       return;
     }
     params.updated(draft.calendarId, from);
@@ -530,8 +550,9 @@ export class EventPopover extends Shell.PopoverShell {
    * A press that starts and ends on the backdrop closes the popover, as Cancel does. Both ends
    * count, so the click a press on the card derives from the gesture that opened it cannot close
    * it. A press of the main button is followed to its end, which a cell left during it waits for
-   * (`_leaveCell`); the middle or the right button, or a second finger, ends in no click. One
-   * pointer's press under way is not taken over by another's.
+   * (`_leaveCell`), as does a button the keyboard revealed (`_holdReveal`); the middle or the
+   * right button, or a second finger, ends in no click. One pointer's press under way is not
+   * taken over by another's.
    */
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
@@ -540,7 +561,42 @@ export class EventPopover extends Shell.PopoverShell {
     if (press && !press.lifted && press.id !== ev.pointerId) return;
     this._press = { id: ev.pointerId, lifted: false };
     this._followPress(true);
+    this._holdReveal();
   };
+
+  /**
+   * Keeps Close or Edit Description where the keyboard revealed it, for the press under way. It
+   * takes its room only while it has the keyboard's focus (`.reveal` in popover-shell.ts), and a
+   * mouse's press moves the focus as it goes down: whatever was under it moved up by its height
+   * before the press came up, the browser looked again for what was pressed and found the panel,
+   * and the click went nowhere, a press on the calendar, the description or Delete among them.
+   * Released as a press ends (`_endPress`), once its click has found what it was meant for.
+   *
+   * A hold still in place when a press begins is kept, not released: it is left by a press no
+   * click followed, a finger or a pen held long or a Control-click in Chromium on a Mac, whose
+   * focus has moved on. Released here, the button gave its room back as this press went down, and
+   * the same 37px moved under it a press later. This press's end releases it with the rest. Nor
+   * does the context menu such a press opens release it: WebKit sends a Control-click's click
+   * after its context menu, which then went to the panel.
+   */
+  private _holdReveal(): void {
+    const active = this.shadowRoot?.activeElement;
+    if (!(active instanceof HTMLElement) || !active.classList.contains('reveal')) return;
+    try {
+      if (!active.matches(':focus-visible')) return;
+    } catch {
+      // A browser that cannot read :focus-visible drops the rule that hides the button as well.
+      return;
+    }
+    active.setAttribute('data-held', '');
+    this._heldReveals.add(active);
+  }
+
+  /** Gives every held button its room back (`_holdReveal`). */
+  private _releaseReveal(): void {
+    for (const reveal of this._heldReveals) reveal.removeAttribute('data-held');
+    this._heldReveals.clear();
+  }
 
   /**
    * Follows the press under way to its end, wherever it ends: its pointer lifting, then the click
@@ -589,6 +645,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _endPress(): void {
     this._followPress(false);
     this._press = undefined;
+    this._releaseReveal();
     const left = this._leftDuringPress;
     this._leftDuringPress = undefined;
     if (left && this._editing === left) this._editing = undefined;
@@ -681,6 +738,57 @@ export class EventPopover extends Shell.PopoverShell {
     } finally {
       this._focusing = false;
     }
+  }
+
+  /**
+   * Opens the time's editor, and takes the focus into it: the button pressed is drawn no more, and
+   * the focus would fall to the page with it.
+   */
+  private _openTime(): void {
+    this._editing = 'time';
+    void this.updateComplete.then(() => {
+      if (this._editing !== 'time') return;
+      this._focusOnPurpose(
+        this.renderRoot.querySelector<HTMLElement>('.cell.time.open input, .cell.time.open select'),
+      );
+    });
+  }
+
+  /** Closes the time's editor with Done, and puts the focus back on the time, as on opening. */
+  private _closeTime(): void {
+    this._editing = undefined;
+    void this.updateComplete.then(() => {
+      if (this._editing !== undefined) return;
+      this._focusOnPurpose(this.renderRoot.querySelector<HTMLElement>('button.cell.time'));
+    });
+  }
+
+  /** The control in the popover that has the focus, if any. */
+  private get _focused(): HTMLElement | null {
+    const active = (this.renderRoot as ShadowRoot).activeElement;
+    return active instanceof HTMLElement ? active : null;
+  }
+
+  /**
+   * Gives the focus back after a save that failed. The panel took no input while it saved, which
+   * dropped the focus to the page, and the control pressed may be drawn anew or gone: Save, or a
+   * choice of the question. So it goes back to that control where it is still there, else to Save,
+   * else where the popover starts.
+   *
+   * @param from - What had the focus as the save began
+   * @param openId - The open the save belongs to
+   */
+  private _refocusAfterFailure(from: HTMLElement | null, openId: number): void {
+    void this.updateComplete.then(() => {
+      if (openId !== this._openId || this._busy) return;
+      const now = this._focused;
+      if (now?.isConnected) return;
+      const back = from?.isConnected
+        ? from
+        : this.renderRoot.querySelector<HTMLElement>('.foot .btn.primary');
+      if (back) this._focusOnPurpose(back);
+      else this._focusStart();
+    });
   }
 
   private _update(changes: Partial<Model.Draft>): void {
@@ -942,10 +1050,10 @@ export class EventPopover extends Shell.PopoverShell {
       @blur=${() => this._leaveCell('title')}
       @input=${(ev: Event) => this._update({ summary: (ev.target as HTMLInputElement).value })}
       @keydown=${(ev: KeyboardEvent) => {
-        // Return confirms, as it does in a macOS popover; not while an input method composes.
+        // Return confirms, as it does in a macOS popover; not while an input method composes or commits.
         // Consumed, because a repeating event then asks which occurrences, which focuses the
         // first answer, and the browser would hand this key's keypress to it and pick it.
-        if (ev.key === 'Enter' && !ev.isComposing) {
+        if (ev.key === 'Enter' && !Shell.isComposing(ev)) {
           ev.preventDefault();
           this._requestClose('save');
         }
@@ -972,11 +1080,7 @@ export class EventPopover extends Shell.PopoverShell {
               : nothing
         }`;
       return this._editable
-        ? html`<button
-            class="cell time"
-            aria-expanded="false"
-            @click=${() => (this._editing = 'time')}
-          >
+        ? html`<button class="cell time" aria-expanded="false" @click=${() => this._openTime()}>
             ${summary}
           </button>`
         : html`<div class="cell time">${summary}</div>`;
@@ -1038,7 +1142,7 @@ export class EventPopover extends Shell.PopoverShell {
       </div>
       <div class="divider"></div>
       ${this._renderRepeat()}
-      <button class="done" @click=${() => (this._editing = undefined)}>${span}</button>
+      <button class="done" @click=${() => this._closeTime()}>${span}</button>
     </div>`;
   }
 
@@ -1799,6 +1903,36 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .btn.danger {
       color: var(--danger);
+    }
+    /* A button answers a press as the card's controls do: the accent's wash laid over its own
+       fill; one filled with the accent with the color away from its text, so the text keeps its
+       contrast; a destructive one in its own red. Done, a word that is a button, and a link take
+       the wash behind their words. */
+    .btn:active,
+    .day:active,
+    .pin:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    .btn.primary:active,
+    .day.on:active {
+      background-image: linear-gradient(var(--accent-press), var(--accent-press));
+    }
+    .btn.danger:active {
+      background-image: linear-gradient(var(--danger-press), var(--danger-press));
+    }
+    .done:active,
+    a:not(.pin):not(.map-link):active {
+      border-radius: 4px;
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    /* The map's link is covered by its own tiles, positioned and opaque, so a wash on its
+       background would be painted under them and never seen. It lays one over the whole map
+       instead, after the tiles and the marker. */
+    .map-link:active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     @media (prefers-reduced-motion: reduce) {
       .switch::after {

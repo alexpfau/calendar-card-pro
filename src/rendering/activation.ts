@@ -188,7 +188,8 @@ export function startsOnRowLink(
  * What a press on one rendered element stands for, when a press there may add an event.
  *
  * - `day`: the element is one day's own, and its empty parts add on that day: a list day, a
- *   column-view day column, a grid day header.
+ *   column-view day column, a grid day header. Where it is one lane's part of a day in a list or
+ *   column view drawing lanes, `lane` names the lane, whose calendar a new event starts in.
  * - `time`: a grid day's time area, which adds at the quarter hour under the pointer.
  * - `columns`: space that belongs to no day element, under a short column-view column or in
  *   a grid's all-day band, whose day is the one whose column the pointer is in. `among`
@@ -201,7 +202,7 @@ export function startsOnRowLink(
  * Set through a Lit property binding like the tap target, so it leaves no trace in the markup.
  */
 export type DaySlot =
-  | { readonly kind: 'day'; readonly timestamp: number }
+  | { readonly kind: 'day'; readonly timestamp: number; readonly lane?: string }
   | {
       readonly kind: 'time';
       readonly timestamp: number;
@@ -209,6 +210,11 @@ export type DaySlot =
       readonly startMin: number;
       /** Minute the area ends at, from midnight, exclusive. */
       readonly endMin: number;
+      /**
+       * The lanes the area is divided among, each an even slice across it in this order, where
+       * the grid draws lanes (`lanes`); a press reads which one it fell in (`laneAt`).
+       */
+      readonly lanes?: ReadonlyArray<string>;
     }
   | {
       readonly kind: 'columns';
@@ -242,13 +248,14 @@ export const COLUMNS_IN_HEAD: DaySlot = Object.freeze({
 });
 
 /**
- * One day's own slot.
+ * One day's own slot, or one lane's part of it.
  *
  * @param timestamp - The day's local midnight, as grouping stamps it
+ * @param lane - The lane's key, for one lane's part of a day in a layout drawing lanes
  * @returns The slot
  */
-export function daySlot(timestamp: number): DaySlot {
-  return { kind: 'day', timestamp };
+export function daySlot(timestamp: number, lane?: string): DaySlot {
+  return lane === undefined ? { kind: 'day', timestamp } : { kind: 'day', timestamp, lane };
 }
 
 /**
@@ -257,10 +264,18 @@ export function daySlot(timestamp: number): DaySlot {
  * @param timestamp - The day's local midnight
  * @param startMin - First minute the area shows, from midnight
  * @param endMin - Minute it ends at, exclusive
+ * @param lanes - The lanes it is divided among, in order, where the grid draws lanes
  * @returns The slot
  */
-export function timeSlot(timestamp: number, startMin: number, endMin: number): DaySlot {
-  return { kind: 'time', timestamp, startMin, endMin };
+export function timeSlot(
+  timestamp: number,
+  startMin: number,
+  endMin: number,
+  lanes?: ReadonlyArray<string>,
+): DaySlot {
+  return lanes
+    ? { kind: 'time', timestamp, startMin, endMin, lanes }
+    : { kind: 'time', timestamp, startMin, endMin };
 }
 
 /**
@@ -291,6 +306,11 @@ export interface DayHit {
   readonly band?: { readonly startMin: number; readonly endMin: number };
   /** Whether the press was in a grid's all-day band, which adds an all-day event. */
   readonly allDay?: boolean;
+  /**
+   * The lane under the pointer, for a press in a grid's time area divided among lanes, or in one
+   * lane's part of a day in a list or column view drawing lanes.
+   */
+  readonly lane?: string;
 }
 
 /** A pointer position in viewport coordinates, as a pointer event carries it. */
@@ -332,6 +352,28 @@ export function minuteAt(
           startMin + Math.min(1, Math.max(0, (y - rect.top) / rect.height)) * span,
         );
   return Math.min(24 * 60 - step, Math.max(0, Math.floor(minute / step) * step));
+}
+
+/**
+ * The lane a point in a time area divided among lanes falls in: the slice across the area that
+ * holds it, counted from the inline start, so from the right on a right-to-left page.
+ *
+ * @param rect - The area's client rect
+ * @param x - The pointer's viewport x
+ * @param lanes - The lanes, in order
+ * @param rtl - Whether the area runs right to left
+ * @returns The lane's key, or undefined with no lanes
+ */
+export function laneAt(
+  rect: { left: number; width: number },
+  x: number,
+  lanes: ReadonlyArray<string>,
+  rtl: boolean,
+): string | undefined {
+  if (lanes.length === 0) return undefined;
+  const across = rect.width > 0 ? Math.min(1, Math.max(0, (x - rect.left) / rect.width)) : 0;
+  const share = rtl ? 1 - across : across;
+  return lanes[Math.min(lanes.length - 1, Math.floor(share * lanes.length))];
 }
 
 /**
@@ -398,15 +440,23 @@ export function findDayHit(
     if (!slot || slot.kind === 'covered') continue;
 
     const element = node as Element;
-    if (slot.kind === 'day') return { element, timestamp: slot.timestamp };
+    if (slot.kind === 'day') {
+      return slot.lane === undefined
+        ? { element, timestamp: slot.timestamp }
+        : { element, timestamp: slot.timestamp, lane: slot.lane };
+    }
 
     if (slot.kind === 'time') {
       const rect = element.getBoundingClientRect();
+      const lane = slot.lanes
+        ? laneAt(rect, point.x, slot.lanes, getComputedStyle(element).direction === 'rtl')
+        : undefined;
       return {
         element,
         timestamp: slot.timestamp,
         minute: minuteAt(rect, point.y, slot.startMin, slot.endMin),
         band: { startMin: slot.startMin, endMin: slot.endMin },
+        ...(lane === undefined ? {} : { lane }),
       };
     }
 

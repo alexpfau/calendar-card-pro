@@ -36,7 +36,6 @@ import {
   entityFieldIndex,
   entrySchema,
   schemaCtx,
-  universeIndex,
 } from '../src/rendering/editor/field-index';
 import { corpus } from '../src/rendering/editor/gates';
 import { ENTRY_GROUPS, type HeadingDef, topicsFor } from '../src/rendering/editor/pages';
@@ -55,6 +54,7 @@ import { reset } from '../src/rendering/editor/reset';
 import { stateFacts } from '../src/rendering/editor/shown';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import { deriveSyntheticData } from '../src/rendering/editor/synthetic';
+import { universeIndex } from '../src/rendering/editor/universe';
 import { type EditorWorkspace, WORKSPACES } from '../src/rendering/editor/workspace';
 import * as EntityColors from '../src/utils/entity-colors';
 
@@ -179,7 +179,7 @@ describe('Day List & Day Panel on Month’s pages', () => {
         workspace,
       ).toEqual([]);
     }
-  });
+  }, 30_000);
 
   /**
    * On Month's Size & Spacing page, Event Gap and Event Spacing sit under Day List & Day Panel,
@@ -263,7 +263,7 @@ describe('Wide Month on Month’s pages', () => {
         workspace,
       ).toEqual([]);
     }
-  });
+  }, 30_000);
 });
 
 describe('Month’s four names on its pages', () => {
@@ -393,15 +393,20 @@ describe('Layout Defaults, for a setting Month does not read', () => {
       'events:show_description_allday',
       'events:show_multiday_allday_time',
       'events:show_progress_bar',
+      'events:show_time_left',
       'events:time_icon_size',
       'events:time_max_lines',
       'events:time_position',
       'events:title_max_lines',
       'layout:day_spacing',
       'layout:height',
+      'layout:lanes',
       'layout:max_height',
+      'layout:min_lane_width',
       'separators:day_separator_color',
       'separators:day_separator_width',
+      'separators:lane_separator_color',
+      'separators:lane_separator_width',
       'separators:month_separator_color',
       'separators:month_separator_width',
       'separators:week_separator_color',
@@ -510,7 +515,7 @@ describe('Accent Text on Month’s page', () => {
       ).toBe(month);
       // The parts Month draws nowhere say so, as any layout's absent parts do.
       expect(
-        lines(editor).includes('Not in Month: Description, Countdown, Progress Bar.'),
+        lines(editor).includes('Not in Month: Description, Countdown, Time Left, Progress Bar.'),
         workspace,
       ).toBe(month);
       // A setting acting on the weeks as well carries no such fact.

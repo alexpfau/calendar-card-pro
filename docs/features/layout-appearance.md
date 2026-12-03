@@ -221,7 +221,7 @@ column:
 
 `event_gap` is the space between events, and `event_spacing` the space above and below the text inside each event. The gap falls only between two events, never above the first or below the last, so the space between days is still `day_spacing` alone and every separator stays where it was.
 
-In list view, a gap also changes how the days read. Once the events stand apart, the space between two of them is close to the `day_spacing` between two days, and the days run together. A one-pixel day rule, `day_separator_width: 1px` inside `list:`, keeps them apart; the [Family Agenda](/guide/one-calendar-many-purposes#one-voice-for-the-whole-card) story shows the two together.
+In list view, a gap also changes how the days read. Once the events stand apart, the space between two of them is close to the `day_spacing` between two days, and the days run together. A one-pixel day rule, `day_separator_width: 1px` inside `list:`, keeps them apart; the [Hallway Agenda](/guide/one-calendar-many-purposes#one-voice-for-the-whole-card) story shows the two together.
 
 ::: details Corners & Accent Bars
 
@@ -262,6 +262,8 @@ month_separator_color: '#03a9f4'
 - **`simple`**: weeks are counted from January 1st.
 
 The separators are horizontal lines between days, weeks and months, each with its own width and color. Where more than one could appear at once, such as on a day that starts both a week and a month, only the most significant is drawn: a month line over a week line, and a week line over a day line.
+
+Left unset, `day_separator_width` draws no day line, except where the card draws [lanes](/features/lanes#lines-between-lanes): there days are parted by a quiet rule, which `day_separator_width: 0px` removes.
 
 `week_number_font_size` takes any CSS font size, as the [date column's font sizes](#date-column-customization) do, and the pill is sized from it; a value that is not a font size falls back to `12px`.
 
@@ -372,8 +374,8 @@ column:
 
 In column view the three separators become **vertical rules in the gaps between day columns**,
 each running the full height of the grid, from the top of the day headers to the bottom of the
-busiest column. The precedence is unchanged, month over week over day, and every width still
-defaults to `0px`, so a card that shows no lines in the list layout shows none as columns either.
+busiest column. The precedence is unchanged, month over week over day, and no width draws a
+line by default, so a card that shows no lines in the list layout shows none as columns either.
 
 Two things differ from the list layout:
 
@@ -384,6 +386,9 @@ Two things differ from the list layout:
   on suppresses the day line at a week boundary; in column view the day rule stays. Day rules
   then stop level with the top of the weekday names, while week and month rules run on up
   through the week-number badge. With week numbers off, all three are the same length again.
+
+With [lanes](/features/lanes#lines-between-lanes) on, all three run down the lanes only, under the
+band that holds the day headers and the week numbers.
 
 ::: tip Heavier Rules Between Columns
 A hairline reads well between stacked rows but can disappear against a full-height column.

@@ -65,6 +65,23 @@ export const LEAVE_MS = 180;
 export const LEAVE_SCALE = 0.15;
 export const LEAVE_SHRINK = 'cubic-bezier(0.37, 0, 0.63, 1)';
 
+/**
+ * How a sheet is dragged down to close it: how far a finger moves before it is a drag and not a
+ * press, how far down the sheet must be let go to close, as a share of its height and at most
+ * `SHEET_CLOSE_PX`, and the speed of a flick that closes it from a shorter way.
+ */
+const SHEET_DRAG_SLOP = 6;
+const SHEET_CLOSE_PX = 120;
+const SHEET_CLOSE_SHARE = 0.25;
+const SHEET_FLICK_PX = 24;
+const SHEET_FLICK_SPEED = 0.6;
+/** A flick is the speed at the end; held still longer than this before letting go, it is none. */
+const SHEET_FLICK_STALE_MS = 100;
+
+/** What takes a press of its own, so a drag never starts on it. */
+const SHEET_CONTROLS =
+  'button, a, input, textarea, select, summary, label, [role="button"], [contenteditable]';
+
 /** The height a panel is placed for before it has been drawn and can be measured. */
 const UNMEASURED_HEIGHT = 420;
 
@@ -74,6 +91,18 @@ const UNMEASURED_HEIGHT = 420;
  * the 300 ms a page that can zoom waits for a second tap.
  */
 export const GHOST_MS = 700;
+
+/**
+ * Whether a key belongs to an input method that is composing, so a field must leave it alone.
+ * Safari delivers the keydown that commits a candidate with `isComposing` already false and
+ * `keyCode` 229, which is the only sign it carries.
+ *
+ * @param ev - A keydown in a text field
+ * @returns True while an input method composes, or has just committed
+ */
+export function isComposing(ev: KeyboardEvent): boolean {
+  return ev.isComposing || ev.keyCode === 229;
+}
 
 //-----------------------------------------------------------------------------
 // PLACING
@@ -404,10 +433,16 @@ export function renderBeak(arrow: Arrow | undefined): TemplateResult | typeof no
  * a screen reader or a keyboard reaches, and the spinner.
  */
 export const shellStyles = css`
+  /* Every button and link here answers a press with a wash of its own (--press-wash below), and
+     a field with its caret, a keyboard or a picker, so the panel takes no tap highlight, and
+     everything in it inherits that. Home Assistant draws a panel above its own main view, whose
+     transparent highlight does not reach it, so a press on a row took the browser's gray box as
+     well: rgba(0, 0, 0, 0.4) in WebKit on iOS, under the row's own rounded wash. */
   :host {
     font-family:
       -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
   /* Placed by its inline left and top (or bottom) alone. A modal dialog's own insets pin it
      to every edge of the viewport, and in a right-to-left document the start one is the right
@@ -504,6 +539,23 @@ export const shellStyles = css`
     --danger: #ff453a;
     color-scheme: dark;
   }
+  /* A press washes a control in the accent at the card's 16%, over its own fill, as a press on an
+     event does on the card; one filled with the accent takes black instead, away from its white
+     words, and a destructive one its own red. Without color-mix() the washes are a neutral gray
+     at the same strength. */
+  .light,
+  .dark {
+    --press-wash: rgba(128, 128, 128, 0.16);
+    --accent-press: rgba(0, 0, 0, 0.16);
+    --danger-press: rgba(128, 128, 128, 0.16);
+  }
+  @supports (color: color-mix(in oklab, red, blue)) {
+    .light,
+    .dark {
+      --press-wash: color-mix(in srgb, var(--accent) 16%, transparent);
+      --danger-press: color-mix(in srgb, var(--danger) 16%, transparent);
+    }
+  }
   .panel {
     position: relative;
     box-sizing: border-box;
@@ -540,12 +592,32 @@ export const shellStyles = css`
   .sheet.lifted .panel {
     --panel-end: 16px;
   }
+  /* The grabber's box is the panel's whole top strip, reaching its edges and the 14px of padding
+     above it, so a finger finds it; the bar is drawn in the middle, where it always stood: 14px
+     down, 5px tall, 9px above the next row. In a sheet it and a head marked data-sheet-drag
+     leave the gesture to the drag that closes the sheet (_onSheetDown); a popover has no
+     handle, and its head keeps the browser's pinch-zoom. */
   .grabber {
-    align-self: center;
+    position: relative;
+    flex: none;
+    align-self: stretch;
+    height: 28px;
+    margin: -14px -14px -9px;
+  }
+  .grabber::after {
+    content: '';
+    position: absolute;
+    top: 14px;
+    left: 50%;
     width: 36px;
     height: 5px;
+    margin-left: -18px;
     border-radius: 3px;
     background: var(--dim);
+  }
+  .sheet .grabber,
+  .sheet [data-sheet-drag] {
+    touch-action: none;
   }
   /* The beak hangs off the dialog, not the panel, whose scrolling would clip it. Its box is a
      point on the panel's outer edge, where it grows from and shrinks to; the beak is drawn
@@ -605,8 +677,10 @@ export const shellStyles = css`
     stroke: var(--pop-outline);
     stroke-width: 0.5;
   }
-  /* Hidden until the keyboard reaches it, then a button like the others. */
-  .reveal:not(:focus-visible),
+  /* Hidden until the keyboard reaches it, then a button like the others. A press that begins
+     while it is shown keeps it in place until the press ends ([data-held], event-popover.ts ›
+     _holdReveal), since the press moves the focus away as it goes down. */
+  .reveal:not(:focus-visible):not([data-held]),
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -685,6 +759,10 @@ export const cellStyles = css`
   }
   .cell:hover {
     background: var(--cell-hover);
+  }
+  /* A cell that is a button answers a press as a button does, the wash over its own fill. */
+  button.cell:active {
+    background-image: linear-gradient(var(--press-wash), var(--press-wash));
   }
   .cell:focus-visible,
   input:focus-visible,
@@ -767,6 +845,16 @@ function scrollsInside(
     if (target instanceof Element && canScroll(target, dx, dy)) return true;
   }
   return false;
+}
+
+/**
+ * Whether an event target is an open `<dialog>`.
+ *
+ * @param target - One step of an event's path
+ * @returns True for an open dialog
+ */
+function isOpenDialog(target: EventTarget): boolean {
+  return target instanceof HTMLDialogElement && target.open;
 }
 
 /** The keys that scroll a page, and which way: down, or up. Space goes up with Shift. */
@@ -872,6 +960,18 @@ export abstract class PopoverShell extends LitElement {
   protected _wantOpen = false;
   /** Whether the page's scrolling is held while the panel is open (`_guardScroll`). */
   private _scrollGuarded = false;
+  /** A drag of the sheet's grabber or head under way (`_onSheetDown`). */
+  private _drag?: {
+    id: number;
+    y: number;
+    moved: boolean;
+    offset: number;
+    prevY: number;
+    prevAt: number;
+    speed: number;
+  };
+  /** How far down a closing sheet was let go, where its way out starts (`_leave`). */
+  private _dragOffset = 0;
   /** Where the finger moving now last was, to tell which way it moves (`_onTouchMove`). */
   private _touchAt?: { x: number; y: number };
   /** When the modal last showed, which keeps the press that opened it from closing it. */
@@ -953,6 +1053,7 @@ export abstract class PopoverShell extends LitElement {
       true,
     );
     this.addEventListener('keydown', () => (this._pressedLast = false), true);
+    this.addEventListener('pointerdown', this._onSheetDown);
   }
 
   protected updated(changed: PropertyValues): void {
@@ -980,6 +1081,7 @@ export abstract class PopoverShell extends LitElement {
       } catch (error) {
         Logger.warn(`${this._logName}: could not open`, error);
       }
+      dialog.addEventListener('close', this._onDialogClose);
       this._guardScroll(dialog.open);
       this._position();
       // The modal opens hidden until it is placed, and a hidden control cannot take focus, so
@@ -990,9 +1092,46 @@ export abstract class PopoverShell extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._endDrag(false);
     this._guardScroll(false);
     this._watchRoom(false);
   }
+
+  /**
+   * Whether the panel must stay open now, whatever closes its modal: a write under way, whose
+   * outcome it shows. None by default.
+   *
+   * @returns True to open the modal again (`_onDialogClose`)
+   */
+  protected _holdsOpen(): boolean {
+    return false;
+  }
+
+  /**
+   * The modal closed without the panel closing it (`_closeNow` lets go of the page first). The
+   * browser closes a modal by itself: Chromium's close watcher makes a second Escape, or Back on
+   * Android, with no press in between, one the panel cannot refuse. Nothing else would then let go
+   * of the page or tell Home Assistant, and an outcome the panel waits for would be drawn into a
+   * closed modal. So a panel that must stay open opens again; one already playing its way out
+   * finishes at once; any other closes as it would itself.
+   */
+  private readonly _onDialogClose = (): void => {
+    const dialog = this._dialog;
+    if (!dialog || dialog.open || !this._scrollGuarded) return;
+    if (this._closing) {
+      this._closeNow();
+      return;
+    }
+    if (this._holdsOpen()) {
+      try {
+        dialog.showModal();
+        return;
+      } catch (error) {
+        Logger.warn(`${this._logName}: could not open again`, error);
+      }
+    }
+    this._finish();
+  };
 
   /** Puts focus where the panel starts: whatever it marks `autofocus`. */
   protected _focusStart(): void {
@@ -1007,8 +1146,9 @@ export abstract class PopoverShell extends LitElement {
    * that page: one over the backdrop, or over a part of the panel with nothing to scroll,
    * scrolled the dashboard under a panel that stayed where it was, its beak pointing at nothing.
    * Such a move is stopped; one that something inside the panel can take, its results or a
-   * sheet, is left to it, as is a key the control it was pressed on takes (`controlTakes`). A
-   * pinch, or Ctrl with the wheel, still zooms.
+   * sheet, is left to it, as is a key the control it was pressed on takes (`controlTakes`), and
+   * anything over a modal opened above the panel (`_scrollsPanel`), which holds the page itself.
+   * A pinch, or Ctrl with the wheel, still zooms.
    *
    * Listened for on the window, not the dialog: Chromium scrolls the page under the backdrop
    * without asking a listener on the dialog, whose box the backdrop is no part of. Not passive,
@@ -1034,7 +1174,14 @@ export abstract class PopoverShell extends LitElement {
   }
 
   /**
-   * Whether a move should be left to the browser: it scrolls something inside the open panel.
+   * Whether a move should be left to the browser: it scrolls something inside the open panel, or
+   * it is over a modal opened above the panel.
+   *
+   * A modal opened above, the Day Panel, search, a popover or Home Assistant's own dialog over the
+   * card opened full size, is mounted beside the panel rather than inside it, so the panel's
+   * dialog is not in the move's path. Everything below the topmost modal is inert, so a move whose
+   * path holds another open `<dialog>`, and not this one, is over the one above: that modal
+   * scrolls, and holds the page, as it would with nothing below it.
    *
    * @param ev - The wheel or the finger's move
    * @param dx - How far it scrolls across
@@ -1044,7 +1191,9 @@ export abstract class PopoverShell extends LitElement {
   private _scrollsPanel(ev: Event, dx: number, dy: number): boolean {
     const dialog = this._dialog;
     const path = ev.composedPath();
-    return !!dialog && path.includes(dialog) && scrollsInside(path, dialog, dx, dy);
+    if (!dialog) return false;
+    if (!path.includes(dialog)) return path.some(isOpenDialog);
+    return scrollsInside(path, dialog, dx, dy);
   }
 
   private readonly _onWheel = (ev: WheelEvent): void => {
@@ -1271,6 +1420,110 @@ export abstract class PopoverShell extends LitElement {
   }
 
   //---------------------------------------------------------------------------
+  // DRAGGING A SHEET
+  //---------------------------------------------------------------------------
+
+  /**
+   * Closes the panel as a press on its backdrop does, for a sheet dragged down. A panel with
+   * something to settle first says so by overriding it.
+   *
+   * @returns Whether it closed now
+   */
+  protected _dismiss(): boolean {
+    return this._finish();
+  }
+
+  /**
+   * Starts a drag of a sheet from its grabber or its head (`data-sheet-drag`), where no control
+   * takes the press. Only those places drag: the content under them scrolls as it always did,
+   * and the stylesheet gives them `touch-action: none`, so the browser leaves the gesture to
+   * this instead of scrolling the sheet and canceling it.
+   *
+   * @param ev - A press on the panel
+   */
+  private readonly _onSheetDown = (ev: PointerEvent): void => {
+    if (!this._sheet || this._closing || this._drag || !ev.isPrimary) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const panel = this._panel;
+    const path = ev.composedPath();
+    const end = panel ? path.indexOf(panel) : -1;
+    if (!panel || end < 0) return;
+    const inside = path.slice(0, end).filter((node): node is Element => node instanceof Element);
+    const draggable = inside.some(
+      (node) => node.classList.contains('grabber') || node.hasAttribute('data-sheet-drag'),
+    );
+    if (!draggable || inside.some((node) => node.matches(SHEET_CONTROLS))) return;
+    this._drag = {
+      id: ev.pointerId,
+      y: ev.clientY,
+      moved: false,
+      offset: 0,
+      prevY: ev.clientY,
+      prevAt: ev.timeStamp,
+      speed: 0,
+    };
+    window.addEventListener('pointermove', this._onSheetMove, true);
+    window.addEventListener('pointerup', this._onSheetUp, true);
+    window.addEventListener('pointercancel', this._onSheetUp, true);
+    window.addEventListener('lostpointercapture', this._onSheetUp, true);
+  };
+
+  private readonly _onSheetMove = (ev: PointerEvent): void => {
+    const drag = this._drag;
+    const panel = this._panel;
+    if (!drag || !panel || ev.pointerId !== drag.id) return;
+    const dy = ev.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.abs(dy) < SHEET_DRAG_SLOP) return;
+      drag.moved = true;
+      panel.style.transition = 'none';
+    }
+    drag.offset = Math.max(0, dy);
+    const dt = ev.timeStamp - drag.prevAt;
+    if (dt > 0) drag.speed = (ev.clientY - drag.prevY) / dt;
+    drag.prevY = ev.clientY;
+    drag.prevAt = ev.timeStamp;
+    panel.style.transform = `translateY(${drag.offset}px)`;
+  };
+
+  private readonly _onSheetUp = (ev: PointerEvent): void => {
+    const drag = this._drag;
+    if (!drag || ev.pointerId !== drag.id) return;
+    const height = this._panel?.getBoundingClientRect().height ?? 0;
+    const far = drag.offset >= Math.min(SHEET_CLOSE_PX, height * SHEET_CLOSE_SHARE);
+    const speed = ev.timeStamp - drag.prevAt > SHEET_FLICK_STALE_MS ? 0 : drag.speed;
+    const flicked = drag.offset >= SHEET_FLICK_PX && speed >= SHEET_FLICK_SPEED;
+    this._endDrag(ev.type === 'pointerup' && drag.moved && (far || flicked));
+  };
+
+  /**
+   * Ends a drag: the sheet closes from where it was let go, or snaps back.
+   *
+   * @param close - Whether to close it
+   */
+  private _endDrag(close: boolean): void {
+    const drag = this._drag;
+    if (!drag) return;
+    this._drag = undefined;
+    window.removeEventListener('pointermove', this._onSheetMove, true);
+    window.removeEventListener('pointerup', this._onSheetUp, true);
+    window.removeEventListener('pointercancel', this._onSheetUp, true);
+    window.removeEventListener('lostpointercapture', this._onSheetUp, true);
+    const panel = this._panel;
+    if (!panel || !drag.moved) return;
+    if (close) {
+      this._dragOffset = drag.offset;
+      if (this._dismiss()) return;
+      this._dragOffset = 0;
+    }
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    panel.style.transition = still ? 'none' : 'transform 180ms ease-out';
+    panel.style.removeProperty('transform');
+    if (!still) setTimeout(() => panel.style.removeProperty('transition'), 200);
+    else panel.style.removeProperty('transition');
+  }
+
+  //---------------------------------------------------------------------------
   // CLOSING
   //---------------------------------------------------------------------------
 
@@ -1282,6 +1535,8 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _finish(): boolean {
     this._wantOpen = false;
+    // A drag under way ends with the sheet, or its finger would go on moving whatever opens next.
+    this._endDrag(false);
     const animations = this._leave();
     const closedAtOnce = !animations.length && this._dialog?.open === true;
     if (animations.length) {
@@ -1310,13 +1565,15 @@ export abstract class PopoverShell extends LitElement {
 
   /** Closes the modal, drops what it showed, and stops any way out it was playing. */
   protected _closeNow(): void {
+    // Before the modal closes, so its `close` is never taken for the browser's (`_onDialogClose`).
+    this._guardScroll(false);
+    this._endDrag(false);
     const dialog = this._dialog;
     if (dialog?.open) {
       dialog.close();
       // After a key, closing the modal has put focus back as it should be.
       if (this._pressedLast) this._returnFocus();
     }
-    this._guardScroll(false);
     this._watchRoom(false);
     this._opened = undefined;
     this._placedWidth = undefined;
@@ -1327,6 +1584,8 @@ export abstract class PopoverShell extends LitElement {
     this._leaving?.forEach((animation) => animation.cancel());
     this._leaving = undefined;
     this._closing = false;
+    this._dragOffset = 0;
+    this._panel?.style.removeProperty('transform');
     this._clear();
   }
 
@@ -1372,11 +1631,13 @@ export abstract class PopoverShell extends LitElement {
       fill: 'forwards',
     });
     if (this._sheet) {
+      // From where a drag let it go, which is none for a sheet closed any other way.
+      const from = this._dragOffset;
       return [
         panel.animate(
           [
-            { transform: 'none', opacity: 1 },
-            { transform: 'translateY(24px)', opacity: 0 },
+            { transform: from > 0 ? `translateY(${from}px)` : 'none', opacity: 1 },
+            { transform: `translateY(${from + 24}px)`, opacity: 0 },
           ],
           timing('ease-in'),
         ),

@@ -96,10 +96,8 @@ function realEventCount(days: Types.EventsByDay[]): number {
  * Group with a per-entity cap, wiring `_matchedConfig` by reference.
  *
  * Production sets `_matchedConfig` at fetch time to the very object in `config.entities`
- * (`processEvents` in `events.ts`), and the bucket key is derived by identity lookup
- * against that array.
- * Building the config first and reading the normalized entry back out reproduces that,
- * rather than passing a lookalike literal that would land in the fallback bucket.
+ * (`processEvents` in `events.ts`), and the limit counts by that object.
+ * Building the config first and reading the normalized entry back out reproduces that.
  */
 function groupWithPerEntityCap(
   events: Types.CalendarEventData[],
@@ -176,8 +174,8 @@ describe('compact-mode limits are inert in column view', () => {
   it('ignores a per-entity compact_events_to_show, which is card-wide, not per-column', () => {
     const overrides = { days_to_show: 3, show_empty_days: true } satisfies Partial<Types.Config>;
 
-    // The per-entity bucket keys on `${entityId}__${configIdx}` — one budget per entity
-    // for the whole card, not per day. So on a single-entity card a cap of 1 leaves one
+    // The per-entity limit counts per entry — one budget per entry for the whole card,
+    // not per day. So on a single-entity card a cap of 1 leaves one
     // event in the entire grid. This is the correction to A3-D, which had recorded the
     // per-entity form as column-safe.
     expect(realEventCount(groupWithPerEntityCap(THREE_DAYS, 1, overrides, 'list'))).toBe(1);

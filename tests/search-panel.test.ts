@@ -14,6 +14,7 @@
 import { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations as cssDeclarations } from './helpers/css-declarations';
 import { fakeViewport } from './helpers/visual-viewport';
 import { withoutComments } from './helpers/without-comments';
 import type * as Types from '../src/config/types';
@@ -44,6 +45,7 @@ const NOW = Date.parse('2026-06-17T10:00:00.000Z');
 const STRINGS: Record<string, (values?: Record<string, unknown>) => string> = {
   'ui.common.search': () => 'Search',
   'ui.common.close': () => 'Close',
+  'ui.common.clear': () => 'Clear',
   'ui.components.combo-box.no_match': () => 'No matching items found',
   'ui.components.combo-box.no_results': (v) => `No results for ${v?.term}`,
   'ui.components.combo-box.result_count': (v) =>
@@ -235,9 +237,14 @@ describe('opening', () => {
     expect(dialog().getAttribute('aria-label')).toBe('Search');
     expect(field().getAttribute('aria-label')).toBe('Search');
     expect(field().hasAttribute('placeholder')).toBe(false);
-    const close = root.querySelector('.field-close')!;
-    expect(close.getAttribute('aria-label')).toBe('Close');
-    expect(close.hasAttribute('title')).toBe(false);
+    expect(root.querySelector('.field-close')!.textContent!.trim()).toBe('Close');
+  });
+
+  it('names its clear button in English where Home Assistant has no words', async () => {
+    const { root, type } = await open({}, { words: false });
+    await type('dent');
+
+    expect(root.querySelector('.field-clear')!.getAttribute('aria-label')).toBe('Clear');
   });
 });
 
@@ -427,6 +434,21 @@ describe('the keyboard', () => {
     expect(panel.dialog().open).toBe(true);
   });
 
+  it('leaves the Enter that commits a candidate alone, as Safari sends it with keyCode 229', async () => {
+    const panel = await open();
+    await panel.type('dent');
+    await panel.key('ArrowDown');
+
+    const commit = await panel.key('Enter', { keyCode: 229 });
+
+    expect(commit.defaultPrevented).toBe(false);
+    expect(panel.pick).not.toHaveBeenCalled();
+    expect(panel.dialog().open).toBe(true);
+
+    await panel.key('Enter');
+    expect(panel.pick).toHaveBeenCalledTimes(1);
+  });
+
   it('closes with Escape, picking nothing', async () => {
     const panel = await open();
     await panel.type('dent');
@@ -450,6 +472,40 @@ describe('a press', () => {
 
     expect(panel.pick).toHaveBeenCalledWith('Dentist cleaning@2026-06-10T09:00:00.000Z');
     expect(panel.closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('empties the field from its ✕ and keeps focus there, where Close is the button beside it', async () => {
+    const { el, root, field, type, options, closed, status } = await open();
+    // Nothing to clear in an empty field: its ✕ is there, unseen and disabled, so the input keeps
+    // its width once something is typed, and Close stands outside the field.
+    expect(root.querySelector<HTMLButtonElement>('.field-clear')!.disabled).toBe(true);
+    const drawn = [...root.querySelector('.field')!.children].map((child) => child.className);
+    expect(root.querySelector('.field .field-close')).toBe(null);
+    expect(root.querySelector('.field-row > .field-close')!.textContent!.trim()).toBe('Close');
+
+    await type('dent');
+    expect([...root.querySelector('.field')!.children].map((child) => child.className)).toEqual(
+      drawn,
+    );
+    expect(root.querySelector<HTMLButtonElement>('.field-clear')!.disabled).toBe(false);
+    expect(options().length).toBe(3);
+    const input = field();
+    input.focus();
+    root.querySelector<HTMLButtonElement>('.field .field-clear')!.click();
+    await el.updateComplete;
+
+    expect(field().value).toBe('');
+    expect(options()).toEqual([]);
+    expect(root.querySelector<HTMLButtonElement>('.field-clear')!.disabled).toBe(true);
+    expect(root.activeElement).toBe(input);
+    expect(closed).not.toHaveBeenCalled();
+    expect(status()).toBe('');
+
+    // A press on it leaves the field its focus, so a touch keeps the keyboard up.
+    await type('swim');
+    const press = new Event('pointerdown', { bubbles: true, cancelable: true });
+    root.querySelector('.field-clear')!.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
   });
 
   it('on the close button closes, and so does Home Assistant’s Back', async () => {
@@ -755,6 +811,24 @@ describe('over an on-screen keyboard', () => {
     expect(placed(root)).toEqual(opened);
   });
 
+  it('stays under the magnifier where the keys leave room for the field and a result', async () => {
+    // The keys leave 268px, less than the 240 the panel opened with plus its margins. It used to
+    // move up to the top of the screen over the magnifier, its beak pointing at the app's bar.
+    const vv = fakeViewport();
+    const { el, root } = await open();
+    const opened = placed(root);
+
+    await keyboard(el, vv, 500);
+    expect(placed(root)).toEqual({
+      ...opened,
+      panel: '--past-opacity:0.6;max-height:182px;transform-origin:408px top',
+    });
+
+    // With less than that under it, the panel moves up as before.
+    await keyboard(el, vv, 560);
+    expect(placed(root).dialog).toBe('left:314px;top:12px;');
+  });
+
   it('stays at the magnifier where the keys leave it room enough, its results shorter', async () => {
     const vv = fakeViewport();
     const { el, root } = await open();
@@ -1001,6 +1075,44 @@ describe('the page behind', () => {
     expect(wheel(document.body)).toBe(false);
     expect(swipe(document.body)).toBe(false);
     expect(key(document.body, 'PageDown')).toBe(false);
+  });
+
+  it('leaves a modal opened above it to scroll, as Home Assistant’s dialogs are', async () => {
+    // Mounted beside the panel, as Home Assistant mounts every dialog, so the panel's own dialog
+    // is not in the path of a move over it.
+    await open();
+    const above = document.createElement('dialog');
+    const body = document.createElement('div');
+    above.append(body);
+    document.body.append(above);
+    above.showModal();
+    scrollable(body, 0);
+
+    expect(wheel(body)).toBe(false);
+    expect(swipe(body)).toBe(false);
+    expect(key(body, 'PageDown')).toBe(false);
+    // Nothing above it: the panel holds the page.
+    expect(wheel(document.body)).toBe(true);
+
+    above.close();
+    expect(wheel(body)).toBe(true);
+    above.remove();
+  });
+
+  it('leaves a panel opened above it to hold the page and scroll as it does alone', async () => {
+    const below = await open();
+    // happy-dom cannot read a shadow root's focus while another shadow root holds it.
+    below.field().blur();
+    const top = await open();
+    await top.type('dent');
+    scrollable(top.root.querySelector<HTMLElement>('.results')!, 0);
+
+    expect(wheel(top.options()[0])).toBe(false);
+    expect(swipe(top.options()[0])).toBe(false);
+    // The panel above still stops what scrolls nothing in it.
+    expect(wheel(top.dialog())).toBe(true);
+    expect(wheel(top.field())).toBe(true);
+    expect(key(top.dialog(), 'PageDown')).toBe(true);
   });
 
   /** A key pressed on an element, and whether the panel stopped it scrolling the page. */
@@ -1292,5 +1404,96 @@ describe('while the year loads', () => {
         .filter((selector) => /\.spinner\b/.test(selector));
     expect(touching(EventPopover.styles)).toEqual(['.spinner', '.spinner']);
     expect(touching(SearchPanel.styles)).toEqual(['.spinner', '.spinner', '.field-ring .spinner']);
+  });
+});
+
+//-----------------------------------------------------------------------------
+// WHAT TELLS RESULTS APART
+//-----------------------------------------------------------------------------
+
+describe('the ink of a result’s day and a month’s name', () => {
+  const sheet = cssDeclarations((SearchPanel.styles as CSSResult).cssText);
+  const value = (selector: string, property: string) =>
+    sheet
+      .filter((d) => d.at.length === 0 && d.selectors.includes(selector) && d.property === property)
+      .sort((x, y) => y.index - x.index)[0]?.value;
+
+  type Rgba = [number, number, number, number];
+  const rgba = (ink: string): Rgba => {
+    const [r, g, b, a] = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(ink)!.slice(1).map(Number);
+    return [r, g, b, a];
+  };
+  /** An ink laid over an opaque gray, as the browser composites it. */
+  const over = ([r, g, b, a]: Rgba, backdrop: number[]) =>
+    [r, g, b].map((part, i) => part * a + backdrop[i] * (1 - a));
+  const luminance = (rgb: number[]) => {
+    const channel = (value: number) => {
+      const unit = value / 255;
+      return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it('is the secondary ink, not the shell’s --dim, on the day, the month and the note', () => {
+    for (const selector of ['.result-detail', '.month-name']) {
+      expect(value(selector, 'color')).toBe('var(--dim-text)');
+    }
+  });
+
+  it('keeps the field’s width by drawing the ✕ unseen while the field is empty', () => {
+    expect(value('.field-clear:disabled', 'visibility')).toBe('hidden');
+  });
+
+  it('reads at 4.5:1 over the glass on any page behind it, upcoming and past, light and dark', () => {
+    for (const scheme of ['.light', '.dark']) {
+      const glass = rgba(value(scheme, '--pop-bg')!);
+      const cell = rgba(value(scheme, '--cell')!);
+      const ink = rgba(value(scheme, '--dim-text')!);
+      for (const page of [0, 64, 128, 192, 255]) {
+        const pane = over(glass, [page, page, page]);
+        // An upcoming result's cell is washed over the glass; a past one's is not (below).
+        const filled = over(cell, pane);
+        for (const ground of [filled, pane]) {
+          expect(ratio(over(ink, ground), ground)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('keeps a found word at 4.5:1 in the full text ink over its highlight, in a dimmed line too', () => {
+    expect(value('mark', 'color')).toBe('var(--text)');
+    for (const scheme of ['.light', '.dark']) {
+      const glass = rgba(value(scheme, '--pop-bg')!);
+      const cell = rgba(value(scheme, '--cell')!);
+      const mark = rgba(value(scheme, '--mark')!);
+      const text = rgba(value(scheme, '--text')!);
+      for (const page of [0, 64, 128, 192, 255]) {
+        const pane = over(glass, [page, page, page]);
+        for (const ground of [over(cell, pane), pane]) {
+          const marked = over(mark, ground);
+          expect(ratio(over(text, marked), marked)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('dims a past result by its stripe and outline, never by its words', () => {
+    const past = sheet.filter(
+      (d) => d.selectors.some((selector) => selector.startsWith('.past .result')) && !d.at.length,
+    );
+    expect(past.filter((d) => d.property === 'opacity').map((d) => d.selectors.join())).toEqual([
+      '.past .result > .bar',
+    ]);
+    expect(
+      past.find(
+        (d) =>
+          d.selectors.join() === ".past .result:not([aria-selected='true'])" &&
+          d.property === 'background',
+      )?.value,
+    ).toBe('transparent');
   });
 });

@@ -93,9 +93,26 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     '.separator, .separator-cell, .week-separator, .month-separator, .column-separator, .grid-separator',
     { page: 'size_spacing', heading: 'heading_between_days' },
   ],
-  ['.empty-day-title', { page: 'which_events', heading: 'heading_nothing' }],
+  // A line between two lanes opens its width, under Between Lanes.
   [
-    '.allday-badge, .allday-title-pill, .calendar-label, .label-icon',
+    '.lane-rule',
+    {
+      page: 'size_spacing',
+      heading: 'heading_between_lanes',
+      field: 'separators:lane_separator_width',
+    },
+  ],
+  ['.empty-day-title', { page: 'which_events', heading: 'heading_nothing' }],
+  // A lane's header, the picture and name in it included, and a lane's part of a day around its
+  // events, open Calendar Lanes: before the labels, which a header holds too. So do the band behind
+  // Columns' dates and the line before the first lane, which no option of the lines sets.
+  [
+    '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail',
+    { page: 'events', heading: 'heading_lanes', field: 'layout:lanes' },
+  ],
+  // An icon inside an all-day title pill is drawn twice, the copy under it included.
+  [
+    '.allday-badge, .allday-title-pill, .calendar-label, .label-icon, .pill-label-under',
     { page: 'events', heading: 'heading_icon_and_badge' },
   ],
   // A title in the Wide Month's days, a line's or a bar's, opens the size its days draw titles at;
@@ -113,6 +130,9 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     '.event-title, .grid-banner-title',
     { page: 'events', heading: 'heading_title', field: 'events:event_font_size' },
   ],
+  // Time left opens its own part, as the countdown beside it does not: Countdown & Progress holds
+  // no option of time left's.
+  ['.time-left', { page: 'events', heading: 'heading_details', field: 'events:show_time_left' }],
   ['.time-countdown, .progress-bar', { page: 'events', heading: 'progress' }],
   ['.now-indicator', { page: 'events', heading: 'heading_event_state' }],
   // A time in the Wide Month's days, a line's or a bar's, and a bar's length open the size its days

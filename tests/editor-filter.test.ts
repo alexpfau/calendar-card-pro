@@ -254,7 +254,8 @@ describe('editor filter: the per-calendar settings', () => {
     const config = buildConfig({ entities: ['calendar.birthdays'] });
     const schema = entitySchema(config);
 
-    // Whole as a list card's editor draws it, which withholds the time grid's own control. The
+    // Whole as a list card's editor draws it, which withholds the time grid's own controls and
+    // keeps the lane, which List draws too. The
     // accent color is one control with the mode choosing its source, so one row, the mode's.
     expect(calendarHits(config, 'birthdays', schema)).toEqual(
       essentialFirst(
@@ -499,6 +500,8 @@ describe('editor: the order of the two panels', () => {
       'accent_color',
       'name',
       'show_in_legend',
+      'hidden_by_default',
+      'lane',
       'label_type',
       'label_icon_source',
       'label_image_source',
@@ -532,6 +535,11 @@ describe('editor: the order of the two panels', () => {
       'show_location',
       'location_icon',
       'show_description',
+      'show_countdown',
+      'countdown_max_days',
+      'show_countdown_allday',
+      'countdown_exact_days',
+      'show_time_left',
       'show_weather',
     ]);
   });

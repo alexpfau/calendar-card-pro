@@ -607,8 +607,10 @@ Three things make the split work, and each constrains new tests:
   run, measured the way the table is: from a file's start to its end.
 - **A job cannot end before its longest file, and a file's tests run one after another.** So
   a corpus walk too long for one job's share runs in files of its own:
-  `editor-warm-up-corpus-<n>.test.ts` (six) and `editor-reachability-<n>.test.ts` (three),
-  identical files that read their shard from their own name (`tests/helpers/file-shards.ts`).
+  `editor-warm-up-corpus-<n>.test.ts` (six), `editor-reachability-<n>.test.ts` (three),
+  `editor-field-index-walk-<n>.test.ts` and `editor-field-index-lift-<n>.test.ts` (five each,
+  one per workspace, since a check of each needs a workspace whole), identical files that read
+  their shard from their own name (`tests/helpers/file-shards.ts`).
   Each walk's main file keeps what needs the whole corpus at once, and checks that every
   shard has its file and that the shards take each state once, so a deleted or renamed shard
   fails rather than leaving states unwalked. Split a new long walk the same way; shards as
@@ -2171,6 +2173,17 @@ the card's rule above, with four consequences for new code and tests:
   Assistant shows them: the test suite cannot see a control fill in late, and its stand-ins draw
   only what they are written to draw.
 
+  Its search ends as the editor is removed (`_endWarmUp`), none starts while it is away, and one
+  starts again should it come back. Most test files define no `ha-form`, so every warm-up there
+  waits out its ten seconds, and Node's timers outlive the DOM globals happy-dom removes at a file's
+  end. Before this, each removed editor stayed in memory for those ten seconds with every page drawn
+  for it, about 60 MB, which ran `tests/editor-config-migration.test.ts` out of heap when run alone;
+  and a search that woke after the file ended failed CI on `HTMLElement is not defined` with every
+  test green. Lit still renders an update asked for before a removal, and a form drawn into a
+  removed editor draws nothing, so a search started then would find nothing missing and draw the
+  warm-up away unloaded; hence the connection check in `updated`. `tests/editor-warm-up.test.ts`
+  pins all three, so keep the run checks before each search and after each wait.
+
 ### The calendar list shows entries, grouped by calendar
 
 The overview's Calendars block is the editor's own list (`views/calendars.ts`), drawn from
@@ -2224,10 +2237,11 @@ and one begun on another layout's page adds that layout. A calendar option left 
 takes each layout's value, so its Reset names one only where those agree (`resetOutcome`'s
 `differs`). `tests/editor-entry-layouts.test.ts` and `tests/editor-search-jump.test.ts` pin it.
 
-**Two options belong to the calendar, not the entry**: `name` and `show_in_legend`
-(`entities.ts` › `CALENDAR_OPTIONS`), which the card reads from a calendar's first entry. So
-Remove leaves them on the entries that remain, Copy Settings does not carry them, and a re-pointed
-entry takes the new calendar's where that calendar already has entries, saying so on its page.
+**Three options belong to the calendar, not the entry**: `name`, `show_in_legend` and
+`hidden_by_default` (`entities.ts` › `CALENDAR_OPTIONS`), which the card reads from a calendar's
+first entry that sets them. So Remove leaves them on the entries that remain, Copy Settings does
+not carry them, and a re-pointed entry takes the new calendar's where that calendar already has
+entries, saying so on its page.
 
 **Removal splits along the same seam.** **Remove** on an entry, from its strip or its page's foot,
 drops that entry alone; **Remove** on a calendar row drops every entry the calendar has. Neither
@@ -2356,7 +2370,12 @@ whole label toggles it. A stored setting never folds, so its Reset is always in 
 anywhere but after Set. **A folded row is never
 empty**: where nothing is stored, it names what applies (`unset.ts`: "Same as …" for a setting
 that follows another, what it does for any other), and `tests/editor-folded-values.test.ts` walks
-every page, scope and entry for an empty one.
+every page, scope and entry for an empty one, on a card that stores only its calendars and on one
+that opens the gates most settings sit behind. A setting behind a gate is built only once its gate
+opens, so the first card alone never folds it; give a new gated setting with no default its words
+in `unset.ts`, and open its gate on the second card if that card does not already. Where what
+applies depends on the scope, as Grid's Event Color makes an event's weather the calendar's color,
+`unsetWord` reads the scope's resolved configuration, so the words follow each layout's defaults.
 
 Four things follow for new code:
 

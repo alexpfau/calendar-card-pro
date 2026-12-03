@@ -224,8 +224,10 @@ export class CoreConditions {
   private _receive(question: Question, life: ConnectionLife, push: CorePush): void {
     question.pushedIn = life.epoch;
     if (question.closed) {
-      // The unsubscribe `_close` could not send safely; this push shows it now can.
-      void question.unsubscribe.then((unsubscribe) => unsubscribe?.());
+      // The unsubscribe `_close` could not send safely; this push shows it now can. In a task of
+      // its own, as `receive` in `utils/live-calendars.ts` sends it: after a reconnect the library
+      // takes the new id only once the answer it is still processing has been handled.
+      setTimeout(() => void question.unsubscribe.then((unsubscribe) => unsubscribe?.()), 0);
       return;
     }
     let answer: CoreAnswer | undefined;

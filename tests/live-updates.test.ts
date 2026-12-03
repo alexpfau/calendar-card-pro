@@ -4,14 +4,16 @@
  * what it holds, stops polling while every calendar is live, and falls back to polling, with its
  * backoff, wherever one is not.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { buildConfig } from './fixtures';
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import * as Live from '../src/utils/live-calendars';
+import * as Logger from '../src/utils/logger';
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
@@ -47,7 +49,8 @@ interface FakeSub {
 /**
  * A Home Assistant whose calendars hold `events`: the REST API answers from them, and each
  * subscription pushes them once on subscribing and again on `change`, as a state write does.
- * `answer` is how it takes a subscription; `restFails` lists calendars REST fails for, and a
+ * `answer` is how it takes a subscription; `refused` lists calendars whose subscription it refuses
+ * alone, so they are polled beside live ones; `restFails` lists calendars REST fails for, and a
  * calendar holding `null` fails both ways.
  */
 function homeAssistant(
@@ -60,6 +63,7 @@ function homeAssistant(
   const subs: FakeSub[] = [];
   const ready = new Set<() => void>();
   const restFails = new Set<string>();
+  const refused = new Set<string>();
   const send = (sub: FakeSub): void => {
     const id = sub.message.entity_id;
     if (!sub.unsubscribed) sub.callback({ events: id in events ? events[id] : [] });
@@ -68,6 +72,9 @@ function homeAssistant(
     (callback: (message: unknown) => void, message: FakeSub['message']) => {
       if (message.type !== 'calendar/event/subscribe') return Promise.resolve(() => undefined);
       if (answer !== 'accept') return Promise.reject({ code: answer, message: 'Unknown command.' });
+      if (refused.has(message.entity_id)) {
+        return Promise.reject({ code: 'not_supported', message: 'Not supported.' });
+      }
       const sub: FakeSub = { message, callback, unsubscribed: false };
       subs.push(sub);
       setTimeout(() => send(sub), readMs[message.entity_id] ?? 5);
@@ -120,6 +127,7 @@ function homeAssistant(
     events,
     callApi,
     restFails,
+    refused,
     readMs,
     subs,
     /** How Home Assistant takes a subscription from now on. */
@@ -187,6 +195,46 @@ afterEach(async () => {
   await vi.advanceTimersByTimeAsync(2 * Live.DISCONNECT_LINGER);
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('an entity listed that is no calendar', () => {
+  it('is neither loaded nor subscribed to, nor drawn as failing, and said once', async () => {
+    // Home Assistant refuses a to-do list on its calendar API (400) and on a live subscription.
+    const error = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    onTestFinished(() => error.mockRestore());
+    const ha = homeAssistant({
+      'calendar.anna': [at(DAY, 14, 'Anna swim')],
+      'todo.shopping': null,
+    });
+    ha.refused.add('todo.shopping');
+    const card = attach(ha.hass, { entities: ['calendar.anna', 'todo.shopping'] });
+    await settleFor(card, 100);
+
+    expect(drawn(card)).toEqual(['Anna swim']);
+    expect(failureNotice(card)).toBe('');
+    await settleFor(card, 2 * 60 * 60_000);
+    expect(ha.restCalls('todo.shopping')).toBe(0);
+    expect(ha.subs.filter((sub) => sub.message.entity_id === 'todo.shopping')).toEqual([]);
+    expect(failureNotice(card)).toBe('');
+    expect(
+      error.mock.calls.filter(([message]) => String(message).includes('todo.shopping')),
+    ).toEqual([['todo.shopping is not a calendar entity, so the card skips it']]);
+  });
+
+  it('is not named among the calendars a load that fails outright could not load', async () => {
+    const error = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    const load = vi.spyOn(EventUtils, 'fetchEventData').mockRejectedValue(new Error('Lost'));
+    onTestFinished(() => {
+      load.mockRestore();
+      error.mockRestore();
+    });
+    const ha = homeAssistant({ 'calendar.anna': [at(DAY, 14, 'Anna swim')] });
+    const card = attach(ha.hass, { entities: ['calendar.anna', 'todo.shopping'] });
+    await settleFor(card, 100);
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(failureNotice(card)).not.toContain('todo.shopping');
+  });
 });
 
 describe('a card on a Home Assistant that pushes', () => {
@@ -472,6 +520,41 @@ describe('the next day, at midnight', () => {
     ]);
     expect(drawn(card)).toEqual(['Anna school']);
     expect(ha.restCalls()).toBe(0);
+  });
+
+  it("never stores a polled calendar's events from the day before as the new day's", async () => {
+    vi.setSystemTime(new Date(`${DAY}T23:59:00Z`));
+    const ha = homeAssistant({
+      'calendar.anna': [at(DAY, 14, 'Anna swim')],
+      'calendar.ben': [at(DAY, 15, 'Ben piano')],
+    });
+    ha.refused.add('calendar.ben');
+    const config = buildConfig({ entities: ['calendar.anna', 'calendar.ben'], days_to_show: 1 });
+    const loaded = EventUtils.fetchEventData(ha.hass, config, 'midnight', 'network');
+    await vi.advanceTimersByTimeAsync(100);
+    await loaded;
+
+    // In the new day's first second Anna's subscription for it pushes, and a `live` load runs
+    // before the midnight timer; the fake's REST answers Ben's new day only from now on.
+    await vi.advanceTimersByTimeAsync(Date.parse('2026-06-18T00:00:00.300Z') - Date.now());
+    ha.events['calendar.ben'] = [at('2026-06-18', 9, 'Ben school')];
+    ha.events['calendar.anna'] = [at('2026-06-18', 10, 'Anna swim')];
+    const release = Live.hold(
+      ha.hass,
+      'calendar.anna',
+      EventUtils.liveScope(ha.hass, config).window,
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    const live = EventUtils.fetchEventData(ha.hass, config, 'midnight', 'live');
+    await vi.advanceTimersByTimeAsync(100);
+    await live;
+
+    // The midnight timer's load a second later trusts what the live load stored.
+    await vi.advanceTimersByTimeAsync(1000);
+    const cached = EventUtils.fetchEventData(ha.hass, config, 'midnight', 'cache');
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await cached).raw?.map((event) => event.summary)).toEqual(['Anna swim', 'Ben school']);
+    release?.(0);
   });
 });
 

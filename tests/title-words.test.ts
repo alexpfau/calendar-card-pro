@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { gridTitleUsefulPrefix } from '../src/utils/grid-title-fit';
-import { splitTitleWords } from '../src/utils/title-words';
+import { keepEmojiWithWord, splitTitleWords } from '../src/utils/title-words';
 
 const words = (title: string) => splitTitleWords(title).map(({ kind, text }) => `${kind}:${text}`);
 
@@ -89,12 +89,7 @@ describe('splitTitleWords', () => {
     // left it alone on the first line. As a word of its own it is narrowed beside the label.
     expect(words('ประชุมทีมประจำสัปดาห์')).toEqual(['word:ประชุม', 'text:ทีมประจำสัปดาห์']);
     expect(words('ประชุม')).toEqual(['word:ประชุม']);
-    expect(words('ประชุมทีม Review')).toEqual([
-      'word:ประชุม',
-      'text:ทีม',
-      'space: ',
-      'word:Review',
-    ]);
+    expect(words('ประชุมทีม Review')).toEqual(['word:ประชุม', 'text:ทีม', 'space: ', 'word:Review']);
     // Only the run the title opens with: one further along is not where the title starts.
     expect(words('Review ประชุมทีม')).toEqual(['word:Review', 'space: ', 'text:ประชุมทีม']);
     // Han and kana already break between any two characters, so they fill a label's line.
@@ -204,6 +199,39 @@ describe('splitTitleWords', () => {
     }
     expect(compared).toBe(50_000);
     expect(mismatches.slice(0, 5)).toEqual([]);
+  });
+});
+
+describe('keepEmojiWithWord', () => {
+  it('ties each emoji, flags included, to the word before it with a no-break space', () => {
+    expect(keepEmojiWithWord('Birthday party 🎉')).toBe('Birthday party\u00A0🎉');
+    expect(keepEmojiWithWord('Soccer ⚽ with the team')).toBe('Soccer\u00A0⚽ with the team');
+    expect(keepEmojiWithWord('Trip to 🇩🇪')).toBe('Trip to\u00A0🇩🇪');
+    expect(keepEmojiWithWord('Cake 🎂 🎉')).toBe('Cake\u00A0🎂\u00A0🎉');
+    expect(keepEmojiWithWord('Cake \t 🎂')).toBe('Cake\u00A0🎂');
+    // Keycaps, with and without the variation selector.
+    expect(keepEmojiWithWord('Room 1\uFE0F\u20E3')).toBe('Room\u00A01\uFE0F\u20E3');
+    expect(keepEmojiWithWord('Room 1\u20E3')).toBe('Room\u00A01\u20E3');
+    expect(keepEmojiWithWord('Tag #\uFE0F\u20E3 and *\uFE0F\u20E3')).toBe(
+      'Tag\u00A0#\uFE0F\u20E3 and\u00A0*\uFE0F\u20E3',
+    );
+  });
+
+  it('leaves a title with no space before an emoji exactly as it was', () => {
+    for (const title of [
+      '',
+      'Swim',
+      '🎂 Birthday',
+      '  🎉 Party',
+      'Party🎉',
+      'Party\u00A0🎉',
+      'Order #1 at 10:30',
+      'Room 1 and 2 * 3',
+      'Room 1\uFE0F',
+      '会議 Quarterly review',
+    ]) {
+      expect(keepEmojiWithWord(title), title).toBe(title);
+    }
   });
 });
 

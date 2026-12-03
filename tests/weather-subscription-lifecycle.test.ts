@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
+import { NOT_LOADED_RETRIES } from '../src/utils/weather';
 
 interface SubRecord {
   forecastType: string;
@@ -51,9 +52,22 @@ function makeConnection() {
   const ready = new Set<() => void>();
   let gate: Promise<void> | null = null;
   let openGate: (() => void) | null = null;
+  let refusals = 0;
+  let refusal = 'invalid_entity_id';
+  /** Every forecast subscription asked for, refused ones included. */
+  let asked = 0;
 
   return {
     subs,
+    /**
+     * Home Assistant refuses the next forecast subscriptions: by default as for an entity it has
+     * not loaded, as just after a restart.
+     */
+    refuse(count: number, code = 'invalid_entity_id') {
+      refusals = count;
+      refusal = code;
+    },
+    asked: () => asked,
     /** The connection came back: Home Assistant's library fires `ready`. */
     fireReady() {
       for (const listener of ready) listener();
@@ -80,6 +94,11 @@ function makeConnection() {
         // Calendar subscriptions answered as Home Assistant before 2026.5 does.
         if (payload.type === 'calendar/event/subscribe') throw { code: 'unknown_command' };
         if (gate) await gate;
+        asked += 1;
+        if (refusals > 0) {
+          refusals -= 1;
+          throw { code: refusal, message: 'Refused' };
+        }
         const record: SubRecord = {
           forecastType: payload.forecast_type,
           entityId: payload.entity_id,
@@ -107,8 +126,12 @@ function makeHass(conn: Conn): Types.Hass {
   } as unknown as Types.Hass;
 }
 
-async function mount(weather: Record<string, unknown>): Promise<{ card: CardElement; conn: Conn }> {
+async function mount(
+  weather: Record<string, unknown>,
+  refusals = 0,
+): Promise<{ card: CardElement; conn: Conn }> {
   const conn = makeConnection();
+  conn.refuse(refusals);
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardElement;
   card.setConfig(buildConfig({ weather }) as Types.Config);
   card.hass = makeHass(conn);
@@ -418,6 +441,95 @@ describe('weather subscriptions: across a reconnect', () => {
     expect(conn.subs[0].unsubscribed).toBe(1);
     expect(conn.subs[1].unsubscribed).toBe(0);
   });
+
+  it('unsubscribes a replaced subscription again at every push', async () => {
+    // A half-open socket can drop the unsubscribe, and the library then subscribes it again.
+    const { conn } = await mountLive();
+    conn.fireReady();
+    await vi.advanceTimersByTimeAsync(30_000);
+    conn.subs[1].emit(LATER);
+    conn.subs[0].emit(FORECAST);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(conn.subs[0].unsubscribed).toBe(1);
+
+    conn.subs[0].emit(FORECAST);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(conn.subs[0].unsubscribed).toBe(2);
+    expect(conn.subs[1].unsubscribed).toBe(0);
+  });
+
+  it('subscribes again after Home Assistant refused the first attempt for an entity not loaded', async () => {
+    const mounted = mount({ entity: 'weather.home', position: 'date' }, 2);
+    await vi.advanceTimersByTimeAsync(10);
+    const { card, conn } = await mounted;
+    expect(conn.subs).toHaveLength(0);
+
+    // Asked again at the waits a lost subscription gets: refused once more, then answered.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(conn.subs).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(conn.subs).toHaveLength(1);
+    conn.subs[0].emit(FORECAST);
+    await card.updateComplete;
+    expect(condition(card)).toBe('sunny');
+
+    // Answered: asked no more.
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60_000);
+    expect(conn.subs).toHaveLength(1);
+  });
+
+  it('subscribes again when the connection comes back after a refused first attempt', async () => {
+    const mounted = mount({ entity: 'weather.home', position: 'date' }, 1);
+    await vi.advanceTimersByTimeAsync(10);
+    const { card, conn } = await mounted;
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    conn.fireReady();
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(conn.subs).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(conn.subs).toHaveLength(1);
+    conn.subs[0].emit(FORECAST);
+    await card.updateComplete;
+    expect(condition(card)).toBe('sunny');
+  });
+
+  it('stops asking for an entity still not loaded after half an hour, reconnects included', async () => {
+    const mounted = mount({ entity: 'weather.home', position: 'date' }, Infinity);
+    await vi.advanceTimersByTimeAsync(10);
+    const { conn } = await mounted;
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    conn.fireReady();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(conn.asked()).toBe(1 + NOT_LOADED_RETRIES);
+    conn.fireReady();
+    await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+    expect(conn.asked()).toBe(1 + NOT_LOADED_RETRIES);
+  });
+
+  it.each(['forecast_not_supported', 'unknown_error'])(
+    'never asks again after the first attempt is refused with %s',
+    async (code) => {
+      // The card asks for the types its layouts draw; an entity that does not offer one refuses
+      // it for good.
+      const conn = makeConnection();
+      conn.refuse(1, code);
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardElement;
+      card.setConfig(
+        buildConfig({ weather: { entity: 'weather.home', position: 'date' } }) as Types.Config,
+      );
+      card.hass = makeHass(conn);
+      card.isInitialLoad = false;
+      document.body.appendChild(card);
+      await vi.advanceTimersByTimeAsync(10);
+
+      conn.fireReady();
+      await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+      expect(conn.asked()).toBe(1);
+      expect(card._weatherUnsubscribers).toHaveLength(0);
+    },
+  );
 
   it('stops asking once the card has left the page', async () => {
     const { card, conn } = await mountLive();

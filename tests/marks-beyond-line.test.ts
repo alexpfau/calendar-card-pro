@@ -155,11 +155,18 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
         'overflow-y': 'var(--calendar-card-title-overflow)',
       },
       '.grid-event-disclosure .title-word': INLINE_AXIS,
+      // A text label the line broke inside a word, cut as a title word is.
+      '.grid-event-disclosure .calendar-label[data-grid-label-cut]': INLINE_AXIS,
       [COMPACT]: INLINE_AXIS,
       '.grid-event-disclosure .time, .grid-event-disclosure .time-actual': INLINE_AXIS,
       // The month, which hides only a month too long for its row (backlog item 268). Not a chip's
       // name: the card reads its scrollWidth, which Chromium counts differently in a box that clips.
       '.toolbar-month-text': { ...INLINE_AXIS, 'min-width': '0' },
+      // A lane's header, which hides only a label too wide for it, and its name.
+      '.lane-header': INLINE_AXIS,
+      '.lane-name': INLINE_AXIS,
+      // A list's scrolling lanes, cut where the last one ends (backlog item 427).
+      '.lane-matrix-scrolls': { 'overflow-x': 'clip' },
     });
   });
 
@@ -171,6 +178,9 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
     for (const list of Object.keys(clipRules())) {
       for (const selector of splitTopLevel(list, ',')) {
         if (selector.includes(':has(') || selector.includes('title-wrap')) continue;
+        // Never hidden: that would make the scrolling lanes a scroll container, and the dates
+        // that stay beside them would stick to it rather than to the events area.
+        if (selector === '.lane-matrix-scrolls') continue;
         // Declared on the selector itself, or on the bare class of the box it names, as grid's
         // compact title takes it from .event-title.
         const subject = selector.split(/[\s>]+/).pop()!;
@@ -221,9 +231,10 @@ describe('the room a clamping box keeps above its first line', () => {
       return room ? [{ selectors: rule.selectors, room }] : [];
     });
     // The two summary rules, the title, the time folded with its countdown, the trailing time
-    // with the location and the description, the row cut beside the time, grid's summary, and a
-    // month day list's name, which keeps the room below its line as well.
-    expect(added()).toHaveLength(8);
+    // with the location and the description, the row cut beside the time, grid's summary, a
+    // month day list's name, which keeps the room below its line as well, and a lane's name in
+    // Columns' track, which takes two lines.
+    expect(added()).toHaveLength(9);
     expect(returned).toEqual(added());
   });
 
@@ -372,7 +383,8 @@ const TIME_SPAN = '.time .time-actual > span:not(.time-text):not(.allday-badge):
 const CUT_ROW = ".time-beside-title > .summary-row.title-wrap[data-title-cut='']";
 // Text outside the event fields that is cut at its inline edges (backlog item 266).
 const OUTSIDE_TEXT =
-  '.toolbar-month-text, .legend-chip-label, .column-date-content .weather, .month-day-list-fit';
+  '.toolbar-month-text, .legend-chip-label, .column-date-content .weather, .month-day-list-fit, ' +
+  '.lane-name';
 const CONDITION = '.time-location .event-weather .weather-condition';
 const CONDITION_ROOM = 'var(--calendar-card-weather-condition-inline-room, 0px)';
 
@@ -383,6 +395,8 @@ const CONDITION_ROOM = 'var(--calendar-card-weather-condition-inline-room, 0px)'
 const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   'ha-card': 'the card, whose padding keeps its rows off its edges',
   '.content-container': 'the scroller, whose rows keep their own padding',
+  'ha-card.lanes-scroll .content-container':
+    'the scroller again, taking a list’s lanes sideways, whose rows keep their own padding',
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],
@@ -418,9 +432,18 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
     'the overlay’s scrolling day list, whose rows keep their own padding',
   '.month-day-list-name': 'the day named in full, read out, never drawn',
   '.month-day-list-fit': [OUTSIDE_TEXT],
+  '.lane-header': "a lane's header, whose own padding holds its picture's ring",
+  '.lane-name': [OUTSIDE_TEXT],
+  // A name in Columns' track, which takes two lines before it is cut.
+  '.column-grid.with-lanes > .lane-header > .lane-name': [OUTSIDE_TEXT],
+  '.lane-matrix-scrolls':
+    'a list’s scrolling lanes, cut where the last ends, whose rows keep their own padding',
   '.grid-event-disclosure .summary-row': ['.grid-event-disclosure .summary-row'],
   '.grid-event-disclosure .event-title': ['.grid-event-disclosure .event-title'],
   '.grid-event-disclosure .title-word': ['.grid-event-disclosure .title-word'],
+  '.grid-event-disclosure .calendar-label[data-grid-label-cut]': [
+    '.grid-event-disclosure .calendar-label[data-grid-label-cut]',
+  ],
   // .time-text is given overflow: visible by a later rule.
   [`${GRID_TIME}, .grid-event-disclosure .time-text`]: [
     '.grid-event-disclosure .time',
@@ -447,6 +470,12 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         '--calendar-card-summary-inline-room': INLINE_ROOM,
         'padding-inline': SUMMARY_ROOM,
         'margin-inline': `calc(-1 * ${SUMMARY_ROOM})`,
+      },
+      // A list or column event's end keeps the room, at the title's size, so the box a scrolling
+      // title is clipped in ends at the event; tinted, the card writes the start side's 12px.
+      '.column-events > .event, td.event': {
+        'padding-inline-end':
+          'var(--calendar-card-event-text-end, var(--calendar-card-event-row-room))',
       },
       // The separations a summary keeps from a badge beside it measure 12px from its text.
       '.summary:not(:only-child)': { 'margin-inline-end': `calc(12px - ${SUMMARY_ROOM})` },
@@ -513,6 +542,11 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         'margin-inline': `calc(-1 * ${EVENT_ROOM})`,
       },
       '.grid-event-disclosure .title-word': ROOM,
+      // A cut text label, keeping the label's 4px gap to its title at its inline end.
+      '.grid-event-disclosure .calendar-label[data-grid-label-cut]': {
+        'padding-inline': INLINE_ROOM,
+        'margin-inline': `calc(-1 * ${INLINE_ROOM}) calc(4px - ${INLINE_ROOM})`,
+      },
       // The row keeps the 12px end margin every .time has, less the room.
       '.grid-event-disclosure .time': {
         'padding-inline': INLINE_ROOM,
@@ -636,12 +670,27 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       '2.4px',
       'max(2.4px, 1.5px, 1.5px, 1.5px)',
     ]);
-    // A size naming a custom property keeps the room of the box's own font: what it holds is
-    // known only at layout, and a percentage there would make the padding a share of the box's
-    // width, and the time beside a cut title placed by another share.
+    // A size naming a custom property is multiplied as it is, so the room is the same length on the
+    // event as on its title: 0.125em of the event's own font was 2px against a 24px title's 3px.
     expect(
       rooms({ event_font_size: 'var(--event-size)', time_font_size: 'var(--x, 14px)' }),
-    ).toEqual(['0.125em', 'max(0.125em, 0.125em, 1.5px, 1.5px)']);
+    ).toEqual([
+      'calc(0.125 * (var(--event-size)))',
+      'max(var(--calendar-card-event-room, 0.125em), var(--calendar-card-time-room, 0.125em), 1.5px, 1.5px)',
+    ]);
+    // Each such size's room is a property of its own, read with a fallback in the combination: a
+    // size naming a property that is not set is invalid where it is used, and in one max() it took
+    // the other fonts' rooms with it (a 32px title's crop padding fell from 4px to 2px).
+    const properties = generateCustomPropertiesObject(
+      buildConfig({ event_font_size: '32px', time_font_size: 'var(--missing-size)' }),
+    );
+    expect(properties['--calendar-card-grid-text-inline-room']).toBe(
+      'max(4px, var(--calendar-card-time-room, 0.125em), 1.5px, 1.5px)',
+    );
+    expect(properties['--calendar-card-time-room']).toBe('calc(0.125 * (var(--missing-size)))');
+    expect(Object.keys(properties).filter((name) => name.endsWith('-room'))).not.toContain(
+      '--calendar-card-event-room',
+    );
   });
 
   it('is kept by every box that cuts its inline axis around event text, every other one named', () => {
@@ -885,6 +934,10 @@ describe('text outside the event fields, above and below its line (backlog item 
         // clamped box's bottom edge (backlog item 408); no room above it either way.
         'vertical-align': 'top',
       },
+      // Grid leaves the condition out where one of its words is wider than the block
+      // (grid-weather-fit.ts); it takes no room of any kind.
+      [".grid-event-disclosure .event-weather[data-grid-weather-fit~='condition'] .weather-condition, .grid-event-disclosure .event-weather[data-grid-weather-fit~='uv'] .weather-uv-index"]:
+        { display: 'none' },
     });
   });
 });
@@ -925,9 +978,12 @@ describe("a summary that clamps a labeled title's line (backlog item 264)", () =
     expect([margin(0), margin(1), margin(3)]).toEqual(['0px', '0.2em', '0.2em']);
   });
 
-  it('is the only rule giving a summary a bottom margin', () => {
+  it("is the only rule giving a summary a bottom margin, beside Grid's row gap", () => {
     // Grid's summary has no padding below its text, and the row cut beside the time is cut by
-    // the card, which reads the padding it keeps.
+    // the card, which reads the padding it keeps. The one other margin is Grid's 2px under a
+    // title that keeps none of its own, a cut one or a scrolling one beside a label, given way
+    // where the block has no room or no row is left below the title (backlog item 681); outside
+    // the cut for the same reason.
     const margins = RULES.filter(
       ({ selectors, declarations }) =>
         selectors
@@ -939,7 +995,13 @@ describe("a summary that clamps a labeled title's line (backlog item 264)", () =
           ([property, value]) => /^margin(-bottom|-block(-end)?)?$/.test(property) && value !== '0',
         ),
     ).map(({ selectors }) => selectors);
-    expect(margins).toEqual([ENDS_AT_LAST_LINE]);
+    expect(margins).toEqual([
+      ENDS_AT_LAST_LINE,
+      ".grid-event:not([data-grid-title-fit='measuring'], [data-grid-title-fit='compact'], " +
+        "[data-grid-title-fit='blank'], [data-grid-title-gap='yielded'], [data-grid-title-alone]) " +
+        '.grid-event-disclosure ' +
+        '.summary:is(.summary-scroll:has(> :not(.event-title)), [data-grid-title-lines])',
+    ]);
   });
 });
 

@@ -1,6 +1,7 @@
 /**
  * Stored Settings: every line the YAML stores, grouped by where it
- * lives (the whole card, All Layouts, each layout, each calendar, then the lines kept as written),
+ * lives (the whole card, All Layouts, each layout, each calendar, the card opened full size, then
+ * the lines kept as written),
  * each with the field that writes it where the editor has one. DOM-free, so the tests read the
  * groups the page draws.
  *
@@ -19,15 +20,15 @@ import {
   entrySchemaAcross,
   parseFieldId,
   schemaCtx,
-  universeIndex,
 } from './field-index';
-import { FULL_SIZE_PATHS } from './full-size';
+import { FULL_SIZE_KEY, FULL_SIZE_PATHS } from './full-size';
 import type { Gate, Prereq } from './gates';
 import type { SelectOption, SelectorSchema } from './ha-form';
 import type { PageId } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy } from './plan';
 import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
+import { universeIndex } from './universe';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
@@ -47,6 +48,12 @@ export interface AuditLine {
   readonly page?: PageId | 'overview';
   /** Stored but not in use: the gate holding it back. */
   readonly inactive?: { readonly gate: Gate; readonly unmet: Prereq };
+  /**
+   * A line of `overlay:` Full-Size Settings lists under Also Set for Full Size, worded as that page
+   * words it: by the card's field for its option, "in Grid" for a layout's. Read-only here, as it was
+   * among the lines kept as written; Full-Size Settings removes it.
+   */
+  readonly alsoForFullSize?: { readonly field?: FieldId; readonly view?: Types.EffectiveView };
 }
 
 /** One group of the page. */
@@ -54,9 +61,9 @@ export interface AuditGroup {
   /**
    * `whole`: the card's top-level lines with one value for every layout; `card`: those every
    * layout uses unless it has its own (All Layouts); then a layout's block, a calendar entry's
-   * lines, and the lines kept as written.
+   * lines, the `overlay:` block's (`full_size`), and the lines kept as written.
    */
-  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'kept';
+  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'full_size' | 'kept';
   /** Where its lines are written: All Layouts for the card's, a calendar's and the kept lines. */
   readonly workspace: EditorWorkspace;
   /** A calendar entry's key, for its group. */
@@ -257,8 +264,13 @@ function listed(value: unknown): boolean {
 /**
  * Every line the YAML stores, by group: the card's top level, split into the lines with one value
  * for every layout and those a layout can have its own of, then each layout's block, each calendar
- * entry storing more than its id, then what the editor keeps as written. A group with no line is
- * left out.
+ * entry storing more than its id, the card opened full size, then what the editor keeps as written.
+ * A group with no line is left out.
+ *
+ * `overlay:` is a group of its own, as Full Size is a block of its own on the overview: its page's
+ * own settings with the fields that write them, then every other line as Full-Size Settings lists
+ * it (`fullSizeLines`). Walked as the card's top level, its Layout and Days To Show read as the
+ * whole card's, beside Starting Layout, and every other line as one the editor does not own.
  *
  * @param ctx - Audit context
  * @returns The groups, in page order
@@ -272,10 +284,12 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     }),
   );
   const kept: AuditLine[] = [];
+  const fullSize = isConfigBlock(raw[FULL_SIZE_KEY]) ? raw[FULL_SIZE_KEY] : undefined;
   const walk = (
     from: Readonly<Record<string, unknown>>,
     prefix: ReadonlyArray<string>,
     workspace: EditorWorkspace,
+    unowned: AuditLine[] = kept,
   ): AuditLine[] => {
     const map = ownersIn(workspace);
     let pctx: PlanCtx | undefined;
@@ -286,7 +300,10 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       if (
         !listed(value) ||
         (prefix.length === 0 &&
-          (SKIPPED.has(key) || blocks.has(key) || key in Config.DEPRECATED_CONFIG_MAP))
+          (SKIPPED.has(key) ||
+            blocks.has(key) ||
+            key in Config.DEPRECATED_CONFIG_MAP ||
+            (key === FULL_SIZE_KEY && fullSize !== undefined)))
       ) {
         continue;
       }
@@ -299,9 +316,9 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
         isConfigBlock(value) &&
         [...map.keys()].some((each) => each.startsWith(`${text}.`))
       ) {
-        lines.push(...walk(value, path, workspace));
+        lines.push(...walk(value, path, workspace, unowned));
       } else {
-        kept.push({ path, text, value });
+        unowned.push({ path, text, value });
       }
     }
     return lines;
@@ -349,6 +366,20 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     });
     groups.push({ kind: 'entry', workspace: onPage, key: ctx.entryKeys[at], lines });
   });
+  if (fullSize !== undefined) {
+    // The page's own settings, each with its field; the rest come from `fullSizeLines`.
+    const own = walk(fullSize, [FULL_SIZE_KEY], 'shared', []);
+    const ownTexts = new Set(own.map((line) => line.text));
+    const also = fullSizeLines(fullSize, ctx.config)
+      .filter((line) => !ownTexts.has(line.text))
+      .map((line): AuditLine => ({
+        path: line.path,
+        text: line.text,
+        value: line.value,
+        alsoForFullSize: { field: line.field, view: line.view },
+      }));
+    groups.push({ kind: 'full_size', workspace: 'shared', lines: [...own, ...also] });
+  }
   groups.push({ kind: 'kept', workspace: 'shared', lines: kept });
   return groups.filter((group) => group.lines.length > 0);
 }

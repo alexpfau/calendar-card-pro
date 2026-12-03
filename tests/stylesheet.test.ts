@@ -397,6 +397,26 @@ describe('card stylesheet', () => {
       );
     });
 
+    it('keeps a list or column event’s text, and the box that clips a scrolling title, inside the event', () => {
+      // Untinted, the end padding is the inline room `.summary` pads itself by and takes back with
+      // a negative margin, so the box that clips a scrolling title ends at the event's edge and no
+      // further. Tinted, the card writes the start side's 12px (`generateCustomPropertiesObject`).
+      for (const selector of ['td.event', '.column-events > .event']) {
+        expect(declared(selector, 'padding-inline-end'), selector).toBe(
+          'var(--calendar-card-event-text-end, var(--calendar-card-event-row-room))',
+        );
+      }
+      expect(declared('.summary', 'padding-inline')).toBe(
+        'var(--calendar-card-summary-inline-room)',
+      );
+      expect(declared('.summary', 'margin-inline')).toBe(
+        'calc(-1 * var(--calendar-card-summary-inline-room))',
+      );
+      expect(declared('.summary', '--calendar-card-summary-inline-room')).toBe(
+        'var(--calendar-card-inline-room)',
+      );
+    });
+
     it('sets the first row under a title directly under it, in every view', () => {
       // The rows keep 2px between each other; the first one has no margin of its own.
       expect(declared('.time', 'margin-top')).toBe('2px');
@@ -2676,6 +2696,19 @@ describe('card stylesheet', () => {
           minWidth: null,
           selectors: ['.grid-event-disclosure:where(.grid-time-fits) .time'],
         },
+        // Location, description and event weather open with the title too, and for the
+        // same reason as the time: the measuring pass fits them. Through v6.1 they waited
+        // for 72px, so a 90-minute block at the defaults hid a one-line location it had
+        // 18px to spare for (GitHub #1084).
+        {
+          minHeight: 19,
+          minWidth: null,
+          selectors: [
+            '.grid-event-disclosure .description',
+            '.grid-event-disclosure .event-weather',
+            '.grid-event-disclosure .location',
+          ],
+        },
         {
           minHeight: 36,
           minWidth: null,
@@ -2711,13 +2744,7 @@ describe('card stylesheet', () => {
         {
           minHeight: 72,
           minWidth: null,
-          selectors: [
-            '.grid-event-disclosure .description',
-            '.grid-event-disclosure .event-title',
-            '.grid-event-disclosure .event-weather',
-            '.grid-event-disclosure .location',
-            '.grid-event-disclosure .summary',
-          ],
+          selectors: ['.grid-event-disclosure .event-title', '.grid-event-disclosure .summary'],
         },
         {
           minHeight: 96,
@@ -2959,6 +2986,40 @@ describe('card stylesheet', () => {
       expect(declared('.grid-event-disclosure .location', 'flex')).toBe('0 0 auto');
     });
 
+    it('breaks grid weather only between its words, and gives up its chips before the row', () => {
+      // List and Columns keep break-word on the weather row (the own-row tests above); grid
+      // does not, because a block in a narrow lane broke "Partly cloudy" one fragment a line,
+      // "Par / tly / clo / udy". There a word too wide for the line runs past it, and
+      // grid-weather-fit.ts reads that and writes what the rules below hide.
+      expect(
+        declared(
+          '.grid-event-disclosure .time-location .event-weather .event-weather-text',
+          'overflow-wrap',
+        ),
+      ).toBe('normal');
+      // 0,4,0, so it beats the 0,3,0 own-row rule wherever either sits in the file.
+      expect(declared('.time-location .event-weather .event-weather-text', 'overflow-wrap')).toBe(
+        'break-word',
+      );
+      const fit = [
+        ...CSS.matchAll(/\.event-weather\[data-grid-weather-fit([^\]]*)\]([^{,]*)[,{]/g),
+      ].map((rule) => `${rule[1]}${rule[2].replace(/\s+/g, ' ').trimEnd()}`);
+      expect(fit).toEqual([
+        "~='condition' .weather-condition",
+        "~='uv' .weather-uv-index",
+        "='none'",
+      ]);
+      expect(
+        declared(
+          ".grid-event-disclosure .event-weather[data-grid-weather-fit~='condition'] .weather-condition",
+          'display',
+        ),
+      ).toBe('none');
+      expect(
+        declared(".grid-event-disclosure .event-weather[data-grid-weather-fit='none']", 'display'),
+      ).toBe('none');
+    });
+
     it('ends a too-narrow grid time on an ellipsis rather than mid-glyph', () => {
       // The defect this pins: a grid time row was cut through a digit -- "10:00 - 12" with
       // the second colon sheared in half -- rather than ellipsized. happy-dom has no layout
@@ -3057,7 +3118,13 @@ describe('card stylesheet', () => {
       expect(declared('.grid-banner-title', 'font-size')).toBe(
         'var(--calendar-card-font-size-event)',
       );
-      expect(declared('.grid-banner-title', 'font-weight')).toBe('500');
+      // The weight every title of a layout reads (backlog item 680), 500 in Grid as on a timed title.
+      expect(declared('.grid-banner-title', 'font-weight')).toBe(
+        'var(--calendar-card-font-weight-event, 500)',
+      );
+      expect(declared('.event-title', 'font-weight')).toBe(
+        'var(--calendar-card-font-weight-event, 500)',
+      );
       expect(declared('.grid-banner-title', 'line-height')).toBe('1.2');
       expect(declared('.grid-banner-title', 'color')).toBe('var(--calendar-card-color-event)');
     });
