@@ -9934,6 +9934,14 @@ export const cardStyles = css`
     cursor: pointer;
   }
 
+  /* Where a finger is the pointer, "+N more" takes more than one line (monthMoreLines) and the
+     card centers its words in them, cut with an ellipsis as before. */
+  .month-more-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   @media (hover: hover) {
     .month-more:hover {
       background-color: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
@@ -10321,31 +10329,46 @@ export const cardStyles = css`
 
   /* In the overlay the box lists every row and scrolls them, under weeks that stay where they are
      (MonthNarrow.scroll); the cut is the scroll's own. Its rows keep their own padding, as the
-     card's content scroller's do. It runs to the card's foot, under the device's home indicator,
-     and keeps the card's foot room inside its scroll instead, where its last row comes to rest
-     (--calendar-card-overlay-foot, below). A scroll that reaches either end stays in the box, and
+     card's content scroller's do. Its foot is where its last row comes to rest, and the strip
+     under it (.month-day-list-below-slot) and then the card's foot room
+     (--calendar-card-overlay-foot) follow. A scroll that reaches either end stays in the box, and
      where no row takes focus the box does, ringed as an event is. */
   .month-day-list-rows.scrolls {
     overflow: hidden auto;
     overscroll-behavior: contain;
     clip-path: none;
+  }
+
+  /* The list runs to the card's foot, under the device's home indicator, and keeps that room
+     under its strip. */
+  .month-day-list.scrolls {
     padding-block-end: var(--calendar-card-overlay-foot, 0px);
   }
 
-  /* While some of the day's events end below where the rows come to rest, a pill over the list's
-     foot says how many, in the words of "+N more", and a press pages down (renderListBelow). It
-     floats over the rows, so it is drawn opaque: the toolbar buttons' tint over the card's
-     background, so it looks like them, lifted by a shadow. Its words are "+N more"'s. */
-  .month-day-list.scrolls {
-    position: relative;
+  /* While some of the day's events end below where the rows come to rest, a pill says how many,
+     in the words of "+N more", and a press pages down (renderListBelow). It sits in a strip of
+     its own under the box, as tall as the pill and its 8px above it, which a day with events
+     keeps whether the pill is seen or not: no row scrolls under the pill, so the pill never takes
+     a row's tap, and the box never changes height as the pill comes and goes. The pill is drawn as
+     the toolbar buttons are: their tint over the card's background, lifted by a shadow. Its
+     words are "+N more"'s. */
+  .month-day-list-below-slot {
+    flex: none;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    padding-block-start: 8px;
+  }
+
+  /* With nothing below, the pill stays to keep the strip's height. */
+  .month-day-list-below[data-idle] {
+    visibility: hidden;
   }
 
   .month-day-list-below {
-    position: absolute;
-    inset-inline: 0;
-    bottom: calc(var(--calendar-card-overlay-foot, 0px) + 8px);
     display: flex;
     align-items: center;
+    align-self: flex-start;
     gap: 4px;
     width: max-content;
     margin: 0 auto;
@@ -10420,6 +10443,17 @@ export const cardStyles = css`
 
   .month-day-table + .month-day-list-more {
     margin-top: var(--calendar-card-event-gap, 0px);
+  }
+
+  /* Under a finger the button is 44px tall, its words centered in it; the card fits the day's rows
+     to what is left, since it measures this button staged beside the list. */
+  @media (pointer: coarse) {
+    .month-day-list-more {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding-block: 0;
+    }
   }
 
   @media (hover: hover) {

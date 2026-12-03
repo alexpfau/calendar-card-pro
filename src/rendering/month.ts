@@ -93,6 +93,23 @@ export interface MonthOptions {
    * (`measureMonthScaleLines`); a scale not measured yet is estimated (`monthLinesOf`).
    */
   readonly scaleLines?: MonthScaleLines;
+  /** The lines a day's "+N more" asks for, 1 unless a touch screen needs room for a finger. */
+  readonly moreLines?: number;
+}
+
+/** The lines a wide month's "+N more" takes where the pointer is a finger: about 33px, not 16. */
+export const MONTH_MORE_LINES_COARSE = 2;
+
+/**
+ * The lines a wide month's "+N more" asks for: more where the primary pointer is coarse, so a
+ * finger has room to hit it among the lines above.
+ *
+ * @returns The lines
+ */
+export function monthMoreLines(): number {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    ? MONTH_MORE_LINES_COARSE
+    : 1;
 }
 
 /** The lines an event set at a `text_scale` other than 1 takes, by scale. */
@@ -199,6 +216,7 @@ interface MonthWeek {
  * @param capacity - Lines that fit under a date
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
+ * @param moreLines - The lines a day's "+N more" asks for (`monthMoreLines`)
  * @returns The rows, first first
  */
 export function monthWeeks(
@@ -207,6 +225,7 @@ export function monthWeeks(
   capacity: number,
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
+  moreLines = 1,
 ): MonthWeek[] {
   const byDate = new Map(
     days.map((day) => [FormatUtils.getLocalDateKey(new Date(day.timestamp)), day]),
@@ -224,6 +243,7 @@ export function monthWeeks(
         starts,
         capacity,
         linesOf,
+        moreLines,
       ),
     };
   });
@@ -239,6 +259,7 @@ export function monthWeeks(
  * @param capacity - Lines that fit under a date
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
+ * @param moreLines - The lines a day's "+N more" asks for (`monthMoreLines`)
  * @returns True where a rung event is drawn
  */
 export function monthDrawsRing(
@@ -247,8 +268,9 @@ export function monthDrawsRing(
   capacity: number,
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
+  moreLines = 1,
 ): boolean {
-  return monthWeeks(days, rowsStart, capacity, linesOf, rows).some((week) =>
+  return monthWeeks(days, rowsStart, capacity, linesOf, rows, moreLines).some((week) =>
     week.layout.placements.some(
       (placement) => placement.visible && placement.item.event._searchRing === true,
     ),
@@ -795,7 +817,8 @@ function renderLine(
  * @param column - The day's column, from 0
  * @param date - The day
  * @param count - Events it hides
- * @param capacity - Lines under the date; this takes the last
+ * @param capacity - Lines under the date; this takes the last `lines`
+ * @param lines - How many lines it takes, one unless a finger needs more room
  * @param language - Card language
  * @param hass - Home Assistant, which says which way the dashboard runs
  * @param more - Opens the day's panel, if the card opens one
@@ -806,6 +829,7 @@ function renderMore(
   date: Date,
   count: number,
   capacity: number,
+  lines: number,
   language: string,
   hass?: Types.Hass | null,
   more?: MonthOptions['more'],
@@ -819,7 +843,19 @@ function renderMore(
     type="button"
     id=${monthItemId(date, 'more')}
     tabindex="-1"
-    style=${styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
+    style=${styleMap({
+      gridColumn: String(column + 1),
+      gridRow: lines > 1 ? `${capacity + 2 - lines} / span ${lines}` : String(capacity + 1),
+      // Over several lines, as tall as they are, a line being 1.2em with 2px around it (the
+      // stylesheet's probes), so rows no event fills are not left to collapse under it, with the
+      // words centered in that height.
+      ...(lines > 1 && {
+        'min-height': `calc(${lines} * (1.2em + 2px))`,
+        'align-self': 'stretch',
+        display: 'flex',
+        'align-items': 'center',
+      }),
+    })}
     aria-label=${`${text}, ${dayName(date, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
@@ -828,7 +864,7 @@ function renderMore(
     }}
     .calendarCardDaySlot=${Activation.COVERED}
   >
-    ${text}
+    ${lines > 1 ? html`<span class="month-more-text">${text}</span>` : text}
   </button>`;
 }
 
@@ -936,7 +972,16 @@ function renderWeek(
       })}
       ${week.layout.days.map((day, column) =>
         day.more
-          ? renderMore(column, week.starts[column], day.hidden.length, lines, language, hass, more)
+          ? renderMore(
+              column,
+              week.starts[column],
+              day.hidden.length,
+              lines,
+              week.layout.moreLines,
+              language,
+              hass,
+              more,
+            )
           : nothing,
       )}
     </div>
@@ -1176,6 +1221,7 @@ export function renderMonthGroupedEvents(
     capacity,
     monthLinesOf(config, options.scaleLines),
     page.rows,
+    options.moreLines,
   );
   const cells = cellConfig(config);
 
@@ -1721,9 +1767,12 @@ function renderListMore(
 }
 
 /**
- * The pill over the foot of a narrow month's list that scrolls, while some of its events end below
- * where its rows come to rest: an arrow down and the count, in the words of "+N more", so it reads
- * as the list's own "+N more" does on a dashboard. A press scrolls the list down. It only repeats
+ * The pill under a narrow month's list that scrolls, in a strip of its own that no row scrolls
+ * into, while some of its events end below where its rows come to rest: an arrow down and the
+ * count, in the words of "+N more", so it reads as the list's own "+N more" does on a dashboard.
+ * With nothing below it is drawn all the same, invisible (`data-idle`), so the strip keeps the
+ * pill's height at any text size and the box never changes height as the pill comes and goes.
+ * A press scrolls the list down. It only repeats
  * what the rows say, every one of them in the list, so it is out of the tab order and hidden from
  * assistive technology; the rows, or the box, take focus and scroll themselves into view. Its
  * press is its own, never the card's nor the day's beneath it.
@@ -1745,6 +1794,7 @@ function renderListBelow(
     type="button"
     tabindex="-1"
     aria-hidden="true"
+    data-idle=${count > 0 ? nothing : ''}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -1848,8 +1898,8 @@ function renderDayTitleFit(
  * card too short for it scrolls the weeks and the list as one.
  *
  * In the overlay the list `scroll`s instead: it lists every row, and its box scrolls them under
- * weeks that stay where they are. A pill over its foot says how many end below where its rows
- * come to rest, in the words of "+N more", and pages down a press at a time
+ * weeks that stay where they are. A pill in a strip under the box says how many end below the
+ * box's foot, in the words of "+N more", and pages down a press at a time
  * (`renderListBelow`). Where no row takes focus, the box does, so the keyboard can scroll it in
  * every browser.
  *
@@ -1894,7 +1944,7 @@ export function renderMonthDayList(
   // A box that scrolls rows the keyboard cannot reach takes focus itself, named for its day.
   const focusable = scroll !== undefined && !eventsTappable && events.length > 0;
   const below =
-    scroll && scroll.below > 0 && events.length > 0
+    scroll && events.length > 0
       ? renderListBelow(Math.min(scroll.below, events.length), language, hass, scroll.page)
       : nothing;
   const rows =
@@ -1951,7 +2001,7 @@ export function renderMonthDayList(
       >
         ${rows}
       </div>
-      ${below}
+      ${events.length > 0 ? html`<div class="month-day-list-below-slot">${below}</div>` : nothing}
     </div>`;
   }
 

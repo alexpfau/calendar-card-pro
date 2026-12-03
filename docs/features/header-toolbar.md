@@ -601,7 +601,7 @@ where they are and what they say. It is on whenever the toolbar is, beside the
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_search.mp4#t=0.001" width="740" height="794" loop muted playsinline controls preload="auto" aria-label="A tap on the magnifier opens the search field; zoo is typed, the matching events are listed by month, and a tap on the January result turns the card to that week and rings the event"></video><br>
 
-Type, and the matches are listed under the field by month. A pick turns the card to that day and rings the event.
+Type, and the matches are listed under the field by month. A pick turns the card to that day and rings the event. The ✕ in the field clears what you typed and keeps the cursor there, and Close beside the field, or Escape, closes the search.
 
 `search: false` takes the magnifier away, and so does `navigation: false`:
 

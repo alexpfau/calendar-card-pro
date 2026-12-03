@@ -14,6 +14,7 @@
 import { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations as cssDeclarations } from './helpers/css-declarations';
 import { fakeViewport } from './helpers/visual-viewport';
 import { withoutComments } from './helpers/without-comments';
 import type * as Types from '../src/config/types';
@@ -44,6 +45,7 @@ const NOW = Date.parse('2026-06-17T10:00:00.000Z');
 const STRINGS: Record<string, (values?: Record<string, unknown>) => string> = {
   'ui.common.search': () => 'Search',
   'ui.common.close': () => 'Close',
+  'ui.common.clear': () => 'Clear',
   'ui.components.combo-box.no_match': () => 'No matching items found',
   'ui.components.combo-box.no_results': (v) => `No results for ${v?.term}`,
   'ui.components.combo-box.result_count': (v) =>
@@ -235,9 +237,14 @@ describe('opening', () => {
     expect(dialog().getAttribute('aria-label')).toBe('Search');
     expect(field().getAttribute('aria-label')).toBe('Search');
     expect(field().hasAttribute('placeholder')).toBe(false);
-    const close = root.querySelector('.field-close')!;
-    expect(close.getAttribute('aria-label')).toBe('Close');
-    expect(close.hasAttribute('title')).toBe(false);
+    expect(root.querySelector('.field-close')!.textContent!.trim()).toBe('Close');
+  });
+
+  it('names its clear button in English where Home Assistant has no words', async () => {
+    const { root, type } = await open({}, { words: false });
+    await type('dent');
+
+    expect(root.querySelector('.field-clear')!.getAttribute('aria-label')).toBe('Clear');
   });
 });
 
@@ -450,6 +457,34 @@ describe('a press', () => {
 
     expect(panel.pick).toHaveBeenCalledWith('Dentist cleaning@2026-06-10T09:00:00.000Z');
     expect(panel.closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('empties the field from its ✕ and keeps focus there, where Close is the button beside it', async () => {
+    const { el, root, field, type, options, closed, status } = await open();
+    // Nothing to clear in an empty field: its only ✕ is Close, outside the field.
+    expect(root.querySelector('.field-clear')).toBe(null);
+    expect(root.querySelector('.field .field-close')).toBe(null);
+    expect(root.querySelector('.field-row > .field-close')!.textContent!.trim()).toBe('Close');
+
+    await type('dent');
+    expect(options().length).toBe(3);
+    const input = field();
+    input.focus();
+    root.querySelector<HTMLButtonElement>('.field .field-clear')!.click();
+    await el.updateComplete;
+
+    expect(field().value).toBe('');
+    expect(options()).toEqual([]);
+    expect(root.querySelector('.field-clear')).toBe(null);
+    expect(root.activeElement).toBe(input);
+    expect(closed).not.toHaveBeenCalled();
+    expect(status()).toBe('');
+
+    // A press on it leaves the field its focus, so a touch keeps the keyboard up.
+    await type('swim');
+    const press = new Event('pointerdown', { bubbles: true, cancelable: true });
+    root.querySelector('.field-clear')!.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
   });
 
   it('on the close button closes, and so does Home Assistant’s Back', async () => {
@@ -1330,5 +1365,45 @@ describe('while the year loads', () => {
         .filter((selector) => /\.spinner\b/.test(selector));
     expect(touching(EventPopover.styles)).toEqual(['.spinner', '.spinner']);
     expect(touching(SearchPanel.styles)).toEqual(['.spinner', '.spinner', '.field-ring .spinner']);
+  });
+});
+
+//-----------------------------------------------------------------------------
+// WHAT TELLS RESULTS APART
+//-----------------------------------------------------------------------------
+
+describe('the ink of a result’s day and a month’s name', () => {
+  const sheet = cssDeclarations((SearchPanel.styles as CSSResult).cssText);
+  const value = (selector: string, property: string) =>
+    sheet.find(
+      (d) => d.at.length === 0 && d.selectors.includes(selector) && d.property === property,
+    )?.value;
+
+  /** The contrast of an ink laid over a plain gray backdrop, as the browser composites it. */
+  function contrast(ink: string, backdrop: number): number {
+    const [r, g, b, a] = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(ink)!.slice(1).map(Number);
+    const channel = (value: number) => {
+      const unit = value / 255;
+      return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = (rgb: number[]) =>
+      0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+    const laid = [r, g, b].map((part) => part * a + backdrop * (1 - a));
+    const [high, low] = [lum(laid), lum([backdrop, backdrop, backdrop])].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  }
+
+  it('is the secondary ink that reads at 4.5:1, not the shell’s --dim', () => {
+    for (const selector of ['.result-detail', '.month-name']) {
+      expect(value(selector, 'color')).toBe('var(--dim-text)');
+    }
+    // Over what the glass was measured to be in Chromium and WebKit, on a card of its own color
+    // and on a mid gray one: a result's wash on a light card, a dark card, and their grays.
+    for (const backdrop of [236, 226, 216]) {
+      expect(contrast(value('.light', '--dim-text')!, backdrop)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const backdrop of [39, 54, 62]) {
+      expect(contrast(value('.dark', '--dim-text')!, backdrop)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
