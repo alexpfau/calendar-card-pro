@@ -145,8 +145,10 @@ interface Plan {
 
 /** The sidebar's handle, with what the card's Reset and the overlay read. */
 export interface SidebarSurface extends TodoSurfaceHandle {
-  /** Keeps a picked search result visible in its list, even if it is completed or beyond the fit. */
+  /** Temporarily shows a picked result in its list, even if it is completed or beyond the fit. */
   reveal(row: RowModel): void;
+  /** Restores the list's usual rows when the search highlight ends or is canceled. */
+  clearReveal(): void;
   /** The mode it draws. */
   mode(): SidebarMode;
   /** Whether that mode is other than the one the author's `sidebar_mode` would draw now. */
@@ -1446,6 +1448,12 @@ export function createSidebar(
       revealKey = row.key;
       chooseMode('lists');
       release();
+      host.requestUpdate();
+    },
+    clearReveal() {
+      if (revealKey === undefined) return;
+      revealKey = undefined;
+      plan = undefined;
       host.requestUpdate();
     },
 

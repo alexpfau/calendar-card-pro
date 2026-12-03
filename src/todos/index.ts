@@ -65,6 +65,7 @@ export function install(kit: TodoKit): TodoRuntime {
   const cancelSearchReveal = (host: TodoHost) => {
     searchPicks.delete(host);
     searchRings.get(host)?.();
+    sidebars.get(host)?.clearReveal();
   };
   /** A handoff made before the host's To-dos view exists: its destination, for when it is made. */
   const handedTo = new WeakMap<TodoHost, { destination: string; anchor?: string }>();
@@ -273,7 +274,7 @@ export function install(kit: TodoKit): TodoRuntime {
       const pick = searchPicks.get(host);
       if (!pick) return;
       if (host.inert() || Date.now() >= pick.until) {
-        searchPicks.delete(host);
+        cancelSearchReveal(host);
         return;
       }
       const selector =
@@ -302,7 +303,7 @@ export function install(kit: TodoKit): TodoRuntime {
         row.classList.remove('todo-search-ring');
         searchRings.delete(host);
       };
-      const timer = setTimeout(clear, 2000);
+      const timer = setTimeout(() => cancelSearchReveal(host), 2000);
       searchRings.set(host, clear);
     },
     cancelSearchReveal,

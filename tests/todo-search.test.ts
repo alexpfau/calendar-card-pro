@@ -281,43 +281,62 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
   });
 
-  it('opens the sidebar in Lists mode when the To-dos view is not offered', async () => {
-    const card = await mount(
-      {
-        ...LIST_CARD,
-        toolbar: { ...LIST_CARD.toolbar, view_switcher_layouts: ['list', 'month'] },
-        todos: { sidebar: 'closed', sidebar_mode: 'today', show_completed: true },
-      },
-      home(),
-    );
-    expect($(card, '.todo-sb')).toBeNull();
-    const opened = await openSearch(card);
-    opened.params.source.pick(opened.params.source.find('clean').groups[0].hits[0].row.id);
-    // The newly opened sidebar has rows but the browser won't focus them until it measures.
-    const nativeFocus = HTMLElement.prototype.focus;
-    const blocked = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
-      this: HTMLElement,
-      options?: FocusOptions,
-    ) {
-      if (!this.matches('.todo-sb .todo-body')) nativeFocus.call(this, options);
-    });
-    try {
-      opened.gone();
-      await afterClose(card);
-      expect($(card, '.todo-sb .todo-search-ring')).toBeNull();
-    } finally {
-      blocked.mockRestore();
-    }
-    card.requestUpdate();
-    await settle([card]);
+  it.each(['the ring ends', 'another search opens'])(
+    'reveals the completed sidebar row only until %s',
+    async (finish) => {
+      const at = home();
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          toolbar: { ...LIST_CARD.toolbar, view_switcher_layouts: ['list', 'month'] },
+          todos: { sidebar: 'closed', sidebar_mode: 'today', show_completed: true },
+        },
+        at,
+      );
+      at.fake.push(CHORES, [CHORE_ITEMS[2]]);
+      await settle([card]);
+      expect($(card, '.todo-sb')).toBeNull();
+      const opened = await openSearch(card);
+      opened.params.source.pick(opened.params.source.find('clean').groups[0].hits[0].row.id);
+      // The newly opened sidebar has rows but the browser won't focus them until it measures.
+      const nativeFocus = HTMLElement.prototype.focus;
+      const blocked = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+        this: HTMLElement,
+        options?: FocusOptions,
+      ) {
+        if (!this.matches('.todo-sb .todo-body')) nativeFocus.call(this, options);
+      });
+      try {
+        opened.gone();
+        await afterClose(card);
+        expect($(card, '.todo-sb .todo-search-ring')).toBeNull();
+      } finally {
+        blocked.mockRestore();
+      }
+      card.requestUpdate();
+      await settle([card]);
 
-    expect($(card, '.todo-view-surface')).toBeNull();
-    expect($(card, '.todo-sb [data-mode="lists"]')?.getAttribute('aria-pressed')).toBe('true');
-    const ring = $(card, '.todo-sb .todo-search-ring');
-    expect(ring?.querySelector('.todo-title')?.textContent).toBe('Clean the watering can');
-    expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
-    expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
-  });
+      expect($(card, '.todo-view-surface')).toBeNull();
+      expect($(card, '.todo-sb [data-mode="lists"]')?.getAttribute('aria-pressed')).toBe('true');
+      const ring = $(card, '.todo-sb .todo-search-ring');
+      expect(ring?.querySelector('.todo-title')?.textContent).toBe('Clean the watering can');
+      expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+      expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+
+      if (finish === 'the ring ends') {
+        vi.advanceTimersByTime(Constants.TIMING.SEARCH_RING);
+        await settle([card]);
+      } else {
+        await openSearch(card);
+      }
+      const block = $(card, `.todo-sb [data-block-key="list:${CHORES}"]`);
+      expect(block?.querySelector('.todo-row')).toBeNull();
+      expect(block?.querySelector('.todo-sb-status')?.textContent?.trim()).toBe('All done');
+      expect(card.shadowRoot?.activeElement).toBe(
+        finish === 'the ring ends' ? block?.querySelector('h3') : $(card, '.search-button'),
+      );
+    },
+  );
 
   it('pages to the calendar row when neither list surface is available', async () => {
     const card = await mount(LIST_CARD, home());

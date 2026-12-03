@@ -990,6 +990,7 @@ toolbar:
 - Picking a to-do closes search and highlights and focuses its row, without opening details.
   The card goes to its list in the To-dos view if offered, then falls back to the sidebar's Lists
   mode, or to the calendar day that shows it. A completed result is revealed in the list too.
+  The sidebar returns to its usual rows when the highlight ends or you open search again.
   One that can't appear in any of these places leaves focus on the search button. One deleted
   elsewhere in the meantime is announced as no longer available.
 - Checked to-dos are listed by when they were checked, where Home Assistant says, from 2025.12;
