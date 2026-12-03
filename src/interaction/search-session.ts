@@ -73,8 +73,9 @@ export interface SearchHost {
   /** A calendar's name where it could not be loaded. */
   failedNameOf(entityId: string): string;
   /**
-   * Whether the To-dos view shows, where a search finds the to-dos alone and loads no calendar
-   * (backlog item 530).
+   * Whether the card holds to-do lists alone, where a search finds the to-dos alone and loads no
+   * calendar (backlog item 530). A card with calendars searches events and to-dos in either body
+   * (backlog item 673).
    */
   todosOnly?: boolean;
   /** The to-dos it finds, once `todos.js` is loaded on a card with lists (`searchTodos`). */

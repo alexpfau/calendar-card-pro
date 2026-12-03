@@ -254,8 +254,9 @@ owned by the card's `SearchSession`.
   redraw by identity (`_syncSearchBody`, `todosChanged`). After the panel closes, a pick reveals
   the row in its To-dos view list, in the sidebar's Lists mode or on its calendar day
   (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. A row deleted meanwhile
-  is announced as unavailable. In the To-dos view the session loads no events
-  (`SearchHost.todosOnly`), and a switch between the two bodies closes an open panel.
+  is announced as unavailable. Both bodies search alike (backlog item 673): an event picked in the
+  To-dos view returns the card to its layout before paging (`_pickSearchResult`). Only a card of
+  lists alone loads no events (`SearchHost.todosOnly`).
 - **Closing.** The panel closes before anything takes its magnifier away.
 
 ## ☑️ To-do Writes

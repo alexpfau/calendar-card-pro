@@ -644,7 +644,8 @@ toolbar:
   [home button](#paging-through-dates) brings the card back, as after any page.
 - **To-dos** are found by their title and their notes, among the upcoming events by due date,
   then those without one and those checked off. Picking one closes search and highlights the
-  to-do in its list or on its calendar day. In the To-dos view the magnifier finds to-dos alone. See
+  to-do in its list or on its calendar day. The To-dos view finds the same as a layout, and an
+  event picked there returns the card to its layout first. See
   [Searching To-dos](/features/todos#searching-to-dos).
 - **A search finds only what the card would show** on some page, in the words the card or the
   [event's popover](/features/actions#event-details) would show: a calendar's own filters apply,

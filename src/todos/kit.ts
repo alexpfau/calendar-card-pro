@@ -485,11 +485,11 @@ export interface TodoRuntime {
   panelClosed?(host: TodoHost, lost?: Date): void;
   /**
    * The to-dos a search of the card finds (backlog item 530): every one on its lists but those the
-   * filter hides, in either body (backlog item 670), and completed ones only where the card shows
-   * them, in its To-dos view (`inView`) or on their days. The same answer until the to-dos, the
-   * filter or the minute change.
+   * filter hides, the same in either body (backlog items 670, 673), and completed ones only where
+   * the card shows them, in a To-dos view it offers or on their days. The same answer until the
+   * to-dos, the filter or the minute change.
    */
-  searchTodos?(host: TodoHost, inView: boolean): TodoSearch;
+  searchTodos?(host: TodoHost): TodoSearch;
   /**
    * Reveals a picked to-do in its list or on its calendar day, or says it is gone.
    */

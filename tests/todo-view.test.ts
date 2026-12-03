@@ -869,6 +869,11 @@ describe('the To-dos view', () => {
     expect($(card, '.toolbar-start .legend-button')).not.toBeNull();
     // A focused chip that folds hands focus to the button it folded into.
     expect(focused()?.classList.contains('legend-button')).toBe(true);
+    // Chromium tells a focused element's removal as focus leaving it for nothing, which forgets
+    // no chip.
+    focused()!.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+    );
     // Wide enough again, and still too narrow to dock, so drawn with the same signature: they are
     // drawn again once the card is as wide as the fold said they need.
     await resize(700);
@@ -877,13 +882,21 @@ describe('the To-dos view', () => {
     // The button that held focus is gone: focus goes back to the chip it came from.
     expect(focused()?.classList.contains('legend-chip')).toBe(true);
     expect(focused()?.dataset.calendar).toBe(second);
-    // Focus that left the button in between forgets that chip: the first takes it instead.
+    // Focus that left the button in between forgets that chip, though nothing was drawn while it
+    // was away: the first takes it instead. A browser tells a move between two of the card's own
+    // elements to its shadow root alone, never to the host, as this event is; happy-dom's own
+    // focus events reach the host, so the move is told as a browser tells it.
     await resize(300);
-    expect(focused()?.classList.contains('legend-button')).toBe(true);
-    $(card, '.toolbar-start .add-event-button')!.focus();
-    (card as unknown as { requestUpdate(): void }).requestUpdate();
-    await settle([card]);
-    $(card, '.toolbar-start .legend-button')!.focus();
+    const button = focused()!;
+    expect(button.classList.contains('legend-button')).toBe(true);
+    button.dispatchEvent(
+      new FocusEvent('focusout', {
+        bubbles: true,
+        composed: false,
+        relatedTarget: $(card, '.toolbar-start .add-event-button'),
+      }),
+    );
+    expect(focused()).toBe(button);
     // An unfold that folded again unfolds only from wider than before, still short of docking.
     await resize(710);
     expect(focused()?.dataset.calendar).toBe(chips()[0]!.dataset.calendar);

@@ -23,20 +23,19 @@ const UNSEARCHED: FoldedText = { text: '' };
 
 /**
  * The to-dos a search finds: every to-do on the lists that are available but those the filter
- * hides, in either body (backlog item 670), and checked ones only where the card shows them, which
- * its To-dos view's Completed always does and its calendar days do with `show_completed`. An
- * answer that would draw as the last one did is the last one, so the card tells a change from a
- * redraw.
+ * hides, the same in either body (backlog items 670, 673), and checked ones only where the card
+ * shows them, which a To-dos view it offers always does in its Completed, and its calendar days do
+ * with `show_completed`. An answer that would draw as the last one did is the last one, so the card
+ * tells a change from a redraw.
  *
  * @param session - The host's session
- * @param inView - Whether the search is the To-dos view's, which shows checked to-dos
  * @returns What it finds
  */
-export function searchTodos(session: Session, inView: boolean): TodoSearch {
+export function searchTodos(session: Session): TodoSearch {
   const model = session.model();
   const host = session.host;
   const hidden = host.hiddenLists().join('\n');
-  const checked = inView || host.setup().reachable || session.todos().show_completed;
+  const checked = host.setup().reachable || session.todos().show_completed;
   // The clock is the layout's on screen, which a switch changes and the model does not see.
   const key = [model, hidden, checked, host.language(), host.hour24(), host.twoDigitHours()];
   const memo = answers.get(session);
