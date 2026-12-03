@@ -13,6 +13,7 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -358,6 +359,56 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
     expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
     expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+  });
+
+  it('rings a month’s to-do drawn only behind its day’s "+N more" in that day’s panel (backlog item 680)', async () => {
+    const at = home();
+    // Chores at Anna's 2: each of its to-dos holds two of a day's lines, so on the 24th the to-do
+    // searched for, after four others, is behind "+N more".
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        entities: [{ entity: ANNA, text_scale: 2 }],
+        todo_lists: [{ entity: CHORES, link_calendar: ANNA }, SHOPPING],
+        // Neither list surface: no sidebar button, and no To-dos in the switcher.
+        toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['month', 'list'] },
+        todos: { sidebar: 'closed' },
+      },
+      at,
+    );
+    at.fake.push(CHORES, [
+      ...[1, 2, 3, 4].map((n) => pushed(`s${n}`, `Sweep ${n}`, { due: '2026-11-24' })),
+      ...CHORE_ITEMS,
+    ]);
+    await settle([card]);
+    const key = [...(card.shadowRoot?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
+      (each) => each.textContent?.includes('Buy a watering can'),
+    );
+    expect(key).toBeUndefined();
+    expect($(card, '.month-more.todo-cal[data-todo-day="2026-11-24"]')).not.toBeNull();
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+
+    const request = requests.filter((each) => each.dialogTag === DAY_PANEL_TAG).pop();
+    expect(request).toBeDefined();
+    expect((request!.dialogParams as { focusRinged?: boolean }).focusRinged).toBe(true);
+    const panel = document.createElement(DAY_PANEL_TAG) as HTMLElement & {
+      showDialog(params: unknown): void;
+      hass: unknown;
+    };
+    panel.hass = at.hass;
+    panel.showDialog(request!.dialogParams);
+    document.body.appendChild(panel);
+    await settle([card]);
+    for (let frame = 0; frame < 4; frame += 1) {
+      vi.advanceTimersToNextFrame();
+      await settle([card]);
+    }
+    const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
+    expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
+    expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
   });
 
   it('writes a to-do’s time as the layout searched writes it, after a switch in the same minute (backlog item 594)', async () => {

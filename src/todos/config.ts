@@ -233,6 +233,37 @@ export function resolveLinks(
 }
 
 /**
+ * The lists with each linked calendar's `text_scale` read off the first entry of that calendar
+ * among `entities`: the card that draws them, whose events beside them are drawn at its scale. The
+ * full-size overlay takes its opener's lists as read, but draws its own `entities` (backlog item
+ * 680). Every other part of the link stays as read.
+ *
+ * @param lists - The lists, their links resolved
+ * @param entities - The calendars of the card that draws them
+ * @returns The lists, each linked one at its calendar's scale there
+ */
+export function scaledFor(
+  lists: ReadonlyArray<Types.ResolvedTodoList>,
+  entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
+): Types.ResolvedTodoList[] {
+  return lists.map((list) => {
+    const linked = list.linked;
+    if (!linked) return list;
+    const entry = (entities ?? []).find(
+      (each) => (typeof each === 'string' ? each : each?.entity) === linked.entity,
+    );
+    const scale = scaleOf(typeof entry === 'object' ? entry?.text_scale : undefined);
+    if (scale === linked.text_scale) return list;
+    const rescaled: { -readonly [K in keyof Types.LinkedCalendar]: Types.LinkedCalendar[K] } = {
+      ...linked,
+    };
+    if (scale === undefined) delete rescaled.text_scale;
+    else rescaled.text_scale = scale;
+    return { ...list, linked: rescaled };
+  });
+}
+
+/**
  * The label a list draws and whose entity `home-assistant` reads its icon from: its own, where it
  * writes one; none, where it writes a `label_type` alone, `none` or a shape it has no value for yet;
  * else its linked calendar's, with that calendar's shape and the list's own icon color over the

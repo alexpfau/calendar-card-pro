@@ -5078,32 +5078,55 @@ describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 
     matches($(narrow, '.month-day-list')!, '.todo-cell-todo', 'Day List');
   });
 
-  it('gives a wide month’s scaled line the tracks an event at that scale takes', async () => {
+  it('gives a wide month’s scaled line the tracks an event at that scale takes, under a bar too', async () => {
+    // Saturday under Ben's Camp: five Chores to-dos at Anna's 1.5, and Shopping's Bread.
+    lists[CHORES] = [1, 2, 3, 4, 5].map((n) =>
+      pushed(`z${n}`, `Sweep ${n}`, { due: '2026-06-20' }),
+    );
     const card = await mount({ ...scaled, view: 'month' }, 1200);
     const root = card.shadowRoot!;
-    const rows = (each: HTMLElement) => {
-      const [start, span] = /^(\d+)(?: \/ span (\d+))?$/
-        .exec(each.style.gridRow.trim())!
-        .slice(1)
-        .map(Number);
-      return { start, lines: span || 1 };
+    /** The first track or column and how many a `grid-row` or `grid-column` holds. */
+    const span = (value: string) => {
+      const [start, count] = /^(\d+)(?: \/ span (\d+))?$/.exec(value.trim())!.slice(1).map(Number);
+      return { start, count: count || 1 };
     };
-    const event = rows(root.querySelector<HTMLElement>('.month-line.event-text-scaled')!);
-    const chores = ofList([...root.querySelectorAll<HTMLElement>('.todo-line')], CHORES);
-    expect(chores.length).toBeGreaterThan(0);
-    expect(event.lines).toBeGreaterThan(1);
-    expect([...new Set(chores.map((each) => rows(each).lines))]).toEqual([event.lines]);
-    // No line in a week holds another's track in its own day.
+    // No cell of a week is held twice, by a line, a bar or a "+N more", columns and tracks
+    // spanned alike.
+    let parts = 0;
     for (const week of root.querySelectorAll('.month-week')) {
-      const held = new Map<string, HTMLElement>();
-      for (const line of week.querySelectorAll<HTMLElement>('.month-line')) {
-        const { start, lines } = rows(line);
-        for (let track = start; track < start + lines; track += 1) {
-          const at = `${line.style.gridColumn}:${track}`;
-          expect(held.get(at), at).toBeUndefined();
-          held.set(at, line);
+      const held = new Map<string, string>();
+      for (const part of week.querySelectorAll<HTMLElement>(
+        '.month-line, .month-bar, .month-more',
+      )) {
+        parts += 1;
+        const columns = span(part.style.gridColumn);
+        const rows = span(part.style.gridRow);
+        for (let column = columns.start; column < columns.start + columns.count; column += 1) {
+          for (let track = rows.start; track < rows.start + rows.count; track += 1) {
+            const at = `${column}:${track}`;
+            const name = part.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+            expect(held.get(at), `${at} ${name}`).toBeUndefined();
+            held.set(at, name);
+          }
         }
       }
     }
+    expect(parts).toBeGreaterThan(10);
+    const event = span(
+      root.querySelector<HTMLElement>('.month-line.event-text-scaled')!.style.gridRow,
+    );
+    expect(event.count).toBeGreaterThan(1);
+    const saturday = [...root.querySelectorAll<HTMLElement>('.todo-line')].filter(
+      (each) => each.dataset.todoDay === '2026-06-20',
+    );
+    // The bar holds the first track; Sweep 1 takes the next two as Anna's events do, and the
+    // last is the day's "+N more", for the four Sweeps and Bread with no room left.
+    expect(saturday.map((each) => [each.textContent?.trim(), span(each.style.gridRow)])).toEqual([
+      ['Sweep 1', { start: 3, count: event.count }],
+    ]);
+    const more = root.querySelector<HTMLElement>(
+      '.month-more.todo-cal[data-todo-day="2026-06-20"]',
+    );
+    expect(more?.textContent?.replace(/\s+/g, ' ').trim()).toBe('+5 more');
   });
 });

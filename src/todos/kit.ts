@@ -227,6 +227,12 @@ export interface TodoHost {
   /** Pages to a to-do's day without opening its details. */
   openSearchDay(day: string): void;
   /**
+   * Opens the Day Panel of a month's day on the page, for a search pick it draws only behind the
+   * day's "+N more" (backlog item 680): from the day's cell, or a narrow month's from its Day List's
+   * "+N more", focus starting on the row ringed there, as an event's pick does. Whether it opened.
+   */
+  openSearchPanel(day: string): boolean;
+  /**
    * Lets go of an open peek (`openPeek`) whose every row the filter has since hidden (backlog item
    * 670): turned back to the day where it is a page over one, else closed.
    */

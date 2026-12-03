@@ -119,6 +119,7 @@ export function createCalendar(
   kit: TodoKit,
   sessionOf: (host: TodoHost) => Session | undefined,
   handoff: (host: TodoHost, destination: string) => void,
+  panelRing: (host: TodoHost) => string | undefined = () => undefined,
 ): CalendarParts {
   const { html, svg, nothing, repeat, directive, Directive } = kit.lit;
 
@@ -892,6 +893,8 @@ export function createCalendar(
           'event-last': at === count - 1,
           // The day's last item, where the day line ends (`styles.ts` › "The day line").
           'todo-item-last': at === count - 1,
+          // A search pick the page drew only behind "+N more", ringed in its Day Panel.
+          'todo-search-ring': inPanel && panelRing(day.session.host) === item.todo.row.key,
         };
         const className = Object.entries(classes)
           .filter(([, on]) => on)

@@ -171,6 +171,11 @@ export interface MarkerTodo {
   readonly top: number;
   readonly left: number;
   readonly right: number;
+  /**
+   * Its marker's height as its probe draws it, which a list's scale sets (backlog item 680); the
+   * day's {@link MarkerInput.markerHeight} where it is not measured.
+   */
+  readonly height?: number;
 }
 
 /** What placing a day's markers reads. */
@@ -259,13 +264,13 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
   if (!(input.height > 0) || !(input.width > 0) || !(span > 0)) {
     return { markers: [], hidden: input.todos.map((todo) => todo.id) };
   }
-  const height = input.markerHeight;
   const markers: Array<{
     minute: number;
     top: number;
     left: number;
     right: number;
     ids: string[];
+    height: number;
   }> = [];
   const hidden: string[] = [];
   for (const todo of input.todos) {
@@ -279,6 +284,8 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
       continue;
     }
     const at = { top: todo.top, left: todo.left, right: todo.right };
+    // Each marker at its own height: one set larger at its list's scale is taller than the rest.
+    const height = todo.height !== undefined && todo.height > 0 ? todo.height : input.markerHeight;
     const hit = hitBox(at, height);
     // Never into the band above, which is another's target, nor past the plane's end. A block's
     // clearance keeps a marker at the first hour a pixel down, so its whole 24 px is the plane's.
@@ -290,12 +297,15 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
       hidden.push(todo.id);
       continue;
     }
-    const joined = markers.find((marker) => overlaps(hitBox(marker, height), hit));
+    const joined = markers.find((marker) => overlaps(hitBox(marker, marker.height), hit));
     if (joined) {
       joined.ids.push(todo.id);
       continue;
     }
-    markers.push({ minute: todo.minute, ...at, ids: [todo.id] });
+    markers.push({ minute: todo.minute, ...at, ids: [todo.id], height });
   }
-  return { markers, hidden };
+  return {
+    markers: markers.map(({ height: _height, ...marker }) => marker),
+    hidden,
+  };
 }

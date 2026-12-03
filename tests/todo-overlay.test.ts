@@ -241,6 +241,29 @@ describe('the full-size card of a card with lists', () => {
     expect(text(head?.querySelector('.todo-head-label'))).toBe('🧹');
   });
 
+  it('draws a linked list at the scale its own calendars set, as their events (backlog item 680)', async () => {
+    const at = home();
+    const size = (root: Card) =>
+      // The overlay draws Grid, its default layout full size.
+      all(root.shadowRoot, '.todo-cell-todo, .todo-grid-pill:not(.todo-grid-entry)').map((each) =>
+        (each as HTMLElement).style.getPropertyValue('--calendar-card-font-size-event'),
+      );
+    const card = await mount(
+      {
+        entities: [{ entity: ANNA, text_scale: 2 }],
+        todo_lists: [{ entity: CHORES, link_calendar: ANNA }],
+        view: 'list',
+        toolbar: { show: true },
+        overlay: { entities: [{ entity: ANNA, text_scale: 0.75 }] },
+      },
+      at,
+    );
+    expect(size(card)).toEqual(['28px']);
+    const inner = await overlay(card, at);
+    // Grid's 12px at the overlay's 0.75, where the opener's 2 would draw 24px.
+    expect(size(inner)).toEqual(['9px']);
+  });
+
   /** The ring color of the overlay's sidebar head for Chores. */
   const choresRing = (inner: Card) =>
     all(inner.shadowRoot, '.todo-sb-head')

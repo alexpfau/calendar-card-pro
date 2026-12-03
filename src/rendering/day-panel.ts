@@ -711,9 +711,10 @@ export class DayPanel extends Shell.PopoverShell {
    * for one and the row is a button, scrolled into the rows' view.
    */
   protected _focusStart(): void {
+    // An event's row is its button; a to-do's ring is its cell's, its details its body's.
     const ringed = this._params?.focusRinged
       ? this.renderRoot.querySelector<HTMLElement>(
-          '.day-panel-rows .search-ring [role="button"][tabindex]',
+          '.day-panel-rows .search-ring [role="button"][tabindex], .day-panel-rows .todo-search-ring .todo-body',
         )
       : null;
     if (!ringed || !this._dialog?.open) {

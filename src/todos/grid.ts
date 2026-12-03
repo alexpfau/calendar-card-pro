@@ -761,13 +761,15 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         },
       );
       const probes = new Map(boxes.map(({ key, at }) => [key, at] as const));
+      const heightOf = (at: { top: number; bottom: number } | undefined) =>
+        at && at.bottom > at.top ? at.bottom - at.top : undefined;
       // A size that changes what the browser draws them at, the font's through an em, is measured
       // again: the marker's height, and its clearance's.
       for (const element of layer?.querySelectorAll(PROBE_PARTS) ?? []) {
         watched.push(element);
       }
       const drawn = boxes[0];
-      const height = drawn ? drawn.at.bottom - drawn.at.top : 0;
+      const height = heightOf(drawn?.at) ?? 0;
       const plan = placeMarkers({
         height: frame.height,
         width: frame.width,
@@ -786,6 +788,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
             top: box?.top ?? NaN,
             left: box?.left ?? 0,
             right: box?.right ?? 0,
+            // Its own, which its list's scale sets (backlog item 680), not the first probe's.
+            height: heightOf(box),
           };
         }),
       });
