@@ -143,7 +143,8 @@ describe('a grid drawing lanes', () => {
     const heads = (config: Types.Config) =>
       renderGrid(config)
         .querySelector('.grid-head')!
-        .innerHTML.replace(/<!--[^]*?-->/g, '');
+        .innerHTML.replace(/<!--\?lit\$[0-9]+\$-->/g, '')
+        .replace(/<!---->/g, '');
     expect(heads(cardConfig({ lanes: true }))).toBe(heads(cardConfig()));
   });
 
