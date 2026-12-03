@@ -1135,12 +1135,14 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a list on the card can take a new to-do, as `todos.js` counts once it is here. Never
-   * asked of a card without lists, which would open a session for it.
+   * Whether a list on the card the filter shows can take a new to-do, as `todos.js` counts once it
+   * is here (backlog item 670). Never asked of a card without lists, which would open a session
+   * for it.
    */
   private get _listsTakeTodos(): boolean {
     if (this._todoSetup.kind === 'none') return false;
-    return this._todos?.chrome?.(this._todoHost).canAdd === true;
+    const chrome = this._todos?.chrome?.(this._todoHost);
+    return (chrome?.shownCanAdd ?? chrome?.canAdd) === true;
   }
 
   /**
@@ -3652,10 +3654,11 @@ class CalendarCardPro extends LitElement {
     if (Config.resolveToolbar(this.config).show) return undefined;
     const switcher = this._minimalSwitcher();
     if (!switcher && this._todoSetup.kind !== 'todo-only') return undefined;
-    const adds =
-      Config.resolveToolbar(this.config).addEvent &&
-      this._todos?.chrome?.(this._todoHost).canAdd !== false;
-    const add = !adds ? undefined : this._showsTodos ? this._todoAddButton() : null;
+    const chrome = this._todos?.chrome?.(this._todoHost);
+    const adds = Config.resolveToolbar(this.config).addEvent && chrome?.canAdd !== false;
+    // + adds to a list the filter shows (backlog item 670); its room stays while none can.
+    const shownAdds = (chrome?.shownCanAdd ?? chrome?.canAdd) !== false;
+    const add = !adds ? undefined : this._showsTodos && shownAdds ? this._todoAddButton() : null;
     const close = this._closeButton();
     if (!switcher && !add && !close) return undefined;
     return { add, switcher, close };
@@ -3764,9 +3767,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The toolbar as the To-dos view's body draws it (spec §7.10): the calendar body's controls and
-   * fold plan, unchanged, with the filter kept as an empty slot, the heading row holding the title
-   * alone, `◧` toggling the rail where it can show, + adding a to-do where a list can take one,
-   * and search finding the to-dos (backlog item 530).
+   * fold plan, unchanged, the filter included, which hides lists here too (backlog item 670); the
+   * heading row holding the title and the filter's chips, `◧` toggling the rail where it can show,
+   * + adding a to-do where a shown list can take one, and search finding the to-dos (backlog item
+   * 530).
    *
    * @param toolbar - The calendar body's toolbar
    * @returns The To-dos body's
@@ -3794,7 +3798,9 @@ class CalendarCardPro extends LitElement {
             }
           : undefined,
       todoAdd:
-        (toolbar.addEvent || toolbar.addSlot) && chrome?.canAdd ? this._todoAddButton() : undefined,
+        (toolbar.addEvent || toolbar.addSlot) && this._listsTakeTodos
+          ? this._todoAddButton()
+          : undefined,
     };
   }
 
@@ -9956,7 +9962,10 @@ class CalendarCardPro extends LitElement {
     const lists = this._shownLanes.find((candidate) => candidate.key === hit.lane)?.lists;
     if (!lists) return false;
     const chrome = this._todos?.chrome?.(this._todoHost).lists ?? [];
-    return chrome.some((list) => list.canAdd === true && lists.includes(list.id));
+    const hidden = this._activeHiddenCalendars;
+    return chrome.some(
+      (list) => list.canAdd === true && lists.includes(list.id) && !hidden.has(list.id),
+    );
   }
 
   /**
@@ -12228,7 +12237,6 @@ class CalendarCardPro extends LitElement {
         (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
-      ...(this._todoSetup.kind === 'mixed' && { addLeads: true }),
       reset: this._resetButton(),
       refresh: this._refreshButton(),
       search: this._searchButton(),
@@ -14067,7 +14075,9 @@ class CalendarCardPro extends LitElement {
    * @param mayUnfold - Whether the card width may move, which can draw the chips again
    */
   private _syncLegendFit(mayUnfold = true): void {
-    if (!this.isConnected || !this._wantsLegendChips) return;
+    // The fold is the calendar body's, which the To-dos body draws as it is: its heading row has no
+    // month to measure the chips against, and room the month leaves (backlog item 670).
+    if (!this.isConnected || !this._wantsLegendChips || this._showsTodos) return;
     this._watchToolbarFonts();
 
     const cardWidth = this.getBoundingClientRect().width;

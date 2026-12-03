@@ -194,6 +194,7 @@ export function install(kit: TodoKit): TodoRuntime {
       return {
         overdue: counts.overdue,
         canAdd: model.lists.some((list) => list.can.add),
+        shownCanAdd: model.lists.some((list) => list.can.add && !hidden.has(list.id)),
         overdueText: counts.overdueCount
           ? countText(strings.overdueCount, language, counts.overdueCount)
           : '',
@@ -237,8 +238,8 @@ export function install(kit: TodoKit): TodoRuntime {
     refresh(host) {
       sessions.get(host)?.consumer.refresh();
     },
-    searchTodos(host, everyList) {
-      return onPage(host) ? searchTodos(sessionOf(host), everyList) : { rows: [], loading: false };
+    searchTodos(host, inView) {
+      return onPage(host) ? searchTodos(sessionOf(host), inView) : { rows: [], loading: false };
     },
     revealSearchTodo(host, picked) {
       if (!onPage(host) || host.inert()) return;
@@ -252,12 +253,13 @@ export function install(kit: TodoKit): TodoRuntime {
       const { row, list } = found;
       const setup = host.setup();
       const until = Date.now() + 5000;
-      if (setup.reachable || setup.kind === 'todo-only' || views.has(host)) {
+      // A list the filter hides is hidden in either body (backlog item 670).
+      if (host.hiddenLists().includes(list.id)) {
+        return;
+      } else if (setup.reachable || setup.kind === 'todo-only' || views.has(host)) {
         searchPicks.set(host, { row, surface: 'view', until });
         views.get(host)?.reveal(row);
         host.openTodos(`list:${list.id}`);
-      } else if (host.hiddenLists().includes(list.id)) {
-        return;
       } else if (host.openSearchSidebar()) {
         searchPicks.set(host, { row, surface: 'sidebar', until });
         sidebars.get(host)?.reveal(row);

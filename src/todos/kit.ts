@@ -324,8 +324,16 @@ export interface TodoChrome {
   overdue: boolean;
   /** The To-dos view's rail, for `◧` while the view shows: whether it fits, is open, and its toggle. */
   rail?: { readonly fits: boolean; readonly open: boolean; toggle(): void };
-  /** Whether a list can take a new to-do, which the + in the To-dos view needs. */
+  /**
+   * Whether a list can take a new to-do, the filter's hidden ones included: what the toolbar keeps
+   * +'s room for, so the filter never moves the switcher.
+   */
   canAdd: boolean;
+  /**
+   * Whether a list the filter shows can take a new to-do (backlog item 670): what + in the To-dos
+   * view and a day's add need to add one. As `canAdd` where absent.
+   */
+  shownCanAdd?: boolean;
   /** "2 overdue" over the shown lists, which `◧`'s name adds while its dot shows (spec §9.1). */
   overdueText: string;
   /**
@@ -465,12 +473,12 @@ export interface TodoRuntime {
    */
   panelClosed?(host: TodoHost, lost?: Date): void;
   /**
-   * The to-dos a search of the card finds (backlog item 530): every one on its lists, those the
-   * filter hides left out unless `everyList` (the To-dos view, which the filter never narrows, spec
-   * §9.6), and completed ones only where the card shows them, in its To-dos view or on their days.
-   * The same answer until the to-dos, the filter or the minute change.
+   * The to-dos a search of the card finds (backlog item 530): every one on its lists but those the
+   * filter hides, in either body (backlog item 670), and completed ones only where the card shows
+   * them, in its To-dos view (`inView`) or on their days. The same answer until the to-dos, the
+   * filter or the minute change.
    */
-  searchTodos?(host: TodoHost, everyList: boolean): TodoSearch;
+  searchTodos?(host: TodoHost, inView: boolean): TodoSearch;
   /**
    * Reveals a picked to-do in its list or on its calendar day, or says it is gone.
    */

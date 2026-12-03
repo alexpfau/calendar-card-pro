@@ -33,6 +33,7 @@ export class Session {
   readonly consumer: TodoConsumer;
   private version = 0;
   private built?: { key: readonly unknown[]; model: Model };
+  private shownMemo?: { model: Model; hidden: string; shown: Model };
   private listsMemo?: { from: unknown; lists: ResolvedTodoList[]; todos: ResolvedTodos };
   private lanesMemo?: { from: unknown; lanes: ReadonlyMap<string, string | undefined> };
   private modalityStops = 0;
@@ -170,6 +171,26 @@ export class Session {
     });
     this.built = { key, model };
     return model;
+  }
+
+  /**
+   * The model without the lists the card's filter hides (spec §9.6, backlog item 670): what the
+   * To-dos view, search and the add and move menus draw from. The model itself while nothing is
+   * hidden, and the same object while neither moved, so memos keyed on it keep their hits.
+   *
+   * @returns The model of the shown lists
+   */
+  shown(): Model {
+    const model = this.model();
+    const hidden = this.host.hiddenLists();
+    if (hidden.length === 0) return model;
+    const key = hidden.join('\n');
+    const memo = this.shownMemo;
+    if (memo?.model === model && memo.hidden === key) return memo.shown;
+    const gone = new Set(hidden);
+    const shown = { ...model, lists: model.lists.filter((list) => !gone.has(list.id)) };
+    this.shownMemo = { model, hidden: key, shown };
+    return shown;
   }
 
   /**

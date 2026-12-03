@@ -264,22 +264,25 @@ adds the count (`TodoChrome.overdueText`). In the To-dos body it toggles the rai
 fits (`railButton`).
 
 - **First, and pinned.** It leads the start group (`startControls`), and while it does the planner
-  pins two controls rather than one (`utils/toolbar-fold.ts` › `pinnedCount`). On a card with lists
-  the add button comes next and the filter after it (`addLeads`), and the planner pins every control
-  up to the filter, which the menu has no row for, so it never folds away.
+  pins two controls rather than one (`utils/toolbar-fold.ts` › `pinnedCount`), so the folded
+  filter after it, which the menu has no row for, never folds away. The add button comes after the
+  filter, in both bodies.
 - **Its room kept.** Where the calendar body draws no ◧ but the To-dos view may, from
   `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
   `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
-  (`_todosBodyToolbar`): the filter keeps a room of its width, since it never acts on the
-  To-dos view, the magnifier finds the to-dos, the heading row holds the title alone, and + adds a
-  to-do (`todoAdd`). A card that has no calendar to write to
-  keeps +'s room in the calendar body (`addSlot`) for the To-dos view's +. Such a room goes at the
-  start group's end, after the menu button (`renderStartGroup`), where it reads as the space
-  before the switcher rather than a gap between two buttons. The group keeps its width, so the
-  switcher stays where it is, and so does + wherever both bodies draw it; the configuration's own
-  buttons and the menu button after the room close up by one place, which a gap would otherwise
-  hold.
+  (`_todosBodyToolbar`): the filter is drawn as the calendar body draws it, its button or its chips
+  in the heading row, since it hides lists there too; the chips' fold is the calendar body's, which
+  `_syncLegendFit` measures only there. The magnifier finds the to-dos, the heading row holds the
+  title and the chips, and + adds a to-do to a list the filter shows (`todoAdd`,
+  `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
+  body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
+  list that could take one; the room reads every list (`TodoChrome.canAdd`), so the filter never
+  moves the switcher. Such a room goes at the start group's end, after the menu button
+  (`renderStartGroup`), where it reads as the space before the switcher rather than a gap between
+  two buttons. The group keeps its width, so the switcher stays where it is; the configuration's
+  own buttons and the menu button after the room close up by one place, which a gap would
+  otherwise hold.
 - **One width for the action row.** The action row spans the card above a docked sidebar too, so
   both bodies plan it at the card's width (`_syncToolbarLabels`), whatever the sidebar does. ◧, the
   rail, and a layout whose sidebar opens where another's stays closed never change the switcher's
@@ -320,5 +323,7 @@ included.
 
 The hidden set holds calendars and lists alike, but each half is stored under its own key, the
 lists' in the to-do choice's `hiddenLists`. A hidden list leaves the calendar's days, the sidebar,
-◧'s dot, the add form's default list and the overlay (`TodoHost.hiddenLists`); the To-dos view
-always shows every list. Show all, Hide all and Reset act on both halves.
+◧'s dot, the overlay, search, the add form's and Move's list choices (`TodoHost.hiddenLists`), and
+the To-dos view, which draws from `Session.shown()`, the model without the hidden lists, and keeps
+its Today and Scheduled tiles by every list, as the sidebar's Today is. Show all, Hide all and
+Reset act on both halves.

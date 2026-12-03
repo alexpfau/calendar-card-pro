@@ -2,9 +2,8 @@
  * Which of the action row's start controls the row draws, which fold into its menu, and whether
  * the view switcher draws its layouts or collapses into one button that lists them.
  *
- * The action row holds, from its start, the calendar filter's button, add and the configuration's
- * own buttons, on a card with to-do lists `◧`, add and then the filter; the view switcher in its
- * middle; reset, refresh, a search control and, in an overlay, Close at its end.
+ * The action row holds, from its start, on a card with to-do lists `◧`, then the calendar filter's
+ * button, add and the configuration's own buttons; the view switcher in its middle; reset, refresh, a search control and, in an overlay, Close at its end.
  * As a card narrows, the row gives way in a fixed order: the switcher's words become pictograms
  * first, then the start group's controls move into one menu button, from its end: the last of the
  * configuration's buttons first, then the earlier ones, then add. The filter never moves, nor

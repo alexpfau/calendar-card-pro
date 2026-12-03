@@ -308,7 +308,7 @@ export function createView(
    */
   const choose = (next: Destination, announce = true, remember = true) => {
     if (host.inert()) return;
-    const model = session.model();
+    const model = session.shown();
     railStop = undefined;
     if (next !== destination) {
       releaseSettled(model);
@@ -358,7 +358,7 @@ export function createView(
   /** `◧` in this body: the card's left column, the calendar's sidebar with it (spec §7.2). */
   const toggleRail = () => {
     if (host.inert()) return;
-    releaseSettled(session.model());
+    releaseSettled(session.shown());
     motion.skip();
     host.toggleLeft();
   };
@@ -488,7 +488,7 @@ export function createView(
    * @param anchor - What opened it
    */
   const addHere = (anchor?: Element) => {
-    const model = session.model();
+    const model = session.shown();
     const list = defaultList(model, destination);
     if (!list) return;
     const now = new Date();
@@ -640,7 +640,7 @@ export function createView(
       idle = setTimeout(fold, FOLD_IDLE_MS);
       return;
     }
-    const model = session.model();
+    const model = session.shown();
     const active = deepActive();
     const surface = root();
     const busyGroup =
@@ -1488,7 +1488,8 @@ export function createView(
     const s = strings();
     const counts = railCounts(model);
     const language = host.language();
-    const dates = offersDates(model);
+    // Judged over every list, as the sidebar's Today is, so the filter never takes a tile away.
+    const dates = offersDates(session.model());
     const tiles: Array<{
       at: Destination;
       name: string;
@@ -1587,7 +1588,7 @@ export function createView(
           </button>`;
         })}
       </div>
-      <h3 class="todo-rail-heading">${s.myLists}</h3>
+      ${model.lists.length ? html`<h3 class="todo-rail-heading">${s.myLists}</h3>` : nothing}
       ${model.lists.map((list) => {
         const at: Destination = `list:${list.id}`;
         const selected = destination === at;
@@ -1818,20 +1819,21 @@ export function createView(
       choose(`list:${row.listId}`, false, false);
       focusTitle = fadePane = false;
     },
-    canAdd: () => session.model().lists.some((list) => list.can.add),
+    canAdd: () => session.shown().lists.some((list) => list.can.add),
 
     render(heading?: TemplateResult): TemplateResult {
       motion.before(paneBody());
       const s = strings();
       // A row a drop here is moving draws in its new list from the drop (backlog item 606).
-      const model = rowDrag.project(session.model());
+      // The lists the filter shows, as the calendar draws them (backlog item 670).
+      const model = rowDrag.project(session.shown());
       rowDrag.beforeRender();
       // A list gone from the card, or a Today or Scheduled it no longer offers, draws All; what
       // the device remembers stays until a viewer chooses (spec §7.8).
       if (
         (destination.startsWith('list:') &&
           !model.lists.some((list) => `list:${list.id}` === destination)) ||
-        ((destination === 'today' || destination === 'scheduled') && !offersDates(model))
+        ((destination === 'today' || destination === 'scheduled') && !offersDates(session.model()))
       ) {
         destination = 'all';
       }
@@ -1848,8 +1850,16 @@ export function createView(
         host.setup().kind === 'todo-only' &&
         !!list &&
         titled === list.name.trim().toLocaleLowerCase();
-      const content =
-        destination === 'today'
+      // Every list hidden by the filter: a line saying so and Show Lists, as the sidebar draws
+      // (spec §6.8), never a blank pane (backlog item 670).
+      const content = !model.lists.length
+        ? html`<div class="todo-sb-hidden">
+            <p>${s.listsHidden}</p>
+            <button type="button" class="todo-button" @click=${() => host.showLists()}>
+              ${s.showLists}
+            </button>
+          </div>`
+        : destination === 'today'
           ? renderToday(model)
           : destination === 'scheduled'
             ? renderScheduled(model)
@@ -2008,7 +2018,7 @@ export function createView(
         observer?.disconnect();
         observer = undefined;
         observed = undefined;
-        if (kept.size) releaseSettled(session.model());
+        if (kept.size) releaseSettled(session.shown());
         boardPlan = undefined;
         observeBoard(null);
         kit.menu.closeMenus(host.root() ?? document, 'todos');
@@ -2085,11 +2095,11 @@ export function createView(
       if (anchor !== undefined) {
         if (anchor !== 'coming' || destination !== 'scheduled') {
           anchor = undefined;
-        } else if (!settled(session.model())) {
+        } else if (!settled(session.shown())) {
           waiting = true;
         } else {
           anchor = undefined;
-          anchored = firstFutureHeading(surface, session.model().now);
+          anchored = firstFutureHeading(surface, session.shown().now);
           const body = surface.querySelector<HTMLElement>('.todo-pane-body');
           if (anchored && body) {
             const top =

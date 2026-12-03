@@ -424,7 +424,7 @@ export function railCounts(model: Model): RailCounts {
 /**
  * The list + adds to from a destination (spec §7.10): that list on a list's own where it can add;
  * otherwise the first list in configuration order that can, preferring on Today and Scheduled one
- * that keeps dates. The filter is ignored.
+ * that keeps dates. The To-dos view hands it the lists the filter shows (backlog item 670).
  *
  * @param model - The model
  * @param destination - The pane's destination

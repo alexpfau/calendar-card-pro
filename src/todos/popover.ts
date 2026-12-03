@@ -13,7 +13,7 @@ import type { TemplateResult } from 'lit';
 
 import type { Intent } from './checkoff';
 import { type Due, NO_DUE } from './due';
-import type { ListModel, RowModel } from './model';
+import type { ListModel, Model, RowModel } from './model';
 import {
   type MoveDraft,
   type MoveOffer,
@@ -523,6 +523,23 @@ export function itemSession(
     return { list, row: list?.rows.find((row) => row.key === key) };
   };
 
+  /**
+   * The lists a move reads: the item's own and those the filter shows, so a list it hides is never
+   * a target (backlog item 670).
+   *
+   * @returns The model, narrowed
+   */
+  const movable = (): Model => {
+    const model = session.model();
+    const shown = session.shown();
+    return shown === model
+      ? model
+      : {
+          ...model,
+          lists: model.lists.filter((list) => list.id === listId || shown.lists.includes(list)),
+        };
+  };
+
   const close = (closeIt: () => void) => {
     draft = {};
     closeIt();
@@ -537,7 +554,7 @@ export function itemSession(
   const offerFor = (row: RowModel): MoveOffer =>
     phase !== 'edit' || gone || !row.item.uid
       ? { kind: 'none' }
-      : moveOffer(session.model(), row, session.todos(), {
+      : moveOffer(movable(), row, session.todos(), {
           busy: !!session.consumer.ops?.busy(listId, row.item.uid),
           inert: session.host.inert(),
         });
@@ -1207,7 +1224,14 @@ export function addSession(
   const watch = () => update();
   session.watchers.add(watch);
 
-  const lists = () => session.model().lists.filter((list) => list.can.add);
+  // The lists the filter shows (backlog item 670), and the one chosen, which a filter changed by
+  // another card or tab while the form is open leaves chosen rather than moving the to-do unasked.
+  const lists = () => {
+    const shown = session.shown().lists;
+    return session
+      .model()
+      .lists.filter((list) => list.can.add && (list.id === listId || shown.includes(list)));
+  };
   // A list that requires a time starts it as Time does (`withRequiredTime`), as the form opens on
   // one and as one is picked.
   const requireTime = () => {

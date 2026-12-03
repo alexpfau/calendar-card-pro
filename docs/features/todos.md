@@ -537,14 +537,14 @@ view: todos
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**. From the To-dos view, a press
   on it returns to the layout; on the calendar, it opens the list of layouts.
-- **+** adds a to-do to the list you are on, or else to the first list that takes one, due today
-  from Today and tomorrow from Scheduled. Its form opens on To-do, with
+- **+** adds a to-do to the list you are on, or else to the first list the
+  [filter](#hiding-lists-with-the-filter) shows that takes one, due today from Today and tomorrow
+  from Scheduled. Its form opens on To-do, with
   [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
   beside the small switcher, while the To-dos view shows.
-- With a toolbar, the calendar filter's button is not drawn here, as the filter never hides a list
-  from the To-dos view. On a card with lists it comes after **+**, and the room it leaves goes to
-  the end of the buttons, so **+** and the view switcher stay where they are when you switch, and
-  no gap opens between buttons.
+- With a toolbar, the calendar filter is here too, its button before **+** or its chips over the
+  view's heading, and it [hides lists](#hiding-lists-with-the-filter) here as it does in the
+  calendar. The buttons stay where they are when you switch.
 - With a toolbar, the title is the small label over the view's heading, beside the rail, as it sits
   over the month beside the sidebar.
 - The rail and the to-dos scroll on their own. A scroll that reaches the end goes on to the
@@ -711,8 +711,9 @@ day_tap_action:
 - The form opens on **Event** the first time, then on whichever you last added with on this
   device. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
 - A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from
-  **+**, or the day pressed. Pick another list in the form; one that cannot keep a date, notes or a
-  time says so, and keeps them in the form for a list that can.
+  **+**, or the day pressed. Pick another list the filter shows in the form; one that cannot keep a
+  date, notes or a time says so, and keeps them in the form for a list that can. With every list
+  hidden, the form adds events alone.
 - Turning on **Time**, here or in a to-do's details, starts it at the next full hour where that is
   still on the to-do's due day, and otherwise at the current hour, as an event's time does when
   **All day** turns off. A list that requires a time has no switch; its time starts the same way.
@@ -983,8 +984,8 @@ toolbar:
   overdue ones first with their due in red. Undated ones follow under **No date**, in each list's
   order, and checked ones come last under **Completed**, dimmed.
   Each shows its list's name and a ring in its color.
-- **In a layout**, a list the [filter](#hiding-lists-with-the-filter) hides is not searched. **In
-  the To-dos view** the magnifier finds to-dos alone, on every list, and loads no events.
+- A list the [filter](#hiding-lists-with-the-filter) hides is not searched. **In the To-dos view**
+  the magnifier finds to-dos alone, and loads no events.
 - **Checked to-dos are found where the card shows them:** in its To-dos view's **Completed**, or on
   their days with `show_completed`. A card with neither finds open to-dos only.
 - Picking a to-do closes search and highlights and focuses its row, without opening details.
@@ -1001,8 +1002,8 @@ toolbar:
 ## 🙈 Hiding Lists With the Filter
 
 The toolbar's [calendar filter](/features/header-toolbar#showing-hiding-calendars) lists the to-do
-lists after the calendars, so each viewer can hide a list from the calendar view on their device,
-such as groceries on a wall tablet. A list that [belongs to a calendar](#linking-a-list-to-a-calendar)
+lists after the calendars, so each viewer can hide a list from the card on their device, such as
+groceries on a wall tablet. A list that [belongs to a calendar](#linking-a-list-to-a-calendar)
 shares that calendar's chip instead, so each person is one chip.
 
 ```yaml
@@ -1022,10 +1023,11 @@ toolbar:
   opens by itself while the person is partly shown, and their checkbox carries a dash. On a card
   with a person's chip, the filter's button stays beside the chips, so the menu is one press away
   at every width.
-- Hiding a list takes it out of the sidebar and its counts, the sidebar button's overdue dot among
-  them. The To-dos view always shows every list.
-- With every list hidden, the sidebar says so, and **Show Lists** brings them all back while hidden
-  calendars stay hidden.
+- Hiding a list takes it out of the calendar's days, the sidebar and the
+  [To-dos view](#the-to-dos-view), and out of every count, the sidebar button's overdue dot among
+  them. Search leaves it out, and **+**, a day's add and a to-do's **Move** don't offer it.
+- With every list hidden, the sidebar and the To-dos view say so, and **Show Lists** brings them
+  all back while hidden calendars stay hidden.
 - **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
 
 ::: details When a List Keeps a Chip of Its Own
