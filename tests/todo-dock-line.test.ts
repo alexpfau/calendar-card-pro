@@ -1,17 +1,16 @@
 /**
- * The docked sidebar lined up with the calendar beside it (backlog item 619): its first block
- * starts where the calendar's events area does, which in List and Columns is the top of the lanes'
- * band, and the band's top corners are the blocks'. The card measures the line and writes it on the
- * dock (`_syncDockLine`); `todos.js` takes it as the room under the sidebar's heading, and the
- * to-do seams as the room over the calendar where the sidebar's heading is the taller.
+ * The docked sidebar beside the calendar (backlog items 619 and 662). Its heading starts at the top
+ * of the dock, level with the calendar column's, its blocks the density's room under it, and its
+ * panel runs on to the card's foot; the lanes' band takes the blocks' corners, which the card reads
+ * and writes on the dock (`_syncDockRadius`), and is the first row of the events area. The band's
+ * top is not the first block's: lining them up left a tall, empty heading over the lists.
  *
- * happy-dom lays nothing out, so the boxes the card reads are given here, the sidebar's as the
- * stylesheet would place them; that the band is the events area's first row is read from the DOM
- * and the stylesheets. The pixels themselves were measured in Chromium and WebKit, at every width
- * from 720px, where the sidebar first docks, to 1,800px, both densities, with and without a title
- * and a toolbar: the band's top and the first block's top agree to the pixel, as do their corners.
+ * happy-dom lays nothing out, so where the heading and the panel stand is read from the
+ * stylesheets. The pixels were measured in Chromium and WebKit, light and dark, at 747, 1,000 and
+ * 1,400px, in List with lanes, Columns and Month, with three lists and one short one.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
@@ -22,6 +21,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
+import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -98,145 +98,70 @@ async function mount(config: Record<string, unknown>, width = 1100): Promise<Car
 
 const $ = (card: Card, selector: string) => card.shadowRoot!.querySelector<HTMLElement>(selector);
 
-/** A box at a top, the bottom given where it is read. */
-const box = (top: number, bottom = top + 10) =>
-  ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top }) as DOMRect;
+const LANES = { lanes: true, todo_lists: [CHORES], todos: { sidebar: 'open' } };
 
-/**
- * Gives the dock, the events area and the sidebar's heading their boxes, and places the sidebar's
- * scroller as its stylesheet does: under the heading, by the larger of the density's room and the
- * room the dock asks for. Then draws the card again, which reads them.
- */
-async function lay(
-  card: Card,
-  boxes: { area: number; headBottom: number; radius?: string },
-): Promise<HTMLElement> {
+/** Gives every sidebar block a corner radius, then draws the card again, which reads it. */
+async function corners(card: Card, radius: string): Promise<HTMLElement> {
   vi.restoreAllMocks();
-  const dock = $(card, 'ha-card > .todo-dock')!;
-  const ownAfter = 4;
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    if (this.classList.contains('todo-dock')) return box(80, 980);
-    // A box under a translation is drawn moved by it, as a browser draws one mid-animation.
-    if (this.classList.contains('content-container')) return box(boxes.area + risen(this));
-    if (this.classList.contains('todo-sb-mode') || this.classList.contains('todo-sb-title')) {
-      return box(80, boxes.headBottom);
-    }
-    if (this.classList.contains('todo-sb-scroll')) {
-      const asked = Number.parseFloat(dock.style.getPropertyValue('--todo-dock-head-after')) || 0;
-      return box(boxes.headBottom + Math.max(ownAfter, asked));
-    }
-    return box(0, 0);
-  });
   const computed = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
     element.classList.contains('todo-sb-block')
-      ? ({ borderStartStartRadius: boxes.radius ?? '10px' } as CSSStyleDeclaration)
+      ? ({ borderStartStartRadius: radius } as CSSStyleDeclaration)
       : computed(element, pseudo),
   );
   (card as unknown as { requestUpdate(): void }).requestUpdate();
   await settle([card]);
-  return dock;
+  return $(card, 'ha-card > .todo-dock')!;
 }
 
-/** The vertical translation an element is drawn under, from its inline `transform`. */
-function risen(element: HTMLElement): number {
-  const matrix = /^matrix\(([^)]*)\)$/.exec(element.style.transform);
-  return matrix ? Number.parseFloat(matrix[1].split(',')[5]) : 0;
-}
-
-/**
- * Plays every animation as a browser would hold its first frame: a `translateY` keyframe is laid on
- * the element as the matrix its computed style then reads, until the animation finishes.
- *
- * @returns Ends what is playing
- */
-function holdFirstFrames(): () => void {
-  const playing: Array<() => void> = [];
-  vi.spyOn(Element.prototype, 'animate').mockImplementation(function (
-    this: Element,
-    keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
-  ) {
-    const element = this as HTMLElement;
-    const first = (keyframes as Keyframe[])[0]?.transform;
-    const rise = /^translateY\((-?[\d.]+)px\)$/.exec(String(first ?? ''));
-    if (rise) element.style.transform = `matrix(1, 0, 0, 1, 0, ${rise[1]})`;
-    let finish!: () => void;
-    const finished = new Promise<void>((resolve) => {
-      finish = () => {
-        element.style.removeProperty('transform');
-        resolve();
-      };
-    });
-    playing.push(finish);
-    return { finished, cancel: finish } as unknown as Animation;
-  });
-  return () => playing.splice(0).forEach((end) => end());
-}
-
-const LANES = { lanes: true, todo_lists: [CHORES], todos: { sidebar: 'open' } };
-
-describe('the docked sidebar’s first block, level with the events area', () => {
-  it('takes the room under the sidebar’s heading that reaches the events area', async () => {
+describe('the docked sidebar beside the calendar', () => {
+  it('writes the blocks’ corners on the dock, and nothing that moves the sidebar or the calendar', async () => {
     const card = await mount({ ...LANES, view: 'list' });
     expect($(card, '.todo-sidebar .todo-sb'), 'the sidebar docks').not.toBeNull();
-    // The calendar's heading row and its gap end 40.8px down; the sidebar's tabs 32px down.
-    const dock = await lay(card, { area: 120.8, headBottom: 112 });
-    expect(dock.style.getPropertyValue('--todo-dock-head-after')).toBe('8.8px');
-    expect(dock.style.getPropertyValue('--todo-dock-pad')).toBe('');
+    const dock = await corners(card, '10px');
     expect(dock.style.getPropertyValue('--todo-dock-radius')).toBe('10px');
+    expect(dock.getAttribute('style')).toBe('--todo-dock-radius: 10px;');
+    const again = await corners(card, '8px');
+    expect(again.style.getPropertyValue('--todo-dock-radius')).toBe('8px');
+    // A radius it cannot read is left to the band's own.
+    const unread = await corners(card, '');
+    expect(unread.style.getPropertyValue('--todo-dock-radius')).toBe('');
   });
 
-  it('starts the calendar lower where the sidebar’s heading reaches past the events area', async () => {
-    // No toolbar: nothing stands over the events area in the calendar column, and the sidebar's
-    // tabs and their own 4px take 36px.
-    const card = await mount({ ...LANES, view: 'column', toolbar: { show: false } }, 1400);
-    expect($(card, '.todo-sidebar .todo-sb'), 'the sidebar docks').not.toBeNull();
-    const dock = await lay(card, { area: 80, headBottom: 112, radius: '8px' });
-    expect(dock.style.getPropertyValue('--todo-dock-head-after')).toBe('0px');
-    expect(dock.style.getPropertyValue('--todo-dock-pad')).toBe('36px');
-    expect(dock.style.getPropertyValue('--todo-dock-radius')).toBe('8px');
-    // Read again with that room in place, the events area's own top is what it was: the reading
-    // never feeds itself.
-    const again = await lay(card, { area: 116, headBottom: 112, radius: '8px' });
-    expect(again.style.getPropertyValue('--todo-dock-pad')).toBe('36px');
-  });
-
-  it('reads where the events area rests while a layout fades in, so nothing moves as it ends', async () => {
-    // A layout picked rises 6px into place (`_syncLayoutFade`); once it ends nothing changes size,
-    // so nothing measures again, and the line read mid-rise is the line that stays.
-    const card = await mount({
-      ...LANES,
-      view: 'list',
-      toolbar: { show: true, view_switcher: true },
-    });
-    const dock = await lay(card, { area: 120.8, headBottom: 112 });
-    expect(dock.style.getPropertyValue('--todo-dock-head-after')).toBe('8.8px');
-    const finish = holdFirstFrames();
-    for (const view of ['column', 'grid', 'month', 'list']) {
-      $(card, `[data-view="${view}"]`)!.click();
-      await settle([card]);
-      const area = $(card, '.todo-calendar > .content-container')!;
-      expect(risen(area), `${view} is rising`).toBe(Constants.UI.LAYOUT_FADE_RISE);
-      expect(dock.style.getPropertyValue('--todo-dock-head-after'), view).toBe('8.8px');
-      expect(dock.style.getPropertyValue('--todo-dock-pad'), view).toBe('');
-      finish();
-      (card as unknown as { requestUpdate(): void }).requestUpdate();
-      await settle([card]);
-      expect(dock.style.getPropertyValue('--todo-dock-head-after'), `${view} at rest`).toBe(
-        '8.8px',
-      );
-    }
-  });
-
-  it('writes nothing where the sidebar does not dock, and lets go of what it wrote', async () => {
+  it('writes nothing where the sidebar does not dock', async () => {
     const card = await mount({ ...LANES, view: 'list' });
-    const dock = await lay(card, { area: 120.8, headBottom: 112 });
-    expect(dock.style.getPropertyValue('--todo-dock-head-after')).not.toBe('');
+    expect((await corners(card, '10px')).style.getPropertyValue('--todo-dock-radius')).toBe('10px');
     card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA, BEN], lanes: true });
     await settle([card]);
     expect($(card, '.todo-dock')).toBeNull();
+  });
+
+  it('starts its heading at the dock’s top, its blocks the density’s room under it, and runs its panel to the foot', () => {
+    // Backlog item 662: no room is added over the sidebar or under its heading to meet the band,
+    // nothing lowers the calendar beside it, and the panel never ends under a short list.
+    const sheet = declarations(todoStyles(css).cssText).filter((decl) => !decl.at.length);
+    const value = (selector: string, property: string) =>
+      sheet
+        .filter((decl) => decl.selectors.includes(selector) && decl.property === property)
+        .map((decl) => decl.value);
+    expect(value('.todo-sb-mode', 'margin')).toEqual([
+      '0 var(--todo-sb-tab-inset) var(--todo-sb-tab-after)',
+    ]);
+    expect(value('.todo-sb-title', 'margin')).toEqual([
+      '0 calc(var(--todo-sb-tab-inset) + 4px) var(--todo-sb-tab-after)',
+    ]);
+    // The panel is drawn where :has is understood, and the region's own panel elsewhere.
+    const panel = declarations(todoStyles(css).cssText).filter(
+      (decl) => decl.selectors.includes('.todo-sb::before') && decl.property === 'inset',
+    );
+    expect(panel.map((decl) => decl.value)).toEqual(['0']);
+    expect(value('.todo-sb', 'inset')).toEqual(['0']);
+    const sidebar = [...sheet, ...declarations(todoSeamStyles.cssText)].filter(
+      (decl) =>
+        decl.selectors.some((selector) => /^\.todo-(sidebar|calendar)$/.test(selector)) &&
+        /^(margin|padding|inset|top)/.test(decl.property),
+    );
+    expect(sidebar).toEqual([]);
   });
 });
 
@@ -269,7 +194,7 @@ describe('the events area’s top is the band’s', () => {
     expect(reach).toBe(`calc(-1 * (${pad.replace(/^calc\((.*)\)$/, '$1')}))`);
   });
 
-  it('gives the band the corners the dock carries, and the calendar the room it asks for', () => {
+  it('gives the band the corners the dock carries', () => {
     const card = declarations(cardStyles.cssText);
     const radius = card.filter((decl) => decl.property === '--calendar-card-lane-band-radius');
     expect(radius.map((decl) => [decl.selectors, decl.value])).toEqual([
@@ -288,11 +213,6 @@ describe('the events area’s top is the band’s', () => {
       );
       expect(start?.value, selector).toBe('var(--calendar-card-lane-band-radius)');
     }
-    const seams = declarations(todoSeamStyles.cssText).find(
-      (decl) =>
-        decl.selectors.includes('.todo-calendar') && decl.property === 'padding-block-start',
-    );
-    expect(seams?.value).toBe('var(--todo-dock-pad, 0px)');
   });
 });
 

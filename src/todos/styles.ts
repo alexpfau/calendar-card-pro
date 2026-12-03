@@ -2226,7 +2226,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-sb-foot: 6px;
       --todo-sb-radius: 10px;
       --todo-sb-head: 32px;
-      --todo-sb-head-after: max(var(--todo-sb-tab-after), var(--todo-dock-head-after, 0px));
       --todo-sb-name-size: 15px;
       --todo-sb-title-size: max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
@@ -2278,10 +2277,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /*
-      The panel is drawn here rather than by the region (backlog item 605), so it can end under its
-      last block, --todo-sb-panel-end above the foot, where a short list would otherwise sit at the
-      top of an empty column (fill.ts › fit). The region keeps its size, so the scroller and the
-      fill's room never change with it. A browser without :has keeps the region's own panel, whole.
+      The panel is drawn here rather than by the region (backlog item 605), always reaching the
+      card's foot, however short the lists (backlog item 662). A browser without :has keeps the
+      region's own panel, which is the same.
     */
     @supports selector(:has(*)) {
       .todo-sidebar:has(> .todo-sb) {
@@ -2291,7 +2289,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb::before {
         content: '';
         position: absolute;
-        inset: 0 0 var(--todo-sb-panel-end, 0px);
+        inset: 0;
         z-index: -1;
         border-radius: inherit;
         background: var(--todo-tint);
@@ -2317,15 +2315,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        the view switcher's 14px, with no fill or track of its own, so it reads as the sidebar's
        heading rather than as a second switcher beside the toolbar's. Each is a 44px target at
        least, sized by its words, truncating only as a last resort. The room under it, or under the
-       heading that stands in its place, is the density's, or as much as puts the first block level
-       with the top of the calendar's events area, the band in List and Columns, which the card
-       writes on the dock (--todo-dock-head-after, _syncDockLine; backlog item 619). */
+       heading that stands in its place, is the density's. */
     .todo-sb-mode {
       display: flex;
       align-self: flex-start;
       gap: var(--todo-sb-tab-gap);
       max-inline-size: calc(100% - 2 * var(--todo-sb-tab-inset));
-      margin: 0 var(--todo-sb-tab-inset) var(--todo-sb-head-after);
+      margin: 0 var(--todo-sb-tab-inset) var(--todo-sb-tab-after);
     }
 
     .todo-sb-segment {
@@ -2380,7 +2376,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: flex;
       align-items: center;
       min-block-size: var(--todo-sb-tab-height);
-      margin: 0 calc(var(--todo-sb-tab-inset) + 4px) var(--todo-sb-head-after);
+      margin: 0 calc(var(--todo-sb-tab-inset) + 4px) var(--todo-sb-tab-after);
       font-size: var(--todo-sb-tab-size);
       font-weight: 600;
     }
@@ -2837,16 +2833,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
     }
 
-    .todo-sb-ease::before {
-      transition: inset-block-end 280ms cubic-bezier(0.33, 1, 0.68, 1);
-    }
-
     @media (prefers-reduced-motion: reduce) {
       .todo-sb-ease .todo-sb-scroll > .todo-sb-block,
       .todo-sb-ease .todo-sb-scroll > .todo-sb-block > .todo-sb-head,
       .todo-sb-ease .todo-rows > .todo-row,
-      .todo-sb-ease .todo-rows > .todo-row > .todo-body,
-      .todo-sb-ease::before {
+      .todo-sb-ease .todo-rows > .todo-row > .todo-body {
         transition: none;
       }
     }

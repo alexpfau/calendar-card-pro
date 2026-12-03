@@ -330,16 +330,21 @@ the card's whole body.
   written as custom properties (`--todo-sb-give-*`). Only drawn blocks and rows read them, never a
   probe, and the scroller's height does not depend on its content, so a fit can never change the
   reading it was made from. Where even every part grown in full leaves more than `FIT_MIN` pixels,
-  or `FIT_SHARE` of the height, the panel (`.todo-sb::before`) ends under the last block; the
+  or `FIT_SHARE` of the height, each grows in full and the room is left under the last block; the
   previous fit's side gets a `FIT_MARGIN` either way, so a sidebar on the line does not flicker.
-  Where the panel reaches the foot, the pixels lost to rounding each part down are shared out
-  again to each block's foot and header, so no strip is left under the last block.
+  Otherwise the parts take the room exactly, and the pixels lost to rounding each part down are
+  shared out again to each block's foot and header, so no strip is left under the last block. The
+  panel (`.todo-sb::before`) reaches the foot either way.
   The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
   same reading.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
   reconnect, starts from the card's last reading and draws its plan in its first frame; only a
   card's first sidebar waits a frame, unseen, for its reading. It fades in only as a viewer opens
   it, by ◧, which marks its region `opening` until it is next not drawn.
+- **Docked.** The sidebar's heading starts at the top of the dock, level with the calendar
+  column's, and its blocks the density's room under it, in every layout, so the scroller keeps all
+  the room the heading leaves. The lanes' band beside it takes the blocks' corners, which the card
+  writes on the dock (`--todo-dock-radius`, `_syncDockRadius`); its top is not the first block's.
 - **Held still.** While a viewer works in it (a press, keyboard focus, an open popover or a
   check-off in flight), every block keeps its rows by key, a row that leaves keeps a placeholder of
   its height, and anything new waits; `HOLD_IDLE_MS` after the last, the room is shared out again,

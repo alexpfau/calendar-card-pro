@@ -410,10 +410,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   week, such as **Tomorrow, 15:00**. In Default, an overdue to-do says its day too, **Overdue, Wed 2**,
   under its title where rows take two lines, and beside it where the title keeps its room; a
   sidebar too narrow for that keeps **Overdue** alone, and so does Compact.
-- Its first list, or Today's first section, starts level with the top of the calendar beside it,
-  the band of [lanes](/features/lanes#lines-between-lanes) included, in every layout, so a switch
-  moves neither. Where the sidebar's own heading is the taller, as on a card without a toolbar,
-  the calendar starts that much lower.
+- Its top is level with the top of the calendar beside it, its Today and Lists tabs first, and
+  its first list, or Today's first section, just under them. Its shaded panel always runs on to
+  the bottom of the card.
 - Rows fill the room the sidebar has, with no fixed number: each list, or each of Today's
   sections, keeps at least `sidebar_min_rows` of them, a short one takes only what it holds, and the
   longer ones share the rest. One that shows fewer than it holds says **+N more** under its rows,
@@ -477,9 +476,8 @@ todos:
   its Today and Lists tabs smaller, on the same cards without that inner padding. A keyword size
   such as `large`, or a `var()`, is drawn as written.
 - With only a few to-dos, every row, header and gap grows to its most, up to rows of 40 px, or 36
-  in `compact`, and the sidebar's shaded panel ends under the last list rather than running on to
-  the bottom of the card. With more, the spacing shrinks back toward the least sizes before any
-  list is cut to **+N more**.
+  in `compact`, and the room left stays under the last list. With more, the spacing shrinks back
+  toward the least sizes before any list is cut to **+N more**.
 - The sizes and colors take any CSS length or color; a bare number is pixels. Each one set
   replaces its one part of either density.
 - `sidebar_row_height` fixes the rows at that height whatever the room, and Today mode's two-line

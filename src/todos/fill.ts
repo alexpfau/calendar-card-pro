@@ -127,46 +127,44 @@ export interface Growth {
   readonly foot: number;
 }
 
-/** What a sidebar's rows, headers and gaps grow by, and where its panel ends. */
+/** What a sidebar's rows, headers and gaps grow by. */
 export interface Fit {
   /** Each part's growth, in whole pixels. */
   readonly give: Growth;
-  /** How far above the sidebar's foot its panel ends; 0 where it reaches it. */
-  readonly panelEnd: number;
-  /** Whether the panel ends early, which the next fit's margin reads. */
+  /** Whether every part grew in full, leaving room under the last block, which the next fit's
+      margin reads. */
   readonly fitted: boolean;
 }
 
-/** Nothing grows and the panel reaches the foot: the sidebar before it is measured. */
+/** Nothing grows: the sidebar before it is measured. */
 export const NO_FIT: Fit = Object.freeze({
   give: Object.freeze({ row: 0, head: 0, gap: 0, foot: 0 }),
-  panelEnd: 0,
   fitted: false,
 });
 
 /**
- * The least room a panel ending early leaves under it: this, or {@link FIT_SHARE} of the
- * sidebar's height where that is more. A panel that would stop shorter of the foot than this
- * reads as cut off rather than as fitting its lists, so it reaches the foot instead.
+ * The least room every part grown in full leaves under the last block: this, or
+ * {@link FIT_SHARE} of the sidebar's height where that is more. Less than this reads as a strip
+ * left over rather than as a short list, so the parts take the room exactly instead.
  */
 export const FIT_MIN = 80;
 export const FIT_SHARE = 0.15;
-/** How far past that line the room must go before the panel changes, either way. */
+/** How far past that line the room must go before the fit changes, either way. */
 export const FIT_MARGIN = 8;
-/** The most a part grows where the panel reaches the foot: this many times its growth. */
+/** The most a part grows where it takes the room exactly: this many times its growth. */
 export const FIT_MOST = 2;
 
 /**
  * The room the fill left, shared out (backlog item 605). The fill counts rows at their least
  * height, so the room it leaves never shows one more; it goes to the rows, headers and gaps
  * instead, which grow together, each by the same share of its growth. Where even every part grown
- * in full would leave the line's room or more, each grows in full and the panel ends under the
- * last block, so a short list reads as a short list rather than as an empty column. Otherwise the
- * panel reaches the foot and the parts take the room exactly, up to {@link FIT_MOST} times their
- * growth, so no strip is left under the last block. Every growth is whole pixels, rounded down,
+ * in full would leave the line's room or more, each grows in full and the room is left under the
+ * last block, so a short list reads as a short list rather than as an overgrown one; the panel
+ * reaches the foot either way (backlog item 662). Otherwise the parts take the room exactly, up to
+ * {@link FIT_MOST} times their growth, so no strip is left under the last block. Every growth is whole pixels, rounded down,
  * and a pixel is kept back, so the blocks never overflow the room their probes measured.
  *
- * Rounding each part down leaves a few pixels where the panel reaches the foot, a strip under the
+ * Rounding each part down leaves a few pixels where the parts take the room, a strip under the
  * last block of up to a pixel for every part drawn (backlog item 623). What it leaves is shared out
  * again, evenly, to each block's foot and header, half to the foot and the rest to the header,
  * each up to its most, so the strip under the last block is less than a pixel a block unless the
@@ -177,7 +175,7 @@ export const FIT_MOST = 2;
  * @param blocks - How many blocks are drawn
  * @param rows - How many item rows are drawn, across every block
  * @param growth - Each part's growth in full
- * @param fitted - Whether the panel ended early last time
+ * @param fitted - Whether every part grew in full last time
  * @returns The fit
  */
 export function fit(
@@ -208,5 +206,5 @@ export function fit(
     give = { ...give, foot: give.foot + foot, head: give.head + head };
     grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
   }
-  return { give, panelEnd: ends ? Math.floor(spare + 1 - grown) : 0, fitted: ends };
+  return { give, fitted: ends };
 }
