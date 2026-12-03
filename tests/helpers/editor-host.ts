@@ -551,7 +551,7 @@ function colorFieldsOf(
     const reads = editor as unknown as { _todoListEntry(key: number): unknown };
     const entry = reads._todoListEntry(Number(list.slice('todo_list:'.length)));
     return {
-      spec: Colors.TODO_LIST_COLOR_SPEC,
+      spec: Colors.todoListColorSpec(anchor)!,
       data: TodoList.listFormData(entry),
       fields: [todoListFieldIndex().fields.get(anchor)!],
     };

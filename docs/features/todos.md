@@ -420,7 +420,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   offers it.
 - Its text follows the card's own `event_font_size` and `time_font_size` in every layout, a
   little smaller as its [density](#density-text) sets it: a size set for one layout, such as
-  Grid's smaller titles, stays in that layout's calendar.
+  Grid's smaller titles, stays in that layout's calendar. In the visual editor these are Event Font
+  Size and Time Font Size in Layout Defaults, and, on a card with lists alone, **To-do Text** on
+  Card & Header.
 - A list's header and a Today heading open the [To-dos view](#the-to-dos-view) on that list, on
   Today or on Scheduled; the **+** beside a list's header adds to it.
 - In Lists mode, [drag a to-do](#drag-drop) up or down to reorder its list, or onto another list's

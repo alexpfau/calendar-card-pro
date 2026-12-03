@@ -107,6 +107,12 @@ function written(editor: Editor): unknown {
 
 /** Sends a list field's form a change, as Home Assistant's form does. */
 async function changeList(editor: Editor, field: string, value: unknown): Promise<void> {
+  // A color is the editor's own control, which the harness drives as a user would.
+  const wrapper = editor.shadowRoot!.querySelector(`[data-field="todo_list:${field}"]`);
+  if (wrapper?.classList.contains('color-field')) {
+    await changeField(editor, `todo_list:${field}`, value);
+    return;
+  }
   const form = editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
     `[data-field="todo_list:${field}"] ha-form`,
   )!;
@@ -1634,6 +1640,30 @@ describe('Calendar offers the card’s own calendars (backlog item 548)', () => 
       todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.work' }, 'todo.inbox'],
     } as unknown as Types.Config);
     expect([...ids]).toEqual(['calendar.anna', 'todo.chores', 'todo.inbox', 'calendar.work']);
+  });
+
+  it('draws a list’s icon color as the shared color control, naming the calendar’s as its default', async () => {
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }],
+        todo_lists: [linked],
+      }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    const field = editor.shadowRoot!.querySelector('[data-field="todo_list:label_icon_color"]')!;
+    expect(field.classList.contains('color-field')).toBe(true);
+    expect(field.querySelector('ha-form')).toBeNull();
+    expect(field.innerHTML).toContain('#00ff00');
+    await press(editor, 'color:todo_list:0|todo_list:label_icon_color');
+    const pink = field.querySelector<HTMLInputElement>('[data-swatch="pink"] input')!;
+    pink.checked = true;
+    pink.dispatchEvent(new Event('change', { bubbles: true }));
+    await editor.updateComplete;
+    expect(written(editor)).toEqual([{ ...linked, label_icon_color: 'var(--pink-color)' }]);
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
   });
 });
 

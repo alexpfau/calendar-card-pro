@@ -5412,7 +5412,9 @@ export class CalendarCardProEditor extends LitElement {
       return this._cardColors(ctx).specs.has(id) ? `card|${id}` : undefined;
     }
     if (owner.kind === 'todo_list') {
-      return id === Colors.TODO_LIST_COLOR_SPEC.value ? `todo_list:${owner.key}|${id}` : undefined;
+      return Colors.todoListColorSpec(id) === undefined
+        ? undefined
+        : `todo_list:${owner.key}|${id}`;
     }
     const spec = this._entryColors(ctx).specs.get(id);
     return spec === undefined ? undefined : `${owner.kind}:${owner.key}|${spec.mode ?? spec.value}`;
@@ -11810,7 +11812,7 @@ export class CalendarCardProEditor extends LitElement {
     show?: FieldShow,
   ): TemplateResult {
     const label = fieldLabel(field, ctx.language);
-    if (field.id === Colors.TODO_LIST_COLOR_SPEC.value) {
+    if (Colors.todoListColorSpec(field.id) !== undefined) {
       return html`<div
         class="field color-field"
         data-field=${field.id}
@@ -11890,11 +11892,13 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A list's color control (spec §18.2): Automatic, named with the color the card picks for the
-   * list until one is chosen, Home Assistant's swatches and Custom, writing the list's own `color`.
+   * A list's color control (spec §18.2): its color, Automatic, named with the color the card picks
+   * for the list until one is chosen, Home Assistant's swatches and Custom, writing the list's own
+   * `color`; and its icon label's color, which has no palette and names the one it takes from a
+   * linked calendar, writing `label_icon_color`.
    *
    * @param key - The list's key
-   * @param field - `todo_list:color`
+   * @param field - `todo_list:color` or `todo_list:label_icon_color`
    * @param ctx - Schema context
    * @param show - Its state words, where its head draws them
    * @returns The control
@@ -11908,24 +11912,30 @@ export class CalendarCardProEditor extends LitElement {
     const entry = this._todoListEntry(key);
     const owner: WriteFrames.WriteOwner = { kind: 'todo_list', key };
     const config = this._config!;
-    const registry = this._listRegistry(config);
+    const spec = Colors.todoListColorSpec(field.id)!;
     const entity = String(TodoList.entityOf(entry));
-    const token = TodoList.automaticColors(config, registry).get(entity);
-    // A linked list without its own color shows the calendar's in its place (backlog item 481).
-    const inherited = linkedColor(
-      TodoList.linkedLists(config).find((each) => each.entity === entity)?.linked,
-      registry,
-    );
+    const linked = TodoList.linkedLists(config).find((each) => each.entity === entity)?.linked;
+    let fallback: string | undefined;
+    if (field.id === Colors.TODO_LIST_COLOR_SPEC.value) {
+      const registry = this._listRegistry(config);
+      const token = TodoList.automaticColors(config, registry).get(entity);
+      // A linked list without its own color shows the calendar's in its place (backlog item 481).
+      fallback = token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token);
+    } else {
+      // An icon label's color the list does not write is the calendar's, where it links one.
+      fallback = typeof linked?.label_icon_color === 'string' ? linked.label_icon_color : undefined;
+    }
+    const stored = TodoList.listFormData(entry)[field.node.name];
     return this._renderColor({
       owner,
-      spec: Colors.TODO_LIST_COLOR_SPEC,
+      spec,
       ctx,
       name: fieldLabel(field, ctx.language),
       words: show?.words,
       valueField: field,
       data: TodoList.listFormData(entry),
-      fallback: token === undefined ? inherited : Colors.swatchValue(token),
-      stored: TodoList.listFormData(entry).color,
+      fallback,
+      stored,
       destination: String(key),
       anchor: field.id,
       focusKey: `field:${field.id}`,

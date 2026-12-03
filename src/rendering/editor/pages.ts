@@ -84,16 +84,22 @@ export type Appearance =
 
 /**
  * The copies drawn only on a card with to-do lists and no calendar: Card Height under Card &
- * Header's General, whose home is Size & Spacing. Such a card draws no layout, so its overview
- * withholds the Layouts block and every layout's page with it (spec §18.1), while the card still
- * takes its height and its cap from `card_height` and `card_max_height` as the YAML writes them at
- * the root, which is what Card & Header, a page no layout owns, edits. Any other card reaches Card
- * Height on its layouts' pages, where a copy would only repeat it.
+ * Header's General, whose home is Size & Spacing, and the event text, time text and two-digit hours
+ * the To-dos view reads from the card's root, under To-do Text, whose home is Text & Spacing. Such a
+ * card draws no layout, so its overview withholds the Layouts block and every layout's page with it
+ * (spec §18.1), while the card still takes its height and its cap from `card_height` and
+ * `card_max_height`, and its to-dos' sizes and hours from `event_font_size`, `time_font_size` and
+ * `time_two_digit_hours`, as the YAML writes them at the root, which is what Card & Header, a page
+ * no layout owns, edits. Any other card reaches them on its layouts' pages, where a copy would only
+ * repeat them.
  */
 export const TODO_ONLY_COPIES: ReadonlySet<FieldId> = new Set([
   'layout:height_mode',
   'layout:fixed_height',
   'layout:maximum_height',
+  'events:event_font_size',
+  'events:time_font_size',
+  'events:time_two_digit_hours',
 ]);
 
 /**
@@ -318,6 +324,17 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:height_mode', 'copy'],
           ['layout:fixed_height', 'copy'],
           ['layout:maximum_height', 'copy'],
+        ],
+      },
+      {
+        // A card of lists alone reads these from the root for its To-dos view, which no layout's
+        // Text & Spacing is reached to set (`TODO_ONLY_COPIES`).
+        key: 'heading.todo_text',
+        helperKey: 'heading.todo_text.helper',
+        fields: [
+          ['events:event_font_size', 'copy'],
+          ['events:time_font_size', 'copy'],
+          ['events:time_two_digit_hours', 'copy'],
         ],
       },
       {
