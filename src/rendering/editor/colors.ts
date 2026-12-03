@@ -212,6 +212,31 @@ export const TODO_LIST_COLOR_SPEC: ColorSpec = {
   sentinels: [],
 };
 
+/**
+ * A to-do list's icon color, the tint of an icon label: the one it takes from its linked calendar
+ * where it writes none, else the label's own. No palette: it is left out, as a calendar's is.
+ */
+export const TODO_LIST_ICON_COLOR_SPEC: ColorSpec = {
+  value: 'todo_list:label_icon_color',
+  sources: [{ source: 'default', write: 'reset' }],
+  custom: {},
+  sentinels: [],
+};
+
+/**
+ * The spec of a to-do list's color control.
+ *
+ * @param id - A list field's id
+ * @returns Its spec, or `undefined` for a field that is no color
+ */
+export function todoListColorSpec(id: FieldId): ColorSpec | undefined {
+  return id === TODO_LIST_COLOR_SPEC.value
+    ? TODO_LIST_COLOR_SPEC
+    : id === TODO_LIST_ICON_COLOR_SPEC.value
+      ? TODO_LIST_ICON_COLOR_SPEC
+      : undefined;
+}
+
 /** An owner's color specs, with the fields they name, the gated-off value fields included. */
 export interface ColorFields {
   readonly specs: ReadonlyMap<FieldId, ColorSpec>;
