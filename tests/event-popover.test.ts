@@ -2148,6 +2148,10 @@ describe('Save and Add', () => {
     title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
     await Promise.resolve();
     expect(writes()).toEqual([]);
+    // Safari's committing Return: composing is already false, and keyCode is 229.
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229 }));
+    await Promise.resolve();
+    expect(writes()).toEqual([]);
     title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toHaveLength(1);

@@ -430,7 +430,7 @@ export class SearchPanel extends Shell.PopoverShell {
    * @param ev - A key in the field
    */
   private _onKeyDown(ev: KeyboardEvent): void {
-    if (ev.isComposing) return;
+    if (Shell.isComposing(ev)) return;
     const rows = this._drawnRows();
     const at = rows.findIndex((row) => row.id === this._active);
     switch (ev.key) {
