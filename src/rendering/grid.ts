@@ -29,6 +29,7 @@ import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as ColorMix from '../utils/color-mix';
+import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
@@ -1346,10 +1347,16 @@ export function renderBanner(
               titleDir,
             )
           : lasts
-            ? html`<span class="grid-banner-title" dir=${titleDir ?? nothing}
+            ? html`<span
+                  class=${titleClass(event)}
+                  dir=${titleDir ?? nothing}
+                  style=${titleStyle(event)}
                   >${bannerTitle(event)}</span
                 >${duration}`
-            : html`<span class="grid-banner-title" dir=${titleDir ?? nothing}
+            : html`<span
+                class=${titleClass(event)}
+                dir=${titleDir ?? nothing}
+                style=${titleStyle(event)}
                 >${bannerTitle(event)}</span
               >`
       }
@@ -1358,7 +1365,47 @@ export function renderBanner(
 }
 
 /**
- * A banner's title: the event's, after a lock where it is a private event's Private.
+ * The color a calendar sets on its own for its events' text, where it sets one the title can
+ * take: not unset, and not the accent, which the banner already reads through the card's
+ * Event Color and its accent ink.
+ *
+ * @param event - The banner's event
+ * @returns The calendar's own color, or `undefined` where the card's Event Color applies
+ */
+function ownTitleColor(event: Types.CalendarEventData): string | undefined {
+  const color = event._matchedConfig?.color;
+  return color && !EntityColors.isAccentTextSentinel(color) ? color : undefined;
+}
+
+/**
+ * The class of a banner's title: marked as in its calendar's own color where the calendar sets
+ * one, so the stylesheet derives the title's ink from it as it derives the accent's.
+ *
+ * @param event - The banner's event
+ * @returns The class attribute value
+ */
+function titleClass(event: Types.CalendarEventData): string {
+  return ownTitleColor(event) ? 'grid-banner-title own-color' : 'grid-banner-title';
+}
+
+/**
+ * The inline style of a banner's title: a calendar's own `color`, as the source its ink is
+ * derived from rather than the ink itself. A banner sits on a tint of the calendar's accent, so
+ * a color set for text on a row would not be legible there on every theme. Nothing where the
+ * calendar sets none, so the title reads the card's Event Color through the stylesheet as it
+ * always has.
+ *
+ * @param event - The banner's event
+ * @returns The style attribute value, or `nothing`
+ */
+function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
+  const color = ownTitleColor(event);
+  return color ? `--calendar-card-title-ink-source: ${color};` : nothing;
+}
+
+/**
+ * A banner's title: the event's, after a lock where it is a private event's Private. The lock
+ * inherits the title's color.
  *
  * @param event - The banner's event
  * @returns The title
@@ -1483,7 +1530,8 @@ function renderTimedBannerContent(
       aria-hidden="true"
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class="grid-banner-title" dir=${titleDir ?? nothing}>${bannerTitle(event)}</span
+      <span class=${titleClass(event)} dir=${titleDir ?? nothing} style=${titleStyle(event)}
+        >${bannerTitle(event)}</span
       >${duration}
       ${
         times.end === null
