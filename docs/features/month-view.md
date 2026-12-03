@@ -139,7 +139,9 @@ across them, as Grid's all-day band draws it.
   touches, the later one reading "until 01:30".
 - **A bar** is an all-day or multi-day event, in its calendar's color, with its calendar's label
   before its title, as a line has. One all-day day is a short bar of its own; a longer event
-  spans its days and starts again, with its title, at the start of each row it continues on.
+  spans its days and starts again, with its title, at the start of each row it continues on. Its
+  title is set in the lines' weight, a step lighter than Grid's banners and the titles of other
+  layouts, as every title in the month's days is.
 - **Bars come first**, then each day's lines by their start time, so a bar keeps one line across
   its week.
 - **[To-dos](/features/todos#on-calendar-days) take the lines a day's events leave free**, never
@@ -151,7 +153,10 @@ Bars are filled, as Grid's banners are, so they start from two values of their o
   other value reaches the bars as it reaches the lines.
 - **Text in the calendar's color.** Where `event_color` and `time_color` hold their default
   values, a bar's title and times take its calendar's color, even when those defaults are
-  written out. Any other color reaches the bars as written.
+  written out. Any other color reaches the bars as written. A calendar's own
+  [`color`](/features/core-settings#available-options-for-entity-configuration-objects) sets a
+  bar's title, as it sets a line's; the times keep the card's colors. Because a bar sits on a tint of
+  the accent, its title's color is mixed toward your theme's text color to stay readable there.
 
 Set either at the top level or in `month:`.
 

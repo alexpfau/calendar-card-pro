@@ -2851,6 +2851,55 @@ export const cardStyles = css`
     }
   }
 
+  /* ===== A banner title in its calendar's own color =====
+   *
+   * A banner, and a wide month's bar, sits on a 20% tint of the calendar's accent, so a color
+   * the calendar sets for its text is no more a text color there than the accent is: a light
+   * color on a light theme, or a dark one on a dark theme, vanishes into the tint. The renderer
+   * writes the calendar's color to title-ink-source on the title and marks it own-color, and
+   * the title derives its ink by the rule the accent's is derived by, in the same four tiers,
+   * so a color set for text stays legible on both themes and keeps its hue. The title derives
+   * it, not the banner: the banner's times and badge read the banner's own ink and stay as they
+   * are. A private banner's lock sits inside the title and inherits the result. Without a color
+   * the title carries no mark, and reads the card's Event Color as it always has. */
+  .grid-banner-title.own-color {
+    --calendar-card-title-ink: color-mix(
+      in srgb,
+      var(--calendar-card-title-ink-source) 30%,
+      var(--primary-text-color)
+    );
+    color: var(--calendar-card-title-ink);
+  }
+
+  /* Without color-mix() the ink is invalid, and the color with it. The floor is the theme's text
+     color, as the accent's ink falls back to it. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: var(--primary-text-color);
+    }
+  }
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: color-mix(
+        in oklab,
+        var(--calendar-card-title-ink-source) 45%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: oklab(
+        from
+          color-mix(in oklab, var(--calendar-card-title-ink-source) 45%, var(--primary-text-color))
+          l calc(a * 2.2) calc(b * 2.2)
+      );
+    }
+  }
+
   /* ===== Now: an event under way, in list and column view =====
    *
    * A running timed event's clock fills in, a "Now ·" label goes ahead of its time, and the
@@ -3330,9 +3379,14 @@ export const cardStyles = css`
   /* No font-size: the title inherits event_font_size from .summary, which every view draws
      it inside, and font-size-nesting.test.ts fails if one does not. Declaring it here as
      well applied a relative size twice, so 1.5em drew the title at 2.25x while the labels
-     beside it drew at 1.5x. */
+     beside it drew at 1.5x.
+
+     The weight is --calendar-card-font-weight-event, which every event title reads, so the titles
+     in one layout never drift apart (backlog item 680). A layout drawing its titles at another
+     weight sets the property once on what holds them, as the wide Month does on its weeks. List's
+     all-day title pill is the one title that keeps a weight of its own (.allday-title-pill). */
   .event-title {
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     padding-bottom: 2px;
@@ -7784,7 +7838,7 @@ export const cardStyles = css`
      twice: 1.5em drew a banner title at 2.25x. */
   .grid-banner-title {
     font-size: var(--calendar-card-font-size-event);
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     overflow: hidden;
@@ -7946,7 +8000,7 @@ export const cardStyles = css`
     flex: none;
     margin-inline-start: 0.35em;
     font-size: inherit;
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     white-space: nowrap;
@@ -9921,6 +9975,10 @@ export const cardStyles = css`
     min-height: 0;
     overflow: hidden;
     border-block-start: 1px solid var(--calendar-card-month-rule);
+    /* The wide Month draws every title in its weeks a step lighter than other layouts, its lines'
+       and its bars' alike, in cells too dense for 500 (backlog item 680). Its Day List and Day
+       Panel draw rows, as other layouts do; the narrow form's weeks draw no titles. */
+    --calendar-card-font-weight-event: 400;
   }
 
   /* The first week's rule is the one under the weekday names, in either form. */
@@ -10222,6 +10280,13 @@ export const cardStyles = css`
     /* Room at its inline edges; see "Marks above and below the line". */
     padding-inline: var(--calendar-card-inline-room);
     margin-inline: calc(-1 * var(--calendar-card-inline-room));
+  }
+
+  /* The weight every title of the month's days reads (.month-week), held at no specificity: the
+     title declared none before it read the property, so a card-mod rule naming the class set it,
+     and this one, later in the cascade, would otherwise win over it (backlog item 680). */
+  :where(.month-line-title) {
+    font-weight: var(--calendar-card-font-weight-event, 500);
   }
 
   /* A title running against the dashboard carries its own direction (titleAgainstDashboard in
