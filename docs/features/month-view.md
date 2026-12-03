@@ -139,7 +139,8 @@ across them, as Grid's all-day band draws it.
   touches, the later one reading "until 01:30".
 - **A bar** is an all-day or multi-day event, in its calendar's color. One all-day day is a short
   bar of its own; a longer event spans its days and starts again, with its title, at the start
-  of each row it continues on.
+  of each row it continues on. Its title is set in the lines' weight, a step lighter than Grid's
+  banners and the titles of other layouts, as every title in the month's days is.
 - **Bars come first**, then each day's lines by their start time, so a bar keeps one line across
   its week.
 
