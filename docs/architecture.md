@@ -394,9 +394,12 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   and `KIT_VERSION`, the kit shape it expects. `loadTodos` refuses a module where either differs
   from the card's, rather than warn, since a mismatched kit would draw with another build's Lit. A
   failed or refused load is forgotten, so the next card to ask tries again, and the card says in
-  its body that the lists could not be loaded (`_todoSurface`). Any change to `todos/kit.ts`'s
-  declarations raises `KIT_VERSION`: `tests/todos-bundle.test.ts` records the file's shape for each
-  version (`KIT_SHAPES`) and fails where it changed under the same number, comments aside.
+  its body that the lists could not be loaded (`_todoSurface`). Any change to the kit's contract
+  raises `KIT_VERSION`: `tests/todos-bundle.test.ts` records, for each version (`KIT_SHAPES`), the
+  declarations `todos/kit.ts` holds or reaches through a type of the repository's own, as the type
+  checker reads them (`tests/helpers/kit-shape.ts`), and fails where they changed under the same
+  number. `Config` and `Hass` are among them, so a change to `config/types.ts` raises it too.
+  Comments, bodies, import order and quote style are not part of it.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists
   that loaded it shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the
   layouts draw a day's to-dos with, and the stylesheet, adopted into each root that draws them. A

@@ -5,18 +5,15 @@
  * lists never asks for it.
  */
 
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-
 import { css, html, nothing, svg } from 'lit';
 import { Directive, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
-import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 
 import { distFiles } from '../rollup.config.mjs';
+import { kitShape } from './helpers/kit-shape';
 import { VERSION } from '../src/config/constants';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
@@ -73,32 +70,22 @@ let url = 0;
 const fresh = () => `https://example.test/hacsfiles/ccp/todos-dev.js?v=${(url += 1)}`;
 
 /**
- * The kit's contract, by kit version: `src/todos/kit.ts` as the compiler reads it, comments,
- * layout and the version's own number aside. A change to it is a new kit version, so that a card
- * and a `todos.js` built on either side of it refuse each other rather than one calling what the
- * other lacks (backlog item 675): raise `KIT_VERSION` and add its entry here. Never edit an entry
- * already written. Types `kit.ts` imports from other modules are not read.
+ * The kit's contract, by kit version: every declaration `src/todos/kit.ts` holds or reaches
+ * through a type of this repository's own, as the type checker reads it (`helpers/kit-shape.ts`).
+ * A change to it is a new kit version, so that a card and a `todos.js` built on either side of it
+ * refuse each other rather than one calling what the other lacks (backlog item 675): raise
+ * `KIT_VERSION` and add its entry here.
  */
 const KIT_SHAPES: Readonly<Record<number, string>> = {
-  32: '4ea32b1037e68716',
+  32: 'a724cba48207ce99',
 };
 
-/** `kit.ts`'s declarations, printed without comments and its version masked, hashed. */
-function kitShape(): string {
-  const source = readFileSync('src/todos/kit.ts', 'utf8');
-  const file = ts.createSourceFile('kit.ts', source, ts.ScriptTarget.Latest, false);
-  const printed = ts.createPrinter({ removeComments: true }).printFile(file);
-  return createHash('sha256')
-    .update(printed.replace(/KIT_VERSION = \d+/, 'KIT_VERSION = N'))
-    .digest('hex')
-    .slice(0, 16);
-}
-
 describe('the kit version', () => {
-  it('is raised with every change to the kit, each version’s shape its own', () => {
+  it('is raised with every change to the kit’s contract, each version’s shape its own', () => {
     expect(
       KIT_SHAPES[KIT_VERSION],
-      `kit.ts changed under KIT_VERSION ${KIT_VERSION}: raise it, and add its shape`,
+      `The kit's contract changed under KIT_VERSION ${KIT_VERSION}. Raise KIT_VERSION and add ` +
+        'its shape to KIT_SHAPES; never change an entry already written.',
     ).toBe(kitShape());
     const shapes = Object.values(KIT_SHAPES);
     expect(new Set(shapes).size).toBe(shapes.length);
