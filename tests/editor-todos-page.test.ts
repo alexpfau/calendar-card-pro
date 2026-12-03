@@ -91,7 +91,7 @@ function controls(editor: Editor): string[] {
 }
 
 describe('the To-dos page on a card with a list and a calendar', () => {
-  it('is a row under Whole Card, and the Layouts block’s To-dos row opens it at To-dos View', async () => {
+  it('opens at the top from the settings button beside the starting-layout radio', async () => {
     const editor = await mountEditor(mixed());
     const root = editor.shadowRoot!;
     const radios = [...root.querySelectorAll<HTMLInputElement>('.layout-block input[type=radio]')];
@@ -102,29 +102,23 @@ describe('the To-dos page on a card with a list and a calendar', () => {
       'month',
       'todos',
     ]);
-    // Whole Card lists the page on every card with lists, as its settings are the whole card's
-    // (backlog item 608); the Layouts block keeps To-dos' radio, whose row opens the same page.
-    const whole = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
-    expect(whole).toHaveLength(1);
-    expect(whole[0].closest('.row-group')).not.toBeNull();
-    expect(whole[0].closest('.layout-block')).toBeNull();
-    const open = root.querySelectorAll<HTMLElement>('[data-focus="layout:todos"]');
-    expect(open).toHaveLength(1);
-    expect(open[0].closest('.layout-block')).not.toBeNull();
-    expect(open[0].getAttribute('aria-label')).toBe('To-dos Settings');
-    expect(open[0].querySelector('.display-description')?.textContent?.trim()).toBe(
-      'Every to-do list, to work through',
-    );
-    expect(open[0].querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    const links = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
+    expect(links).toHaveLength(1);
+    const todoRadio = radios[radios.length - 1];
+    const option = todoRadio.closest('.layout-choice')!;
+    const settings = option.querySelector<HTMLButtonElement>('button.layout-open');
+    expect(settings).toBe(links[0]);
+    expect(settings!.getAttribute('aria-label')).toBe('To-dos Settings');
+    expect(
+      root.getElementById(settings!.getAttribute('aria-describedby')!)?.textContent?.trim(),
+    ).toBe('Every to-do list, to work through');
+    expect(option.querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
 
-    open[0].click();
+    settings!.click();
     await editor.updateComplete;
     await editor.updateComplete;
     expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
-    // It lands on To-dos View, the heading about the layout it is a row of.
-    expect(root.activeElement?.closest('.page-group')?.getAttribute('data-heading')).toBe(
-      'heading.todos_view',
-    );
+    expect(root.activeElement).toBe(root.querySelector('.page-title'));
     expect(headings(editor)).toEqual([
       'Sidebar',
       'To-dos View',
@@ -285,64 +279,53 @@ describe('the To-dos page on a card with a list and a calendar', () => {
   });
 });
 
-describe('Whole Card’s rows on a card with lists (backlog item 614)', () => {
+describe('Whole Card’s rows on a card with lists', () => {
   for (const [name, config] of [
     ['with a calendar', mixed()],
     ['with lists alone', todoOnly()],
   ] as const) {
-    it(`lists To-dos above Taps & Refresh, ${name}`, async () => {
+    it(`keeps To-dos out of Whole Card, ${name}`, async () => {
       const editor = await mountEditor(config);
       const group = editor
-        .shadowRoot!.querySelector('[data-focus="nav:todos"]')!
+        .shadowRoot!.querySelector('[data-focus="nav:card_header"]')!
         .closest<HTMLElement>('.row-group')!;
       expect(
         [...group.querySelectorAll<HTMLElement>('[data-focus^="nav:"]')].map(
           (row) => row.dataset.focus,
         ),
-      ).toEqual([
-        'nav:card_header',
-        'nav:events_weather_language',
-        'nav:todos',
-        'nav:taps_refresh',
-      ]);
+      ).toEqual(['nav:card_header', 'nav:events_weather_language', 'nav:taps_refresh']);
     });
   }
 });
 
 describe('Back from the To-dos page', () => {
   it.each([
-    ['Whole Card’s, with a calendar', mixed(), 'nav:todos', '.row-group'],
-    ['the Layouts block’s, with a calendar', mixed(), 'layout:todos', '.layout-block'],
-    ['Whole Card’s, with lists alone', todoOnly(), 'nav:todos', '.row-group'],
-  ] as const)(
-    'lands on its Whole Card row, opened from %s',
-    async (_name, config, focus, block) => {
-      // Whole Card's row is `nav:todos` on every card with lists, the page's home, where Back lands
-      // as it does from any page; the Layouts block's, a card with a calendar's, is `layout:todos`.
-      const editor = await mountEditor(config);
-      const root = editor.shadowRoot!;
-      const rows = root.querySelectorAll<HTMLElement>(`[data-focus="${focus}"]`);
-      expect(rows).toHaveLength(1);
-      expect(rows[0].closest(block)).not.toBeNull();
-      rows[0].click();
-      await editor.updateComplete;
-      expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
-      root.querySelector<HTMLElement>('[data-focus="back-top"]')!.click();
-      await editor.updateComplete;
-      await editor.updateComplete;
-      expect(root.querySelector('.page')).toBeNull();
-      expect(root.activeElement?.getAttribute('data-focus')).toBe('nav:todos');
-      expect(root.activeElement?.closest('.row-group')).not.toBeNull();
-    },
-  );
+    ['a calendar and lists', mixed()],
+    ['lists alone', todoOnly()],
+  ] as const)('lands on its Layouts row on a card with %s', async (_name, config) => {
+    const editor = await mountEditor(config);
+    const root = editor.shadowRoot!;
+    const rows = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].closest('.layout-block')).not.toBeNull();
+    rows[0].click();
+    await editor.updateComplete;
+    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
+    root.querySelector<HTMLElement>('[data-focus="back-top"]')!.click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    expect(root.querySelector('.page')).toBeNull();
+    expect(root.activeElement?.getAttribute('data-focus')).toBe('nav:todos');
+    expect(root.activeElement?.closest('.layout-block')).not.toBeNull();
+  });
 });
 
 describe('the To-dos page on a card with lists alone', () => {
-  it('is a row under Whole Card, and draws Text & Spacing and Changing To-dos alone', async () => {
+  it('is a settings row without a radio under Layouts and draws only the applicable headings', async () => {
     const editor = await mountEditor(todoOnly({ toolbar: { show: true } }));
     const root = editor.shadowRoot!;
     expect(root.querySelector('[data-focus="view:todos"]')).toBeNull();
-    const row = root.querySelector<HTMLElement>('.nav-row[data-focus="nav:todos"]');
+    const row = root.querySelector<HTMLElement>('.layout-block .nav-row[data-focus="nav:todos"]');
     expect(row?.textContent).toContain('To-dos');
 
     await goPage(editor, 'todos');
@@ -730,7 +713,7 @@ describe('the Layouts block’s To-dos row on a card with lists', () => {
     const plain = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
     const editor = await mountEditor(plain);
     const row = (): Element | null =>
-      editor.shadowRoot!.querySelector('.layout-block [data-focus="layout:todos"]');
+      editor.shadowRoot!.querySelector('.layout-block [data-focus="view:todos"]');
     expect(row()).toBeNull();
     // A list added in the YAML editor arrives as a new configuration, not as a reload.
     editor.setConfig(mixed());

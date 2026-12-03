@@ -98,10 +98,7 @@ export interface DisplayChoice {
 export interface LayoutChoice extends DisplayChoice {
   /** The settings button's accessible name: "Grid Settings". */
   readonly settingsName: string;
-  /**
-   * The settings button's `data-focus` key where it opens a page rather than a layout's:
-   * `nav:todos` for To-dos. `layout:<value>` otherwise.
-   */
+  /** The settings page's focus key when it is not a layout topic index. */
   readonly focus?: string;
   /**
    * Whether its radio cannot be picked: To-dos where `todos.view_in` keeps the view for the

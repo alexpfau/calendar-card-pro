@@ -817,11 +817,9 @@ export const PAGES: ReadonlyArray<PageDef> = [
     ],
   },
   {
-    // The card's to-do settings, on a card with lists (spec §18.3), under Whole Card on every such
-    // card, above Taps & Refresh (`wholeCardPages`): how the sidebar starts beside the calendar,
-    // where the To-dos view is offered in its place, how the sidebar and the list rail look, how
-    // to-dos show on its days, then who may change them. All but the look and the lock wait on a
-    // calendar, and of the look, the sidebar's own text and rows do.
+    // The card's to-do settings, reached from Layouts: how the sidebar starts, where the To-dos
+    // view is offered, how the sidebar and rail look, how to-dos show on calendar days, and who
+    // may change them. Only the rail's look and the lock apply to a card with lists alone.
     id: 'todos',
     titleKey: 'page.todos',
     iconPath: mdiCheckboxMultipleMarkedOutline,
@@ -1215,8 +1213,8 @@ export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
 
 /**
  * The To-dos page: the card's to-do settings, one value for the whole card, on a card with lists
- * (`todos.ts` › `todosApply`). It is a row under Whole Card on every such card (`wholeCardPages`);
- * the Layouts block's To-dos row, a card with a calendar's, opens it at To-dos View too.
+ * (`todos.ts` › `todosApply`). It opens from Layouts, beside the starting choice where offered,
+ * but its settings remain shared rather than stored for a layout.
  */
 export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 
@@ -1232,19 +1230,12 @@ export function isUnscopedPage(page: PageId): boolean {
 }
 
 /**
- * The pages the overview lists under Whole Card: Card & Header, Events, Weather & Language, To-dos
- * on a card with lists, whose settings are the whole card's in every layout and on the card
- * opened full size, with a calendar or without (backlog item 608), and Taps & Refresh. To-dos
- * comes before Taps & Refresh: with the two pages above it, it says what the card shows, and
- * Taps & Refresh then says what a press on it does (backlog item 614).
+ * The pages the overview lists under Whole Card, in the registry's order.
  *
- * @param lists - Whether the card has to-do lists
  * @returns The pages, in the registry's order
  */
-export function wholeCardPages(lists: boolean): ReadonlyArray<PageDef> {
-  return PAGES.filter(
-    (page) => WHOLE_CARD_PAGES.has(page.id) || (lists && TODO_PAGES.has(page.id)),
-  );
+export function wholeCardPages(): ReadonlyArray<PageDef> {
+  return PAGES.filter((page) => WHOLE_CARD_PAGES.has(page.id));
 }
 
 /** The topics every layout's page lists, in order: every page no layout leaves out. */
