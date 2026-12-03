@@ -25,7 +25,9 @@
  * an item it cannot show keeps its last line for "+N more", so on that day only the lines
  * above it show. Reserving that line can hide a bar there, which hides the bar on its other
  * days, which can make them reserve theirs: so it is repeated until nothing changes. Each
- * round can only hide more, so it ends within one round per day.
+ * round can only hide more, so it ends within one round per day. "+N more" takes more than one
+ * line where it is asked to, as a touch screen's finger needs, but never more than half the
+ * capacity, so a day's events keep at least as many lines as it does.
  */
 
 import * as FormatUtils from './format';
@@ -84,6 +86,9 @@ export interface MonthWeekLayout {
 
   /** One entry per day of the row, in column order. */
   readonly days: readonly MonthDayLayout[];
+
+  /** The lines a day's "+N more" takes, the last ones under the date: one, unless asked for more. */
+  readonly moreLines: number;
 }
 
 /**
@@ -167,6 +172,8 @@ function dayLines(events: ReadonlyArray<Types.CalendarEventData>, column: number
  * @param dayStarts - Local midnights of the same days
  * @param capacity - Lines that fit under a date. Below 1, a day shows none, and no "+N more"
  * @param linesOf - How many lines an item's event takes, 1 unless its text is set larger
+ * @param moreLinesWanted - How many lines a day's "+N more" would like, 1 unless a touch screen
+ *   asks for a finger's room
  * @returns The row's layout
  */
 export function layoutMonthWeek(
@@ -174,7 +181,9 @@ export function layoutMonthWeek(
   dayStarts: readonly Date[],
   capacity: number,
   linesOf: (event: Types.CalendarEventData) => number = () => 1,
+  moreLinesWanted = 1,
 ): MonthWeekLayout {
+  const moreLines = Math.max(1, Math.min(Math.floor(moreLinesWanted), Math.floor(capacity / 2)));
   const bars = Grid.resolveBannerRuns(
     days.map((events) => events.filter((event) => !event._isEmptyDay && isMonthBar(event))),
     dayStarts,
@@ -206,7 +215,7 @@ export function layoutMonthWeek(
     visible = items.map((item, index) => {
       for (let column = 0; column < columns; column++) {
         if (!covers(item, column)) continue;
-        const shown = reserved[column] ? capacity - 1 : capacity;
+        const shown = reserved[column] ? capacity - moreLines : capacity;
         if (lines[index] + heights[index] > shown) return false;
       }
       return true;
@@ -229,5 +238,6 @@ export function layoutMonthWeek(
       const hidden = items.filter((item, index) => !visible[index] && covers(item, column));
       return { hidden, more: hidden.length > 0 && capacity >= 1 };
     }),
+    moreLines,
   };
 }

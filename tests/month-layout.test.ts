@@ -263,6 +263,31 @@ describe('a capacity', () => {
     expect(layout.days[4]).toEqual({ hidden: [], more: false });
   });
 
+  it('lets "+N more" take more lines for a finger, and never more than half the capacity', () => {
+    const busy = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00'].map((at, index) =>
+      timed(`Meeting ${index + 1}`, 1, at, at.replace(':00', ':30')),
+    );
+    const titles = (layout: MonthWeekLayout) =>
+      drawn(layout).map((entry) => entry.split(' ')[0] + ' ' + entry.split(' ')[1]);
+
+    // At six lines, one line for "+N more" shows five meetings, and two lines show four.
+    const one = layoutMonthWeek(row(busy), STARTS, 6);
+    const two = layoutMonthWeek(row(busy), STARTS, 6, undefined, 2);
+    expect(one.moreLines).toBe(1);
+    expect(titles(one)).toHaveLength(5);
+    expect(two.moreLines).toBe(2);
+    expect(titles(two)).toHaveLength(4);
+    expect(more(two)[1]).toBe(3);
+
+    // At three lines the two it wants would leave one for events, so it keeps one.
+    const tight = layoutMonthWeek(row(busy), STARTS, 3, undefined, 2);
+    expect(tight.moreLines).toBe(1);
+    expect(titles(tight)).toHaveLength(2);
+    // At two lines, and at one, it never takes the lines the events need.
+    expect(layoutMonthWeek(row(busy), STARTS, 2, undefined, 2).moreLines).toBe(1);
+    expect(layoutMonthWeek(row(busy), STARTS, 1, undefined, 3).moreLines).toBe(1);
+  });
+
   it('hides a bar on every day where one of its days cannot show it', () => {
     // Monday to Tuesday on line 0 pushes Tuesday to Thursday onto line 1, and Wednesday's two
     // lines onto 0 and 2. At two lines Wednesday cannot show line 2, so it keeps line 1 for
