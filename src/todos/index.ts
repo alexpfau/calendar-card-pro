@@ -27,6 +27,12 @@ import { todoStyles } from './styles';
 import { countText } from './text';
 import { type ViewSurface, createView } from './view';
 
+/**
+ * The unseen copy a narrow month's Day List measures its fit on (`utils/month-list-fit.ts` ›
+ * `MONTH_LIST_STAGING_CLASS`), whose rows a search's reveal never takes for drawn ones.
+ */
+const STAGED = '.month-day-list-probe';
+
 /** Rewritten to the package version by the build, as `constants.ts` is. */
 const STAMP = { CURRENT: 'vPLACEHOLDER' };
 
@@ -300,8 +306,9 @@ export function install(kit: TodoKit): TodoRuntime {
             : '.todo-cal';
       const root = host.root();
       if (!root) return;
+      // Never the unseen copy a narrow month's Day List measures its fit on.
       const row = Array.from(root.querySelectorAll<HTMLElement>(`${selector}[data-key]`)).find(
-        (element) => element.dataset.key === pick.row.key,
+        (element) => element.dataset.key === pick.row.key && !element.closest(STAGED),
       );
       // A month that draws the to-do only behind its day's "+N more", once the page shows the day:
       // its Day Panel, the row ringed there and focus on it, as an event's is (backlog item 680).
@@ -314,6 +321,8 @@ export function install(kit: TodoKit): TodoRuntime {
             clearTimeout(timer);
             panelRings.delete(host);
             searchRings.delete(host);
+            // The open panel draws its rows again, without the ring, as the card's update does.
+            if (onPage(host)) host.requestUpdate();
           });
         } else {
           panelRings.delete(host);

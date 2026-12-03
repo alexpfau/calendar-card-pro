@@ -2403,6 +2403,12 @@ class CalendarCardPro extends LitElement {
   private _searchRingPending = false;
 
   /**
+   * The day a narrow month's Day List was last drawn for and the rows it drew, undefined before the
+   * card had fitted it: what a to-do search's reveal waits on (`_openSearchPanel`).
+   */
+  private _monthListShownDrawn: { day: string; shown: number | undefined } | null = null;
+
+  /**
    * Whether no search panel is open or closing, and Home Assistant has had its moment to put
    * focus back on the magnifier: only then may a ringed event take focus, which that would move
    * back otherwise.
@@ -6402,6 +6408,7 @@ class CalendarCardPro extends LitElement {
       : this._monthListFit?.day === day
         ? this._monthListFit.shown
         : undefined;
+    this._monthListShownDrawn = { day, shown };
     // A list that scrolls holds every row from its first render, so a pick waits for nothing.
     const waits = !scrolls && this._searchRing?.listFitted === false;
     const pending = (shown === undefined || waits) && count > 0;
@@ -13619,6 +13626,18 @@ class CalendarCardPro extends LitElement {
     const [year, month, date] = key.split('-').map(Number);
     const day = new Date(year, month - 1, date);
     if (this._drawsNarrowMonth) {
+      // Only once the day's list is drawn with the fit the card last made for it: before that it
+      // draws no rows, and the fit may still move the pick into view.
+      const drawn = this._monthListShownDrawn;
+      const fit = this._monthListFit;
+      if (
+        drawn?.day !== key ||
+        drawn.shown === undefined ||
+        fit?.day !== key ||
+        fit.shown !== drawn.shown
+      ) {
+        return false;
+      }
       const listMore = this.renderRoot.querySelector<HTMLElement>(
         '.month-day-list .month-day-list-more',
       );

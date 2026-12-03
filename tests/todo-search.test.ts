@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { layOutMonthList } from './helpers/month-geometry';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -179,6 +180,26 @@ function found(opened: Opened, term: string) {
         row.todo ? `${row.dayText}|${row.location}` : 'event',
       ]),
     ]);
+}
+
+/** Shows the Day Panel the card asked for last for a search's pick, as Home Assistant does. */
+async function showPanel(card: Card, at: Home) {
+  const request = requests.filter((each) => each.dialogTag === DAY_PANEL_TAG).pop();
+  expect(request).toBeDefined();
+  expect((request!.dialogParams as { focusRinged?: boolean }).focusRinged).toBe(true);
+  const panel = document.createElement(DAY_PANEL_TAG) as HTMLElement & {
+    showDialog(params: unknown): void;
+    hass: unknown;
+  };
+  panel.hass = at.hass;
+  panel.showDialog(request!.dialogParams);
+  document.body.appendChild(panel);
+  await settle([card]);
+  for (let frame = 0; frame < 4; frame += 1) {
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+  }
+  return panel;
 }
 
 /** Lets the panel's close and the card's two frames after it pass. */
@@ -391,24 +412,82 @@ describe('to-dos in a calendar layout’s search', () => {
     opened.gone();
     await afterClose(card);
 
-    const request = requests.filter((each) => each.dialogTag === DAY_PANEL_TAG).pop();
-    expect(request).toBeDefined();
-    expect((request!.dialogParams as { focusRinged?: boolean }).focusRinged).toBe(true);
-    const panel = document.createElement(DAY_PANEL_TAG) as HTMLElement & {
-      showDialog(params: unknown): void;
-      hass: unknown;
-    };
-    panel.hass = at.hass;
-    panel.showDialog(request!.dialogParams);
-    document.body.appendChild(panel);
-    await settle([card]);
-    for (let frame = 0; frame < 4; frame += 1) {
-      vi.advanceTimersToNextFrame();
-      await settle([card]);
-    }
+    const panel = await showPanel(card, at);
     const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
     expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
     expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    // The ring ends after its time, the panel drawn again for it, with nothing else moving.
+    vi.advanceTimersByTime(2000);
+    await settle([card, panel as unknown as Card]);
+    expect(panel.shadowRoot?.querySelector('.todo-search-ring')).toBeNull();
+    expect(panel.shadowRoot?.querySelector('.todo-cell .todo-title')).not.toBeNull();
+  });
+
+  it('rings a narrow month’s to-do in its Day List where it fits, once the list is fitted (backlog item 680)', async () => {
+    // Before its first fit the Day List draws "+N more" alone: a pick opens no panel then.
+    const unlayOut = layOutMonthList({ room: 400 });
+    try {
+      const at = home();
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['month', 'list'] },
+          todos: { sidebar: 'closed' },
+        },
+        at,
+        375,
+      );
+      const opened = await openSearch(card);
+      opened.params.source.pick(
+        opened.params.source.find('buy a watering').groups[0].hits[0].row.id,
+      );
+      opened.gone();
+      await afterClose(card);
+      expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+      const ring = $(
+        card,
+        '.month-day-list:not(.month-day-list-probe) .todo-cell.todo-search-ring',
+      );
+      expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
+      expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    } finally {
+      unlayOut();
+    }
+  });
+
+  it('rings a narrow month’s to-do its Day List has no room for in the day’s panel (backlog item 680)', async () => {
+    // Room for "+N more" alone: the 24th's one to-do is behind it, though the Day List's unseen
+    // copy, which its fit measures, holds its row.
+    const unlayOut = layOutMonthList({ room: 30 });
+    try {
+      const at = home();
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['month', 'list'] },
+          todos: { sidebar: 'closed' },
+        },
+        at,
+        375,
+      );
+      const opened = await openSearch(card);
+      opened.params.source.pick(
+        opened.params.source.find('buy a watering').groups[0].hits[0].row.id,
+      );
+      opened.gone();
+      await afterClose(card);
+      const list = $(card, '.month-day-list:not(.month-day-list-probe)');
+      expect(list?.querySelector('.todo-cell')).toBeNull();
+      expect(list?.querySelector('.month-day-list-more')?.textContent).toContain('+1 more');
+      expect($(card, '.month-day-list-probe .todo-cell[data-key]')).not.toBeNull();
+
+      const panel = await showPanel(card, at);
+      const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
+      expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
+      expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    } finally {
+      unlayOut();
+    }
   });
 
   it('writes a to-do’s time as the layout searched writes it, after a switch in the same minute (backlog item 594)', async () => {
