@@ -113,7 +113,11 @@ export function planGridBand(
       if (!taken.has(row)) free.push(row);
     }
     let next = 0;
-    const entryRow = day.entry && next < free.length ? free[next++] : undefined;
+    // One row for the entry and one pill would leave none for "+N more", and ask the card to keep
+    // one, where the entry would then go to the date anyway: it goes there now, and the pill takes
+    // the row, as Month's does.
+    const entryFalls = !kept && day.extra === 0 && free.length === 1 && day.todos.length === 1;
+    const entryRow = day.entry && !entryFalls && next < free.length ? free[next++] : undefined;
     const pills: Array<{ todo: DayTodo; row: number }> = [];
     for (const todo of day.todos) {
       if (next >= free.length) break;

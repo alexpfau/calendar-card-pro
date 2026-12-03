@@ -149,6 +149,38 @@ describe('to-dos on calendar days in a zone off UTC', () => {
     expect(order).toEqual([480, 'event', 600]);
   });
 
+  it('merges by instant through the hour the autumn change repeats (backlog item 648)', () => {
+    // The instant the clocks go back, found in the runner's own zone.
+    const step = 15 * 60_000;
+    let change = new Date(2026, 0, 1).getTime();
+    while (new Date(change + step).getTimezoneOffset() <= new Date(change).getTimezoneOffset()) {
+      change += step;
+    }
+    change += step;
+    // An event from half an hour before it; a to-do a quarter after it, an earlier wall clock.
+    const event: CalendarEventData = {
+      summary: 'Night shift',
+      start: { dateTime: new Date(change - 30 * 60_000).toISOString() },
+      end: { dateTime: new Date(change + 60 * 60_000).toISOString() },
+    };
+    const due = new Date(change + step).toISOString();
+    const key = local(change - 30 * 60_000).key;
+    expect(local(change + step).key).toBe(key);
+    expect(local(change + step).minute).toBeLessThan(local(change - 30 * 60_000).minute);
+    const [todo] = projectTodos({
+      model: { lists: [chores([due])], now: NOW },
+      lists: [{ entity: 'todo.chores', show_in_calendar: true }],
+      showCompleted: true,
+      hidden: new Set(),
+    }).get(key)!;
+    const order = (latestFirst: boolean) =>
+      mergeDay([event], [todo], key, latestFirst).map((item) => item.kind);
+    expect([order(false), order(true)]).toEqual([
+      ['event', 'todo'],
+      ['todo', 'event'],
+    ]);
+  });
+
   it('adds every day of the year under its own key, the clock-change days included', () => {
     const attached = new Map<string, number>();
     for (let day = new Date(2026, 0, 1); day.getFullYear() === 2026;) {

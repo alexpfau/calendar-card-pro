@@ -9,8 +9,8 @@
  * Days are the to-dos' local calendar days (`DueState.dayKey`).
  *
  * Events keep their sequence; to-dos are merged into it by a key whose primary part is time: a
- * date-only to-do sits with the day's all-day events and after them, a timed one by its minute,
- * after any event of the same minute. Under `latest_first` the primary direction reverses and the
+ * date-only to-do sits with the day's all-day events and after them, a timed one by its instant,
+ * after any event of the same instant. Under `latest_first` the primary direction reverses and the
  * ties do not. The merge never moves an event: a to-do goes before the first event its time
  * comes before, and after every other.
  */
@@ -193,12 +193,16 @@ export type DayItem =
   | { readonly kind: 'event'; readonly index: number }
   | { readonly kind: 'todo'; readonly todo: DayTodo };
 
-/** The all-day tier's place in time: before every minute of the day. */
-const ALL_DAY = -1;
+/** The all-day tier's place in time: before every instant of the day. */
+const ALL_DAY = -Infinity;
+
+/** A timed event from an earlier day: after the all-day tier, before every instant of this one. */
+const CARRIED_OVER = -Number.MAX_VALUE;
 
 /**
- * An event's place in time on a day: the all-day tier, or the minute it starts that day; a timed
- * event that started on an earlier day starts this one at its first minute.
+ * An event's place in time on a day: the all-day tier, or the instant it starts; a timed event
+ * that started on an earlier day starts this one first. Instants, not the wall clock, so the hour
+ * an autumn clock change repeats is drawn in the order it passes.
  *
  * @param event - The event, as grouping lists it on the day
  * @param key - The day's key
@@ -209,7 +213,7 @@ function eventTime(event: CalendarEventData, key: string): number {
   if (!at) return ALL_DAY;
   const start = new Date(at);
   if (Number.isNaN(start.getTime())) return ALL_DAY;
-  return dayKey(start) < key ? 0 : start.getHours() * 60 + start.getMinutes();
+  return dayKey(start) < key ? CARRIED_OVER : start.getTime();
 }
 
 /**
@@ -230,7 +234,7 @@ export function mergeDay(
   key: string,
   latestFirst: boolean,
 ): DayItem[] {
-  const time = (todo: DayTodo) => todo.minute ?? ALL_DAY;
+  const time = at;
   const queue = drawnOrder(todos, latestFirst);
   const comesBefore = (todo: DayTodo, event: CalendarEventData) =>
     latestFirst ? time(todo) > eventTime(event, key) : time(todo) < eventTime(event, key);
@@ -526,6 +530,16 @@ export function planMonthDay(
   // free track becomes one, and the tracks before it hold what they can.
   const room1 = room.more ? free.length : Math.max(0, free.length - 1);
   const entryDrawn = wantsEntry && room1 > 0;
+  // The entry gone to the date-row mark, the to-dos alone may fit the free tracks.
+  if (wantsEntry && !entryDrawn && todos.length <= free.length) {
+    return {
+      lines: todos.map((todo, index) => ({ todo, track: free[index] })),
+      onMore: 0,
+      keep: false,
+      markOverdue: overdue > 0,
+      unseen: 0,
+    };
+  }
   const drawn = Math.max(0, room1 - (entryDrawn ? 1 : 0));
   const lines = todos
     .slice(0, drawn)

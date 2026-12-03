@@ -356,6 +356,11 @@ describe('a wide month day', () => {
       keep: true,
       markOverdue: true,
     });
+    // One free track, the entry and one to-do: the entry goes to the mark, and the to-do takes the
+    // track rather than a "+1 more" (backlog item 648).
+    const one = planMonthDay(room(4, [0, 1, 2]), todos(1), 2, false);
+    expect(one).toMatchObject({ lines: [{ track: 3 }], markOverdue: true, onMore: 0 });
+    expect(one.moreTrack).toBeUndefined();
   });
 
   it('shows no count at zero capacity, and keeps them in the name', () => {

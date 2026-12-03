@@ -2757,3 +2757,104 @@ describe('"+N more" in the To-dos view (backlog item 643)', () => {
     );
   });
 });
+
+describe('todos.js refused (backlog item 646)', () => {
+  const refuseOnce = () =>
+    vi.mocked(Loader.loadTodos).mockImplementationOnce(() => Promise.reject(new Error('offline')));
+
+  it('says so at the card’s foot where it draws neither the sidebar nor the To-dos view', async () => {
+    refuseOnce();
+    const card = await mount(
+      {
+        todo_lists: [CHORES],
+        view: 'month',
+        toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
+      },
+      home(),
+      500,
+    );
+    expect([$(card, '.todo-sidebar'), $(card, '.todo-view')]).toEqual([null, null]);
+    expect(text($(card, '.fetch-error-text'))).toBe("Couldn't load: To-do lists");
+  });
+
+  it('marks the sidebar no longer busy, and asks again when the card connects again', async () => {
+    refuseOnce();
+    const at = home();
+    const card = await mount({ ...LIST_CARD, todos: { sidebar: 'open' } }, at);
+    expect($(card, '.todo-sidebar')!.getAttribute('aria-busy')).toBe('false');
+    expect($(card, '.todo-sidebar .todo-load-failed')).not.toBeNull();
+    const asked = vi.mocked(Loader.loadTodos).mock.calls.length;
+    card.remove();
+    document.body.appendChild(card);
+    await loaded(card);
+    expect(vi.mocked(Loader.loadTodos).mock.calls.length).toBe(asked + 1);
+    expect($(card, '.todo-sidebar .todo-load-failed')).toBeNull();
+    expect($(card, '.todo-sidebar')!.getAttribute('aria-busy')).toBe('false');
+  });
+});
+
+describe('search on a card whose lists were removed (backlog item 648)', () => {
+  it('builds no to-do session, nor listens for the page’s visibility', async () => {
+    const card = await mount(LIST_CARD, home());
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA] });
+    await settle([card]);
+    const listen = vi.spyOn(document, 'addEventListener');
+    const found = (card as unknown as { _searchHost(): { todos(): unknown } })
+      ._searchHost()
+      .todos();
+    expect(found).toBeUndefined();
+    expect(listen.mock.calls.filter(([type]) => type === 'visibilitychange')).toEqual([]);
+    listen.mockRestore();
+  });
+});
+
+describe('the card’s to-do status region (backlog item 648)', () => {
+  it('says the same words again as a change a screen reader hears', async () => {
+    const card = await mount(LIST_CARD, home());
+    const host = (card as unknown as { _todoHost: { announce(text: string): void } })._todoHost;
+    const said = () =>
+      [...$(card, '.todo-status')!.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent === 'Milk: Adding…',
+      );
+    host.announce('Milk: Adding…');
+    await settle([card]);
+    const first = said();
+    expect(first).toBeDefined();
+    host.announce('Milk: Adding…');
+    await settle([card]);
+    expect(said()).toBeDefined();
+    expect(said()).not.toBe(first);
+  });
+});
+
+describe('the rail’s tiles by arrow (backlog item 648)', () => {
+  const down = (target: HTMLElement, key: string) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+
+  it('steps a row of two, or of one where the tiles are laid out in one column', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    const tiles = () => $$(card, '.todo-rail .todo-tile');
+    expect(tiles().length).toBeGreaterThan(2);
+    tiles()[0].focus();
+    down(tiles()[0], 'ArrowDown');
+    await settle([card]);
+    expect(card.shadowRoot!.activeElement).toBe(tiles()[2]);
+    // One column, as a larger font lays them out in the narrow rail.
+    tiles().forEach((tile, at) => {
+      tile.getBoundingClientRect = () =>
+        ({
+          top: at * 40,
+          bottom: at * 40 + 40,
+          height: 40,
+          left: 0,
+          right: 200,
+          width: 200,
+        }) as DOMRect;
+    });
+    tiles()[0].focus();
+    down(tiles()[0], 'ArrowDown');
+    await settle([card]);
+    expect(card.shadowRoot!.activeElement).toBe(tiles()[1]);
+  });
+});

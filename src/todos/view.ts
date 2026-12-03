@@ -1594,6 +1594,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     if (at < 0) return;
     const rtl = getComputedStyle(nav).direction === 'rtl';
     const inTiles = at < tiles;
+    // The tiles' columns as laid out: two, or one where a larger font leaves room for one.
+    const boxes = items.slice(0, tiles).map((tile) => tile.getBoundingClientRect());
+    const columns = boxes.some((box) => box.height > 0)
+      ? Math.max(1, boxes.filter((box) => Math.abs(box.top - boxes[0].top) < 1).length)
+      : 2;
     let next = at;
     switch (ev.key) {
       case 'ArrowRight':
@@ -1603,10 +1608,10 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
         if (inTiles) next = rtl ? at + 1 : at - 1;
         break;
       case 'ArrowDown':
-        next = inTiles ? (at + 2 < tiles ? at + 2 : tiles) : at + 1;
+        next = inTiles ? (at + columns < tiles ? at + columns : tiles) : at + 1;
         break;
       case 'ArrowUp':
-        next = inTiles ? at - 2 : at === tiles ? Math.max(0, tiles - 2) : at - 1;
+        next = inTiles ? at - columns : at === tiles ? Math.max(0, tiles - columns) : at - 1;
         break;
       case 'Home':
         next = 0;

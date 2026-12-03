@@ -160,8 +160,11 @@ export interface TodoStructure {
    * region carries them too.
    */
   surfaceType?: Readonly<Record<string, string>>;
-  /** What the to-do surfaces last said, read out by the card's status region. */
-  status?: string;
+  /**
+   * What the to-do surfaces last said, read out by the card's status region: a text node of its
+   * own each time, so the same words said twice are committed, and read out, twice.
+   */
+  status?: string | Text;
   /**
    * What `ha-card` takes for the To-dos view's height (spec §7.9): a height held across the swap,
    * a to-do-only card's floor and caps.
