@@ -17,13 +17,13 @@ import { describe, expect, it } from 'vitest';
 import { normalizeEntities } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import {
+  NO_VERDICTS,
   conditionTimeZone,
   coreConditions,
   coreKey,
   entriesCoreConditions,
   entriesUseLocation,
   evaluateVisibility,
-  NO_VERDICTS,
   isServerCondition,
   judgeEntries,
   locationEntityIds,
