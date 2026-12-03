@@ -642,12 +642,30 @@ export function createCalendar(
       return;
     }
     // Stacked above the Day Panel: its close is kept, so the panel takes it along (spec §4.7).
+    // Where its row left under it, closing hands focus on down the panel's chain, as above.
+    const drawnIn = anchor.getRootNode();
+    const was = drawnIn instanceof ShadowRoot ? focusIn(drawnIn) : undefined;
     const ended = whenEnded(inner, () => {
       const panel = panels.get(session);
       if (panel) panels.set(session, { status: panel.status });
       const then = afterStacked.get(session);
       afterStacked.delete(session);
       then?.();
+      if (then || !was || !(drawnIn instanceof ShadowRoot)) return;
+      queueMicrotask(() => {
+        if (was.element.isConnected || !drawnIn.host.isConnected) return;
+        const now = deepActive();
+        const nowhere =
+          !now || now === document.body || now === drawnIn.host || inClosedDialog(now);
+        if (!nowhere) return;
+        const again = targets(drawnIn).find(
+          (element) =>
+            dayOf(element) === was.day &&
+            element.closest('[data-key]')?.getAttribute('data-key') === todo.row.key,
+        );
+        if (again) again.focus({ preventScroll: true });
+        else panelChain(was, drawnIn);
+      });
     });
     host.openPopover(
       {

@@ -200,6 +200,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   let railFocused = false;
   /** Whether a handoff asked for the pane's title to take focus once drawn (spec §8.7). */
   let focusTitle = false;
+  /** The first row a "+N more" holding focus brought, which takes focus where the line goes. */
+  let focusPaged: string | undefined;
   let restoreScroll = true;
   /**
    * Whether the pane's to-dos fade in once drawn: where to look changed in a view already drawn,
@@ -757,7 +759,11 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           ? html`<button
               type="button"
               class="todo-more"
-              @click=${() => {
+              @click=${(ev: Event) => {
+                // Its last page: the line goes, and focus on it moves to the first row it brought.
+                if (rest <= PAGE_ROWS && deepActive() === ev.currentTarget) {
+                  focusPaged = rows[shown]?.key;
+                }
                 pages.set(group, shown + PAGE_ROWS);
                 host.requestUpdate();
               }}
@@ -2009,6 +2015,12 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           }
         }
         focusMemo = undefined;
+      }
+      if (focusPaged !== undefined) {
+        surface
+          .querySelector<HTMLElement>(`[data-key="${CSS.escape(focusPaged)}"] .todo-body`)
+          ?.focus({ preventScroll: true });
+        focusPaged = undefined;
       }
       // A handoff's focus: the pane's title, else the card's own (spec §8.7).
       if (focusTitle) {
