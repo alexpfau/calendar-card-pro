@@ -329,6 +329,11 @@ export class SearchPanel extends Shell.PopoverShell {
     this._finish();
   }
 
+  protected override _dismiss(): boolean {
+    this._close();
+    return true;
+  }
+
   //---------------------------------------------------------------------------
   // PLACING
   //---------------------------------------------------------------------------
