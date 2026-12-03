@@ -18,6 +18,7 @@
 
 import type { Operation, Reason, TodoOps } from './ops';
 import type { TodoItem } from './store';
+import { sameDue } from './writes';
 
 /** The cancel window's least length. */
 export const TODO_GRACE_MS = 3_000;
@@ -70,6 +71,8 @@ export interface CheckoffHost {
   items(listId: string): readonly TodoItem[] | undefined;
   /** Whether a list's provider drops an item once it is completed. */
   dropsCompleted(listId: string): boolean;
+  /** Whether a list's provider repeats its items, closing one by moving its due date on. */
+  repeats(listId: string): boolean;
   /** Tells every card holding the list to draw again. */
   changed(listId: string): void;
 }
@@ -221,6 +224,16 @@ export class Checkoffs {
       timers: [],
     };
     const shows = (item: TodoItem | undefined) => item !== undefined && item.state === target;
+    // A repeating item is closed by moving its due date on and leaving it open: back open with
+    // another due than the press saw, it was checked off.
+    const dueAtPress = this.host.items(press.listId)?.find((each) => each.uid === press.uid)?.due;
+    const rolledOn = (item: TodoItem) =>
+      target === 'completed' &&
+      item.state === 'open' &&
+      dueAtPress !== undefined &&
+      dueAtPress.kind !== 'none' &&
+      !sameDue(item.due, dueAtPress) &&
+      this.host.repeats(press.listId);
     this.intents.set(key, live);
     const op = this.host.ops.start({
       listId: press.listId,
@@ -230,7 +243,7 @@ export class Checkoffs {
       bits: 4,
       confirms: (items) => {
         const item = items.find((each) => each.uid === press.uid);
-        if (item) return shows(item);
+        if (item) return shows(item) || rolledOn(item);
         // Gone after a completion was sent, on a provider that drops completed items. Seen while
         // sending, it is kept and confirms only once the write is acknowledged (`TodoOps.send`).
         return target === 'completed' && this.host.dropsCompleted(press.listId);
@@ -414,6 +427,9 @@ export class Checkoffs {
     live.reason = reason;
     live.endWindow = undefined;
     live.stopWatching?.();
+    // A window still to end, ended by a reconnect or a reload, watches nothing more.
+    for (const timer of live.timers) clearTimeout(timer);
+    live.timers = [];
     this.watchFlush();
     live.timers.push(setTimeout(() => this.drop(live), SETTLED_CLEAR_MS));
     live.settledBy?.(live);

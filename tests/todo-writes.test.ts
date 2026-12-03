@@ -340,6 +340,35 @@ describe('an add', () => {
     expect(changes).toEqual(['sending', 'acknowledged', 'unconfirmed', 'unconfirmed']);
   });
 
+  it('frees the uid a refused add was given, for the add whose item it was (backlog item 647)', async () => {
+    const { fake, ops } = await setup([]);
+    const first = ops.add({ listId: CHORES, title: 'Water', bits: 1 });
+    const second = ops.add({ listId: CHORES, title: 'Water', bits: 1 });
+    await settle();
+    // The second lands and is shown before either answer: send order gives it to the first.
+    fake.push(CHORES, [pushed('n', 'Water')]);
+    await settle();
+    expect(first.uid).toBe('n');
+    fake.calls[0].reject({ code: 'invalid', message: 'Locked' });
+    await settle();
+    expect([first.outcome, first.uid, second.uid]).toEqual(['rejected', undefined, 'n']);
+    fake.calls[1].resolve();
+    await settle();
+    expect([second.outcome, ops.unresolved(CHORES)]).toEqual(['confirmed', 0]);
+  });
+
+  it('ends an add waiting for a reconnect once its list leaves Home Assistant (backlog item 648)', async () => {
+    const { fake, card, ops } = await setup([]);
+    fake.emit('disconnected');
+    fake.emit('ready');
+    const add = ops.add({ listId: CHORES, title: 'Bins out', bits: 1 });
+    await settle();
+    expect(add.outcome).toBe('waiting');
+    card.update({ ...fake.hass, states: {} } as typeof fake.hass, [CHORES]);
+    await settle();
+    expect([add.outcome, add.reason, fake.calls]).toEqual(['blocked', 'unavailable', []]);
+  });
+
   it('is resolved by a refusal, which says why', async () => {
     const { fake, ops } = await setup([]);
     const add = ops.add({ listId: CHORES, title: 'Bins out', bits: 1 });
@@ -464,6 +493,27 @@ describe('Remove Completed Items', () => {
     fake.push(CHORES, [done('b', 'Sweep'), pushed('c', 'Dust'), done('d', 'Mop')]);
     await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
     expect(progress[progress.length - 1]).toMatchObject({ done: 1, total: 2, unconfirmed: ['b'] });
+  });
+
+  it('keeps an item busy past the run while its delete awaits confirmation (backlog item 645)', async () => {
+    const { fake, card, ops } = await setup(ITEMS);
+    const run = clearCompleted(
+      ops,
+      () => card.list(CHORES)!.items,
+      CHORES,
+      ['a'],
+      () => null,
+      () => {},
+    );
+    await settle();
+    fake.calls[0].resolve();
+    await run;
+    // Acknowledged, not yet shown gone: no other write may start on it.
+    expect(ops.busy(CHORES, 'a')).toBe(true);
+    expect(ops.start(editWrite(CHORES, 'a', { summary: 'Wash up now' }, 127)).outcome).toBe('busy');
+    fake.push(CHORES, [done('b', 'Sweep'), pushed('c', 'Dust'), done('d', 'Mop')]);
+    await settle();
+    expect(ops.busy(CHORES, 'a')).toBe(false);
   });
 });
 

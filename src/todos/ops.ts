@@ -639,7 +639,15 @@ export class TodoOps {
       release: () => {
         for (const uid of held) {
           const key = keyOf(listId, uid);
-          if (this.reserved.get(key) === hold) this.reserved.delete(key);
+          if (this.reserved.get(key) === hold) {
+            // A write the run started on the item and still awaits holds it until it ends.
+            const own = [...this.active].find(
+              (write) =>
+                write.listId === listId && write.uid === uid && write.request.owner === owner,
+            );
+            if (own) this.reserved.set(key, own);
+            else this.reserved.delete(key);
+          }
           if (this.ledger.holds.get(key) === hold) this.ledger.holds.delete(key);
         }
       },
@@ -851,8 +859,17 @@ export class TodoOps {
             return;
           }
           add.code = typeof error?.code === 'string' ? error.code : undefined;
+          // A uid a snapshot gave it while it was sending was another add's item: freed, it goes
+          // to whichever add it was.
+          const given = add.uid;
+          if (given !== undefined) {
+            add.uid = undefined;
+            this.attributed.get(request.listId)?.delete(given);
+          }
           add.move('rejected', error?.message ?? add.code);
           this.forgetAdd(add);
+          const items = given === undefined ? undefined : this.host.list(request.listId)?.items;
+          if (items) this.attribute(request.listId, items, (this.ledger.clock += 1));
           return;
         }
         // Refused after its wait ended: what it showed stays, but it will never land.
@@ -1371,10 +1388,15 @@ export class TodoOps {
         write.move('acknowledged');
         write.timer = setTimeout(() => write.move('unconfirmed', 'timeout'), CONFIRM_TIMEOUT);
       },
-      (error: { code?: string; message?: string }) => {
+      (error: { code?: unknown; message?: string; error?: { code?: unknown } }) => {
         if (write.outcome !== 'sending') return;
-        write.code = error?.code;
-        write.move('rejected', error?.message ?? error?.code);
+        // A lost connection says nothing of whether Home Assistant took it, as for an add.
+        if (error?.code === CONNECTION_LOST || error?.error?.code === CONNECTION_LOST) {
+          write.move('unknown', 'connection');
+          return;
+        }
+        write.code = typeof error?.code === 'string' ? error.code : undefined;
+        write.move('rejected', error?.message ?? write.code);
       },
     );
   }
