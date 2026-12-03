@@ -1431,6 +1431,23 @@ describe('the ink of a result’s day and a month’s name', () => {
     }
   });
 
+  it('keeps a found word at 4.5:1 in the full text ink over its highlight, in a dimmed line too', () => {
+    expect(value('mark', 'color')).toBe('var(--text)');
+    for (const scheme of ['.light', '.dark']) {
+      const glass = rgba(value(scheme, '--pop-bg')!);
+      const cell = rgba(value(scheme, '--cell')!);
+      const mark = rgba(value(scheme, '--mark')!);
+      const text = rgba(value(scheme, '--text')!);
+      for (const page of [0, 64, 128, 192, 255]) {
+        const pane = over(glass, [page, page, page]);
+        for (const ground of [over(cell, pane), pane]) {
+          const marked = over(mark, ground);
+          expect(ratio(over(text, marked), marked)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
   it('dims a past result by its stripe and outline, never by its words', () => {
     const past = sheet.filter(
       (d) => d.selectors.some((selector) => selector.startsWith('.past .result')) && !d.at.length,

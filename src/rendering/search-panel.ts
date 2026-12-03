@@ -780,7 +780,7 @@ export class SearchPanel extends Shell.PopoverShell {
       --dim-text: rgba(0, 0, 0, 0.62);
     }
     .dark {
-      --mark: rgba(255, 214, 10, 0.34);
+      --mark: rgba(255, 214, 10, 0.24);
       --dim-text: rgba(255, 255, 255, 0.68);
       --pop-bg: rgba(44, 44, 46, 0.94);
     }
@@ -1034,10 +1034,11 @@ export class SearchPanel extends Shell.PopoverShell {
       font-size: 13px;
       color: var(--dim-text);
     }
+    /* The found words keep the full text ink, not the dimmed one of the line they sit in. */
     mark {
       border-radius: 3px;
       background: var(--mark);
-      color: inherit;
+      color: var(--text);
     }
     .note {
       padding: 2px 4px;
