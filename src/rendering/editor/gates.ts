@@ -855,7 +855,25 @@ export function whenText(
   labelOf: (id: FieldId) => string,
 ): string | undefined {
   const unmet = firstUnmet(gate, data);
-  if (unmet === undefined) return undefined;
+  return unmet === undefined ? undefined : whenClause(gate, unmet, language, labelOf);
+}
+
+/**
+ * The clause `whenText` words for a condition already known to be unmet, where the card's own kind
+ * decides it and no form data holds it (`HAS_CALENDAR`, `LANES_DRAWN`).
+ *
+ * @param gate - Gate
+ * @param unmet - The unmet condition
+ * @param language - Editor language
+ * @param labelOf - A control's label in that language
+ * @returns The clause
+ */
+export function whenClause(
+  gate: Gate,
+  unmet: Prereq,
+  language: string,
+  labelOf: (id: FieldId) => string,
+): string {
   const key = whenKeyOf(gate, unmet);
   const chip = CHIP_LABELS[unmet.field];
   return interpolate(lookup(language, key) ?? humanize(key), {

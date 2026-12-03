@@ -61,7 +61,7 @@ import {
 } from './field-index';
 import * as Filter from './filter';
 import * as FullSize from './full-size';
-import { CALENDAR_GATE, whenText } from './gates';
+import { CALENDAR_GATE, whenClause, whenText } from './gates';
 import { type HaFormSchema, warmSchema } from './ha-form';
 import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
@@ -4866,7 +4866,7 @@ export class CalendarCardProEditor extends LitElement {
           worded,
           ctx,
         )(
-          owner.kind === 'entry'
+          owner.kind === 'entry' || owner.kind === 'todo_list'
             ? data.entry?.[parseFieldId(field.id).name]
             : Routing.atPath(
                 each.source === 'here'
@@ -11740,7 +11740,7 @@ export class CalendarCardProEditor extends LitElement {
     });
     const missing = hass?.states?.[entity] === undefined;
     const groups = this._renderHeadings(
-      Plan.planTodoList(config, present),
+      Plan.planTodoList(config, present, entry),
       pctx,
       ctx,
       owner,
@@ -13946,8 +13946,13 @@ export class CalendarCardProEditor extends LitElement {
     };
     const go = (): void => {
       this._open({ kind: 'todo_list', key: list }, `more:${row.stripKey}`);
-      // After the page's title takes focus as it opens (`_afterMove`).
-      this._focusSoon([`[data-field="${CSS.escape(field.id)}"]`]);
+      // After the page's title takes focus as it opens (`_afterMove`): the setting, or where it
+      // is not in use, its line's Reset.
+      this._focusSoon(
+        line.inactive
+          ? [Focus.byFocusKey(`reset:${field.id}`), `[data-field="${CSS.escape(field.id)}"]`]
+          : [`[data-field="${CSS.escape(field.id)}"]`],
+      );
     };
     return AuditView.auditRow({
       path: line.text,
@@ -13955,6 +13960,14 @@ export class CalendarCardProEditor extends LitElement {
       value,
       yaml: row.yaml,
       tags: [],
+      warning: line.inactive
+        ? t('audit.inactive', {
+            when: whenClause(line.inactive.gate, line.inactive.unmet, ctx.language, (id) => {
+              const each = universeIndex(ctx.language, 'shared').fields.get(id);
+              return each ? fieldLabel(each, ctx.language) : id;
+            }),
+          })
+        : undefined,
       menu: {
         name: t('summary.pair', { label: named, value }),
         stripName: this._string(ctx, 'calendars.actions', { name: named }),

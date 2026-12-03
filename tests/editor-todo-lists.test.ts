@@ -29,6 +29,7 @@ import { buildTodoListSchema, todoListConfigKeys } from '../src/rendering/editor
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
+import { listLabel, normalizeTodoLists, resolveLinks } from '../src/todos/config';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
@@ -591,6 +592,22 @@ describe('a list’s page', () => {
     await press(laned, 'reset:todo_list:lane');
     expect(written(laned)).toEqual(['todo.chores']);
     expect(settings()).toContain('todo_list:lane');
+  });
+
+  it('draws a lane the entry stores as not in use, with its Reset, where no layout places it', async () => {
+    const stored = { entity: 'todo.chores', lane: 'Household' };
+    for (const raw of [
+      card({ todo_lists: [stored] }),
+      card({ view: 'list', todo_lists: [stored] }),
+    ]) {
+      const editor = await mountEditor(raw, { hass: hass() });
+      await press(editor, 'todo-row:0');
+      expect(editor.shadowRoot!.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Stored but not in use: Lane Name (Household)',
+      );
+      await press(editor, 'reset:todo_list:lane');
+      expect(written(editor)).toEqual(['todo.chores']);
+    }
   });
 
   it('reads Belongs To from the YAML again once a change from outside takes its lane away', async () => {
@@ -1474,6 +1491,17 @@ describe('a list linked to a calendar (backlog item 481)', () => {
     expect(written(editor)).toEqual([{ ...linked, label: '🧹' }]);
     await changeList(editor, 'label_type', 'none');
     expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
+  });
+
+  it('draws no label for a new shape it has no value for, as the page shows', async () => {
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const entities = [{ entity: 'calendar.anna', label: 'AA' }];
+    const editor = await mountEditor(card({ entities, todo_lists: [linked] }), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    await changeList(editor, 'label_type', 'icon');
+    expect(written(editor)).toEqual([{ ...linked, label_type: 'icon' }]);
+    const [list] = resolveLinks(normalizeTodoLists(written(editor) as unknown[]), entities);
+    expect(listLabel(list)).toBeUndefined();
   });
 
   it('keeps following a calendar that writes its label’s shape, and starts Custom from its icon', async () => {
