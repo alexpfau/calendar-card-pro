@@ -1010,6 +1010,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-event);
     }
 
+    /* The ring is lowered by a relative shift, which leaves its whole height above the baseline in
+       the line's layout: every to-do line came out 1.5 to 2.2px taller than the pitch the month
+       plans its lines by, so a week of them overflowed its cell and cut the last ring. A margin
+       over it of the same amount takes that much from the box the line is sized from, which then
+       stops where the ring is drawn, still inside the title's own line box. */
+    .todo-line > .todo-line-ring {
+      margin-block-start: calc(0.35em - var(--todo-ring-size, 1.25em) / 2);
+    }
+
+    @supports (height: 1cap) {
+      .todo-line > .todo-line-ring {
+        margin-block-start: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2);
+      }
+    }
+
     /* The check cell is one line in the title's font, as wide as its target, so the row keeps its
        text's height. Its target is as tall as the row (at least 24px, spec 4.1), drawn over it from
        the row's top to its end and from the row's start, where the cell stands, as wide as the
@@ -2141,6 +2156,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--dim);
     }
 
+    /* The Due date and Time switches stand on full-width rows, as a to-do's details put theirs: the
+       label at the row's start and its switch at the end, and the date and time fields under them
+       from the start. The event editor's grid, a 76px label column aligned to its end with the
+       control beside it, which its multi-row form needs, left this row's label indented and its
+       switch stranded mid-row. */
+    .todo-due.open > .row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .todo-due.open > .row > .key {
+      text-align: start;
+    }
+
+    .todo-due.open > .row > .key:empty {
+      display: none;
+    }
     .todo-status-line {
       padding-inline: 14px;
     }
@@ -2219,6 +2250,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-sb-meta-leading: 1.15;
       --todo-sb-one: max(24px, var(--todo-sb-row-height, 28px));
       --todo-sb-two-step: 4px;
+    }
+
+    /* Under a finger the sidebar's targets are the To-dos view's 44px: the Add, the mode tabs and
+       a block's "+N more", in either density, which the fill reads from the drawn header, tab and
+       probe rather than from these sizes, so the rows pay for the room (spec 4.1). A mouse keeps
+       the density. */
+    @media (pointer: coarse) {
+      .todo-sb.todo-surface,
+      .todo-sb.todo-surface.density-compact {
+        --todo-sb-tab-height: 44px;
+        --todo-sb-head: 44px;
+        --todo-sb-more: 44px;
+      }
     }
 
     /*
@@ -2355,7 +2399,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       pointer-events: none;
     }
 
-    .todo-sb-due {
+    .todo-sb-due,
+    .todo-sb-due-long {
       position: absolute;
       white-space: nowrap;
     }

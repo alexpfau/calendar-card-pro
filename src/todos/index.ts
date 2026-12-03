@@ -59,7 +59,7 @@ export function install(kit: TodoKit): TodoRuntime {
   const views = new WeakMap<TodoHost, ViewSurface>();
   const sidebars = new WeakMap<TodoHost, SidebarSurface>();
   /** A handoff made before the host's To-dos view exists: its destination, for when it is made. */
-  const handedTo = new WeakMap<TodoHost, string>();
+  const handedTo = new WeakMap<TodoHost, { destination: string; anchor?: string }>();
   /** Each host's slide and fade (backlog item 459), made the first time it plays. */
   const slides = new WeakMap<TodoHost, Slide>();
   const slideOf = (host: TodoHost): Slide => {
@@ -74,11 +74,12 @@ export function install(kit: TodoKit): TodoRuntime {
    *
    * @param host - The host
    * @param destination - Where the view opens
+   * @param anchor - Where in it the handoff started from, which the pane brings into view
    */
-  const handoff = (host: TodoHost, destination: string) => {
+  const handoff = (host: TodoHost, destination: string, anchor?: string) => {
     const view = views.get(host);
-    if (view) view.handoff(destination);
-    else handedTo.set(host, destination);
+    if (view) view.handoff(destination, anchor);
+    else handedTo.set(host, { destination, anchor });
     host.openTodos(destination);
   };
 
@@ -135,7 +136,9 @@ export function install(kit: TodoKit): TodoRuntime {
     store,
     createSurface(host, form) {
       if (form === 'sidebar') {
-        const sidebar = createSidebar(sessionOf(host), (destination) => handoff(host, destination));
+        const sidebar = createSidebar(sessionOf(host), (destination, anchor) =>
+          handoff(host, destination, anchor),
+        );
         sidebars.set(host, sidebar);
         return {
           render: () => sidebar.render(),
@@ -146,7 +149,8 @@ export function install(kit: TodoKit): TodoRuntime {
           },
         };
       }
-      const view = createView(sessionOf(host), handedTo.get(host));
+      const handed = handedTo.get(host);
+      const view = createView(sessionOf(host), handed?.destination, handed?.anchor);
       handedTo.delete(host);
       views.set(host, view);
       return {

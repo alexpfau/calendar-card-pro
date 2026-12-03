@@ -471,6 +471,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sidebar ⊃ span.todo-check',
         '.todo-sidebar ⊃ span.todo-meta',
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due',
+        '.todo-sidebar ⊃ span.todo-meta.todo-sb-due-long',
         '.todo-sidebar ⊃ span.todo-title',
         '.todo-tiles ⊃ span.todo-tile-count',
         '.todo-tiles ⊃ span.todo-tile-dot',

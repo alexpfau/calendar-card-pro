@@ -292,6 +292,8 @@ export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: st
  * @param clock - The card's language, hour cycle and moment
  * @param overdueWord - "Overdue", in the card's language
  * @param compact - Whether another year's date is written numerically, under 280 px
+ * @param withDate - Whether an overdue one keeps its day beside the word, "Overdue, Wed 2" as the
+ *   peek says it, where the row has room under its title for the longer words
  * @returns The word
  */
 export function shortDue(
@@ -300,10 +302,11 @@ export function shortDue(
   clock: Clock,
   overdueWord: string,
   compact: boolean,
+  withDate = false,
 ): string {
   const day = dueDay(due);
   if (!day) return '';
-  if (state.overdue) return overdueWord;
+  if (state.overdue) return withDate ? dueText(due, state, clock, overdueWord) : overdueWord;
   const { language, now } = clock;
   const days = daysFrom(day, now);
   if (days === 0)

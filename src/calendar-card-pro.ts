@@ -11254,6 +11254,7 @@ class CalendarCardPro extends LitElement {
       day: this._dateInView(),
       hidden: [...this._activeHiddenCalendars],
       ...(this._todoSetup.kind !== 'none' && { todos: this._overlayTodos() }),
+      ...(this._drawsSidebar && { dockWidth: this.getBoundingClientRect().width }),
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
       from: origin ?? originOf(this),
       pointer: origin?.pointerType !== undefined,
