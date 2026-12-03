@@ -1606,8 +1606,8 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
 
 - **A bump to anything that reaches `dist/` can fail `check:bundle`**: `lit`, `dayjs`,
   `@mdi/js`, and the bundler chain. The gate reconciles the sizes `docs/guide/installation.md`
-  quotes against the build, so correct the figure in the Dependabot PR rather than loosening
-  the gate. It also fails on a regular expression lookbehind in either file, which Safari before
+  quotes against the build, within 5% so that parallel branches rarely touch them, so correct
+  the figure in the Dependabot PR rather than loosening the gate. It also fails on a regular expression lookbehind in either file, which Safari before
   16.4 cannot parse; a pattern built at runtime is read only in its fixed parts, and the success
   line says how many were. `tests/regex-lookbehind.test.ts` keeps `src/` free of them, so one
   there came in with the bump. The same holds for syntax: each file must parse as ES2022 (acorn)
