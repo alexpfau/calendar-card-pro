@@ -12,7 +12,7 @@
  * Usage: `npm run check:bundle` — after `npm run build` or `npx rollup -c`.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'fs';
 import { createRequire } from 'module';
 import { basename, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -1011,14 +1011,20 @@ function dayjsLocalesIn(ast) {
  * pattern that stops matching is itself a failure: reword the page and this check would
  * otherwise go quiet while still reporting success.
  *
- * The two claims are held to different standards, because only one of them is reproducible.
- * A build's byte count is the same everywhere, so the uncompressed pair is exact. Deflate
- * output is not: the same bytes at the same level measured 57,860 under Node 25 (zlib-ng)
- * and 58,448 under Node 22 (zlib 1.3.1), and the page's own `gzip -9` gave 57,881
+ * The page says "about", and each figure may sit within `share` of the build, 5%. An exact
+ * figure changed with nearly every pull request that touched `src/`, and since parallel
+ * branches each wrote their own, merging them conflicted on this one line over and over
+ * (backlog item 450). A reader deciding whether to gzip by hand is served as well by 860 KB
+ * as by 862 KB, and a figure further off than 5% still fails, naming the one to write, which
+ * resets the headroom.
+ *
+ * Under that band sits a floor per claim, for the files too small for 5% to reach a
+ * kilobyte. A build's byte count is the same everywhere, so the uncompressed floor is 0.
+ * Deflate output is not: the same bytes at the same level measured 57,860 under Node 25
+ * (zlib-ng) and 58,448 under Node 22 (zlib 1.3.1), and the page's own `gzip -9` gave 57,881
  * under Apple gzip — a ~1% spread that happens to straddle a kilobyte, so the honest figure
  * is 57 or 58 depending on who is asking. The published pair is the one a Linux host gives,
- * since that is what Home Assistant runs on; the tolerance absorbs the rest. This is not
- * slack for drift — a bundle that grows past a kilobyte of headroom still fails.
+ * since that is what Home Assistant runs on; the gzipped floor of 1 KB absorbs the rest.
  */
 const DOC_SIZES = {
   path: join(ROOT, 'docs', 'guide', 'installation.md'),
@@ -1027,19 +1033,31 @@ const DOC_SIZES = {
     {
       what: 'uncompressed',
       pattern:
-        /the card transfers at its full\s+(\d+)\s*KB, the editor at\s+(\d+)\s*KB, a language\s+file at up to\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB/,
-      tolerance: 0,
+        /the card transfers at its full\s+size of about\s+(\d+)\s*KB, the editor at\s+(\d+)\s*KB, a language\s+file at up to\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB/,
+      floor: 0,
       measure: (file) => statSync(join(DIST, file)).size,
     },
     {
       what: 'gzipped',
       pattern:
-        /brings the card to\s+(\d+)\s*KB, the editor to\s+(\d+)\s*KB, a language file to\s+at most\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB/,
-      tolerance: 1,
+        /brings the card to\s+about\s+(\d+)\s*KB, the editor to\s+(\d+)\s*KB, a language file to\s+at most\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB/,
+      floor: 1,
       measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
     },
   ],
+  share: 0.05,
 };
+
+/**
+ * How far, in whole kilobytes, the installation page may stray from a file's size.
+ *
+ * @param actual - The file's size in whole kilobytes, truncated
+ * @param floor - The claim's own allowance, which applies where 5% of the file is less
+ * @returns The largest difference between the page's figure and `actual` that passes
+ */
+export function sizeAllowance(actual, floor) {
+  return Math.max(floor, Math.floor(actual * DOC_SIZES.share));
+}
 
 /**
  * Check the installation page's transfer sizes against the emitted files.
@@ -1065,7 +1083,8 @@ function checkDocumentedSizes() {
     return;
   }
 
-  for (const { what, pattern, tolerance, measure } of DOC_SIZES.claims) {
+  for (const { what, pattern, floor, measure } of DOC_SIZES.claims) {
+    if (!Number.isFinite(floor)) throw new Error(`DOC_SIZES' ${what} claim has no numeric floor`);
     const found = page.match(pattern);
     if (!found) {
       error(
@@ -1081,12 +1100,12 @@ function checkDocumentedSizes() {
     for (const [index, file] of DOC_SIZES.files.entries()) {
       const claimed = Number(found[index + 1]);
       const actual = Math.floor(Math.max(...sets[index].map(measure)) / 1000);
-      if (Math.abs(claimed - actual) > tolerance) {
+      const allowance = sizeAllowance(actual, floor);
+      if (Math.abs(claimed - actual) > allowance) {
         error(
           label,
-          `says ${file} is ${claimed} KB ${what}; this build emits ${actual} KB` +
-            (tolerance > 0 ? `, beyond the ${tolerance} KB allowed for compressor spread` : '') +
-            `. Change the figure to ${actual}`,
+          `says ${file} is about ${claimed} KB ${what}; this build emits ${actual} KB, ` +
+            `beyond the ${allowance} KB the page's "about" allows. Change the figure to ${actual}`,
         );
       }
     }
@@ -1148,7 +1167,7 @@ function checkDocumentedSizes() {
  * on the installation page describe what a user downloads *today*, so they track the
  * bundle. Historical claims freeze; current figures track. That is the whole distinction.
  */
-const SIZE_CLAIMS = {
+export const SIZE_CLAIMS = {
   baseline: { version: 'v3.6.0', raw: 351905, gzip: 98613 },
   file: 'calendar-card-pro.js',
 
@@ -1189,18 +1208,25 @@ const SIZE_CLAIMS = {
  * build itself while that release is still being prepared. See the note on
  * {@link SIZE_CLAIMS} for why the two cases cannot be the same case.
  *
- * @returns Nothing; failures are collected in `errors`
+ * @param table - The claims to check; a test hands in its own
+ * @returns The failures this call added to `errors`
  */
-function checkSizeClaims() {
+export function checkSizeClaims(table = SIZE_CLAIMS) {
+  const start = errors.length;
   // The claims compare the released card; a dev-only build has nothing to compare against.
-  if (!existsSync(join(DIST, SIZE_CLAIMS.file))) return;
+  if (!existsSync(join(DIST, table.file))) return [];
 
-  const frozen = SIZE_CLAIMS.published;
+  const frozen = table.published;
   let sitesRead = 0;
 
-  for (const { what, tolerance, measure, against, sites } of SIZE_CLAIMS.claims) {
-    const before = against(SIZE_CLAIMS.baseline);
-    const measured = Math.round(((before - measure(SIZE_CLAIMS.file)) / before) * 100);
+  for (const { what, tolerance, measure, against, sites } of table.claims) {
+    // A missing or renamed allowance compares as `> undefined`, which is never true, so every
+    // figure would pass whatever it says.
+    if (!Number.isFinite(tolerance)) {
+      throw new Error(`SIZE_CLAIMS' ${what} claim has no numeric tolerance`);
+    }
+    const before = against(table.baseline);
+    const measured = Math.round(((before - measure(table.file)) / before) * 100);
 
     // A shipped figure is checked against what shipped, never against today's bundle.
     const expected = frozen ? frozen[what] : measured;
@@ -1240,12 +1266,12 @@ function checkSizeClaims() {
         error(
           relative,
           frozen
-            ? `says the card is ${claimed}% smaller ${what} than ${SIZE_CLAIMS.baseline.version}, ` +
+            ? `says the card is ${claimed}% smaller ${what} than ${table.baseline.version}, ` +
                 `but ${frozen.version} shipped with ${expected}% and its release notes are ` +
                 `published — that sentence is a record of what was announced, not a live ` +
                 `measurement. Restore ${expected}. If the bundle has grown, that is expected ` +
                 `and belongs in the next release's notes, not in this one`
-            : `claims the card is ${claimed}% smaller ${what} than ${SIZE_CLAIMS.baseline.version}; ` +
+            : `claims the card is ${claimed}% smaller ${what} than ${table.baseline.version}; ` +
                 `this build measures ${measured}%` +
                 (allowed > 0 ? `, beyond the ${allowed} point allowed for compressor spread` : '') +
                 `. Change the figure to ${measured}`,
@@ -1262,6 +1288,7 @@ function checkSizeClaims() {
         'pattern went stale at once, or the site list was emptied',
     );
   }
+  return errors.slice(start);
 }
 
 /**
@@ -1816,4 +1843,9 @@ function main() {
   );
 }
 
-main();
+// Run as a script, but not when a test imports the size allowance above. Real paths on both
+// sides, because a gate that misjudged this through a symlink would exit 0 having checked nothing.
+const invokedDirectly =
+  process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+
+if (invokedDirectly) main();
