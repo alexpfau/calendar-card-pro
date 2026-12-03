@@ -979,9 +979,12 @@ describe("a summary that clamps a labeled title's line (backlog item 264)", () =
     expect([margin(0), margin(1), margin(3)]).toEqual(['0px', '0.2em', '0.2em']);
   });
 
-  it('is the only rule giving a summary a bottom margin', () => {
+  it("is the only rule giving a summary a bottom margin, beside Grid's row gap", () => {
     // Grid's summary has no padding below its text, and the row cut beside the time is cut by
-    // the card, which reads the padding it keeps.
+    // the card, which reads the padding it keeps. The one other margin is Grid's 2px under a
+    // title that keeps none of its own, a cut one or a scrolling one beside a label, given way
+    // where the block has no room or no row is left below the title (backlog item 681); outside
+    // the cut for the same reason.
     const margins = RULES.filter(
       ({ selectors, declarations }) =>
         selectors
@@ -993,7 +996,13 @@ describe("a summary that clamps a labeled title's line (backlog item 264)", () =
           ([property, value]) => /^margin(-bottom|-block(-end)?)?$/.test(property) && value !== '0',
         ),
     ).map(({ selectors }) => selectors);
-    expect(margins).toEqual([ENDS_AT_LAST_LINE]);
+    expect(margins).toEqual([
+      ENDS_AT_LAST_LINE,
+      ".grid-event:not([data-grid-title-fit='measuring'], [data-grid-title-fit='compact'], " +
+        "[data-grid-title-fit='blank'], [data-grid-title-gap='yielded'], [data-grid-title-alone]) " +
+        '.grid-event-disclosure ' +
+        '.summary:is(.summary-scroll:has(> :not(.event-title)), [data-grid-title-lines])',
+    ]);
   });
 });
 

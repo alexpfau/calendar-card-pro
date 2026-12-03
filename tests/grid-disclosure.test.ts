@@ -1606,7 +1606,10 @@ describe('grid disclosure title gap', () => {
    * @param options Whether the title is labeled and has a weather row, and the title's height
    * @returns The card, its nodes, and a way to change the content's height
    */
-  function block(clientHeight: number, { labeled = true, weather = false, title = TITLE } = {}) {
+  function block(
+    clientHeight: number,
+    { labeled = true, weather = false, title = TITLE, margin = false } = {},
+  ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
       _applyGridDisclosureSafety(): void;
     };
@@ -1632,11 +1635,21 @@ describe('grid disclosure title gap', () => {
     vi.spyOn(grid, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(0, 0, WIDTH, height + 4),
     );
-    for (const selector of ['.summary-row', '.summary']) {
-      vi.spyOn(root.querySelector<HTMLElement>(selector)!, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(4, 2, WIDTH - 8, title),
-      );
-    }
+    // With `margin`, the gap is the summary's bottom margin, which a scrolling labeled or a cut
+    // title keeps (backlog item 681): the row is that much taller, unless the gap is yielded or
+    // no row is left below the title.
+    const gap = () =>
+      grid.dataset.gridTitleGap !== 'yielded' &&
+      !(margin && grid.dataset.gridTitleAlone !== undefined)
+        ? GAP
+        : 0;
+    vi.spyOn(
+      root.querySelector<HTMLElement>('.summary-row')!,
+      'getBoundingClientRect',
+    ).mockImplementation(() => new DOMRect(4, 2, WIDTH - 8, title + (margin ? gap() : 0)));
+    vi.spyOn(root.querySelector<HTMLElement>('.summary')!, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(4, 2, WIDTH - 8, title),
+    );
     RUNS.set(root.querySelector('.event-title')!.firstChild!, [new DOMRect(30, 2, 60, TITLE)]);
     const emoji = root.querySelector('.calendar-label')?.firstChild;
     if (emoji) RUNS.set(emoji, [new DOMRect(4, 2, 20, TITLE)]);
@@ -1650,9 +1663,8 @@ describe('grid disclosure title gap', () => {
       row.getClientRects = () =>
         shown(row)
           ? ({ 0: {} as DOMRect, length: 1, item: () => null } as unknown as DOMRectList)
-          : ({} as DOMRectList);
+          : ({ length: 0, item: () => null } as unknown as DOMRectList);
     }
-    const gap = () => (grid.dataset.gridTitleGap !== 'yielded' ? GAP : 0);
     Object.defineProperties(content, {
       clientHeight: { get: () => height },
       scrollHeight: {
@@ -1734,6 +1746,42 @@ describe('grid disclosure title gap', () => {
     card._applyGridDisclosureSafety();
 
     expect(grid.dataset.gridTitleGap).toBeUndefined();
+  });
+
+  it('takes the gap out where no row is left below the title, before centering it', () => {
+    // A 20px box holds the title and its gap but not the time, so the title is alone and
+    // centered. Where the gap is a margin under a scrolling labeled or a cut title, it would
+    // make the row 2px taller and move the title 1px up, off center, with nothing below it to
+    // keep apart from: a title alone is placed as it was before it had the gap.
+    const shift = (margin: boolean) => {
+      const { card, grid, time } = block(20, { margin });
+      card._applyGridDisclosureSafety();
+      expect(time.classList).toContain('grid-event-detail-clipped');
+      expect(grid.dataset.gridTitleFit).toBe('centered');
+      expect(grid.dataset.gridTitleAlone).toBe('');
+      const value = grid
+        .querySelector<HTMLElement>('.summary-row')!
+        .style.getPropertyValue('--calendar-card-grid-title-shift');
+      document.body.replaceChildren();
+      vi.restoreAllMocks();
+      return value;
+    };
+    expect(shift(true)).toBe(shift(false));
+  });
+
+  it('keeps the gap where a row is left below the title, and clears it on the next pass', () => {
+    const { card, grid, time, resize } = block(40, { margin: true });
+    card._applyGridDisclosureSafety();
+    expect(time.classList).not.toContain('grid-event-detail-clipped');
+    expect(grid.dataset.gridTitleAlone).toBeUndefined();
+
+    resize(20);
+    card._applyGridDisclosureSafety();
+    expect(grid.dataset.gridTitleAlone).toBe('');
+
+    resize(40);
+    card._applyGridDisclosureSafety();
+    expect(grid.dataset.gridTitleAlone).toBeUndefined();
   });
 
   it('gives the gap back on the next pass once the block grows', () => {
