@@ -14144,9 +14144,10 @@ class CalendarCardPro extends LitElement {
    * Under `legend: chips` in the To-dos view (backlog item 670), folds the chips into the filter's
    * button where they overflow the room that view's heading row gives them: the row less its end,
    * which holds the overlay's Close where it does, the gaps and the chips' box's own padding; the
-   * title, a small label, wraps in what is left, as it does over the month. Only folds: the calendar
-   * body decides an unfold, a frame after the card returns to it (`_showTodos`), so the switcher's
-   * plan, which reads whether the filter's button is drawn, never flips between bodies.
+   * title, a small label, wraps in what is left, as it does over the month. Only folds: chips come
+   * back where what they are drawn with changes, the card's width among it (`_legendSignature`),
+   * and are measured here again, or a frame after the card returns to the calendar (`_showTodos`).
+   * A switch of bodies alone never unfolds them, so it never flips the switcher's plan.
    *
    * @param cardWidth - The card's width now
    */

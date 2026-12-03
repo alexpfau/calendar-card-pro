@@ -273,8 +273,9 @@ fits (`railButton`).
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
   (`_todosBodyToolbar`): the filter is drawn as the calendar body draws it, its button or its chips
   in the heading row, since it hides lists there too. The To-dos body folds the chips where its own
-  heading row cannot hold them (`_foldLegendInTodos`), and only the calendar body unfolds them, a
-  frame after the card returns to it, so the plan never flips between bodies. The magnifier finds the to-dos, the heading row holds the
+  heading row cannot hold them (`_foldLegendInTodos`). It never unfolds them by itself: they come
+  back where what they are drawn with changes, the width among it, or a frame after the card
+  returns to the calendar, so a switch of bodies alone never flips the plan. The magnifier finds the to-dos, the heading row holds the
   title and the chips, and + adds a to-do to a list the filter shows (`todoAdd`,
   `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
   body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
