@@ -75,6 +75,8 @@ const SHEET_CLOSE_PX = 120;
 const SHEET_CLOSE_SHARE = 0.25;
 const SHEET_FLICK_PX = 24;
 const SHEET_FLICK_SPEED = 0.6;
+/** A flick is the speed at the end; held still longer than this before letting go, it is none. */
+const SHEET_FLICK_STALE_MS = 100;
 
 /** What takes a press of its own, so a drag never starts on it. */
 const SHEET_CONTROLS =
@@ -580,8 +582,9 @@ export const shellStyles = css`
   }
   /* The grabber's box is the panel's whole top strip, reaching its edges and the 14px of padding
      above it, so a finger finds it; the bar is drawn in the middle, where it always stood: 14px
-     down, 5px tall, 9px above the next row. It and a head marked data-sheet-drag leave the
-     gesture to the drag that closes the sheet (_onSheetDown). */
+     down, 5px tall, 9px above the next row. In a sheet it and a head marked data-sheet-drag
+     leave the gesture to the drag that closes the sheet (_onSheetDown); a popover has no
+     handle, and its head keeps the browser's pinch-zoom. */
   .grabber {
     position: relative;
     flex: none;
@@ -600,8 +603,8 @@ export const shellStyles = css`
     border-radius: 3px;
     background: var(--dim);
   }
-  .grabber,
-  [data-sheet-drag] {
+  .sheet .grabber,
+  .sheet [data-sheet-drag] {
     touch-action: none;
   }
   /* The beak hangs off the dialog, not the panel, whose scrolling would clip it. Its box is a
@@ -1450,6 +1453,7 @@ export abstract class PopoverShell extends LitElement {
     window.addEventListener('pointermove', this._onSheetMove, true);
     window.addEventListener('pointerup', this._onSheetUp, true);
     window.addEventListener('pointercancel', this._onSheetUp, true);
+    window.addEventListener('lostpointercapture', this._onSheetUp, true);
   };
 
   private readonly _onSheetMove = (ev: PointerEvent): void => {
@@ -1475,7 +1479,8 @@ export abstract class PopoverShell extends LitElement {
     if (!drag || ev.pointerId !== drag.id) return;
     const height = this._panel?.getBoundingClientRect().height ?? 0;
     const far = drag.offset >= Math.min(SHEET_CLOSE_PX, height * SHEET_CLOSE_SHARE);
-    const flicked = drag.offset >= SHEET_FLICK_PX && drag.speed >= SHEET_FLICK_SPEED;
+    const speed = ev.timeStamp - drag.prevAt > SHEET_FLICK_STALE_MS ? 0 : drag.speed;
+    const flicked = drag.offset >= SHEET_FLICK_PX && speed >= SHEET_FLICK_SPEED;
     this._endDrag(ev.type === 'pointerup' && drag.moved && (far || flicked));
   };
 
@@ -1491,6 +1496,7 @@ export abstract class PopoverShell extends LitElement {
     window.removeEventListener('pointermove', this._onSheetMove, true);
     window.removeEventListener('pointerup', this._onSheetUp, true);
     window.removeEventListener('pointercancel', this._onSheetUp, true);
+    window.removeEventListener('lostpointercapture', this._onSheetUp, true);
     const panel = this._panel;
     if (!panel || !drag.moved) return;
     if (close) {
@@ -1517,6 +1523,8 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _finish(): boolean {
     this._wantOpen = false;
+    // A drag under way ends with the sheet, or its finger would go on moving whatever opens next.
+    this._endDrag(false);
     const animations = this._leave();
     const closedAtOnce = !animations.length && this._dialog?.open === true;
     if (animations.length) {
@@ -1547,6 +1555,7 @@ export abstract class PopoverShell extends LitElement {
   protected _closeNow(): void {
     // Before the modal closes, so its `close` is never taken for the browser's (`_onDialogClose`).
     this._guardScroll(false);
+    this._endDrag(false);
     const dialog = this._dialog;
     if (dialog?.open) {
       dialog.close();

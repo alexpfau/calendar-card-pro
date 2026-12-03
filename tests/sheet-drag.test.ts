@@ -15,6 +15,7 @@ import * as Search from '../src/utils/search';
 type Panel = HTMLElement & {
   hass?: Types.Hass;
   showDialog(params: SearchPanelParams): void;
+  closeDialog(): boolean;
   readonly updateComplete: Promise<boolean>;
 };
 
@@ -171,11 +172,53 @@ describe('dragging a sheet down', () => {
     expect(closed).not.toHaveBeenCalled();
   });
 
-  it('gives the gesture to the drag, not to the browser’s scrolling', async () => {
-    // happy-dom applies no stylesheet, so the rule is read from the shell's own.
+  it('gives the gesture to the drag in a sheet only, not to the browser’s scrolling', async () => {
+    // happy-dom applies no stylesheet, so the rules are read from the shell's own. A popover has
+    // no handle, and its head keeps the browser's pinch-zoom.
     const { shellStyles } = await import('../src/rendering/popover-shell');
-    expect(shellStyles.cssText).toMatch(
-      /\.grabber,\s*\[data-sheet-drag\]\s*\{\s*touch-action: none/,
-    );
+    const selectors = [
+      ...shellStyles.cssText.matchAll(/([^{}]+)\{[^{}]*touch-action:\s*none/g),
+    ].flatMap((match) => match[1].split(',').map((selector) => selector.trim()));
+    expect(selectors).toEqual(['.sheet .grabber', '.sheet [data-sheet-drag]']);
+  });
+
+  it('ends a drag when the sheet starts closing, so the finger moves nothing opened next', async () => {
+    const { el, root, panel, closed } = await open();
+
+    pointer('pointerdown', root.querySelector('.grabber')!, 100);
+    pointer('pointermove', window, 160);
+    el.closeDialog();
+    expect(closed).toHaveBeenCalledTimes(1);
+    pointer('pointermove', window, 400);
+    pointer('pointerup', window, 400);
+
+    expect(panel.style.transform).toBe('');
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a drag when the finger loses its capture', async () => {
+    const { root, panel, closed } = await open();
+
+    pointer('pointerdown', root.querySelector('.grabber')!, 100);
+    pointer('pointermove', window, 160);
+    pointer('lostpointercapture', window, 160);
+    pointer('pointermove', window, 400);
+    pointer('pointerup', window, 400);
+
+    expect(panel.style.transform).toBe('');
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('counts a flick by its speed at the end: held still, a short pull is only a pull', async () => {
+    const { root, panel, closed } = await open();
+
+    pointer('pointerdown', root.querySelector('.grabber')!, 100);
+    vi.advanceTimersByTime(20);
+    pointer('pointermove', window, 140);
+    vi.advanceTimersByTime(600);
+    pointer('pointerup', window, 140);
+
+    expect(panel.style.transform).toBe('');
+    expect(closed).not.toHaveBeenCalled();
   });
 });
