@@ -9,6 +9,7 @@ import {
   LABEL_ICON_SOURCE,
   LABEL_IMAGE_SOURCE,
   LABEL_TYPE,
+  VISIBILITY,
   entityConfigKeys,
   labelFamily,
   labelFamilyFor,
@@ -23,6 +24,12 @@ export const SHOW_IN_CALENDAR = 'todo_list:show_in_calendar';
 
 /** Lane Name, the field a card whose layouts draw no lanes withholds (spec §5). */
 export const LANE = 'todo_list:lane';
+
+/**
+ * Who Sees It: the list's own visibility conditions, which replace its calendar's (backlog item
+ * 671). Drawn as Home Assistant's Visibility editor where it is defined, as a calendar's is.
+ */
+export const LIST_VISIBILITY = `todo_list:${VISIBILITY}`;
 
 /** Calendar, the field a card with lists alone withholds (backlog item 481). */
 export const LINK_CALENDAR = 'todo_list:link_calendar';
@@ -85,8 +92,8 @@ export function todoListConfigKeys(name: string): ReadonlyArray<string> {
 /**
  * A list's fields: its name, then whom it belongs to, a calendar it follows or a lane of its own,
  * and that calendar or the lane's name; its color, then its label as a calendar's page offers one,
- * then whether its dated to-dos appear on calendar days. The color is drawn as the editor's own
- * color control (`schemas/common.ts` › `color`).
+ * then whether its dated to-dos appear on calendar days, then who sees it. The color is drawn as
+ * the editor's own color control (`schemas/common.ts` › `color`).
  *
  * @param language - Effective language code, which names the dropdowns' options
  * @returns The schema, the label's value as plain text and both of Belongs To's fields until
@@ -103,6 +110,7 @@ export function buildTodoListSchema(language = 'en'): HaFormSchema[] {
     color('color'),
     ...titled(labelFamily(language)),
     bool('show_in_calendar'),
+    { name: VISIBILITY, selector: { object: {} } },
   ];
 }
 

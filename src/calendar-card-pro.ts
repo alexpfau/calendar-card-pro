@@ -484,6 +484,25 @@ function sameCalendars(hidden: ReadonlySet<string>, ids: ReadonlyArray<string>):
 /** No lanes: the layout on screen draws none (`_shownLanes`). */
 const NO_LANES: ReadonlyArray<Lanes.Lane> = Object.freeze([]);
 
+/**
+ * The lists that make a lane their own, without those the viewer's visibility conditions hide, so
+ * a lane of a hidden list's own takes no room and is not drawn (backlog item 671).
+ *
+ * @param lists - `_laneLists`
+ * @param gone - The lists the conditions hide
+ * @returns The lists shown
+ */
+function shownLaneLists(
+  lists: Types.Config['todo_lists'],
+  gone: ReadonlySet<string>,
+): Types.Config['todo_lists'] {
+  if (gone.size === 0 || !Array.isArray(lists)) return lists;
+  return lists.filter((list) => !gone.has(typeof list === 'string' ? list : String(list.entity)));
+}
+
+/** No lists to judge: a card without lists. */
+const NO_LIST_ENTRIES: ReadonlyArray<Visibility.ListEntry> = Object.freeze([]);
+
 /** The window a load drawn was asked for (`_loadedWindowShown`), as its load config names it. */
 interface LoadedWindow {
   /** The load's `start_date`: the configuration's own, or for a month's load its first day. */
@@ -1901,6 +1920,7 @@ class CalendarCardPro extends LitElement {
         const lists = new Set(this._todoSetup.lists);
         return [...this._activeHiddenCalendars].filter((id) => lists.has(id));
       },
+      goneLists: () => this._visibility.lists,
       openTodos: (destination) => this._showTodos(true, { destination }),
       openSearchSidebar: () => {
         if (!this._drawsSidebar && this._drawsTodosButton) this._toggleLeft();
@@ -2022,7 +2042,11 @@ class CalendarCardPro extends LitElement {
    * the configured one, whatever this device chose (spec §8.2).
    */
   private get _showsTodos(): boolean {
-    if (!this._isBeingEdited) return this._todosShown;
+    // A mixed card whose lists this viewer's conditions all hide is a calendar for them; their
+    // choice of body is kept for when a list shows again (backlog item 671).
+    if (!this._isBeingEdited) {
+      return this._todosShown && (this._listsShown || this._todoSetup.kind !== 'mixed');
+    }
     const setup = this._todoSetup;
     return setup.kind === 'todo-only' || setup.startsOnTodos;
   }
@@ -2137,6 +2161,18 @@ class CalendarCardPro extends LitElement {
    * that load to end before it shows how it went (`_requestRefresh`).
    */
   private _refreshAwaitsLoad: { ticket: number; startedAt: number } | null = null;
+
+  /** The setup as a viewer who sees no list meets it (`_viewerSetup`), and the one it was made from. */
+  private _unreachableSetup?: { from: TodoConfig.TodoSetup; setup: TodoConfig.TodoSetup };
+
+  /** The lists as far as their visibility goes (`_listEntries`), and what they were read from. */
+  private _listEntriesCache?: {
+    source: unknown;
+    lists: ReadonlyArray<Visibility.ListEntry>;
+  };
+
+  /** Every id the visibility conditions take off the card (`_goneIds`), and from what judgment. */
+  private _goneIdsCache?: { visibility: Visibility.EntryVerdicts; ids: ReadonlySet<string> };
 
   /** The lists that make a lane their own (`_laneLists`), and what they were read from. */
   private _laneListsCache?: {
@@ -2913,19 +2949,66 @@ class CalendarCardPro extends LitElement {
   private _refreshVisibility(): void {
     const next = this._isBeingEdited
       ? Visibility.NO_VERDICTS
-      : Visibility.judgeEntries(this.config.entities ?? [], {
-          hass: this.hass,
-          now: Date.now(),
-          matches: mediaMatches,
-          core: (key) => this._coreConditions.answer(key, this.hass),
-        });
+      : Visibility.judgeEntries(
+          this.config.entities ?? [],
+          {
+            hass: this.hass,
+            now: Date.now(),
+            matches: mediaMatches,
+            core: (key) => this._coreConditions.answer(key, this.hass),
+          },
+          this._listEntries,
+        );
     this._visibilityChanged = !Visibility.sameVerdicts(next, this._visibility);
     if (this._visibilityChanged) {
+      const listsShown = this._listsShown;
       this._visibility = next;
       Logger.debug(
-        `Visibility: ${next.hidden.size} entr${next.hidden.size === 1 ? 'y' : 'ies'} hidden`,
+        `Visibility: ${next.hidden.size} entr${next.hidden.size === 1 ? 'y' : 'ies'} and ` +
+          `${next.lists.size} list${next.lists.size === 1 ? '' : 's'} hidden`,
       );
+      // A viewer who now sees a list, or no longer sees any, gains or loses the sidebar.
+      if (this._listsShown !== listsShown && this._cardWidthPx !== null) this._reconcileDock();
     }
+  }
+
+  /**
+   * The card's lists as far as their visibility goes (backlog item 671): the opener's in the
+   * full-size overlay, as `todos.js` reads them; none on a card without lists.
+   */
+  private get _listEntries(): ReadonlyArray<Visibility.ListEntry> {
+    if (this._todoSetup.kind === 'none') return NO_LIST_ENTRIES;
+    const source = this.overlayFrame?.todos?.lists ?? this.config.todo_lists;
+    const cache = this._listEntriesCache;
+    if (cache && cache.source === source) return cache.lists;
+    const lists = this.overlayFrame?.todos?.lists ?? TodoConfig.listVisibility(source);
+    this._listEntriesCache = { source, lists };
+    return lists;
+  }
+
+  /**
+   * Every id the visibility conditions take off the card for this viewer: the calendars every
+   * entry of which they hide, and the lists they hide (backlog item 671). The filter neither
+   * lists nor counts them, and keeps what it was set to for when they show again.
+   */
+  private get _goneIds(): ReadonlySet<string> {
+    const visibility = this._visibility;
+    if (visibility.lists.size === 0) return visibility.calendars;
+    const cache = this._goneIdsCache;
+    if (cache?.visibility === visibility) return cache.ids;
+    const ids = new Set([...visibility.calendars, ...visibility.lists]);
+    this._goneIdsCache = { visibility, ids };
+    return ids;
+  }
+
+  /**
+   * Whether this viewer sees a list of the card: one its visibility conditions do not hide. A card
+   * whose conditions hide every list draws no sidebar, `◧` or To-dos view for them, as a card
+   * without lists would not (backlog item 671).
+   */
+  private get _listsShown(): boolean {
+    const gone = this._visibility.lists;
+    return gone.size === 0 || this._todoSetup.lists.some((id) => !gone.has(id));
   }
 
   /**
@@ -2955,7 +3038,7 @@ class CalendarCardPro extends LitElement {
     const visibility = this._visibility;
     if (!ViewConfig.asksForLanes(config)) return config;
     const lists = this._laneLists(config);
-    if (visibility.hidden.size === 0 && lists === config.todo_lists) return config;
+    if (visibility === Visibility.NO_VERDICTS && lists === config.todo_lists) return config;
 
     const cache = this._fitConfigCache;
     if (cache && cache.config === config && cache.visibility === visibility) return cache.fitted;
@@ -2966,7 +3049,7 @@ class CalendarCardPro extends LitElement {
         visibility.hidden.size === 0
           ? config.entities
           : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
-      todo_lists: lists,
+      todo_lists: shownLaneLists(lists, visibility.lists),
     };
     this._fitConfigCache = { config, visibility, fitted };
     return fitted;
@@ -3026,7 +3109,14 @@ class CalendarCardPro extends LitElement {
         ? config.entities
         : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility));
     const lanes = Lanes.shownLanes(
-      Lanes.laneUniverse({ ...config, entities, todo_lists: this._laneLists(config) }, view),
+      Lanes.laneUniverse(
+        {
+          ...config,
+          entities,
+          todo_lists: shownLaneLists(this._laneLists(config), visibility.lists),
+        },
+        view,
+      ),
       hidden,
     );
     this._shownLanesCache = { config, view, visibility, hidden, lanes };
@@ -3247,7 +3337,7 @@ class CalendarCardPro extends LitElement {
   private get _legendHidesAShownCalendar(): boolean {
     const hidden = this._activeHiddenCalendars;
     if (hidden.size === 0) return false;
-    const gone = this._visibility.calendars;
+    const gone = this._goneIds;
     return gone.size === 0 || [...hidden].some((id) => !gone.has(id));
   }
 
@@ -3260,7 +3350,7 @@ class CalendarCardPro extends LitElement {
   private get _legendDiffersFromStart(): boolean {
     const hidden = this._activeHiddenCalendars;
     const start = this._isBeingEdited ? [] : this._startHiddenCalendars();
-    const gone = this._visibility.calendars;
+    const gone = this._goneIds;
     return (
       [...hidden].some((id) => !gone.has(id) && !start.includes(id)) ||
       start.some((id) => !gone.has(id) && !hidden.has(id))
@@ -3279,14 +3369,14 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The calendars the legend lists now: those the configuration lists in it, without those the
-   * visibility conditions hide.
+   * The calendars and lists the legend lists now: those the configuration lists in it, without
+   * those the visibility conditions hide.
    *
    * @returns Entity ids
    */
   private _legendCalendarIds(): string[] {
     const ids = this._filterIds;
-    const gone = this._visibility.calendars;
+    const gone = this._goneIds;
     return gone.size === 0 ? ids : ids.filter((id) => !gone.has(id));
   }
 
@@ -3492,7 +3582,7 @@ class CalendarCardPro extends LitElement {
    * @returns The switcher, or undefined for none
    */
   private _minimalSwitcher(): Toolbar.ViewSwitcher | undefined {
-    const setup = this._todoSetup;
+    const setup = this._viewerSetup;
     if (setup.kind !== 'mixed' || !setup.reachable) {
       return undefined;
     }
@@ -3722,7 +3812,7 @@ class CalendarCardPro extends LitElement {
    * button. Read from the width alone, so a change of height never moves the plan (spec §7.10).
    */
   private get _reservesTodosSlot(): boolean {
-    const setup = this._todoSetup;
+    const setup = this._viewerSetup;
     const toolbar = Config.resolveToolbar(this.config);
     if (this._drawsTodosButton || !toolbar.show || !toolbar.todos) return false;
     const reachable = setup.kind === 'todo-only' || (setup.kind === 'mixed' && setup.reachable);
@@ -3800,7 +3890,7 @@ class CalendarCardPro extends LitElement {
    * before `todos.js` has counted.
    */
   private get _keepsTodoAddRoom(): boolean {
-    const setup = this._todoSetup;
+    const setup = this._viewerSetup;
     if (setup.kind !== 'mixed' || !setup.reachable) {
       return false;
     }
@@ -3818,7 +3908,13 @@ class CalendarCardPro extends LitElement {
   /** Whether the calendar body draws `◧`: where the sidebar docks, on a toolbar that keeps it. */
   private get _drawsTodosButton(): boolean {
     const toolbar = Config.resolveToolbar(this.config);
-    return this._todoSetup.kind === 'mixed' && this._docked && toolbar.show && toolbar.todos;
+    return (
+      this._todoSetup.kind === 'mixed' &&
+      this._listsShown &&
+      this._docked &&
+      toolbar.show &&
+      toolbar.todos
+    );
   }
 
   /**
@@ -3836,8 +3932,9 @@ class CalendarCardPro extends LitElement {
     const before = `${this._docked}${this._sidebarShown}`;
     // The left column is the sidebar beside the calendar and the rail beside the To-dos view, one
     // state for both, so a switch moves neither it nor the title over the pane (spec §6.3, §7.2).
-    const docks = setup.kind === 'mixed';
-    const rails = setup.kind !== 'none';
+    // Nothing docks for a viewer whose conditions hide every list (backlog item 671).
+    const docks = setup.kind === 'mixed' && this._listsShown;
+    const rails = setup.kind !== 'none' && this._listsShown;
     if (!docks && !rails) {
       this._docked = this._sidebarShown = false;
       return before !== 'falsefalse';
@@ -5350,7 +5447,14 @@ class CalendarCardPro extends LitElement {
    * (`_refreshVisibility`).
    */
   private _syncVisibilityWatch(): void {
-    const entities = this.isConnected && !this._isBeingEdited ? (this.config?.entities ?? []) : [];
+    // A list's own conditions are watched as a calendar entry's are (backlog item 671).
+    const entities =
+      this.isConnected && !this._isBeingEdited
+        ? [
+            ...(this.config?.entities ?? []),
+            ...this._listEntries.filter((list) => list.visibility !== undefined),
+          ]
+        : [];
 
     this._coreConditions.sync(this.hass, Visibility.entriesCoreConditions(entities));
 
@@ -7797,17 +7901,22 @@ class CalendarCardPro extends LitElement {
     // screen (`_homeHasEvents`), as it was before the card could switch views. A calendar its
     // visibility conditions hide is not on the card for this viewer: neither its events nor its
     // failure keep the card, and the legend hiding it changes nothing.
+    // A card of lists alone whose every list this viewer's conditions hide holds nothing for
+    // them, and hides as a card whose own conditions fail does (backlog item 671).
+    const listsGone =
+      this._todoSetup.kind === 'todo-only' && !this._listsShown && !this.preview && !this.editMode;
     const shouldHide =
-      this.config.hide_when_empty === true &&
-      this._todoSetup.kind === 'none' &&
-      this._pageRequested === null &&
-      this._pageShown === null &&
-      !this._legendHidesAShownCalendar &&
-      !this.preview &&
-      !this.editMode &&
-      !isErrorState &&
-      this._shownFailures.length === 0 &&
-      !this._homeHasEvents();
+      listsGone ||
+      (this.config.hide_when_empty === true &&
+        this._todoSetup.kind === 'none' &&
+        this._pageRequested === null &&
+        this._pageShown === null &&
+        !this._legendHidesAShownCalendar &&
+        !this.preview &&
+        !this.editMode &&
+        !isErrorState &&
+        this._shownFailures.length === 0 &&
+        !this._homeHasEvents());
 
     if (this.hidden === shouldHide) {
       return;
@@ -14717,7 +14826,21 @@ class CalendarCardPro extends LitElement {
 
   /** What the switcher draws: its layouts, and To-dos on a card that offers them. */
   private get _switcherEntries(): ReadonlyArray<Types.SwitcherEntry> {
-    return Config.switcherEntries(this.config, this._todoSetup);
+    return Config.switcherEntries(this.config, this._viewerSetup);
+  }
+
+  /**
+   * The card's setup as this viewer meets it: its own, but with the To-dos view out of reach where
+   * the viewer's conditions hide every list, as on a card that does not offer it (backlog item 671).
+   * Read only for what the viewer can reach; what the card stores and filters reads its own setup.
+   */
+  private get _viewerSetup(): TodoConfig.TodoSetup {
+    const setup = this._todoSetup;
+    if (!setup.reachable || this._listsShown) return setup;
+    if (this._unreachableSetup?.from !== setup) {
+      this._unreachableSetup = { from: setup, setup: { ...setup, reachable: false } };
+    }
+    return this._unreachableSetup.setup;
   }
 
   /**

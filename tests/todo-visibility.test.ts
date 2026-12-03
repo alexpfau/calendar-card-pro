@@ -1,0 +1,259 @@
+/**
+ * Visibility conditions on to-do lists (backlog item 671): a list its own conditions hide, or the
+ * calendar it follows, is off the card for that viewer, on every surface and for every write; its
+ * own conditions replace its calendar's; a viewer who sees no list gets no sidebar, `◧` or To-dos
+ * view, and a card of lists alone hides. Drawn on a real card with the real `todos.js`; only Home
+ * Assistant is a fake.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const ANNA = 'calendar.anna';
+const BEN = 'calendar.ben';
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+
+const LISTS = {
+  [CHORES]: { state: '2', attributes: { supported_features: 127, friendly_name: 'Chores' } },
+  [SHOPPING]: { state: '2', attributes: { supported_features: 127, friendly_name: 'Shopping' } },
+};
+const CHORE_ITEMS = [pushed('b1', 'Bins out', { due: '2026-11-20' }), pushed('d1', 'Dust')];
+const SHOPPING_ITEMS = [pushed('m1', 'Milk', { due: '2026-11-20' }), pushed('e1', 'Eggs')];
+
+const BEN_ONLY = [{ condition: 'user', users: ['u-ben'] }];
+const ANNA_ONLY = [{ condition: 'user', users: ['u-anna'] }];
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  updateComplete: Promise<unknown>;
+};
+
+/** Home Assistant with two lists and two calendars, signed in as someone. */
+function home(user = 'u-anna') {
+  const fake = fakeTodoHass({ lists: LISTS });
+  const calendar = (id: string, name: string) => ({
+    entity_id: id,
+    state: 'off',
+    attributes: { friendly_name: name, supported_features: 0 },
+    last_changed: '2026-11-20T08:00:00Z',
+  });
+  const hass = {
+    ...fake.hass,
+    states: { ...fake.hass.states, [ANNA]: calendar(ANNA, 'Anna'), [BEN]: calendar(BEN, 'Ben') },
+    user: { id: user },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+  } as unknown as Types.Hass;
+  return { fake, hass };
+}
+
+type Home = ReturnType<typeof home>;
+
+let recorder: Recorder;
+
+beforeEach(() => {
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  recorder.install();
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  recorder.uninstall();
+});
+
+/** Mounts a card at a width, measured, `todos.js` in, both lists delivered. */
+async function mount(config: Record<string, unknown>, at: Home, width = 1200): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA],
+    view: 'month',
+    toolbar: { show: true, legend: 'chips' },
+    ...config,
+  });
+  card.hass = at.hass;
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, width);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await settle([card]);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle([card]);
+  at.fake.push(CHORES, CHORE_ITEMS);
+  at.fake.push(SHOPPING, SHOPPING_ITEMS);
+  await settle([card]);
+  return card;
+}
+
+/** Signs someone else in on the same Home Assistant. */
+async function signIn(card: Card, at: Home, user: string): Promise<void> {
+  card.hass = { ...at.hass, user: { id: user } } as Types.Hass;
+  await settle([card]);
+}
+
+const $ = (card: Card, selector: string) => card.shadowRoot!.querySelector<HTMLElement>(selector);
+const $$ = (card: Card, selector: string) => [
+  ...card.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+];
+
+async function press(card: Card, selector: string): Promise<void> {
+  const target = $(card, selector);
+  expect(target, selector).not.toBeNull();
+  target!.click();
+  await settle([card]);
+}
+
+/** The sidebar's list blocks, by list. */
+const blocks = (card: Card) =>
+  $$(card, '.todo-sb-block[data-block-key^="list:"]').map((block) => block.dataset.blockKey);
+/** The filter's chips, by what each hides. */
+const chips = (card: Card) => $$(card, '.legend-chip').map((chip) => chip.dataset.calendar);
+/** The To-dos view's board, by list name. */
+const board = (card: Card) =>
+  $$(card, '.todo-board-card').map((list) => list.getAttribute('aria-label'));
+
+describe('a list under visibility conditions (671)', () => {
+  it('is off the card for a viewer its own conditions hide it from, and back for one they show it to', async () => {
+    const at = home('u-anna');
+    const card = await mount(
+      { todo_lists: [CHORES, { entity: SHOPPING, visibility: BEN_ONLY }] },
+      at,
+    );
+    expect(blocks(card)).toEqual([`list:${CHORES}`]);
+    expect(chips(card)).toEqual([ANNA, CHORES]);
+    await press(card, '[data-view="todos"]');
+    expect(board(card)).toEqual(['Chores']);
+    expect($$(card, '.todo-rail-row').map((row) => row.dataset.at)).toEqual([`list:${CHORES}`]);
+
+    await signIn(card, at, 'u-ben');
+    expect(board(card)).toEqual(['Chores', 'Shopping']);
+    expect(chips(card)).toEqual([ANNA, CHORES, SHOPPING]);
+  });
+
+  it('follows the conditions of the calendar it belongs to, which its own replace', async () => {
+    const at = home('u-anna');
+    const card = await mount(
+      {
+        entities: [ANNA, { entity: BEN, visibility: BEN_ONLY }],
+        todo_lists: [
+          { entity: CHORES, link_calendar: BEN },
+          { entity: SHOPPING, link_calendar: BEN, visibility: ANNA_ONLY },
+        ],
+      },
+      at,
+    );
+    // Chores follows Ben's calendar, hidden from Anna; Shopping's own conditions show it to her.
+    expect(blocks(card)).toEqual([`list:${SHOPPING}`]);
+    await signIn(card, at, 'u-ben');
+    expect(blocks(card)).toEqual([`list:${CHORES}`]);
+  });
+
+  it('leaves a viewer who sees no list a calendar: no sidebar, ◧ or To-dos, until one shows', async () => {
+    const at = home('u-anna');
+    const card = await mount(
+      {
+        todo_lists: [
+          { entity: CHORES, visibility: BEN_ONLY },
+          { entity: SHOPPING, visibility: BEN_ONLY },
+        ],
+      },
+      at,
+    );
+    expect($(card, '.todo-sidebar')).toBeNull();
+    expect($(card, '.todos-button')).toBeNull();
+    expect($(card, '[data-view="todos"]')).toBeNull();
+    expect(chips(card)).toEqual([ANNA]);
+
+    await signIn(card, at, 'u-ben');
+    expect($(card, '.todo-sidebar')).not.toBeNull();
+    expect($(card, '.todos-button')).not.toBeNull();
+    expect($(card, '[data-view="todos"]')).not.toBeNull();
+  });
+
+  it('draws the calendar for a viewer whose last list hides while the To-dos view shows', async () => {
+    const at = home('u-ben');
+    const card = await mount({ todo_lists: [{ entity: CHORES, visibility: BEN_ONLY }] }, at);
+    await press(card, '[data-view="todos"]');
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+    await signIn(card, at, 'u-anna');
+    expect($(card, '.todo-view-surface')).toBeNull();
+    expect($(card, '[data-view="todos"]')).toBeNull();
+  });
+
+  it('hides a card of lists alone whose every list its conditions hide', async () => {
+    const at = home('u-anna');
+    const card = await mount(
+      { entities: [], todo_lists: [{ entity: CHORES, visibility: BEN_ONLY }], title: 'Chores' },
+      at,
+    );
+    expect(card.hidden).toBe(true);
+    await signIn(card, at, 'u-ben');
+    expect(card.hidden).toBe(false);
+  });
+
+  it('sends no check-off to a list its conditions hid while the check-off was held', async () => {
+    const at = home('u-ben');
+    const card = await mount(
+      { todo_lists: [CHORES, { entity: SHOPPING, visibility: BEN_ONLY }] },
+      at,
+    );
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    await press(card, `[data-key="${CSS.escape(`uid\n${SHOPPING}\ne1`)}"] input`);
+    await signIn(card, at, 'u-anna');
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('draws no lane of its own for a list its conditions hide', async () => {
+    const at = home('u-anna');
+    const card = await mount(
+      {
+        view: 'list',
+        lanes: true,
+        todo_lists: [CHORES, { entity: SHOPPING, lane: 'Errands', visibility: BEN_ONLY }],
+      },
+      at,
+    );
+    const lanes = () => [...new Set($$(card, '[data-lane]').map((lane) => lane.dataset.lane))];
+    expect(lanes()).not.toContain('Errands');
+    await signIn(card, at, 'u-ben');
+    expect(lanes()).toContain('Errands');
+  });
+
+  it('shows every list while the card is being edited', async () => {
+    const at = home('u-anna');
+    const card = await mount(
+      { todo_lists: [CHORES, { entity: SHOPPING, visibility: BEN_ONLY }] },
+      at,
+    );
+    (card as unknown as { editMode: boolean }).editMode = true;
+    await settle([card]);
+    expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
+  });
+});

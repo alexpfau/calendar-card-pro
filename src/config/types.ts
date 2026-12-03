@@ -1357,6 +1357,7 @@ export interface TodoListEntry {
   label_type?: unknown;
   label_icon_color?: unknown;
   link_calendar?: unknown;
+  visibility?: unknown;
 }
 
 /**
@@ -1409,6 +1410,15 @@ export interface TodoListConfig {
    * it is drawn in where `lane` is unset.
    */
   link_calendar?: string;
+  /**
+   * Home Assistant's visibility conditions for the list, as a calendar entry's `visibility` takes
+   * them (`utils/visibility.ts`), a condition naming no entity reading the list. The list shows only
+   * while every one holds, and is hidden otherwise as though it were not on the card. Unset, it
+   * follows the calendar `link_calendar` names, hidden where every entry of that calendar is; its
+   * own conditions, where it has any, replace that calendar's. Not applied while the card is edited
+   * (backlog item 671).
+   */
+  visibility?: VisibilityCondition[];
 }
 
 /** A to-do list as the card that holds it reads it: with what its `link_calendar` resolved to. */

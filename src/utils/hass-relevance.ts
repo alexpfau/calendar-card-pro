@@ -17,6 +17,7 @@
  * actually reads.
  */
 import * as Visibility from './visibility';
+import { listVisibility } from '../config/todo-config';
 import type * as Types from '../config/types';
 
 /** An entity id: a domain, a dot, an object id. Loose on purpose, as a miss costs a stale render. */
@@ -75,7 +76,11 @@ export function watchedEntityIds(
   const named = configEntityIds(config);
   let usesLocation = usesLocationByConfig.get(config);
   if (usesLocation === undefined) {
-    usesLocation = Visibility.entriesUseLocation(config.entities ?? []);
+    // A to-do list's own conditions read the viewer's person as a calendar's do (backlog item 671).
+    usesLocation = Visibility.entriesUseLocation([
+      ...(config.entities ?? []),
+      ...listVisibility(config.todo_lists),
+    ]);
     usesLocationByConfig.set(config, usesLocation);
   }
   if (!usesLocation) return named;

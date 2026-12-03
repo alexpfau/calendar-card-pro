@@ -13,8 +13,9 @@
 
 import type * as Types from './types';
 import { VIEWS } from './views';
-import { isTodoListId } from '../todos/id';
+import { CALENDAR_ID, isTodoListId } from '../todos/id';
 import { isConfigBlock } from '../utils/helpers';
+import { type ListEntry, normalizeVisibility } from '../utils/visibility';
 
 /** A card's kind, from its configuration alone. */
 export type TodoKind = 'none' | 'mixed' | 'todo-only';
@@ -101,6 +102,30 @@ export function todoListIds(value: unknown): string[] {
     if (isTodoListId(id) && !ids.includes(id)) ids.push(id);
   }
   return ids;
+}
+
+/**
+ * Each list `todo_lists` names, as far as its visibility goes (backlog item 671): its first
+ * entry's own conditions, and the calendar it follows, read as `todos/config.ts` ›
+ * `normalizeTodoLists` reads them.
+ *
+ * @param value - `todo_lists` as written
+ * @returns The lists, in order, once each
+ */
+export function listVisibility(value: unknown): ListEntry[] {
+  const lists: ListEntry[] = [];
+  for (const item of typeof value === 'string' ? [value] : Array.isArray(value) ? value : []) {
+    const id: unknown = isConfigBlock(item) ? item.entity : item;
+    if (!isTodoListId(id) || lists.some((list) => list.entity === id)) continue;
+    const block = isConfigBlock(item) ? item : {};
+    const link = typeof block.link_calendar === 'string' ? block.link_calendar.trim() : '';
+    lists.push({
+      entity: id,
+      visibility: normalizeVisibility(block.visibility),
+      link_calendar: CALENDAR_ID.test(link) ? link : undefined,
+    });
+  }
+  return lists;
 }
 
 /**

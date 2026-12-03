@@ -25,6 +25,7 @@ import {
   formsOf,
   goEntry,
   keysOf,
+  lastConfig,
   mountEditor,
   openPanels,
   valueOf,
@@ -213,6 +214,25 @@ describe("which editor a calendar entry's page shows", () => {
       name: 'Conditions, Set',
       described: [EDITOR_STRINGS['entity.visibility.helper']],
     });
+  });
+
+  it("shows a list's conditions in the YAML box too where Home Assistant's editor is not defined (671)", async () => {
+    const element = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        entities: [ANNA],
+        todo_lists: [{ entity: 'todo.chores', visibility: CONDITIONS }],
+      },
+      { hass: HASS },
+    );
+    const root = element.shadowRoot!;
+    root.querySelector<HTMLElement>('[data-focus="todo-row:0"]')!.click();
+    await element.updateComplete;
+    expect(root.querySelector('.todo-list-page ha-card-conditions-editor')).toBeNull();
+    const form = root.querySelector<HTMLElement & { data: Record<string, unknown> }>(
+      '.todo-list-page [data-field="todo_list:visibility"] ha-form',
+    );
+    expect(form?.data.visibility).toEqual(CONDITIONS);
   });
 
   it('shows the YAML box where an element of that name lacks the conditions property', async () => {
@@ -494,5 +514,61 @@ describe('the line under Who Sees It', () => {
     expect(field).not.toBeNull();
     expect(root.activeElement).toBe(field);
     expect(reported).toBe(0);
+  });
+});
+
+describe("a list's Who Sees It (671)", () => {
+  const CHORES = 'todo.chores';
+
+  /** An editor on a card with one list, its page open, Home Assistant's editor defined. */
+  async function listPage(list: unknown) {
+    if (!customElements.get('ha-card-conditions-editor')) {
+      class ConditionsEditorStub extends LitElement {
+        static override properties = {
+          hass: { attribute: false },
+          conditions: { attribute: false },
+        };
+      }
+      customElements.define('ha-card-conditions-editor', ConditionsEditorStub);
+    }
+    const element = await mountEditor(
+      { config_version: Config.CURRENT_CONFIG_VERSION, entities: [ANNA], todo_lists: [list] },
+      { hass: fakeHass({ localize: (key: string) => key }) },
+    );
+    const root = element.shadowRoot!;
+    root.querySelector<HTMLElement>('[data-focus="todo-row:0"]')!.click();
+    await element.updateComplete;
+    const editor = root.querySelector<HTMLElement & { conditions: unknown }>(
+      '.todo-list-page [data-field="todo_list:visibility"] ha-card-conditions-editor',
+    );
+    if (editor === null) throw new Error("the list's page draws no Visibility editor");
+    const send = async (value: unknown) => {
+      editor.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+      await element.updateComplete;
+    };
+    return { element, root, editor, send };
+  }
+
+  it("draws Home Assistant's Visibility editor with the list's conditions, and its own helper", async () => {
+    const { root, editor } = await listPage({ entity: CHORES, visibility: CONDITIONS });
+    expect(editor.conditions).toEqual(CONDITIONS);
+    expect(
+      [...root.querySelectorAll('.todo-list-page .page-group > .heading')].map((heading) =>
+        heading.textContent?.trim(),
+      ),
+    ).toContain('Who Sees It');
+    expect(EDITOR_STRINGS['todo_list.visibility.helper']).toContain(
+      'Without any, it follows the conditions of the calendar it belongs to.',
+    );
+  });
+
+  it('writes what it sends to that list alone, and nothing once the last is removed', async () => {
+    const { element, send } = await listPage({ entity: CHORES, name: 'Chores' });
+    await send(CONDITIONS);
+    expect(lastConfig(element)?.todo_lists).toEqual([
+      { entity: CHORES, name: 'Chores', visibility: CONDITIONS },
+    ]);
+    await send([]);
+    expect(lastConfig(element)?.todo_lists).toEqual([{ entity: CHORES, name: 'Chores' }]);
   });
 });

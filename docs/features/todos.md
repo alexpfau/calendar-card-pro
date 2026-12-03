@@ -143,6 +143,55 @@ todo_lists:
   of its own** for a lane's name, and **Neither** for nothing. Each choice writes only its own
   option and takes the other off. The page's label settings then show the calendar's label:
   changing one gives the list a label of its own, and **None** writes `label_type: none`.
+- **Who sees it:** the calendar's [conditions](#showing-a-list-under-conditions), where the list
+  sets none of its own.
+
+### Showing a List Under Conditions
+
+`visibility` shows a list only while Home Assistant conditions hold, as it does for a
+[calendar](/features/core-settings#showing-a-calendar-under-conditions), so one card can show each
+person their own to-dos. A list that [belongs to a calendar](#linking-a-list-to-a-calendar) and
+sets none follows that calendar's conditions.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - entity: calendar.anna
+    visibility:
+      - condition: user
+        users:
+          - 8a1c3f2e9b0d4c6a
+todo_lists:
+  - entity: todo.anna_chores
+    link_calendar: calendar.anna
+  - entity: todo.groceries
+    visibility:
+      - condition: screen
+        media_query: '(min-width: 1024px)'
+```
+
+| Option                    | Type | Default | Description                                                                                                                                             |
+| ------------------------- | ---- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `todo_lists → visibility` | list | -       | Home Assistant visibility conditions. The list shows only while all of them hold; unset, it follows the calendar `link_calendar` names, or always shows |
+
+- **A hidden list is off the card** for that viewer: off the calendar's days, the sidebar, the
+  [To-dos view](#the-to-dos-view), search, every count, the filter and its lanes, and nothing adds
+  to it, checks it off or changes it.
+- **Its own conditions replace its calendar's.** A list linked to Anna's calendar but given a
+  `screen` condition shows wherever the screen is wide, whoever is signed in.
+- A list linked to a calendar follows it only where every entry of that calendar is hidden, as the
+  card does for the calendar itself.
+- A condition that names no entity, such as `state`, reads the list: its state is its number of
+  open to-dos.
+- **Where every list is hidden**, the card has no sidebar, sidebar button or To-dos view for that
+  viewer, and a [card of lists alone](#a-card-of-to-do-lists-alone) hides.
+- The conditions take the shapes Home Assistant's own Visibility tab writes, and are judged as a
+  calendar's are; while you edit the card every list shows.
+- In the [visual editor](/features/editor#to-do-lists), **Who Sees It** on the list's page holds
+  them, in Home Assistant's own Visibility editor.
+- Conditions tidy a shared card and keep nothing private, as
+  [for a calendar](/features/core-settings#showing-a-calendar-under-conditions): the card still
+  loads the list, so it comes back the moment a condition changes.
 
 ## 📅 On Calendar Days
 

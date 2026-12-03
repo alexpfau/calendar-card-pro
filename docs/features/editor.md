@@ -767,8 +767,9 @@ asks for the **Calendar** whose label, color and lane the list
 once a layout draws [lanes](/features/lanes), and **Neither** for nothing. **Calendar** offers
 only the card's own calendars; one written in YAML that the card doesn't show stays chosen, with a
 note under it that the list takes nothing from it. Then its **Color**, its
-[label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, and **Show on
-Calendar Days**. Color reads
+[label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, **Who Sees It**
+with the list's [conditions](/features/todos#showing-a-list-under-conditions) in Home Assistant's
+own Visibility editor, and **Show on Calendar Days**. Color reads
 **Automatic** with the color the card picks for it until you choose one. **Label Type** picks the
 label's shape, and the fields after it follow it, as on a calendar's page: **Icon Source** with
 **Follow Home Assistant** takes the list's own icon. Under them, **What This

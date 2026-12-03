@@ -212,6 +212,12 @@ export interface TodoHost {
    */
   hiddenLists(): ReadonlyArray<string>;
   /**
+   * The lists this viewer's visibility conditions hide (backlog item 671): taken off the card as
+   * though it did not hold them, so no surface draws, counts, searches or writes to them. None
+   * while the card is edited.
+   */
+  goneLists(): ReadonlySet<string>;
+  /**
    * Shows the To-dos view and remembers it with its destination in one write, as a handoff does
    * (spec §8.7, §8.8); the view itself is told the destination by `todos.js`.
    */

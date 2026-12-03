@@ -1068,7 +1068,8 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
  * name, which its choice calls for, both withheld on a card with lists alone and the lane's name
  * where no layout draws lanes (spec §5); then its color, drawn on every list's page since every list
  * has one, then its label as a calendar's page offers one, the fields its shape calls for
- * (`schemas/todo-list.ts` › `todoListSchemaFor`); then whether its dated to-dos appear on calendar
+ * (`schemas/todo-list.ts` › `todoListSchemaFor`); then who sees it (backlog item 671), as a
+ * calendar's page asks right after its look; then whether its dated to-dos appear on calendar
  * days, which a card with lists alone withholds; then what the list can do, which no setting here
  * changes, so it holds facts rather than fields.
  */
@@ -1093,6 +1094,11 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
       ['todo_list:label', withMode('todo_list:label_type')],
       ['todo_list:label_icon_color', A],
     ],
+  },
+  {
+    // A calendar's heading for the same question, after its name and look as on a calendar's page.
+    key: 'heading.who_sees_it',
+    fields: [['todo_list:visibility', A]],
   },
   {
     key: 'heading.where_it_appears',

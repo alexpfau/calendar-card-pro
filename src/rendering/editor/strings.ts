@@ -848,6 +848,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Needs a lane to show in {layouts}. Choose one under Belongs To.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
+  // A list's Who Sees It, worded as a calendar's (`entity.visibility`), and saying what it replaces.
+  'todo_list.visibility': 'Conditions',
+  'todo_list.visibility.helper':
+    'Shows this list only while all of these conditions hold. Without any, it follows the conditions of the calendar it belongs to. Not applied while you edit the card.',
   'todo_list.lane': 'Lane Name',
   'todo_list.lane.helper':
     'Heads the list’s lane, after the calendars’ lanes. Lists with the same name share one.',
