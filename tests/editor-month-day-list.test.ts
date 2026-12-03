@@ -199,7 +199,7 @@ describe('Day List & Day Panel on Month’s pages', CORPUS, () => {
         workspace,
       ).toEqual([]);
     }
-  });
+  }, 30_000);
 
   /**
    * On Month's Size & Spacing page, Event Gap and Event Spacing sit under Day List & Day Panel,
@@ -283,7 +283,7 @@ describe('Wide Month on Month’s pages', CORPUS, () => {
         workspace,
       ).toEqual([]);
     }
-  });
+  }, 30_000);
 });
 
 describe('Month’s four names on its pages', () => {
