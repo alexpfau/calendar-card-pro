@@ -66,6 +66,17 @@ describe('normalizeTodoLists', () => {
     ]);
   });
 
+  it('reads visibility as a calendar entry’s: a list, one condition a list of one, empty none (671)', () => {
+    const user = { condition: 'user', users: ['u-ben'] };
+    expect(
+      normalizeTodoLists([
+        { entity: 'todo.a', visibility: [user] },
+        { entity: 'todo.b', visibility: user },
+        { entity: 'todo.c', visibility: [] },
+      ]).map((list) => list.visibility),
+    ).toEqual([[user], [user], undefined]);
+  });
+
   it('keeps the first of a repeated list and the order written', () => {
     expect(
       normalizeTodoLists(['todo.ben', { entity: 'todo.anna', name: 'Anna' }, 'todo.ben']).map(

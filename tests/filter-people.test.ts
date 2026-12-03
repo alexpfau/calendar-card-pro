@@ -71,7 +71,10 @@ function hass(): Types.Hass {
   } as unknown as Types.Hass;
 }
 
-/** Anna with two lists of hers, Ben left out of the filter, Leo hidden from this viewer. */
+/**
+ * Anna with two lists of hers, Ben left out of the filter, Leo hidden from this viewer while his
+ * list's own conditions, which replace his calendar's, show it.
+ */
 const ENTITIES = [
   ANNA,
   { entity: BEN, show_in_legend: false },
@@ -81,7 +84,12 @@ const TODO_LISTS = [
   { entity: CHORES, name: 'Anna', link_calendar: ANNA },
   { entity: HOMEWORK, name: 'Homework', link_calendar: ANNA },
   { entity: BEN_LIST, name: 'Ben', link_calendar: BEN },
-  { entity: LEO_LIST, name: 'Leo', link_calendar: LEO },
+  {
+    entity: LEO_LIST,
+    name: 'Leo',
+    link_calendar: LEO,
+    visibility: [{ condition: 'user', users: ['u-anna'] }],
+  },
   { entity: GROCERIES, name: 'Groceries' },
   { entity: LANE, name: 'Lane', lane: ANNA },
 ];

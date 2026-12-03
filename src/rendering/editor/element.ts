@@ -117,6 +117,7 @@ import {
   LANE_MODES,
   LANE_MODE_NAME,
   LINK_CALENDAR,
+  LIST_VISIBILITY,
   SHOW_IN_CALENDAR,
   buildTodoListSchema,
 } from './schemas/todo-list';
@@ -1272,9 +1273,12 @@ export class CalendarCardProEditor extends LitElement {
   /** Each field's Reset or Remove, worked out once per state of the editor (`_resetActionOf`). */
   private _actions?: { readonly from: ReadonlyArray<unknown>; readonly map: Map<string, unknown> };
 
-  /** What Home Assistant's Visibility editor last sent for each entry, by key (`_conditionsFor`). */
+  /**
+   * What Home Assistant's Visibility editor last sent for each entry, by key, and for each list,
+   * by `list:` and its key (`_conditionsFor`).
+   */
   private _emittedConditions = new Map<
-    number,
+    number | string,
     { readonly entityId: string; readonly conditions: ReadonlyArray<unknown> }
   >();
 
@@ -4459,6 +4463,7 @@ export class CalendarCardProEditor extends LitElement {
     const folds =
       !isSwitch &&
       field.id !== `calendar:${VISIBILITY}` &&
+      field.id !== LIST_VISIBILITY &&
       atDefault &&
       (why === 'every' || why === 'added');
     // Opened on its own key: a family's members are live together, but each opens and folds alone,
@@ -11848,6 +11853,10 @@ export class CalendarCardProEditor extends LitElement {
     show?: FieldShow,
   ): TemplateResult {
     const label = fieldLabel(field, ctx.language);
+    if (field.id === LIST_VISIBILITY) {
+      const drawn = this._renderListVisibility(field, key, ctx, show);
+      if (drawn !== undefined) return drawn;
+    }
     if (Colors.todoListColorSpec(field.id) !== undefined) {
       return html`<div
         class="field color-field"
@@ -12049,6 +12058,93 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * A list's Who Sees It (backlog item 671): Home Assistant's own Visibility editor, as a
+   * calendar's is, under the same guard (`conditionsEditorDefined`), its context the list; else
+   * undefined, and the field's YAML box.
+   *
+   * @param field - The `visibility` field
+   * @param key - The list's key
+   * @param ctx - Schema context
+   * @param show - Its state words and the line under it
+   * @returns The control, or undefined where only the YAML box can show the conditions
+   */
+  private _renderListVisibility(
+    field: IndexedField,
+    key: number,
+    ctx: SchemaCtx,
+    show?: FieldShow,
+  ): TemplateResult | undefined {
+    const entry = this._todoListEntry(key);
+    const entityId = String(TodoList.entityOf(entry) ?? '');
+    const conditions = conditionsEditorDefined()
+      ? this._conditionsFor(
+          `list:${key}`,
+          entityId,
+          Helpers.isConfigBlock(entry) ? entry.visibility : undefined,
+        )
+      : undefined;
+    if (conditions === undefined) {
+      if (this.isConnected) awaitConditionsEditor(this);
+      return undefined;
+    }
+    return html`<div
+      class="field entity-visibility"
+      data-field=${field.id}
+      tabindex="-1"
+      role="group"
+      aria-label=${groupName(fieldLabel(field, ctx.language), show)}
+      aria-describedby=${describedBy(show)}
+      @context-request=${(event: Event) => provideCalendar(event, entityId)}
+    >
+      ${
+        show?.describedBy === undefined
+          ? html`<div class="entity-visibility-helper">
+              ${this._string(ctx, 'todo_list.visibility.helper')}
+            </div>`
+          : nothing
+      }
+      ${keyed(
+        entityId,
+        html`<ha-card-conditions-editor
+          data-hass="live"
+          .hass=${this.hass}
+          .conditions=${conditions}
+          @value-changed=${(event: CustomEvent) => this._listVisibilityChanged(key, event)}
+        ></ha-card-conditions-editor>`,
+      )}
+      ${show?.line ?? nothing}
+    </div>`;
+  }
+
+  /**
+   * Folds a change from Home Assistant's Visibility editor into one list's conditions, as
+   * `_visibilityChanged` does a calendar's.
+   *
+   * @param key - The list's key
+   * @param event - The editor's `value-changed`
+   */
+  private _listVisibilityChanged(key: number, event: CustomEvent): void {
+    event.stopPropagation();
+    const conditions: unknown = event.detail?.value;
+    const entry = this._todoListEntry(key);
+    if (!Array.isArray(conditions) || entry === undefined) return;
+    this._emittedConditions.set(`list:${key}`, {
+      entityId: String(TodoList.entityOf(entry) ?? ''),
+      conditions,
+    });
+    const ctx = this._ctx;
+    this._commit(
+      this._string(ctx, 'history.change_for', {
+        setting: this._string(ctx, 'todo_list.visibility'),
+        name: this._listName(key),
+      }),
+      undefined,
+      () => this._writeFieldValue({ kind: 'todo_list', key }, LIST_VISIBILITY, conditions),
+      `field:${LIST_VISIBILITY}`,
+    );
+  }
+
+  /**
    * Folds a change from Home Assistant's Visibility editor into one calendar's conditions. It
    * sends the whole list, empty once the last condition is removed, which stores nothing.
    *
@@ -12096,7 +12192,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The list, or undefined where only the YAML box can show it (`editableConditions`)
    */
   private _conditionsFor(
-    key: number,
+    key: number | string,
     entityId: string,
     stored: unknown,
   ): ReadonlyArray<unknown> | undefined {
@@ -12544,6 +12640,18 @@ export class CalendarCardProEditor extends LitElement {
       for (const each of conditions ?? []) {
         this._drawnConditions.set(JSON.stringify(each), entityId);
       }
+    }
+    // Each list's conditions too, which its page hands Home Assistant's editor (backlog item 671).
+    if (conditionsEditor) {
+      const lists = this._todoListState();
+      lists.todo_lists.forEach((entry, at) => {
+        if (!Helpers.isConfigBlock(entry)) return;
+        const entityId = String(TodoList.entityOf(entry) ?? '');
+        const key = `list:${lists.keys[at]}`;
+        for (const each of this._conditionsFor(key, entityId, entry.visibility) ?? []) {
+          this._drawnConditions.set(JSON.stringify(each), entityId);
+        }
+      });
     }
     if (Config.resolveToolbar(ctx.config).show) {
       for (const { schema, data: values } of this._buttonSchemas(this._buttonSubform(ctx))) {

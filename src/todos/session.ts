@@ -28,11 +28,19 @@ import type { Clock } from './text';
 import type { ResolvedTodoList, Translations } from '../config/types';
 import type { TodoChoice } from '../utils/todo-choice';
 
+/** No lists, kept as one set so a model built against it stays current. */
+const NO_LISTS: ReadonlySet<string> = new Set();
+
 /** A host's session. */
 export class Session {
   readonly consumer: TodoConsumer;
   private version = 0;
   private built?: { key: readonly unknown[]; model: Model };
+  private shownListsMemo?: {
+    from: ResolvedTodoList[];
+    gone: ReadonlySet<string>;
+    lists: ResolvedTodoList[];
+  };
   private shownMemo?: { model: Model; hidden: string; shown: Model };
   /** The filter's hidden lists as `noticeFilter` last saw them. */
   private filterKey?: string;
@@ -82,11 +90,12 @@ export class Session {
   }
 
   /**
-   * Tells the watchers, every open surface, where the filter's hidden lists changed since this was
-   * last asked (backlog item 670); the host is drawing already, so it is not asked to again.
+   * Tells the watchers, every open surface, where the filter's hidden lists, or those the viewer's
+   * visibility conditions hide, changed since this was last asked (backlog items 670, 671); the
+   * host is drawing already, so it is not asked to again.
    */
   noticeFilter(): void {
-    const key = this.host.hiddenLists().join('\n');
+    const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.gone()].join('\n')}`;
     const changed = this.filterKey !== undefined && this.filterKey !== key;
     this.filterKey = key;
     if (changed) for (const watcher of [...this.filterWatchers]) watcher();
@@ -137,7 +146,9 @@ export class Session {
     const config = this.host.config();
     if (this.lanesMemo?.from !== config) {
       const lanes = new Map<string, string | undefined>();
-      for (const list of this.lists()) {
+      // Every list, those the viewer's conditions hide included: a lane is the configuration's, so
+      // a list that shows later finds its lane here (backlog item 671).
+      for (const list of this.everyList()) {
         const lane = listLane(list.lane, config.entities);
         if (list.lane && lane === undefined) {
           this.kit.Logger.warn(
@@ -157,9 +168,37 @@ export class Session {
     return this.configured().todos;
   }
 
-  /** The lists, normalized, in the order written. */
-  lists(): ResolvedTodoList[] {
+  /**
+   * Every list, normalized, in the order written, those the viewer's conditions hide included:
+   * what the full-size overlay's card takes, judging their conditions itself (backlog item 671).
+   */
+  everyList(): ResolvedTodoList[] {
     return this.configured().lists;
+  }
+
+  /**
+   * The lists this viewer's visibility conditions hide (backlog item 671), none where the host
+   * does not say.
+   *
+   * @returns The lists, by entity id
+   */
+  private gone(): ReadonlySet<string> {
+    return this.host.goneLists?.() ?? NO_LISTS;
+  }
+
+  /**
+   * The lists, normalized, in the order written, without those this viewer's visibility conditions
+   * hide (backlog item 671): the model, and everything drawn from it, never holds them.
+   */
+  lists(): ResolvedTodoList[] {
+    const from = this.configured().lists;
+    const gone = this.gone();
+    if (gone.size === 0) return from;
+    const memo = this.shownListsMemo;
+    if (memo?.from === from && memo.gone === gone) return memo.lists;
+    const lists = from.filter((list) => !gone.has(list.entity));
+    this.shownListsMemo = { from, gone, lists };
+    return lists;
   }
 
   /**
@@ -174,7 +213,15 @@ export class Session {
     // The registry's colors too: a linked list may take its calendar's, and they change with no new
     // `hass` (`utils/entity-colors.ts`), each read handing over a new map.
     const registry = this.kit.entityColors();
-    const key = [this.version, hass, config, this.host.frame(), Math.floor(now / 60_000), registry];
+    const key = [
+      this.version,
+      hass,
+      config,
+      this.host.frame(),
+      Math.floor(now / 60_000),
+      registry,
+      this.gone(),
+    ];
     if (this.built && key.every((part, index) => part === this.built!.key[index])) {
       return this.built.model;
     }
@@ -381,7 +428,10 @@ export class Session {
         ? 'connection'
         : this.host.inert() || owner.inert()
           ? 'edited'
-          : !this.host.setup().lists.includes(listId) || !owner.setup().lists.includes(listId)
+          : !this.host.setup().lists.includes(listId) ||
+              !owner.setup().lists.includes(listId) ||
+              // A list the viewer's conditions hide takes no writes (backlog item 671).
+              this.gone().has(listId)
             ? 'unconfigured'
             : lock &&
                 (!this.todos()[lock] ||

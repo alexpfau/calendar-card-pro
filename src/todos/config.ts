@@ -9,7 +9,7 @@
  * behind a function its caller passes, so `todos.js` does not need the card's logger.
  */
 
-import { isTodoListId } from './id';
+import { CALENDAR_ID, isTodoListId } from './id';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
 
@@ -56,9 +56,6 @@ export type ResolvedTodos = Types.ResolvedTodosConfig;
 /** Where a warning goes; the card's `Logger.warn` in `todos.js`, nowhere in the editor. */
 export type Warn = (message: string, about: unknown) => void;
 
-/** A calendar's entity id, as `link_calendar` names one. */
-const CALENDAR_ID = /^calendar\.[a-z0-9_]+$/;
-
 const isBlock = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -104,6 +101,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     const { entity, name, color, show_in_calendar: onDays, lane } = entry;
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
+    const visibility = entry.visibility;
     if (!isTodoListId(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
       continue;
@@ -132,6 +130,15 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       label_icon_color: text(iconColor),
       link_calendar:
         typeof link === 'string' && CALENDAR_ID.test(link.trim()) ? link.trim() : undefined,
+      // Read as a calendar entry's (`utils/visibility.ts` › `normalizeVisibility`, which `todos.js`
+      // may not import): a list, one condition a list of one, an empty list none. The card judges
+      // them; `todos.js` only carries them.
+      visibility:
+        visibility == null || (Array.isArray(visibility) && visibility.length === 0)
+          ? undefined
+          : ((Array.isArray(visibility)
+              ? visibility
+              : [visibility]) as Types.TodoListConfig['visibility']),
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;

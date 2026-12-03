@@ -851,7 +851,7 @@ export function storedLabel(
  * @param value - The value as the code editor handed it back
  * @returns True to store nothing
  */
-function isEmptyVisibility(value: unknown): boolean {
+export function isEmptyVisibility(value: unknown): boolean {
   if (Array.isArray(value)) return value.length === 0;
   return typeof value === 'object' && value !== null && Object.keys(value).length === 0;
 }

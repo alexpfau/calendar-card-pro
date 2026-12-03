@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeEntities } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import {
+  NO_VERDICTS,
   conditionTimeZone,
   coreConditions,
   coreKey,
@@ -24,10 +25,12 @@ import {
   entriesUseLocation,
   evaluateVisibility,
   isServerCondition,
+  judgeEntries,
   locationEntityIds,
   nextVisibilityChange,
   normalizeVisibility,
   parseTimeOfDay,
+  sameVerdicts,
   unjudgedConditions,
   visibilityMediaQueries,
   visibilityPasses,
@@ -943,5 +946,64 @@ describe("core's answers, as Home Assistant combines them", () => {
     expect(withAnswers([guest, TEMPLATE], [])).toBeUndefined();
     expect(withAnswers([guest], [])).toBe(true);
     expect(withAnswers([guest], [false])).toBe(false);
+  });
+});
+
+describe('to-do lists (671)', () => {
+  const BEN_ONLY = [{ condition: 'user', users: ['u-ben'] }];
+  const ANNA_ONLY = [{ condition: 'user', users: ['u-anna'] }];
+  const context = { hass: HASS, now: NOON, matches: () => false };
+  const lists = (verdicts: ReturnType<typeof judgeEntries>) => [...verdicts.lists];
+
+  it('hides a list by its own conditions, read against the list', () => {
+    expect(lists(judgeEntries([], context, [{ entity: 'todo.a', visibility: BEN_ONLY }]))).toEqual([
+      'todo.a',
+    ]);
+    expect(judgeEntries([], context, [{ entity: 'todo.a', visibility: ANNA_ONLY }])).toBe(
+      NO_VERDICTS,
+    );
+    // A state condition naming no entity reads the list's own state.
+    const own = [{ condition: 'state', state: '0' }];
+    const hass = { ...HASS, states: { ...HASS.states, 'todo.a': state('3') } } as Types.Hass;
+    expect(
+      lists(judgeEntries([], { ...context, hass }, [{ entity: 'todo.a', visibility: own }])),
+    ).toEqual(['todo.a']);
+  });
+
+  it('follows its calendar where it has none, hidden only where every entry of it is', () => {
+    const hiddenBen = [{ entity: 'calendar.ben', visibility: BEN_ONLY }];
+    const follows = [{ entity: 'todo.a', link_calendar: 'calendar.ben' }];
+    expect(lists(judgeEntries(hiddenBen, context, follows))).toEqual(['todo.a']);
+    // A second entry of Ben's calendar that shows keeps the calendar, and the list, on the card.
+    expect(lists(judgeEntries([...hiddenBen, 'calendar.ben'], context, follows))).toEqual([]);
+    // A calendar the card does not hold hides nothing.
+    expect(judgeEntries([], context, follows)).toBe(NO_VERDICTS);
+  });
+
+  it('lets its own conditions replace its calendar’s, either way', () => {
+    const hiddenBen = [{ entity: 'calendar.ben', visibility: BEN_ONLY }];
+    expect(
+      lists(
+        judgeEntries(hiddenBen, context, [
+          { entity: 'todo.a', link_calendar: 'calendar.ben', visibility: ANNA_ONLY },
+        ]),
+      ),
+    ).toEqual([]);
+    expect(
+      lists(
+        judgeEntries(['calendar.ben'], context, [
+          { entity: 'todo.a', link_calendar: 'calendar.ben', visibility: BEN_ONLY },
+        ]),
+      ),
+    ).toEqual(['todo.a']);
+  });
+
+  it('tells two judgments apart by their lists too', () => {
+    const one = judgeEntries([], context, [{ entity: 'todo.a', visibility: BEN_ONLY }]);
+    const other = judgeEntries([], context, [{ entity: 'todo.b', visibility: BEN_ONLY }]);
+    expect(sameVerdicts(one, other)).toBe(false);
+    expect(
+      sameVerdicts(one, judgeEntries([], context, [{ entity: 'todo.a', visibility: BEN_ONLY }])),
+    ).toBe(true);
   });
 });

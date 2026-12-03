@@ -2755,6 +2755,39 @@ describe('the overdue entry under the filter (670)', () => {
     expect(root.querySelector('.day-panel-back')).toBeNull();
   });
 
+  it('turns a page peek back to the day once the viewer’s conditions hide every row it held (671)', async () => {
+    const anna = [{ condition: 'user', users: ['u-anna'] }];
+    const card = await mount(
+      {
+        view: 'month',
+        toolbar: { show: true },
+        todos: { sidebar: 'closed' },
+        todo_lists: [
+          { entity: CHORES, visibility: anna },
+          { entity: SHOPPING, show_in_calendar: false, visibility: anna },
+        ],
+      },
+      1200,
+    );
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.focus();
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const root = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
+    const day = text(root.querySelector('#day-panel-day'));
+    root.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
+    await play(card);
+    expect(text(root.querySelector('#day-panel-day'))).toBe('Overdue');
+    // Someone else signs in, for whom neither list shows: not "All done", but the day again.
+    card.hass = { ...card.hass, user: { id: 'u-ben', is_admin: false } } as never;
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    expect(text(root.querySelector('#day-panel-day'))).toBe(day);
+    expect(root.querySelector('.day-panel-back')).toBeNull();
+  });
+
   it('closes the peek from Month’s mark once the filter hides every row it held', async () => {
     const card = await mount({ view: 'month', toolbar: { show: true } }, 1200);
     $(card, '#month-todo-2026-06-17-mark')!.click();

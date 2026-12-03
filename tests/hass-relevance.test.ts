@@ -190,6 +190,18 @@ describe('the entity ids a config names', () => {
     ]);
   });
 
+  it('watches the zones a location condition reads, on a to-do list too (671)', () => {
+    const where = [{ condition: 'location', locations: ['home'] }];
+    const calendar = { entities: ['calendar.anna'] } as unknown as Types.Config;
+    const list = {
+      entities: ['calendar.anna'],
+      todo_lists: [{ entity: 'todo.chores', visibility: where }],
+    } as unknown as Types.Config;
+
+    expect(watchedEntityIds(calendar, undefined).has('zone.home')).toBe(false);
+    expect(watchedEntityIds(list, undefined).has('zone.home')).toBe(true);
+  });
+
   it('works them out once per configuration object', () => {
     const config = { entities: ['calendar.anna'] } as unknown as Types.Config;
 

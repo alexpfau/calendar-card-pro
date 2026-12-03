@@ -328,7 +328,7 @@ export function install(kit: TodoKit): TodoRuntime {
         destination: view?.destination() ?? stored.destination,
         sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
         addMode: stored.add,
-        lists: session.lists(),
+        lists: session.everyList(),
         todos: session.todos(),
       };
     },

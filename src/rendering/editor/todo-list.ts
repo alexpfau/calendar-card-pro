@@ -15,7 +15,13 @@
  * DOM-free and free of Day.js, as the editor's own modules are.
  */
 
-import { LABEL_MEMBERS, asEntityConfig, labelTypeOf, storedLabel } from './entities';
+import {
+  LABEL_MEMBERS,
+  asEntityConfig,
+  isEmptyVisibility,
+  labelTypeOf,
+  storedLabel,
+} from './entities';
 import type { HaFormSchema } from './ha-form';
 import {
   LABEL_ICON_SOURCE,
@@ -364,6 +370,8 @@ export function listFormData(
     [LABEL_IMAGE_SOURCE]: labelImageSourceOf(label.label),
     label: label.label,
     label_icon_color: text(own.label_icon_color) ?? inherited?.label_icon_color,
+    // As written, for the YAML box where Home Assistant's Visibility editor is missing.
+    visibility: own.visibility,
   };
 }
 
@@ -481,6 +489,13 @@ export function writeList(
       else delete own[key];
     } else if (typeof value === 'string' && value.trim() !== '') own[key] = value;
     else delete own[key];
+  }
+  // Who Sees It stores its conditions as sent, and nothing once they say nothing, as a calendar's
+  // does (backlog item 671).
+  if (!deepEqual(data.visibility, before.visibility)) {
+    moved = true;
+    if (data.visibility === undefined || isEmptyVisibility(data.visibility)) delete own.visibility;
+    else own.visibility = data.visibility;
   }
   // The label is written as a calendar's is, the family together: a new shape keeps the value only
   // where it can draw it, and a source moved seeds the icon or the person to start from.

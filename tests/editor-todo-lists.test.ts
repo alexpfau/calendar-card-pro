@@ -532,13 +532,18 @@ describe('a list’s page', () => {
       (heading) => heading.textContent?.trim() ?? '',
     );
 
-  it('holds Name & Look, Where It Appears and What This List Can Do, then Remove', async () => {
+  it('holds Name & Look, Who Sees It, Where It Appears and What This List Can Do, then Remove', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
     await press(editor, 'todo-row:0');
     expect(editor.shadowRoot!.querySelector('.page-sub, .page-head')?.textContent).toContain(
       'todo.chores',
     );
-    expect(headings(editor)).toEqual(['Name & Look', 'Where It Appears', 'What This List Can Do']);
+    expect(headings(editor)).toEqual([
+      'Name & Look',
+      'Who Sees It',
+      'Where It Appears',
+      'What This List Can Do',
+    ]);
     const settings = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
       (each) => each.dataset.setting,
     );
@@ -547,6 +552,7 @@ describe('a list’s page', () => {
       'todo_list:lane_mode',
       'todo_list:color',
       'todo_list:label_type',
+      'todo_list:visibility',
       'todo_list:show_in_calendar',
     ]);
     // The color the card picks, named until one is chosen.
@@ -650,7 +656,7 @@ describe('a list’s page', () => {
       { hass: hass() },
     );
     await press(editor, 'todo-row:0');
-    expect(headings(editor)).toEqual(['Name & Look', 'What This List Can Do']);
+    expect(headings(editor)).toEqual(['Name & Look', 'Who Sees It', 'What This List Can Do']);
     expect(
       editor.shadowRoot!.querySelector('.withheld-group')?.textContent?.replace(/\s+/g, ' '),
     ).toContain('Appears once the card has a calendar: Where It Appears.');
@@ -681,6 +687,7 @@ describe('a list’s page', () => {
       'todo_list:lane',
       'todo_list:color',
       'todo_list:label_type',
+      'todo_list:visibility',
       'todo_list:show_in_calendar',
     ]);
     await changeList(laned, 'lane', 'Household');
@@ -1398,6 +1405,7 @@ describe('a list’s label (backlog item 481)', () => {
       'todo_list:label_type',
       'todo_list:label_icon_source',
       'todo_list:label_icon_color',
+      'todo_list:visibility',
       'todo_list:show_in_calendar',
     ]);
     const help = editor.shadowRoot!.querySelector(
