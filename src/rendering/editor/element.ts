@@ -9940,8 +9940,13 @@ export class CalendarCardProEditor extends LitElement {
       value,
       label: t(`entity.filter_field.option.${value}.label`),
     }));
-    const schema = this._keep('split.words.schema', ctx.language, () => [
-      { name: 'filter_field', selector: { select: { mode: 'dropdown', options } } },
+    // A blocklist makes Split ignore the choice, so the field is shown as held rather than as free.
+    const schema = this._keep('split.words.schema', [ctx.language, locked], () => [
+      {
+        name: 'filter_field',
+        selector: { select: { mode: 'dropdown', options } },
+        disabled: locked !== undefined,
+      },
       { name: 'words', selector: { text: { multiple: true } } },
     ]) as unknown as HaFormSchema[];
     const labels: Readonly<Record<string, string>> = {
@@ -9962,7 +9967,7 @@ export class CalendarCardProEditor extends LitElement {
     return html`<ha-form
       class="split-form split-words"
       .hass=${this.hass}
-      .data=${this._intern('split.words.data', { filter_field: session.field, words: [...session.terms] })}
+      .data=${this._intern('split.words.data', { filter_field: locked ?? session.field, words: [...session.terms] })}
       .schema=${schema}
       .computeLabel=${this._keep('split.words.label', labels, () => (item: { name: string }) => labels[item.name])}
       .computeHelper=${this._keep('split.words.helper', helpers, () => (item: { name: string }) => helpers[item.name])}

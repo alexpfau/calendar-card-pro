@@ -1050,10 +1050,10 @@ export class EventPopover extends Shell.PopoverShell {
       @blur=${() => this._leaveCell('title')}
       @input=${(ev: Event) => this._update({ summary: (ev.target as HTMLInputElement).value })}
       @keydown=${(ev: KeyboardEvent) => {
-        // Return confirms, as it does in a macOS popover; not while an input method composes.
+        // Return confirms, as it does in a macOS popover; not while an input method composes or commits.
         // Consumed, because a repeating event then asks which occurrences, which focuses the
         // first answer, and the browser would hand this key's keypress to it and pick it.
-        if (ev.key === 'Enter' && !ev.isComposing) {
+        if (ev.key === 'Enter' && !Shell.isComposing(ev)) {
           ev.preventDefault();
           this._requestClose('save');
         }
