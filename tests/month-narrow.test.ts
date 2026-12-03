@@ -2255,3 +2255,69 @@ describe('today’s tile selected in a narrow month', () => {
     );
   });
 });
+
+describe('one weight for every event title in a layout (backlog item 680)', () => {
+  /** The computed weight of each event title drawn in a root. */
+  const weights = (scope: ParentNode) =>
+    [
+      ...scope.querySelectorAll<HTMLElement>('.event-title, .grid-banner-title, .month-line-title'),
+    ].map((title) => getComputedStyle(title).fontWeight);
+  /** Titles are drawn there, every one at `weight`. */
+  const allAt = (scope: ParentNode, weight: string, where: string) => {
+    const all = weights(scope);
+    expect(all.length, where).toBeGreaterThan(0);
+    expect([...new Set(all)], where).toEqual([weight]);
+  };
+
+  it.each(['list', 'column', 'grid'])('draws %s’s titles at 500', async (view) => {
+    const card = await mount({ view, days_to_show: 7 });
+    allAt(root(card), '500', view);
+    if (view === 'grid') expect(root(card).querySelector('.grid-banner-title')).not.toBeNull();
+  });
+
+  it('draws a wide month’s lines and bars at 400, its Day Panel at 500', async () => {
+    const manager = playDialogManager();
+    const card = await mount();
+    allAt(root(card), '400', 'wide month');
+    expect(root(card).querySelector('.month-bar .grid-banner-title')).not.toBeNull();
+    root(card).querySelector<HTMLElement>('.month-more')!.click();
+    await settle(card);
+    allAt(manager.panel()!.shadowRoot!, '500', 'Day Panel');
+  });
+
+  it('draws the narrow month’s Day List at 500', async () => {
+    const card = await mount({}, 375);
+    await tap(card, day(card, 10));
+    allAt(root(card).querySelector('.month-day-list')!, '500', 'Day List');
+  });
+
+  it('moves every title of a layout together with --calendar-card-font-weight-event', async () => {
+    const card = await mount({ view: 'grid', days_to_show: 7 });
+    card.style.setProperty('--calendar-card-font-weight-event', '600');
+    allAt(root(card), '600', 'grid');
+  });
+
+  it('reads the weight from the one property in every title rule', () => {
+    // A title rule with a weight of its own, or none, falls out of step with the rest the moment
+    // a layout or a theme sets the property. List's all-day title pill stands apart on purpose, a
+    // step lighter beside its border and color.
+    const TITLES = /\.(event-title|grid-banner-title|grid-banner-duration|month-line-title)$/;
+    const SHARED = 'var(--calendar-card-font-weight-event, 500)';
+    const titled = declarations(cardStyles.cssText)
+      .filter(({ property }) => property === 'font-weight')
+      .flatMap(({ selectors, value }) =>
+        selectors
+          .filter((selector) => TITLES.test(selector))
+          .map((selector) => `${selector}: ${value}`),
+      );
+    expect(titled.filter((each) => !each.endsWith(`: ${SHARED}`))).toEqual([]);
+    for (const selector of [
+      '.event-title',
+      '.grid-banner-title',
+      '.grid-banner-duration',
+      '.month-line-title',
+    ]) {
+      expect(titled, selector).toContain(`${selector}: ${SHARED}`);
+    }
+  });
+});

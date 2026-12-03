@@ -242,7 +242,9 @@ describe('the height of a picture label', () => {
     expect(cardStyles.cssText).toMatch(
       /\.time-beside-title > \.summary-row > \.summary-scroll:has\(> \.label-image\) > \.event-title \{\s*margin-top: max\(0px, \(var\(--calendar-card-label-image-size, 1em\) - 1\.2em\) \/ 2\);/,
     );
-    expect(cardStyles.cssText).toMatch(/\.event-title \{\s*font-weight: 500;\s*line-height: 1\.2;/);
+    expect(cardStyles.cssText).toMatch(
+      /\.event-title \{\s*font-weight: var\(--calendar-card-font-weight-event, 500\);\s*line-height: 1\.2;/,
+    );
   });
 
   it('lifts the time beside a wrapping title onto the title’s line beside a taller picture', () => {
