@@ -1233,7 +1233,6 @@ function listFieldRows(
   const name = TodoList.listName(owner.entry, ctx.hass);
   const data = TodoList.listFormData(owner.entry, config);
   const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
-  const own = Helpers.isConfigBlock(owner.entry) ? owner.entry : {};
   const gateData: GateData = { card: ctx.data };
   const rows: SearchEntry[] = [];
   for (const heading of TODO_LIST_GROUPS) {
@@ -1241,7 +1240,7 @@ function listFieldRows(
       const field = present.get(id);
       if (field === undefined) continue;
       const withheld = Plan.todoListGate(id, config);
-      const stored = field.configKeys.some((key) => own[key] !== undefined);
+      const stored = withheld !== undefined && Plan.listStoresWithheld(id, owner.entry);
       const status: ResultStatus =
         withheld === undefined
           ? { kind: 'live' }

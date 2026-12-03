@@ -364,6 +364,24 @@ describe('the To-do Lists block', () => {
     expect(alone.shadowRoot!.activeElement?.closest('[data-heading="calendars"]')).not.toBeNull();
   });
 
+  it('keeps Belongs To gated in search on a card of lists alone, whatever the entry stores', async () => {
+    for (const stored of [{ lane: 'Kids' }, { link_calendar: 'calendar.anna' }]) {
+      const editor = await mountEditor(
+        { config_version: V, entities: [], todo_lists: [{ entity: 'todo.chores', ...stored }] },
+        { hass: hass() },
+      );
+      await searchFor(editor, 'Belongs To');
+      const row = resultRows(editor).find((each) => each.id === 'todo_list:lane_mode')!;
+      expect(row.tag, JSON.stringify(stored)).not.toMatch(/Not in Use/);
+      expect(row.tag).toMatch(/calendar/i);
+      await chooseResult(editor, row.key);
+      expect(
+        editor.shadowRoot!.activeElement?.closest('[data-heading="calendars"]'),
+        JSON.stringify(stored),
+      ).not.toBeNull();
+    }
+  });
+
   it('reorders by the keyboard grab and by Alt+Arrow, each one step, the page keeping its list', async () => {
     const editor = await mountEditor(
       card({ todo_lists: ['todo.chores', 'todo.groceries', 'todo.inbox'] }),

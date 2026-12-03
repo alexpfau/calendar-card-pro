@@ -1252,6 +1252,22 @@ const LIST_STORED_MEMBER: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Whether a list's entry stores a value for a setting the page draws as stored but not in use while
+ * the card withholds it: the one decision the page's plan and search share.
+ *
+ * @param id - A list setting's field id
+ * @param entry - The list's entry as written
+ * @returns `true` where the entry stores the setting's own member
+ */
+export function listStoresWithheld(id: FieldId, entry: unknown): boolean {
+  return (
+    hasOwn(LIST_STORED_MEMBER, id) &&
+    isConfigBlock(entry) &&
+    entry[LIST_STORED_MEMBER[id]] !== undefined
+  );
+}
+
+/**
  * What withholds a list's setting on this card (spec §18.2): the ones acting beside a calendar wait
  * on one, and the lane's name, on a card with a calendar, waits on a layout drawing lanes. The one
  * decision the list's page and Stored Settings both read, so neither offers a setting as live that
@@ -1295,7 +1311,6 @@ export function planTodoList(
   present?: ReadonlyMap<FieldId, unknown>,
   entry?: unknown,
 ): HeadingPlan[] {
-  const own = isConfigBlock(entry) ? entry : {};
   return TODO_LIST_GROUPS.map((heading): HeadingPlan => {
     const live: Array<HeadingPlan['live'][number]> = [];
     const gated: Array<HeadingPlan['gated'][number]> = [];
@@ -1306,7 +1321,7 @@ export function planTodoList(
       const withheld = todoListGate(id, config);
       if (withheld === undefined) {
         live.push({ id, appearance, why: 'essential' });
-      } else if (hasOwn(LIST_STORED_MEMBER, id) && own[LIST_STORED_MEMBER[id]] !== undefined) {
+      } else if (listStoresWithheld(id, entry)) {
         inactive.push({ id, ...withheld, source: 'here' });
       } else gated.push({ id, ...withheld });
     }
