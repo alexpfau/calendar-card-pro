@@ -398,8 +398,9 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   raises `KIT_VERSION`: `tests/todos-bundle.test.ts` records, for each version (`KIT_SHAPES`), the
   declarations `todos/kit.ts` holds or reaches through a type of the repository's own, as the type
   checker reads them (`tests/helpers/kit-shape.ts`), and fails where they changed under the same
-  number. `Config` and `Hass` are among them, so a change to `config/types.ts` raises it too.
-  Comments, bodies, import order and quote style are not part of it.
+  number. It stops at the types each side takes from outside, the YAML as written and Home
+  Assistant's objects (`OUT_OF_CONTRACT`), so a new option raises nothing. Comments, bodies,
+  import order, quote style and the words of a strings file are not part of it either.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists
   that loaded it shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the
   layouts draw a day's to-dos with, and the stylesheet, adopted into each root that draws them. A

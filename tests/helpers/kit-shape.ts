@@ -13,6 +13,26 @@ import ts from 'typescript';
 const ROOT = resolve(__dirname, '../..');
 const KIT = resolve(ROOT, 'src/todos/kit.ts');
 
+/**
+ * Types each bundle takes from outside rather than from the other: the configuration as the user
+ * writes it, and Home Assistant's own objects. Each side already copes with members it does not
+ * know, so a new option is no mismatch, and the walk stops at them rather than raise the kit for
+ * every option (backlog item 675). What the card makes of them, such as `ResolvedTodoList`'s own
+ * members or `CalendarEventData`, is the card's and stays in the contract.
+ */
+export const OUT_OF_CONTRACT: ReadonlySet<string> = new Set([
+  // The card's YAML: the whole card, a calendar's entry, the `todos:` block, a list's entry, and a
+  // visibility condition as written.
+  'src/config/types.ts#Config',
+  'src/config/types.ts#EntityConfig',
+  'src/config/types.ts#TodosConfig',
+  'src/config/types.ts#TodoListConfig',
+  'src/utils/visibility.ts#VisibilityCondition',
+  // Home Assistant's: its `hass` object, and an event as its calendar sends it.
+  'src/config/types.ts#Hass',
+  'src/config/types.ts#SourceEvent',
+]);
+
 /** Whether a declaration is the repository's own, and so part of the contract. */
 function ours(node: ts.Node): boolean {
   const file = node.getSourceFile().fileName;
@@ -42,21 +62,13 @@ function isPrivate(member: ts.ClassElement): boolean {
 /** A declaration with no bodies, initializers or private members: what it promises, not does. */
 function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
   const f = ts.factory;
-  // A JSON file's type, `typeof strings`: its keys, each a string, never the words themselves.
+  // A JSON file's type, `typeof strings`: its keys and the kind of each value, never the words.
   if (ts.isSourceFile(node)) {
-    const symbol = checker.getSymbolAtLocation(node);
-    const type = symbol
-      ? checker.typeToString(
-          checker.getTypeOfSymbolAtLocation(symbol, node),
-          undefined,
-          ts.TypeFormatFlags.NoTruncation,
-        )
-      : '';
     return f.createTypeAliasDeclaration(
       undefined,
       'Json',
       undefined,
-      f.createTypeReferenceNode(type),
+      f.createTypeReferenceNode(jsonShape(node.statements[0])),
     );
   }
   if (ts.isFunctionDeclaration(node)) {
@@ -161,6 +173,24 @@ function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
   return node;
 }
 
+/** A JSON value's shape: an object's keys in order, each with its value's, else the value's kind. */
+function jsonShape(node: ts.Node | undefined): string {
+  if (!node) return 'unknown';
+  if (ts.isExpressionStatement(node)) return jsonShape(node.expression);
+  if (ts.isObjectLiteralExpression(node)) {
+    const members = node.properties.map((property) =>
+      ts.isPropertyAssignment(property)
+        ? `${property.name.getText().replace(/"/g, "'")}: ${jsonShape(property.initializer)}`
+        : '?',
+    );
+    return `{ ${members.join('; ')} }`;
+  }
+  if (ts.isArrayLiteralExpression(node)) return `[${node.elements.map(jsonShape).join(', ')}]`;
+  if (ts.isStringLiteral(node)) return 'string';
+  if (ts.isNumericLiteral(node)) return 'number';
+  return ts.SyntaxKind[node.kind];
+}
+
 /** Whether a node is where a declaration does its work rather than states its type. */
 function isBody(node: ts.Node): boolean {
   const parent = node.parent;
@@ -240,6 +270,7 @@ export function kitContract(): Array<[string, string]> {
     const node = queue.shift()!;
     if (seen.has(node)) continue;
     seen.add(node);
+    if (OUT_OF_CONTRACT.has(keyOf(node as ts.Declaration))) continue;
     const text = printer
       .printNode(ts.EmitHint.Unspecified, signatureOf(node, checker), node.getSourceFile())
       // A quote is a style, not a contract.
