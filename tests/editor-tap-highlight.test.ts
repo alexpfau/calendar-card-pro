@@ -4,13 +4,21 @@
  * A phone paints the browser's gray tap highlight on whatever a finger lands on, and the card
  * turns it off for its own controls and gives each one a press of its own (`tap-highlight.test.ts`).
  * The editor drew a wash on a few controls and left the highlight on, so a press showed both on
- * those and only the gray on the rest. This test holds the editor to the same two rules:
+ * those and only the gray on the rest. This test holds the editor to the same rules:
  *
  * 1. No press on anything the editor draws is highlighted in a color, in either engine's choice
  *    of element (Chromium follows the hand cursor, WebKit on iOS follows what answers a click).
- * 2. Every control the editor draws itself, on every page it can open, answers a press with
- *    exactly one wash. Home Assistant's own elements (`ha-form`, its selectors) are out of
- *    reach: they answer for themselves.
+ *    The property inherits across shadow roots, and nothing above the editor turns it off for
+ *    Home Assistant's own elements, so it is set on the editor's own elements and handed back to
+ *    the page's value on `ha-form` and the conditions editor.
+ * 2. Every control the editor draws itself, on every page it can open, in every layout's
+ *    workspace, and in the preferences menu and Quick Setup, answers a press with exactly one
+ *    wash. A control a native radio sits invisibly inside counts through its visible label.
+ *    Home Assistant's own elements (`ha-form`, its selectors) are out of reach: they answer for
+ *    themselves.
+ * 3. Where a control answers hover and press both, the press is the fill that paints: the
+ *    hover rule's specificity is matched, and the press rule comes after it.
+ * 4. A press never dims a link's text, or its focus ring with it.
  *
  * `-webkit-tap-highlight-color` and `:active` are neither of them something happy-dom computes,
  * so both are read from the stylesheet as written and the press is modeled the way
@@ -27,9 +35,11 @@ import {
   goPage,
   keysOf,
   mountEditor,
+  prefItem,
   unfoldAll,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
+import { VIEWS } from '../src/config/views';
 import styles from '../src/rendering/editor/styles';
 import { WORKSPACES } from '../src/rendering/editor/workspace';
 
@@ -177,7 +187,11 @@ function highlightColor(element: Element, editor: Element): string {
           : at === editor && matchesAsHost(at, sel),
       ),
     );
-    if (rules.length) return rules[rules.length - 1].value;
+    if (rules.length) {
+      const value = rules[rules.length - 1].value;
+      // `initial` hands the element back to the browser, as the page would have it.
+      return value === 'initial' ? "the page's" : value;
+    }
   }
   return "the page's";
 }
@@ -237,6 +251,12 @@ const CONTROL = [
 ].join(', ');
 const ANSWERS_ITSELF =
   'input:not([type="button"], [type="submit"], [type="reset"], [type="image"]), select, textarea';
+/**
+ * The labels a native radio or checkbox sits invisibly inside: the label is what a finger lands
+ * on and what the reader sees, so it is the control.
+ */
+const LABEL_CONTROL =
+  'label.chip-choice, label.display-choice, label.color-row, label.color-swatch';
 const OUT_OF_REACH = '[hidden], [inert], [aria-hidden="true"]';
 
 /** The attribute that stands in for `:active` below. */
@@ -307,6 +327,183 @@ function pressAnswers(control: Element): Element[] {
   }
 }
 
+type Specificity = [number, number, number];
+
+/** Split a selector list at its top-level commas. */
+function splitList(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const char = list[i];
+    if (char === '(' || char === '[') depth += 1;
+    else if (char === ')' || char === ']') depth -= 1;
+    else if (char === ',' && depth === 0) {
+      parts.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(list.slice(start).trim());
+  return parts.filter((part) => part !== '');
+}
+
+/** Order two tuples the way the cascade does, most significant entry first. */
+function compare(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const difference = (a[i] ?? 0) - (b[i] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+/**
+ * Selectors Level 4 specificity for the shapes this stylesheet uses: `:is()`, `:not()` and
+ * `:has()` count their most specific argument, `:where()` counts nothing.
+ *
+ * @param selector - One complex selector
+ * @returns Its specificity
+ */
+function specificity(selector: string): Specificity {
+  const result: Specificity = [0, 0, 0];
+  const most = (list: string): Specificity =>
+    splitList(list)
+      .map(specificity)
+      .reduce<Specificity>((best, next) => (compare(next, best) > 0 ? next : best), [0, 0, 0]);
+  let i = 0;
+  const name = (): string => {
+    const match = /^-?[\w-]+/.exec(selector.slice(i));
+    i += match ? match[0].length : 0;
+    return match ? match[0].toLowerCase() : '';
+  };
+  const args = (): string | undefined => {
+    if (selector[i] !== '(') return undefined;
+    const start = i + 1;
+    let depth = 0;
+    for (; i < selector.length; i += 1) {
+      if (selector[i] === '(') depth += 1;
+      else if (selector[i] === ')' && (depth -= 1) === 0) break;
+    }
+    i += 1;
+    return selector.slice(start, i - 1);
+  };
+  while (i < selector.length) {
+    const char = selector[i];
+    if (char === '#') {
+      i += 1;
+      name();
+      result[0] += 1;
+    } else if (char === '.') {
+      i += 1;
+      name();
+      result[1] += 1;
+    } else if (char === '[') {
+      i = selector.indexOf(']', i) + 1;
+      result[1] += 1;
+    } else if (char === ':' && selector[i + 1] === ':') {
+      i += 2;
+      name();
+      args();
+      result[2] += 1;
+    } else if (char === ':') {
+      i += 1;
+      const pseudo = name();
+      const inner = args();
+      if (pseudo === 'where') continue;
+      if (['before', 'after'].includes(pseudo)) result[2] += 1;
+      else if (['is', 'not', 'has'].includes(pseudo) && inner !== undefined) {
+        const [a, b, c] = most(inner);
+        result[0] += a;
+        result[1] += b;
+        result[2] += c;
+      } else result[1] += 1;
+    } else if (/[A-Za-z_]/.test(char)) {
+      name();
+      result[2] += 1;
+    } else {
+      i += 1;
+    }
+  }
+  return result;
+}
+
+/** The attribute that stands in for `:hover` below. */
+const HOVERED = 'data-test-hovered';
+const FILL = /^background(-color|-image)?$/;
+/** At-rules that change what a rule paints for a reader a press never reaches. */
+const NOT_A_FILL_CASCADE = /forced-colors|^@supports not\b/;
+
+/** One fill the stylesheet paints on hover, on press, or always. */
+interface Fill {
+  selector: string;
+  model: string;
+  specificity: Specificity;
+  index: number;
+  hover: boolean;
+  press: boolean;
+}
+
+/**
+ * Every background the stylesheet sets, with the selector as happy-dom can match it, `:hover`
+ * and `:active` standing in as attributes. A rule for a pseudo-element paints another element
+ * and is left out.
+ */
+const FILLS: Fill[] = (declarations(SHEET) as Declaration[]).flatMap((d) => {
+  if (!FILL.test(d.property) || d.at.some((prelude) => NOT_A_FILL_CASCADE.test(prelude))) return [];
+  return d.selectors
+    .filter((selector) => !/::|:(before|after)\b/.test(selector))
+    .map((selector) => ({
+      selector,
+      model: selector
+        .replace(/:hover\b/g, `[${HOVERED}]`)
+        .replace(/:active\b/g, `[${PRESSED}]`)
+        .replace(/:not\(:disabled\)/g, '')
+        .replace(/:not\(([^()]+)\)/g, (_all, list: string) =>
+          list
+            .split(',')
+            .map((part) => `:not(${part.trim()})`)
+            .join(''),
+        ),
+      specificity: specificity(selector),
+      index: d.index,
+      hover: /:hover\b/.test(selector),
+      press: /:active\b/.test(selector),
+    }));
+});
+
+/**
+ * The elements, among a control, the ones around it and the ones inside it, on which a hover
+ * fill and a press fill both apply and the hover's is the one that paints.
+ *
+ * @param control - A control the editor draws
+ * @returns Each such element and the rule that won
+ */
+function hoverBeatsPress(control: Element): string[] {
+  const chain: Element[] = [];
+  for (let at: Element | null = control; at; at = at.parentElement) chain.push(at);
+  const candidates = [...chain, ...control.querySelectorAll('*')];
+  for (const element of chain) {
+    element.setAttribute(HOVERED, '');
+    element.setAttribute(PRESSED, '');
+  }
+  try {
+    const lost: string[] = [];
+    for (const element of candidates) {
+      const applying = FILLS.filter((fill) => matches(element, fill.model));
+      if (!applying.some((fill) => fill.press)) continue;
+      const winner = applying.reduce((best, next) =>
+        (compare(next.specificity, best.specificity) || next.index - best.index) > 0 ? next : best,
+      );
+      if (!winner.press) lost.push(`${named(element)}: ${winner.selector}`);
+    }
+    return lost;
+  } finally {
+    for (const element of chain) {
+      element.removeAttribute(HOVERED);
+      element.removeAttribute(PRESSED);
+    }
+  }
+}
+
 /** What one survey of a place found. */
 interface Found {
   controls: number;
@@ -315,6 +512,9 @@ interface Found {
   doubled: Set<string>;
   pressed: Record<string, number>;
   colored: Set<string>;
+  workspaces: Set<string>;
+  places: Set<string>;
+  hoverWins: Set<string>;
 }
 
 /**
@@ -327,7 +527,10 @@ interface Found {
 function survey(editor: Element, found: Found): void {
   const root = editor.shadowRoot!;
   for (const element of [...root.querySelectorAll('*')]) {
-    if (!element.matches(CONTROL) || element.matches(ANSWERS_ITSELF)) continue;
+    const isControl =
+      (element.matches(CONTROL) && !element.matches(ANSWERS_ITSELF)) ||
+      element.matches(LABEL_CONTROL);
+    if (!isControl) continue;
     if (element.matches(':disabled, [aria-disabled="true"]') || element.closest(OUT_OF_REACH)) {
       continue;
     }
@@ -338,6 +541,7 @@ function survey(editor: Element, found: Found): void {
     found.names.add(named(element));
     const painted = pressAnswers(element);
     if (!painted.length) found.silent.add(named(element));
+    for (const lost of hoverBeatsPress(element)) found.hoverWins.add(lost);
     if (painted.length > 1) {
       found.doubled.add(`${named(element)}: ${painted.map(named).join(', ')}`);
     }
@@ -356,6 +560,9 @@ const fresh = (): Found => ({
   doubled: new Set(),
   pressed: {},
   colored: new Set(),
+  workspaces: new Set(),
+  places: new Set(),
+  hoverWins: new Set(),
 });
 
 /** Every page the editor opens from its overview, as the overview lists them. */
@@ -364,67 +571,217 @@ const navPages = (editor: Element): string[] =>
     row.getAttribute('data-focus')!.slice('nav:'.length),
   );
 
+/** The card the survey mounts: two calendars, one of them twice, a colored one and a button. */
+const CARD = {
+  config_version: Config.CURRENT_CONFIG_VERSION,
+  entities: [
+    { entity: 'calendar.anna', color: 'teal' },
+    { entity: 'calendar.ben' },
+    { entity: 'calendar.ben', name: 'Ben, again' },
+  ],
+  toolbar: { buttons: [{ label: 'Open the calendar' }] },
+};
+
 /**
- * Surveys the overview, every Whole Card page and every entry's page of a card, and a layout's
- * topic pages.
+ * Opens every color control on the open place, so its rows and swatches are there to survey.
+ *
+ * @param editor - The editor
+ */
+async function openColors(editor: Element & { updateComplete: Promise<unknown> }): Promise<void> {
+  for (const toggle of [
+    ...editor.shadowRoot!.querySelectorAll<HTMLElement>('.color-toggle[aria-expanded="false"]'),
+  ]) {
+    toggle.click();
+    await editor.updateComplete;
+  }
+}
+
+/**
+ * Surveys the overview with its preferences menu open, every Whole Card page, every entry's page
+ * of a card, and the overview again in each layout's workspace.
  *
  * @param found - The tally to add to
- * @param layouts - The layouts whose topic pages are visited
+ * @param layouts - The layouts whose workspaces are visited
  */
 async function surveyCard(found: Found, layouts: readonly string[]): Promise<void> {
-  const editor = await mountEditor(
-    {
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [
-        { entity: 'calendar.anna', color: 'teal' },
-        { entity: 'calendar.ben' },
-        { entity: 'calendar.ben', name: 'Ben, again' },
-      ],
-      toolbar: { buttons: [{ label: 'Open the calendar' }] },
-    },
-    { hass: fakeHass(), every: true },
-  );
+  const editor = await mountEditor(structuredClone(CARD), { hass: fakeHass(), every: true });
   await new Promise((resolve) => setTimeout(resolve));
   await goOverview(editor);
   await unfoldAll(editor);
   survey(editor, found);
+  found.places.add('overview');
+  // The menu stays open after it is asked for; its items are controls of the overview.
+  if (await prefItem(editor, 'yaml')) {
+    survey(editor, found);
+    found.places.add('menu');
+    await goOverview(editor);
+  }
   for (const page of navPages(editor)) {
     await goPage(editor, page);
     await unfoldAll(editor);
+    await openColors(editor);
     survey(editor, found);
   }
   for (const key of keysOf(editor, 'entry')) {
     await goEntry(editor, key);
     await unfoldAll(editor);
+    await openColors(editor);
     survey(editor, found);
   }
   for (const layout of layouts) {
-    await changeField(editor, 'view', layout).catch(() => undefined);
+    await changeField(editor, 'display:view', layout);
+    found.workspaces.add(layout);
     await goOverview(editor);
     survey(editor, found);
   }
+  editor.remove();
 }
 
-describe('the editor on a touch screen', () => {
+/**
+ * Surveys Quick Setup's story step and its calendars step on an editor of their own, because
+ * stepping through it writes the card.
+ *
+ * @param found - The tally to add to
+ */
+async function surveyQuickSetup(found: Found): Promise<void> {
+  const editor = await mountEditor(
+    {
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: ['calendar.anna', 'calendar.ben'],
+    },
+    { hass: fakeHass({ states: { 'calendar.anna': {}, 'calendar.ben': {} } }) },
+  );
+  // Home Assistant answers each write with the editor's own value.
+  editor.addEventListener('config-changed', (event) =>
+    editor.setConfig(structuredClone((event as CustomEvent).detail.config)),
+  );
+  const root = editor.shadowRoot!;
+  // happy-dom's activeElement getter throws on a focused node that left the document.
+  const press = async (selector: string) => {
+    const target = root.querySelector<HTMLButtonElement>(selector);
+    if (target === null || target.disabled) throw new Error(`Quick Setup offers no ${selector}.`);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    target.click();
+    await editor.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+  await new Promise((resolve) => setTimeout(resolve));
+  await press('[data-quick-setup-open]');
+  survey(editor, found);
+  found.places.add('quick setup: story');
+  await press('[data-story]');
+  while (root.querySelector('[data-quick-setup-next]') !== null) {
+    await press('[data-quick-setup-next]');
+    survey(editor, found);
+    found.places.add(
+      `quick setup: ${root.querySelector<HTMLElement>('[data-quick-setup]')?.dataset.quickSetup}`,
+    );
+  }
+  await press('[data-quick-setup-cancel]').catch(() => undefined);
+  editor.remove();
+}
+
+// One walk of every place serves the four tests that read it.
+let surveyed: ReturnType<typeof fresh> | undefined;
+async function surveyEverywhere() {
+  if (!surveyed) {
+    const found = fresh();
+    await surveyCard(found, VIEWS);
+    await surveyQuickSetup(found);
+    surveyed = found;
+  }
+  return surveyed;
+}
+
+describe('the editor on a touch screen', { timeout: 60_000 }, () => {
   it('knows every layout it can be drawn for', () => {
     expect(WORKSPACES.length).toBeGreaterThan(2);
   });
 
   it('draws no tap highlight color on anything it draws', async () => {
-    const found = fresh();
-    await surveyCard(found, []);
+    const found = await surveyEverywhere();
     expect(found.pressed['Chromium']).toBeGreaterThan(100);
     expect(found.pressed['WebKit on iOS']).toBeGreaterThan(100);
     expect([...found.colored]).toEqual([]);
   });
 
   it('gives every control it draws one press of its own', async () => {
-    const found = fresh();
-    await surveyCard(found, []);
+    const found = await surveyEverywhere();
     expect(found.controls).toBeGreaterThan(40);
     expect([...found.names].length).toBeGreaterThan(10);
     expect([...found.silent]).toEqual([]);
     expect([...found.doubled]).toEqual([]);
+  });
+
+  it('paints the press, not the hover, where a control is both hovered and pressed', async () => {
+    const found = await surveyEverywhere();
+    expect([...found.hoverWins]).toEqual([]);
+  });
+
+  it('gives a press the specificity of the hover it follows, and a later place', () => {
+    const pairs: Array<[Fill, Fill]> = [];
+    for (const hover of FILLS.filter((fill) => fill.hover && !fill.press)) {
+      const key = hover.selector.replace(/:hover\b/g, ':active');
+      const press = FILLS.find((fill) => fill.selector === key);
+      if (press) pairs.push([hover, press]);
+    }
+    expect(pairs.length).toBeGreaterThan(5);
+    for (const [hover, press] of pairs) {
+      const order = compare(press.specificity, hover.specificity) || press.index - hover.index;
+      expect(order, `${press.selector} after ${hover.selector}`).toBeGreaterThan(0);
+    }
+    const calRow = FILLS.find((fill) =>
+      /^\.cal-block \.cal-row:has\(> \.cal-body:active\)$/.test(fill.selector),
+    );
+    expect(calRow?.specificity).toEqual([0, 4, 0]);
+  });
+
+  it('keeps a link’s text and its focus ring at full opacity while it is pressed', () => {
+    const pressed = (declarations(SHEET) as Declaration[]).filter(
+      (d) =>
+        d.selectors.some((s) => /^\.(docs-link|link):active$/.test(s)) && d.property === 'opacity',
+    );
+    expect(pressed).toEqual([]);
+    const links = (declarations(SHEET) as Declaration[]).filter(
+      (d) =>
+        d.selectors.some((s) => /^\.(docs-link|link):active$/.test(s)) && FILL.test(d.property),
+    );
+    expect(links.length).toBeGreaterThan(0);
+  });
+
+  it('surveys the places and the controls that once had no press of their own', async () => {
+    const found = await surveyEverywhere();
+    // Every layout's workspace was reached, with the shared one besides.
+    expect(found.workspaces.size).toBe(VIEWS.length);
+    expect([...found.places]).toEqual(
+      expect.arrayContaining(['overview', 'menu', 'quick setup: story', 'quick setup: calendars']),
+    );
+    for (const name of [
+      'button.menu-item',
+      'button.story-tile',
+      'label.chip-choice',
+      'label.color-row',
+      'label.color-swatch',
+    ]) {
+      expect([...found.names]).toContain(name);
+    }
+  });
+
+  it('leaves Home Assistant’s own controls the page’s tap highlight', async () => {
+    const editor = await mountEditor(structuredClone(CARD), { hass: fakeHass(), every: true });
+    await goOverview(editor);
+    const forms = [...editor.shadowRoot!.querySelectorAll('ha-form')];
+    expect(forms.length).toBeGreaterThan(0);
+    for (const form of forms) {
+      // A control Home Assistant draws inside the form is reached through the form's root.
+      const inner = form
+        .attachShadow({ mode: 'open' })
+        .appendChild(document.createElement('button'));
+      expect(highlightColor(form, editor)).toBe("the page's");
+      expect(highlightColor(inner, editor)).toBe("the page's");
+    }
+    const own = editor.shadowRoot!.querySelector('[data-focus="back-top"], .nav-row')!;
+    expect(highlightColor(own, editor)).toBe('transparent');
   });
 
   it('reads press rules from the stylesheet, so an empty one cannot pass', () => {

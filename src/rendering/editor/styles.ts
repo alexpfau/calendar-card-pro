@@ -21,10 +21,21 @@ export default css`
   /* A phone draws its own gray flash on whatever is tapped, over the pressed fill the editor
      draws itself: WebKit on a link, button, input or label, Chromium on the nearest pointer
      target. The editor's controls answer a press themselves (the Pressed section at the end of
-     this sheet), so the flash is turned off here. It inherits into every control below. */
+     this sheet), so the flash is turned off on each element this sheet draws. The property
+     inherits across shadow boundaries, so it is not set on :host, which would pass it into Home
+     Assistant's own controls, and nothing above the editor turns it off for them: the elements
+     Home Assistant draws are put back on the page's value, and what they hold inherits that. */
   :host {
     --calendar-card-editor-focus-ring: var(--primary-text-color);
+  }
+
+  * {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  ha-form,
+  ha-card-conditions-editor {
+    -webkit-tap-highlight-color: initial;
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
@@ -3081,24 +3092,44 @@ export default css`
 
   /* --- Pressed ----------------------------------------------------------------
      Every control answers a press with a fill of its own, because the browser's tap flash is
-     turned off on :host: a phone has no hover, and a control that does not move under the finger
-     reads as dead. One answer per control: a row that holds a control and answers the press
-     itself says so in the rule, and the control inside it draws nothing. The pressed fill is the
-     one the inline text actions use. Each rule follows the hover rules above it and has their
-     specificity, so source order decides. tests/editor-tap-highlight.test.ts walks the editor and
-     fails on a control with no answer, and on one with two. */
+     turned off on the editor's own elements: a phone has no hover, and a control that does not
+     move under the finger reads as dead. One answer per control: a row that holds a control and
+     answers the press itself says so in the rule, and the control inside it draws nothing. The
+     pressed fill is the one the inline text actions use. A control that has a hover rule has a
+     press rule after it with the hover's specificity, so source order decides, and a press never
+     loses to a hover that a touch leaves behind. tests/editor-tap-highlight.test.ts walks the
+     editor and fails on a control with no answer, on one with two, and on a hover that outranks
+     a press. */
   .icon-button:active:not(:disabled),
   .nav-row:active,
   .layout-pick:active,
   .layout-open:active,
   .split-row:active,
-  .drag-handle:active {
+  .drag-handle:active,
+  .menu-item:active,
+  .display-choice:active:not(.layout-choice),
+  .chip-choice:not(:has(input:checked)):active,
+  .color-row:active,
+  .color-row:has(input:checked):active,
+  .story-tile:active {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
+  .chip-choice:has(input:checked):active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.28);
+  }
+
+  .color-swatch:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .quick-setup-entry:has(.quick-setup-banner:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
+  }
+
   /* A calendar's or a toolbar button's row fills whole under its body, handle and ⋮ included, so
-     the body draws nothing of its own. */
-  .cal-row:has(> .cal-body:active) {
+     the body draws nothing of its own. Four classes' worth, as the hover rule above it is. */
+  .cal-block .cal-row:has(> .cal-body:active) {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
@@ -3121,10 +3152,12 @@ export default css`
     );
   }
 
-  /* A link has no fill to deepen, so it dims. */
+  /* A link has no fill to deepen, so it takes the wash. Its opacity stays whole, which keeps the
+     text and the focus ring where their contrast was measured. */
   .docs-link:active,
   .link:active {
-    opacity: 0.6;
+    border-radius: 4px;
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   /* A setting's row fills under its name, as it does for hover. ⓘ and the target button inside it
