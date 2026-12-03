@@ -13,6 +13,7 @@
 
 import type * as Types from './types';
 import { VIEWS } from './views';
+import { isTodoListId } from '../todos/id';
 import { isConfigBlock } from '../utils/helpers';
 
 /** A card's kind, from its configuration alone. */
@@ -86,8 +87,6 @@ export const NO_TODOS: TodoSetup = Object.freeze({
   sidebarMode: 'lists',
 });
 
-const TODO_ID = /^todo\.[a-z0-9_]+$/;
-
 /**
  * The lists `todo_lists` names, as entity ids: each `todo.*` id an entry names, in order, once.
  * The same ids `todos/config.ts` › `normalizeTodoLists` keeps, said nothing about.
@@ -99,7 +98,7 @@ export function todoListIds(value: unknown): string[] {
   const ids: string[] = [];
   for (const item of typeof value === 'string' ? [value] : Array.isArray(value) ? value : []) {
     const id: unknown = isConfigBlock(item) ? item.entity : item;
-    if (typeof id === 'string' && TODO_ID.test(id) && !ids.includes(id)) ids.push(id);
+    if (isTodoListId(id) && !ids.includes(id)) ids.push(id);
   }
   return ids;
 }
@@ -115,21 +114,11 @@ export function listsOnCalendarDays(value: unknown): boolean {
   const seen = new Set<string>();
   for (const item of typeof value === 'string' ? [value] : Array.isArray(value) ? value : []) {
     const id: unknown = isConfigBlock(item) ? item.entity : item;
-    if (typeof id !== 'string' || !TODO_ID.test(id) || seen.has(id)) continue;
+    if (!isTodoListId(id) || seen.has(id)) continue;
     seen.add(id);
     if (!isConfigBlock(item) || item.show_in_calendar !== false) return true;
   }
   return false;
-}
-
-/**
- * Whether a card has to-do lists: the one test every to-do branch takes.
- *
- * @param setup - The card's setup
- * @returns `true` for a card with a valid list
- */
-export function hasTodoLists(setup: TodoSetup): boolean {
-  return setup.kind !== 'none';
 }
 
 /**

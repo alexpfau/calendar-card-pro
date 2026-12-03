@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
+import { pathToFileURL } from 'url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -78,12 +80,74 @@ describe('cardPrivateMembers', () => {
     });
   });
 
+  it('rejects a quoted card-only private name at the start of a dev build', () => {
+    const src = tree({
+      'entry.js': 'export const entry = true;',
+      'calendar-card-pro.ts': `
+        export class Card {
+          private _move = null;
+          updated(changed: Map<string, unknown>) { changed.has('_move'); }
+        }
+      `,
+      'rendering/editor/element.ts': 'class Editor { private _move = null; }',
+    });
+    const cwd = dirname(src);
+    writeFileSync(join(cwd, 'package.json'), '{"version":"0.0.0"}');
+    const config = pathToFileURL(join(process.cwd(), 'rollup.config.mjs')).href;
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          const { default: [card] } = await import(${JSON.stringify(config)});
+          const { rollup } = await import(${JSON.stringify(import.meta.resolve('rollup'))});
+          const plugins = card.plugins.filter((plugin) => plugin.name === 'refuse-card-member-reads');
+          await (await rollup({ input: 'src/entry.js', plugins })).close();
+        `,
+      ],
+      { cwd, env: { ...process.env, NODE_ENV: 'development' }, encoding: 'utf8' },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(
+      /calendar-card-pro\.ts quotes _move, which the card build renames/,
+    );
+  });
+
   it("leaves the editor's members to the editor build", () => {
     const src = tree({
       'card.ts': `class Card { private _card = 0; private _both = 0; }`,
       'rendering/editor/element.ts': `class Editor { private _editor = 0; private _both = 0; }`,
     });
     expect(cardPrivateMembers(src).names).toEqual(['_both', '_card']);
+  });
+
+  it('only adds plain to-do names that are safe to rename in the to-do bundle', () => {
+    const src = tree({
+      'todos/ops.ts': `
+        class Ops {
+          private pending = 0;
+          private ambiguous = false;
+          private foreign = 0;
+          constructor(private ledger: Ledger) {}
+          run(): number { return this.pending + this.ledger.count; }
+        }
+        class Surface extends LitElement {
+          protected render() {}
+        }
+      `,
+      'card.ts': `
+        class Card { private cardOnly = 0; }
+        const someState = 'ambiguous';
+        const kit = { foreign: 1 };
+      `,
+    });
+    expect(cardPrivateMembers(src).names).toEqual([]);
+    expect(cardPrivateMembers(src, true)).toEqual({
+      names: ['ledger', 'pending'],
+      kept: ['ambiguous', 'foreign'],
+    });
   });
 
   it('allows a renamed name in a type, where it is erased', () => {
@@ -112,5 +176,13 @@ describe('cardPrivateMembers', () => {
         'class Card { private _a = 0; render() { return html`<x-y\n  ._a=${1}></x-y>`; } }',
     });
     expect(() => cardPrivateMembers(src)).toThrow(/card\.ts binds \._a in a template/);
+  });
+
+  it('refuses to bind a renamed plain to-do member in a template', () => {
+    const src = tree({
+      'todos/render.ts':
+        'class Ops { private pending = 0; } const view = html`<x-y .pending=${1}></x-y>`;',
+    });
+    expect(() => cardPrivateMembers(src, true)).toThrow(/render\.ts binds \.pending in a template/);
   });
 });

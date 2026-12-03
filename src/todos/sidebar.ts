@@ -682,15 +682,6 @@ export function createSidebar(
     );
   };
 
-  /**
-   * The blocks to draw, and the rows of each: a fresh plan, or the held one with each row's
-   * values as they are now and a placeholder where one left.
-   *
-   * @param model - The model
-   * @param mode - The mode
-   * @param lists - The shown lists
-   * @returns The blocks
-   */
   /** A mode's blocks as they are now, each with every row it holds, before any plan. */
   const freshBlocks = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) =>
     mode === 'today'
@@ -700,6 +691,15 @@ export function createSidebar(
           block.list ? { ...block, rows: rowDrag.drawnOrder(block.list, [...block.rows]) } : block,
         );
 
+  /**
+   * The blocks to draw, and the rows of each: a fresh plan, or the held one with each row's
+   * values as they are now and a placeholder where one left.
+   *
+   * @param model - The model
+   * @param mode - The mode
+   * @param lists - The shown lists
+   * @returns The blocks
+   */
   const blocksToDraw = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) => {
     const fresh = freshBlocks(model, mode, lists);
     // A row checked here that is gone, or open again with no check-off of its own still live

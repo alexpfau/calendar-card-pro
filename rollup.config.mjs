@@ -354,18 +354,18 @@ function isHidden(node) {
 }
 
 /**
- * The card's own members terser may rename, by rule rather than by list: every `private` or
- * `protected` member of a class outside `src/rendering/editor/` whose name starts with `_` and
- * carries no decorator. Terser leaves property names alone by default, so each reached the card
- * in full wherever it was used, thousands of times in all.
+ * The card's own members terser may rename, by rule rather than by list: undecorated `private`
+ * and `protected` members outside the editor whose names start with `_`. The separate to-do
+ * build also considers plain names declared under `src/todos/`.
  *
  * Renaming is consistent across the bundle, so a member is safe wherever the card only ever
  * reaches it as `this._x`. A name is therefore kept, in every class, wherever `src/` uses it in a
  * way a rename cannot follow: declared public or with a decorator (Lit reads a decorated member
  * by its name), declared in an interface or a type (such a shape crosses into Home Assistant, a
  * cache or the editor), written as an object literal's key or a destructuring key, or read off
- * anything but `this` or `super`. The leading underscore is what keeps Lit's own protected
- * lifecycle (`render`, `updated`, `willUpdate`) out.
+ * anything but `this` or `super`. Plain names in the to-do build are also kept if they occur
+ * as string values, where names like `ambiguous` can have a separate meaning. Only classes
+ * without a base class contribute plain names, leaving inherited lifecycle methods alone.
  *
  * Home Assistant and card-mod reach the card through its public members, its DOM and its custom
  * properties, never through a private member.
@@ -376,19 +376,27 @@ function isHidden(node) {
  * Lit property binding to one in a template (`.${'_x'}=`).
  *
  * @param root - The sources to read
+ * @param todos - Whether to include plain names from to-do classes
  * @returns The names renamed, sorted, and the names declared that way but kept
  */
-export function cardPrivateMembers(root = 'src') {
+export function cardPrivateMembers(root = 'src', todos = false) {
   const files = typeScriptFiles(root).map((path) => ({
     path,
     ast: ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true),
   }));
   const declared = new Set();
-  const kept = new Set();
-  const keep = (name) => name.startsWith('_') && kept.add(name);
+  // Terser reserves these browser properties even when the regex asks to rename them.
+  const kept = new Set(todos ? ['finish', 'send', 'wake'] : []);
+  const keep = (name) => (todos || name.startsWith('_')) && kept.add(name);
 
   for (const { path, ast } of files) {
-    const editor = path.includes(EDITOR_SOURCES);
+    const canDeclare = !path.includes(EDITOR_SOURCES);
+    const todoSource = todos && path.startsWith(`${join(root, 'todos')}${sep}`);
+    const candidate = (name, owner) =>
+      canDeclare &&
+      (name.startsWith('_') ||
+        (todoSource &&
+          !owner.heritageClauses?.some((h) => h.token === ts.SyntaxKind.ExtendsKeyword)));
     (function visit(node) {
       const named = node.name && ts.isIdentifier(node.name) ? node.name.text : undefined;
       if (
@@ -400,11 +408,13 @@ export function cardPrivateMembers(root = 'src') {
           ts.isSetAccessorDeclaration(node))
       ) {
         if (!isHidden(node) || (ts.getDecorators(node)?.length ?? 0) > 0) keep(named);
-        else if (!editor && named.startsWith('_')) declared.add(named);
+        else if (candidate(named, node.parent)) declared.add(named);
+        else if (todos) keep(named);
       } else if (named && ts.isParameter(node) && ts.isConstructorDeclaration(node.parent)) {
         if (ts.getModifiers(node)?.length) {
           if (!isHidden(node)) keep(named);
-          else if (!editor && named.startsWith('_')) declared.add(named);
+          else if (candidate(named, node.parent.parent)) declared.add(named);
+          else if (todos) keep(named);
         }
       } else if (
         named &&
@@ -418,6 +428,13 @@ export function cardPrivateMembers(root = 'src') {
             ts.isObjectLiteralExpression(node.parent)))
       ) {
         keep(named);
+      } else if (
+        todos &&
+        ts.isStringLiteralLike(node) &&
+        !node.text.startsWith('_') &&
+        !ts.isLiteralTypeNode(node.parent)
+      ) {
+        keep(node.text);
       } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
         const key = node.propertyName ?? node.name;
         if (ts.isIdentifier(key)) keep(key.text);
@@ -461,8 +478,8 @@ export function cardPrivateMembers(root = 'src') {
  *
  * @returns A pattern matching exactly `cardPrivateMembers().names`
  */
-function cardMemberPattern() {
-  const { names } = cardPrivateMembers();
+function cardMemberPattern(todos) {
+  const { names } = cardPrivateMembers('src', todos);
   return new RegExp(`^(?:${names.map((name) => name.replace(/\$/g, '\\$')).join('|')})$`);
 }
 
@@ -492,12 +509,14 @@ function keepRenamedMembers(renamed, current, whose) {
 /**
  * Refuses, at the start of every dev build, a source the production build could not rename
  * safely (`cardPrivateMembers`). A dev build renames nothing, so a member read by its string works
- * there and breaks only in production; this stops it in both.
+ * there and breaks only in production. Check both name sets: the to-do build can keep a name
+ * that the eager card renames.
  */
 const refuseCardMemberReads = {
   name: 'refuse-card-member-reads',
   buildStart() {
     cardPrivateMembers();
+    cardPrivateMembers('src', true);
   },
 };
 
@@ -516,14 +535,19 @@ const refuseCardMemberReads = {
  * @returns The plugins, in order
  */
 export function createBuildPlugins({ compactPayloads = true, editor = false, todos = false } = {}) {
-  const renamed = editor ? editorPrivateMembers() : isProd ? cardMemberPattern() : undefined;
+  const currentMembers = editor ? editorPrivateMembers : () => cardMemberPattern(todos);
+  const renamed = editor || isProd ? currentMembers() : undefined;
   const htmlSources = editor ? EDITOR_TEMPLATES : todos ? TODO_TEMPLATES : undefined;
   return [
-    ...(editor
-      ? [keepRenamedMembers(renamed, editorPrivateMembers, 'element.ts')]
-      : renamed
-        ? [keepRenamedMembers(renamed, cardMemberPattern, "the card's classes")]
-        : [refuseCardMemberReads]),
+    ...(renamed
+      ? [
+          keepRenamedMembers(
+            renamed,
+            currentMembers,
+            editor ? 'element.ts' : todos ? 'the to-do classes' : "the card's classes",
+          ),
+        ]
+      : [refuseCardMemberReads]),
     ...(compactPayloads ? [compactDayjsLocales(), compactEditorStrings()] : []),
     stripCssComments,
     collapseCssWhitespace(htmlSources),

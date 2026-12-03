@@ -3557,10 +3557,22 @@ function readViewScope() {
     process.exit(2);
   }
   const body = block[1].replace(/\/\/.*$/gm, '');
-  const entry = /^ {2}([a-z0-9_]+):\s*new Set<[^>]*>\(\s*\[([^\]]*)\]\s*\)/gm;
+  const scopeDefinition =
+    /^const (SCOPE_[A-Z_]+) = new Set<Types\.EffectiveView>\(\s*\[([^\]]*)\]\s*\);/gm;
+  const definitions = new Map(
+    [...src.matchAll(scopeDefinition)].map(([, name, views]) => [
+      name,
+      new Set(views.replace(/['\s]/g, '').split(',').filter(Boolean)),
+    ]),
+  );
+  const entry = /^ {2}([a-z0-9_]+): (SCOPE_[A-Z_]+),$/gm;
   const scope = new Map();
-  for (const m of body.matchAll(entry)) {
-    scope.set(m[1], new Set(m[2].replace(/['\s]/g, '').split(',').filter(Boolean)));
+  for (const [, key, name] of body.matchAll(entry)) {
+    if (!definitions.has(name)) {
+      console.error(`\n✗ FATAL: VIEW_SCOPE entry ${key} names an unreadable scope: ${name}.\n`);
+      process.exit(2);
+    }
+    scope.set(key, definitions.get(name));
   }
   // Everything in the table has to parse. Reading only what matches would let a scoped
   // option written in another shape (a quoted key, a spread, a computed name) drop out of
@@ -3571,7 +3583,7 @@ function readViewScope() {
     console.error(
       `\n✗ FATAL: VIEW_SCOPE in ${relative(ROOT, VIEW_TS)} holds something this script ` +
         `cannot read, starting "${unread.slice(0, 40)}". Write each entry as ` +
-        '`key: new Set<…>([…])`, or teach readViewScope the new shape.\n',
+        '`key: SCOPE_…`, or teach readViewScope the new shape.\n',
     );
     process.exit(2);
   }

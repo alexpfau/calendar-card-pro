@@ -42,6 +42,7 @@ import {
   grow,
   oneLine,
   reasonText,
+  requiresTime,
   startTime,
 } from './popover';
 import { encodeId } from './row';
@@ -552,7 +553,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
   });
 
   /** Whether a list keeps a date only with a time (mask 103). */
-  const needsTime = (list: ListModel) => list.keeps.time && !(list.mask & 16);
 
   /**
    * Whether a row is a Today period's past the period's last full hour, which has no time of its
@@ -575,11 +575,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param rowKey - The row
    * @returns Whether it does
    */
-  const asksTime = (list: ListModel, rowKey: string) => needsTime(list) || pastLastHour(rowKey);
+  const asksTime = (list: ListModel, rowKey: string) => requiresTime(list) || pastLastHour(rowKey);
 
   /** A draft's time as set, `HH:MM`, or empty. */
   const setTime = (due: DueDraft, list: ListModel) =>
-    list.keeps.time && (due.timeOn || needsTime(list)) && /^\d{2}:\d{2}$/.test(due.time)
+    list.keeps.time && (due.timeOn || requiresTime(list)) && /^\d{2}:\d{2}$/.test(due.time)
       ? due.time
       : '';
 
@@ -925,7 +925,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const draft = draftOfRow(rowKey);
     stateOf(rowKey).picking = undefined;
     write(rowKey, { due: { ...draft.due, on: true, date } });
-    if (next && needsTime(list) && !setTime(draft.due, list)) openLater(rowKey, 'time');
+    if (next && requiresTime(list) && !setTime(draft.due, list)) openLater(rowKey, 'time');
   };
 
   /** The date menu: No date, the four days, then Pick a Date…, the chosen one checked. */

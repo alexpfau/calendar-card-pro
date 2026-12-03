@@ -99,7 +99,9 @@ export function startTime(date: string, now: number): string {
  * @param list - The list
  * @returns Whether it requires a time
  */
-const requiresTime = (list: ListModel) => list.keeps.time && !(list.mask & FEATURE.date);
+/** Whether the list can keep a due time but not a date on its own. */
+export const requiresTime = (list: ListModel): boolean =>
+  list.keeps.time && !(list.mask & FEATURE.date);
 
 /**
  * A due draft with the time a list requires started where its date is on and it has no time yet,
@@ -217,6 +219,14 @@ interface LaterOutcome {
   tell(outcome: Outcome, reason?: Reason): void;
   /** The popover said it in place: never say it again in the card. */
   shown(): void;
+}
+
+function writeSettlement(outcome: Outcome, current: boolean, visible: boolean) {
+  if (outcome === 'waiting' || outcome === 'sending') return 'pending';
+  if (!current) return 'late';
+  if (outcome === 'acknowledged' || outcome === 'confirmed') return 'saved';
+  if (!visible) return 'late';
+  return outcome === 'unknown' || outcome === 'unconfirmed' ? 'uncertain' : 'refused';
 }
 
 /**
@@ -662,31 +672,27 @@ export function itemSession(
     const later = laterOutcome(session, row.item.summary);
     const op = ops.start({
       ...editWrite(listId, row.item.uid, change, list.mask, session.gate(listId, 'allow_edit')),
-      onChange: (write) => settle(write, closeIt, later),
+      onChange: (write) => settle(write, closeIt, later, false),
     });
-    settle(op, closeIt, later);
+    settle(op, closeIt, later, false);
   };
 
-  const settle = (op: Operation, closeIt: () => void, later: LaterOutcome) => {
-    if (op.outcome === 'waiting' || op.outcome === 'sending') return;
-    // Closed on its result already: what comes after is said in the card.
-    if (phase !== 'sending') {
+  const settle = (op: Operation, closeIt: () => void, later: LaterOutcome, deleted: boolean) => {
+    const result = writeSettlement(op.outcome, phase === 'sending', open);
+    if (result === 'pending') return;
+    // Closed on its result or by the viewer: what comes after is said in the card.
+    if (result === 'late') {
+      if (phase === 'sending') phase = 'edit';
       later.tell(op.outcome, op.reason);
       return;
     }
-    if (op.outcome === 'acknowledged' || op.outcome === 'confirmed') {
+    if (result === 'saved') {
       phase = 'edit';
       close(closeIt);
-      done?.(false);
+      done?.(deleted);
       return;
     }
-    // Closed by the viewer while it was sent (spec §11.1): said in the card, where they are now.
-    if (!open) {
-      phase = 'edit';
-      later.tell(op.outcome, op.reason);
-      return;
-    }
-    if (op.outcome === 'unknown' || op.outcome === 'unconfirmed') {
+    if (result === 'uncertain') {
       phase = 'unknown';
     } else {
       phase = 'edit';
@@ -705,32 +711,7 @@ export function itemSession(
     phase = 'sending';
     update();
     const later = laterOutcome(session, row.item.summary);
-    const settleDelete = (op: Operation) => {
-      if (op.outcome === 'waiting' || op.outcome === 'sending') return;
-      if (phase !== 'sending') {
-        later.tell(op.outcome, op.reason);
-        return;
-      }
-      if (op.outcome === 'acknowledged' || op.outcome === 'confirmed') {
-        phase = 'edit';
-        close(closeIt);
-        done?.(true);
-        return;
-      }
-      if (!open) {
-        phase = 'edit';
-        later.tell(op.outcome, op.reason);
-        return;
-      }
-      // Nothing confirmed it, which is no refusal: it may have gone, so it is not offered again.
-      phase = op.outcome === 'unknown' || op.outcome === 'unconfirmed' ? 'unknown' : 'edit';
-      if (phase === 'edit') {
-        error = fill(session.strings().saveFailed, {
-          reason: reasonText(op.reason, session.strings()),
-        });
-      }
-      update();
-    };
+    const settleDelete = (op: Operation) => settle(op, closeIt, later, true);
     settleDelete(
       ops.start({
         ...deleteWrite(listId, row.item.uid, session.gate(listId, 'allow_delete')),
@@ -1254,22 +1235,23 @@ export function addSession(
     update();
     const later = laterOutcome(session, title.trim());
     const follow = (add: AddOperation) => {
-      if (add.outcome === 'waiting' || add.outcome === 'sending') return;
+      const result = writeSettlement(add.outcome, !disposed && phase === 'sending', true);
+      if (result === 'pending') return;
       // Closed, on Home Assistant's result or by the viewer: a later refusal or an add nothing
       // attributed is said in the card. It still closes nothing and remembers nothing.
-      if (disposed || phase !== 'sending') {
+      if (result === 'late') {
         later.tell(add.outcome, add.reason);
         return;
       }
-      if (add.outcome === 'acknowledged' || add.outcome === 'confirmed') {
+      if (result === 'saved') {
         phase = 'edit';
         added?.(add);
         closeIt();
         return;
       }
-      // Said here, in place: a snapshot showing the add later still reports it as it stood.
+      // The add form already showed the outcome; don't repeat it in the card.
       later.shown();
-      if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') phase = 'unknown';
+      if (result === 'uncertain') phase = 'unknown';
       else {
         phase = 'edit';
         error = fill(session.strings().saveFailed, {

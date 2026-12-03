@@ -1492,7 +1492,7 @@ function exportedConstants(ast) {
 }
 
 /**
- * Check the card's renamed private members in the emitted production card.
+ * Check renamed private members in the emitted production card or to-do bundle.
  *
  * The build renames them by a rule over the source (`cardPrivateMembers` in `rollup.config.mjs`),
  * and refuses a source that names one in a string. This reads the bundle instead, which holds
@@ -1501,17 +1501,19 @@ function exportedConstants(ast) {
  * name that the rename broke. The names the rule keeps must still appear, or the scan proved
  * nothing.
  *
- * @param file - The production card
+ * @param file - The production bundle
  * @param ast - Its AST
+ * @param todos - Whether this is the to-do bundle
  * @returns The sentence for the success line
  */
-function checkRenamedMembers(file, ast) {
-  const { names, kept } = cardPrivateMembers(join(ROOT, 'src'));
+function checkRenamedMembers(file, ast, todos = false) {
+  const { names, kept } = cardPrivateMembers(join(ROOT, 'src'), todos);
   const renamed = new Set(names);
   const keptNames = new Set(kept);
   const survived = new Set();
   const quoted = new Set();
   let keptSeen = 0;
+  const todoNames = todos ? names.filter((name) => !name.startsWith('_')) : [];
 
   walk(ast.body, (node) => {
     const key =
@@ -1536,18 +1538,19 @@ function checkRenamedMembers(file, ast) {
     }
   });
 
-  if (names.length === 0 || keptSeen === 0) {
+  if (names.length === 0 || keptSeen === 0 || (todos && todoNames.length === 0)) {
     error(
       `dist/${file}`,
       `could not be checked for its renamed members: the rule renames ${names.length} and the ` +
-        `bundle holds ${keptSeen} uses of the ${kept.length} it keeps, so the scan proved ` +
+        `bundle holds ${keptSeen} uses of the ${kept.length} it keeps` +
+        `${todos ? ` and has ${todoNames.length} plain to-do candidates` : ''}, so the scan proved ` +
         'nothing. See cardPrivateMembers() in rollup.config.mjs',
     );
   }
   if (survived.size) {
     error(
       `dist/${file}`,
-      `still names ${[...survived].slice(0, 5).join(', ')} as a property, which the card build ` +
+      `still names ${[...survived].slice(0, 5).join(', ')} as a property, which the build ` +
         'renames. Terser was handed a pattern this bundle disagrees with; see cardMemberPattern() ' +
         'in rollup.config.mjs',
     );
@@ -1556,11 +1559,11 @@ function checkRenamedMembers(file, ast) {
     error(
       `dist/${file}`,
       `names ${[...quoted].slice(0, 5).join(', ')} in a string or a template binding, but the ` +
-        'card build renames that member, so whatever reads it by name finds nothing. Read the ' +
+        'build renames that member, so whatever reads it by name finds nothing. Read the ' +
         'member directly, or keep it by the rule in cardPrivateMembers() in rollup.config.mjs',
     );
   }
-  return ` ${names.length} private members of the card are renamed; none survives as a property name or is named in a string.`;
+  return ` ${file}: none of the ${names.length} eligible private names survives as a property name or is named in a string.`;
 }
 
 function main() {
@@ -1611,7 +1614,7 @@ function main() {
   const asts = new Map();
   let readInFull = 0;
   let readInPart = 0;
-  let renamedLine = '';
+  const renamedLines = [];
 
   for (const file of jsFiles) {
     const code = readFileSync(join(DIST, file), 'utf-8');
@@ -1702,13 +1705,14 @@ function main() {
 
     if (variant && file === variant.todos) {
       checkTodosFile(file, code, ast);
+      if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast, true));
       continue;
     }
 
     if (!variant || file !== variant.card) continue;
 
     checkTodosImport(file, ast, variant);
-    if (variant.label === 'production') renamedLine = checkRenamedMembers(file, ast);
+    if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast));
 
     const { urlLiterals, hasImportMetaUrl, propagatesQuery } = editorImportShape(ast);
 
@@ -1839,7 +1843,7 @@ function main() {
   console.log(
     `Bundle is intact: ${sizes}. Every file parses as ES${SYNTAX_FLOOR} with no class static ` +
       `block, as Safari 15 does. No lookbehind in ${readInFull} regular expressions read in ` +
-      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${dayjsLine}${renamedLine}`,
+      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${dayjsLine}${renamedLines.join('')}`,
   );
 }
 

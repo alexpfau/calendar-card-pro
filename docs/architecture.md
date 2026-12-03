@@ -461,11 +461,13 @@ would break. The card keeps its compression options.
 A production card renames its own members as well (`cardPrivateMembers`): every undecorated
 `private` or `protected` member whose name starts with `_`, in a class outside the editor, unless
 `src/` uses that name where a rename cannot follow (declared public or decorated, a type member,
-an object or destructuring key, or read off anything but `this`). The rule names no member, so
-one added later is covered. Every build refuses a string naming a renamed member outside a type,
-and a template binding to one; a dev build renames nothing, so its members stay readable in Home
-Assistant. `check:bundle` reads the emitted card for a renamed name left as a property or named
-in a string.
+an object or destructuring key, or read off anything but `this` or `super`). The production to-do
+bundle also considers names without an underscore from classes under `src/todos/` that do not
+extend a base class. These plain names keep their spelling if they also appear in a string, as
+an outcome value can share a name with a private method. The build rejects string reads of
+renamed underscore names and template bindings to any renamed name. The dev card and to-do
+bundles keep their names readable in Home Assistant. `check:bundle` scans both production
+bundles for renamed property names that survived or are still named in a string.
 
 ## 🧩 Module Responsibilities
 
