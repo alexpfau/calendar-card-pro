@@ -3094,8 +3094,10 @@ export default css`
      Every control answers a press with a fill of its own, because the browser's tap flash is
      turned off on the editor's own elements: a phone has no hover, and a control that does not
      move under the finger reads as dead. One answer per control: a row that holds a control and
-     answers the press itself says so in the rule, and the control inside it draws nothing. The
-     pressed fill is the one the inline text actions use. A control that has a hover rule has a
+     answers the press itself (a calendar's, a toolbar button's) says so in the rule, and the
+     control inside it draws nothing. The
+     pressed fill is the one the inline text actions use, and a link, which has no fill, thickens
+     its underline instead. A control that has a hover rule has a
      press rule after it with the hover's specificity, so source order decides, and a press never
      loses to a hover that a touch leaves behind. tests/editor-tap-highlight.test.ts walks the
      editor and fails on a control with no answer, on one with two, and on a hover that outranks
@@ -3127,10 +3129,26 @@ export default css`
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
   }
 
-  /* A calendar's or a toolbar button's row fills whole under its body, handle and ⋮ included, so
-     the body draws nothing of its own. Four classes' worth, as the hover rule above it is. */
+  /* A calendar's row fills whole under its body, handle and ⋮ included, so the body draws nothing
+     of its own. Four classes' worth, as the hover rule above it is. */
   .cal-block .cal-row:has(> .cal-body:active) {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* A toolbar button's row is not inside a calendar block, so the rule above never reaches it. It
+     fills the same way, to the same four classes' worth, and its hover is an outline alone. */
+  .button-list .cal-row:has(> .cal-body:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* Stored Settings' Edit button is a whole-width button with no fill of its own. */
+  .audit-edit:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* A row a split leaves already sits on a faint tint, so its press is a deeper wash over it. */
+  .split-done-row:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
   }
 
   .chip:active:not([aria-disabled='true']) {
@@ -3152,12 +3170,16 @@ export default css`
     );
   }
 
-  /* A link has no fill to deepen, so it takes the wash. Its opacity stays whole, which keeps the
-     text and the focus ring where their contrast was measured. */
+  /* A link has no fill to deepen, so a press thickens its underline and lays a faint wash under
+     it. Its opacity stays whole, which keeps the text and the focus ring where their contrast was
+     measured, and the wash is the weakest that still reads: the primary color on a dark dialog
+     surface stays above 4.5:1 under it, where a 14% wash took it below. */
   .docs-link:active,
   .link:active {
     border-radius: 4px;
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.06);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
   }
 
   /* A setting's row fills under its name, as it does for hover. ⓘ and the target button inside it

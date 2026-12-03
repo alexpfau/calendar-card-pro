@@ -18,7 +18,8 @@
  *    themselves.
  * 3. Where a control answers hover and press both, the press is the fill that paints: the
  *    hover rule's specificity is matched, and the press rule comes after it.
- * 4. A press never dims a link's text, or its focus ring with it.
+ * 4. A press never dims a link's text, or its focus ring with it, and its wash is weak enough
+ *    that the text keeps its contrast against the pressed background.
  *
  * `-webkit-tap-highlight-color` and `:active` are neither of them something happy-dom computes,
  * so both are read from the stylesheet as written and the press is modeled the way
@@ -29,6 +30,7 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { type Declaration, declarations } from './helpers/css-declarations';
 import {
   changeField,
+  editLayout,
   fakeHass,
   goEntry,
   goOverview,
@@ -196,9 +198,9 @@ function highlightColor(element: Element, editor: Element): string {
   return "the page's";
 }
 
-/** An element, as a failure names it. */
+/** An element, as a failure names it; one in the toolbar's button list says so. */
 const named = (element: Element) =>
-  `${element.tagName.toLowerCase()}${element.classList.length ? `.${[...element.classList].join('.')}` : ''}`;
+  `${element.closest('.button-list') ? 'toolbar ' : ''}${element.tagName.toLowerCase()}${element.classList.length ? `.${[...element.classList].join('.')}` : ''}`;
 
 /** Every element below `root`, through every shadow root in it. */
 function deepElements(root: ParentNode): Element[] {
@@ -579,7 +581,7 @@ const CARD = {
     { entity: 'calendar.ben' },
     { entity: 'calendar.ben', name: 'Ben, again' },
   ],
-  toolbar: { buttons: [{ label: 'Open the calendar' }] },
+  toolbar: { show: true, buttons: [{ label: 'Open the calendar' }] },
 };
 
 /**
@@ -628,6 +630,25 @@ async function surveyCard(found: Found, layouts: readonly string[]): Promise<voi
     await openColors(editor);
     survey(editor, found);
   }
+  // A layout's own topics, which Whole Card's pages do not hold.
+  await editLayout(editor, 'month');
+  const topics = navPages(editor);
+  expect(topics.length).toBeGreaterThan(2);
+  for (const topic of topics) {
+    await goPage(editor, topic);
+    await unfoldAll(editor);
+    await openColors(editor);
+    survey(editor, found);
+    found.places.add('layout topic');
+  }
+  await goOverview(editor);
+  // Stored Settings, where each row offers its Edit.
+  (editor.shadowRoot!.querySelector('[data-focus="more:audit"]') as HTMLElement).click();
+  await editor.updateComplete;
+  await editor.updateComplete;
+  survey(editor, found);
+  found.places.add('stored settings');
+  await goOverview(editor);
   for (const layout of layouts) {
     await changeField(editor, 'display:view', layout);
     found.workspaces.add(layout);
@@ -681,6 +702,74 @@ async function surveyQuickSetup(found: Found): Promise<void> {
   editor.remove();
 }
 
+const SPLIT_STATES = {
+  'calendar.ben': { entity_id: 'calendar.ben', state: 'off', attributes: { friendly_name: 'Ben' } },
+  'calendar.anna': {
+    entity_id: 'calendar.anna',
+    state: 'off',
+    attributes: { friendly_name: 'Anna' },
+  },
+};
+
+/** Ben's upcoming events as Home Assistant's REST answer gives them: one all-day, two timed. */
+function upcoming(): unknown[] {
+  const now = new Date();
+  const day = (offset: number): string => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  };
+  const at = (offset: number, hour: number): string =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, hour).toISOString();
+  return [
+    { summary: 'Soccer Tournament', start: { date: day(1) }, end: { date: day(2) } },
+    { summary: 'Dentist', start: { dateTime: at(1, 16) }, end: { dateTime: at(1, 17) } },
+    { summary: 'Soccer Training', start: { dateTime: at(2, 17) }, end: { dateTime: at(2, 18) } },
+  ];
+}
+
+/**
+ * Surveys the panel a split leaves, on an editor of its own, because a split writes the card.
+ *
+ * @param found - The tally to add to
+ */
+async function surveySplit(found: Found): Promise<void> {
+  const editor = await mountEditor(
+    {
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: [{ entity: 'calendar.ben', accent_color: 'var(--blue-color)' }, 'calendar.anna'],
+    },
+    { hass: fakeHass({ states: SPLIT_STATES, callApi: async () => upcoming() }) },
+  );
+  editor.addEventListener('config-changed', (event) =>
+    editor.setConfig(structuredClone((event as CustomEvent).detail.config)),
+  );
+  await goEntry(editor, keysOf(editor, 'entry')[0]);
+  const press = async (focus: string) => {
+    const target = editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="${focus}"]`);
+    if (target === null) throw new Error(`Split offers no ${focus}.`);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    target.click();
+    await editor.updateComplete;
+  };
+  const settle = async () => {
+    for (let turn = 0; turn < 5; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await editor.updateComplete;
+    }
+  };
+  await press('split-row');
+  await press('split-next');
+  await press('split-next');
+  await settle();
+  await press('split-apply');
+  if (editor.shadowRoot!.querySelector('.split-done-row') === null) {
+    throw new Error('The split left no rows to survey.');
+  }
+  survey(editor, found);
+  found.places.add('split');
+  editor.remove();
+}
+
 // One walk of every place serves the four tests that read it.
 let surveyed: ReturnType<typeof fresh> | undefined;
 async function surveyEverywhere() {
@@ -688,6 +777,7 @@ async function surveyEverywhere() {
     const found = fresh();
     await surveyCard(found, VIEWS);
     await surveyQuickSetup(found);
+    await surveySplit(found);
     surveyed = found;
   }
   return surveyed;
@@ -734,19 +824,49 @@ describe('the editor on a touch screen', { timeout: 60_000 }, () => {
       /^\.cal-block \.cal-row:has\(> \.cal-body:active\)$/.test(fill.selector),
     );
     expect(calRow?.specificity).toEqual([0, 4, 0]);
+    const toolbarRow = FILLS.find((fill) =>
+      /^\.button-list \.cal-row:has\(> \.cal-body:active\)$/.test(fill.selector),
+    );
+    expect(toolbarRow?.specificity).toEqual([0, 4, 0]);
   });
 
-  it('keeps a link’s text and its focus ring at full opacity while it is pressed', () => {
-    const pressed = (declarations(SHEET) as Declaration[]).filter(
-      (d) =>
-        d.selectors.some((s) => /^\.(docs-link|link):active$/.test(s)) && d.property === 'opacity',
+  it('answers a link’s press without dimming it or washing out its text', () => {
+    const rules = (declarations(SHEET) as Declaration[]).filter((d) =>
+      d.selectors.some((s) => /^\.(docs-link|link):active$/.test(s)),
     );
-    expect(pressed).toEqual([]);
-    const links = (declarations(SHEET) as Declaration[]).filter(
-      (d) =>
-        d.selectors.some((s) => /^\.(docs-link|link):active$/.test(s)) && FILL.test(d.property),
-    );
-    expect(links.length).toBeGreaterThan(0);
+    // Opacity would dim the text and take the focus ring with it.
+    expect(rules.filter((d) => d.property === 'opacity')).toEqual([]);
+    expect(rules.some((d) => d.property === 'text-decoration')).toBe(true);
+    const wash = rules.find((d) => d.property === 'background');
+    const alpha = Number(/,\s*([\d.]+)\)$/.exec(wash?.value ?? '')?.[1]);
+    expect(alpha).toBeGreaterThan(0);
+
+    // The text is the primary color; the wash lies under it on a surface the dialog draws.
+    const channel = (value: number): number => {
+      const unit = value / 255;
+      return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = (rgb: number[]): number =>
+      0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+    const ratio = (a: number[], b: number[]): number => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const primary = [3, 169, 244];
+    const lie = (surface: number[]): number[] =>
+      surface.map((v, i) => Math.round(primary[i] * alpha + v * (1 - alpha)));
+    for (const [name, surface] of [
+      ['dark dialog', [28, 28, 28]],
+      ['raised dark surface', [42, 42, 42]],
+      ['light dialog', [255, 255, 255]],
+    ] as Array<[string, number[]]>) {
+      const before = ratio(primary, surface);
+      const after = ratio(primary, lie(surface));
+      // A wash may not take more than a tenth of the contrast the text had without it, and on a
+      // dark surface, where the text passes, it may not take it below 4.5:1.
+      expect(after / before, name).toBeGreaterThan(0.9);
+      if (before >= 4.5) expect(after, name).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('surveys the places and the controls that once had no press of their own', async () => {
@@ -754,7 +874,15 @@ describe('the editor on a touch screen', { timeout: 60_000 }, () => {
     // Every layout's workspace was reached, with the shared one besides.
     expect(found.workspaces.size).toBe(VIEWS.length);
     expect([...found.places]).toEqual(
-      expect.arrayContaining(['overview', 'menu', 'quick setup: story', 'quick setup: calendars']),
+      expect.arrayContaining([
+        'overview',
+        'menu',
+        'layout topic',
+        'stored settings',
+        'split',
+        'quick setup: story',
+        'quick setup: calendars',
+      ]),
     );
     for (const name of [
       'button.menu-item',
@@ -762,6 +890,9 @@ describe('the editor on a touch screen', { timeout: 60_000 }, () => {
       'label.chip-choice',
       'label.color-row',
       'label.color-swatch',
+      'button.audit-edit',
+      'button.cal-body.split-done-row',
+      'toolbar button.cal-body',
     ]) {
       expect([...found.names]).toContain(name);
     }
