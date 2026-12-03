@@ -168,7 +168,8 @@ function withOpenersTodos(
     raw as Record<string, unknown>,
   ) as unknown as Types.Config;
   const setup = resolveTodoSetup(raw, opener);
-  // A lists-only opener's full-size card is not reachable on a switcher without todos: backlog item 641.
+  // A lists-only opener's full-size card always draws its to-dos, whatever layouts its switcher
+  // writes (backlog item 641), and so does this preview's card, which holds the lists alone.
   if (setup.kind !== 'mixed') return { config: out };
 
   const toolbar = isConfigBlock(overlay.toolbar) ? overlay.toolbar : {};

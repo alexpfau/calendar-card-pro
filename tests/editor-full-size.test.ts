@@ -24,6 +24,7 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { overlayConfig } from '../src/config/overlay';
+import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { VIEWS } from '../src/config/views';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
@@ -557,6 +558,26 @@ describe('the preview on Full-Size Settings', () => {
     const starts = await mountEditor({ ...LEAN, todo_lists: ['todo.chores'], view: 'todos' });
     await goPage(starts, 'full_size');
     expect(previewed(starts)).toMatchObject({ view: 'grid', start: 'todos' });
+  });
+
+  it('draws a lists-only card’s to-dos, as full size opens it, whatever layouts its switcher writes (backlog item 641)', async () => {
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      todo_lists: ['todo.chores'],
+      tap_action: { action: 'overlay' },
+      overlay: { toolbar: { view_switcher_layouts: ['grid', 'month'] } },
+    });
+    await goPage(editor, 'full_size');
+    const kept = previewed(editor)!;
+    expect(kept.start).toBeUndefined();
+    expect(kept.config.todo_lists).toEqual(['todo.chores']);
+    // The preview's card holds the lists and no calendar, so it draws its to-dos, as the full-size
+    // card of a card without calendars does whatever its switcher leaves out.
+    const shown = { ...kept.config, view: kept.view };
+    expect(resolveTodoSetup(shown, merged(shown))).toMatchObject({
+      kind: 'todo-only',
+      reachable: true,
+    });
   });
 
   it('draws full size in the layout it opens in, the card’s own layout included', async () => {
