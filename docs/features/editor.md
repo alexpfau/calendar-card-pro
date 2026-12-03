@@ -35,7 +35,6 @@ the whole card shares, and its layouts, each leading to pages of their own. Top 
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Card & Header**              | The title and the card's background, the toolbar and your own toolbar buttons                                                                                                                                                                |
 | **Events, Weather & Language** | The whole card's answers to a first setup's questions: Start Date, Event Type and Hide The Card When Empty, the Weather Entity, then First Day of Week, Time Format and Language; see [Events, Weather & Language](#events-weather-language) |
-| **To-dos**                     | On a card with [to-do lists](/features/todos): how the sidebar starts, where the To-dos view is offered, completed to-dos on calendar days, and who may change to-dos; see [The To-dos Page](#the-to-dos-page)                               |
 | **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
 
 Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
@@ -784,9 +783,10 @@ The **To-dos** page holds what applies to every list: how the sidebar starts (**
 **Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), how the sidebar
 and the list rail look (**Density** and its text, under **Text & Spacing**), **Show Completed
 To-dos** on calendar days, and the lock, **Allow Editing To-dos** and **Allow Deleting To-dos**. It
-is under **Whole Card** on every card with lists, since its settings are the whole card's, in every
-layout and on the card opened full size. On a card with a calendar the **To-dos** row under
-**Layouts** only makes To-dos the layout the card opens in.
+is under **Layouts** on every card with [to-do lists](/features/todos). On a card with a calendar,
+the circle picks To-dos as the starting layout and the button beside it opens the settings page
+at the top. On a card with lists alone, the row opens the page with no starting-layout choice.
+The settings apply to the whole card, including when it opens full size.
 On a card of lists alone the settings that act on a calendar wait for one, and a line names the
 headings they leave out.
 

@@ -96,8 +96,10 @@ export interface DisplayChoice {
 
 /** One layout's row under Layouts. */
 export interface LayoutChoice extends DisplayChoice {
-  /** The settings button's accessible name, absent when the row only picks the start. */
-  readonly settingsName?: string;
+  /** The settings button's accessible name: "Grid Settings". */
+  readonly settingsName: string;
+  /** The settings page's focus key when it is not a layout topic index. */
+  readonly focus?: string;
   /**
    * Whether its radio cannot be picked: To-dos where `todos.view_in` keeps the view for the
    * full-size card. Its description says why, and the radio is described by it.
@@ -111,7 +113,7 @@ export interface LayoutChoice extends DisplayChoice {
  * name and description and a chevron, is one button that opens the layout's page and changes
  * nothing. The radios are one group, so the arrow keys move the choice as Starting Layout's did;
  * each row's button is a Tab stop of its own. The help sits above the rows, the note and Layout
- * Defaults below them. A layout whose settings are shared uses the whole row as its radio label.
+ * Defaults below them.
  *
  * @param legend - The radio group's name: Starting Layout
  * @param help - The lines above the rows
@@ -137,42 +139,9 @@ export function layoutsControl(
     <fieldset class="displays layouts">
       <legend class="visually-hidden">${legend}</legend>
       <div class="display-choices">
-        ${choices.map((choice) => {
-          const descriptionId = `layout-${choice.value}-description`;
-          if (choice.settingsName === undefined) {
-            return html`<div class="display-choice layout-choice">
-              <label
-                class="layout-open"
-                style="border-radius:11px;padding-inline-start:16px;${
-                  choice.disabled ? 'pointer-events:none' : ''
-                }"
-              >
-                <input
-                  type="radio"
-                  name="view"
-                  value=${choice.value}
-                  data-focus=${`view:${choice.value}`}
-                  aria-label=${choice.label}
-                  ?disabled=${choice.disabled === true}
-                  aria-describedby=${choice.disabled ? descriptionId : nothing}
-                  .checked=${live(choice.value === value)}
-                  @change=${() => onPick(choice.value)}
-                />
-                ${
-                  choice.image
-                    ? html`<img class="display-image" src=${choice.image} alt="" />`
-                    : nothing
-                }
-                <span class="display-text">
-                  <span class="display-label">${choice.label}</span>
-                  <span class="display-description" id=${descriptionId}>${choice.description}</span>
-                </span>
-              </label>
-            </div>`;
-          }
-          // Keep the calendar layouts' template intact, including its text and part markers.
-          // prettier-ignore
-          return html`<div class="display-choice layout-choice">
+        ${choices.map(
+          (choice) =>
+            html`<div class="display-choice layout-choice">
               <label class="layout-pick">
                 <input
                   type="radio"
@@ -194,7 +163,7 @@ export function layoutsControl(
               <button
                 type="button"
                 class="layout-open"
-                data-focus=${`layout:${choice.value}`}
+                data-focus=${choice.focus ?? `layout:${choice.value}`}
                 aria-label=${choice.settingsName}
                 aria-describedby=${`layout-${choice.value}-description`}
                 @click=${() => onOpen(choice.value)}
@@ -218,8 +187,8 @@ export function layoutsControl(
                 </span>
                 ${icon(mdiChevronRight, 'nav-chevron')}
               </button>
-            </div>`;
-        })}
+            </div>`,
+        )}
       </div>
       ${note ? html`<p class="hint">${note}</p>` : nothing}
     </fieldset>

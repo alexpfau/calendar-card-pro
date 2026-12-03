@@ -290,10 +290,10 @@ describe('the To-do Lists block', () => {
     expect(calendars.querySelector('.cal-empty')).toBeNull();
     expect(calendars.querySelector('[data-focus="add-calendar"]')).not.toBeNull();
     const layouts = editor.shadowRoot!.querySelector('[data-heading="starting_layout"]')!;
-    expect(layouts.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Layouts Layouts apply once the card has a calendar.',
+    expect(layouts.querySelector('.hint')?.textContent?.trim()).toBe(
+      'Layouts apply once the card has a calendar.',
     );
-    expect(control(editor, 'nav:todos')?.closest('.row-group')).not.toBeNull();
+    expect(control(editor, 'nav:todos')?.closest('.layout-block')).toBe(layouts);
   });
 
   it('sends a search for what needs a calendar to the Calendars block, Starting Layout included', async () => {

@@ -630,12 +630,6 @@ const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
 /** The layouts' topic pages, which a card with lists alone never reaches. */
 const TOPIC_PAGE_IDS: ReadonlySet<string> = new Set(TOPIC_PAGES.map((page) => page.id));
 
-/**
- * The `data-focus` of the Layouts block's To-dos row, which opens the To-dos page at To-dos View:
- * apart from Whole Card's row for the page (`nav:todos`), the page's home, which Back returns to
- * whichever row opened it (`navigation.ts` › `parentOf`).
- */
-
 /** The string each note under a list's lane name says (`todo-list.ts` › `laneNote`). */
 const LANE_NOTE_KEYS: Readonly<Record<TodoList.LaneNoteKind, string>> = {
   replaces: 'todo_list.lane.replaces',
@@ -6367,7 +6361,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Layouts, a frame as Calendars is: the help above the rows, a row per layout whose radio picks
-   * the layout the card opens in and whose rest opens its settings if it has its own, the fallback note, then
+   * the layout the card opens in and whose rest opens its settings, the fallback note, then
    * Layout Defaults. The radios write through the frame the card's own display form always had,
    * and the Grid notice follows them.
    *
@@ -6376,11 +6370,25 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The block
    */
   private _renderLayouts(ctx: SchemaCtx, chassis: Subforms.ChassisSchemas): TemplateResult {
-    // A card with lists alone has no layout to start on or to set (spec §18.1).
+    const todos = { kind: 'page', page: Todos.TODOS_PAGE } as const;
+    const openTodos = () => this._open(todos, 'nav:todos');
+    // On a lists-only card, To-dos is the only settings row, and no starting layout is needed.
     if (Todos.todoOnly(this._config!)) {
+      const page = PAGES.find((each) => each.id === todos.page)!;
       return html`<section class="page-group layout-block" data-heading="starting_layout">
         <h3 class="heading" tabindex="-1">${this._string(ctx, 'overview.layouts')}</h3>
         <p class="hint">${this._string(ctx, 'overview.layouts_todo_only')}</p>
+        <div class="rows layout-defaults">
+          ${Overview.navRow(
+            {
+              key: 'nav:todos',
+              iconPath: page.iconPath,
+              title: this._pageTitle(page, ctx),
+              summary: this._string(ctx, page.descriptionKey),
+            },
+            openTodos,
+          )}
+        </div>
       </section>`;
     }
     const node = chassis.displayView[0] as { selector: { select: { options: unknown } } };
@@ -6419,9 +6427,8 @@ export class CalendarCardProEditor extends LitElement {
         help,
         options.map((choice) => ({
           ...choice,
-          ...(choice.value !== 'todos' && {
-            settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
-          }),
+          settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
+          ...(choice.value === 'todos' && { focus: 'nav:todos' }),
           ...(choice.value === 'todos' && fullSizeOnly
             ? { disabled: true, description: t('layouts.todos_full_size_only') }
             : {}),
@@ -6431,10 +6438,12 @@ export class CalendarCardProEditor extends LitElement {
         html`<div class="rows layout-defaults">${defaults}</div>`,
         (view) => this._pickStartingLayout(ctx, chassis, value, view),
         (view) =>
-          this._open(
-            { kind: 'layout', layout: view as Workspace.EditorWorkspace },
-            `layout:${view}`,
-          ),
+          view === 'todos'
+            ? openTodos()
+            : this._open(
+                { kind: 'layout', layout: view as Workspace.EditorWorkspace },
+                `layout:${view}`,
+              ),
       )}
       ${
         this._layoutsNotice === undefined
@@ -6864,7 +6873,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     // Calendars, then what the whole card shares, then the layouts, each a page of its own. Each
     // row says what its page holds, not the values it holds.
-    const wholeRows = wholeCardPages(Todos.todosApply(this._config!)).map((page) =>
+    const wholeRows = wholeCardPages().map((page) =>
       Overview.navRow(
         {
           key: `nav:${page.id}`,
