@@ -4606,10 +4606,11 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Counts the events of a narrow month's list that scrolls that end below where its rows come to
-   * rest, the foot of its box, and draws its pill again
-   * where the count changed. A row cut there counts, as "+N more" on a dashboard counts every row
-   * it does not show whole, unless by a pixel or less, which rounding leaves. Read in the page's
-   * pixels, so a list read while the overlay grows counts as it will once it has.
+   * rest, the top of the room it keeps at its foot (its bottom padding, none under a finger, where
+   * the pill has a strip of its own), and draws its pill again where the count changed. A row cut
+   * there counts, as "+N more" on a dashboard counts every row it does not show whole, unless by a
+   * pixel or less, which rounding leaves. Read in the page's pixels, with the padding scaled to
+   * match, so a list read while the overlay grows counts as it will once it has.
    *
    * @param box - The list's rows' box
    * @param day - The day it is drawn for
@@ -4617,7 +4618,10 @@ class CalendarCardPro extends LitElement {
   private _countMonthListBelow(box: HTMLElement, day: string): void {
     const rect = box.getBoundingClientRect();
     if (!(rect.height > 0)) return;
-    const rest = rect.bottom;
+    const laid = box.offsetHeight;
+    const scale = laid > 0 && Math.abs(rect.height - laid) >= 1 ? rect.height / laid : 1;
+    const rest =
+      rect.bottom - (Number.parseFloat(getComputedStyle(box).paddingBottom) || 0) * scale;
     // At its end nothing is below, however a fractional scroll rounds.
     const atEnd = box.scrollTop >= box.scrollHeight - box.clientHeight - 1;
     let count = 0;
@@ -4646,7 +4650,7 @@ class CalendarCardPro extends LitElement {
   private readonly _pageMonthList = (): void => {
     const box = this._monthListScroller;
     if (!box) return;
-    const shown = box.clientHeight;
+    const shown = box.clientHeight - (Number.parseFloat(getComputedStyle(box).paddingBottom) || 0);
     const step = Math.max(shown * 0.8, 1);
     const left = box.scrollHeight - box.clientHeight - box.scrollTop;
     box.scrollBy({

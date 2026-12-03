@@ -461,12 +461,18 @@ describe('a press', () => {
 
   it('empties the field from its ✕ and keeps focus there, where Close is the button beside it', async () => {
     const { el, root, field, type, options, closed, status } = await open();
-    // Nothing to clear in an empty field: its only ✕ is Close, outside the field.
-    expect(root.querySelector('.field-clear')).toBe(null);
+    // Nothing to clear in an empty field: its ✕ is there, unseen and disabled, so the input keeps
+    // its width once something is typed, and Close stands outside the field.
+    expect(root.querySelector<HTMLButtonElement>('.field-clear')!.disabled).toBe(true);
+    const drawn = [...root.querySelector('.field')!.children].map((child) => child.className);
     expect(root.querySelector('.field .field-close')).toBe(null);
     expect(root.querySelector('.field-row > .field-close')!.textContent!.trim()).toBe('Close');
 
     await type('dent');
+    expect([...root.querySelector('.field')!.children].map((child) => child.className)).toEqual(
+      drawn,
+    );
+    expect(root.querySelector<HTMLButtonElement>('.field-clear')!.disabled).toBe(false);
     expect(options().length).toBe(3);
     const input = field();
     input.focus();
@@ -475,7 +481,7 @@ describe('a press', () => {
 
     expect(field().value).toBe('');
     expect(options()).toEqual([]);
-    expect(root.querySelector('.field-clear')).toBe(null);
+    expect(root.querySelector<HTMLButtonElement>('.field-clear')!.disabled).toBe(true);
     expect(root.activeElement).toBe(input);
     expect(closed).not.toHaveBeenCalled();
     expect(status()).toBe('');
@@ -1375,35 +1381,69 @@ describe('while the year loads', () => {
 describe('the ink of a result’s day and a month’s name', () => {
   const sheet = cssDeclarations((SearchPanel.styles as CSSResult).cssText);
   const value = (selector: string, property: string) =>
-    sheet.find(
-      (d) => d.at.length === 0 && d.selectors.includes(selector) && d.property === property,
-    )?.value;
+    sheet
+      .filter((d) => d.at.length === 0 && d.selectors.includes(selector) && d.property === property)
+      .sort((x, y) => y.index - x.index)[0]?.value;
 
-  /** The contrast of an ink laid over a plain gray backdrop, as the browser composites it. */
-  function contrast(ink: string, backdrop: number): number {
+  type Rgba = [number, number, number, number];
+  const rgba = (ink: string): Rgba => {
     const [r, g, b, a] = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(ink)!.slice(1).map(Number);
+    return [r, g, b, a];
+  };
+  /** An ink laid over an opaque gray, as the browser composites it. */
+  const over = ([r, g, b, a]: Rgba, backdrop: number[]) =>
+    [r, g, b].map((part, i) => part * a + backdrop[i] * (1 - a));
+  const luminance = (rgb: number[]) => {
     const channel = (value: number) => {
       const unit = value / 255;
       return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
     };
-    const lum = (rgb: number[]) =>
-      0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
-    const laid = [r, g, b].map((part) => part * a + backdrop * (1 - a));
-    const [high, low] = [lum(laid), lum([backdrop, backdrop, backdrop])].sort((x, y) => y - x);
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (high + 0.05) / (low + 0.05);
-  }
+  };
 
-  it('is the secondary ink that reads at 4.5:1, not the shell’s --dim', () => {
+  it('is the secondary ink, not the shell’s --dim, on the day, the month and the note', () => {
     for (const selector of ['.result-detail', '.month-name']) {
       expect(value(selector, 'color')).toBe('var(--dim-text)');
     }
-    // Over what the glass was measured to be in Chromium and WebKit, on a card of its own color
-    // and on a mid gray one: a result's wash on a light card, a dark card, and their grays.
-    for (const backdrop of [236, 226, 216]) {
-      expect(contrast(value('.light', '--dim-text')!, backdrop)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the field’s width by drawing the ✕ unseen while the field is empty', () => {
+    expect(value('.field-clear:disabled', 'visibility')).toBe('hidden');
+  });
+
+  it('reads at 4.5:1 over the glass on any page behind it, upcoming and past, light and dark', () => {
+    for (const scheme of ['.light', '.dark']) {
+      const glass = rgba(value(scheme, '--pop-bg')!);
+      const cell = rgba(value(scheme, '--cell')!);
+      const ink = rgba(value(scheme, '--dim-text')!);
+      for (const page of [0, 64, 128, 192, 255]) {
+        const pane = over(glass, [page, page, page]);
+        // An upcoming result's cell is washed over the glass; a past one's is not (below).
+        const filled = over(cell, pane);
+        for (const ground of [filled, pane]) {
+          expect(ratio(over(ink, ground), ground)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
     }
-    for (const backdrop of [39, 54, 62]) {
-      expect(contrast(value('.dark', '--dim-text')!, backdrop)).toBeGreaterThanOrEqual(4.5);
-    }
+  });
+
+  it('dims a past result by its stripe and outline, never by its words', () => {
+    const past = sheet.filter(
+      (d) => d.selectors.some((selector) => selector.startsWith('.past .result')) && !d.at.length,
+    );
+    expect(past.filter((d) => d.property === 'opacity').map((d) => d.selectors.join())).toEqual([
+      '.past .result > .bar',
+    ]);
+    expect(
+      past.find(
+        (d) =>
+          d.selectors.join() === ".past .result:not([aria-selected='true'])" &&
+          d.property === 'background',
+      )?.value,
+    ).toBe('transparent');
   });
 });

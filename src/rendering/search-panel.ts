@@ -594,21 +594,18 @@ export class SearchPanel extends Shell.PopoverShell {
                 @input=${this._onInput}
                 @keydown=${this._onKeyDown}
               />
-              ${
-                this._term !== ''
-                  ? html`<button
-                      type="button"
-                      class="field-clear"
-                      aria-label=${this._named('clear')}
-                      @pointerdown=${(ev: Event) => ev.preventDefault()}
-                      @click=${() => this._clearTerm()}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                        <path d=${mdiClose}></path>
-                      </svg>
-                    </button>`
-                  : nothing
-              }
+              <button
+                type="button"
+                class="field-clear"
+                aria-label=${this._named('clear')}
+                ?disabled=${this._term === ''}
+                @pointerdown=${(ev: Event) => ev.preventDefault()}
+                @click=${() => this._clearTerm()}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d=${mdiClose}></path>
+                </svg>
+              </button>
             </div>
             <button type="button" class="field-close" @click=${() => this._close()}>
               ${this._named('close')}
@@ -776,7 +773,8 @@ export class SearchPanel extends Shell.PopoverShell {
     ${Shell.cellStyles}
     /* The secondary ink of the words that tell results apart, a day and a month: at least 4.5:1
        over the glass on the light and the dark card, where the shell's --dim, which keeps to
-       icons and placeholders, reached 2.5:1 on a light card. */
+       icons and placeholders, reached 2.5:1 on a light card. The dark glass is more opaque here
+       than the shell's, so a bright page behind it does not lift it out of that. */
     .light {
       --mark: rgba(255, 204, 0, 0.45);
       --dim-text: rgba(0, 0, 0, 0.62);
@@ -784,6 +782,7 @@ export class SearchPanel extends Shell.PopoverShell {
     .dark {
       --mark: rgba(255, 214, 10, 0.34);
       --dim-text: rgba(255, 255, 255, 0.68);
+      --pop-bg: rgba(44, 44, 46, 0.94);
     }
     .panel.search {
       width: 440px;
@@ -804,7 +803,7 @@ export class SearchPanel extends Shell.PopoverShell {
       flex: none;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     .field {
       flex: 1 1 0;
@@ -910,6 +909,11 @@ export class SearchPanel extends Shell.PopoverShell {
       color: var(--text);
       cursor: pointer;
     }
+    /* Drawn from the start, unseen and out of the Tab order while the field is empty, so the
+       input keeps its width as the first character is typed. */
+    .field-clear:disabled {
+      visibility: hidden;
+    }
     /* ✕ answers a press as the popover's buttons do, the accent's wash over its fill. */
     .field-clear:active,
     .field-close:active {
@@ -923,7 +927,7 @@ export class SearchPanel extends Shell.PopoverShell {
     .field-close {
       flex: none;
       min-height: 32px;
-      padding: 0 8px;
+      padding: 0 6px;
       border: 0;
       border-radius: 8px;
       background: none;
@@ -992,8 +996,17 @@ export class SearchPanel extends Shell.PopoverShell {
     .result:active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
-    .past .result > * {
+    /* A past result is dimmed by its stripe and an outline in place of its fill, never by its
+       words, which keep the ink the day and the title are read in. */
+    .past .result > .bar {
       opacity: var(--past-opacity, 0.6);
+    }
+    .past .result:not([aria-selected='true']) {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--pop-edge);
+    }
+    .past .result:not([aria-selected='true']):hover {
+      background: var(--cell-hover);
     }
     .lines {
       display: flex;

@@ -347,14 +347,14 @@ describe('opening the overlay', () => {
   });
 
   it('counts the rows below where its list comes to rest in a pill, which pages down', async () => {
-    // A phone's overlay; the list's box 150 pixels tall from 400, its rows coming to rest at its
-    // foot, at 550, and each row 50 tall from its top, scrolled.
+    // A phone's overlay with a mouse; the list's box 200 pixels tall from 400, keeping 50 at its
+    // foot where its rows come to rest, at 550, and each row 50 tall from its top, scrolled.
     const realRect = HTMLElement.prototype.getBoundingClientRect;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
       if (this.localName === 'calendar-card-pro-dev') return new DOMRect(0, 0, 390, 0);
-      if (this.matches('.month-day-list-rows.scrolls')) return new DOMRect(0, 400, 390, 150);
+      if (this.matches('.month-day-list-rows.scrolls')) return new DOMRect(0, 400, 390, 200);
       const box = this.closest('.month-day-list-rows.scrolls');
       if (box && this.matches('td.event')) {
         const rows = [...box.querySelectorAll('td.event')];
@@ -365,17 +365,24 @@ describe('opening the overlay', () => {
       }
       return realRect.call(this);
     });
-    // Its rows scroll 300 pixels in the 150 it shows: 150 to its end.
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      return (element as Element).matches?.('.month-day-list-rows.scrolls')
+        ? ({ ...style, paddingBottom: '50px' } as CSSStyleDeclaration)
+        : style;
+    });
+    // Its rows and its foot's room scroll 350 pixels in the 200 it shows: 150 to its end.
     const scroller = (element: HTMLElement) => element.matches('.month-day-list-rows.scrolls');
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return scroller(this) ? 300 : 0;
+      return scroller(this) ? 350 : 0;
     });
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return scroller(this) ? 150 : 0;
+      return scroller(this) ? 200 : 0;
     });
     const busy = ['09', '10', '11', '12', '13'].map((hour) =>
       timed(BEN, `Meeting ${hour}`, '2026-11-18', `${hour}:00`, `${hour}:30`),

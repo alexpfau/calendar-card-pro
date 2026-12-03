@@ -1767,11 +1767,12 @@ function renderListMore(
 }
 
 /**
- * The pill under a narrow month's list that scrolls, in a strip of its own that no row scrolls
- * into, while some of its events end below where its rows come to rest: an arrow down and the
- * count, in the words of "+N more", so it reads as the list's own "+N more" does on a dashboard.
- * With nothing below it is drawn all the same, invisible (`data-idle`), so the strip keeps the
- * pill's height at any text size and the box never changes height as the pill comes and goes.
+ * The pill over a narrow month's list that scrolls, while some of its events end below where its
+ * rows come to rest: an arrow down and the count, in the words of "+N more", so it reads as the
+ * list's own "+N more" does on a dashboard. Under a finger it stands in a strip of its own that no
+ * row scrolls into, so it never takes a row's tap; with nothing below it is drawn all the same,
+ * invisible (`data-idle`), so that strip keeps its height and the box never changes height as the
+ * pill comes and goes.
  * A press scrolls the list down. It only repeats
  * what the rows say, every one of them in the list, so it is out of the tab order and hidden from
  * assistive technology; the rows, or the box, take focus and scroll themselves into view. Its
@@ -1898,9 +1899,8 @@ function renderDayTitleFit(
  * card too short for it scrolls the weeks and the list as one.
  *
  * In the overlay the list `scroll`s instead: it lists every row, and its box scrolls them under
- * weeks that stay where they are. A pill in a strip under the box says how many end below the
- * box's foot, in the words of "+N more", and pages down a press at a time
- * (`renderListBelow`). Where no row takes focus, the box does, so the keyboard can scroll it in
+ * weeks that stay where they are. A pill says how many end below where its rows come to rest, in
+ * the words of "+N more", and pages down a press at a time (`renderListBelow`). Where no row takes focus, the box does, so the keyboard can scroll it in
  * every browser.
  *
  * @param day - The day, at local midnight
