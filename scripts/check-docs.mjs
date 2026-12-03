@@ -331,6 +331,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   ['language', '`System`, fallback `en`'],
   // Absent renders no title at all; there is nothing to fall back to.
   ['title', '-'],
+  // config/view.ts `daySeparatorRule` — absent, a layout drawing lanes draws `LANE_DAY_RULE`, a
+  // quiet 1px rule, and any other layout none. A written `0px` is the card's own: no rule.
+  ['day_separator_width', 'unset'],
   // config/overlay.ts `overlayConfig` — absent, the overlay opens on the card's own options and
   // `OVERLAY_DEFAULTS` alone; there is no block to fall back to.
   ['overlay', '-'],

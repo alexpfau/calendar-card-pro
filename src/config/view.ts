@@ -166,6 +166,10 @@ export const COLUMN_OVERRIDE_KEYS = [
   'week_separator_color',
   'month_separator_width',
   'month_separator_color',
+  // The line between two lanes, in List and Columns; Grid's slices draw none
+  // (`VIEW_SCOPE`), and Month no lanes at all.
+  'lane_separator_width',
+  'lane_separator_color',
 ] as const;
 
 /**
@@ -318,8 +322,10 @@ export const MONTH_IGNORED_SHARED_KEYS = [
   'today_indicator_size',
   'time_position',
   'time_icon_size',
-  // A day a few lines tall, with no room to divide among lanes.
+  // A day a few lines tall, with no room to divide among lanes, and so no line between them.
   'lanes',
+  'lane_separator_width',
+  'lane_separator_color',
   // Its days' lines are pills in a cell or rows a day at a time, with no items to run a line through.
   'day_line',
   // Pinned (`MONTH_PINNED`): the description, the countdown, the progress bar, the all-day
@@ -650,6 +656,10 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   // tall, with no room to divide. How narrow a lane may be decides List's fit and Grid's days;
   // Columns' lanes are rows, which no width decides. Only List falls back from its lanes.
   lanes: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  // The line between two lanes: List's columns and Columns' rows. Grid's slices are told apart
+  // by the labels on their blocks, and draw no line between them.
+  lane_separator_width: new Set<Types.EffectiveView>(['list', 'column']),
+  lane_separator_color: new Set<Types.EffectiveView>(['list', 'column']),
   min_lane_width: new Set<Types.EffectiveView>(['list', 'grid']),
   lanes_fallback: new Set<Types.EffectiveView>(['list']),
 
@@ -1588,6 +1598,37 @@ export function isZeroLength(value: string): boolean {
 }
 
 /**
+ * The rule a layout drawing lanes draws between two days where the card sets none: a hairline
+ * in the card's header-rule color, stronger than the line between two lanes
+ * (`lane_separator_*`) and quieter than the day rule a card sets, so a day still reads across
+ * a row of lanes on a card that never asked for lines. Mixed into the lanes' ground
+ * (`--calendar-card-lane-paper`) rather than over it, as the header rule is, so where it crosses
+ * a lane's line it covers it rather than darken.
+ */
+export const LANE_DAY_RULE: Readonly<{ width: string; color: string }> = {
+  width: '1px',
+  color: 'color-mix(in srgb, var(--primary-text-color) 18%, var(--calendar-card-lane-paper))',
+};
+
+/**
+ * The rule between two days, before a week or a month rule takes its place: the card's own
+ * where `day_separator_width` is written, `0px` meaning none, and where it is not, the quiet
+ * {@link LANE_DAY_RULE} beside lanes and nothing elsewhere.
+ *
+ * @param config - Configuration resolved for the layout
+ * @param lanes - Whether the layout draws lanes
+ * @returns The rule, or `null` for none
+ */
+export function daySeparatorRule(
+  config: Pick<Types.Config, 'day_separator_width' | 'day_separator_color'>,
+  lanes: boolean,
+): { width: string; color: string } | null {
+  const width = config.day_separator_width;
+  if (width === undefined) return lanes ? LANE_DAY_RULE : null;
+  return isZeroLength(width) ? null : { width, color: config.day_separator_color };
+}
+
+/**
  * Whether a day's events are drawn apart from each other rather than as one block.
  *
  * `event_gap` is a CSS length, so zero in any spelling {@link isZeroLength} accepts means
@@ -1991,7 +2032,7 @@ function hasOverride(overrides: Types.ColumnOverrides, key: keyof Types.ColumnOv
  * view's blank `past_event_opacity` would read 60 under a card-wide 100, a blank
  * `countdown_max_days` would lift a card-wide limit for that view alone, and a blank
  * `today_date_scale` would draw today at its usual size under a card-wide 1.25, and a blank
- * `min_lane_width` would give Grid List's 96px in place of its own 40px. The resolver and the
+ * `min_lane_width` would give Grid List's 112px in place of its own 40px. The resolver and the
  * editor's stored blocks both ask this, so a value the card ignores is never shown as the view's
  * own.
  *
@@ -2122,7 +2163,7 @@ export const COLUMN_DEFAULT_OVERRIDES: {
  * `event_tap_action: details` a tap opens the event's details, which show it, and
  * `time_grid: { show_location: true }` draws it in the block again.
  *
- * `min_lane_width` is 40px against List's 96px. A list's lane holds a full row of text beside its
+ * `min_lane_width` is 40px against List's 112px. A list's lane holds a full row of text beside its
  * neighbors, a grid's a positioned block a tap opens, whose lane its picture and color already
  * say; at 40px four lanes keep a week of seven days on a 1,207px card.
  *
@@ -3605,7 +3646,12 @@ function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): nu
   // hysteresis band and the editor's width table included, so they all count the lanes alike.
   // Columns' lanes are rows, which take none of a day's width (`dayColumnViewOverheadPx`).
   const lanes = view === 'grid' ? laneFit(config, view) : null;
-  return lanes ? Math.max(dayWidth, lanes.count * lanes.width) : dayWidth;
+  if (lanes) return Math.max(dayWidth, lanes.count * lanes.width);
+  // Columns' days start later by a to-do ring's room where they draw lanes, so their events keep
+  // the width `min_day_width` promises them.
+  return view === 'column' && laneFit(config, view)
+    ? dayWidth + laneStartRoomPx(resolveEffectiveConfig(config, view), view)
+    : dayWidth;
 }
 
 /**
@@ -3650,7 +3696,36 @@ export function laneFit(
 
   const effective = resolveEffectiveConfig(config, view);
   const count = Lanes.laneUniverse(effective, view).length;
-  return count > 0 ? { count, width: effective.min_lane_width } : null;
+  if (count === 0) return null;
+  // A list's lane is as wide again as its start's room for a to-do's ring, so its events keep the
+  // width `min_lane_width` promises them.
+  const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
+  return { count, width: effective.min_lane_width + room };
+}
+
+/**
+ * How much later a lane starts on a card whose lists put to-dos on its days (backlog item 619),
+ * in List and Columns: a to-do's ring stands on the axis its row shares with an event's accent
+ * bar, and reaches past the bar by half a ring, 0.575 of the event font, less the bar's own half
+ * and its inset in a tinted event, or without the day line less the 5px its check cell's middle
+ * stands past the bar. So the ring keeps from the line before a lane the 8px an event keeps.
+ *
+ * The to-do stylesheet sets the room itself, from the event font as a length
+ * (`--calendar-card-lane-start-room`); this is the same room in pixels for the fits, which read a
+ * size given in anything but pixels at the shipped one, as every fit here does.
+ *
+ * @param config - Configuration resolved for the layout
+ * @param view - The layout
+ * @returns The room, in CSS pixels; 0 where no to-do stands in a lane
+ */
+export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView): number {
+  const days = config._todoDays;
+  if (!days || (view !== 'list' && view !== 'column')) return 0;
+  const ring = 0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX);
+  if (!days.dayLine[view]) return Math.max(0, ring - 5);
+  const inset = config.event_background_opacity > 0 ? 4 : 0;
+  const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
+  return Math.max(0, ring - inset - bar / 2);
 }
 
 /**
@@ -3666,11 +3741,21 @@ export type ListLaneMode = 'matrix' | 'scroll' | 'list';
 /** Horizontal padding a list card reserves for itself: 8px at its start and 16px at its end. */
 const LIST_CARD_PADDING_PX = 24;
 
-/** The inline padding of a list's date column, start and end together (`.date-column`). */
-const LIST_DATE_COLUMN_PADDING_PX = 20;
+/**
+ * The room a list drawing lanes keeps beside its dates (`.lane-matrix > .lane-day > .date-column`):
+ * 16px at the start, 8px to the band's edge and 8px inside it, at the end what keeps a date 8px
+ * from the line beside it, which stands in the middle of the gap, and that gap.
+ */
+const LANE_DATE_COLUMN_ROOM_PX = 16 + Math.max(0, 8 - (UI.LANE_GAP - 1) / 2) + UI.LANE_GAP;
 
 /** The day number a list's date column is sized from, when it is not given in pixels. */
 const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
+
+/** The event font a to-do's ring is sized from, when it is not given in pixels. */
+const LANE_EVENT_FONT_PX = parsePixelLength(DEFAULT_CONFIG.event_font_size, 14);
+
+/** An accent bar's width, when it is not given in pixels. */
+const LANE_BAR_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.vertical_line_width, 2);
 
 /**
  * The narrowest card a list's lanes fit side by side in, each at `min_lane_width`: the card's
@@ -3679,8 +3764,8 @@ const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
  *
  * The card passes the date column's width it measured, which holds for any size. Without one, as
  * in the editor's width table, a day number given in anything but pixels is read at the shipped
- * size, as the grid's axis reads a time size it cannot resolve. The padding is the plain list's,
- * which beside lanes is the date's own end padding and the gap after it together.
+ * size, as the grid's axis reads a time size it cannot resolve. Beside it, the room the date
+ * column keeps from the first lane ({@link LANE_DATE_COLUMN_ROOM_PX}).
  *
  * @param config - Merged configuration, defaults already applied
  * @param lanes - The list's lanes ({@link laneFit})
@@ -3698,7 +3783,7 @@ export function listLaneThresholdPx(
   const dateScale = Math.max(1, scale(list.today_date_scale), scale(list.past_date_scale));
   const dayFontPx = parsePixelLength(String(list.day_font_size), LIST_DAY_FONT_PX);
   const dateWidth = dateWidthPx && dateWidthPx > 0 ? dateWidthPx : dayFontPx * 1.75 * dateScale;
-  const dateColumn = dateWidth + LIST_DATE_COLUMN_PADDING_PX;
+  const dateColumn = dateWidth + LANE_DATE_COLUMN_ROOM_PX;
 
   return (
     LIST_CARD_PADDING_PX + dateColumn + lanes.count * lanes.width + (lanes.count - 1) * UI.LANE_GAP

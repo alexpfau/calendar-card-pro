@@ -263,6 +263,8 @@ month_separator_color: '#03a9f4'
 
 The separators are horizontal lines between days, weeks and months, each with its own width and color. Where more than one could appear at once, such as on a day that starts both a week and a month, only the most significant is drawn: a month line over a week line, and a week line over a day line.
 
+Left unset, `day_separator_width` draws no day line, except where the card draws [lanes](/features/lanes#lines-between-lanes): there days are parted by a quiet rule, which `day_separator_width: 0px` removes.
+
 `week_number_font_size` takes any CSS font size, as the [date column's font sizes](#date-column-customization) do, and the pill is sized from it; a value that is not a font size falls back to `12px`.
 
 Left unset, the pill is drawn as the [date tile](#the-date-tile) is, from `today_indicator_color`: the same light wash, with the number in the same deeper shade, so a pill above today's tile matches it, and both follow a custom theme. An unset `week_separator_color` is the pill's background, so the line and the pill beside it are one color.
@@ -372,8 +374,8 @@ column:
 
 In column view the three separators become **vertical rules in the gaps between day columns**,
 each running the full height of the grid, from the top of the day headers to the bottom of the
-busiest column. The precedence is unchanged, month over week over day, and every width still
-defaults to `0px`, so a card that shows no lines in the list layout shows none as columns either.
+busiest column. The precedence is unchanged, month over week over day, and no width draws a
+line by default, so a card that shows no lines in the list layout shows none as columns either.
 
 Two things differ from the list layout:
 
@@ -384,6 +386,9 @@ Two things differ from the list layout:
   on suppresses the day line at a week boundary; in column view the day rule stays. Day rules
   then stop level with the top of the weekday names, while week and month rules run on up
   through the week-number badge. With week numbers off, all three are the same length again.
+
+With [lanes](/features/lanes#lines-between-lanes) on, all three run down the lanes only, under the
+band that holds the day headers and the week numbers.
 
 ::: tip Heavier Rules Between Columns
 A hairline reads well between stacked rows but can disappear against a full-height column.

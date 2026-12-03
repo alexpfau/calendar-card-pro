@@ -5,6 +5,8 @@
   <div class="column-grid" style="--calendar-card-column-header-gap: 8px; column-gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr))">
     #text "\n      "
     #comment "?lit$#$"
+    #text "\n      "
+    #comment "?lit$#$"
     #comment ""
     #comment ""
     #comment ""

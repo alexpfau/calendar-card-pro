@@ -409,7 +409,7 @@ export const UI = {
    * writes it as the lanes' gap and the fit counts it (`listLaneThresholdPx`), so the room a fit
    * reserves is the room drawn.
    */
-  LANE_GAP: 6,
+  LANE_GAP: 12,
 
   /**
    * The width of the track at the start of column view's rows that names each lane, in CSS

@@ -26,7 +26,7 @@ entities:
 | Option                  | Type    | Default  | Description                                                                                                                                 |
 | ----------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lanes`                 | boolean | `false`  | Give each calendar a fixed place in every day in list, column and grid view. Set it at the top level or in one layout's block               |
-| `min_lane_width`        | number  | `96`     | Narrowest a lane may be, in pixels, in list view; grid view's default is `40`. See [How Narrow a Lane May Be](#how-narrow-a-lane-may-be)    |
+| `min_lane_width`        | number  | `112`    | Narrowest a lane may be, in pixels, in list view; grid view's default is `40`. See [How Narrow a Lane May Be](#how-narrow-a-lane-may-be)    |
 | `list → lanes_fallback` | string  | `scroll` | What list view does once its lanes no longer fit: `scroll` scrolls them sideways under the dates, `list` draws the plain list without lanes |
 
 - Lanes are drawn in list, column and grid view. Month view draws none, and with `lanes` off,
@@ -105,12 +105,67 @@ lanes: true
 ```
 
 - The headers stand in a narrow track before the first day, each with its lane's label or
-  initial over its name, which is shortened to fit.
+  initial over its name, which takes two lines before it is shortened to fit.
 - Each row is as tall as its fullest day, so a lane's events line up across the week.
 - A day with nothing on in any lane says so once, down its lanes, in the same quiet words as
   in list view.
 - That track takes 72px of the card's width, so a narrow card shows one column fewer a little
   sooner; see [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
+
+## 🧾 Lines Between Lanes
+
+List and column view draw their lanes as one ruled sheet, so a day and a person's lane are told
+apart at a glance: the row across the top sits on a light band, a light line runs between two lanes
+the whole way through, and the days are ruled across them. `lane_separator_width` and
+`lane_separator_color` set the line between two lanes:
+
+```yaml
+lanes: true
+lane_separator_width: 2px
+lane_separator_color: '#03a9f440'
+```
+
+| Option                 | Type   | Default                                                     | Description                                                                               |
+| ---------------------- | ------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `lane_separator_width` | string | `1px`                                                       | Width of the line between two lanes, from the band to the last day; `0px` removes it      |
+| `lane_separator_color` | string | `color-mix(in srgb, var(--divider-color) 75%, transparent)` | Color of that line, the card's rule between parts of one whole, as month view's cells are |
+
+- The band holds the lanes' pictures and names in list view, and the days' dates in column view,
+  and starts and ends where the toolbar does. A line in the card's header-rule color closes it,
+  and another stands between the dates (list) or the names (column) and the first lane or day.
+- Days are ruled by [`day_separator_width`](/features/layout-appearance#week-numbers-visual-separators).
+  Left unset, a layout drawing lanes draws a quiet rule between two days, in the header rule's
+  color, a little stronger than the line between lanes. `day_separator_width: 0px` removes it,
+  and any other width draws your own rule in `day_separator_color` instead, as week and month
+  rules take a day rule's place where they fall.
+- An event and its accent bar, and the dates beside the lanes, keep 8px from the line on either
+  side of them. The last lane in list view, and the last day in column view, end where the band
+  does.
+- On a card whose [to-do lists](/features/todos#in-a-calendars-lane) put to-dos on its days, a
+  to-do's ring keeps the same 8px. A ring is wider than an accent bar, so every lane in list view,
+  and every day in column view, starts later by the difference, about 7px at the default event
+  size, and a to-do's title still starts where an event's does. `min_lane_width`, and column
+  view's `min_day_width`, count that room, so the events keep the width they promise.
+- Beside the [sidebar](/features/todos#the-sidebar), the band's top is level with the sidebar's
+  first list, and its top corners are rounded as the sidebar's lists are.
+- In column view, a day's, a week's or a month's rule runs down the lanes only, under the band,
+  where a week's number marks where its week starts.
+- In a lane, an event's [forecast](/features/weather#weather-in-the-list-layout) has a line of its
+  own under the time, so the title keeps the lane's whole width.
+- Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
+  between its slices, whose blocks carry their labels instead.
+
+In the visual editor, Lane Rule Width and Lane Rule Color are on a layout's **Size & Spacing**
+page under **Between Lanes**, once **Calendar Lanes** is on in that layout.
+
+::: details While Lanes Scroll Sideways
+
+- The dates keep their own ground, so the lines pass under them, and the line beside the dates
+  stays with them.
+- On a card with a height of its own, the band stays at the top while the days scroll under it,
+  as the row of headers always does.
+
+:::
 
 ## 🕐 A Slice per Lane in Grid View
 
@@ -203,7 +258,8 @@ time_grid:
   min_lane_width: 48
 ```
 
-- **List view**, `96` by default: where the lanes no longer fit side by side, they scroll
+- **List view**, `112` by default, which keeps a time range such as 12:00 - 13:30 on one line
+  beside its clock: where the lanes no longer fit side by side, they scroll
   sideways under the dates, which stay where they are, and a fade at the edge says more lanes
   follow. A swipe then scrolls the lanes rather than turning the page. With
   `lanes_fallback: list` the card draws the plain list instead, until it is wide enough again.

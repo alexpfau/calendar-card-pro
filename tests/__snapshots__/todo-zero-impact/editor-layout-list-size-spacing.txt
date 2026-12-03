@@ -641,7 +641,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:day_separator_width" data-field="separators:day_separator_width" aria-expanded="false" aria-label="Day Rule Width, 0px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:separators:day_separator_width" data-field="separators:day_separator_width" aria-expanded="false" aria-label="Day Rule Width, None">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -651,7 +651,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "0px"
+                    #text "None"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -665,7 +665,14 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-separators_day_separator_width" aria-label="About Day Rule Width">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
@@ -679,6 +686,9 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #text "\n              "
               #comment "?lit$#$"
+              <p class="hint setting-help" id="help-separators_day_separator_width" hidden="">
+                #comment "?lit$#$"
+                #text "Unset, lanes are parted by a quiet rule and other layouts by none. 0 removes it."
               #text "\n            "
             #comment ""
             #comment ""
@@ -924,6 +934,39 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <span class="setting-gated-when">
                 #comment "?lit$#$"
                 #text "Appears once a month rule is drawn: Month Name on Rule, Month Name Color, Month Name Font Size."
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_between_lanes">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Between Lanes"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="separators:lane_separator_width" aria-label="Appears once Calendar Lanes is on: Lane Rule Width, Lane Rule Color.">
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once Calendar Lanes is on: Lane Rule Width, Lane Rule Color."
               #text "\n  "
             #comment ""
             #text " "

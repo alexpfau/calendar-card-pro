@@ -571,6 +571,12 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   [
     'Size & Spacing',
+    'Between Lanes',
+    '',
+    ['separators:lane_separator_width A SLC', 'separators:lane_separator_color A SLC'],
+  ],
+  [
+    'Size & Spacing',
     'Across the Grid',
     '',
     [
@@ -789,12 +795,12 @@ const HEADINGS: ReadonlyArray<HeadingDef> = [
 describe('the page registry places every built field exactly once', () => {
   it('walks the whole corpus', () => {
     // The denominators, beside the verdicts below. A short walk shows here first: the approved
-    // map places 269 ids, Month's own nine, Layouts in Switcher, the three of the month's name
+    // map places 271 ids, Month's own nine, Layouts in Switcher, the three of the month's name
     // on List's month separator, a calendar's two start hours, When Too Narrow, the events area's
     // own height pair, Full-Size Settings' three settings and its toolbar chip, List's forecast
     // on a line of its own and its two compact heights, a calendar's Image Size, the full-size
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
-    // Fit, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
+    // Fit, the line between two lanes, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
     // Then the twenty-five only a card with to-do lists builds: the Sidebar Button, the full-size
     // card's (backlog item 608), the Day Line and the To-dos page's, Text & Spacing's eight among
@@ -805,8 +811,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(298);
-    expect(PLACED).toHaveLength(298);
+    expect(BUILT.size).toBe(300);
+    expect(PLACED).toHaveLength(300);
   });
 
   it('has no field built but unplaced', () => {

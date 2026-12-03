@@ -725,6 +725,14 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
+        // The line between two lanes, in List and Columns, once the layout draws lanes.
+        key: 'heading_between_lanes',
+        fields: [
+          ['separators:lane_separator_width', A],
+          ['separators:lane_separator_color', A],
+        ],
+      },
+      {
         key: 'heading_across_the_grid',
         fields: [
           // How often a line is drawn first, then how each looks.

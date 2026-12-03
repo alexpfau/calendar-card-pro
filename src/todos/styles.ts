@@ -2183,6 +2183,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-sb-foot: 6px;
       --todo-sb-radius: 10px;
       --todo-sb-head: 32px;
+      --todo-sb-head-after: max(var(--todo-sb-tab-after), var(--todo-dock-head-after, 0px));
       --todo-sb-name-size: 15px;
       --todo-sb-title-size: max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
@@ -2259,13 +2260,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        shown one underlined in the chosen ink and the other in the secondary, at 13px, a step under
        the view switcher's 14px, with no fill or track of its own, so it reads as the sidebar's
        heading rather than as a second switcher beside the toolbar's. Each is a 44px target at
-       least, sized by its words, truncating only as a last resort. */
+       least, sized by its words, truncating only as a last resort. The room under it, or under the
+       heading that stands in its place, is the density's, or as much as puts the first block level
+       with the top of the calendar's events area, the band in List and Columns, which the card
+       writes on the dock (--todo-dock-head-after, _syncDockLine; backlog item 619). */
     .todo-sb-mode {
       display: flex;
       align-self: flex-start;
       gap: var(--todo-sb-tab-gap);
       max-inline-size: calc(100% - 2 * var(--todo-sb-tab-inset));
-      margin: 0 var(--todo-sb-tab-inset) var(--todo-sb-tab-after);
+      margin: 0 var(--todo-sb-tab-inset) var(--todo-sb-head-after);
     }
 
     .todo-sb-segment {
@@ -2320,7 +2324,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: flex;
       align-items: center;
       min-block-size: var(--todo-sb-tab-height);
-      margin: 0 calc(var(--todo-sb-tab-inset) + 4px) var(--todo-sb-tab-after);
+      margin: 0 calc(var(--todo-sb-tab-inset) + 4px) var(--todo-sb-head-after);
       font-size: var(--todo-sb-tab-size);
       font-weight: 600;
     }
@@ -3641,6 +3645,37 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .calendar-card-pro.day-line.column-view .content-container:has(.column-events > .todo-cell) {
       margin-inline-start: -12px;
       padding-inline-start: 12px;
+    }
+
+    /* In lanes a ring stands in that place too, and the line before a lane, or before a day of
+       Columns' lanes, is 8px from the bar: the ring would reach within a pixel of it. So on a card
+       whose lists put to-dos on its days, every lane and every day starts later by what a ring
+       reaches past the bar, half a ring (0.575 of the event font, .todo-check) less the bar's own
+       half, or without the line less the 5px its check cell's middle stands past the bar, and the
+       ring keeps the 8px an event keeps. Every lane alike, whether it holds a to-do or not, so the
+       lanes and the titles in them line up, and a page without to-dos moves nothing (backlog item
+       619). The card reads it in the ledger (--calendar-card-lane-start-room). */
+    .todo-days .lane-matrix,
+    .todo-days .column-grid.with-lanes {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(0.575 * var(--todo-day-event-size, 14px) - 5px)
+      );
+    }
+
+    .todo-days.day-line .lane-matrix,
+    .todo-days.day-line .column-grid.with-lanes {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 *
+            var(--todo-day-event-size, 14px) - var(
+              --calendar-card-event-accent-bar-inset,
+              0px
+            ) - var(--calendar-card-line-width-vertical) /
+            2
+        )
+      );
     }
 
     /* The today indicator, where its position is unwritten, within the date (day-line.ts): a box

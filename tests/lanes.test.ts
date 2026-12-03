@@ -1,6 +1,8 @@
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -8,6 +10,7 @@ import { preselectedCalendarId } from '../src/interaction/add-event';
 import { laneAt } from '../src/rendering/activation';
 import * as LaneRender from '../src/rendering/lanes';
 import { listLane } from '../src/todos/config';
+import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 import * as GridUtils from '../src/utils/grid';
 import * as Lanes from '../src/utils/lanes';
@@ -310,6 +313,34 @@ describe('a lane of a list’s own (backlog item 494)', () => {
   });
 });
 
+describe('the rule between two days beside lanes', () => {
+  const rule = (day_separator_width: string | undefined, lanes: boolean) =>
+    ViewConfig.daySeparatorRule({ day_separator_width, day_separator_color: 'red' }, lanes);
+
+  it('is the quiet rule where the card sets none, beside lanes alone', () => {
+    expect(Config.DEFAULT_CONFIG.day_separator_width).toBeUndefined();
+    expect(rule(undefined, true)).toBe(ViewConfig.LANE_DAY_RULE);
+    expect(rule(undefined, false)).toBeNull();
+  });
+
+  it('is the card’s own where it sets one, and none at zero in any unit', () => {
+    for (const lanes of [true, false]) {
+      expect(rule('2px', lanes)).toEqual({ width: '2px', color: 'red' });
+      expect(rule('0.1em', lanes)).toEqual({ width: '0.1em', color: 'red' });
+      for (const zero of ['0', '0px', '0em']) expect(rule(zero, lanes)).toBeNull();
+    }
+  });
+
+  it('reads a blank value as unset, as the editor leaves one cleared', () => {
+    const blank = { ...buildConfig({ lanes: true }), day_separator_width: null };
+    Config.normalizeLengthOptions(blank as unknown as Types.Config);
+    expect(blank.day_separator_width).toBeUndefined();
+    expect(ViewConfig.daySeparatorRule(blank as unknown as Types.Config, true)).toBe(
+      ViewConfig.LANE_DAY_RULE,
+    );
+  });
+});
+
 describe('fitting a grid that draws lanes', () => {
   const people = [ANNA, BEN, 'calendar.clara', 'calendar.david'];
 
@@ -363,12 +394,12 @@ describe('fitting a grid that draws lanes', () => {
     expect(ViewConfig.laneFit(card, 'list')).toEqual({ count: 4, width: 60 });
     expect(ViewConfig.laneFit(buildConfig({ entities: people, lanes: true }), 'list')).toEqual({
       count: 4,
-      width: 96,
+      width: 112,
     });
   });
 
   it('takes a layout’s blank `min_lane_width`, as the editor leaves one cleared, as unset', () => {
-    // Grid keeps its own 40px rather than List's 96px, and List takes the card's.
+    // Grid keeps its own 40px rather than List's 112px, and List takes the card's.
     for (const blank of [null, '']) {
       const card = buildConfig({
         view: 'grid',
@@ -390,23 +421,24 @@ describe('fitting a list that draws lanes', () => {
   const lanes = buildConfig({ entities: people, lanes: true, days_to_show: 5 });
 
   it('needs the dates and each lane at its width, with the gaps between them', () => {
-    // The card's 24px, the dates at 26px × 1.75 + 20px, four lanes of 96px and three 6px gaps.
-    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 96 })).toBe(491.5);
+    // The card's 24px, the dates at 26px × 1.75 with 16px before them, 8px between them and the
+    // line in the next 12px gap, four lanes of 112px and three more gaps.
+    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 112 })).toBe(584);
     // A larger today widens the date column for every day, and so the threshold.
     const today = buildConfig({ entities: people, lanes: true, today_date_scale: 2 });
-    expect(ViewConfig.listLaneThresholdPx(today, { count: 4, width: 96 })).toBe(537);
+    expect(ViewConfig.listLaneThresholdPx(today, { count: 4, width: 112 })).toBe(629.5);
   });
 
   it('draws them side by side, else scrolling, with the hysteresis every fit has', () => {
     // A fresh card pays half the band to enter.
-    expect(ViewConfig.resolveListLaneMode(lanes, 508, null)).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(lanes, 507, null)).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 600, null)).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 599, null)).toBe('scroll');
     // One drawing them side by side keeps them down to half the band below.
-    expect(ViewConfig.resolveListLaneMode(lanes, 476, 'matrix')).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(lanes, 475, 'matrix')).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 568, 'matrix')).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 567, 'matrix')).toBe('scroll');
     // One scrolling regains them only at the entering width.
-    expect(ViewConfig.resolveListLaneMode(lanes, 507, 'scroll')).toBe('scroll');
-    expect(ViewConfig.resolveListLaneMode(lanes, 508, 'scroll')).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 599, 'scroll')).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 600, 'scroll')).toBe('matrix');
     // Before the first measurement, side by side, as a day-column view draws every day.
     expect(ViewConfig.resolveListLaneMode(lanes, null, null)).toBe('matrix');
   });
@@ -414,15 +446,15 @@ describe('fitting a list that draws lanes', () => {
   it('reads the date column’s width the card measured in place of its estimate', () => {
     // A day number in `em` reads at the shipped 26px, 45.5px wide; the card measures what it drew.
     const em = buildConfig({ entities: people, lanes: true, day_font_size: '3em' });
-    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 96 })).toBe(491.5);
-    // The plain list's 20px of padding stands beside it, as the lanes' gap does after the date.
-    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 96 }, 148)).toBe(594);
+    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 112 })).toBe(584);
+    // The room beside the dates stands beside it as beside the estimate.
+    expect(ViewConfig.listLaneThresholdPx(em, { count: 4, width: 112 }, 148)).toBe(686.5);
     // A measurement of the shipped size gives the estimate's own threshold.
-    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 96 }, 45.5)).toBe(491.5);
-    expect(ViewConfig.resolveListLaneMode(em, 560, null)).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(em, 560, null, 148)).toBe('scroll');
+    expect(ViewConfig.listLaneThresholdPx(lanes, { count: 4, width: 112 }, 45.5)).toBe(584);
+    expect(ViewConfig.resolveListLaneMode(em, 640, null)).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(em, 640, null, 148)).toBe('scroll');
     // Nothing measured, as in a DOM that lays nothing out, leaves the estimate.
-    expect(ViewConfig.resolveListLaneMode(em, 560, null, 0)).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(em, 640, null, 0)).toBe('matrix');
   });
 
   it('gives way to the plain list under `lanes_fallback: list`, and to nothing without lanes', () => {
@@ -472,7 +504,7 @@ describe('fitting columns that draw lanes', () => {
   it('reserves the track naming the lanes and its gutter, and nothing per lane', () => {
     const plain = buildConfig({ view: 'column', days_to_show: 7, entities: people });
     const lanes = buildConfig({ view: 'column', days_to_show: 7, entities: people, lanes: true });
-    expect(ViewConfig.laneFit(lanes, 'column')).toEqual({ count: 3, width: 96 });
+    expect(ViewConfig.laneFit(lanes, 'column')).toEqual({ count: 3, width: 112 });
     for (const days of [2, 5, 7]) {
       expect(
         ViewConfig.computeColumnThresholdPxFor(lanes, days, 'column') -
@@ -605,5 +637,105 @@ describe('duplicates while a grid draws lanes', () => {
     const drawn = grouped(false).filter((event) => event.summary === 'Dinner');
     expect(drawn).toHaveLength(1);
     expect(drawn[0]._mergedFrom?.map((m) => m.entityId)).toEqual([ANNA, ANNA_WORK, BEN]);
+  });
+});
+
+describe('the room a lane keeps for a to-do’s ring (backlog item 619)', () => {
+  const todoDays = { dayLine: { list: true, column: true } };
+  const room = (extra: Record<string, unknown>, view: Types.EffectiveView = 'list') =>
+    ViewConfig.laneStartRoomPx(
+      { ...buildConfig({ lanes: true, entities: [ANNA, BEN] }), ...extra } as Types.Config,
+      view,
+    );
+
+  it('is half a ring past the bar’s own half on the day line, and past its check cell’s middle without', () => {
+    // A ring is 1.15em of the event font, 16.1px at the default 14px, centered on the bar's axis.
+    expect(room({ _todoDays: todoDays })).toBeCloseTo(7.05, 10);
+    expect(room({ _todoDays: todoDays, vertical_line_width: '4px' })).toBeCloseTo(6.05, 10);
+    expect(room({ _todoDays: todoDays, event_font_size: '20px' })).toBeCloseTo(10.5, 10);
+    // A tinted event holds its bar 4px in.
+    expect(room({ _todoDays: todoDays, event_background_opacity: 15 })).toBeCloseTo(3.05, 10);
+    // Without the line, the ring stands in the middle of a 26px check cell that starts 8px early.
+    const noLine = { dayLine: { list: false, column: false } };
+    expect(room({ _todoDays: noLine })).toBeCloseTo(3.05, 10);
+    expect(room({ _todoDays: noLine }, 'column')).toBeCloseTo(3.05, 10);
+    // A size the fits cannot read as pixels is read at the shipped one, as every fit does.
+    expect(room({ _todoDays: todoDays, event_font_size: '1.1em' })).toBeCloseTo(7.05, 10);
+  });
+
+  it('is none where no to-do stands in a lane: a card that never stamps it, and Grid and Month', () => {
+    expect(room({})).toBe(0);
+    expect(room({ _todoDays: todoDays }, 'grid')).toBe(0);
+    expect(room({ _todoDays: todoDays }, 'month')).toBe(0);
+  });
+
+  it('widens a list’s narrowest lane by it, and a Columns day only where Columns draws lanes', () => {
+    const lanes = buildConfig({ lanes: true, entities: [ANNA, BEN] });
+    const stamped = { ...lanes, _todoDays: todoDays } as Types.Config;
+    expect(ViewConfig.laneFit(lanes, 'list')).toEqual({ count: 2, width: 112 });
+    expect(ViewConfig.laneFit(stamped, 'list')!.width).toBeCloseTo(119.05, 10);
+    expect(
+      ViewConfig.listLaneThresholdPx(stamped, ViewConfig.laneFit(stamped, 'list')!, 40) -
+        ViewConfig.listLaneThresholdPx(lanes, ViewConfig.laneFit(lanes, 'list')!, 40),
+    ).toBeCloseTo(2 * 7.05, 10);
+    // Grid's slices take no room: its lanes are labeled blocks, with no line or ring beside them.
+    expect(ViewConfig.laneFit(stamped, 'grid')).toEqual(ViewConfig.laneFit(lanes, 'grid'));
+    const columns = (config: Types.Config) =>
+      ViewConfig.computeColumnThresholdPxFor(config, 3, 'column');
+    expect(columns(stamped) - columns(lanes)).toBeCloseTo(3 * 7.05, 10);
+    const plain = buildConfig({ entities: [ANNA, BEN] });
+    expect(columns({ ...plain, _todoDays: todoDays } as Types.Config)).toBe(columns(plain));
+  });
+
+  it('is the room the to-do stylesheet sets, read off the same sizes', () => {
+    // Two derivations: the stylesheet's own formula, evaluated here at given sizes, and the fits'
+    // pixels. A change to either alone fails.
+    const sheet = declarations(todoStyles(css).cssText).filter(
+      (decl) => decl.property === '--calendar-card-lane-start-room',
+    );
+    const formula = (selector: string) =>
+      sheet.find((decl) => decl.selectors.includes(selector))!.value;
+    const evaluate = (value: string, sizes: Record<string, string>) => {
+      let text = value;
+      for (const [name, size] of Object.entries(sizes)) {
+        text = text.replace(new RegExp(`var\\(\\s*${name}\\s*(?:,[^)]+)?\\)`, 'g'), size);
+      }
+      const arithmetic = text
+        .replace(/px/g, '')
+        .replace(/calc\(/g, '(')
+        .replace(/max\(/g, 'Math.max(');
+      // Nothing but numbers and arithmetic is left to run.
+      expect(arithmetic.replace(/Math\.max/g, '')).toMatch(/^[\d\s.+\-*/(),]+$/);
+      return Function(`return ${arithmetic}`)() as number;
+    };
+    for (const [event, bar, tint] of [
+      ['14px', '2px', 0],
+      ['20px', '4px', 0],
+      ['14px', '3px', 15],
+    ] as const) {
+      const sizes = {
+        '--todo-day-event-size': event,
+        '--calendar-card-line-width-vertical': bar,
+        '--calendar-card-event-accent-bar-inset': tint ? '4px' : '0px',
+      };
+      const extra = {
+        event_font_size: event,
+        vertical_line_width: bar,
+        event_background_opacity: tint,
+      };
+      expect(evaluate(formula('.todo-days.day-line .lane-matrix'), sizes)).toBeCloseTo(
+        room({ ...extra, _todoDays: todoDays }),
+        10,
+      );
+      expect(evaluate(formula('.todo-days .lane-matrix'), sizes)).toBeCloseTo(
+        room({ ...extra, _todoDays: { dayLine: { list: false, column: false } } }),
+        10,
+      );
+    }
+    // The same two forms for Columns' grid.
+    expect(formula('.todo-days .column-grid.with-lanes')).toBe(formula('.todo-days .lane-matrix'));
+    expect(formula('.todo-days.day-line .column-grid.with-lanes')).toBe(
+      formula('.todo-days.day-line .lane-matrix'),
+    );
   });
 });

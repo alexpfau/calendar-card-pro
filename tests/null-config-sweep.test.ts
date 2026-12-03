@@ -174,11 +174,16 @@ describe('null-valued config options', () => {
     // the length coercion, of which 2 (`day_separator_width`, `week_separator_width`)
     // crash the list render without it. Those two are exactly the originally-reported
     // defect, so this control reproduces the real bug rather than a synthetic one.
+    //
+    // A null that becomes `undefined` is altered too: `day_separator_width` ships unset, so the
+    // coercion turns a blank value into that rather than into a length, and reading both as null
+    // dropped it from the denominator while it still crashed without the coercion.
+    const seen = (value: unknown) => (value === undefined ? 'unset' : JSON.stringify(value));
     const lengthKeys = keys.filter((k) => {
       const probe = { ...Config.DEFAULT_CONFIG, [k]: null } as Types.Config;
-      const before = JSON.stringify(probe[k] ?? null);
+      const before = seen(probe[k]);
       Config.normalizeLengthOptions(probe);
-      return JSON.stringify(probe[k] ?? null) !== before;
+      return seen(probe[k]) !== before;
     });
 
     // A control whose denominator is zero passes vacuously, so assert it as well as the

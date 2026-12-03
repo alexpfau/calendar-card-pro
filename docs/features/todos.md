@@ -404,6 +404,10 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
   ones in the list's own order, each with a short due word such as **Fri**, and its time within the
   week, such as **Tomorrow, 15:00**.
+- Its first list, or Today's first section, starts level with the top of the calendar beside it,
+  the band of [lanes](/features/lanes#lines-between-lanes) included, in every layout, so a switch
+  moves neither. Where the sidebar's own heading is the taller, as on a card without a toolbar,
+  the calendar starts that much lower.
 - Rows fill the room the sidebar has, with no fixed number: each list, or each of Today's
   sections, keeps at least `sidebar_min_rows` of them, a short one takes only what it holds, and the
   longer ones share the rest. One that shows fewer than it holds says **+N more** under its rows,
