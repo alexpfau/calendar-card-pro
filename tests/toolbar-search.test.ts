@@ -28,6 +28,7 @@ import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/searc
 import { forgetIntlFormats } from '../src/translations/intl-locales';
 import * as EventUtils from '../src/utils/events';
 import * as LiveCalendars from '../src/utils/live-calendars';
+import * as Logger from '../src/utils/logger';
 import type * as Search from '../src/utils/search';
 import '../src/calendar-card-pro';
 
@@ -691,6 +692,30 @@ describe('the year-wide load', () => {
     expect(found('piano')).toEqual([['Piano', '2026-09-02']]);
   });
 
+  it('waits for the calendars alone, with a to-do list listed among them', async () => {
+    // A to-do list is skipped by every load (`EventUtils.calendarEntityIds`), so search must not
+    // wait for its answer: it would load for ever, never say a term found nothing, and never ask
+    // a failed calendar again.
+    vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    failing.add(BEN);
+    const card = await mount(configFor({ entities: [ANNA, BEN, 'todo.shopping'] }));
+    const panel = await openSearch(card);
+
+    expect(source().loading).toBe(false);
+    expect(source().failed).toEqual(['Ben']);
+    // The field's spinner, which a term shows while anything is still loading.
+    await typeTerm('nothing like it');
+    expect(panel.shadowRoot!.querySelector('.field-mark > .field-wait')).toBeNull();
+    await closeSearch(card);
+
+    failing.clear();
+    await openSearch(card);
+
+    expect(wideRequests()).toEqual([ANNA, BEN, BEN]);
+    expect(source().loading).toBe(false);
+    expect(source().failed).toEqual([]);
+  });
+
   it('finds what the card already holds until a calendar answers', async () => {
     holdWide = true;
     const card = await mount(configFor());
@@ -1153,6 +1178,84 @@ describe('picking a result', () => {
     expect(ring.isConnected).toBe(true);
     expect(ring.classList.contains('search-ring')).toBe(false);
     expect(markup()).toBe(drawn);
+  });
+
+  describe('a timed event in grid view', () => {
+    async function pickOverlap(term: string): Promise<CardUnderTest> {
+      calendars[ANNA].push(
+        timed('2026-12-08T15:45:00Z', '2026-12-08T16:30:00Z', 'Overlap check', { uid: 'o-1' }),
+      );
+      const card = await mount(
+        configFor({
+          view: 'grid',
+          time_grid: { max_simultaneous_events: 1 },
+          event_tap_action: { action: 'details' },
+        } as Partial<Types.Config>),
+        { width: 1100 },
+      );
+      await openSearch(card);
+      await pickWithKeyboard(card, term);
+      await afterClose(card);
+      return card;
+    }
+
+    it('rings the block the column places', async () => {
+      const card = await pickOverlap('Dentist check');
+      expect(ringed(card)).toContain('Dentist check-up');
+      expect(root(card).querySelector('.grid-event.search-ring')).not.toBeNull();
+    });
+
+    it('rings nothing for an event only the "+N" strip stands for, and lets the ring go at once', async () => {
+      const card = await pickOverlap('Overlap check');
+      expect(root(card).querySelector('.grid-event-overflow, .grid-overflow')).not.toBeNull();
+      expect(ringed(card)).toBeNull();
+      expect(focused(card)).toBe(magnifier(card));
+      expect((card as unknown as { _searchRing: unknown })._searchRing).toBeNull();
+    });
+  });
+
+  describe('an all-day event in grid view', () => {
+    const allDay = (summary: string, uid: string): RawEvent => ({
+      summary,
+      uid,
+      start: { date: '2026-12-08' },
+      end: { date: '2026-12-09' },
+    });
+
+    async function pickHoliday(term: string): Promise<CardUnderTest> {
+      calendars[ANNA].push(
+        allDay('Holiday 1', 'h-1'),
+        allDay('Holiday 2', 'h-2'),
+        allDay('Holiday 3', 'h-3'),
+        allDay('Holiday 4', 'h-4'),
+      );
+      const card = await mount(
+        configFor({
+          view: 'grid',
+          event_tap_action: { action: 'details' },
+        } as Partial<Types.Config>),
+        { width: 1100 },
+      );
+      await openSearch(card);
+      await pickWithKeyboard(card, term);
+      await afterClose(card);
+      return card;
+    }
+
+    it('rings the banner the band draws and moves focus to it', async () => {
+      const card = await pickHoliday('Holiday 1');
+      expect(ringed(card)).toBe('Holiday 1');
+      expect(root(card).querySelector('.grid-banner.search-ring')).not.toBeNull();
+      expect((focused(card) as HTMLElement | null)?.closest('.grid-banner')).not.toBeNull();
+    });
+
+    it('rings nothing for a banner the band’s rows leave out, and keeps focus on the magnifier', async () => {
+      const card = await pickHoliday('Holiday 4');
+      expect(root(card).querySelector('.grid-banner')).not.toBeNull();
+      expect(ringed(card)).toBeNull();
+      expect(focused(card)).toBe(magnifier(card));
+      expect((card as unknown as { _searchRing: unknown })._searchRing).toBeNull();
+    });
   });
 
   it('pages all the same and rings nothing where the page does not draw the event', async () => {

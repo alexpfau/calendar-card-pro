@@ -232,6 +232,29 @@ describe('unsubscribing', () => {
     expect(fake.subscriptions[0].unsubscribed).toBe(1);
   });
 
+  it('unsubscribes at a push in a task of its own, and again at every push', async () => {
+    // After a reconnect the library may still be taking the subscription's new id while the push
+    // is handled, and it subscribes again an unsubscribe the connection dropped.
+    const fake = fakeConnection();
+    const watch = new CoreConditions(() => undefined);
+    watch.sync(fake.hass, wanted(['t', TEMPLATE]));
+    await settle();
+    fake.connection.connected = false;
+    watch.sync(fake.hass, wanted());
+    fake.connection.connected = true;
+    fake.reconnect();
+
+    fake.subscriptions[0].push({ result: true });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(fake.subscriptions[0].unsubscribed).toBe(0);
+    await settle();
+    expect(fake.subscriptions[0].unsubscribed).toBe(1);
+
+    fake.subscriptions[0].push({ result: true });
+    await settle();
+    expect(fake.subscriptions[0].unsubscribed).toBe(2);
+  });
+
   it('closes everything on stop, and reports nothing after', async () => {
     const fake = fakeConnection();
     const changed = vi.fn();

@@ -9,7 +9,10 @@ Try these in order, and stop at the first one that does what you need:
    do; see [Colors From Your Theme](#colors-from-your-theme).
 3. **[card-mod](https://github.com/thomasloven/lovelace-card-mod)**, for anything else. It is a
    styling plugin, not a card, installed separately, and it lets a card's YAML carry CSS. Every
-   CSS recipe under [Card-Mod Examples](#card-mod-examples) needs it.
+   CSS recipe under [Card-Mod Examples](#card-mod-examples) needs it, or
+   [UI eXtension (UIX)](https://uix.lf.technology/), an integration that grew out of card-mod and
+   reads the same `card_mod:` YAML, so the recipes work unchanged under either. UIX also accepts
+   them under `uix:`.
 
 ## 🖌️ Colors From Your Theme
 
@@ -150,8 +153,8 @@ for finished events therefore reaches past notices as well; to treat them differ
 
 ## 🎨 Card-Mod Examples
 
-Each CSS recipe goes under `card_mod:` in the card's YAML and needs [card-mod](#theming-card-mod)
-installed; the last section uses a built-in option instead. The first five sections list the
+Each CSS recipe goes under `card_mod:` in the card's YAML and needs [card-mod](#theming-card-mod),
+or UIX, installed; the last section uses a built-in option instead. The first five sections list the
 classes to select, and the rest are recipes to copy.
 Where the card writes a value inline from one of its options, on `ha-card` or on the element it
 colors, a card-mod rule for the same property needs `!important` to win.
@@ -261,20 +264,21 @@ through `with-event-gap`. A negative length counts as no gap:
 
 A few more classes mark something the card draws only some of the time:
 
-| Class               | Carried by                                                                                           | Applied when                                                                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `today-tile`        | today's day number, `.day`                                                                           | `today_indicator` is `tile`, the default                                                                                                                     |
-| `with-today-tile`   | every day's `.column-date-content`, in column and grid view                                          | `today_indicator` is `tile`                                                                                                                                  |
-| `event-now`         | `td.event` in list view and a month's day list, `.event` in column view, `.month-line` in month view | the event is under way, shorter than a full day, and `show_now_indicator` is on                                                                              |
-| `event-interactive` | `.event` in column, grid and month view, `.event-button` in list view and a month's day list         | events have a tap or hold action of their own, as they do by default (`event_tap_action: details`)                                                           |
-| `event-tappable`    | `td.event` in list view and a month's day list                                                       | events have a tap or hold action of their own, as they do by default (`event_tap_action: details`)                                                           |
-| `event-text-scaled` | `.event` in every view                                                                               | its calendar has a [`text_scale`](/features/core-settings#scaling-one-calendars-text) other than 1                                                           |
-| `count-up`          | `.time-countdown` in every view                                                                      | it reads how long ago a finished event ended, [counting up](/features/event-content#counting-up-from-past-events)                                            |
-| `time-beside-title` | `.event-content` in list and column view, and in a month's day list                                  | `time_position` is `title`, always in a month, and the event has a time or a countdown, which then sits in `.title-aside` after `.summary` in `.summary-row` |
-| `title-wrap`        | `.summary-row`, with `time-beside-title`                                                             | the title wraps beside the time: no `title_max_lines: 1` or `scroll_long_titles`. `.summary` ends in `.title-room`, kept for the time                        |
-| `title-capped`      | `.summary-row`, with `title-wrap`                                                                    | `title_max_lines` is two or more                                                                                                                             |
-| `fetch-error`       | the line below the events naming the calendars that failed                                           | a calendar [fails to load](/features/performance#when-a-calendar-fails-to-load)                                                                              |
-| `page-pending`      | `.content-container`                                                                                 | the days on screen wait for another page's events, dimmed to 50%                                                                                             |
+| Class               | Carried by                                                                                           | Applied when                                                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `today-tile`        | today's day number, `.day`                                                                           | `today_indicator` is `tile`, the default                                                                                                                                                                     |
+| `with-today-tile`   | every day's `.column-date-content`, in column and grid view                                          | `today_indicator` is `tile`                                                                                                                                                                                  |
+| `event-now`         | `td.event` in list view and a month's day list, `.event` in column view, `.month-line` in month view | the event is under way, shorter than a full day, and `show_now_indicator` is on                                                                                                                              |
+| `event-interactive` | `.event` in column, grid and month view, `.event-button` in list view and a month's day list         | events have a tap or hold action of their own, as they do by default (`event_tap_action: details`)                                                                                                           |
+| `event-tappable`    | `td.event` in list view and a month's day list                                                       | events have a tap or hold action of their own, as they do by default (`event_tap_action: details`)                                                                                                           |
+| `event-text-scaled` | `.event` in every view                                                                               | its calendar has a [`text_scale`](/features/core-settings#scaling-one-calendars-text) other than 1                                                                                                           |
+| `count-up`          | `.time-countdown` in every view                                                                      | it reads how long ago a finished event ended, [counting up](/features/event-content#counting-up-from-past-events)                                                                                            |
+| `time-left`         | `.time-countdown` in list, column and grid view                                                      | it reads how long an event under way has [left](/features/event-content#time-left-on-a-running-event). In list view, where the progress bar follows it on the time row, the two share a `.time-left-run` box |
+| `time-beside-title` | `.event-content` in list and column view, and in a month's day list                                  | `time_position` is `title`, always in a month, and the event has a time or a countdown, which then sits in `.title-aside` after `.summary` in `.summary-row`                                                 |
+| `title-wrap`        | `.summary-row`, with `time-beside-title`                                                             | the title wraps beside the time: no `title_max_lines: 1` or `scroll_long_titles`. `.summary` ends in `.title-room`, kept for the time                                                                        |
+| `title-capped`      | `.summary-row`, with `title-wrap`                                                                    | `title_max_lines` is two or more                                                                                                                                                                             |
+| `fetch-error`       | the line below the events naming the calendars that failed                                           | a calendar [fails to load](/features/performance#when-a-calendar-fails-to-load)                                                                                                                              |
+| `page-pending`      | `.content-container`                                                                                 | the days on screen wait for another page's events, dimmed to 50%                                                                                                                                             |
 
 Inside the card and its events, these parts have selectors of their own:
 
@@ -320,7 +324,9 @@ events, its now line and its tints with classes of their own:
 | `.grid-today`          | today's tint behind today's column, once [`today_background_color`](/features/grid-view#shading-today) is set to a color                                 | —                                                                                                                                                              |
 
 The `+N` block is a `.grid-event` too, so `.grid-event:not(.grid-event-overflow)` selects real
-events only. A banner can span several days, so it sits in the all-day band, in `.grid-allday-row`, rather than in any
+events only. While the grid draws lanes, each event's block carries `data-lane` with its lane's
+key, the `lane` its entry names or its calendar's entity ID, so `.grid-event[data-lane="Anna"]`
+selects one lane's events. A banner can span several days, so it sits in the all-day band, in `.grid-allday-row`, rather than in any
 day's `.grid-day-body`, and a day selector does not reach it; select it as `.grid-banner`.
 
 `.grid-now-line` is only the part of the now line between events. Inside the event under way,
@@ -334,6 +340,26 @@ the now line and the events. A weekend stripe covers every weekend day in a run 
 between them, so it belongs to no single day; select one weekend day as `.grid-day-body.weekend`.
 While today's tint is on, the weekend stripe breaks around today's column, which `.grid-today`
 covers alone.
+
+### Lane Classes
+
+With [calendar lanes](/features/lanes) on, list view and column view draw a header for each lane
+and a cell for each lane's part of a day:
+
+| Class               | Element                                                                                                                         | Also carries                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `.lane-header`      | a lane's header: over its column in list view, at the start of its row in column view                                           | `data-lane` with the lane's key; `--calendar-card-lane-accent`, the lane's accent color, which rings its picture |
+| `.lane-label`       | the header's label, its calendar's picture, icon or text                                                                        | —                                                                                                                |
+| `.lane-initial`     | the circle with the lane's initial, in the label's place where its calendars have no label                                      | —                                                                                                                |
+| `.lane-name`        | the header's name                                                                                                               | —                                                                                                                |
+| `.lane-cell`        | one lane's part of a day, holding that lane's events                                                                            | `data-lane` with the lane's key; `.lane-across` for a day's "No events" notice, drawn across every lane          |
+| `.lane-matrix`      | list view's grid of the date column and a column per lane, holding `.lane-heads`, the row of headers, and a `.lane-day` per day | `.lane-matrix-scrolls` while the lanes scroll sideways, when the card carries `.lanes-scroll`                    |
+| `.lane-week-number` | the first week's number in list view, in the row of headers over the dates, holding its `.week-number` pill                     | —                                                                                                                |
+
+A lane's key is the `lane` its entries name, or its calendar's entity ID, so
+`.lane-header[data-lane="Anna"]` and `.lane-cell[data-lane="Anna"]` select one person's lane. A
+`.lane-day` carries the same `today`, `past-day` and `weekend` classes a list's `.day-table` does.
+In column view the headers stand in the `.column-grid`, which carries `.with-lanes`.
 
 ### Month View Classes
 

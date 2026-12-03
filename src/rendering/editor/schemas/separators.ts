@@ -8,6 +8,7 @@ import * as ViewConfig from '../../../config/view';
 import * as Helpers from '../../../utils/helpers';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx } from '../panels';
+import { drawsLanes } from './layout';
 
 const RULES = ['day', 'week', 'month'] as const;
 
@@ -23,6 +24,7 @@ const RULES = ['day', 'week', 'month'] as const;
  * @param blockKey - Config key holding this view's override block, if it has one
  * @param monthRule - Whether a month rule is drawn
  * @param monthLabel - Whether the month's name is drawn on it
+ * @param lanes - Whether the layout draws lanes, which the line between two lanes parts
  * @returns The panel's schema
  */
 const separatorsSchema = Helpers.memoizeLast(
@@ -31,6 +33,7 @@ const separatorsSchema = Helpers.memoizeLast(
     blockKey: string | undefined,
     monthRule: boolean,
     monthLabel: boolean,
+    lanes: boolean,
   ): HaFormSchema[] => {
     const boundaryRules = [
       ...RULES.flatMap((rule) => [
@@ -41,6 +44,9 @@ const separatorsSchema = Helpers.memoizeLast(
       ...(monthRule && monthLabel
         ? [color('month_separator_label_color'), text('month_separator_label_font_size')]
         : []),
+      // The line between two lanes, in the layouts that draw lanes as columns or rows
+      // (`VIEW_SCOPE`), only while the layout draws them (gates.ts › lane_rules).
+      ...(lanes ? [text('lane_separator_width'), color('lane_separator_color')] : []),
     ];
 
     if (view !== 'grid' || blockKey === undefined) return boundaryRules;
@@ -76,5 +82,6 @@ export function buildSeparatorsSchema(ctx: SchemaCtx): HaFormSchema[] {
     block?.onlyKeys.includes('hour_line_width') === true ? block.blockKey : undefined,
     !ViewConfig.isZeroLength(ctx.config.month_separator_width),
     ctx.config.month_separator_label === true,
+    drawsLanes(ctx),
   );
 }

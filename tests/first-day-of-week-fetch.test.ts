@@ -44,6 +44,7 @@ import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import * as FormatUtils from '../src/utils/format';
 import * as Helpers from '../src/utils/helpers';
+import * as StartDate from '../src/utils/start-date';
 
 /** A config differing from the default only in the fields named. */
 function config(overrides: Partial<Types.Config>): Types.Config {
@@ -195,5 +196,56 @@ describe('first_day_of_week is treated as the fetch-affecting option it is', () 
       'start_of_week+7',
       'start_of_week-1w',
     ]);
+  });
+
+  it('counts the weekday for a week-relative start date written in capitals', () => {
+    expect(keyFor(0, 'START_OF_WEEK')).not.toBe(keyFor(1, 'START_OF_WEEK'));
+    expect(idFor(0, 'START_OF_WEEK')).not.toBe(idFor(1, 'START_OF_WEEK'));
+  });
+});
+
+describe('a start date names its own query and cache entry, in any case', () => {
+  // Expressions are case-insensitive, and `Today`, `THU` and `START_OF_WEEK` hold a `T` of their
+  // own. The key and the identity once cut every start date at its first `T`, meant for an ISO
+  // date-time, so `Today+7` was keyed as no start date: two cards on different windows shared one
+  // entry and one identity, and overwrote each other.
+  const NOW = new Date('2026-06-17T10:00:00Z');
+  const startDates = [
+    '',
+    'today',
+    'Today+7',
+    'TODAY+14',
+    'THU',
+    'Tue+1w',
+    'START_OF_WEEK',
+    'Start_of_Week+7',
+    '2026-06-17',
+    '2026-06-24',
+    '2026-06-24T08:00:00',
+  ];
+  const windowOf = (startDate: string): string =>
+    StartDate.getTimeWindow(7, startDate, 1, NOW).start.toISOString();
+
+  it('keeps apart any two that resolve to different windows', () => {
+    const shared: string[] = [];
+    for (const a of startDates) {
+      for (const b of startDates) {
+        if (a >= b || windowOf(a) === windowOf(b)) continue;
+        const key = (s: string) => EventUtils.getBaseCacheKey('inst', ['calendar.anna'], 7, s, 1);
+        const id = (s: string) => Helpers.generateDeterministicId(['calendar.anna'], 7, s, 1);
+        if (key(a) === key(b)) shared.push(`key: ${a} | ${b}`);
+        if (id(a) === id(b)) shared.push(`id: ${a} | ${b}`);
+      }
+    }
+    expect(shared).toEqual([]);
+    // The sample holds windows that differ, so the loop above compared something.
+    expect(new Set(startDates.map(windowOf)).size).toBeGreaterThan(5);
+  });
+
+  it('still names an ISO date-time by its date', () => {
+    expect(Helpers.startDateKeyPart('2026-06-24T08:00:00')).toBe('2026-06-24');
+    expect(Helpers.startDateKeyPart('Today+7')).toBe('Today+7');
+    expect(Helpers.startDateKeyPart('THU')).toBe('THU');
+    expect(Helpers.startDateKeyPart(undefined)).toBe('');
   });
 });

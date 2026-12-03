@@ -408,7 +408,10 @@ time_grid:
   continuing past the card's edge. An end where the event really starts or finishes is
   rounded into a full pill.
 - All-day banners show the title only, filled with the calendar's color and with no accent bar.
-  They follow background opacity and past-event dimming, but time badges, location,
+  The title takes the calendar's own [`color`](/features/core-settings#available-options-for-entity-configuration-objects)
+  where one is set, and the card's `event_color` where it is not. A banner sits on a tint of the
+  accent, so the calendar's `color` is mixed toward your theme's text color to stay readable there;
+  a calendar without one keeps today's look. They follow background opacity and past-event dimming, but time badges, location,
   description, event weather, countdowns, progress bars and label icons stay out of the band.
   A timed banner adds its start and end times and nothing else. With
   [`show_duration`](/features/event-content#event-duration) either kind adds the event's length
@@ -492,6 +495,20 @@ entities:
   times only: no progress bar, countdown, location, description or weather.
 
 :::
+
+## 🏊 A Lane per Calendar
+
+`lanes: true` gives each calendar a fixed slice of every day, so a calendar's events stay in one
+place whatever the others hold. Set in `time_grid:`, it draws lanes in grid view alone:
+
+```yaml
+view: grid
+lanes: true
+```
+
+Events that overlap within one calendar share its slice, as the next section describes. See
+[Calendar Lanes](/features/lanes) for grouping calendars into one person's lane, telling lanes
+apart and how narrow a lane may be.
 
 ## 🔀 Overlapping Events
 
@@ -608,7 +625,8 @@ meeting in a busy lane can be tall enough for a time and far too narrow for one.
 not fit is left out whole, never cut part way.
 
 - A title needs room for one full line, the time for a full title line plus a full time line,
-  and location for one more line.
+  and location for one more line. A location or description longer than the room left stops at
+  the last line that fits, ending in "…".
 - A long title stops at the last line that fits whole, ending in "…" when more follows.
   `title_max_lines` above `0` stops it sooner; grid draws at most three title lines however high
   you set it, and fewer on a short block. A scrolling title
@@ -618,6 +636,9 @@ not fit is left out whole, never cut part way.
   own row under the title. A countdown trails the time; in a lane too narrow for it, the
   countdown gives way, not the time. Every block keeps its countdown, so
   `show_countdown: once_per_day` reads here as `true` does.
+  [Time left](/features/event-content#time-left-on-a-running-event) trails the time the same
+  way, on the block under way; a later block of an event that runs past midnight, which draws
+  no time, shows it alone.
 - Calendar labels, whether text, emoji, icon, picture or merged, sit before the title on its
   first line. That line counts toward the title's line limit, and the labels stay still while a
   scrolling title moves.
@@ -633,9 +654,14 @@ not fit is left out whole, never cut part way.
   `10:00`, or nothing.
 - Titles wrap only between words. A word wider than its block is cut short with "…", so
   "Quarterly review" reads "Quarte… review" rather than "Quarte rly review" over three lines. A
-  hyphenated word can still wrap after its hyphen.
-- Event weather's words can wrap beneath the temperature. A countdown's words continue on the
-  next line where the block has room. A finished block
+  hyphenated word can still wrap after its hyphen. A text label beside a wrapping title follows
+  the same rule: in a narrow lane "David" reads "Da…" where it read "Davi" and "d", and "Anna
+  Workshop" reads "Anna" and "Works…", with the title below. A label whose words all fit a line
+  wraps as before, between its words or after a hyphen.
+- Event weather's words can wrap beneath the temperature, between words only. Where a word is
+  wider than the block, the row leaves out the condition's words, then the UV index, and keeps
+  the icon and the temperature; only where the temperature does not fit either is the row left
+  out. A countdown's words continue on the next line where the block has room. A finished block
   [counts up](/features/event-content#counting-up-from-past-events) in the same place, and the
   block that starts an overnight event counts from the event's end.
 - A block left showing nothing but its title keeps it centered only while the title nearly
@@ -692,7 +718,9 @@ time_grid:
 - Some blocks still cannot show a useful line: large labels, unusually tall line spacing or a
   very narrow lane can leave no room for the labels plus meaningful title text. Grid then leaves
   the block visually empty rather than showing a label or "…" alone, so a quarter-hour event is
-  not guaranteed to show text at every card height or font.
+  not guaranteed to show text at every card height or font. In a
+  [lane](/features/lanes#telling-lanes-apart) it shows its label alone instead where that fits,
+  since grid view draws no lane headers and the label is what says whose the event is.
 - Screen readers still get each timed event's full information, even where its block shows
   little or none of it. Picture and icon labels are read by name: a calendar by its
   [`name`](/features/core-settings#naming-a-calendar-in-the-card) where it has one, and a person
@@ -925,7 +953,7 @@ switch.
 
 ## 🔀 Options That Start From a Different Default
 
-Fourteen shared options do not inherit their top-level value in grid view. **Default** is
+Fifteen shared options do not inherit their top-level value in grid view. **Default** is
 the top-level default, and **Grid Default** is what grid view uses instead:
 
 | Option                     | Type    | Default                       | Grid Default                  |
@@ -934,7 +962,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `show_empty_days`          | boolean | `false`                       | `true`                        |
 | `show_location`            | boolean | `true`                        | `false`                       |
 | `show_past_events`         | boolean | `false`                       | `true`                        |
-| `day_separator_width`      | string  | `0px`                         | `1px`                         |
+| `day_separator_width`      | string  | _unset_                       | `1px`                         |
 | `day_separator_color`      | string  | `var(--secondary-text-color)` | `var(--divider-color)` at 75% |
 | `day_spacing`              | string  | `10px`                        | `1px`                         |
 | `event_font_size`          | string  | `14px`                        | `12px`                        |
@@ -944,6 +972,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `description_color`        | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_color`       | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_width`       | string  | _per placement_               | `100%`                        |
+| `min_lane_width`           | number  | `112`                         | `40`                          |
 
 These defaults take precedence even when you explicitly set a different top-level value.
 For example, `event_background_opacity: 5` at the top level does not change Grid's tint,
@@ -1006,6 +1035,8 @@ Grid** instead. Stored values are kept for the layouts they apply to.
 | `time_max_lines`                                                                                                                   | Grid fits each time row to its block, as [What a Block Shows](#what-a-block-shows) describes. Title, location and description line limits still apply                                 |
 | `event_spacing`, `event_gap`                                                                                                       | A grid block sets its own padding and is placed by its time. `day_spacing` still sets the gap between day columns                                                                     |
 | `open_links`                                                                                                                       | Location and description stay text in a block; [Links in Events](/features/actions#links-in-events) has the list and column behavior                                                  |
+| `lanes_fallback`                                                                                                                   | A grid too narrow for its lanes shows fewer days, as [How Narrow a Lane May Be](/features/lanes#how-narrow-a-lane-may-be) describes; the plain list is a list's fallback              |
+| `lane_separator_width`, `lane_separator_color`                                                                                     | A grid's lanes are slices of each day's hours, told apart by the labels on their blocks, with no line between them; see [Lines Between Lanes](/features/lanes#lines-between-lanes)    |
 
 To edit any of these, open a layout they apply to under
 **Layouts**, which leaves the card's layout as it is (the all-day badge controls are in **Layout

@@ -6,8 +6,6 @@
  * table describes their branches, and `tests/editor-gates.test.ts` holds it to them in every
  * workspace and display, opened and closed. The probe corpus, the universe index, and later
  * the gate lines and search all read it.
- *
- * 🚨 This module and `field-index.ts` import each other; see the note at the top of that one.
  */
 
 import { CHIP_LABELS } from './chip-labels';
@@ -498,6 +496,19 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [oneOf('layout:narrow_fit', 'custom')],
     kind: 'mode-value',
   },
+  // How narrow a lane may be, and what List does once its lanes no longer fit, while the layout
+  // draws lanes.
+  min_lane_width: {
+    fields: ['layout:min_lane_width', 'layout:lanes_fallback'],
+    requires: [on('layout:lanes')],
+    kind: 'gate',
+  },
+  // The line between two lanes, while the layout draws lanes.
+  lane_rules: {
+    fields: ['separators:lane_separator_width', 'separators:lane_separator_color'],
+    requires: [on('layout:lanes')],
+    kind: 'gate',
+  },
   accent: {
     fields: ['events:accent_color'],
     requires: [oneOf('events:accent_color_mode', 'custom')],
@@ -605,12 +616,52 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
     kind: 'gate',
     whenKey: 'gate.when.location_shown',
   },
+  // The card's answer while the entry follows it, or the entry's own (`entities.ts` ›
+  // `countsDown`), as the location icon's: `once_per_day` counts down too, at either level.
+  countdown_refinements: {
+    fields: [
+      'calendar:countdown_max_days',
+      'calendar:show_countdown_allday',
+      'calendar:countdown_exact_days',
+    ],
+    requires: [],
+    anyOf: [
+      [
+        needs('events:show_countdown', true, (value) => value === true || value === 'once_per_day'),
+        oneOf('calendar:show_countdown', 'inherit'),
+      ],
+      [oneOf('calendar:show_countdown', 'show', 'once_per_day')],
+    ],
+    kind: 'gate',
+    whenKey: 'gate.when.countdown_shown',
+  },
   show_in_legend: {
     fields: ['calendar:show_in_legend'],
     requires: [on('card:toolbar.show'), noneOf('card:toolbar.legend', 'menu', LEGEND_OFF)],
     kind: 'gate',
     needsKey: 'gate.needs.calendar_filter',
     whenKey: 'gate.when.calendar_filter',
+  },
+  // Starting hidden in the filter, while the toolbar shows one and it lists this calendar.
+  hidden_by_default: {
+    fields: ['calendar:hidden_by_default'],
+    requires: [
+      phrased(on('card:toolbar.show'), 'gate.needs.calendar_filter', 'gate.when.calendar_filter'),
+      phrased(
+        noneOf('card:toolbar.legend', 'menu', LEGEND_OFF),
+        'gate.needs.calendar_filter',
+        'gate.when.calendar_filter',
+      ),
+      on('calendar:show_in_legend'),
+    ],
+    kind: 'gate',
+  },
+  // Read in the scope the calendar's page is open in, as the weather switch below is: the lane
+  // this entry's events are drawn in, while that layout draws lanes.
+  lane: {
+    fields: ['calendar:lane'],
+    requires: [on('layout:lanes')],
+    kind: 'gate',
   },
   // Read in the scope the calendar's page is open in: the layout's own forecast beside events.
   show_weather: {

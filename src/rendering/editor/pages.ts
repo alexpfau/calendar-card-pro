@@ -94,8 +94,7 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
  * page, drawn while a tap or a hold opens it.
  */
-export type HeadingExtra =
-  'own-buttons' | 'weather-calendar-links' | 'split' | 'full-size-lines' | 'full-size-link';
+export type HeadingExtra = 'own-buttons' | 'split' | 'full-size-lines' | 'full-size-link';
 
 /** One heading of a page, and the fields under it in order. */
 export interface HeadingDef {
@@ -463,13 +462,16 @@ export const PAGES: ReadonlyArray<PageDef> = [
     headings: [
       {
         key: 'heading_details',
-        // The eight parts each event shows, in the order an event shows them (D08).
+        // The nine parts each event shows, in the order an event shows them (D08). Time left
+        // follows the countdown, whose place it takes while an event runs, and comes before the bar
+        // that follows it there.
         fields: [
           ['events:show_time', PART],
           ['events:show_end_time', PART],
           ['events:show_location', PART],
           ['events:show_description', PART],
           ['events:show_countdown', PART],
+          ['events:show_time_left', PART],
           ['events:show_progress_bar', PART],
           ['events:show_duration', PART],
           ['events:show_now_indicator', PART],
@@ -484,6 +486,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:time_grid.show_now_line', A],
           ['events:now_color', A],
         ],
+      },
+      {
+        // Where each calendar's events sit in a day, before how events that share a time sit
+        // beside each other: lanes divide the day first, and overlaps share a lane.
+        key: 'heading_lanes',
+        fields: [['layout:lanes', E]],
       },
       {
         // How Grid places events that share a time: how an event sits beside the others, before
@@ -652,6 +660,10 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:time_grid.min_days_fallback', withMode('layout:narrow_fit')],
           ['layout:column.min_day_width', A],
           ['layout:time_grid.min_day_width', A],
+          // Lanes, once a layout has them: no narrower than this each, or Grid's day goes and
+          // List's lanes scroll or give way to the plain list, as the next field says.
+          ['layout:min_lane_width', A],
+          ['layout:lanes_fallback', A],
           ['layout:month.min_day_width', A],
         ],
       },
@@ -669,6 +681,14 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['separators:month_separator_label', A],
           ['separators:month_separator_label_color', A],
           ['separators:month_separator_label_font_size', A],
+        ],
+      },
+      {
+        // The line between two lanes, in List and Columns, once the layout draws lanes.
+        key: 'heading_between_lanes',
+        fields: [
+          ['separators:lane_separator_width', A],
+          ['separators:lane_separator_color', A],
         ],
       },
       {
@@ -722,7 +742,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
         keyByView: { month: 'heading_day_list_panel' },
         namesDayList: true,
         helperKey: 'weather.event.helper',
-        extras: ['weather-calendar-links'],
         fields: [
           [`${W}event.show_conditions`, E],
           [`${W}event.show_temp`, E],
@@ -836,6 +855,10 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:accent_color', withMode('calendar:accent_color_mode')],
       ['calendar:name', E],
       ['calendar:show_in_legend', A],
+      // Beside it: both say how the calendar filter treats this calendar.
+      ['calendar:hidden_by_default', A],
+      // Where the entry's events go while a layout draws lanes, before how they look.
+      ['calendar:lane', A],
       ['calendar:label_type', E],
       ['calendar:label_icon_source', withMode('calendar:label_type')],
       ['calendar:label_image_source', withMode('calendar:label_type')],
@@ -895,6 +918,14 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:show_location', A],
       ['calendar:location_icon', A],
       ['calendar:show_description', A],
+      // The countdown and what it does, then time left, which takes its place while an event
+      // runs, in the order the card's Visible Event Parts and Countdown & Progress keep them.
+      // Before the weather, which stays last for the reason the schema gives.
+      ['calendar:show_countdown', A],
+      ['calendar:countdown_max_days', A],
+      ['calendar:show_countdown_allday', A],
+      ['calendar:countdown_exact_days', A],
+      ['calendar:show_time_left', A],
       ['calendar:show_weather', A],
     ],
   },

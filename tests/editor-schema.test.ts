@@ -972,6 +972,15 @@ describe('editor: applicability', () => {
       // Only grid has an all-day band above an hour axis for a timed event to move into, and
       // month draws such an event as a bar across its days in the same way.
       multiday_banners: ['grid', 'month'],
+      // Every layout but the month gives each lane a fixed place; a month's day is a few lines
+      // tall. A width decides List's lanes and Grid's slices, and Columns' lanes are rows. Only
+      // List falls back from its lanes.
+      lanes: ['column', 'grid', 'list'],
+      // The line between two lanes: List's columns and Columns' rows; Grid's slices draw none.
+      lane_separator_width: ['column', 'list'],
+      lane_separator_color: ['column', 'list'],
+      min_lane_width: ['grid', 'list'],
+      lanes_fallback: ['list'],
       // Grid marks the present with its now line; `gridTimedEventContentParts` clears the
       // label whatever the option resolves to. Month's day list draws List's rows, which
       // carry it.
@@ -985,6 +994,7 @@ describe('editor: applicability', () => {
       // links below; it splits every multi-day event across its days, so it draws no multi-day
       // time row, and a bar's length follows show_duration alone.
       show_single_allday_time: ['column', 'list', 'month'],
+      show_time_left: ['column', 'grid', 'list'],
       show_multiday_allday_time: ['column', 'list'],
       show_location_allday: ['column', 'list', 'month'],
       // A month keeps its description, countdown, progress bar, badge, line limits and the
@@ -1036,12 +1046,15 @@ describe('editor: applicability', () => {
       Object.fromEntries(
         Object.entries(ENTITY_VIEW_SCOPE).map(([key, views]) => [key, [...views].sort()]),
       ),
-    ).toEqual({});
+    ).toEqual({
+      // A calendar's lane has no card-level namesake: only a layout drawing lanes reads it.
+      lane: ['column', 'grid', 'list'],
+    });
 
-    // Empty is a statement, not a hole, so it needs the fallback proved beside it. With
-    // no entry of its own a per-calendar option must resolve to the card-level scope —
-    // and `toBe` rather than `toEqual`, because `entityScopeFor` promises the table wins
-    // outright rather than the two being merged into an equal-looking third set.
+    // The table wins outright where it has an entry, and with none a per-calendar option must
+    // resolve to the card-level scope — `toBe` rather than `toEqual` both times, because
+    // `entityScopeFor` promises one table or the other rather than an equal-looking third set.
+    expect(entityScopeFor('lane')).toBe(ENTITY_VIEW_SCOPE.lane);
     expect(entityScopeFor('split_multiday_events')).toBe(VIEW_SCOPE.split_multiday_events);
   });
 
@@ -1976,6 +1989,8 @@ describe('editor: the panel set', () => {
       buildConfig({ filter_duplicates: true }),
       // Links in rows are held back while an event tap opens the event, as it does by default.
       buildConfig({ event_tap_action: { action: 'none' } }),
+      // How narrow a lane may be is held back until there are lanes to size.
+      buildConfig({ lanes: true }),
       buildConfig({
         weather: { entity: 'weather.home', position: 'both', date: {}, event: {} },
       }),
@@ -2662,7 +2677,7 @@ describe('editor: the Events panel opening run', () => {
     // The default config resolves the accent mode to `custom`, so the conditional color
     // field is present — which is the shape the row was designed around.
     //
-    // The content run leads, and its five switches are the reason the four groups below
+    // The content run leads, and its six switches are the reason the four groups below
     // can be emitted conditionally: what an event is made of is decided here, and each
     // group holds only the styling of a line that already exists. That run is why this
     // pin is the panel's whole visible body rather than three styling runs. Where the time
@@ -2675,6 +2690,7 @@ describe('editor: the Events panel opening run', () => {
       'show_location',
       'show_description',
       'show_countdown',
+      'show_time_left',
       'show_progress_bar',
       'show_now_indicator',
       'now_color',
@@ -3830,6 +3846,8 @@ describe('editor: per-calendar settings', () => {
         'blocklist',
         'color',
         'compact_events_to_show',
+        'countdown_exact_days',
+        'countdown_max_days',
         'days_of_week',
         'filter_field',
         'label',
@@ -3837,17 +3855,22 @@ describe('editor: per-calendar settings', () => {
         'label_icon_source',
         'label_image_size',
         'label_image_source',
+        'hidden_by_default',
         'label_type',
+        'lane',
         'location_icon',
         'name',
         'private',
         'replace_field',
         'replace_pattern',
         'replace_with',
+        'show_countdown',
+        'show_countdown_allday',
         'show_description',
         'show_in_legend',
         'show_location',
         'show_time',
+        'show_time_left',
         'show_weather',
         'split_multiday_events',
         'starts_after',
@@ -4080,6 +4103,10 @@ describe('editor: per-calendar settings', () => {
       show_time: ['inherit', 'show', 'hide'],
       show_location: ['inherit', 'show', 'hide'],
       show_description: ['inherit', 'show', 'hide'],
+      show_countdown: ['inherit', 'show', 'once_per_day', 'hide'],
+      show_countdown_allday: ['inherit', 'show', 'hide'],
+      countdown_exact_days: ['inherit', 'days', 'natural'],
+      show_time_left: ['inherit', 'show', 'hide'],
       show_weather: ['inherit', 'hide'],
       split_multiday_events: ['inherit', 'split', 'whole'],
       multiday_banners: ['inherit', 'banner', 'blocks'],
@@ -4093,6 +4120,15 @@ describe('editor: per-calendar settings', () => {
       show_time: { inherit: undefined, show: true, hide: false },
       show_location: { inherit: undefined, show: true, hide: false },
       show_description: { inherit: undefined, show: true, hide: false },
+      show_countdown: {
+        inherit: undefined,
+        show: true,
+        once_per_day: 'once_per_day',
+        hide: false,
+      },
+      show_countdown_allday: { inherit: undefined, show: true, hide: false },
+      countdown_exact_days: { inherit: undefined, days: true, natural: false },
+      show_time_left: { inherit: undefined, show: true, hide: false },
       show_weather: { inherit: undefined, hide: false },
       split_multiday_events: { inherit: undefined, split: true, whole: false },
       multiday_banners: { inherit: undefined, banner: true, blocks: false },
@@ -5059,6 +5095,8 @@ function editorOptions(): Map<string, string[]> {
     buildConfig({ view: 'column', column: { min_days_fallback: 'cramp', min_days_to_show: 2 } }),
     buildConfig({ weather: { entity: 'weather.home' } }),
     buildConfig({ view: 'column', weather: { entity: 'weather.home' } }),
+    // Calendar Lanes on, the one state that builds When Lanes Don't Fit.
+    buildConfig({ lanes: true }),
   ] as Types.Config[];
 
   const found = new Map<string, string[]>();
@@ -5137,6 +5175,9 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // boolean members are the dropdown's `off` and `exact`, which a union of literals
     // cannot spell, the way `show_week_numbers` spells `null` as `none`.
     filter_duplicates: { field: 'filter_duplicates_mode', editorOnly: ['off', 'exact'] },
+    // A list option whose dropdown is exactly the union: `scroll` is the shipped fallback
+    // rather than an absent value.
+    lanes_fallback: { field: 'lanes_fallback' },
   };
 
   /**

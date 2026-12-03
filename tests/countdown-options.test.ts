@@ -100,7 +100,8 @@ describe('countdown_exact_days', () => {
     { lang: 'de-AT', exact: 'in 30 Tagen', natural: 'in einem Monat' },
     { lang: 'es', exact: 'dentro de 30 días', natural: 'en un mes', tomorrow: 'dentro de 1 día' },
     { lang: 'fi', exact: '30 päivän päästä', natural: 'kuukauden päästä' },
-    { lang: 'zh-cn', exact: '30天后', natural: '1 个月内' },
+    // Chinese is worded by `Intl` throughout (`INTL_WORDED`), so the default reads as it does.
+    { lang: 'zh-cn', exact: '30天后', natural: '1个月后' },
     // Serbian is where a Day.js locale name and a language tag part: the default count goes
     // through `DAYJS_LOCALE_NAMES` and this one does not, so both scripts are checked.
     { lang: 'sr', exact: 'за 30 дана', natural: 'за један месец' },

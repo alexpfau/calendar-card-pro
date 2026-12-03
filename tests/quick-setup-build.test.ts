@@ -12,6 +12,7 @@ import {
   answersForStory,
   buildQuickSetupConfig,
   initialAnswers,
+  opensFullSize,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
 import { STORIES, storyById } from '../src/rendering/editor/stories';
@@ -60,12 +61,21 @@ describe('buildQuickSetupConfig', () => {
         { entity: 'calendar.ben', accent_color: '#123456' },
         { entity: 'calendar.leo', accent_color: '#03a9f4' },
       ],
-      list: { days_to_show: 3, weather: { position: 'date' } },
+      list: {
+        days_to_show: 3,
+        event_background_opacity: 15,
+        lanes: true,
+        lanes_fallback: 'list',
+        weather: { position: 'date' },
+      },
       column: {
         min_days_to_show: 3,
         show_past_events: true,
         past_event_opacity: 40,
         event_background_opacity: 15,
+        lanes: true,
+        show_location: false,
+        event_spacing: '2px',
         weather: { position: 'date' },
       },
       time_grid: {
@@ -114,7 +124,12 @@ describe('buildQuickSetupConfig', () => {
 
     expect(built).not.toHaveProperty('weather_entity');
     // The story's weather per layout goes with it: nothing would draw it.
-    expect(built.list).toEqual({ days_to_show: 3 });
+    expect(built.list).toEqual({
+      days_to_show: 3,
+      event_background_opacity: 15,
+      lanes: true,
+      lanes_fallback: 'list',
+    });
     expect(built.time_grid).not.toHaveProperty('weather');
     // Events open by default, so "no" is the answer that has to be written.
     expect(built.event_tap_action).toEqual({ action: 'none' });
@@ -166,6 +181,37 @@ describe('buildQuickSetupConfig', () => {
     expect(built).not.toHaveProperty('weather_entity');
   });
 
+  it.each(STORIES.map((story) => story.id))(
+    'keeps whether %s lets an event be edited or deleted, on the card and full size',
+    (id) => {
+      // Backlog item 437: a shared screen that narrowed editing must not get it back on Apply.
+      const opening = {
+        ...OPENING,
+        allow_event_edit: false,
+        allow_event_delete: true,
+        overlay: { view: 'list', allow_event_delete: false },
+      };
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, id, ONE_WEATHER));
+      const shell = storyById(id).shell();
+
+      expect(built.allow_event_edit).toBe(false);
+      expect(built.allow_event_delete).toBe(true);
+      // The story's own full-size settings stand; the card's only narrows what full size offers.
+      expect(built.overlay).toEqual({
+        ...(shell.overlay as Record<string, unknown> | undefined),
+        allow_event_delete: false,
+      });
+    },
+  );
+
+  it('writes no event permission or full size the card never had', () => {
+    const built = buildQuickSetupConfig(OPENING, initialAnswers(OPENING, 'family_hub', {}));
+
+    expect(built).not.toHaveProperty('allow_event_edit');
+    expect(built).not.toHaveProperty('allow_event_delete');
+    expect(built).not.toHaveProperty('overlay');
+  });
+
   it('keeps a development card a development card', () => {
     const opening = { ...OPENING, type: 'custom:calendar-card-pro-dev' };
 
@@ -192,7 +238,8 @@ describe('buildQuickSetupConfig', () => {
   });
 
   it('brings a calendar’s blocks back when it is removed and added again', () => {
-    const answers = initialAnswers(OPENING, 'now_and_next', {});
+    // A story with no palette, so the only colors are the card's own.
+    const answers = initialAnswers(OPENING, 'simple_agenda', {});
     const without = buildQuickSetupConfig(OPENING, {
       ...answers,
       calendars: ['calendar.ben', 'calendar.leo'],
@@ -234,6 +281,23 @@ describe('buildQuickSetupConfig', () => {
   });
 });
 
+describe('opensFullSize', () => {
+  it('reads a tap or hold on the card, and the shown toolbar’s button or one of its own', () => {
+    const overlay = { action: 'overlay' };
+    const own = { icon: 'mdi:fullscreen', tap_action: overlay };
+
+    expect(opensFullSize({ tap_action: overlay })).toBe(true);
+    expect(opensFullSize({ hold_action: overlay })).toBe(true);
+    expect(opensFullSize({ toolbar: { show: true, overlay: true } })).toBe(true);
+    expect(opensFullSize({ toolbar: { show: true, buttons: [own] } })).toBe(true);
+    // A hidden toolbar draws neither button.
+    expect(opensFullSize({ toolbar: { show: false, overlay: true, buttons: [own] } })).toBe(false);
+    // An event's own action never opens full size: the card's own actions are nothing there.
+    expect(opensFullSize({ event_tap_action: overlay })).toBe(false);
+    expect(opensFullSize({})).toBe(false);
+  });
+});
+
 describe('storyColors', () => {
   it('stops when the story runs out of colors', () => {
     const opening = { entities: ['calendar.a', 'calendar.b', 'calendar.c'] };
@@ -261,7 +325,7 @@ describe('storyColors', () => {
     expect(
       storyColors(opening, initialAnswers(opening, 'family_hub', {})).map(({ color }) => color),
     ).toEqual(['#ff6c92', '#03a9f4']);
-    expect(storyColors(opening, initialAnswers(opening, 'now_and_next', {}))).toEqual([]);
+    expect(storyColors(opening, initialAnswers(opening, 'simple_agenda', {}))).toEqual([]);
   });
 });
 

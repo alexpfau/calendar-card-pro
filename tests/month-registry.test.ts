@@ -33,6 +33,7 @@ const PINNED = [
   'show_countdown_allday',
   'countdown_max_days',
   'countdown_exact_days',
+  'show_time_left',
   'show_progress_bar',
   'progress_bar_color',
   'progress_bar_height',
@@ -98,7 +99,7 @@ describe('the month block', () => {
     );
   });
 
-  it('overrides column’s shared options but the forty-three it draws nothing for or pins, and the bars', () => {
+  it('overrides column’s shared options but the forty-seven it draws nothing for or pins, and the bars', () => {
     const ignored = [
       'height',
       'max_height',
@@ -122,6 +123,10 @@ describe('the month block', () => {
       'today_indicator_size',
       'time_position',
       'time_icon_size',
+      // A day a few lines tall, with no room to divide among lanes, and so no line between them.
+      'lanes',
+      'lane_separator_width',
+      'lane_separator_color',
       ...PINNED,
     ];
     expect(ViewConfig.MONTH_IGNORED_SHARED_KEYS).toEqual(ignored);
@@ -170,7 +175,14 @@ describe('the options month reads', () => {
         'empty_day_text',
         'event_order',
         'height',
+        // A month's day is a few lines tall, with no room to divide among lanes; List alone falls
+        // back from its lanes.
+        'lane_separator_color',
+        'lane_separator_width',
+        'lanes',
+        'lanes_fallback',
         'max_height',
+        'min_lane_width',
         'month_separator_color',
         // List's month separator, which the Month layout does not draw, so it has no month's name
         // to set.

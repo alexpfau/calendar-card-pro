@@ -57,10 +57,12 @@ import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
+import * as LaneRender from './rendering/lanes';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import * as Overlay from './rendering/overlay';
+import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
@@ -80,9 +82,11 @@ import * as CascadeThreshold from './utils/grid-cascade-threshold';
 import * as OverflowStrip from './utils/grid-overflow-strip';
 import * as GridTimeFit from './utils/grid-time-fit';
 import * as GridTitleFit from './utils/grid-title-fit';
+import * as GridWeatherFit from './utils/grid-weather-fit';
 import * as HassRelevance from './utils/hass-relevance';
 import * as HeadPin from './utils/head-pin';
 import * as Helpers from './utils/helpers';
+import * as Lanes from './utils/lanes';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
 import * as MonthDay from './utils/month-day';
@@ -391,6 +395,15 @@ export function fittedGridDetailLines(
  * `-webkit-line-clamp`, so setting it inline on the row cascades to the text span and reuses
  * the shipped clamp — including the ellipsis it draws on the last visible line.
  *
+ * `overflowProperty` names the property that decides whether that span cuts at its bottom
+ * edge, and the pass sets it to `hidden` beside every clamp it writes. Without a configured
+ * `*_max_lines` it is `visible`, so the marks some scripts stack above and below a line are
+ * drawn whole, and a clamp under a visible overflow shortens the box while its hidden lines
+ * still paint below it and still overflow the block. Every location and description with no
+ * limit, which is the default, was then withdrawn whole wherever shortening it would have
+ * fitted. Hidden is what a configured limit already writes, so a clamped row draws exactly
+ * as it would under `location_max_lines` set to that count.
+ *
  * Only the two rows whose content is a paragraph carry one. `.time` is `white-space: nowrap`
  * inside a grid block and so is one line by construction: there is no line count left to
  * reduce, which is why it is all-or-nothing here. What that single line does horizontally is
@@ -400,12 +413,24 @@ export function fittedGridDetailLines(
  * `weather.event.max_lines` is set, so a line count alone would not bind. `.progress-bar-row`
  * has no text at all. Those three remain all-or-nothing.
  */
-export const GRID_DETAIL_ROWS: ReadonlyArray<{ selector: string; lineProperty: string | null }> = [
-  { selector: '.description', lineProperty: '--calendar-card-description-max-lines' },
-  { selector: '.location', lineProperty: '--calendar-card-location-max-lines' },
-  { selector: '.event-weather', lineProperty: null },
-  { selector: '.progress-bar-row', lineProperty: null },
-  { selector: '.time', lineProperty: null },
+export const GRID_DETAIL_ROWS: ReadonlyArray<{
+  selector: string;
+  lineProperty: string | null;
+  overflowProperty: string | null;
+}> = [
+  {
+    selector: '.description',
+    lineProperty: '--calendar-card-description-max-lines',
+    overflowProperty: '--calendar-card-description-overflow',
+  },
+  {
+    selector: '.location',
+    lineProperty: '--calendar-card-location-max-lines',
+    overflowProperty: '--calendar-card-location-overflow',
+  },
+  { selector: '.event-weather', lineProperty: null, overflowProperty: null },
+  { selector: '.progress-bar-row', lineProperty: null, overflowProperty: null },
+  { selector: '.time', lineProperty: null, overflowProperty: null },
 ];
 
 //-----------------------------------------------------------------------------
@@ -429,6 +454,20 @@ const FOCUSABLE_EVENT = '[role="button"][tabindex]';
 /** No calendar hidden: the one empty set, so an unchanged answer keeps its identity. */
 const NO_HIDDEN_CALENDARS: ReadonlySet<string> = new Set();
 
+/**
+ * Whether a set of hidden calendars holds exactly these, in any order.
+ *
+ * @param hidden - The calendars hidden
+ * @param ids - Entity ids, without repeats
+ * @returns True when they are the same calendars
+ */
+function sameCalendars(hidden: ReadonlySet<string>, ids: ReadonlyArray<string>): boolean {
+  return hidden.size === ids.length && ids.every((id) => hidden.has(id));
+}
+
+/** No lanes: the layout on screen draws none (`_shownLanes`). */
+const NO_LANES: ReadonlyArray<Lanes.Lane> = Object.freeze([]);
+
 /** The window a load drawn was asked for (`_loadedWindowShown`), as its load config names it. */
 interface LoadedWindow {
   /** The load's `start_date`: the configuration's own, or for a month's load its first day. */
@@ -442,11 +481,12 @@ interface LoadedWindow {
 /** What the card drew of a complete load (`_commitEvents`), and the query it was loaded for. */
 /**
  * The rows `_syncHeadPin` may pin, what holds them and the scrolling events area. `head` is what
- * the card marks: a grid's head, a column view's grid, whose day headers stick, or a wide month's
- * weekday names; `band` is the box holding a grid's all-day band.
+ * the card marks: a grid's head, a column view's grid, whose day headers stick, a wide month's
+ * weekday names, or the row naming a list's lanes; `band` is the box holding a grid's all-day
+ * band.
  */
 interface HeadPinParts {
-  readonly kind: 'grid' | 'column' | 'month';
+  readonly kind: 'grid' | 'column' | 'month' | 'lanes';
   readonly head: HTMLElement;
   readonly band?: HTMLElement;
   readonly grid: HTMLElement;
@@ -777,6 +817,8 @@ class CalendarCardPro extends LitElement {
     loaded: LoadedWindow | null;
     /** The day and first weekday a month's rows, or a clamp against a month's load, read. */
     dayKey: string;
+    /** How the list draws its lanes (`_listLaneMode`), whose `list` draws it without them. */
+    laneMode: ViewConfig.ListLaneMode | null;
     resolved: Types.Config;
     /** The view's own `days_to_show`, before the days drawn wait for a wider load. */
     configuredDays: number;
@@ -943,6 +985,12 @@ class CalendarCardPro extends LitElement {
      * Assistant returned it, which the block is drawn from at its new times.
      */
     moving?: { key: GridMove.MoveKey; source: Types.SourceEvent };
+    /**
+     * The lane it belongs to where the grid draws lanes: the one the press drew it in, or the
+     * lane of the event it moves. Its block is drawn in that lane's slice while the lane holds
+     * its calendar (`_newLane`).
+     */
+    lane?: string;
   } | null = null;
   /**
    * What the new event is drawn into, by the element holding each: a day's plane for a timed
@@ -1123,7 +1171,11 @@ class CalendarCardPro extends LitElement {
     const storage = ViewChoice.deviceStorage();
     if (storage === null || change.storageArea !== storage) return;
 
-    const hidden = ViewChoice.hiddenCalendarsChange(change, this._configFingerprint);
+    const hidden = ViewChoice.hiddenCalendarsChange(
+      change,
+      this._configFingerprint,
+      this._startHiddenCalendars(),
+    );
     if (hidden === undefined) return;
     this._adoptHiddenCalendars(hidden);
     this._hiddenMatchesStorage = true;
@@ -1139,7 +1191,11 @@ class CalendarCardPro extends LitElement {
     if (!this._wantsLegend || this._configFingerprint === null || !this._hiddenMatchesStorage) {
       return;
     }
-    const stored = ViewChoice.readStoredHiddenCalendars(this._configFingerprint);
+    const stored = ViewChoice.readStoredHiddenCalendars(
+      this._configFingerprint,
+      ViewChoice.deviceStorage(),
+      this._startHiddenCalendars(),
+    );
     if (stored === undefined) return;
 
     const calendars = new Set(Legend.legendCalendarIds(this.config.entities));
@@ -1651,6 +1707,51 @@ class CalendarCardPro extends LitElement {
    * that load to end before it shows how it went (`_requestRefresh`).
    */
   private _refreshAwaitsLoad: { ticket: number; startedAt: number } | null = null;
+
+  /** The configuration widths are fitted against (`_fitConfig`), and what it was made from. */
+  private _fitConfigCache: {
+    config: Types.Config;
+    visibility: Visibility.EntryVerdicts;
+    fitted: Types.Config;
+  } | null = null;
+
+  /** The lanes the layout on screen draws (`_shownLanes`), and what they were found from. */
+  private _shownLanesCache: {
+    config: Types.Config;
+    view: Types.EffectiveView;
+    visibility: Visibility.EntryVerdicts;
+    hidden: ReadonlySet<string>;
+    lanes: ReadonlyArray<Lanes.Lane>;
+  } | null = null;
+
+  /**
+   * How the list drew its lanes last (`_listLaneMode`), which its next fit holds against, as a
+   * day-column view's holds against its columns on screen.
+   */
+  private _listLaneModeDrawn: ViewConfig.ListLaneMode | null = null;
+
+  /** How the list draws its lanes (`_listLaneMode`), and what that was decided from. */
+  private _listLaneModeCache: {
+    config: Types.Config;
+    width: number | null;
+    drawn: ViewConfig.ListLaneMode | null;
+    dateColumn: number | null;
+    mode: ViewConfig.ListLaneMode | null;
+  } | null = null;
+
+  /**
+   * The list's date column's width as drawn, padding aside, and the configuration it was drawn
+   * under: what the lanes' fit reads in place of its estimate, which cannot size a day number
+   * given in `em` or `calc()` (`_measureListDateColumn`).
+   */
+  private _listDateColumn: { config: Types.Config; px: number } | null = null;
+
+  /** The date column `_measureListDateColumn` watches for a change of size, and its observer. */
+  private _dateColumnWatched: HTMLElement | null = null;
+  private _dateColumnObserver: ResizeObserver | null = null;
+
+  /** The events area whose sideways scroll the card watches while a list's lanes scroll. */
+  private _laneScrollArea: HTMLElement | null = null;
 
   /** `events` without the hidden calendars' and hidden entries', and what it was filtered from. */
   private _shownEventsCache: {
@@ -2367,6 +2468,229 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The configuration a layout's width is fitted against: the card's, with only the entries its
+   * visibility conditions show this viewer, so a lane hidden from someone takes no room on their
+   * card (`ViewConfig.laneFit`). The card's own configuration wherever no layout asks for lanes
+   * or no condition hides an entry, so the fit of such a card reads exactly what it always did.
+   */
+  private get _fitConfig(): Types.Config {
+    const config = this.config;
+    const visibility = this._visibility;
+    if (visibility.hidden.size === 0 || !ViewConfig.asksForLanes(config)) return config;
+
+    const cache = this._fitConfigCache;
+    if (cache && cache.config === config && cache.visibility === visibility) return cache.fitted;
+
+    const fitted = {
+      ...config,
+      entities: config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
+    };
+    this._fitConfigCache = { config, visibility, fitted };
+    return fitted;
+  }
+
+  /**
+   * The lanes the layout on screen draws, in order (`lanes`): those of the entries shown to this
+   * viewer, less those whose every calendar the calendar filter hides. None where the layout
+   * draws none.
+   */
+  private get _shownLanes(): ReadonlyArray<Lanes.Lane> {
+    const config = this.effectiveConfig;
+    const view = this.effectiveView;
+    if (!Lanes.lanesOn(config, view)) return NO_LANES;
+
+    const visibility = this._visibility;
+    const hidden = this._activeHiddenCalendars;
+    const cache = this._shownLanesCache;
+    if (
+      cache &&
+      cache.config === config &&
+      cache.view === view &&
+      cache.visibility === visibility &&
+      cache.hidden === hidden
+    ) {
+      return cache.lanes;
+    }
+
+    const entities =
+      visibility.hidden.size === 0
+        ? config.entities
+        : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility));
+    const lanes = Lanes.shownLanes(Lanes.laneUniverse({ ...config, entities }, view), hidden);
+    this._shownLanesCache = { config, view, visibility, hidden, lanes };
+    return lanes;
+  }
+
+  /**
+   * Which of the lanes drawn holds the new event, or the event a press moves: the lane the press
+   * was in while it holds the event's calendar, else the first lane that does.
+   *
+   * @param shown - The new event
+   * @returns The lane, its place and how many there are, or undefined where none holds it
+   */
+  private _newLane(
+    shown: NonNullable<CalendarCardPro['_newShown']>,
+  ): { key: string; index: number; count: number } | undefined {
+    const lanes = this._shownLanes;
+    if (lanes.length === 0) return undefined;
+
+    const holds = (lane: Lanes.Lane) =>
+      shown.calendarId === undefined || lane.entityIds.includes(shown.calendarId);
+    let index = lanes.findIndex((lane) => lane.key === shown.lane && holds(lane));
+    if (index < 0 && shown.calendarId !== undefined) index = lanes.findIndex(holds);
+    return index < 0 ? undefined : { key: lanes[index].key, index, count: lanes.length };
+  }
+
+  /**
+   * The calendars of a lane drawn, in order, for a new event pressed in it to start in.
+   *
+   * @param lane - The lane's key, if the press was in one
+   * @returns Its calendars, or none
+   */
+  private _laneCalendars(lane: string | undefined): ReadonlyArray<string> {
+    if (lane === undefined) return [];
+    return this._shownLanes.find((candidate) => candidate.key === lane)?.entityIds ?? [];
+  }
+
+  /**
+   * How the list on screen draws its lanes at the card's width (`ViewConfig.resolveListLaneMode`):
+   * side by side, scrolling sideways, or not at all under `lanes_fallback: list`. Null where the
+   * layout on screen is not List, or the list draws no lanes.
+   */
+  private get _listLaneMode(): ViewConfig.ListLaneMode | null {
+    if (this.effectiveView !== 'list') return null;
+    const config = this._fitConfig;
+    const width = this._measuredWidthPx;
+    const drawn = this._listLaneModeDrawn;
+    const measured = this._listDateColumn;
+    const dateColumn = measured && measured.config === config ? measured.px : null;
+    const cache = this._listLaneModeCache;
+    if (
+      cache &&
+      cache.config === config &&
+      cache.width === width &&
+      cache.drawn === drawn &&
+      cache.dateColumn === dateColumn
+    ) {
+      return cache.mode;
+    }
+    const mode = ViewConfig.resolveListLaneMode(config, width, drawn, dateColumn);
+    this._listLaneModeCache = { config, width, drawn, dateColumn, mode };
+    return mode;
+  }
+
+  /** Whether the list on screen draws lanes that scroll sideways, which a swipe then leaves be. */
+  private get _listLanesScroll(): boolean {
+    return this._listLaneMode === 'scroll' && this._shownLanes.length > 0;
+  }
+
+  /**
+   * The lanes the list on screen draws a column for each of, and whether they scroll, or
+   * undefined for the plain list.
+   */
+  private _listLanes(): Render.ListLanes | undefined {
+    const mode = this._listLaneMode;
+    if (mode !== 'matrix' && mode !== 'scroll') return undefined;
+    const lanes = this._shownLanes;
+    if (lanes.length === 0) return undefined;
+    return {
+      heads: LaneRender.laneHeads(lanes, this.effectiveConfig, this.safeHass),
+      scrolls: mode === 'scroll',
+    };
+  }
+
+  /**
+   * Follows the events area's sideways scroll while a list's lanes scroll, and marks it
+   * `data-lanes-beyond` while more lanes lie past its inline end, which the stylesheet fades that
+   * edge for. Reconciled after every update, as the area or the mode may have changed.
+   */
+  private _syncLaneScroll(): void {
+    const area = this._listLanesScroll
+      ? this.renderRoot.querySelector<HTMLElement>('.content-container')
+      : null;
+    if (area !== this._laneScrollArea) {
+      this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
+      this._laneScrollArea?.removeAttribute('data-lanes-beyond');
+      this._laneScrollArea = area;
+      area?.addEventListener('scroll', this._markLanesBeyond, { passive: true });
+    }
+    this._markLanesBeyond();
+    this._pinLaneNotice();
+  }
+
+  /**
+   * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
+   * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
+   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`). Read
+   * after every update and resize, and as the date column changes size; written only when moved.
+   */
+  private _pinLaneNotice(): void {
+    const area = this._laneScrollArea;
+    const matrix = area?.querySelector<HTMLElement>('.lane-matrix-scrolls');
+    const corner = matrix?.querySelector<HTMLElement>(':scope > .lane-heads > .lane-corner');
+    if (!area || !matrix || !corner) return;
+    const end = `${corner.getBoundingClientRect().width}px`;
+    const room = `${area.clientWidth}px`;
+    if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
+      matrix.style.setProperty('--calendar-card-lane-date-end', end);
+    }
+    if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
+      matrix.style.setProperty('--calendar-card-lane-room', room);
+    }
+  }
+
+  /** Marks whether more lanes lie past the events area's inline end (`_syncLaneScroll`). */
+  private readonly _markLanesBeyond = (): void => {
+    const area = this._laneScrollArea;
+    if (!area) return;
+    // Right to left, scrollLeft runs from 0 down, so its size is how far the area has scrolled.
+    const beyond = Math.abs(area.scrollLeft) + area.clientWidth < area.scrollWidth - 1;
+    area.toggleAttribute('data-lanes-beyond', beyond);
+  };
+
+  /**
+   * Measures the list's date column, padding aside, and redraws when that moves the lanes' fit.
+   * Every day's date column is as wide as the largest date, beside lanes or in the plain list
+   * alike, so one measurement holds in every mode, and the plain list a narrow card falls back to
+   * measures it too. The column is watched as well, so a size the configuration does not change,
+   * such as an inherited font, refits the lanes. Nothing laid out, as in a test DOM, measures
+   * nothing and leaves the estimate.
+   */
+  private _measureListDateColumn(): void {
+    // Not once the card has left the page: an update queued before it left still runs, and
+    // would watch a column `disconnectedCallback` has already stopped watching.
+    const date =
+      !this.isConnected || this._listLaneMode === null
+        ? null
+        : this.renderRoot.querySelector<HTMLElement>('.content-container .date-column');
+    if (date !== this._dateColumnWatched) {
+      this._dateColumnObserver?.disconnect();
+      this._dateColumnObserver = null;
+      this._dateColumnWatched = date;
+      if (date && typeof ResizeObserver !== 'undefined') {
+        this._dateColumnObserver = new ResizeObserver(() => this._readListDateColumn());
+        this._dateColumnObserver.observe(date);
+      }
+    }
+    this._readListDateColumn();
+  }
+
+  /** Reads the watched date column's width (`_measureListDateColumn`). */
+  private _readListDateColumn(): void {
+    const date = this._dateColumnWatched;
+    if (!date?.isConnected) return;
+    this._pinLaneNotice();
+    const px = Number.parseFloat(getComputedStyle(date).width);
+    if (!(px > 0)) return;
+    const config = this._fitConfig;
+    const last = this._listDateColumn;
+    if (last && last.config === config && Math.abs(last.px - px) < 0.5) return;
+    const before = this._listLaneMode;
+    this._listDateColumn = { config, px };
+    if (this._listLaneMode !== before) this.requestUpdate();
+  }
+
+  /**
    * The calendars that could not be loaded and that the card shows: the failures a viewer is
    * told about, and the only ones that keep the card from hiding or from drawing its empty days.
    * Fetching, the cache and the next attempt read every failure (`_failedEntities`).
@@ -2399,6 +2723,33 @@ class CalendarCardPro extends LitElement {
     if (hidden.size === 0) return false;
     const gone = this._visibility.calendars;
     return gone.size === 0 || [...hidden].some((id) => !gone.has(id));
+  }
+
+  /**
+   * Whether the legend shows other calendars than the configuration starts with: one hidden that
+   * starts shown, or one shown that starts hidden (`hidden_by_default`), which is what a reset
+   * undoes. A calendar its visibility conditions hide counts neither way, as in
+   * `_legendHidesAShownCalendar`.
+   */
+  private get _legendDiffersFromStart(): boolean {
+    const hidden = this._activeHiddenCalendars;
+    const start = this._isBeingEdited ? [] : this._startHiddenCalendars();
+    const gone = this._visibility.calendars;
+    return (
+      [...hidden].some((id) => !gone.has(id) && !start.includes(id)) ||
+      start.some((id) => !gone.has(id) && !hidden.has(id))
+    );
+  }
+
+  /**
+   * The calendars the legend starts with hidden, on a device that has chosen nothing for this
+   * configuration: those that set `hidden_by_default` (`startHiddenCalendarIds`). None where the
+   * card has no legend, which could never show them again.
+   *
+   * @returns Entity ids
+   */
+  private _startHiddenCalendars(): string[] {
+    return this._wantsLegend ? Legend.startHiddenCalendarIds(this.config.entities) : [];
   }
 
   /**
@@ -2448,8 +2799,12 @@ class CalendarCardPro extends LitElement {
       return this._columnCount;
     }
 
-    return ViewConfig.resolveColumnFit(this.config.view, this.config, this._measuredWidthPx, null)
-      .columns;
+    return ViewConfig.resolveColumnFit(
+      this.config.view,
+      this._fitConfig,
+      this._measuredWidthPx,
+      null,
+    ).columns;
   }
 
   /**
@@ -2476,6 +2831,8 @@ class CalendarCardPro extends LitElement {
     // A month's rows follow the day and the first weekday, and so does a clamp against a load
     // that spans a month; nothing else here does.
     const dayKey = view === 'month' || loaded?.spansMonth ? this._dayKey(now) : '';
+    // A list too narrow for its lanes under `lanes_fallback: list` draws as one without them.
+    const laneMode = this._listLaneMode;
     const cache = this._effectiveConfigCache;
 
     if (
@@ -2483,7 +2840,8 @@ class CalendarCardPro extends LitElement {
       cache.config === config &&
       cache.view === view &&
       cache.loaded === loaded &&
-      cache.dayKey === dayKey
+      cache.dayKey === dayKey &&
+      cache.laneMode === laneMode
     ) {
       return cache.resolved;
     }
@@ -2496,7 +2854,15 @@ class CalendarCardPro extends LitElement {
       resolved = { ...resolved, days_to_show: room };
     }
 
-    this._effectiveConfigCache = { config, view, loaded, dayKey, resolved, configuredDays };
+    this._effectiveConfigCache = {
+      config,
+      view,
+      loaded,
+      dayKey,
+      laneMode,
+      resolved,
+      configuredDays,
+    };
 
     return resolved;
   }
@@ -2518,6 +2884,12 @@ class CalendarCardPro extends LitElement {
   ): Types.Config {
     const config = this._configForPage(page);
     const resolved = ViewConfig.resolveEffectiveConfig(config, view);
+    // A list too narrow for its lanes under `lanes_fallback: list` is drawn, grouped and
+    // deduplicated as one without them. Grouping resolves the `list:` block again, so the lanes
+    // go off there too, or a `list: { lanes: true }` would bring them back for deduplication.
+    if (view === 'list' && resolved.lanes && this._listLaneMode === 'list') {
+      return { ...resolved, lanes: false, list: { ...resolved.list, lanes: false } };
+    }
     if (view !== 'month') return resolved;
     return {
       ...resolved,
@@ -2751,9 +3123,11 @@ class CalendarCardPro extends LitElement {
     return (
       this._wantsNavigation &&
       !this._isBeingEdited &&
+      // A list's lanes scrolling sideways take a sideways finger, as a crammed grid's days do.
+      !this._listLanesScroll &&
       !(
         this.effectiveView === 'grid' &&
-        ViewConfig.columnFitCrams('grid', this.config, this._measuredWidthPx, {
+        ViewConfig.columnFitCrams('grid', this._fitConfig, this._measuredWidthPx, {
           view: this._effectiveView,
           columns: this._columnCount,
         })
@@ -3054,6 +3428,11 @@ class CalendarCardPro extends LitElement {
     this._stopWidthObserver();
     this._stopGridDisclosureObserver();
     this._stopHeadPinObserver();
+    this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
+    this._laneScrollArea = null;
+    this._dateColumnObserver?.disconnect();
+    this._dateColumnObserver = null;
+    this._dateColumnWatched = null;
     this._stopTitleScrollObserver();
     this._stopTitleFits();
     this._stopMonthList();
@@ -3162,6 +3541,9 @@ class CalendarCardPro extends LitElement {
       // width threshold moving, so the grid's scale is re-read on every resize rather than
       // only after a re-render.
       this._scheduleGridScaleSync();
+      // And whether more of a list's scrolling lanes lie past the events area's edge.
+      this._markLanesBeyond();
+      this._pinLaneNotice();
 
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_watchMonthList`).
@@ -3525,8 +3907,8 @@ class CalendarCardPro extends LitElement {
    * When the card next draws something different with nothing else changing, other than at
    * an event's start or end, which `_syncNowBoundaryTimer` covers.
    *
-   * A minute from now while a countdown or count-up that names minutes or hours, or a progress
-   * bar, is on screen. Otherwise the next local midnight, which moves the mark of today, "Today"
+   * A minute from now while a countdown or count-up that names minutes or hours, time left, or a
+   * progress bar, is on screen. Otherwise the next local midnight, which moves the mark of today, "Today"
    * and "Tomorrow", a countdown or count-up that names days, the day counter, and the dimming of
    * a past all-day event or empty day, on every card. Sooner where the forecast turns stale
    * before then (`_weatherStale`). Null where the now line's own tick repaints every minute
@@ -3568,14 +3950,18 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a countdown, a count-up or a progress bar on screen changes within the next minute
-   * or so.
+   * Whether a countdown, a count-up, time left or a progress bar on screen changes within the
+   * next minute or so.
    *
    * A countdown to a start later today reads in minutes or hours, as a count-up from an end
    * earlier today does; one to or from another day reads in days, and moves only at midnight. A
-   * progress bar moves while its event runs. The day counter, which takes a bar's place, moves
-   * only at midnight. An event's end, where its count-up begins, is a boundary
-   * `_syncNowBoundaryTimer` already renders at.
+   * progress bar moves while its event runs, and so does time left. The day counter, which takes
+   * the place of both on an event a day or longer, moves only at midnight. An event's end, where
+   * its count-up begins, is a boundary `_syncNowBoundaryTimer` already renders at.
+   *
+   * Each event's own countdown options decide (`Presentation.movingCountdownWords`), so a
+   * calendar that counts down on a card that does not still ticks, and a calendar that does not on
+   * a card that does asks for nothing. Month draws neither, whatever a calendar says.
    *
    * @param now - Epoch milliseconds
    * @param midnight - The next local midnight, in epoch milliseconds
@@ -3583,32 +3969,22 @@ class CalendarCardPro extends LitElement {
    */
   private _drawsMovingClockText(now: number, midnight: number): boolean {
     const config = this.effectiveConfig;
-    const countdown = config.show_countdown;
     const progress = config.show_progress_bar;
-    if (!countdown && !progress) return false;
-    // A row the day counter counts draws no bar (`buildEventPresentation`), so it has nothing
-    // that moves by the minute. Grid draws no counter and keeps its bars (`groupEventsByDay`).
+    const words = Presentation.movingCountdownWords(config, this.effectiveView);
+    if (!words && !progress) return false;
+    // A row the day counter counts draws no bar and no time left (`buildEventPresentation`), so
+    // it has nothing that moves by the minute. Grid draws no counter and keeps its bars
+    // (`groupEventsByDay`).
     const counted = this.effectiveView !== 'grid';
-
-    // A finished event is drawn, and so counts up, only where past events are shown. The
-    // events here are the loaded ones, which still hold those `show_past_events: false` hides.
-    const countsUp = config.show_past_events;
+    const at = new Date(now);
 
     return this._clockTextEvents().some((event) => {
       if (event._isEmptyDay) return false;
-      if (
-        progress &&
-        !(counted && EventUtils.countsDays(event)) &&
-        EventUtils.calculateEventProgress(event) !== null
-      ) {
+      const dayCounted = progress && counted && EventUtils.countsDays(event);
+      if (progress && !dayCounted && EventUtils.calculateEventProgress(event) !== null) {
         return true;
       }
-      if (!countdown || !event.start?.dateTime) return false;
-      const start = new Date(event.start.dateTime).getTime();
-      return (
-        (start > now && start < midnight) ||
-        (countsUp && FormatUtils.countsUpTheClock(event, new Date(now)))
-      );
+      return words !== null && words(event, at, midnight, dayCounted);
     });
   }
 
@@ -3855,6 +4231,11 @@ class CalendarCardPro extends LitElement {
           '.month-container:not(.month-narrow) > .month-weekdays',
         );
         if (head) parts = { kind: 'month', head, grid: head.parentElement! };
+        break;
+      }
+      case 'list': {
+        const head = root.querySelector<HTMLElement>('.lane-matrix > .lane-heads');
+        if (head) parts = { kind: 'lanes', head, grid: head.parentElement! };
         break;
       }
     }
@@ -4942,12 +5323,12 @@ class CalendarCardPro extends LitElement {
    * tighten: the line count is measured after the user's configured limit has applied, so a
    * `location_max_lines: 2` stays at two even where four would have fitted.
    *
-   * The 2px a labeled title keeps under its text gives way before any of that. It is spacing,
-   * and where it would cost a row or a line the block has no room for it: a one-hour block at
-   * `hour_height: 36px` lost its time row to it. So it is taken out wherever the content
-   * overflows, before any row is shortened or withdrawn, and handed back once the rows are
-   * settled wherever they leave room for it. It stays out only where it alone decides the
-   * fit, which never happens to an unlabeled title, whose summary has no such gap.
+   * The 2px a title keeps under its text gives way before any of that, a labeled title's in its
+   * summary and any other title's as its own padding. It is spacing, and where it would cost a
+   * row or a line the block has no room for it: a one-hour block at `hour_height: 36px` lost
+   * its time row to it. So it is taken out wherever the content overflows, before any row is
+   * shortened or withdrawn, and handed back once the rows are settled wherever they leave room
+   * for it. It stays out only where it alone decides the fit.
    *
    * Measuring requires restoring every hidden and every clamped detail row first, so every
    * apply can reflow observed title/block nodes even when the final result is unchanged.
@@ -4968,7 +5349,10 @@ class CalendarCardPro extends LitElement {
     titles.forEach(GridTitleFit.resetGridTitle);
     // Every pass starts with the gap in, so the title is measured the same way whatever the
     // last pass decided. The hand-back below would correct the outcome anyway, not the reads.
-    for (const block of pending) delete block.dataset.gridTitleGap;
+    for (const block of pending) {
+      delete block.dataset.gridTitleGap;
+      delete block.dataset.gridTitleAlone;
+    }
     GridTitleFit.reserveScrollingLabelWidths(titles.map((target) => target.title));
 
     try {
@@ -4976,37 +5360,44 @@ class CalendarCardPro extends LitElement {
         const content = block.querySelector<HTMLElement>('.grid-event-disclosure .event-content');
         if (!content) return [];
         const detailRows = GRID_DETAIL_ROWS.map((row) => ({
-          lineProperty: row.lineProperty,
+          ...row,
           element: content.querySelector<HTMLElement>(row.selector),
         })).filter(
-          (row): row is { lineProperty: string | null; element: HTMLElement } =>
+          (row): row is (typeof GRID_DETAIL_ROWS)[number] & { element: HTMLElement } =>
             row.element !== null,
         );
 
         for (const row of detailRows) {
           row.element.classList.remove('grid-event-detail-clipped');
-          if (row.lineProperty) {
-            row.element.style.removeProperty(row.lineProperty);
-          }
+          if (row.lineProperty) row.element.style.removeProperty(row.lineProperty);
+          if (row.overflowProperty) row.element.style.removeProperty(row.overflowProperty);
         }
         return [{ block, content, detailRows, withdrawn: [] as HTMLElement[] }];
       });
 
       const spending = this._applyGridTimeFit(pending);
+      // A weather word too wide for the block's line takes the condition's words with it, or
+      // the row, before anything asks whether the content fits; see grid-weather-fit.ts.
+      GridWeatherFit.fitGridWeather(
+        transactions.flatMap(({ content }) => GridWeatherFit.gridWeatherTarget(content) ?? []),
+      );
 
-      // The title settles before anything measures the block's overflow: its first word moves
-      // up beside the labels, then it stops at the last whole line the block shows. After the
-      // time fit, because the class that reveals the time row also tightens an authored title
-      // clamp. Before the wrap and detail decisions, because they ask whether the content
-      // overflows, and a title line running past the block's edge answered yes for all of
-      // them: a time wrap was demoted, and the rows were withdrawn and then restored, unseen,
-      // beneath a title nobody could read whole.
+      // The title settles before anything measures the block's overflow: a text label the line
+      // broke inside a word is cut short, the title's first word moves up beside the labels,
+      // then it stops at the last whole line the block shows. In that order, because a cut
+      // label leaves the first word no room beside it, so it starts on the next line instead.
+      // After the time fit, because the class that reveals the time row also tightens an
+      // authored title clamp. Before the wrap and detail decisions, because they ask whether
+      // the content overflows, and a title line running past the block's edge answered yes for
+      // all of them: a time wrap was demoted, and the rows were withdrawn and then restored,
+      // unseen, beneath a title nobody could read whole.
+      GridTitleFit.cutGridLabels(titles);
       GridTitleFit.leadGridTitles(titles);
       GridTitleFit.cutGridTitleLines(titles);
 
-      // Take the labeled title's 2px out of every block it does not fit in, before the wrap or
-      // any row is asked to pay for it. Harmless where the block has no such gap: the rule
-      // that draws it matches nothing there, and the hand-back below clears the attribute.
+      // Take the title's 2px out of every block it does not fit in, before the wrap or any row
+      // is asked to pay for it. Harmless where the block has no such gap, as a cut title has
+      // none: the hand-back below clears the attribute.
       const tight = transactions.filter(({ content }) => gridContentOverflows(content));
       for (const { block } of tight) block.dataset.gridTitleGap = 'yielded';
 
@@ -5022,7 +5413,9 @@ class CalendarCardPro extends LitElement {
       // by ordering care.
       const unaffordable = transactions.flatMap((transaction) => {
         const spent = spending.get(transaction.block);
-        return spent && gridContentOverflows(transaction.content) ? [spent] : [];
+        return spent && gridContentOverflows(transaction.content)
+          ? [{ transaction, ...spent }]
+          : [];
       });
       for (const { target, fallback } of unaffordable) {
         GridTimeFit.demoteGridTimeFit(target, fallback);
@@ -5043,6 +5436,8 @@ class CalendarCardPro extends LitElement {
         for (const { row, lines } of choices) {
           if (row.lineProperty && lines > 0) {
             row.element.style.setProperty(row.lineProperty, String(lines));
+            // The lines a clamp hides must stop painting too; see GRID_DETAIL_ROWS.
+            if (row.overflowProperty) row.element.style.setProperty(row.overflowProperty, 'hidden');
           }
         }
         const withdrawals = choices.filter(
@@ -5050,10 +5445,28 @@ class CalendarCardPro extends LitElement {
         );
         for (const { transaction, row } of withdrawals) {
           if (row.lineProperty) row.element.style.removeProperty(row.lineProperty);
+          if (row.overflowProperty) row.element.style.removeProperty(row.overflowProperty);
           row.element.classList.add('grid-event-detail-clipped');
           transaction.withdrawn.push(row.element);
         }
       }
+      // The demotion above was charged for every row the block could draw, and the loop may
+      // since have withdrawn some of them whole: an event's weather, which has no lines to give,
+      // or a location whose first line never fitted. Their line then stood empty under a time
+      // that had given up its end for it. So offer the wrap or the flowing words again wherever
+      // the block now fits, and take them back wherever it overflows with them. The rows that
+      // stayed were fitted under the fallback, so a line the time regains is never one a row
+      // that is drawn needed.
+      const regained = unaffordable.filter(
+        ({ transaction, target }) =>
+          !gridContentOverflows(transaction.content) &&
+          !target.time.classList.contains('grid-event-detail-clipped'),
+      );
+      for (const { target, fit } of regained) GridTimeFit.restoreGridTimeFit(target, fit);
+      const refused = regained.filter(({ transaction }) =>
+        gridContentOverflows(transaction.content),
+      );
+      for (const { target, fallback } of refused) GridTimeFit.demoteGridTimeFit(target, fallback);
       // A too-tall title cannot be repaired by sacrificing details. Restore them if the
       // transaction did not fit; title rescue below makes its own, separate decision.
       const rollbacks = transactions.filter(({ content }) => gridContentOverflows(content));
@@ -5082,9 +5495,12 @@ class CalendarCardPro extends LitElement {
         const details = GRID_DETAIL_ROWS.flatMap(({ selector }) =>
           Array.from(target.disclosure.querySelectorAll<HTMLElement>(selector)),
         );
-        if (details.length && details.every((detail) => detail.getClientRects().length === 0)) {
-          centered.push(target);
-        }
+        const alone = details.every((detail) => detail.getClientRects().length === 0);
+        // The 2px a scrolling labeled or a cut title keeps from the row below it, where no row
+        // is left below it: it would only move the title, and off-center it. Before the centering
+        // measures the title, so a title alone is placed as it was before it had the gap.
+        if (alone) target.block.dataset.gridTitleAlone = '';
+        if (details.length && alone) centered.push(target);
       }
       GridTitleFit.centerGridTitles(centered);
       GridTitleFit.fitCompactGridTitles(compact);
@@ -5120,13 +5536,16 @@ class CalendarCardPro extends LitElement {
    *
    * @param blocks - The timed grid blocks being fitted
    * @returns Each block whose decision spends a line a narrower rung would save, with that
-   *   fallback, for the height pass to withdraw where the block cannot pay
+   *   decision and its fallback, for the height pass to withdraw where the block cannot pay
+   *   and give back where it can once the rows are settled
    */
-  private _applyGridTimeFit(
-    blocks: ReadonlyArray<HTMLElement>,
-  ): ReadonlyMap<
+  private _applyGridTimeFit(blocks: ReadonlyArray<HTMLElement>): ReadonlyMap<
     HTMLElement,
-    { target: GridTimeFit.GridTimeTarget; fallback: GridTimeFit.GridTimeFit }
+    {
+      target: GridTimeFit.GridTimeTarget;
+      fit: GridTimeFit.GridTimeFit;
+      fallback: GridTimeFit.GridTimeFit;
+    }
   > {
     const pairs = blocks
       .map((block) => ({ block, target: GridTimeFit.gridTimeTarget(block) }))
@@ -5136,7 +5555,11 @@ class CalendarCardPro extends LitElement {
       );
     const spending = new Map<
       HTMLElement,
-      { target: GridTimeFit.GridTimeTarget; fallback: GridTimeFit.GridTimeFit }
+      {
+        target: GridTimeFit.GridTimeTarget;
+        fit: GridTimeFit.GridTimeFit;
+        fallback: GridTimeFit.GridTimeFit;
+      }
     >();
     if (pairs.length === 0) return spending;
 
@@ -5161,7 +5584,7 @@ class CalendarCardPro extends LitElement {
     pairs.forEach(({ block, target }, index) => {
       GridTimeFit.applyGridTimeFit(target, fits[index]);
       const fallback = GridTimeFit.gridTimeFallback(costs[index], fits[index]);
-      if (fallback) spending.set(block, { target, fallback });
+      if (fallback) spending.set(block, { target, fit: fits[index], fallback });
     });
 
     return spending;
@@ -5475,10 +5898,10 @@ class CalendarCardPro extends LitElement {
     // granted: a reload at the width it was made at, or a press before the width settled.
     const next =
       this._measuredWidthPx === null && this._viewChoice !== null
-        ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, this.config, widthPx)
+        ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, this._fitConfig, widthPx)
         : ViewConfig.resolveColumnFitOnMeasurement(
             this.requestedView,
-            this.config,
+            this._fitConfig,
             this._measuredWidthPx,
             widthPx,
             { view: this._effectiveView, columns: this._columnCount },
@@ -5486,14 +5909,25 @@ class CalendarCardPro extends LitElement {
     // Two things on screen depend on the width without being the dashboard's layout: the day
     // columns the configured view is fitted to while it is being edited, and whether a grid
     // holding its days is crammed, which decides whether it swipes (`_swipeAvailable`).
+    // A list's lanes too, which fit the width side by side, scrolling, or not at all.
     const shownBefore = this._shownColumnCount;
     const swipeBefore = this._swipeAvailable;
+    const lanesBefore = this._listLaneMode;
 
     this._measuredWidthPx = widthPx;
 
     if (next.view === this._effectiveView && next.columns === this._columnCount) {
-      if (this._shownColumnCount !== shownBefore || this._swipeAvailable !== swipeBefore) {
+      const lanesNow = this._listLaneMode;
+      if (
+        this._shownColumnCount !== shownBefore ||
+        this._swipeAvailable !== swipeBefore ||
+        lanesNow !== lanesBefore
+      ) {
         this.requestUpdate();
+      } else if (lanesNow !== null && this._listLaneModeDrawn === null) {
+        // The first width to confirm the lanes as drawn renders nothing, so the update that
+        // records what they were drawn as (`updated`) never comes: it is recorded here.
+        this._listLaneModeDrawn = lanesNow;
       }
       return;
     }
@@ -5572,9 +6006,11 @@ class CalendarCardPro extends LitElement {
    */
   private _loadIntlLocaleData(): void {
     const language = this._language;
-    const durations = ViewConfig.VIEWS.some(
-      (view) => ViewConfig.resolveEffectiveConfig(this.config, view).show_duration,
-    );
+    // Time left writes its duration with the same words as `show_duration`.
+    const durations =
+      ViewConfig.VIEWS.some(
+        (view) => ViewConfig.resolveEffectiveConfig(this.config, view).show_duration,
+      ) || Presentation.drawsTimeLeftAnywhere(this.config);
     const asked = durations ? `${language}:durations` : language;
     if (asked === this._intlLanguage) return;
     this._intlLanguage = asked;
@@ -5590,6 +6026,15 @@ class CalendarCardPro extends LitElement {
     this._syncNewShown();
     this._keepTapFocus();
     if (this._visibilityChanged) this._search?.visibilityChanged();
+    // A lane a condition now hides or shows changes how wide a day must be, without the card
+    // changing width: the same measurement is fitted again, inside its hysteresis band.
+    if (
+      this._visibilityChanged &&
+      this._measuredWidthPx !== null &&
+      ViewConfig.asksForLanes(this.config)
+    ) {
+      this._handleWidthMeasured(this._measuredWidthPx);
+    }
 
     // Editing shows the card as configured: a page the date navigation reached gives way to
     // home, and the controls do nothing until editing ends.
@@ -5629,6 +6074,12 @@ class CalendarCardPro extends LitElement {
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
     this._syncGridDisclosureSafety(gridChanged);
     this._syncHeadPin();
+    // What the list's lanes were drawn as, which the next fit holds against. Not before the card
+    // is measured: lanes drawn side by side for want of a width are no history to hold to.
+    this._listLaneModeDrawn =
+      this._measuredWidthPx !== null && this._measuredWidthPx > 0 ? this._listLaneMode : null;
+    this._measureListDateColumn();
+    this._syncLaneScroll();
     if (gridChanged) {
       this._syncCascadeThreshold();
       this._syncOverflowStrip();
@@ -5769,7 +6220,8 @@ class CalendarCardPro extends LitElement {
       !this.isInitialLoad && (!this.safeHass || this.config.entities.length === 0);
 
     // Home only, and only with every calendar shown: a card paged to an empty week, or emptied
-    // by the legend, that hid itself would take with it the only way back. Judged by the view on
+    // by the legend, that hid itself would take with it the only way back. A calendar the
+    // configuration starts hidden counts as hidden here too, for the same reason. Judged by the view on
     // screen (`_homeHasEvents`), as it was before the card could switch views. A calendar its
     // visibility conditions hide is not on the card for this viewer: neither its events nor its
     // failure keep the card, and the legend hiding it changes nothing.
@@ -6812,7 +7264,8 @@ class CalendarCardPro extends LitElement {
         ? GridDraft.allDayDraft(anchor.timestamp, anchor.timestamp)
         : GridDraft.timedDraft(anchor.point, anchor.point, false),
       title: '',
-      calendarId: this._draftCalendarId(),
+      calendarId: this._draftCalendarId(this._pointerDayHit?.lane),
+      lane: this._pointerDayHit?.lane,
       context: this._draftContext(),
       inPopover: false,
       saved: false,
@@ -6834,7 +7287,9 @@ class CalendarCardPro extends LitElement {
       const slot = Activation.daySlotOn(body);
       return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
     });
-    return [this.effectiveView, this._pageShown, this._drawsNewEvents, ...days].join('|');
+    // The lanes too, so hiding or regrouping one ends a press drawing or moving in it.
+    const lanes = this._shownLanes.map((lane) => lane.key).join('\u0000');
+    return [this.effectiveView, this._pageShown, this._drawsNewEvents, lanes, ...days].join('|');
   }
 
   /**
@@ -6974,6 +7429,8 @@ class CalendarCardPro extends LitElement {
       const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
       const now = new Date();
       now.setSeconds(0, 0);
+      // Where the grid draws lanes, the block keeps to its calendar's slice of each day.
+      const lane = this._newLane(shown);
       for (const { element, slot, day } of bodies) {
         const plane = element.querySelector(':scope > .grid-day-plane');
         const event = byDay.get(day);
@@ -6987,7 +7444,7 @@ class CalendarCardPro extends LitElement {
           GridUtils.computeNowLinePct(now, band) !== null
             ? GridUtils.minutesFromMidnight(now)
             : null;
-        const raised = this._coversAnEvent(plane, extent.startMin, extent.endMin, band);
+        const raised = this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
         wanted.set(
           plane,
           GridRender.renderNewTimedEvent(
@@ -6999,6 +7456,7 @@ class CalendarCardPro extends LitElement {
             language,
             this.weatherForecasts,
             hass,
+            lane,
           ),
         );
       }
@@ -7033,6 +7491,8 @@ class CalendarCardPro extends LitElement {
    * @param fromMin - Where the piece starts, in minutes of the day
    * @param untilMin - Where it ends
    * @param band - The day's visible band
+   * @param lane - The lane it is drawn in, where the grid draws lanes: only that lane's blocks
+   *   lie under it
    * @returns True where it covers part of one
    */
   private _coversAnEvent(
@@ -7040,9 +7500,13 @@ class CalendarCardPro extends LitElement {
     fromMin: number,
     untilMin: number,
     band: { startMin: number; endMin: number },
+    lane?: string,
   ): boolean {
     const { topPct, heightPct } = Activation.spanPct(fromMin, untilMin, band);
-    return [...plane.querySelectorAll<HTMLElement>(':scope > .grid-event')].some((block) => {
+    const blocks = [...plane.querySelectorAll<HTMLElement>(':scope > .grid-event')];
+    const under =
+      lane === undefined ? blocks : blocks.filter((block) => block.dataset.lane === lane);
+    return under.some((block) => {
       const top = parseFloat(block.style.getPropertyValue('--calendar-card-grid-block-top'));
       const height = parseFloat(block.style.getPropertyValue('--calendar-card-grid-block-height'));
       return top < topPct + heightPct && topPct < top + height;
@@ -7280,10 +7744,15 @@ class CalendarCardPro extends LitElement {
   /**
    * The calendar a new event would be added to, as the popover will preselect it.
    *
+   * @param lane - The lane the press was in, where the grid draws lanes
    * @returns Its entity id, or undefined where no calendar takes one
    */
-  private _draftCalendarId(): string | undefined {
-    return AddEvent.preselectedCalendarId(this._writableCalendars, this._activeHiddenCalendars);
+  private _draftCalendarId(lane?: string): string | undefined {
+    return AddEvent.preselectedCalendarId(
+      this._writableCalendars,
+      this._activeHiddenCalendars,
+      this._laneCalendars(lane),
+    );
   }
 
   /**
@@ -7514,6 +7983,7 @@ class CalendarCardPro extends LitElement {
       saved: false,
       arrived: false,
       moving: { key: move.key, source: event._source ?? event },
+      lane: Lanes.eventLaneKey(event),
     };
     window.addEventListener('keydown', this._draftKeyDown, true);
     window.addEventListener('pointerdown', this._draftSecondContact, true);
@@ -8027,6 +8497,7 @@ class CalendarCardPro extends LitElement {
         drawn.times,
         { x: ev.clientX, y: ev.clientY, pointerType: ev.pointerType, rect: box },
         true,
+        drawn.lane,
       );
       ranOffEvents = true;
     } else if (this._holdTriggered && !liftedForNothing) {
@@ -8319,6 +8790,11 @@ class CalendarCardPro extends LitElement {
    * rejection is caught where the animation starts: otherwise a swipe that interrupts the last
    * one's spring-back, or an arrival that follows it, reports an unhandled rejection.
    *
+   * It also ends any transition left on the days' opacity. Days waiting for another page dim
+   * through one (`.page-pending`), set and cleared around the update that starts an arrival, and
+   * once a script animation runs on the same property it outlives its class, in Chromium and
+   * WebKit alike: the days dropped to half opacity for 50 to 75 ms as the arrival ended.
+   *
    * @param element - The content container
    * @param keyframes - Where the motion starts and ends
    * @param duration - How long it takes, in milliseconds
@@ -8331,6 +8807,9 @@ class CalendarCardPro extends LitElement {
     const motion = element.animate(keyframes, { duration, easing: 'ease-out' });
     motion.finished?.catch(() => undefined);
     this._swipeMotion = motion;
+    for (const running of element.getAnimations?.() ?? []) {
+      if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
+    }
   }
 
   /**
@@ -8709,7 +9188,7 @@ class CalendarCardPro extends LitElement {
     }
     const seededFit = ViewConfig.resolveColumnFit(
       this.requestedView,
-      this.config,
+      this._fitConfig,
       this._measuredWidthPx,
       this._measuredWidthPx === null
         ? null
@@ -8762,7 +9241,7 @@ class CalendarCardPro extends LitElement {
    * Each half is read for itself, the view only while the switcher is on and the hidden
    * calendars only while the legend is, so a card with a legend and no switcher remembers
    * too. A different fingerprint is a different configuration, which is what resets every
-   * device to `view`, and to every calendar shown, after an edit. Nothing is deleted here:
+   * device to `view`, and to the calendars it starts hidden, after an edit. Nothing is deleted here:
    * Home Assistant builds a fresh card for a changed configuration rather than handing it to
    * the old one, so a card almost never learns which configuration it replaced. The cost is
    * narrow and stated in the docs: a configuration changed back to exactly what it was finds
@@ -8786,10 +9265,13 @@ class CalendarCardPro extends LitElement {
         : null;
 
     const calendars = new Set(Legend.legendCalendarIds(this.config.entities));
+    // A device that chose nothing for this configuration, or whose storage cannot be read, starts
+    // with the calendars the configuration starts hidden.
+    const start = this._startHiddenCalendars();
     const stored = this._wantsLegend
-      ? ViewChoice.readStoredHiddenCalendars(fingerprint)
+      ? ViewChoice.readStoredHiddenCalendars(fingerprint, ViewChoice.deviceStorage(), start)
       : undefined;
-    const hidden = (stored ?? []).filter((id) => calendars.has(id));
+    const hidden = (stored ?? start).filter((id) => calendars.has(id));
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
     this._legendFold = null;
@@ -8974,6 +9456,9 @@ class CalendarCardPro extends LitElement {
         }, 1500);
       } else {
         // Nothing to load, and so nothing failing either, and no wider load to draw days for.
+        // The page asked for is drawn at once: nothing will arrive to show it, and its days
+        // would otherwise stay dimmed, waiting for a load that never comes.
+        this._pageShown = this._pageRequested;
         this._loadedWindowShown = null;
         this._setFailures([]);
         this.isInitialLoad = false;
@@ -9123,13 +9608,7 @@ class CalendarCardPro extends LitElement {
       }
       Logger.error('Failed to update events:', error);
       this._failureCountHint += 1;
-      this._setFailures(
-        Array.from(
-          new Set(
-            config.entities.map((entity) => (typeof entity === 'string' ? entity : entity.entity)),
-          ),
-        ),
-      );
+      this._setFailures(EventUtils.calendarEntityIds(config.entities));
       this.isLoading = false;
       this.isInitialLoad = false;
       this._scheduleRefresh(
@@ -9599,6 +10078,7 @@ class CalendarCardPro extends LitElement {
           dayAdd,
           this._bandOpenForNew,
           CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
+          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
         );
       }
 
@@ -9630,6 +10110,7 @@ class CalendarCardPro extends LitElement {
             this.safeHass,
             this._eventsActivatable,
             dayAdd,
+            LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
           )
         : Render.renderGroupedEvents(
             days,
@@ -9640,6 +10121,7 @@ class CalendarCardPro extends LitElement {
             this._eventsActivatable,
             dayAdd,
             this._headingMonth(toolbarNow()),
+            this._listLanes(),
           );
     };
 
@@ -9664,6 +10146,17 @@ class CalendarCardPro extends LitElement {
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
+      // Grid draws a subset of what its days hold: a banner the band's rows leave out, or a timed
+      // event only a "+N" strip stands for, is no event on screen, so there is no ring to wait for.
+      if (this.effectiveView === 'grid' && ringed.found) {
+        this._searchRingDrawn = GridRender.gridDrawsRing(
+          days,
+          this.effectiveConfig,
+          this._cascadeThresholds,
+          this._overflowStripPct,
+          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+        );
+      }
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;
       const narrowView = rowsStart && this._monthNarrowView(rowsStart, ringTarget);
@@ -9717,6 +10210,7 @@ class CalendarCardPro extends LitElement {
       this._swipeAvailable,
       this._tapControl(),
       this._weatherStale(Date.now()),
+      this._listLanesScroll,
     );
   }
 
@@ -10155,7 +10649,7 @@ class CalendarCardPro extends LitElement {
         : AddEvent.newEventTimesOn(timestamp, hit?.allDay ? 'all-day' : hit?.minute);
     // A press in a grid's time area or all-day band shows the event being added there.
     const inGrid = hit !== undefined && (hit.minute !== undefined || hit.allDay === true);
-    this._openCreateEventDialog(times, origin, inGrid);
+    this._openCreateEventDialog(times, origin, inGrid, hit?.lane);
   }
 
   /**
@@ -10168,11 +10662,14 @@ class CalendarCardPro extends LitElement {
    * @param origin - Where the press was, for the popover to open beside
    * @param showNew - Whether a grid shows the new event as a block while the popover is open
    *   (`_newShown`): one a press drew, or a tap in the grid adds
+   * @param lane - The lane the press was in, where the grid draws lanes, whose calendars the
+   *   popover starts in
    */
   private _openCreateEventDialog(
     times: Times.EventTimes,
     origin?: Feedback.PressOrigin,
     showNew = false,
+    lane?: string,
   ): void {
     if (this._isBeingEdited) {
       Logger.debug('Not opening a new event while the card is being edited');
@@ -10181,7 +10678,11 @@ class CalendarCardPro extends LitElement {
     }
 
     const writable = this._writableCalendars;
-    const calendarId = AddEvent.preselectedCalendarId(writable, this._activeHiddenCalendars);
+    const calendarId = AddEvent.preselectedCalendarId(
+      writable,
+      this._activeHiddenCalendars,
+      this._laneCalendars(lane),
+    );
     if (!calendarId) {
       this._dropNew();
       return;
@@ -10202,6 +10703,7 @@ class CalendarCardPro extends LitElement {
       };
       shown.times = times;
       shown.calendarId = calendarId;
+      shown.lane ??= lane;
       shown.inPopover = true;
       this._newShown = shown;
       this._paintNew();
@@ -11222,9 +11724,12 @@ class CalendarCardPro extends LitElement {
 
     this._hiddenCalendars = next.size > 0 ? next : NO_HIDDEN_CALENDARS;
     if (this._configFingerprint !== null) {
-      this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(this._configFingerprint, [
-        ...next,
-      ]);
+      // The configured start is forgotten rather than stored, so a reset and a choice that came
+      // back to it read alike, and a card that starts nothing hidden stores no empty list.
+      this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(
+        this._configFingerprint,
+        sameCalendars(next, this._startHiddenCalendars()) ? undefined : [...next],
+      );
     }
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);
@@ -11882,7 +12387,7 @@ class CalendarCardPro extends LitElement {
     this._viewChoice = choice;
     const fit = ViewConfig.resolveColumnFitIfPicked(
       this.requestedView,
-      this.config,
+      this._fitConfig,
       this._measuredWidthPx,
     );
     Logger.debug(`Switched to ${view}, drawn as ${fit.view}/${fit.columns}`);
@@ -11996,8 +12501,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether the card shows something its configuration does not, on this device: a page away
-   * from home, a layout picked with the switcher (`_viewChoiceShows`), a hidden calendar, or a
-   * compact card expanded. Never while it is being
+   * from home, a layout picked with the switcher (`_viewChoiceShows`), a calendar hidden or shown
+   * against how the configuration starts it (`_legendDiffersFromStart`), or a compact card
+   * expanded. Never while it is being
    * edited, when every control is inert: the page, the layout and the calendars show the
    * configuration then, and an expansion is left as it is for when editing ends.
    *
@@ -12011,7 +12517,7 @@ class CalendarCardPro extends LitElement {
     return (
       this._pageRequested !== null ||
       this._viewChoiceShows ||
-      this._legendHidesAShownCalendar ||
+      this._legendDiffersFromStart ||
       (this.isExpanded && this.hasCompactModeLimits()) ||
       this._monthSelectionAway
     );
@@ -12077,7 +12583,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Brings the card back to its configuration on this device: the days it opens with, `view`,
-   * every calendar shown and a compact card collapsed. Forgets the layout and the calendars
+   * the calendars it starts hidden and a compact card collapsed. Forgets the layout and the calendars
    * remembered for this configuration, in one write.
    *
    * Every other card with this configuration shares that memory, and takes up the calendars
@@ -12104,16 +12610,17 @@ class CalendarCardPro extends LitElement {
       this._viewChoice = null;
       const fit = ViewConfig.resolveColumnFitIfPicked(
         this.requestedView,
-        this.config,
+        this._fitConfig,
         this._measuredWidthPx,
       );
       this._effectiveView = fit.view;
       this._columnCount = fit.columns;
     }
 
-    if (this._hiddenCalendars.size > 0) {
-      this._hiddenCalendars = NO_HIDDEN_CALENDARS;
-      this._announceHiddenCalendars([], this._hiddenMatchesStorage);
+    const start = this._startHiddenCalendars();
+    if (!sameCalendars(this._hiddenCalendars, start)) {
+      this._hiddenCalendars = start.length > 0 ? new Set(start) : NO_HIDDEN_CALENDARS;
+      this._announceHiddenCalendars(start, this._hiddenMatchesStorage);
     }
 
     this.isExpanded = false;

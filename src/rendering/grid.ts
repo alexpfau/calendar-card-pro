@@ -20,6 +20,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
+import type * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
@@ -28,9 +29,11 @@ import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as ColorMix from '../utils/color-mix';
+import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
+import * as Lanes from '../utils/lanes';
 import * as TextDirection from '../utils/text-direction';
 
 //-----------------------------------------------------------------------------
@@ -160,11 +163,9 @@ function resolveSeparator(boundary: DayBoundary, config: Types.Config): GridSepa
     };
   }
 
-  if (!ViewConfig.isZeroLength(config.day_separator_width)) {
-    return { kind: 'day', width: config.day_separator_width, color: config.day_separator_color };
-  }
-
-  return null;
+  // Grid draws no lanes' quiet rule: its day columns are ruled by its own default.
+  const day = ViewConfig.daySeparatorRule(config, false);
+  return day ? { kind: 'day', ...day } : null;
 }
 
 /**
@@ -896,6 +897,8 @@ function cascadeHorizontal(
  * @param nowMin - The minute its column draws the now line at, or `null` where it draws
  *   none. A block whose own time span holds that minute repeats the line over its fill (see
  *   `.grid-event-now`)
+ * @param lane - The lane it is drawn in, where the grid draws lanes: its key, which the block
+ *   carries as `data-lane`, and its name, which its accessible name says where it has one
  * @returns Rendered block
  */
 function renderTimedEvent(
@@ -910,6 +913,7 @@ function renderTimedEvent(
   eventsTappable = false,
   dayLabelId?: string,
   nowMin: number | null = null,
+  lane?: { readonly key: string; readonly name?: string },
 ): TemplateResult {
   const presentation = Presentation.buildEventPresentation(event, config, language, hass);
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
@@ -988,6 +992,7 @@ function renderTimedEvent(
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? '0' : nothing}
       aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}
+      data-lane=${lane?.key ?? nothing}
       .calendarCardEventTap=${tap}
       .calendarCardDaySlot=${Activation.COVERED}
     >
@@ -1003,6 +1008,7 @@ function renderTimedEvent(
           language,
           weatherForecasts,
           hass,
+          lane?.name,
         )}
       ></div>
       <div class="grid-event-disclosure" aria-hidden="true">
@@ -1054,7 +1060,8 @@ function renderTimedEvent(
  * That block's count-up counts from the event's end too, as its time reads, rather than from
  * the midnight its segment ends at: an event still under way past midnight has none, and one
  * that ended days later counts from that day. Its countdown is the same either way, since the
- * block starts where the event does.
+ * block starts where the event does. Time left is drawn on whichever block is under way, the
+ * first or a later one, as the bar is, and counts to the event's end.
  *
  * Under `show_duration` that block's whole length follows its end, "- 1:35 (+1) (3 hr, 30 min)",
  * the last piece of the droppable end, which the fit ladder keeps after the end time before it.
@@ -1085,17 +1092,23 @@ function gridTimedEventContentParts(
     shouldShowTime: false,
     countdownStr: null,
     countUp: false,
+    timeLeft: false,
   };
 
   if (event._isMultiDaySegment && !event._gridSegmentStartsEvent) {
     // A later block draws no time, since it starts at midnight rather than where the event does,
     // but it carries the whole event's length, marked as such, so it is there whichever of the
-    // event's days is on screen.
+    // event's days is on screen. While it is the block under way it says how long the event has
+    // left, as it draws its bar: the now line runs through it, and the first block may be a day
+    // off screen.
     const lasts =
       config.show_duration && presented.shouldShowTime
         ? FormatUtils.formatEventDuration(event, language)
         : null;
-    return lasts ? { ...untimed, eventTime: lasts, shouldShowTime: true } : untimed;
+    const left = presented.timeLeft ? { countdownStr: presented.countdownStr, timeLeft: true } : {};
+    return lasts
+      ? { ...untimed, ...left, eventTime: lasts, shouldShowTime: true }
+      : { ...untimed, ...left };
   }
 
   // The event's own times. A split segment ends at midnight; `_gridSource` is what it was
@@ -1132,8 +1145,17 @@ function gridTimedEventContentParts(
 
   const whole = { ...event, start: source.start, end: source.end };
   const wholePast = Presentation.isEventPast(whole);
-  const countdownStr = Presentation.eventCountdown(whole, config, language, wholePast);
-  const counted = { ...parts, countdownStr, countUp: countdownStr !== null && wholePast };
+  // Time left is this block's own, drawn while it is the block under way, as its bar is; it
+  // counts to the whole event's end all the same (`EventUtils.runningEventEnd`).
+  const countdown = Presentation.eventCountdown(whole, config, language, wholePast);
+  const timeLeft = countdown === null ? Presentation.eventTimeLeft(event, config, language) : null;
+  const countdownStr = countdown ?? timeLeft;
+  const counted = {
+    ...parts,
+    countdownStr,
+    countUp: countdown !== null && wholePast,
+    timeLeft: timeLeft !== null,
+  };
 
   const use24h = FormatUtils.resolveTimeFormat24h(config, hass);
   const startText = FormatUtils.formatTime(start, use24h, config.time_two_digit_hours, language);
@@ -1273,6 +1295,11 @@ export function renderBanner(
       ? FormatUtils.formatEventDuration(event, language, bannerShowsPart(event, placement))
       : null;
   const duration = lasts ? html`<span class="grid-banner-duration">${lasts}</span>` : nothing;
+  // A title running against the dashboard is cut at its own end rather than its start
+  // (`titleAgainstDashboard`). Not where the banner carries on past the window: the marks saying so
+  // are the title's own ::before and ::after, which its direction would carry to the wrong ends.
+  const titleDir =
+    placement.continuesBefore || placement.continuesAfter ? undefined : presentation.titleDir;
 
   return html`
     <div
@@ -1317,17 +1344,68 @@ export function renderBanner(
               language,
               hass,
               duration,
+              titleDir,
             )
           : lasts
-            ? html`<span class="grid-banner-title">${bannerTitle(event)}</span>${duration}`
-            : html`<span class="grid-banner-title">${bannerTitle(event)}</span>`
+            ? html`<span
+                  class=${titleClass(event)}
+                  dir=${titleDir ?? nothing}
+                  style=${titleStyle(event)}
+                  >${bannerTitle(event)}</span
+                >${duration}`
+            : html`<span
+                class=${titleClass(event)}
+                dir=${titleDir ?? nothing}
+                style=${titleStyle(event)}
+                >${bannerTitle(event)}</span
+              >`
       }
     </div>
   `;
 }
 
 /**
- * A banner's title: the event's, after a lock where it is a private event's Private.
+ * The color a calendar sets on its own for its events' text, where it sets one the title can
+ * take: not unset, and not the accent, which the banner already reads through the card's
+ * Event Color and its accent ink.
+ *
+ * @param event - The banner's event
+ * @returns The calendar's own color, or `undefined` where the card's Event Color applies
+ */
+function ownTitleColor(event: Types.CalendarEventData): string | undefined {
+  const color = event._matchedConfig?.color;
+  return color && !EntityColors.isAccentTextSentinel(color) ? color : undefined;
+}
+
+/**
+ * The class of a banner's title: marked as in its calendar's own color where the calendar sets
+ * one, so the stylesheet derives the title's ink from it as it derives the accent's.
+ *
+ * @param event - The banner's event
+ * @returns The class attribute value
+ */
+function titleClass(event: Types.CalendarEventData): string {
+  return ownTitleColor(event) ? 'grid-banner-title own-color' : 'grid-banner-title';
+}
+
+/**
+ * The inline style of a banner's title: a calendar's own `color`, as the source its ink is
+ * derived from rather than the ink itself. A banner sits on a tint of the calendar's accent, so
+ * a color set for text on a row would not be legible there on every theme. Nothing where the
+ * calendar sets none, so the title reads the card's Event Color through the stylesheet as it
+ * always has.
+ *
+ * @param event - The banner's event
+ * @returns The style attribute value, or `nothing`
+ */
+function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
+  const color = ownTitleColor(event);
+  return color ? `--calendar-card-title-ink-source: ${color};` : nothing;
+}
+
+/**
+ * A banner's title: the event's, after a lock where it is a private event's Private. The lock
+ * inherits the title's color.
  *
  * @param event - The banner's event
  * @returns The title
@@ -1424,6 +1502,7 @@ function bannerTimes(
  * @param language - Language code for translations
  * @param hass - Home Assistant instance
  * @param duration - The event's length, drawn after the title (`show_duration`)
+ * @param titleDir - The title's own direction, where it runs against the dashboard
  * @returns The content
  */
 function renderTimedBannerContent(
@@ -1434,6 +1513,7 @@ function renderTimedBannerContent(
   language: string,
   hass?: Types.Hass | null,
   duration: TemplateResult | typeof nothing = nothing,
+  titleDir?: 'ltr' | 'rtl',
 ): TemplateResult {
   return html`<div
       class="grid-event-accessible"
@@ -1450,7 +1530,9 @@ function renderTimedBannerContent(
       aria-hidden="true"
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class="grid-banner-title">${bannerTitle(event)}</span>${duration}
+      <span class=${titleClass(event)} dir=${titleDir ?? nothing} style=${titleStyle(event)}
+        >${bannerTitle(event)}</span
+      >${duration}
       ${
         times.end === null
           ? nothing
@@ -1479,6 +1561,9 @@ export const NEW_EVENT_HOST_CLASS = 'grid-new-event';
  * @param language - Language code for translations
  * @param weatherForecasts - Weather forecasts for event badges
  * @param hass - Home Assistant instance
+ * @param lane - Where the grid draws lanes, the slice of its calendar's lane, which it spans
+ *   in place of the whole day, and the lane's key, which it carries as a saved block does, so it
+ *   is fitted as one: a block too narrow for its title shows its label, lifted or not
  * @returns The block, or nothing where it lies outside the band
  */
 export function renderNewTimedEvent(
@@ -1490,15 +1575,18 @@ export function renderNewTimedEvent(
   language: string,
   weatherForecasts?: Types.WeatherForecasts,
   hass?: Types.Hass | null,
+  lane?: { readonly key: string; readonly index: number; readonly count: number },
 ): TemplateResult | typeof nothing {
   const placement = Grid.computeEventPlacement(event.startMin, event.endMin, band);
   if (!placement) return nothing;
+  const x0Pct = lane ? Grid.intoLane(0, lane.index, lane.count) : 0;
+  const x1Pct = lane ? Grid.intoLane(100, lane.index, lane.count) : 100;
   const [edges] = Grid.resolveBlockEdges(
-    [{ ...event, x0Pct: 0, x1Pct: 100 }],
+    [{ ...event, x0Pct, x1Pct }],
     band,
     ViewConfig.resolveTimeGridOption(config, 'slot_minutes'),
   );
-  const horizontal = { ...spanHorizontal(0, 100), raised };
+  const horizontal = { ...spanHorizontal(x0Pct, x1Pct), raised };
   return renderTimedEvent(
     event,
     placement,
@@ -1511,6 +1599,7 @@ export function renderNewTimedEvent(
     false,
     undefined,
     nowMin,
+    lane && { key: lane.key },
   );
 }
 
@@ -1617,6 +1706,54 @@ export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Conf
   );
 }
 
+/**
+ * Whether grid view draws the event a search rang (`_searchRing`): as a banner the band's rows
+ * keep, or as a timed block the column places. A banner `allday_band_max_rows` leaves out and a
+ * timed event that only a `+N` strip stands for are drawn nowhere, so there is nothing to ring
+ * or to focus. The blocks are the ones `renderDayBody` draws, from the same layout.
+ *
+ * @param gridDays - The days grid view renders, after any width-driven reduction, with the pick
+ *   marked
+ * @param config - Card configuration, resolved for grid view
+ * @param cascadeThresholdMin - As `renderGridGroupedEvents` takes it
+ * @param overflowStripPct - As `renderGridGroupedEvents` takes it
+ * @param lanes - The lanes each day is divided among, or none
+ * @returns True when the ringed event is drawn
+ */
+export function gridDrawsRing(
+  gridDays: Types.EventsByDay[],
+  config: Types.Config,
+  cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
+  overflowStripPct: number,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+): boolean {
+  const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
+  if (layoutBanners(gridDays, maxRows).some(({ event }) => event._searchRing === true)) {
+    return true;
+  }
+
+  const band = Grid.resolveBand(
+    ViewConfig.resolveTimeGridOption(config, 'start_time'),
+    ViewConfig.resolveTimeGridOption(config, 'end_time'),
+  );
+  const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
+  return gridDays.some((day) =>
+    layoutDayBlocks(
+      day,
+      band,
+      config,
+      maxLanes,
+      cascadeThresholdMin,
+      overflowStripPct,
+      lanes,
+    ).blocks.some(
+      ({ event }) =>
+        event._searchRing === true &&
+        Grid.computeEventPlacement(event.startMin, event.endMin, band) !== null,
+    ),
+  );
+}
+
 //-----------------------------------------------------------------------------
 // GRID CONTAINER
 //-----------------------------------------------------------------------------
@@ -1657,6 +1794,8 @@ export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Conf
  * @param fillsCard - Whether the card has a height of its own the events area fills, a
  *   `card_height` or a Sections slot (`CardSize.fillsCard`), which compresses the hours as a
  *   fixed `height` does
+ * @param lanes - The lanes each day is divided among (`lanes`), in order, or none: each takes
+ *   an even slice of every day's hours
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -1673,6 +1812,7 @@ export function renderGridGroupedEvents(
   dayAdd?: Activation.DayAddButtons,
   bandOpenForNew = false,
   fillsCard = false,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -1813,8 +1953,10 @@ export function renderGridGroupedEvents(
     fillsCard || (config.height != null && config.height !== '' && config.height !== 'auto');
   const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
   // Cramp trades readability for keeping days, not for losing zero-width tracks.
-  // Below two root-font units per day, preserve the tracks and scroll horizontally.
+  // Below two root-font units per day, preserve the tracks and scroll horizontally. A day drawing
+  // lanes keeps two for each of them, so no lane is cramped to nothing either.
   const cramp = ViewConfig.resolveMinDaysFallback(config, 'grid') === 'cramp';
+  const crampFloor = lanes.length > 1 ? `calc(${lanes.length} * 2rem)` : '2rem';
 
   // The container is a scroll region while cramped, so it is focusable for a keyboard user. It
   // is deliberately left unnamed — naming it needs a new string in all 35 card languages, and
@@ -1828,7 +1970,7 @@ export function renderGridGroupedEvents(
       class="grid-container"
       tabindex=${cramp ? '0' : nothing}
       style=${styleMap({
-        gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${cramp ? '2rem' : '0'}, 1fr))`,
+        gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${cramp ? crampFloor : '0'}, 1fr))`,
         ...(cramp ? { overflowX: 'auto' } : {}),
         columnGap: gutter,
         // The time band's height is the one place a configured length becomes the scale.
@@ -1936,6 +2078,7 @@ export function renderGridGroupedEvents(
           hass,
           eventsTappable,
           dayLabelIds[index],
+          lanes,
         ),
       )}
       ${separators(bodyRows)}
@@ -2041,6 +2184,148 @@ function renderDayHeader(
   `;
 }
 
+/** One day's timed blocks as the column draws them, and the `+N` strips for what does not fit. */
+interface DayBlocks {
+  blocks: Array<{
+    event: Types.CalendarEventData & Grid.LaneInput;
+    horizontal: BlockHorizontal;
+    span: Grid.BlockSpan;
+    lane?: { key: string; name: string };
+  }>;
+  overflowBlocks: Array<{
+    overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
+    horizontal: BlockHorizontal;
+    span: Grid.BlockSpan;
+  }>;
+}
+
+/**
+ * Lay one day's timed events out into the blocks the column draws and the `+N` strips for the
+ * ones that do not fit. What `renderDayBody` draws and `gridDrawsRing` asks about, so a search
+ * pick is judged against the blocks that are drawn rather than against the events a day holds.
+ *
+ * @param day - Day whose events to place
+ * @param band - The visible band
+ * @param config - Card configuration
+ * @param maxLanes - Overlap cap
+ * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
+ *   drawn over it, under the cascade: one for every event, or one per `text_scale`
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column
+ * @param lanes - The lanes the day is divided among, in order, or none
+ * @returns The blocks and the strips
+ */
+function layoutDayBlocks(
+  day: Types.EventsByDay,
+  band: Grid.GridBand,
+  config: Types.Config,
+  maxLanes: number,
+  cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
+  overflowStripPct: number,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+): DayBlocks {
+  const { timed } = sortDayEvents(day);
+  // Lanes are shared out among events that overlap, so the set they are computed over
+  // decides how wide each drawn block is. Handing `layoutLanes` the whole day let an event
+  // outside the visible hours claim a lane it would never draw into: a card showing 18:00
+  // onward gave a lone evening event half its column because a lunchtime meeting, nowhere
+  // on screen, was still counted as overlapping it. Narrow to what the band can actually
+  // show first, so width is decided by what the reader can see.
+  const visible = timed.filter((event) => Grid.intersectsBand(event.startMin, event.endMin, band));
+  const cascade = ViewConfig.resolveTimeGridOption(config, 'overlap_layout') === 'cascade';
+  const blocks: Array<{
+    event: Types.CalendarEventData & Grid.LaneInput;
+    horizontal: BlockHorizontal;
+    span: Grid.BlockSpan;
+    lane?: { key: string; name: string };
+  }> = [];
+  const overflowBlocks: Array<{
+    overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
+    horizontal: BlockHorizontal;
+    span: Grid.BlockSpan;
+  }> = [];
+
+  // With lanes, each lane is laid out alone, as though it were the whole day, and then moved
+  // into its slice (`Grid.intoLane`). So every lane keeps its place on every day whatever the
+  // others hold, and an overlap layout only ever shares a slice among its own lane's events.
+  // Without them the day is one group, laid out exactly as it always was.
+  const groups =
+    lanes.length > 0
+      ? lanes.map((lane) => visible.filter((event) => Lanes.eventLaneKey(event) === lane.key))
+      : [visible];
+  const count = groups.length;
+
+  groups.forEach((members, laneIndex) => {
+    const at = (pct: number) => (count === 1 ? pct : Grid.intoLane(pct, laneIndex, count));
+    const lane = lanes[laneIndex] && { key: lanes[laneIndex].key, name: lanes[laneIndex].name };
+    // The strip's preferred width is a share of the whole day, and the layouts below share out
+    // one lane as though it were the day.
+    const stripPct = overflowStripPct * count;
+
+    if (cascade) {
+      const layout = Grid.layoutCascade(members, band, {
+        thresholdMin: CascadeThreshold.thresholdForScale(cascadeThresholdMin, 1),
+        hostThresholdMin: (host) =>
+          CascadeThreshold.thresholdForScale(
+            cascadeThresholdMin,
+            TextScale.textScaleOf(host, config),
+          ),
+        indentPct: Grid.CASCADE_INDENT_PCT,
+        maxDepth: Grid.CASCADE_MAX_DEPTH,
+        maxLanes,
+        stripPct,
+      });
+
+      for (const placed of layout.placed) {
+        const event =
+          count === 1
+            ? placed
+            : {
+                ...placed,
+                x0Pct: at(placed.x0Pct),
+                x1Pct: at(placed.x1Pct),
+                contentX1Pct: at(placed.contentX1Pct),
+              };
+        blocks.push({ event, horizontal: cascadeHorizontal(event, band), span: event, lane });
+      }
+
+      for (const placed of layout.overflows) {
+        const overflow =
+          count === 1 ? placed : { ...placed, x0Pct: at(placed.x0Pct), x1Pct: at(placed.x1Pct) };
+        overflowBlocks.push({
+          overflow,
+          horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
+          span: overflow,
+        });
+      }
+    } else {
+      const { placed, overflows } = Grid.layoutLanes(members, maxLanes, stripPct);
+
+      for (const side of placed) {
+        const event =
+          count === 1 ? side : { ...side, x0Pct: at(side.x0Pct), x1Pct: at(side.x1Pct) };
+        blocks.push({
+          event,
+          horizontal: spanHorizontal(event.x0Pct, event.x1Pct),
+          span: event,
+          lane,
+        });
+      }
+
+      for (const placed of overflows) {
+        const overflow =
+          count === 1 ? placed : { ...placed, x0Pct: at(placed.x0Pct), x1Pct: at(placed.x1Pct) };
+        overflowBlocks.push({
+          overflow,
+          horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
+          span: overflow,
+        });
+      }
+    }
+  });
+
+  return { blocks, overflowBlocks };
+}
+
 /**
  * Render one day's column of the time body.
  *
@@ -2059,6 +2344,7 @@ function renderDayHeader(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each timed block is a tap target of its own
  * @param dayLabelId - The id of the day's header, which describes each tappable block
+ * @param lanes - The lanes the day is divided among, in order, or none
  * @returns Rendered column
  */
 function renderDayBody(
@@ -2076,69 +2362,19 @@ function renderDayBody(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
-  const { timed } = sortDayEvents(day);
-  // Lanes are shared out among events that overlap, so the set they are computed over
-  // decides how wide each drawn block is. Handing `layoutLanes` the whole day let an event
-  // outside the visible hours claim a lane it would never draw into: a card showing 18:00
-  // onward gave a lone evening event half its column because a lunchtime meeting, nowhere
-  // on screen, was still counted as overlapping it. Narrow to what the band can actually
-  // show first, so width is decided by what the reader can see.
-  const visible = timed.filter((event) => Grid.intersectsBand(event.startMin, event.endMin, band));
-  const cascade = ViewConfig.resolveTimeGridOption(config, 'overlap_layout') === 'cascade';
-  const blocks: Array<{
-    event: Types.CalendarEventData & Grid.LaneInput;
-    horizontal: BlockHorizontal;
-    span: Grid.BlockSpan;
-  }> = [];
-  const overflowBlocks: Array<{
-    overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
-    horizontal: BlockHorizontal;
-    span: Grid.BlockSpan;
-  }> = [];
-
-  if (cascade) {
-    const layout = Grid.layoutCascade(visible, band, {
-      thresholdMin: CascadeThreshold.thresholdForScale(cascadeThresholdMin, 1),
-      hostThresholdMin: (host) =>
-        CascadeThreshold.thresholdForScale(
-          cascadeThresholdMin,
-          TextScale.textScaleOf(host, config),
-        ),
-      indentPct: Grid.CASCADE_INDENT_PCT,
-      maxDepth: Grid.CASCADE_MAX_DEPTH,
-      maxLanes,
-      stripPct: overflowStripPct,
-    });
-
-    for (const event of layout.placed) {
-      blocks.push({ event, horizontal: cascadeHorizontal(event, band), span: event });
-    }
-
-    for (const overflow of layout.overflows) {
-      overflowBlocks.push({
-        overflow,
-        horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
-        span: overflow,
-      });
-    }
-  } else {
-    const { placed, overflows } = Grid.layoutLanes(visible, maxLanes, overflowStripPct);
-
-    for (const event of placed) {
-      blocks.push({ event, horizontal: spanHorizontal(event.x0Pct, event.x1Pct), span: event });
-    }
-
-    for (const overflow of overflows) {
-      overflowBlocks.push({
-        overflow,
-        horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
-        span: overflow,
-      });
-    }
-  }
+  const { blocks, overflowBlocks } = layoutDayBlocks(
+    day,
+    band,
+    config,
+    maxLanes,
+    cascadeThresholdMin,
+    overflowStripPct,
+    lanes,
+  );
 
   // Over every block the column draws, `+N` strips included, because a strip touching a
   // block in time sits against it exactly as another event would.
@@ -2178,7 +2414,12 @@ function renderDayBody(
         weekend: FormatUtils.isWeekendDate(dayDate, hass),
       })}
       style=${styleMap({ gridColumn: String(columnIndex + 2), gridRow: '4' })}
-      .calendarCardDaySlot=${Activation.timeSlot(day.timestamp, band.startMin, band.endMin)}
+      .calendarCardDaySlot=${Activation.timeSlot(
+        day.timestamp,
+        band.startMin,
+        band.endMin,
+        lanes.length > 0 ? lanes.map((lane) => lane.key) : undefined,
+      )}
     >
       ${
         nowPct === null
@@ -2192,7 +2433,7 @@ function renderDayBody(
         ${repeat(
           blocks,
           ({ event }, index) => `${event._entityId}-${event.summary}-${index}`,
-          ({ event, horizontal }, index) => {
+          ({ event, horizontal, lane }, index) => {
             const placement = Grid.computeEventPlacement(event.startMin, event.endMin, band);
 
             return placement
@@ -2208,6 +2449,7 @@ function renderDayBody(
                   eventsTappable,
                   dayLabelId,
                   nowMin,
+                  lane,
                 )
               : nothing;
           },

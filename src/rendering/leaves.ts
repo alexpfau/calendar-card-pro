@@ -21,7 +21,7 @@ import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
 import * as TextDirection from '../utils/text-direction';
-import { splitTitleWords, titleDirection } from '../utils/title-words';
+import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
 import * as Weather from '../utils/weather';
 
 //-----------------------------------------------------------------------------
@@ -595,11 +595,83 @@ export function renderLabel(
   }
 
   if (type === 'image') {
-    return html`<img src="${label}" class="label-image" alt=${alt} />`;
+    return html`<img
+      src="${label}"
+      class="label-image"
+      alt=${alt}
+      @error=${markPictureFailed}
+      @load=${markPictureLoaded}
+    />`;
   }
 
   const glyphClass = isGlyphLabel(label) ? ' label-emoji' : '';
   return html`<span class="calendar-label${glyphClass}">${label}</span>`;
+}
+
+/**
+ * Marks a picture label that could not load, which then gives up the square it is held in while
+ * it loads (`.label-image` in the stylesheet) and is drawn as the browser draws a broken picture.
+ * Held to the square, Chromium squeezed a person's name, the picture's alt text, into it in a
+ * flex row.
+ *
+ * @param ev - The picture's `error` event
+ */
+function markPictureFailed(ev: Event): void {
+  (ev.currentTarget as Element).setAttribute(PICTURE_FAILED, '');
+}
+
+/**
+ * Clears the mark once a picture loads, as one given a new address may.
+ *
+ * @param ev - The picture's `load` event
+ */
+function markPictureLoaded(ev: Event): void {
+  (ev.currentTarget as Element).removeAttribute(PICTURE_FAILED);
+}
+
+/** Set on a picture label that failed to load (`markPictureFailed`). */
+export const PICTURE_FAILED = 'data-label-failed';
+
+/**
+ * A calendar's label inside an all-day title pill, every part in the order it is written, ahead
+ * of the title: an icon cut out of a circle in the pill's ink, a picture cropped to the same
+ * circle, and an emoji or words as text of the pill. `label_icon_color` and `label_image_size`
+ * do not reach it; the pill's own colors and size decide every part.
+ *
+ * @param run - The label parts, in drawing order
+ * @returns The parts, or `nothing` for a run that draws none
+ */
+function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult | typeof nothing {
+  const parts = run.flatMap((entry): TemplateResult[] => {
+    const type = Helpers.resolveLabelType(entry.value, entry.type);
+    if (type === 'none') return [];
+    if (type === 'icon') {
+      // Drawn twice, one over the other: underneath in the page's color, which is opaque, and on
+      // top in the pill's ground, which need not be. See .pill-label-icon in styles.ts.
+      return [
+        html`<span class="pill-label-icon"
+          ><ha-icon icon=${entry.value} class="pill-label-under" aria-hidden="true"></ha-icon
+          ><ha-icon icon=${entry.value} class="label-icon"></ha-icon
+        ></span>`,
+      ];
+    }
+    if (type === 'image') {
+      return [
+        html`<img
+          src=${entry.value}
+          class="label-image pill-label-picture"
+          alt=${entry.alt ?? ''}
+        />`,
+      ];
+    }
+    const glyphClass = isGlyphLabel(entry.value) ? ' label-emoji' : '';
+    return [html`<span class="calendar-label${glyphClass}">${entry.value}</span>`];
+  });
+  if (parts.length === 0) return nothing;
+  // One real space after the label, so a screen reader reads it and the title as two words; the
+  // margins in styles.ts give the rest of the gap.
+  // prettier-ignore
+  return html`<span class="pill-labels">${parts} </span>`;
 }
 
 /**
@@ -684,7 +756,9 @@ function renderEventTitle(
                 : segment.text,
           )}</span
         >`
-      : titleString;
+      : titleString === undefined
+        ? titleString
+        : keepEmojiWithWord(titleString);
 
   // The pill is nested INSIDE `.event-title` rather than replacing it, and that placement is
   // what makes the `neutral` treatment mean the right thing here.
@@ -717,26 +791,25 @@ function renderEventTitle(
       (titlePill.inheritsText ? ` --badge-source: ${entityColor};` : '')
     : '';
 
-  // prettier-ignore
-  const titleContent = titlePill
-    ? html`<span
-        class=${pillClass}
-        style=${pillStyle}
-        >${titleText}</span
-      >`
-    : titleText;
-
   // A merged row answers for every calendar that contributed a copy, so it draws each of
   // their labels, in `entities` order, with nothing inserted between them — the 4px gap is
   // the inline-end margin every label kind already carries. A label written as a list draws
   // its parts the same way. The branch is behavioral rather than defensive: `mergedLabels` is
   // undefined unless there are two labels to draw, so a merge whose winner carries none
   // renders as it always has.
-  const labels = mergedLabels
-    ? mergedLabels.map((entry) => renderLabel(entry.value, entry.iconColor, entry.type, entry.alt))
-    : entityLabel
-      ? renderLabel(entityLabel, labelIconColor, labelType, entityLabelAlt)
-      : nothing;
+  //
+  // A title pill takes the whole run inside it instead, ahead of the title; see
+  // `renderPillLabels`. Nothing is drawn before such a title, so it takes the unlabeled markup
+  // below, as a pilled title without a label always has.
+  const labels = titlePill
+    ? nothing
+    : mergedLabels
+      ? mergedLabels.map((entry) =>
+          renderLabel(entry.value, entry.iconColor, entry.type, entry.alt),
+        )
+      : entityLabel
+        ? renderLabel(entityLabel, labelIconColor, labelType, entityLabelAlt)
+        : nothing;
   // Asked of what renders rather than of the configuration: a label whose type resolves to
   // `none` draws nothing, and its title takes the unlabeled markup below.
   const hasCalendarLabel = Array.isArray(labels)
@@ -744,11 +817,29 @@ function renderEventTitle(
     : labels !== nothing;
   // A private event's Private follows a lock, drawn last in the label run, beside the title, so
   // every view lays it out as it does an icon label. In the title's color, which the label run
-  // around it does not take.
-  const lock = event._privateTitle
-    ? PrivateLock.renderRowLock(titleInk ?? 'var(--calendar-card-color-event)')
-    : nothing;
+  // around it does not take. In a title pill it follows the label inside the pill, in the pill's
+  // own ink.
+  const lock =
+    event._privateTitle && !titlePill
+      ? PrivateLock.renderRowLock(titleInk ?? 'var(--calendar-card-color-event)')
+      : nothing;
   const hasLabel = hasCalendarLabel || lock !== nothing;
+
+  const pillRun: Types.ResolvedLabel[] =
+    mergedLabels ??
+    (entityLabel ? [{ value: entityLabel, type: labelType, alt: entityLabelAlt }] : []);
+  const pillLead = titlePill
+    ? [renderPillLabels(pillRun), event._privateTitle ? PrivateLock.renderRowLock() : nothing]
+    : nothing;
+
+  // prettier-ignore
+  const titleContent = titlePill
+    ? html`<span
+        class=${pillClass}
+        style=${pillStyle}
+        >${pillLead}${titleText}</span
+      >`
+    : titleText;
 
   // `scroll_long_titles` forces the title onto a single line so it can scroll horizontally
   // when it overflows. That mode and `title_max_lines` are mutually exclusive by nature —
@@ -1136,6 +1227,13 @@ export interface EventContentParts {
    * beside `time-countdown` so a theme can tell the two apart.
    */
   countUp?: boolean;
+  /**
+   * Whether `countdownStr` says how long an event under way has left, "47 min left"
+   * (`show_time_left`). Drawn as a countdown is, in every placement, with `time-left` beside
+   * `time-countdown`. Where the progress bar shares the time row with it, the two are drawn in
+   * one box, so they move to the next line together.
+   */
+  timeLeft?: boolean;
 
   progressPercentage: number | null;
 
@@ -1278,6 +1376,7 @@ export function renderEventContent(
     countdownStr: countdownOnly,
     dayCounter = null,
     countUp = false,
+    timeLeft = false,
     progressPercentage,
     entityLabel,
     entityLabelAlt,
@@ -1291,14 +1390,16 @@ export function renderEventContent(
 
   // The day counter takes the countdown's place where the row has none, so from here on it is
   // the countdown, and every placement below draws it as one. A count-up is drawn as a countdown
-  // is. Their own classes are what tell the three apart, for a theme.
+  // is, and so is time left. Their own classes are what tell the four apart, for a theme.
   const countdownStr = countdownOnly ?? dayCounter;
   const countdownClass =
     countdownOnly === null && dayCounter !== null
       ? 'time-countdown day-counter'
       : countUp
         ? 'time-countdown count-up'
-        : 'time-countdown';
+        : timeLeft
+          ? 'time-countdown time-left'
+          : 'time-countdown';
 
   // Pieces only where a field holds a link, so every other row binds its plain string as before.
   const linked = links
@@ -1426,6 +1527,18 @@ export function renderEventContent(
     ? html`<span class="time-text">${timeValue}<span class=${countdownClass}>${countdownWords}</span></span>`
     : timeValue;
 
+  // Time left and an inline bar both end the time row only on a row under way, the one row that
+  // can have both. One box there, the words first, so on a narrow card they move to the next line
+  // together rather than leave the bar under nothing. A row with one of the two draws it as it
+  // always did, on its own.
+  const countdownWithBar = (text: unknown): TemplateResult =>
+    html`<div class="time-left-run">
+      <div class=${countdownClass}>${text}</div>
+      <div class="progress-bar">
+        <div class="progress-bar-filled" style="width: ${progressPercentage}%"></div>
+      </div>
+    </div>`;
+
   // A running event's row keeps its clock where every row has it, filled rather than outlined,
   // and reads "Now · 22:30 - 23:59" after it as one run of inline text, so it wraps as a
   // sentence on a narrow card instead of squeezing the time beside a label that holds its
@@ -1486,7 +1599,9 @@ export function renderEventContent(
                   ${allDayBadgeEl}${timeContent}
                 </div>
                 ${trailingCountdown
-                  ? html`<div class=${countdownClass}>${trailingCountdown}</div>`
+                  ? showInlineProgress
+                    ? countdownWithBar(trailingCountdown)
+                    : html`<div class=${countdownClass}>${trailingCountdown}</div>`
                   : showInlineProgress
                     ? html`
                         <div class="progress-bar">
@@ -1502,7 +1617,9 @@ export function renderEventContent(
           : // No text placement here: with `show_time: false` there is no time text to
             // fold the countdown into, so it always renders on its own.
             countdownStr
-            ? html`
+            ? showInlineProgress
+              ? html`<div class="time"><div class="time-actual"></div>${countdownWithBar(countdownText)}</div>`
+              : html`
                 <div class="time">
                   <div class="time-actual"></div>
                   <div class=${countdownClass}>${countdownText}</div>

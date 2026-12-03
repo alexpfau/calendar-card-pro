@@ -10,6 +10,7 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
 import * as Grid from '../src/rendering/grid';
+import type * as LaneRender from '../src/rendering/lanes';
 import * as Month from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
 import { generateCustomPropertiesObject } from '../src/rendering/styles';
@@ -174,6 +175,7 @@ function mixedDefaults(): Map<string, string> {
 
 /** The options whose default is a mix, pinned by value. */
 const MIXED_OPTIONS = [
+  'card:lane_separator_color',
   'column:day_header_separator_color',
   'grid:allday_band_line_color',
   'grid:day_header_separator_color',
@@ -207,6 +209,17 @@ type Scenario = {
   view: Types.EffectiveView;
   overrides: Partial<Types.Config>;
   narrow?: boolean;
+  /** Draws the card's one calendar as a lane, as the card does once `lanes` is on. */
+  lanes?: boolean;
+};
+
+/** The one lane a lanes scenario draws: the fixture's calendar. */
+const LANE: LaneRender.LaneHead = {
+  key: 'calendar.personal',
+  entityIds: ['calendar.personal'],
+  name: 'Personal',
+  labels: [],
+  accent: '#03a9f4',
 };
 
 /**
@@ -270,6 +283,18 @@ const SCENARIOS: Record<string, Scenario> = {
     view: 'month',
     narrow: true,
     overrides: { view: 'month', show_week_numbers: 'iso' },
+  },
+  // Lanes in List and Columns, which write the line between two lanes as a custom property on
+  // the element holding them, and rule their days quietly where no day rule is set.
+  'list-lanes': {
+    view: 'list',
+    lanes: true,
+    overrides: { ...SEPARATORS, lanes: true },
+  },
+  'column-lanes': {
+    view: 'column',
+    lanes: true,
+    overrides: { ...SEPARATORS, view: 'column', lanes: true } as Partial<Types.Config>,
   },
 };
 
@@ -344,10 +369,29 @@ function inlineDeclarations(scenario: Scenario, overrides = scenario.overrides):
     scenario.view === 'grid'
       ? Grid.renderGridGroupedEvents(days, effective, 'en', undefined, null, FROZEN_NOW)
       : scenario.view === 'column'
-        ? Column.renderColumnGroupedEvents(days, effective, 'en')
+        ? Column.renderColumnGroupedEvents(
+            days,
+            effective,
+            'en',
+            undefined,
+            null,
+            false,
+            undefined,
+            scenario.lanes ? [LANE] : [],
+          )
         : scenario.view === 'month'
           ? renderMonth(days, effective, scenario.narrow === true)
-          : Render.renderGroupedEvents(days, effective, 'en');
+          : Render.renderGroupedEvents(
+              days,
+              effective,
+              'en',
+              undefined,
+              null,
+              false,
+              undefined,
+              undefined,
+              scenario.lanes ? { heads: [LANE], scrolls: false } : undefined,
+            );
   const container = document.createElement('div');
   litRender(template, container);
   const found: Declaration[] = Object.entries(generateCustomPropertiesObject(effective)).map(
@@ -419,11 +463,13 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
 
   it('lists every one in the source by value', () => {
     expect(scriptMixes()).toEqual([
+      'config/config.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--primary-text-color) 18%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--primary-text-color) 18%, transparent)',
+      'config/view.ts: color-mix(in srgb, var(--primary-text-color) 18%, var(--calendar-card-lane-paper))',
       'config/view.ts: color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
       'rendering/styles.ts: color-mix(in srgb, currentColor 10%, transparent)',
       'rendering/styles.ts: color-mix(in srgb, currentColor 6%, transparent)',
@@ -433,6 +479,7 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       'utils/color-mix.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'utils/color-mix.ts: color-mix(in srgb, var(--primary-color, #03a9f4) 31%, transparent)',
       'utils/color-mix.ts: color-mix(in srgb, var(--primary-text-color) 18%, transparent)',
+      'utils/color-mix.ts: color-mix(in srgb, var(--primary-text-color) 18%, var(--calendar-card-lane-paper))',
       'utils/color-mix.ts: color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
       'utils/color-mix.ts: color-mix(in srgb, var(--primary-text-color) 60%, transparent)',
       'utils/helpers.ts: color-mix(in srgb, ${color} ${opacity}%, transparent)',
@@ -484,19 +531,17 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       .sort();
     expect(readers).toEqual([
       'rendering/column.ts: day_header_separator_color',
-      'rendering/column.ts: day_separator_color',
       'rendering/column.ts: month_separator_color',
       'rendering/grid.ts: allday_band_line_color',
       'rendering/grid.ts: day_header_separator_color',
-      'rendering/grid.ts: day_separator_color',
       'rendering/grid.ts: hour_line_color',
       'rendering/grid.ts: month_separator_color',
       'rendering/grid.ts: today_background_color',
       'rendering/grid.ts: weekend_background_color',
+      'rendering/lanes.ts: lane_separator_color',
       'rendering/leaves.ts: week_separator_color',
       'rendering/month.ts: today_background_color',
       'rendering/month.ts: weekend_background_color',
-      'rendering/render.ts: day_separator_color',
       'rendering/render.ts: month_separator_color',
       'rendering/styles.ts: week_number_background_color',
     ]);
@@ -517,20 +562,30 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
     expect(places).toEqual({
       'card:day_separator_color': [
         'column | column-separator column-separator-day | background-color',
+        'column-lanes | column-separator column-separator-day | background-color',
+        'list-lanes | separator | border-top-color',
         'list-month-week | separator | border-top-color',
         'list-separators | separator | border-top-color',
         'list-week-numbers | separator | border-top-color',
       ],
+      'card:lane_separator_color': [
+        'column-lanes | column-grid with-lanes | --calendar-card-lane-separator-color',
+        'list-lanes | lane-matrix | --calendar-card-lane-separator-color',
+      ],
       'card:month_separator_color': [
         'column | column-separator column-separator-month | background-color',
+        'column-lanes | column-separator column-separator-month | background-color',
         'grid | grid-separator grid-separator-month | --calendar-card-grid-rule-paint',
+        'list-lanes | month-separator | border-top-color',
         'list-month-week | separator-cell | --separator-border-color',
         'list-separators | month-separator | border-top-color',
         'list-week-numbers | month-separator | border-top-color',
       ],
       'card:week_number_background_color': [
         'column | card | --calendar-card-week-number-bg-color',
+        'column-lanes | card | --calendar-card-week-number-bg-color',
         'grid | card | --calendar-card-week-number-bg-color',
+        'list-lanes | card | --calendar-card-week-number-bg-color',
         'list-month-week | card | --calendar-card-week-number-bg-color',
         'list-separators | card | --calendar-card-week-number-bg-color',
         'list-week-numbers | card | --calendar-card-week-number-bg-color',
@@ -539,7 +594,9 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       ],
       'card:week_separator_color': [
         'column | column-separator column-separator-week | background-color',
+        'column-lanes | column-separator column-separator-week | background-color',
         'grid | grid-separator grid-separator-week | --calendar-card-grid-rule-paint',
+        'list-lanes | week-separator | border-top-color',
         'list-separators | week-separator | border-top-color',
         'list-week-numbers | separator-cell | --separator-border-color',
       ],

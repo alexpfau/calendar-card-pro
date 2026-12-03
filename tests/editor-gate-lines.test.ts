@@ -11,12 +11,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { chipFields } from '../src/rendering/editor/chips';
-import {
-  type FieldId,
-  type IndexedField,
-  fieldLabel,
-  universeIndex,
-} from '../src/rendering/editor/field-index';
+import { type FieldId, type IndexedField, fieldLabel } from '../src/rendering/editor/field-index';
 import {
   ENTRY_GATES,
   GATES,
@@ -26,6 +21,7 @@ import {
   whenText,
 } from '../src/rendering/editor/gates';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+import { universeIndex } from '../src/rendering/editor/universe';
 import { WORKSPACES } from '../src/rendering/editor/workspace';
 
 /** Every field any scope can build, by id: the controls gates read are among them. */
@@ -111,12 +107,21 @@ describe('the gate lines’ clauses', () => {
       'open_links actions:event_hold_action': 'gate.when.no_event_actions',
       'empty_days content:show_empty_days': 'gate.when.empty_or_today',
       'empty_days content:show_empty_today': 'gate.when.empty_or_today',
+      // A lane's width and a calendar's Lane wait on Calendar Lanes.
+      'min_lane_width layout:lanes': 'gate.when.on',
+      'lane_rules layout:lanes': 'gate.when.on',
       'label_icon_color calendar:label_type': 'gate.when.label_icon',
       'label_image_size calendar:label_type': 'gate.when.label_image',
       'location_icon events:show_location': 'gate.when.location_shown',
       'location_icon calendar:show_location': 'gate.when.location_shown',
+      'countdown_refinements events:show_countdown': 'gate.when.countdown_shown',
+      'countdown_refinements calendar:show_countdown': 'gate.when.countdown_shown',
       'show_in_legend card:toolbar.show': 'gate.when.calendar_filter',
       'show_in_legend card:toolbar.legend': 'gate.when.calendar_filter',
+      'hidden_by_default card:toolbar.show': 'gate.when.calendar_filter',
+      'hidden_by_default card:toolbar.legend': 'gate.when.calendar_filter',
+      'hidden_by_default calendar:show_in_legend': 'gate.when.on',
+      'lane layout:lanes': 'gate.when.on',
       'show_weather weather:weather_entity': 'gate.when.weather_entity',
       'show_weather weather:weather.position': 'gate.when.forecast_by_event',
     });
@@ -126,6 +131,7 @@ describe('the gate lines’ clauses', () => {
     const keys = [...new Set(Object.values(clauses(ALL)))].sort();
     expect(Object.fromEntries(keys.map((key) => [key, EDITOR_STRINGS[key]]))).toEqual({
       'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
+      'gate.when.countdown_shown': 'this calendar shows countdowns',
       'gate.when.duplicates': 'duplicates are filtered',
       'gate.when.empty_days_off': 'Show Empty Days is off',
       'gate.when.empty_or_today': 'Show Empty Days or Show Today When Empty is on',
@@ -145,9 +151,9 @@ describe('the gate lines’ clauses', () => {
       'gate.when.weather_entity': 'a Weather Entity is chosen',
       'gate.when.week_numbers': 'week numbers are shown',
     });
-    // The seventeen clauses, the switch's template and the chip's, and the two whole lines around
+    // The eighteen clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(19);
+    expect(keys).toHaveLength(20);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });
@@ -160,8 +166,10 @@ describe('the gate lines’ clauses', () => {
     // Seven: three since the event parts became chips, Show Month, Show Toolbar and Show
     // Conditions Beside Events, then Show Toolbar again for Layouts in Switcher, and Month Name on
     // Rule for the name's color and size on List's month separator, then the full-size card's
-    // Show Toolbar for its controls and for its Layouts in Switcher.
-    expect(switches.length).toBe(7);
+    // Show Toolbar for its controls and for its Layouts in Switcher. Then Calendar Lanes, for its
+    // Minimum Lane Width and a calendar's Lane. Then Show in Calendar Filter, for Hidden by Default.
+    // Then Calendar Lanes again, for the line between two lanes.
+    expect(switches.length).toBe(11);
     expect(unclaused(ALL)).toEqual([]);
   });
 

@@ -7,6 +7,7 @@ import {
   ENTITY_TRISTATE_DEFAULT,
   ENTITY_TRISTATE_STORED,
   ENTITY_TRISTATE_VALUES,
+  HIDDEN_BY_DEFAULT,
   INHERIT,
   LABEL_ICON_SOURCE,
   LABEL_IMAGE_SIZE,
@@ -22,6 +23,7 @@ import {
 import { entityIdOf, isSet } from './synthetic';
 import { deepEqual } from './value';
 import * as Config from '../../config/config';
+import { COUNTDOWN_ONCE_PER_DAY } from '../../config/constants';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import { configuredCalendarName } from '../../utils/calendar-names';
@@ -73,6 +75,13 @@ const CALENDAR_OPTIONS: Readonly<Record<string, CalendarOption>> = {
     shown: (configured) => configured !== false,
     answered: (value, shown) => (typeof value === 'boolean' ? value : shown),
     stored: (shown) => (shown === false ? false : undefined),
+  },
+  // The same, the other way round: off unless set.
+  [HIDDEN_BY_DEFAULT]: {
+    configured: Config.configuredHiddenByDefault,
+    shown: (configured) => configured === true,
+    answered: (value, shown) => (typeof value === 'boolean' ? value : shown),
+    stored: (shown) => (shown === true ? true : undefined),
   },
 };
 
@@ -352,6 +361,32 @@ export function showsLocation(
   if (view === undefined) return Boolean(config.show_location);
 
   return Boolean(ViewConfig.resolveViewOption(config as Types.Config, 'show_location', view));
+}
+
+/**
+ * Whether one calendar entry's events show countdowns in a layout: its own `show_countdown`, or
+ * the card's for that layout while it follows the card, as the card reads it
+ * (`Presentation.countdownSettings`). `once_per_day` shows them.
+ *
+ * @param entry - Entry as stored
+ * @param config - Merged configuration
+ * @param view - Layout being edited, or none for the card's own value
+ * @returns True when the entry's events show countdowns
+ */
+export function countsDown(
+  entry: string | Types.EntityConfig,
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView | undefined,
+): boolean {
+  const own = asEntityConfig(entry).show_countdown;
+  if (typeof own === 'boolean') return own;
+  if (own === COUNTDOWN_ONCE_PER_DAY) return true;
+
+  const card =
+    view === undefined
+      ? config.show_countdown
+      : ViewConfig.resolveViewOption(config as Types.Config, 'show_countdown', view);
+  return Boolean(card);
 }
 
 /**
@@ -817,6 +852,27 @@ function accentColorFor(mode: string, value: unknown, inherited: unknown): strin
  */
 function nameOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/**
+ * An entry joining a calendar the list already holds, taking the options that calendar has once
+ * ({@link CALENDAR_OPTIONS}) from it: whatever it held for them is replaced by what the calendar
+ * says, so it says what every other block of the calendar says.
+ *
+ * @param entry - The entry, already naming the calendar
+ * @param entities - The list it joins, without it
+ * @returns The entry, as a bare id where it holds nothing else
+ */
+export function adoptCalendarOptions(
+  entry: string | Types.EntityConfig,
+  entities: ReadonlyArray<string | Types.EntityConfig>,
+): string | Types.EntityConfig {
+  const id = entityIdOf(entry);
+  let next = entry;
+  for (const [key, option] of Object.entries(CALENDAR_OPTIONS)) {
+    next = withOption(next, key, option.stored(option.shown(option.configured(entities, id))));
+  }
+  return next;
 }
 
 /**

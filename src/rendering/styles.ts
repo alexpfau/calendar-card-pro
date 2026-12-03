@@ -48,8 +48,8 @@ function cardAccentColor(config: Types.Config): string {
     : String(Config.DEFAULT_CONFIG.accent_color);
 }
 
-/** A value that names something substituted at layout: a custom property, or an attribute. */
-const SUBSTITUTED = /(?:^|[^\w-])(?:var|attr)\(/i;
+/** A value that names an attribute, which no multiplication can follow. */
+const ATTRIBUTE = /(?:^|[^\w-])attr\(/i;
 
 /**
  * The share of `size` a box keeps as room at its inline edges for text set in that size, as a
@@ -58,16 +58,39 @@ const SUBSTITUTED = /(?:^|[^\w-])(?:var|attr)\(/i;
  *
  * Every size the card accepts is rewritten as a length first, as the date column's is: a
  * percentage anywhere in it as the em it is, a keyword as the length it stands for, and an
- * !important dropped. A size that names a custom property is the exception, because what it
- * holds is not known until layout, and a percentage there would make the padding a share of the
- * box's width and place the time beside a cut title by another share again. That size keeps
- * 0.125em of the box's own font, the room the box keeps for text of its own.
+ * !important dropped. A size that names a custom property is multiplied as it is, so the room is
+ * the same length on every element, the title's own and the event around it: 0.125em of the box's
+ * own font was a share of the wrong font wherever the property holds a length in another size
+ * than the box's, and left the box that clips a scrolling title 1px outside its event. What it
+ * cannot follow is a property holding a percentage or a keyword, which its own font-size reads
+ * and padding does not: there the room is a share of the box's width.
  *
  * @param size - A font size option, as `toValidFontSize` leaves it
  * @returns A length for padding and positioning
  */
 function inlineRoom(size: string): string {
-  return SUBSTITUTED.test(size) ? '0.125em' : ViewConfig.scaleFontSize(size, 0.125);
+  return ATTRIBUTE.test(size) ? '0.125em' : ViewConfig.scaleFontSize(size, 0.125);
+}
+
+/** The fonts a grid block's rows are set in, which the room of the part a covering block leaves follows. */
+const GRID_TEXT_FONTS = ['event', 'time', 'location', 'description'] as const;
+
+/**
+ * One font's term of the room for a grid block's rows. A size naming a custom property is
+ * written to a property of its own and read with a fallback: one holding a value the multiplication
+ * cannot take, or not set at all, is invalid where it is used, and in the `max()` beside the other
+ * terms it would have taken them with it.
+ *
+ * @param name - The font, as its option names it
+ * @param size - Its size
+ * @param extra - Where the property of a size naming a custom property is written
+ * @returns The term
+ */
+function sizeRoom(name: string, size: string, extra: Record<string, string>): string {
+  const room = inlineRoom(size);
+  if (!/var\(/i.test(size)) return room;
+  extra[`--calendar-card-${name}-room`] = room;
+  return `var(--calendar-card-${name}-room, 0.125em)`;
 }
 
 /**
@@ -149,6 +172,8 @@ function dateColorProperties(config: Types.Config): Record<string, string> {
  * @returns CSS custom property names mapped to values.
  */
 export function generateCustomPropertiesObject(config: Types.Config): Record<string, string> {
+  // The rooms of a size naming a custom property, each in a property of its own (`sizeRoom`).
+  const extra: Record<string, string> = {};
   const props: Record<string, string> = {
     '--calendar-card-background-color': config.background_color,
     '--calendar-card-font-size-weekday': config.weekday_font_size,
@@ -218,14 +243,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
     // that holds it, and the largest of the four a grid block's rows are set in, for the part of
     // the block a block covering it leaves. Each is a length in the parent's font, as the size is.
     '--calendar-card-event-inline-room': inlineRoom(config.event_font_size),
-    '--calendar-card-grid-text-inline-room': `max(${[
-      config.event_font_size,
-      config.time_font_size,
-      config.location_font_size,
-      config.description_font_size,
-    ]
-      .map(inlineRoom)
-      .join(', ')})`,
+    '--calendar-card-grid-text-inline-room': `max(${GRID_TEXT_FONTS.map((name) => sizeRoom(name, config[`${name}_font_size` as const], extra)).join(', ')})`,
     // How much of the 0.2em under a labeled title is a margin, outside the cut, rather than
     // padding inside it. All of it with a limit, so no piece of a hidden line shows there; none
     // without one, where nothing is hidden and a mark below the line keeps the room.
@@ -367,6 +385,9 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
   if (config.event_background_opacity > 0) {
     props['--calendar-card-event-accent-side-radius'] = 'var(--calendar-card-event-border-radius)';
     props['--calendar-card-event-accent-bar-inset'] = '4px';
+    // A list or column event's text stops this far short of the tint's end, as it starts 12px past the
+    // bar; see `.column-events > .event` in the stylesheet.
+    props['--calendar-card-event-text-end'] = '12px';
     if (ColorMix.supportsColorMix()) {
       props['--calendar-card-event-wash-hover'] =
         'color-mix(in srgb, currentColor 6%, transparent)';
@@ -399,6 +420,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
     props[property] = ColorMix.floorColor(value);
   }
 
+  Object.assign(props, extra);
   return props;
 }
 
@@ -529,17 +551,27 @@ export const cardStyles = css`
       calc(var(--calendar-card-spacing-additional) + 16px) 16px;
   }
 
-  /* Everything in the card inherits the pointer, and a touch browser paints its tap highlight
-     over the largest element under the finger that still shows one, in that element's highlight
-     color. From any control inside, a toolbar button as much as a day, that element is ha-card,
-     so each tap on a control on a touch screen washed the whole card in the browser's gray, as
-     though the card had been tapped, and a tap on the card drew the gray under its ripple. The
-     controls' own transparent highlight never applied, because the color is the highlighted
-     element's. The ripple is the card's answer to a press and each control answers for itself,
-     so the card takes no highlight at all. */
+  /* Each control answers a press with a wash or a ripple of its own, so the card takes no tap
+     highlight at all, and every control inherits that. A touch browser paints its highlight
+     over the element a press lands on, in that element's highlight color: Chromium the largest
+     element under the finger that still shows a hand cursor, WebKit on iOS the nearest one that
+     answers a click. Without a color of the card's own that is the page's, Home Assistant's
+     faint gray on a dashboard, and every press drew a gray box with square corners under the
+     control's own rounded wash.
+
+     Everything in a card with a tap of its own inherits the pointer, so there the highlighted
+     element is ha-card from any control inside, a toolbar button as much as a day: each tap on
+     a control washed the whole card in the browser's gray, as though the card had been tapped,
+     and a tap on the card drew the gray under its ripple. The controls' own transparent
+     highlight never applied, because the color is the highlighted element's. The panels the
+     card opens over the page take none either (shellStyles in popover-shell.ts, and the
+     overlay). */
+  ha-card {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   ha-card.card-interactive {
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
 
   /* A card a swipe pages hands the browser only vertical panning where a swipe can start, which
@@ -1609,14 +1641,15 @@ export const cardStyles = css`
     margin-block: -0.5em;
   }
 
-  /* The month, a chip's name, a day's weather in column and grid view, and a month day list's name
-     cut their text at their inline edges too, and keep the room event text keeps there, so a mark
-     or a letter leaning past the first or last letter is drawn whole; see "Marks above and below
-     the line". */
+  /* The month, a chip's name, a day's weather in column and grid view, a month day list's name and
+     a lane's name cut their text at their inline edges too, and keep the room event text keeps
+     there, so a mark or a letter leaning past the first or last letter is drawn whole; see "Marks
+     above and below the line". */
   .toolbar-month-text,
   .legend-chip-label,
   .column-date-content .weather,
-  .month-day-list-fit {
+  .month-day-list-fit,
+  .lane-name {
     padding-inline: var(--calendar-card-inline-room);
     margin-inline: calc(-1 * var(--calendar-card-inline-room));
   }
@@ -2531,6 +2564,20 @@ export const cardStyles = css`
     position: relative;
   }
 
+  /* Room at a list or column event's end for its text. Without it a title ran to the tint's edge, where
+     the start side keeps 12px clear of the bar, and a title that scrolls (scroll_long_titles) ran
+     on past the event: .summary pads itself by the inline room and takes it back with a negative
+     margin, so the box that clips it stands that far outside the event. Untinted, the room itself
+     keeps the clip box inside the event, and costs a title 1 or 2px of its line. It is the room at
+     the title's size (--calendar-card-event-row-room), since this box is set in the card's font,
+     where the summary's margin is taken back in the event font's. Tinted, the card
+     writes --calendar-card-event-text-end, which is the start side's 12px. */
+  /* Listed in this order, so the rule above keeps its selector list to itself (accent-bar.test.ts). */
+  .column-events > .event,
+  td.event {
+    padding-inline-end: var(--calendar-card-event-text-end, var(--calendar-card-event-row-room));
+  }
+
   /* ===== The ink an accent-colored event writes its text in =====
    *
    * The raw accent is not a text color. macOS Calendar spends an event's color three ways
@@ -2590,6 +2637,55 @@ export const cardStyles = css`
       --calendar-card-accent-ink: oklab(
         from
           color-mix(in oklab, var(--calendar-card-accent-ink-source) 45%, var(--primary-text-color))
+          l calc(a * 2.2) calc(b * 2.2)
+      );
+    }
+  }
+
+  /* ===== A banner title in its calendar's own color =====
+   *
+   * A banner, and a wide month's bar, sits on a 20% tint of the calendar's accent, so a color
+   * the calendar sets for its text is no more a text color there than the accent is: a light
+   * color on a light theme, or a dark one on a dark theme, vanishes into the tint. The renderer
+   * writes the calendar's color to title-ink-source on the title and marks it own-color, and
+   * the title derives its ink by the rule the accent's is derived by, in the same four tiers,
+   * so a color set for text stays legible on both themes and keeps its hue. The title derives
+   * it, not the banner: the banner's times and badge read the banner's own ink and stay as they
+   * are. A private banner's lock sits inside the title and inherits the result. Without a color
+   * the title carries no mark, and reads the card's Event Color as it always has. */
+  .grid-banner-title.own-color {
+    --calendar-card-title-ink: color-mix(
+      in srgb,
+      var(--calendar-card-title-ink-source) 30%,
+      var(--primary-text-color)
+    );
+    color: var(--calendar-card-title-ink);
+  }
+
+  /* Without color-mix() the ink is invalid, and the color with it. The floor is the theme's text
+     color, as the accent's ink falls back to it. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: var(--primary-text-color);
+    }
+  }
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: color-mix(
+        in oklab,
+        var(--calendar-card-title-ink-source) 45%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: oklab(
+        from
+          color-mix(in oklab, var(--calendar-card-title-ink-source) 45%, var(--primary-text-color))
           l calc(a * 2.2) calc(b * 2.2)
       );
     }
@@ -2771,8 +2867,18 @@ export const cardStyles = css`
    * The insets come from one property the card writes only while events are tinted,
    * --calendar-card-event-accent-bar-inset, read with the untinted values as fallbacks, so an
    * untinted card keeps its inline style. An end where two events touch is round exactly when
-   * it is inset, which is when the card is tinted: the radius there is that inset scaled up,
-   * which makes 4px fully round and leaves 0 square, so the joined line has no notches.
+   * it is inset, which is when the card is tinted: the radius there is 999px wherever the bar
+   * is inset and 0 where it is not (the inset, at most 1px, times 999), so the joined line has
+   * no notches.
+   *
+   * 999px is the radius every other round end of a bar takes, and it has to be. Where two
+   * curves of a box would overlap, the browser shrinks all four of its radii by one factor,
+   * the one the largest pair needs, and on a bar as narrow as this every pair overlaps. When
+   * the radius here was the inset times 999, the tinted 3,996px beside the 999px of a day's
+   * first or last event set that factor, and the 999px end came out a quarter of a pixel
+   * round: square at the day's two ends (backlog item 540). With one radius on every round
+   * corner, the factor leaves each at half the width. The min() sits inside the calc()
+   * because happy-dom, which the tests render in, drops a value that starts with min().
    *
    * Joined, each bar also reaches 1px past its event's bottom into the next one. Two bars that
    * only meet leave a lighter row at the join wherever the boundary falls inside a device
@@ -2813,7 +2919,7 @@ export const cardStyles = css`
     width: 0;
     border-inline-start: var(--calendar-card-line-width-vertical) solid
       var(--calendar-card-event-accent-bar-color);
-    border-radius: calc(var(--calendar-card-event-accent-bar-inset, 0px) * 999);
+    border-radius: calc(min(var(--calendar-card-event-accent-bar-inset, 0px), 1px) * 999);
     pointer-events: none;
   }
 
@@ -3064,9 +3170,14 @@ export const cardStyles = css`
   /* No font-size: the title inherits event_font_size from .summary, which every view draws
      it inside, and font-size-nesting.test.ts fails if one does not. Declaring it here as
      well applied a relative size twice, so 1.5em drew the title at 2.25x while the labels
-     beside it drew at 1.5x. */
+     beside it drew at 1.5x.
+
+     The weight is --calendar-card-font-weight-event, which every event title reads, so the titles
+     in one layout never drift apart (backlog item 680). A layout drawing its titles at another
+     weight sets the property once on what holds them, as the wide Month does on its weeks. List's
+     all-day title pill is the one title that keeps a weight of its own (.allday-title-pill). */
   .event-title {
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     padding-bottom: 2px;
@@ -3238,6 +3349,13 @@ export const cardStyles = css`
   .summary-scroll[data-scroll-labels] > :not(.event-title) {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  /* Wrapping between a label's words, never inside one. The events area hyphenates, which in a
+     language with hyphenation lets a narrow row shrink a label below its widest word: "Da- / vid"
+     in a slim Grid block, the title beside it squeezed to nothing all the same. */
+  .summary-scroll > .calendar-label {
+    hyphens: manual;
   }
 
   /* The label hanging indent above is for wrapped lines and does nothing useful on
@@ -3459,11 +3577,25 @@ export const cardStyles = css`
     margin-inline-end: 4px;
   }
 
+  /* Until a picture has loaded it has no shape of its own, and width: auto made it 0 wide, so a
+     row was laid out without it and again once it came. It keeps a square till then, the shape
+     the hanging indent above already assumes, and takes its own once known. A browser that has
+     to fetch the picture again, as a phone may on every layout switch, then lays the row out
+     once. Grid measures a title against this box while the picture loads (imagesReady in
+     grid-title-fit.ts). */
   .label-image {
     height: var(--calendar-card-label-image-size, 1em);
     width: auto;
+    aspect-ratio: auto 1 / 1;
     vertical-align: middle;
     margin-inline-end: 4px;
+  }
+
+  /* One that failed to load has no shape to wait for, and is drawn as the browser draws a broken
+     picture: held to the square, Chromium squeezed its alt text, a person's name, into it in a
+     flex row (markPictureFailed in leaves.ts). */
+  .label-image[data-label-failed] {
+    aspect-ratio: auto;
   }
 
   .event-weather {
@@ -3746,6 +3878,34 @@ export const cardStyles = css`
     white-space: normal;
     overflow-wrap: break-word;
     text-align: end;
+  }
+
+  /* Time left with the progress bar after it, ending a running event's time row (leaves.ts
+     countdownWithBar). One box, so on a narrow card the two move to the next line together. It
+     takes the end margins a lone countdown or bar takes there, and between the two the 8px gap
+     the time row keeps between its items. Like a lone countdown it stays one line while it fits
+     and wraps its words only past that; the bar never shrinks. Only the row under the title draws
+     it: beside the title, and in column view, time left joins the time text instead. */
+  .time-location .time-left-run {
+    display: flex;
+    align-items: center;
+    column-gap: 8px;
+    flex-shrink: 0;
+    max-width: 100%;
+    margin-inline-start: auto;
+    margin-inline-end: 12px;
+  }
+
+  .time-location .time-left-run > .time-countdown {
+    margin-inline: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: end;
+  }
+
+  .time-location .time-left-run > .progress-bar {
+    flex-shrink: 0;
+    margin-inline: 0;
   }
 
   .location {
@@ -4169,6 +4329,20 @@ export const cardStyles = css`
     border-radius: 2px;
   }
 
+  /* A press washes the link's words as a press on an event washes the event, in the card's pressed
+     color at 16%. A row draws its links only while a press on its event runs nothing
+     (rowLinksOn), so nothing else answers. Without color-mix() the wash is a neutral gray. */
+  .event-link:active {
+    border-radius: 2px;
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .event-link:active {
+      background-color: rgba(128, 128, 128, 0.16);
+    }
+  }
+
   /* A link past location_max_lines or description_max_lines is still a stop for the keyboard,
      so the field drops its clamp while one of its links has the keyboard's focus, rather than
      moving focus somewhere nothing shows. */
@@ -4480,6 +4654,102 @@ export const cardStyles = css`
        agree with each other, and a control with no pill anywhere returns 0. */
     vertical-align: middle;
     margin-block: -0.17em;
+    /* What an icon inside the pill is cut out in (below): the color inside the pill. The wash
+       here, which subtle and tinted draw; outline, filled and the text source name their own,
+       and without color-mix() it is the card's (at the end of the color sources). */
+    --badge-ground: var(--badge-wash);
+  }
+
+  /* A calendar's label inside the pill, ahead of its title and in the order it is written
+     (renderPillLabels in leaves.ts). An icon sits in a circle as tall as the pill's line box, so
+     the circle keeps the pill's block padding on every side and follows the curve of its end.
+     The circle takes the pill's ink and the icon is cut out of it in the color inside the pill:
+     the title's two colors, swapped, so the icon reads exactly as clearly as the words beside
+     it, in every shape and color source, where a color of its own could not. A picture is
+     cropped to the same circle. */
+  .pill-label-icon,
+  .pill-label-picture {
+    box-sizing: border-box;
+    width: 1.16em;
+    height: 1.16em;
+    border-radius: 50%;
+    vertical-align: top;
+    margin-inline-end: 0.3em;
+  }
+
+  /* The icon is drawn twice in one cell, centered. The color inside the pill need not be opaque:
+     the text source's wash is a tint of the row's color, and a card can be see-through. Drawn
+     alone over the circle, such a color would let the circle show through and the icon fade
+     away. So a copy in the page's own color lies under it, and the two together draw what the
+     eye sees inside the pill. Over an opaque ground the top copy covers the other entirely.
+     display: flex on each copy keeps a line box out of it, which would set the icon on a
+     baseline instead of the circle's center. */
+  .pill-label-icon {
+    display: inline-grid;
+    place-items: center;
+    background-color: currentColor;
+  }
+
+  .pill-label-icon > ha-icon {
+    grid-area: 1 / 1;
+    display: flex;
+    --mdc-icon-size: 0.78em;
+    margin: 0;
+  }
+
+  .pill-label-icon > .pill-label-under {
+    color: var(
+      --primary-background-color,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+  }
+
+  .pill-label-icon > .label-icon {
+    color: var(--badge-ground);
+  }
+
+  .pill-label-picture {
+    display: inline-block;
+    object-fit: cover;
+  }
+
+  /* A circle that leads the pill gives back the pill's inline padding down to its block
+     padding, so it sits as far from the pill's end as from its top and bottom: 0.55em of
+     padding less the 0.21em it keeps. Circles side by side overlap a little less than their
+     gap, so a run of them reads as one group. */
+  .pill-labels > :is(.pill-label-icon, .pill-label-picture):first-child {
+    margin-inline-start: -0.34em;
+  }
+
+  :is(.pill-label-icon, .pill-label-picture) + :is(.pill-label-icon, .pill-label-picture) {
+    margin-inline-start: -0.1em;
+  }
+
+  .pill-labels > .calendar-label {
+    margin-inline-end: 0.25em;
+  }
+
+  /* The label ends in a space (renderPillLabels), about a quarter of an em in the fonts Home
+     Assistant ships, so its last part keeps only what it needs beyond that. */
+  .pill-labels > :is(.pill-label-icon, .pill-label-picture):last-child {
+    margin-inline-end: 0.05em;
+  }
+
+  .pill-labels > .calendar-label:last-child {
+    margin-inline-end: 0;
+  }
+
+  /* Words in a label take the title's own weight, a step above the pill's, so a label such as
+     Anna is not read as the first word of the title after it. */
+  .pill-labels > .calendar-label:not(.label-emoji) {
+    font-weight: 500;
+  }
+
+  /* A private event's lock, after the label and before Private, at the size of the words. */
+  .allday-title-pill > .private-lock {
+    --mdc-icon-size: 1em;
+    vertical-align: top;
+    margin-inline-end: 0.2em;
   }
 
   /* Center the CAPS rather than the em square, where the browser can.
@@ -4542,11 +4812,12 @@ export const cardStyles = css`
     color: var(--badge-solid);
     background-color: transparent;
     box-shadow: inset 0 0 0 1px currentColor;
+    --badge-ground: var(--calendar-card-background-color, var(--card-background-color));
   }
 
   /* The loud one, for people who want the calendar color to read as a solid chip.
 
-     Text is the CARD BACKGROUND rather than a derivation of the accent, because on a
+     Text is the theme's BACKGROUND rather than a derivation of the accent, because on a
      saturated ground the only reliably legible ink is the page's own extreme -- near-white
      on a light theme, near-black on a dark one. That inverts with the theme for free, and is
      the same choice Google Calendar exposes as Modern/Classic.
@@ -4554,14 +4825,26 @@ export const cardStyles = css`
      In sRGB this is a heuristic rather than a guarantee: it assumes a light theme's accents
      are mid-dark and a dark theme's are bright, which holds for the usual palette and fails
      for a pale yellow on a light theme. The relative-color block below replaces the heuristic with an
-     actual per-accent decision, so this rule is the floor rather than the intent. */
+     actual per-accent decision, so this rule is the floor rather than the intent.
+
+     The PAGE's background rather than the card's, because the ink has to be opaque and the
+     card's need not be: on background_color: transparent, or a theme's see-through card, the
+     card's color drew the title in nothing, and an icon in the pill with it, since its circle
+     is the ink. The page's color is on the same side of the theme as the card's, as the text
+     drawn on both says, and the icon's under-copy already trusts it to be opaque. A plain var()
+     chain, so nothing here can reach the color-function faults the tiers below are gated on
+     (#731, #742). */
   .allday-pill-filled {
-    color: var(--calendar-card-background-color, var(--card-background-color));
-    background-color: color-mix(
+    color: var(
+      --primary-background-color,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+    --badge-ground: color-mix(
       in srgb,
       var(--badge-solid) 85%,
       var(--calendar-card-background-color, var(--card-background-color))
     );
+    background-color: var(--badge-ground);
     box-shadow: none;
   }
 
@@ -4569,7 +4852,8 @@ export const cardStyles = css`
      tier below fills it. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .allday-pill-filled {
-      background-color: var(--badge-solid);
+      --badge-ground: var(--badge-solid);
+      background-color: var(--badge-ground);
     }
   }
 
@@ -4719,7 +5003,37 @@ export const cardStyles = css`
     (width: round(1px, 1px)) {
     .allday-pill-filled {
       color: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h);
-      background-color: var(--badge-solid);
+      --badge-ground: var(--badge-solid);
+      background-color: var(--badge-ground);
+    }
+
+    /* An icon in the pill takes the same step: black or white, whichever the circle it is cut
+       out of is not. The ground the rules above reconstruct is only as good as the tokens it
+       is built from, and those can be wrong about what is behind the pill: a see-through card
+       over a wallpaper, a row tinted far from the card, a theme whose page color is not the
+       page. Where the ground then lands near the circle's own color, the icon is gone. A
+       color taken from the circle itself cannot meet it. On a light wash under a dark circle,
+       or a dark wash under a light one, which are the pills almost every theme draws, black or
+       white is what the ground was anyway, so the look does not change; outline's raw accent
+       gains the most, a yellow circle reading 2.0:1 with a white icon and 10.7:1 with a black
+       one. Filled keeps its own fill, which is opaque and which its circle, set by this very
+       step, already contrasts with. Below this gate the reconstructed ground stands.
+       The alpha is written out because a relative color keeps its origin's: a title color of
+       rgba(0, 0, 0, 0.57) made the white a 57% white, gray over the copy under it. */
+    .allday-title-pill {
+      --badge-cut: oklch(from var(--badge-ink) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
+    }
+
+    .allday-title-pill.allday-pill-outline {
+      --badge-cut: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
+    }
+
+    .allday-title-pill.allday-pill-filled {
+      --badge-cut: var(--badge-ground);
+    }
+
+    .pill-label-icon > .label-icon {
+      color: var(--badge-cut);
     }
   }
 
@@ -4785,6 +5099,30 @@ export const cardStyles = css`
     .allday-badge.allday-source-text,
     .allday-title-pill.allday-source-text {
       --badge-wash: rgba(128, 128, 128, 0.26);
+    }
+  }
+
+  /* The text source's wash is a veil rather than a color (above), and an icon cannot be cut out
+     in a veil: drawn over the circle, it lets the circle's ink through, and the icon is gone.
+     So the icon takes the same veil laid over the card. A row tinted by
+     event_background_opacity shows through the pill's veil but not through this one, so there
+     the icon is a shade lighter than the pill around it, which costs it nothing in legibility.
+     Outline and filled keep their own ground. */
+  .allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted) {
+    --badge-ground: color-mix(
+      in srgb,
+      var(--badge-source) 14%,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+  }
+
+  /* Without color-mix() every wash is a translucent gray, so an icon in the pill is cut out in
+     the card itself; filled keeps its solid fill, which it has there too. After the text
+     source's ground above, which this has to replace. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .allday-title-pill:not(.allday-pill-filled),
+    .allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted) {
+      --badge-ground: var(--calendar-card-background-color, var(--card-background-color));
     }
   }
 
@@ -6070,6 +6408,744 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
+  /* ===== LANES IN LIST AND COLUMN VIEW =====
+
+     With lanes on, each calendar, or each lane an entry's lane names, keeps a fixed place in
+     every day: a column beside the dates in list view, a row across the days in column view.
+     Grid view divides its hours instead and draws no header (see Grid view).
+
+     A lane's header is its label, the picture, icon or text its events carry, or its initial in
+     a circle of its color where it has none, then its name. The name is what a screen reader
+     reads, and each event in the lane is described by it; the label is for the eye. Where a
+     header narrows the name goes first and then the label, by container queries on the header
+     itself, so lanes are told apart for as long as anything fits. */
+  .lane-header {
+    container-type: inline-size;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 2px 2px;
+    overflow: hidden;
+    font-size: var(--calendar-card-font-size-weekday);
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--primary-text-color);
+  }
+
+  /* As tall as a picture whatever the label, so an icon, an emoji or a letter sits on the line a
+     picture's center does, and every name in the row starts at one height. */
+  .lane-label {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    max-width: 100%;
+    min-height: 2.25em;
+  }
+
+  /* A picture is drawn round, as a face over a lane reads, ringed in the lane's color. The
+     header's padding holds the ring, which its clip would otherwise cut. */
+  .lane-label > .label-image,
+  .lane-initial {
+    width: 2.25em;
+    height: 2.25em;
+    margin: 0;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--calendar-card-lane-accent);
+  }
+
+  .lane-label > .label-image {
+    object-fit: cover;
+  }
+
+  .lane-label > .label-icon {
+    --mdc-icon-size: 1.75em;
+    margin: 0;
+    color: var(--calendar-card-lane-accent);
+  }
+
+  .lane-label > .calendar-label {
+    margin: 0;
+    font-size: 1.25em;
+  }
+
+  .lane-initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--calendar-card-lane-accent);
+    color: var(--text-primary-color, #fff);
+    font-weight: 600;
+  }
+
+  .lane-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A header hides only a label too wide for it, and a name only a name too long for it, so
+     both cut along the inline axis alone, and the marks Thai sets above and below a name are
+     drawn whole; see "Marks above and below the line". */
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .lane-header {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+
+    .lane-name {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+
+  @container (max-width: 56px) {
+    .lane-name {
+      display: none;
+    }
+  }
+
+  @container (max-width: 20px) {
+    .lane-label {
+      display: none;
+    }
+  }
+
+  /* A press on a lane's part of a day, where it adds an event in the lane's calendar or runs the
+     day's tap, washes that part, as a press on a day washes its date. Laid as an image, so a date
+     pinned on its own ground while the lanes scroll keeps that ground under the wash. */
+  .lane-cell[data-add-pressed],
+  .lane-day[data-add-pressed] > .date-column {
+    --calendar-card-lane-wash: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+    background-image: linear-gradient(
+      var(--calendar-card-lane-wash),
+      var(--calendar-card-lane-wash)
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .lane-cell[data-add-pressed],
+    .lane-day[data-add-pressed] > .date-column {
+      --calendar-card-lane-wash: rgba(128, 128, 128, 0.16);
+    }
+  }
+
+  /* ----- List view: a column per lane -----
+
+     One grid: the date column, then a column per lane, its tracks written inline. The row naming
+     the lanes and each day are subgrids across it, so every day's lanes stand under their headers
+     and a day's row is as tall as its fullest lane. The rules between days, weeks and months
+     span the whole row, as in the plain list.
+
+     Side by side the lanes share the width. Where they scroll (lane-matrix-scrolls), each keeps
+     min_lane_width and the events area scrolls sideways under the dates, which stay at its
+     start, and under the row naming the lanes, which stays at its top while the area scrolls
+     down; the card carries lanes-scroll then. */
+  .lane-matrix {
+    display: grid;
+    column-gap: var(--calendar-card-lane-gap);
+    align-items: stretch;
+  }
+
+  .lane-matrix-scrolls {
+    min-width: min-content;
+  }
+
+  .lane-matrix > .lane-heads,
+  .lane-matrix > .lane-day {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+
+  .lane-matrix > .separator,
+  .lane-matrix > .week-separator,
+  .lane-matrix > .month-separator,
+  .lane-matrix > .week-row-table {
+    grid-column: 1 / -1;
+  }
+
+  /* A rule between days stretches to its row, from its start margin to the last lane's end, as the
+     band does; its plain-list width of 100% would run it past both by that margin. */
+  .lane-matrix > .separator,
+  .lane-matrix > .week-separator,
+  .lane-matrix > .month-separator {
+    width: auto;
+  }
+
+  /* Positioned and isolated for its band, which it draws under its headers ("The ledger"). */
+  .lane-matrix > .lane-heads {
+    grid-row: 1;
+    position: relative;
+    isolation: isolate;
+    align-items: end;
+    padding-block: var(--calendar-card-lane-band-pad-top) var(--calendar-card-lane-band-pad-bottom);
+  }
+
+  /* As tall as the headers, so where the lanes scroll it covers them as they pass the dates. */
+  .lane-matrix > .lane-heads > .lane-corner {
+    align-self: stretch;
+  }
+
+  /* The first week's number, over the dates in the row naming the lanes (renderLaneWeekNumber),
+     placed outright as that row is. A date's width and inline paddings keep the date column as
+     wide as it was and center the number over the dates; the bottom padding, the band's and a
+     header's 2px, sets it level with the names. A press beside it reaches the corner. It
+     scrolls with the days, drawn over a pinned row as it leaves, and stays at the start while
+     the lanes scroll. */
+  .lane-matrix > .lane-week-number {
+    grid-area: 1 / 1;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    width: var(--calendar-card-date-column-width);
+    padding-inline-start: 16px;
+    padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 2px);
+    pointer-events: none;
+  }
+
+  .lane-matrix > .lane-week-number > .week-number {
+    flex: none;
+    margin-inline: auto;
+    pointer-events: auto;
+  }
+
+  .lane-matrix-scrolls > .lane-week-number {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+  }
+
+  .lane-matrix > .lane-heads[data-pinned] + .lane-week-number {
+    z-index: 3;
+  }
+
+  /* Each day keeps the space after it a day table keeps, the last one too, so the lines down the
+     lanes end that far under the last event, as they start that far over the first. */
+  .lane-matrix > .lane-day {
+    margin-bottom: var(--calendar-card-day-spacing);
+  }
+
+  /* The date stays as tall as its row, as a list's date cell does, and its content moves inside
+     it for date_vertical_alignment (see the date column's comment). It keeps 8px inside the band's
+     edge, which starts 8px in, and 8px from the line beside the dates (the ledger, below), so it
+     stands in the middle between them, as an event keeps 8px from every line. */
+  .lane-matrix > .lane-day > .date-column {
+    display: flex;
+    flex-direction: column;
+    justify-content: var(--calendar-card-lane-date-justify, center);
+    padding-inline-start: 16px;
+    padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+  }
+
+  .lane-matrix > .lane-day > .lane-cell {
+    min-width: 0;
+  }
+
+  /* What belongs to no lane, the "No events" notice, runs across them all; on a day whose lanes
+     are all empty it lies over them and lets a press through to the lane under it. */
+  .lane-matrix > .lane-day > .date-column {
+    grid-area: 1 / 1;
+  }
+
+  .lane-matrix > .lane-day > .lane-across {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  .lane-matrix > .lane-day > .lane-over {
+    grid-row: 1;
+    pointer-events: none;
+  }
+
+  /* A day with nothing in any lane says so quietly: its words alone, without the accent bar or
+     the tint an event row has, since the notice is no event and belongs to no lane's color. The
+     same in Columns' lanes below. A row of an event whose lane is not drawn keeps its look. */
+  .lane-matrix > .lane-day > .lane-across .event:has(.empty-day-title),
+  .column-grid.with-lanes .column-lanes > .lane-across .event:has(.empty-day-title) {
+    background-color: transparent !important;
+  }
+
+  .lane-matrix > .lane-day > .lane-across .event:has(.empty-day-title) > .event-accent-bar,
+  .column-grid.with-lanes
+    .column-lanes
+    > .lane-across
+    .event:has(.empty-day-title)
+    > .event-accent-bar {
+    display: none;
+  }
+
+  /* While the lanes scroll, the notice keeps beside the dates rather than sliding under them with
+     the lanes, and no wider than what the events area shows beside them, short of the 24px fade
+     at its edge (data-lanes-beyond below), so a long text wraps there. The card writes where the
+     dates end and how wide the area is (_pinLaneNotice). */
+  .lane-matrix-scrolls > .lane-day > .lane-over > .day-table {
+    position: sticky;
+    inset-inline-start: calc(
+      var(--calendar-card-lane-date-end, 0px) + var(--calendar-card-lane-gap)
+    );
+    width: max-content;
+    max-width: calc(
+      var(--calendar-card-lane-room, 100%) - var(--calendar-card-lane-date-end, 0px) - var(
+          --calendar-card-lane-gap
+        ) -
+        24px
+    );
+  }
+
+  /* While the lanes scroll, the dates stay at the area's start on their own ground, and the
+     events area takes the sideways scroll: one scroller for both directions, so the dates stay
+     put across it and the header row up it. The area fades at the edge more lanes lie past,
+     which the card marks as the area scrolls. */
+  ha-card.lanes-scroll .content-container {
+    overflow-x: auto;
+  }
+
+  .lane-matrix-scrolls > .lane-day > .date-column,
+  .lane-matrix-scrolls > .lane-heads > .lane-corner {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    background-color: var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  .lane-matrix-scrolls > .week-row-table .week-number-cell,
+  .lane-matrix-scrolls > .month-separator-labeled > .month-separator-label {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+  }
+
+  /* A title keeps room at its inline edges for marks that lean past it (see Marks above and below
+     the line), which past the last lane the scrolling events area turned into scroll range of its
+     own, and a fade left over the last lane until that room too had scrolled by. Cut where the
+     lanes end, as the area's overflow-x: hidden cuts it in every layout that does not scroll.
+     Behind the same gate as the boxes below that cut one axis, since Safari 16 paints no text in
+     such a box, and with no hidden overflow outside it: that would make the matrix a scroll
+     container, and the dates and the notice would stick to it rather than to the area. Without
+     the gate the 2px still scroll, as they always did. */
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .lane-matrix-scrolls {
+      overflow-x: clip;
+    }
+  }
+
+  /* The area's first 8px, where nothing starts (the band, the dates and the days' rules all begin
+     past it), is cut while the lanes scroll, so a day's rule scrolled under the dates never shows
+     before the band's rounded start. */
+  ha-card.lanes-scroll .content-container {
+    -webkit-mask-image: linear-gradient(to right, transparent 8px, #000 8px);
+    mask-image: linear-gradient(to right, transparent 8px, #000 8px);
+  }
+
+  ha-card.lanes-scroll .content-container:dir(rtl) {
+    -webkit-mask-image: linear-gradient(to left, transparent 8px, #000 8px);
+    mask-image: linear-gradient(to left, transparent 8px, #000 8px);
+  }
+
+  ha-card.lanes-scroll .content-container[data-lanes-beyond] {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+  }
+
+  ha-card.lanes-scroll .content-container[data-lanes-beyond]:dir(rtl) {
+    -webkit-mask-image: linear-gradient(
+      to left,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to left,
+      transparent 8px,
+      #000 8px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+  }
+
+  /* The row naming the lanes stays at the top of a scrolling events area (head-pin.ts). */
+  .lane-matrix > .lane-heads[data-pinned] {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  .lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell * {
+    scroll-margin-top: var(--calendar-card-pinned-head-height, 0px);
+  }
+
+  /* ----- Column view: a row per lane -----
+
+     A track at the start names each lane's row, its width written inline. Each day column spans
+     the day header's row and every lane's as a subgrid, so a lane's cells line up across the
+     days, and a rule over each lane's row sets the lanes apart. */
+  .column-grid.with-lanes > .day-column {
+    display: grid;
+    grid-template-rows: subgrid;
+    align-content: start;
+  }
+
+  .column-grid.with-lanes .column-lanes {
+    display: contents;
+  }
+
+  .column-grid.with-lanes > .lane-header,
+  .column-grid.with-lanes .column-lanes > .lane-cell {
+    padding-block: var(--calendar-card-lane-row-pad-top) var(--calendar-card-lane-row-pad-bottom);
+  }
+
+  /* The room a picture's ring takes above it, as a header's own padding keeps elsewhere, so the
+     ring's edge and a lane's first event start level: the top of a tinted event, or of an
+     untinted one's accent bar, which stands 2px in (.event-first > .event-accent-bar). Only a
+     tint writes the bar's inset. Its start takes what the rail's gutter adds at its end, so a
+     picture and a name stand in the middle between the band's edge and the rail, as List's dates
+     do. */
+  .column-grid.with-lanes > .lane-header {
+    grid-column: 1;
+    justify-content: flex-start;
+    padding-top: calc(
+      var(--calendar-card-lane-row-pad-top) +
+        4px - min(var(--calendar-card-event-accent-bar-inset, 0px), 2px)
+    );
+    padding-inline-start: calc(2px + (var(--calendar-card-column-gap) - 1px) / 2);
+  }
+
+  /* The track is 72px, too narrow for many a name on one line, so a name takes two before it is
+     cut short, broken between words where it can be: "Trash pickup" whole rather than
+     "Trash pic…". */
+  .column-grid.with-lanes > .lane-header > .lane-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    /* Room inside the clamp for marks above the first line, as a clamped title keeps; see "Marks
+       above and below the line". */
+    padding-top: 0.375em;
+    margin-top: -0.375em;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .column-grid.with-lanes .column-lanes > .lane-cell {
+    min-width: 0;
+  }
+
+  /* A day's "No events" notice runs down every lane's row, over the empty cells, and lets a
+     press through to the lane under it. */
+  .column-grid.with-lanes .column-lanes > .lane-across {
+    grid-row: 2 / -1;
+    grid-column: 1;
+    pointer-events: none;
+  }
+
+  /* ----- The ledger: band, lines and rail -----
+
+     One language for both layouts, the matrix turned. The row across the top, the lanes' names in
+     List and the days' dates in Columns, sits on a band of the card's own ground, closed by the
+     card's header rule (the 18% one Grid and Month draw under their headers). A light line runs
+     between two lanes, unbroken from the band to the last day (lane_separator_*, the card's rule
+     between parts of one whole, as Month's cells and Grid's hour lines). A rail in the header
+     rule's color stands between the row headers, List's dates and Columns' names, and the first
+     lane or day. Days are ruled as they always were, by the day, week and month rules a card sets,
+     or where it sets no day rule by a quiet one in the header rule's color (LANE_DAY_RULE).
+
+     No line crosses the band: List's lines start under it, and Columns' day lines run down the
+     lanes under it. Each line is an element of its own laid over the grid (renderLaneRules), so it
+     runs the whole way through rather than a piece per day, and a day's rule, drawn later, crosses
+     it. The lines sit in the middle of the gaps, so an event, its accent bar and a to-do's ring
+     keep the same room from the line on either side of them. */
+  .lane-matrix,
+  .column-grid.with-lanes {
+    --calendar-card-lane-paper: var(--calendar-card-background-color, var(--card-background-color));
+    --calendar-card-lane-band: color-mix(
+      in srgb,
+      var(--primary-text-color) 3%,
+      var(--calendar-card-lane-paper)
+    );
+    --calendar-card-lane-head-rule: color-mix(
+      in srgb,
+      var(--primary-text-color) 18%,
+      var(--calendar-card-lane-paper)
+    );
+    --calendar-card-lane-band-radius: 10px;
+    --calendar-card-lane-band-pad-top: 8px;
+    --calendar-card-lane-band-pad-bottom: 8px;
+    --calendar-card-lane-row-pad-top: 9px;
+    --calendar-card-lane-row-pad-bottom: 8px;
+    isolation: isolate;
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .lane-matrix,
+    .column-grid.with-lanes {
+      --calendar-card-lane-band: transparent;
+      --calendar-card-lane-head-rule: var(--divider-color);
+    }
+  }
+
+  .lane-matrix {
+    position: relative;
+  }
+
+  /* List's band: the row naming the lanes, from where the days' rules start to the card's end. */
+  .lane-matrix > .lane-heads::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: 8px 0;
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+    border-start-end-radius: var(--calendar-card-lane-band-radius);
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* Each line from the band's foot to the last day, in the middle of the gap before its lane. */
+  .lane-matrix > :is(.lane-rule, .lane-rail) {
+    position: absolute;
+    grid-row: 2 / auto;
+    inset-block: 0;
+    pointer-events: none;
+  }
+
+  .lane-matrix > .lane-rule {
+    inset-inline-start: calc(
+      -0.5 * (var(--calendar-card-lane-gap) + var(--calendar-card-lane-separator-width))
+    );
+    inline-size: var(--calendar-card-lane-separator-width);
+    background-color: var(--calendar-card-lane-separator-color);
+  }
+
+  .lane-matrix > .lane-rail {
+    inset-inline-start: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
+    inline-size: 1px;
+    background-color: var(--calendar-card-lane-head-rule);
+  }
+
+  /* The days' rules are drawn over the lines between lanes, as they cross them, and over the
+     dates' ground while the lanes scroll, so they still run the card's whole width. */
+  .lane-matrix > :is(.separator, .week-separator, .month-separator, .week-row-table) {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* A lane's events keep 8px from the line on either side, half the gap and this, as Columns'
+     keep from the lines above and below their row (--calendar-card-lane-row-pad-*, less the
+     line itself). */
+  .lane-matrix > .lane-day > .lane-cell {
+    padding-inline: calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2);
+  }
+
+  /* The last lane has no line after it: its events end where the band and the toolbar do. Its
+     header moves its middle as far as that moves the events', keeping 2px for a picture's ring. */
+  .lane-matrix > .lane-day > .lane-cell:not(:has(~ .lane-cell)) {
+    padding-inline-end: 0;
+  }
+
+  .lane-matrix > .lane-heads > .lane-header:last-child {
+    padding-inline-start: calc(2px + 8px - (var(--calendar-card-lane-gap) - 1px) / 2);
+  }
+
+  /* The first day keeps the room under the band's rule that every later day keeps under its own
+     (day_spacing), so the page has one rhythm from the band down. On the date and on each lane's
+     part rather than on the row, so the dates' ground covers it where the lanes scroll. */
+  .lane-matrix > .lane-heads + .lane-day > *,
+  .lane-matrix > .lane-heads + .lane-week-number + .lane-day > * {
+    padding-top: var(--calendar-card-day-spacing);
+  }
+
+  /* While the lanes scroll under the dates, the dates' ground covers what passes under it,
+     the lines included, down to the next date, and the rail stays with the dates. The corner
+     over them carries the band's start, with its rounded corner and its rule. Each date's ground
+     reaches past the rows to the next date (its tail): under the date, and in the strip beside it
+     that carries the rail. What stands between two dates, a rule, a week's row or a month's
+     name, is drawn over that ground, as the next date is over the little the tail overshoots. */
+  .lane-matrix-scrolls > .lane-rail {
+    display: none;
+  }
+
+  .lane-matrix-scrolls > .lane-day > .date-column::before {
+    content: '';
+    position: absolute;
+    inset-block: 100% calc(-1 * var(--calendar-card-lane-date-tail, 0px));
+    inset-inline: 0;
+    background-color: var(--calendar-card-lane-paper);
+    pointer-events: none;
+  }
+
+  .lane-matrix-scrolls > .lane-day > .date-column::after {
+    content: '';
+    position: absolute;
+    inset-block: 0 calc(-1 * var(--calendar-card-lane-date-tail, 0px));
+    inset-inline-end: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
+    inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+    box-sizing: border-box;
+    border-inline-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-paper);
+    pointer-events: none;
+  }
+
+  /* The tail by what follows the day: its own day_spacing below it, then a day's rule and the
+     day_spacing under it, a week's or a month's rule with the spacing either side (one and one and
+     a half times day_spacing, SEPARATOR_SPACING), or a week's row. Half an em, or a name's line,
+     over what a rule's width and a row's height can be, which the next date covers. */
+  .lane-matrix-scrolls > .lane-day {
+    --calendar-card-lane-date-tail: var(--calendar-card-day-spacing);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .separator) {
+    --calendar-card-lane-date-tail: calc(2 * var(--calendar-card-day-spacing) + 0.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .week-separator) {
+    --calendar-card-lane-date-tail: calc(3 * var(--calendar-card-day-spacing) + 0.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .month-separator) {
+    --calendar-card-lane-date-tail: calc(4 * var(--calendar-card-day-spacing) + 0.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .month-separator-labeled) {
+    --calendar-card-lane-date-tail: calc(4 * var(--calendar-card-day-spacing) + 2em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .week-row-table) {
+    --calendar-card-lane-date-tail: calc(var(--calendar-card-day-spacing) + 2em);
+  }
+
+  .lane-matrix-scrolls > .lane-day:has(+ .week-row-table .month-separator-labeled) {
+    --calendar-card-lane-date-tail: calc(var(--calendar-card-day-spacing) + 3.5em);
+  }
+
+  .lane-matrix-scrolls > .lane-heads > .lane-corner {
+    margin-block: calc(-1 * var(--calendar-card-lane-band-pad-top))
+      calc(-1 * var(--calendar-card-lane-band-pad-bottom));
+  }
+
+  .lane-matrix-scrolls > .lane-heads > .lane-corner::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 8px 0;
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* And the strip beside it, up to where the rail runs below, so a header passing under the
+     dates is cut where an event is. */
+  .lane-matrix-scrolls > .lane-heads > .lane-corner::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
+    inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+    box-sizing: border-box;
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* Columns' band: the week numbers' row and the day headers', across the lane track and every
+     day, under everything else in the grid. It reaches up into the grid's own top padding, so the
+     dates keep the room from its top that List's pictures keep from List's, and down by its rule
+     into the first lane's row, whose first pixel it takes as every other lane's rule takes its
+     row's, so the first lane keeps the room under it the others do. The headers end the same room
+     above that rule as List's names do (a header's padding, and the pixel the rule leaves). */
+  .column-grid.with-lanes {
+    padding-block-start: calc(var(--calendar-card-lane-band-pad-top) + 1px);
+  }
+
+  .column-grid.with-lanes > .day-column > .column-day-header {
+    padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 1px);
+  }
+
+  .column-grid.with-lanes > .lane-band {
+    grid-area: 1 / 1 / 3 / -1;
+    align-self: stretch;
+    margin-block-start: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px));
+    margin-block-end: -1px;
+    z-index: -1;
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+    border-start-end-radius: var(--calendar-card-lane-band-radius);
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  .column-grid.with-lanes > :is(.lane-rule, .lane-rail) {
+    pointer-events: none;
+  }
+
+  /* Each lane's line along the top of its row, across the lane track and every day. */
+  .column-grid.with-lanes > .lane-rule {
+    align-self: start;
+    block-size: var(--calendar-card-lane-separator-width);
+    background-color: var(--calendar-card-lane-separator-color);
+  }
+
+  /* The rail in the gutter before the first day, down every lane's row, drawn over the lanes'
+     lines it crosses so their meeting is not darker than either. */
+  .column-grid.with-lanes > .lane-rail {
+    position: relative;
+    z-index: 1;
+    align-self: stretch;
+    justify-self: start;
+    inline-size: 1px;
+    margin-inline-start: calc(-0.5 * (var(--calendar-card-column-gap) + 1px));
+    background-color: var(--calendar-card-lane-head-rule);
+  }
+
+  /* The lines down the days start under the band's rule rather than on it, whose pixel the first
+     lane's row lends the band, so where they meet is no darker than either. */
+  .column-grid.with-lanes > :is(.lane-rail, .column-separator) {
+    margin-block-start: 1px;
+  }
+
+  /* A day's header, its week's number and its lanes keep from the line on either side of the day
+     the room an event keeps from a lane's line, 8px; the last day, beside no line, ends where the
+     band and the toolbar do. */
+  .column-grid.with-lanes > .day-column > .column-day-header,
+  .column-grid.with-lanes > .day-column > .column-lanes > :is(.lane-cell, .lane-across) {
+    padding-inline: max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
+  }
+
+  .column-grid.with-lanes > .day-column:not(:has(~ .day-column)) > .column-day-header,
+  .column-grid.with-lanes
+    > .day-column:not(:has(~ .day-column))
+    > .column-lanes
+    > :is(.lane-cell, .lane-across) {
+    padding-inline-end: 0;
+  }
+
+  .column-grid.with-lanes > .column-week-number {
+    margin-inline-start: max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
+  }
+
   /* ===== GRID VIEW STYLES ===== */
 
   /* Same 16px inset as column view, and for the same reason: the axis gutter is the
@@ -6477,7 +7553,7 @@ export const cardStyles = css`
      twice: 1.5em drew a banner title at 2.25x. */
   .grid-banner-title {
     font-size: var(--calendar-card-font-size-event);
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     overflow: hidden;
@@ -6608,7 +7684,7 @@ export const cardStyles = css`
     flex: none;
     margin-inline-start: 0.35em;
     font-size: inherit;
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     white-space: nowrap;
@@ -6964,6 +8040,98 @@ export const cardStyles = css`
     vertical-align: middle;
   }
 
+  /* A text label is not broken inside a word, as a title word is not: a word too wide for its
+     line is cut with an ellipsis, "Da…" for David in a narrow lane, rather than reading
+     "Davi / d" above its title. The host marks only a label holding such a word
+     (cutGridLabels in grid-title-fit.ts), so one whose words all fit is laid out as it always
+     was. A marked label still wraps between its words and after a hyphen, so "Anna Workshop"
+     reads "Anna / Works…": only the word that cannot fit is cut, at the end of its own line,
+     where nothing is left to break it. The fitted title, which lays labels out on one line of
+     their own, takes the mark off, and a block in a lane showing its labels alone puts it back
+     where a text label is too wide for that line even at the smallest size
+     (fitCompactGridTitles). An inline-block, as a title word is, for its own clip and ellipsis:
+     no wider than the line, aligned top where its baseline would be its bottom edge, and keeping
+     the room at its inline edges every box that cuts text keeps ("Marks above and below the
+     line"), with its 4px gap to the title. Beside a picture or an icon it is aligned middle, as
+     every label there is. */
+  .grid-event-disclosure .calendar-label[data-grid-label-cut] {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+    hyphens: manual;
+    vertical-align: top;
+    padding-inline: var(--calendar-card-inline-room);
+    margin-inline: calc(-1 * var(--calendar-card-inline-room))
+      calc(4px - var(--calendar-card-inline-room));
+  }
+
+  .grid-event-disclosure
+    .summary:has(> .label-icon, > .label-image)
+    > .calendar-label[data-grid-label-cut] {
+    vertical-align: middle;
+  }
+
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .grid-event-disclosure .calendar-label[data-grid-label-cut] {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+
+  /* A scrolling title whose text labels leave it no readable room beside them takes a line of
+     its own below them, across the block, where it scrolls as it would anywhere. Beside them it
+     was squeezed to nothing: in a 40px lane, "David" and no title at all. The labels are those
+     reserveScrollingLabelWidths leaves unreserved (grid-title-fit.ts), so a run that leaves the
+     title a useful start keeps its line beside it. They wrap between their words, never inside
+     one, and a word too wide for its line is cut with "…", as beside a title that wraps
+     (cutGridLabels). Only in the normal fit: the measuring, compact and blank fits lay the line
+     out themselves. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji)) {
+    flex-wrap: wrap;
+  }
+
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji))
+    > .event-title.title-scrollable {
+    flex-basis: 100%;
+  }
+
+  /* The gap the last label keeps before the title, which is below it now. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels]):has(> .calendar-label:not(.label-emoji))
+    > :has(+ .event-title) {
+    margin-inline-end: 0;
+  }
+
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank']
+    )
+    .grid-event-disclosure
+    .summary-scroll:not([data-scroll-labels])
+    > .calendar-label:not(.label-emoji) {
+    min-width: 0;
+  }
+
   /* The first word of a labeled title fits the rest of the label's line, and is cut with its
      own ellipsis when it is wider: "Birth… / lunch" beside a picture. Without this a word
      too wide for what the labels leave wraps below them, and the label sits alone on the
@@ -7092,6 +8260,32 @@ export const cardStyles = css`
       > .event-title:not(:only-child)
     ) {
     padding-bottom: 2px;
+  }
+
+  /* The same 2px for the titles that drop their own: a scrolling one beside a label, to center on
+     it, and a cut one, so the next line cannot show through. Without it the title sat as close
+     to the time as a wrapped line of the time does, and closer than the weather's 2px margin
+     (backlog item 681). A margin, outside the cut; it gives way as the padding above does, and
+     where no row is left below the title. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank'],
+      [data-grid-title-gap='yielded'],
+      [data-grid-title-alone]
+    )
+    .grid-event-disclosure
+    .summary:is(.summary-scroll:has(> :not(.event-title)), [data-grid-title-lines]) {
+    margin-bottom: 2px;
+  }
+
+  /* The same 2px under every other title, its own bottom padding, given way on the same terms.
+     Kept, it cost a one-hour block on the hour its time row at hour_height: 35px or 36px, the
+     Family Hub's, while one starting at a quarter past, 2px taller for clearing no hour line,
+     kept it. A labeled title is inline, where the padding takes no room, so this changes
+     nothing there. */
+  .grid-event[data-grid-title-gap='yielded'] .grid-event-disclosure .event-title {
+    padding-bottom: 0;
   }
 
   .grid-event-disclosure
@@ -7363,8 +8557,8 @@ export const cardStyles = css`
   /* Container-query rungs are calibrated for the default typography. A theme or an explicit
      event_font_size can make a disclosed row taller than the rung that revealed it; the host
      measures that actual overflow and adds this class so no detail row is shown half-clipped.
-     The time row's rung asks no height beyond the title's, so for the time this is the
-     whole decision. */
+     The time, location, description and weather rungs ask no height beyond the title's, so
+     for those rows this is the whole decision. */
   .grid-event-disclosure .grid-event-detail-clipped {
     display: none !important;
   }
@@ -7444,6 +8638,49 @@ export const cardStyles = css`
     .grid-event-disclosure:where(.grid-time-fits) .time {
       display: block;
     }
+  }
+
+  /* Location, description and event weather open at the title's rung as well, for the same
+     reason the time row does: the host measures the block and fits them, so a fixed height
+     can only hide a row that fits. They used to wait for 72px, a margin from 9f8d9bde, when
+     the reveal was CSS-only, and it outlived the measuring pass that made it unnecessary. At
+     the shipped 12px type and the default 48px hour height, a 90-minute block has 66px of
+     content and its title, time and a one-line location end 49px down it, yet the block drew
+     its title and time and stopped; a location first appeared at 105 minutes.
+
+     _applyGridDisclosureSafety settles these rows as it settles the time: it clamps a row to
+     the lines the block has left, then withdraws it, description first, then location, then
+     weather, and the time last of all, so an extra row never costs the time its place. A
+     wrapped end time gives way only to a row that is then drawn: one withdrawn anyway hands
+     the line back. The title is cut against the block and never against the rows under it,
+     so revealing them earlier cannot shorten it either. The fit moves with event_font_size,
+     hour_height, the theme and every *_max_lines, which is why it is measured rather than
+     written here. */
+  @container calendar-card-grid-event (min-height: 19px) {
+    .grid-event-disclosure .location,
+    .grid-event-disclosure .description,
+    .grid-event-disclosure .event-weather {
+      display: flex;
+    }
+  }
+
+  /* Event weather wraps between its words and never inside one, as a title does. A word wider
+     than the block's line runs past it instead, and _applyGridDisclosureSafety measures that
+     (grid-weather-fit.ts): it leaves the condition's words out, then the UV index, keeping the
+     icon and the temperature, and the row where they do not fit either. Breaking inside a word
+     drew a tall block in a narrow lane as "Par / tly / clo / udy", one fragment a line. A row
+     the pass has not measured yet runs past its line for that frame, inside the block's clip. */
+  .grid-event-disclosure .time-location .event-weather .event-weather-text {
+    overflow-wrap: normal;
+  }
+
+  .grid-event-disclosure .event-weather[data-grid-weather-fit~='condition'] .weather-condition,
+  .grid-event-disclosure .event-weather[data-grid-weather-fit~='uv'] .weather-uv-index {
+    display: none;
+  }
+
+  .grid-event-disclosure .event-weather[data-grid-weather-fit='none'] {
+    display: none;
   }
 
   /* The title yields its second line to the time row, but only from 40px, the threshold
@@ -7627,10 +8864,11 @@ export const cardStyles = css`
   }
 
   /* The progress bar earns its own rung. It is the one row here whose value is highest
-     exactly while an event is short — a meeting happening right now — so pairing it with
-     location and description at 72px would withhold it from the blocks most likely to want
-     it. It cannot share the time row's rung either: a block just tall enough for a title and
-     a time has no room left for a bar beneath them.
+     exactly while an event is short — a meeting happening right now — so it never waited for
+     the 72px that location and description once did. It does not open with them at the
+     title's rung either: it is drawn above the time rather than below it, so a bar the fit
+     test keeps on its one forgiven pixel pushes the time past the block's edge, as measured
+     below.
 
      48px is measured rather than reasoned. It was set when, in a browser at the shipped
      fonts, the title row was 18.8px and the row carrying the time plus the bar 27.4px, so the
@@ -7670,12 +8908,6 @@ export const cardStyles = css`
     .grid-event-disclosure .summary,
     .grid-event-disclosure .event-title {
       -webkit-line-clamp: var(--calendar-card-grid-title-lines-medium);
-    }
-
-    .grid-event-disclosure .location,
-    .grid-event-disclosure .description,
-    .grid-event-disclosure .event-weather {
-      display: flex;
     }
   }
 
@@ -7852,8 +9084,43 @@ export const cardStyles = css`
     display: none;
   }
 
-  .grid-event:is([data-grid-title-fit='measuring'], [data-grid-title-fit='blank']) .summary-row {
+  .grid-event:is([data-grid-title-fit='measuring'], [data-grid-title-fit='blank']):not(
+      [data-grid-title-labels]
+    )
+    .summary-row {
     visibility: hidden;
+  }
+
+  /* A blank block in a lane shows its labels alone, on the one line the fitted title would have
+     had, where it has no room for a title (fitCompactGridTitles in grid-title-fit.ts). Grid view
+     draws no lane headers, so a block's label is what says whose it is. Only the title, and
+     anything in its row beside the summary, is hidden: nothing is made visible, so a block that
+     is itself hidden, as a dropped event's origin is until the card refreshes, hides its labels
+     with it. */
+  .grid-event[data-grid-title-fit='blank'][data-grid-title-labels]
+    :is(.summary > .event-title, .summary-row > :not(.summary)) {
+    visibility: hidden;
+  }
+
+  /* Showing its labels alone, a block cuts a text label too wide for its one line
+     (fitCompactGridTitles). The label then takes whatever room the labels before it leave, a
+     picture's say, rather than a line of its own beside them, and the title, which is not
+     shown, takes none. */
+  .grid-event[data-grid-title-fit='blank'] .summary > .calendar-label[data-grid-label-cut] {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .grid-event[data-grid-title-fit='blank']
+    .summary:has(> .calendar-label[data-grid-label-cut])
+    > .event-title {
+    flex: 0 0 0;
+  }
+
+  /* Where not even a letter and "…" of a text label fit beside a picture, an icon or an emoji,
+     the text label is left out and the others are shown alone. */
+  .grid-event[data-grid-title-fit='blank'] .summary > [data-grid-label-omitted] {
+    display: none;
   }
 
   /* ----- Cascaded overlaps -----
@@ -8409,6 +9676,10 @@ export const cardStyles = css`
     min-height: 0;
     overflow: hidden;
     border-block-start: 1px solid var(--calendar-card-month-rule);
+    /* The wide Month draws every title in its weeks a step lighter than other layouts, its lines'
+       and its bars' alike, in cells too dense for 500 (backlog item 680). Its Day List and Day
+       Panel draw rows, as other layouts do; the narrow form's weeks draw no titles. */
+    --calendar-card-font-weight-event: 400;
   }
 
   /* The first week's rule is the one under the weekday names, in either form. */
@@ -8712,6 +9983,24 @@ export const cardStyles = css`
     margin-inline: calc(-1 * var(--calendar-card-inline-room));
   }
 
+  /* The weight every title of the month's days reads (.month-week), held at no specificity: the
+     title declared none before it read the property, so a card-mod rule naming the class set it,
+     and this one, later in the cascade, would otherwise win over it (backlog item 680). */
+  :where(.month-line-title) {
+    font-weight: var(--calendar-card-font-weight-event, 500);
+  }
+
+  /* A title running against the dashboard carries its own direction (titleAgainstDashboard in
+     text-direction.ts), so a line too short for it cuts it at its own end: on a Hebrew dashboard
+     an English title read "…rterly report". It carries one only then, so its end is the
+     dashboard's start, and aligning it there keeps it beside its label as every other line's
+     title is. A title that overflows starts at its own start whatever this says. Only the two
+     directions the card names: a title whose markup reads its own direction, dir="auto", has no
+     dashboard side to keep to, and aligning it to its end would push it away from what leads it. */
+  .month-line-title:is([dir='ltr'], [dir='rtl']) {
+    text-align: end;
+  }
+
   .month-line-time {
     flex: none;
     margin-inline-start: 4px;
@@ -8769,6 +10058,11 @@ export const cardStyles = css`
     }
   }
 
+  /* Pressed, it washes as an event does, which on a touch screen is all it shows. */
+  .month-more:active {
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
   .month-more:focus {
     outline: none;
   }
@@ -8815,6 +10109,10 @@ export const cardStyles = css`
       .month-more:hover {
         background-color: rgba(128, 128, 128, 0.08);
       }
+    }
+
+    .month-more:active {
+      background-color: rgba(128, 128, 128, 0.16);
     }
   }
 
@@ -8901,6 +10199,34 @@ export const cardStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+
+  /* A month's 1st under start: week names its month (renderNarrowDay): the short month over the
+     number, both in the number's box, so the row keeps its height. Both are set smaller to fit:
+     the number here, from day_font_size, and the month inline, from month_font_size and capped
+     so it still fits beside the number (NARROW_FIRST_MONTH_CAP in month.ts). The month is at a
+     label's weight so it still reads at that size, and a long name widens the box, with the mark
+     or tile around it, rather than running past them. Each is a line of its own, on today's tile
+     too, which is a block where the browser trims its text. */
+  .month-narrow .month-date > .day.month-first {
+    flex-direction: column;
+    width: auto;
+    min-width: 1.75em;
+    padding-inline: 0.2em;
+    line-height: 1;
+  }
+
+  .month-narrow .month-date > .day.month-first > * {
+    display: block;
+  }
+
+  .month-narrow .month-date > .day.month-first > .month-date-month {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .month-narrow .month-date > .day.month-first > :last-child {
+    font-size: 0.875em;
   }
 
   /* The day selected, where today's tile is not on it: a neutral mark, the theme's text color
@@ -9220,6 +10546,10 @@ export const cardStyles = css`
     }
   }
 
+  .month-day-list-more:active {
+    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+  }
+
   .month-day-list-more:focus {
     outline: none;
   }
@@ -9256,6 +10586,10 @@ export const cardStyles = css`
     }
 
     .month-day-list[data-add-pressed] > .month-day-list-header {
+      background-color: rgba(128, 128, 128, 0.16);
+    }
+
+    .month-day-list-more:active {
       background-color: rgba(128, 128, 128, 0.16);
     }
   }

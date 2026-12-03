@@ -142,8 +142,8 @@ describe('the order a run starts its files in', () => {
     moduleId: join(ROOT, file),
     project: { name, config: { sequence: { groupOrder } } },
   });
-  const heavy = 'tests/editor-field-index.test.ts';
-  const lighter = 'tests/editor-workspace.test.ts';
+  const heavy = 'tests/editor-workspace.test.ts';
+  const lighter = 'tests/editor-reachability-2.test.ts';
   const unlisted = 'tests/a-file-the-table-does-not-name.test.ts';
 
   it('starts the costliest first, across projects, by the table where nothing is cached', async () => {

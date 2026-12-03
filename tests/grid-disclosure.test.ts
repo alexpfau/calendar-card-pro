@@ -413,6 +413,11 @@ describe('grid disclosure line fitting', () => {
     description: '--calendar-card-description-max-lines',
   };
 
+  const OVERFLOW_PROPERTY: Partial<Record<RowSpec['className'], string>> = {
+    location: '--calendar-card-location-overflow',
+    description: '--calendar-card-description-overflow',
+  };
+
   /**
    * Builds a grid block whose layout responds to clamping, because happy-dom's does not.
    *
@@ -465,6 +470,20 @@ describe('grid disclosure line fitting', () => {
       return Math.min(spec.naturalLines!, limit);
     };
 
+    /**
+     * Lines the row paints, which is not always the lines its box holds. A clamp shortens the
+     * box, but the lines it hides only stop painting, and stop overflowing the block, under
+     * `overflow-y: hidden`. The card writes `visible` there unless a `*_max_lines` is set, so
+     * that stacked marks above and below a line are drawn whole; the row's inline property,
+     * when the pass sets one, wins over that.
+     */
+    const paintedLines = (spec: RowSpec): number => {
+      const property = OVERFLOW_PROPERTY[spec.className];
+      const inline = property ? elementFor(spec).style.getPropertyValue(property) : '';
+      const hidden = inline ? inline === 'hidden' : (spec.configuredLines ?? 0) > 0;
+      return hidden ? renderedLines(spec) : spec.naturalLines!;
+    };
+
     for (const spec of options.rows) {
       const element = elementFor(spec);
       element.getClientRects = () =>
@@ -486,7 +505,7 @@ describe('grid disclosure line fitting', () => {
       if (!spec.naturalLines) {
         return spec.fixedHeight ?? LINE_HEIGHT;
       }
-      return Math.max(options.iconHeight ?? ICON_HEIGHT, renderedLines(spec) * LINE_HEIGHT);
+      return Math.max(options.iconHeight ?? ICON_HEIGHT, paintedLines(spec) * LINE_HEIGHT);
     };
 
     let contentHeight = options.contentHeight;
@@ -506,6 +525,10 @@ describe('grid disclosure line fitting', () => {
         root
           .querySelector<HTMLElement>(`.${className}`)!
           .style.getPropertyValue(LINE_PROPERTY[className] ?? '--unused'),
+      overflow: (className: RowSpec['className']) =>
+        root
+          .querySelector<HTMLElement>(`.${className}`)!
+          .style.getPropertyValue(OVERFLOW_PROPERTY[className] ?? '--unused'),
       grow: (height: number) => {
         contentHeight = height;
       },
@@ -560,11 +583,19 @@ describe('grid disclosure line fitting', () => {
     // lines for would have the pass write a meaningless `-webkit-line-clamp` onto it, and the
     // order is the withdrawal priority: reversing it gives up the time before the description.
     expect(GRID_DETAIL_ROWS).toEqual([
-      { selector: '.description', lineProperty: '--calendar-card-description-max-lines' },
-      { selector: '.location', lineProperty: '--calendar-card-location-max-lines' },
-      { selector: '.event-weather', lineProperty: null },
-      { selector: '.progress-bar-row', lineProperty: null },
-      { selector: '.time', lineProperty: null },
+      {
+        selector: '.description',
+        lineProperty: '--calendar-card-description-max-lines',
+        overflowProperty: '--calendar-card-description-overflow',
+      },
+      {
+        selector: '.location',
+        lineProperty: '--calendar-card-location-max-lines',
+        overflowProperty: '--calendar-card-location-overflow',
+      },
+      { selector: '.event-weather', lineProperty: null, overflowProperty: null },
+      { selector: '.progress-bar-row', lineProperty: null, overflowProperty: null },
+      { selector: '.time', lineProperty: null, overflowProperty: null },
     ]);
   });
 
@@ -589,7 +620,36 @@ describe('grid disclosure line fitting', () => {
       'the address partly fits, so withdrawing the row throws away lines there was room for',
     ).toBe(false);
     expect(block.clamp('location')).toBe('3');
+    expect(
+      block.overflow('location'),
+      'with no location_max_lines the hidden lines still paint, and the block still overflows',
+    ).toBe('hidden');
     expect(block.row('time').classList.contains('grid-event-detail-clipped')).toBe(false);
+    expect(gridContentOverflows(block.content)).toBe(false);
+
+    block.cleanup();
+  });
+
+  it('shortens a description with no line limit as it shortens a location', () => {
+    // The default for both rows is no limit, which leaves their overflow visible. A clamp
+    // written under it shortened the box and left the block exactly as full, so the pass
+    // withdrew a description it had room to show two lines of.
+    const block = buildBlock({
+      titleHeight: 20,
+      contentHeight: 88,
+      rows: [
+        { className: 'time', fixedHeight: LINE_HEIGHT },
+        { className: 'location', naturalLines: 1 },
+        { className: 'description', naturalLines: 4 },
+      ],
+    });
+
+    block.card._applyGridDisclosureSafety();
+
+    expect(block.row('description').classList.contains('grid-event-detail-clipped')).toBe(false);
+    expect(block.clamp('description')).toBe('2');
+    expect(block.overflow('description')).toBe('hidden');
+    expect(block.clamp('location')).toBe('');
     expect(gridContentOverflows(block.content)).toBe(false);
 
     block.cleanup();
@@ -614,6 +674,7 @@ describe('grid disclosure line fitting', () => {
 
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(true);
     expect(block.clamp('location'), 'a withdrawn row must not carry a clamp').toBe('');
+    expect(block.overflow('location'), 'nor the overflow that went with it').toBe('');
     expect(block.row('time').classList.contains('grid-event-detail-clipped')).toBe(false);
     expect(gridContentOverflows(block.content)).toBe(false);
 
@@ -703,6 +764,7 @@ describe('grid disclosure line fitting', () => {
     block.card._applyGridDisclosureSafety();
 
     expect(block.clamp('location')).toBe('');
+    expect(block.overflow('location'), 'an unclamped row keeps its marks whole again').toBe('');
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(false);
 
     block.cleanup();
@@ -1092,9 +1154,16 @@ describe('grid disclosure wrapped time rung', () => {
    * @param lane Content-box width of the time row
    * @param clientHeight Height the disclosed content has
    * @param baseScrollHeight Height the content needs with the time row on one line
+   * @param rows An event weather row's height, if the block draws one, and whether the location
+   *   is drawn at all
    * @returns The card, its nodes, and the pass under test
    */
-  function block(lane: number, clientHeight: number, baseScrollHeight: number) {
+  function block(
+    lane: number,
+    clientHeight: number,
+    baseScrollHeight: number,
+    rows: { weather?: number; location?: boolean } = {},
+  ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
       _applyGridDisclosureSafety(): void;
     };
@@ -1106,16 +1175,20 @@ describe('grid disclosure wrapped time rung', () => {
           <div class="event-content">
             <div class="time"><span class="time-actual"><ha-icon></ha-icon><span>10:00<span class="time-end"> - 12:00</span></span></span></div>
             <div class="location"><span>Office</span></div>
+            <div class="event-weather"><span>17°</span></div>
           </div>
         </div>
       </div>
     `;
+    if (rows.location === false) root.querySelector('.location')!.remove();
+    if (rows.weather === undefined) root.querySelector('.event-weather')!.remove();
     const disclosure = root.querySelector<HTMLElement>('.grid-event-disclosure')!;
     const content = root.querySelector<HTMLElement>('.event-content')!;
     const time = root.querySelector<HTMLElement>('.time')!;
     const icon = root.querySelector<HTMLElement>('ha-icon')!;
     const end = root.querySelector<HTMLElement>('.time-end')!;
-    const location = root.querySelector<HTMLElement>('.location')!;
+    const location = root.querySelector<HTMLElement>('.location');
+    const weather = root.querySelector<HTMLElement>('.event-weather');
 
     const wrapping = () => disclosure.classList.contains('grid-time-wrap');
     const rect = (width: number) => () => ({ width, height: 0 }) as DOMRect;
@@ -1125,7 +1198,8 @@ describe('grid disclosure wrapped time rung', () => {
     end.getBoundingClientRect = rect(END);
     Object.defineProperty(time, 'clientWidth', { value: lane });
 
-    for (const row of [time, location]) {
+    for (const row of [time, location, weather]) {
+      if (!row) continue;
       row.getClientRects = () =>
         row.classList.contains('grid-event-detail-clipped')
           ? ({} as DOMRectList)
@@ -1136,14 +1210,19 @@ describe('grid disclosure wrapped time rung', () => {
       scrollHeight: {
         get: () => {
           const withdrawn = [time, location].filter((row) =>
-            row.classList.contains('grid-event-detail-clipped'),
+            row?.classList.contains('grid-event-detail-clipped'),
           ).length;
-          return baseScrollHeight + (wrapping() ? LINE : 0) - withdrawn * LINE;
+          // Event weather is all or nothing, as in the card: drawn whole or withdrawn.
+          const weatherHeight =
+            rows.weather && !weather?.classList.contains('grid-event-detail-clipped')
+              ? rows.weather
+              : 0;
+          return baseScrollHeight + (wrapping() ? LINE : 0) - withdrawn * LINE + weatherHeight;
         },
       },
     });
 
-    return { card, disclosure, content, location };
+    return { card, disclosure, content, location: location!, weather: weather! };
   }
 
   const rungOf = (disclosure: HTMLElement) =>
@@ -1176,6 +1255,40 @@ describe('grid disclosure wrapped time rung', () => {
       location.classList.contains('grid-event-detail-clipped'),
       'the location must not pay for a line the time row asked for',
     ).toBe(false);
+    expect(gridContentOverflows(content)).toBe(false);
+  });
+
+  it('gives the second line back once a row it was charged for is withdrawn anyway', () => {
+    // A narrow 80-minute block with event weather: the weather wraps to two lines in the lane
+    // and does not fit under a one-line time either, so the loop withdraws it whole. The wrap
+    // was taken away because of it, and stayed away over the empty line it left.
+    const { card, disclosure, content, weather } = block(46, 60, 40, {
+      location: false,
+      weather: 2 * LINE,
+    });
+
+    card._applyGridDisclosureSafety();
+
+    expect(weather.classList.contains('grid-event-detail-clipped')).toBe(true);
+    expect(
+      rungOf(disclosure),
+      'a row that is not drawn must not keep the end time off its line',
+    ).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-wrap']);
+    expect(gridContentOverflows(content)).toBe(false);
+  });
+
+  it('keeps a drawn weather row ahead of the wrap', () => {
+    // The same block with room for the weather beside a one-line time, and not for both it and
+    // a second time line. The weather is drawn, so the line stays its.
+    const { card, disclosure, content, weather } = block(46, 60, 36, {
+      location: false,
+      weather: LINE,
+    });
+
+    card._applyGridDisclosureSafety();
+
+    expect(weather.classList.contains('grid-event-detail-clipped')).toBe(false);
+    expect(rungOf(disclosure)).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-no-end']);
     expect(gridContentOverflows(content)).toBe(false);
   });
 
@@ -1453,16 +1566,17 @@ describe('grid disclosure layout order', () => {
 });
 
 /**
- * The 2px a labeled grid title keeps under its text, against the rows beneath it.
+ * The 2px a grid title keeps under its text, against the rows beneath it.
  *
  * The gap is spacing, so it gives way before any row or line does, and comes back wherever the
  * rows that stayed leave room for it. A one-hour block at `hour_height: 36px` has a 29px content
  * box, and a labeled title (15px), its gap and the time row (14.4px) need 31.4px of it: with the
- * gap the time row went, and the title was centered alone, where v5.0.1 drew both.
+ * gap the time row went, and the title was centered alone, where v5.0.1 drew both. An unlabeled
+ * title carries the same 2px as its own padding and gives it up the same way.
  *
- * happy-dom has no layout, so the stub below stands in for the stylesheet: a labeled summary is
- * 2px taller unless its block carries `data-grid-title-gap="yielded"`, which is what the rule
- * that draws the gap excludes. `grid-inline-labels.test.ts` pins that exclusion in the rule.
+ * happy-dom has no layout, so the stub below stands in for the stylesheet: a title is 2px
+ * taller unless its block carries `data-grid-title-gap="yielded"`, which is what the rules that
+ * draw the gap exclude. `grid-inline-labels.test.ts` pins that exclusion in the rules.
  * Heights are rounded, as `scrollHeight` is.
  */
 describe('grid disclosure title gap', () => {
@@ -1492,7 +1606,10 @@ describe('grid disclosure title gap', () => {
    * @param options Whether the title is labeled and has a weather row, and the title's height
    * @returns The card, its nodes, and a way to change the content's height
    */
-  function block(clientHeight: number, { labeled = true, weather = false, title = TITLE } = {}) {
+  function block(
+    clientHeight: number,
+    { labeled = true, weather = false, title = TITLE, margin = false } = {},
+  ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
       _applyGridDisclosureSafety(): void;
     };
@@ -1518,11 +1635,21 @@ describe('grid disclosure title gap', () => {
     vi.spyOn(grid, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(0, 0, WIDTH, height + 4),
     );
-    for (const selector of ['.summary-row', '.summary']) {
-      vi.spyOn(root.querySelector<HTMLElement>(selector)!, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(4, 2, WIDTH - 8, title),
-      );
-    }
+    // With `margin`, the gap is the summary's bottom margin, which a scrolling labeled or a cut
+    // title keeps (backlog item 681): the row is that much taller, unless the gap is yielded or
+    // no row is left below the title.
+    const gap = () =>
+      grid.dataset.gridTitleGap !== 'yielded' &&
+      !(margin && grid.dataset.gridTitleAlone !== undefined)
+        ? GAP
+        : 0;
+    vi.spyOn(
+      root.querySelector<HTMLElement>('.summary-row')!,
+      'getBoundingClientRect',
+    ).mockImplementation(() => new DOMRect(4, 2, WIDTH - 8, title + (margin ? gap() : 0)));
+    vi.spyOn(root.querySelector<HTMLElement>('.summary')!, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(4, 2, WIDTH - 8, title),
+    );
     RUNS.set(root.querySelector('.event-title')!.firstChild!, [new DOMRect(30, 2, 60, TITLE)]);
     const emoji = root.querySelector('.calendar-label')?.firstChild;
     if (emoji) RUNS.set(emoji, [new DOMRect(4, 2, 20, TITLE)]);
@@ -1536,9 +1663,8 @@ describe('grid disclosure title gap', () => {
       row.getClientRects = () =>
         shown(row)
           ? ({ 0: {} as DOMRect, length: 1, item: () => null } as unknown as DOMRectList)
-          : ({} as DOMRectList);
+          : ({ length: 0, item: () => null } as unknown as DOMRectList);
     }
-    const gap = () => (labeled && grid.dataset.gridTitleGap !== 'yielded' ? GAP : 0);
     Object.defineProperties(content, {
       clientHeight: { get: () => height },
       scrollHeight: {
@@ -1576,16 +1702,18 @@ describe('grid disclosure title gap', () => {
     expect(grid.dataset.gridTitleFit).toBeUndefined();
   });
 
-  it('leaves an unlabeled block as it was, having no gap to give', () => {
-    // An unlabeled title (16.4px with its own padding) and the time need 30.8px, as in v5.0.1.
-    const { card, grid, time } = block(29, { labeled: false, title: 16.4 });
+  it('takes an unlabeled title its own 2px out on the same terms', () => {
+    // An unlabeled title carries the gap as its own padding. With it, title and time need
+    // 30.8px of a 29px box, a one-hour block on the hour at hour_height: 36px, where one
+    // starting at a quarter past has 31px and kept its time.
+    const { card, grid, time } = block(29, { labeled: false, title: 14.4 });
 
     card._applyGridDisclosureSafety();
 
-    expect(time.classList).toContain('grid-event-detail-clipped');
-    expect(grid.dataset.gridTitleGap, 'no attribute is left where it decides nothing').toBe(
-      undefined,
+    expect(time.classList, 'title and time end at 28.8px without the gap').not.toContain(
+      'grid-event-detail-clipped',
     );
+    expect(grid.dataset.gridTitleGap).toBe('yielded');
   });
 
   it('gives the gap up before any other row, not only the time', () => {
@@ -1620,6 +1748,42 @@ describe('grid disclosure title gap', () => {
     expect(grid.dataset.gridTitleGap).toBeUndefined();
   });
 
+  it('takes the gap out where no row is left below the title, before centering it', () => {
+    // A 20px box holds the title and its gap but not the time, so the title is alone and
+    // centered. Where the gap is a margin under a scrolling labeled or a cut title, it would
+    // make the row 2px taller and move the title 1px up, off center, with nothing below it to
+    // keep apart from: a title alone is placed as it was before it had the gap.
+    const shift = (margin: boolean) => {
+      const { card, grid, time } = block(20, { margin });
+      card._applyGridDisclosureSafety();
+      expect(time.classList).toContain('grid-event-detail-clipped');
+      expect(grid.dataset.gridTitleFit).toBe('centered');
+      expect(grid.dataset.gridTitleAlone).toBe('');
+      const value = grid
+        .querySelector<HTMLElement>('.summary-row')!
+        .style.getPropertyValue('--calendar-card-grid-title-shift');
+      document.body.replaceChildren();
+      vi.restoreAllMocks();
+      return value;
+    };
+    expect(shift(true)).toBe(shift(false));
+  });
+
+  it('keeps the gap where a row is left below the title, and clears it on the next pass', () => {
+    const { card, grid, time, resize } = block(40, { margin: true });
+    card._applyGridDisclosureSafety();
+    expect(time.classList).not.toContain('grid-event-detail-clipped');
+    expect(grid.dataset.gridTitleAlone).toBeUndefined();
+
+    resize(20);
+    card._applyGridDisclosureSafety();
+    expect(grid.dataset.gridTitleAlone).toBe('');
+
+    resize(40);
+    card._applyGridDisclosureSafety();
+    expect(grid.dataset.gridTitleAlone).toBeUndefined();
+  });
+
   it('gives the gap back on the next pass once the block grows', () => {
     const { card, grid, resize } = block(29);
     card._applyGridDisclosureSafety();
@@ -1629,5 +1793,150 @@ describe('grid disclosure title gap', () => {
     card._applyGridDisclosureSafety();
 
     expect(grid.dataset.gridTitleGap).toBeUndefined();
+  });
+});
+
+/**
+ * A weather word wider than its block's line takes chips out of the row, condition first, and
+ * then the row, rather than breaking the word: a tall block in a narrow lane drew "Partly cloudy"
+ * as "Par / tly / clo / udy" (backlog item 592). The browser lays a chip as wide as its widest
+ * word once the row may not break inside one, which is what each chip's rectangle stands for here.
+ */
+describe('grid disclosure weather fit', () => {
+  /**
+   * One block with an event weather row, layout stubbed.
+   *
+   * @param chips Each chip's width where it is laid out, the widest word with its separator
+   * @param options `rtl` lays the chips from the line's right edge; `tooTall` keeps the content
+   *   overflowing whatever is withdrawn, as a title taller than its block does
+   * @returns The card, the row, the line's width to change, and what the row leaves out
+   */
+  function block(
+    chips: { temp: number; uv?: number; condition?: number },
+    options: { rtl?: boolean; tooTall?: boolean } = {},
+  ) {
+    const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
+      _applyGridDisclosureSafety(): void;
+    };
+    const root = card.attachShadow({ mode: 'open' });
+    Object.defineProperty(card, 'renderRoot', { value: root });
+    root.innerHTML = `
+      <div class="grid-event">
+        <div class="grid-event-disclosure">
+          <div class="event-content">
+            <div class="time-location">
+              <div class="event-weather"><ha-icon></ha-icon><span class="event-weather-text"><span>4°</span>${
+                chips.uv === undefined ? '' : '<span class="weather-uv-index">UV3</span>'
+              }${
+                chips.condition === undefined
+                  ? ''
+                  : '<span class="weather-condition">Partly cloudy</span>'
+              }</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    const content = root.querySelector<HTMLElement>('.event-content')!;
+    const row = root.querySelector<HTMLElement>('.event-weather')!;
+    const text = root.querySelector<HTMLElement>('.event-weather-text')!;
+    const line = { width: 40 };
+    const leftOut = () =>
+      (row.getAttribute('data-grid-weather-fit') ?? '').split(' ').filter(Boolean);
+    // The rules styles.ts pins, which happy-dom does not apply.
+    const drawn = (element: HTMLElement): boolean => {
+      if (leftOut().includes('none') || row.classList.contains('grid-event-detail-clipped')) {
+        return false;
+      }
+      if (element.matches('.weather-condition')) return !leftOut().includes('condition');
+      if (element.matches('.weather-uv-index')) return !leftOut().includes('uv');
+      return true;
+    };
+    const at = (width: number) =>
+      options.rtl ? new DOMRect(line.width - width, 0, width, 14) : new DOMRect(0, 0, width, 14);
+    text.getBoundingClientRect = () => new DOMRect(0, 0, line.width, 14);
+    const widths = [chips.temp, chips.uv, chips.condition].filter(
+      (width): width is number => width !== undefined,
+    );
+    Array.from(text.children).forEach((chip, index) => {
+      (chip as HTMLElement).getClientRects = () =>
+        (drawn(chip as HTMLElement) ? [at(widths[index])] : []) as unknown as DOMRectList;
+    });
+    row.getClientRects = () => (drawn(row) ? [new DOMRect()] : []) as unknown as DOMRectList;
+    Object.defineProperties(content, {
+      clientHeight: { value: 60 },
+      scrollHeight: { get: () => (options.tooTall ? 200 : 40) },
+    });
+
+    return { card, row, line, leftOut };
+  }
+
+  it('leaves the condition out where one of its words is wider than the line', () => {
+    // "Partly" or "cloudy" alone is wider than the 40px line, and "4° ·" is not.
+    const { card, row, leftOut } = block({ temp: 22, condition: 55 });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition']);
+    expect(row.getClientRects()).toHaveLength(1);
+  });
+
+  it('gives up the UV index next, and keeps the temperature it shows without one', () => {
+    const { card, leftOut } = block({ temp: 22, uv: 45, condition: 55 });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition', 'uv']);
+  });
+
+  it('keeps a UV index that fits once the condition is out', () => {
+    const { card, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition']);
+  });
+
+  it('withdraws the row where the temperature alone is wider than the line, for good', () => {
+    // The title overflows whatever happens, so the height pass hands back every row it
+    // withdrew; a row too wide for its line is not one of those, and stays out.
+    const { card, row, leftOut } = block({ temp: 45, condition: 30 }, { tooTall: true });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['none']);
+    expect(row.getClientRects()).toHaveLength(0);
+  });
+
+  it('reads a right-to-left row from the line it starts at', () => {
+    const { card, leftOut } = block({ temp: 22, condition: 55 }, { rtl: true });
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['condition']);
+  });
+
+  it('withdraws a row whose line has no width at all', () => {
+    // A block no wider than the icon's indent leaves the text no line: at 12px of content and the
+    // default 18px indent, the row kept every chip, wrapped them three lines tall, and drew them
+    // past the block's edge.
+    const { card, row, line, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
+    line.width = 0;
+
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual(['none']);
+    expect(row.getClientRects()).toHaveLength(0);
+  });
+
+  it('draws the whole row again once its words fit, and leaves a row that fits alone', () => {
+    const { card, line, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
+    card._applyGridDisclosureSafety();
+    expect(leftOut()).toEqual(['condition']);
+
+    line.width = 60;
+    card._applyGridDisclosureSafety();
+
+    expect(leftOut()).toEqual([]);
   });
 });

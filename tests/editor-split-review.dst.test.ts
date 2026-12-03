@@ -50,7 +50,7 @@ describe("Split's review names what the card shows, in a zone that changes its c
     const named = card.reduce((sum, days) => sum + days.size, 0);
 
     expect({ cases: cases.length, named: named > cases.length * 5 }).toEqual({
-      cases: 2062,
+      cases: 2078,
       named: true,
     });
     expect(found).toEqual([]);

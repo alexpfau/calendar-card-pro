@@ -279,8 +279,46 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(270_000);
-    // Picture labels at a size of their own moved the ceiling last, from 268,000 to 270,000
+    expect(saved).toBeLessThan(300_000);
+    // The lanes' ledger moved the ceiling last, from 290,000 to 300,000 (backlog item 619): the
+    // notes on the band, the lines and the rail each standing in the middle of its gap so an event
+    // keeps 8px from it, on the quiet rule between days left unset beside lanes, on a date's ground
+    // reaching past what stands between two dates while the lanes scroll, and on the lines starting
+    // under the band's rule rather than on it. feature/v6.2 read 290,125 at 7be8ba341 before it,
+    // already past its own ceiling; with the ledger the reading went to 296,583, taken with
+    // stripComments after the last comment was written.
+    //
+    // Three render fixes moved the ceiling before that, from 286,000 to 290,000 (backlog items 436, 443
+    // and 447): the notes on an unlabeled title's 2px giving way to a time row as a labeled one's
+    // does, on a scrolling title taking a line of its own below text labels that leave it no
+    // room, and on a filled pill's fallback ink being the page's color because the card's can be
+    // see-through. The reading went to 287,296 with them merged into feature/v6.2 at 8d14e0a1,
+    // taken with stripComments after the last comment was written.
+    //
+    // A calendar's label inside the all-day title pill moved the ceiling before that, from 282,000 to
+    // 286,000 (backlog item 432): the notes on an icon cut out of a circle in the pill's own two
+    // colors, on the copy of it drawn underneath for a wash that is not opaque, on the text
+    // source's ground and the fallback without color-mix(), and on the icon turning black or
+    // white against its circle where a rebuilt ground can be wrong, written opaque because a
+    // relative color keeps its origin's alpha. The reading went to 282,234 with it merged into
+    // feature/v6.2 at 74a442c9, taken with stripComments after the last comment was written.
+    //
+    // Labels in narrow Grid lanes and time left moved the ceiling before that, from 276,000 to 282,000
+    // (backlog items 422, 407 and 281): the notes on a text label cut at a word too wide for its
+    // line rather than broken inside it, on a blank block in a lane showing its labels alone, and
+    // on time left and its bar keeping to one box at the end of a running event's time row. The
+    // reading went to 276,351 with both on feature/v6.2 at e29671b9, taken with stripComments
+    // after the last comment was written.
+    //
+    // Calendar lanes in list and column view moved the ceiling before that, from 270,000 to 276,000
+    // (backlog item 25): the notes on a lane's header giving up its name and then its label as it
+    // narrows, on a picture drawn round in its lane's ring, on the list's grid of a date column and
+    // a column per lane with each day a subgrid across it, on the date keeping its row's height and
+    // the lanes' gap, on a day's notice lying over its empty lanes, on the dates and the header row
+    // staying put while the lanes scroll, and on column view's lane track and subgrid rows. The
+    // reading went to 273,585, taken with stripComments after the last comment was written.
+    //
+    // Picture labels at a size of their own moved the ceiling before that, from 268,000 to 270,000
     // (backlog items 285 and 286): the notes on a picture's hanging indent following its height,
     // on an emoji beside a picture taking the wider of the two, on the wide month's lines keeping
     // their pictures at the text's height, and on a one-line title beside the time moving down to

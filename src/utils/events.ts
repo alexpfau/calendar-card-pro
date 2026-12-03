@@ -9,6 +9,7 @@ import * as EventAge from './event-age';
 import * as FormatUtils from './format';
 import * as Grid from './grid';
 import * as Helpers from './helpers';
+import * as Lanes from './lanes';
 import * as LiveCalendars from './live-calendars';
 import * as Logger from './logger';
 import * as PersonPictures from './person-pictures';
@@ -537,7 +538,7 @@ function resultFromEntry(
     // By the cache's own record, so a failing calendar whose last answer held no events is
     // named, though `rawEvents` holds nothing of it.
     lastSuccess: Object.fromEntries(
-      uniqueEntityIds(config.entities).flatMap((entityId) => {
+      calendarEntityIds(config.entities).flatMap((entityId) => {
         const loadedAt = lastSuccessOf(entry, entityId);
         return loadedAt === undefined ? [] : [[entityId, loadedAt]];
       }),
@@ -638,7 +639,7 @@ function startRawFetch(
   const inFlight = {
     writeGeneration: currentWriteGeneration(),
     store: request.store,
-    calendars: uniqueEntityIds(config.entities) as ReadonlyArray<string>,
+    calendars: calendarEntityIds(config.entities) as ReadonlyArray<string>,
     expired: false,
     settled: new Map(),
     watchers: new Set(),
@@ -689,7 +690,7 @@ async function fetchRawEvents(
   inFlight: InFlightRequest,
 ): Promise<Types.CacheEntry> {
   Logger.info('Fetching events from API');
-  const entityIds = uniqueEntityIds(config.entities);
+  const entityIds = calendarEntityIds(config.entities);
   const carried =
     inFlight.load === 'live'
       ? notYetDue(hass, config, request, entityIds, Date.now())
@@ -796,7 +797,8 @@ async function fetchRawEvents(
 /**
  * The calendars a `live` load keeps as they are: those a live subscription does not answer that
  * are not due by their own clock, a failing one before its retry, any other within the refresh
- * interval of its last answer.
+ * interval of its last answer. None where the entry was loaded for another window, as the day
+ * before is after midnight: its events are not the window's.
  *
  * @param hass Home Assistant instance
  * @param config Calendar card configuration
@@ -814,7 +816,7 @@ function notYetDue(
 ): Set<string> {
   const kept = new Set<string>();
   const previous = readStoredEntry(request.store, request.cacheKey);
-  if (!previous || previous.expired) return kept;
+  if (!previous || previous.expired || !loadedFor(previous, request.window)) return kept;
   for (const entityId of entityIds) {
     const live = LiveCalendars.peek(hass, entityId, request.window);
     if (live?.state === 'live' && !live.reconnecting) continue;
@@ -842,7 +844,7 @@ export function liveScope(
 ): { window: { start: Date; end: Date }; entityIds: string[] } {
   return {
     window: resolveRequest(hass, config, '').window,
-    entityIds: uniqueEntityIds(config.entities),
+    entityIds: calendarEntityIds(config.entities),
   };
 }
 
@@ -874,7 +876,7 @@ export function liveDrift(
 ): string[] {
   const { window } = resolveRequest(hass, config, '');
   const drift: string[] = [];
-  for (const entityId of uniqueEntityIds(config.entities)) {
+  for (const entityId of calendarEntityIds(config.entities)) {
     const live = LiveCalendars.peek(hass, entityId, window);
     if (live?.state !== 'live' || live.reconnecting) continue;
     const held = drawn.filter((event) => event._entityId === entityId);
@@ -885,14 +887,32 @@ export function liveDrift(
   return drift;
 }
 
+/** Entities listed that are no calendars, each said once a page (`calendarEntityIds`). */
+const notCalendars = new Set<string>();
+
 /**
- * Configured calendar ids, each once, in the order they first appear.
+ * Configured calendar ids, each once, in the order they first appear: the calendars a load asks
+ * for and subscribes to, and so the ones anything waiting on a load's answers must wait for, as
+ * search does (`search-session.ts`).
+ *
+ * Calendars only: an entity of another domain listed among them, such as a to-do list, is
+ * refused by Home Assistant's calendar API and by a live subscription alike, and was retried as a
+ * failing calendar for as long as the card was open. It is left out of every load and
+ * subscription, and said once in the console.
  *
  * @param entities Configured calendars
  * @returns Unique entity ids
  */
-function uniqueEntityIds(entities: Array<string | Types.EntityConfig>): string[] {
-  return [...new Set(entities.map((e) => (typeof e === 'string' ? e : e.entity)))];
+export function calendarEntityIds(entities: Array<string | Types.EntityConfig>): string[] {
+  const ids = [...new Set(entities.map((e) => (typeof e === 'string' ? e : e.entity)))];
+  return ids.filter((id) => {
+    if (typeof id !== 'string' || id.startsWith('calendar.')) return true;
+    if (!notCalendars.has(id)) {
+      notCalendars.add(id);
+      Logger.error(`${id} is not a calendar entity, so the card skips it`);
+    }
+    return false;
+  });
 }
 
 /**
@@ -946,6 +966,20 @@ function nextAttemptAt(entry: Types.CacheEntry, config: Types.Config | undefined
 }
 
 /**
+ * Whether a cache entry was loaded for a window: the window it records is this one.
+ *
+ * @param entry Cache entry
+ * @param window The window asked for
+ * @returns False where it records another window, or none
+ */
+function loadedFor(entry: Types.CacheEntry, window: { start: Date; end: Date }): boolean {
+  return (
+    entry.window?.start === window.start.toISOString() &&
+    entry.window.end === window.end.toISOString()
+  );
+}
+
+/**
  * Whether a cache entry is worth a network attempt now.
  *
  * @param entry Cache entry
@@ -960,14 +994,8 @@ function isEntryDue(
   window: { start: Date; end: Date } | undefined,
   now: number,
 ): boolean {
-  if (
-    window &&
-    entry.window &&
-    (entry.window.start !== window.start.toISOString() ||
-      entry.window.end !== window.end.toISOString())
-  ) {
-    return true;
-  }
+  // An entry that records no window is taken at its word, as entries were before they did.
+  if (window && entry.window && !loadedFor(entry, window)) return true;
 
   if (entry.expired) return true;
 
@@ -1281,9 +1309,9 @@ function deduplicateEvents(
 }
 
 /**
- * Where the entry a merged location came from sits in `entities`: the block it matched, found as
- * `groupEventsByDay`'s compact limits find it, by reference, else by value, since a card-level
- * edit can rebuild the entries without reprocessing the events, else its calendar's first entry.
+ * Where the entry a merged location came from sits in `entities`: the block it matched, found by
+ * reference, else by value, since a card-level edit can rebuild the entries without reprocessing
+ * the events, else its calendar's first entry.
  *
  * @param part A location `deduplicateEvents` collected
  * @param config Card configuration
@@ -1630,6 +1658,22 @@ export function resolveGridBanners(
 }
 
 /**
+ * Whether a layout drawing lanes draws an occurrence in its lane rather than in a place every
+ * lane shares. In Grid, a timed block is drawn in its lane, and an all-day event or a banner in
+ * the all-day band above them all.
+ *
+ * @param occurrence One day's occurrence, as grouping splits it
+ * @param view The layout drawn
+ * @returns True where it is drawn in its lane
+ */
+export function drawsInLane(
+  occurrence: Types.CalendarEventData,
+  view: Types.EffectiveView,
+): boolean {
+  return view !== 'grid' || (occurrence.start.dateTime !== undefined && !occurrence._gridBanner);
+}
+
+/**
  * Group events by display day.
  *
  * @param rawEvents Calendar events to group
@@ -1713,6 +1757,10 @@ export function groupEventsByDay(
   const displayDays = new Map<Types.CalendarEventData, string>();
   const ignoreLocation = ignoresLocation(config.filter_duplicates);
   const gridBanners = splitsForGrid ? resolveGridBanners(events, config) : undefined;
+  // While the view draws lanes, a copy of an event merges only with copies in its own lane, so a
+  // dinner on Anna's and Ben's calendars is drawn in both of their lanes, each from its own
+  // calendar. What every lane shares, Grid's all-day band, merges as it always has.
+  const lanesOn = Lanes.lanesOn(config, effectiveView);
   const splitEvents = events.flatMap((event) => {
     const split = splitsForGrid
       ? Grid.splitGridEventByDay(event, referenceStart, windowEnd)
@@ -1722,7 +1770,14 @@ export function groupEventsByDay(
       : split;
     if (config.filter_duplicates) {
       const signature = generateEventSignature(event, ignoreLocation);
-      occurrences.forEach((occurrence) => sourceSignatures.set(occurrence, signature));
+      occurrences.forEach((occurrence) =>
+        sourceSignatures.set(
+          occurrence,
+          lanesOn && drawsInLane(occurrence, effectiveView)
+            ? `${signature}\u0000${Lanes.eventLaneKey(occurrence)}`
+            : signature,
+        ),
+      );
     }
     return occurrences;
   });
@@ -2162,35 +2217,31 @@ export function groupEventsByDay(
   let days = Object.values(eventsByDay).sort(byDay);
 
   if (compactLimitsApply) {
-    const entityConfigEventCounts = new Map<string, number>();
+    // Counted per entry, by the entry each event was stamped with. `processEvents` stamps every
+    // event of one entry with the same object, so the entries of a calendar listed twice count
+    // apart. Never looked up in `config.entities`: a new configuration that changes no entry,
+    // such as a new title, rebuilds the entries without processing the events again, and the
+    // events then hold the entries they were processed with.
+    const countsByEntry = new Map<Types.EntityConfig, number>();
 
     for (const day of days) {
       const filteredEvents: Types.CalendarEventData[] = [];
       for (const event of day.events) {
-        if (event._isEmptyDay) {
+        const entry = event._matchedConfig;
+        const entryMaxEvents = entry?.compact_events_to_show;
+        if (
+          event._isEmptyDay ||
+          !entry ||
+          typeof entryMaxEvents !== 'number' ||
+          !Number.isFinite(entryMaxEvents)
+        ) {
           filteredEvents.push(event);
           continue;
         }
-        const entityId = event._entityId;
-        const matchedConfig = event._matchedConfig;
-        let configIdx = -1;
-        if (matchedConfig) {
-          configIdx = config.entities.findIndex(
-            (e) => typeof e === 'object' && e === matchedConfig,
-          );
-        } else if (entityId) {
-          configIdx = config.entities.findIndex((e) => typeof e === 'string' && e === entityId);
-        }
-        const configKey = configIdx !== -1 ? `${entityId}__${configIdx}` : entityId || '';
-        const entityMaxEvents = matchedConfig?.compact_events_to_show;
-        if (typeof entityMaxEvents !== 'number' || !Number.isFinite(entityMaxEvents)) {
+        const currentCount = countsByEntry.get(entry) ?? 0;
+        if (currentCount < entryMaxEvents) {
           filteredEvents.push(event);
-          continue;
-        }
-        const currentCount = entityConfigEventCounts.get(configKey) || 0;
-        if (currentCount < entityMaxEvents) {
-          filteredEvents.push(event);
-          entityConfigEventCounts.set(configKey, currentCount + 1);
+          countsByEntry.set(entry, currentCount + 1);
         }
       }
       day.events = filteredEvents;
@@ -3495,6 +3546,26 @@ export function calculateEventProgress(event: Types.CalendarEventData): number |
 }
 
 /**
+ * When the event a row stands for ends, while that row is under way: the whole event's end, as
+ * the progress bar fills over the whole event, on the row `calculateEventProgress` fills. Null
+ * for any other row. What `show_time_left` counts to.
+ *
+ * @param event A whole event or one day of one
+ * @param now The instant to read it at
+ * @returns The end, or null
+ */
+export function runningEventEnd(
+  event: Types.CalendarEventData,
+  now: Date = new Date(),
+): Date | null {
+  const slice = progressSlice(event);
+  // Written positively: an unparseable date compares false both ways, and must not pass.
+  if (!slice || !(now >= slice[0] && now < slice[1])) return null;
+  const source = progressSource(event);
+  return source && source[1].getTime() > source[0].getTime() ? source[1] : slice[1];
+}
+
+/**
  * Whether the day counter counts this event's days: whether it is a day or more long, as
  * `FormatUtils.fullDaySpan` measures it. Under `show_progress_bar`, a row of such an event
  * draws the counter rather than a bar, which is what the clock repaint asks this for, and no
@@ -3594,7 +3665,7 @@ export async function fetchEvents(
   onSettled?: (entityId: string, events: Types.CalendarEventData[] | null) => void,
   live = false,
 ): Promise<Pick<Types.EventFetchResult, 'events' | 'failedEntities'>> {
-  const entityIds = uniqueEntityIds(entities);
+  const entityIds = calendarEntityIds(entities);
   const query = `start=${timeWindow.start.toISOString()}&end=${timeWindow.end.toISOString()}`;
   const release = live ? LiveCalendars.lease(hass, entityIds, timeWindow) : null;
 
@@ -3812,18 +3883,7 @@ export function getBaseCacheKey(
     .sort()
     .join('_');
 
-  let normalizedStartDate = '';
-  if (startDate) {
-    try {
-      if (startDate.includes('T')) {
-        normalizedStartDate = startDate.split('T')[0];
-      } else {
-        normalizedStartDate = startDate;
-      }
-    } catch {
-      normalizedStartDate = startDate; // Fallback to original
-    }
-  }
+  const normalizedStartDate = Helpers.startDateKeyPart(startDate);
 
   const startDatePart = normalizedStartDate ? `_${normalizedStartDate}` : '';
 

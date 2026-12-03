@@ -774,7 +774,10 @@ function renderLine(
     >
       ${Leaves.renderAccentBar()}
       ${labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`}
-      <span class="month-line-title" style=${titleColor ? styleMap(titleColor) : nothing}
+      <span
+        class="month-line-title"
+        dir=${presentation.titleDir ?? nothing}
+        style=${titleColor ? styleMap(titleColor) : nothing}
         >${event.summary ?? ''}</span
       >
       ${time === null ? nothing : html`<span class="month-line-time">${time}</span>`}
@@ -1290,6 +1293,15 @@ function renderMarks(
 }
 
 /**
+ * How a narrow month's 1st sizes the month over its number under `month → start: week`: from
+ * `month_font_size`, by the share that gives Month's 16px the 10px that fits over the number's
+ * 14px (`.month-first` in the stylesheet sets the number to 0.875em of `day_font_size`), and
+ * never more than the box leaves it beside the number, 0.75em of `day_font_size`.
+ */
+const NARROW_FIRST_MONTH_SCALE = 0.625;
+const NARROW_FIRST_MONTH_CAP = '0.75em';
+
+/**
  * One narrow day: its number and its capsule. The selected day's number sits on a neutral
  * mark, today's on the today tile, and both at once on the tile filled. Where today_indicator
  * draws no tile, today is drawn as any other day, selected or not. A tap selects the day
@@ -1341,6 +1353,37 @@ function renderNarrowDay(
         (isWeekendDay
           ? config.weekend_day_color || 'var(--secondary-text-color)'
           : Leaves.inlineCardValue(config.day_color));
+  // Under `month → start: week` no day is dimmed and the heading names one month, so nothing else
+  // shows where the next one begins: its 1st names its month, as every 1st does on the wide form.
+  // The card's short month sits over the number, both inside the number's box, which widens for a
+  // long name rather than letting the row grow. On a mark it takes the mark's ink, as the number
+  // does; elsewhere the month's color, stepping back on a weekend as the number does. Its size
+  // comes from month_font_size (NARROW_FIRST_MONTH_SCALE).
+  const monthName =
+    headerMonth === null && date.getDate() === 1 && config.show_month
+      ? TextDirection.inLanguageDirection(
+          Localize.getTranslations(language).months[date.getMonth()],
+          TextDirection.languageMark(language, hass),
+        )
+      : null;
+  const monthInk =
+    todayTile || selected
+      ? 'inherit'
+      : own.month ||
+        (isWeekendDay ? 'var(--secondary-text-color)' : Leaves.inlineCardValue(config.month_color));
+  const tileClass = todayTile ? 'day today-tile' : 'day';
+  const dayClass = monthName === null ? tileClass : `${tileClass} month-first`;
+  const number =
+    monthName === null
+      ? date.getDate()
+      : html`<span
+            class="month-date-month"
+            style=${Leaves.datePartStyle({
+              color: monthInk,
+              'font-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
+            })}
+            >${monthName}</span
+          ><span>${date.getDate()}</span>`;
 
   return html`<div
     class=${classMap({
@@ -1362,9 +1405,9 @@ function renderNarrowDay(
   >
     <span class="month-date"
       ><span
-        class=${todayTile ? 'day today-tile' : 'day'}
+        class=${dayClass}
         style=${Leaves.datePartStyle({ color: ink, 'font-weight': weight, opacity })}
-        >${date.getDate()}</span
+        >${number}</span
       ></span
     >
     ${renderMarks(events, config)}
@@ -1485,7 +1528,6 @@ function renderNarrowMonth(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether it is a tap target of its own
  * @param dayLabelId - The id of what names its day, which describes it as a tap target
- * @param countdownRepeated - Whether its countdown repeats the one above it and is left out
  * @returns The row
  */
 function renderDayRow(
@@ -1498,10 +1540,14 @@ function renderDayRow(
   hass: Types.Hass | null | undefined,
   eventsTappable: boolean,
   dayLabelId: string | undefined,
-  countdownRepeated: boolean,
 ): TemplateResult {
-  const presented = Presentation.buildEventPresentation(event, config, language, hass);
-  const presentation = countdownRepeated ? Presentation.withoutCountdown(presented) : presented;
+  // Month draws no countdown and no time left (`MONTH_PINNED`), and a calendar's own
+  // `show_countdown` or `show_time_left` does not bring one back, as its own `show_description`
+  // brings no description (`groupEventsByDay`). The pin keeps the card's options off; this keeps
+  // the calendars' off, since `countdownSettings` reads them over the pinned values.
+  const presentation = Presentation.withoutCountdown(
+    Presentation.buildEventPresentation(event, config, language, hass),
+  );
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const first = index === 0;
   const last = index === count - 1;
@@ -1580,7 +1626,6 @@ export function renderMonthDayRows(
 ): TemplateResult | typeof nothing {
   if (events.length === 0) return nothing;
   const rows = MonthDay.monthRowsConfig(config, oneLine);
-  const repeated = Presentation.repeatedCountdowns([...events], rows, language);
   const gap = ViewConfig.hasEventGap(rows);
   return html`<table class=${gap ? 'month-day-table with-event-gap' : 'month-day-table'}>
     ${events.map((event, index) => {
@@ -1594,7 +1639,6 @@ export function renderMonthDayRows(
         hass,
         eventsTappable,
         dayLabelId,
-        repeated.has(index),
       );
       return gap && index > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
     })}

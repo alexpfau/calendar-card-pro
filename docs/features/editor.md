@@ -200,22 +200,25 @@ list:
   month_separator_label: true
 ```
 
-| Step                  | What it asks                                                                                                                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Now & Next](/guide/now-and-next), [Today & Tomorrow](/guide/today-and-tomorrow), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
-| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                             |
-| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                     |
-| **Taps & Toolbar**    | Whether to show the toolbar, open an event on a tap, and add an event on a tap on a day                                                                                                                                                                       |
-| **Review**            | The example, calendars with their colors, every layout the card can show with its own days, the title, weather and the toolbar controls Apply turns on, each setting it replaces, then **Apply**                                                              |
+| Step                  | What it asks                                                                                                                                                                                                                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Small Card, Big Picture](/guide/small-card-big-picture), [Now & Next](/guide/now-and-next), [Today & Tomorrow](/guide/today-and-tomorrow), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
+| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                                                                       |
+| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                                                               |
+| **Taps & Toolbar**    | Whether to show the toolbar, open an event on a tap, and add an event on a tap on a day                                                                                                                                                                                                                                 |
+| **Review**            | The example, calendars with their colors, every layout the card can show with its own days and Grid's hours, what the card opens full size with, the title, weather and the toolbar controls Apply turns on, each setting it replaces, then **Apply**                                                                   |
 
 - **The preview follows every answer.** **Cancel** puts the card back exactly as it was, and
   after **Apply**, one **Undo** does.
 - **Apply sets the card up in the editor, and does not save it.** Press Home Assistant's **Save**
   after it, then **Done** to leave the dashboard's edit mode.
 - **The story replaces the card's look**: its layout, spacing, toolbar settings and actions, and
-  every setting the steps do not ask about. On a card with settings, the review names each one it
+  every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
   and a button such as **Show All 12** lists the rest.
+- **Whether events can be changed is not part of the look.** **Allow Editing Events** and **Allow
+  Deleting Events** keep your card's values, including any set for full size, so a shared screen
+  that cannot delete events still cannot after **Apply**.
 - **Your calendars keep their own settings.** A calendar without a color of its own takes the
   story's next color, until the story runs out of colors; the calendars step and the review draw
   each color beside its calendar.
@@ -226,7 +229,7 @@ list:
 ::: details When Quick Setup Behaves Differently
 
 - Two of the eight stories are not offered. [Bin Day](/guide/bin-day) and
-  [Family Agenda](/guide/one-calendar-many-purposes) sort events by words in their titles and
+  [Hallway Agenda](/guide/one-calendar-many-purposes) sort events by words in their titles and
   descriptions, which no question can guess for your calendars; copy them from their pages.
 - A story's names and labels for each calendar are not carried over: they belong to the
   story's family.
@@ -235,6 +238,11 @@ list:
 - Each answer is a real edit of the card, so pressing Home Assistant's **Save** before
   **Apply** saves what the preview shows.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
+- A preview you have not applied stays in the YAML if you switch to Home Assistant's code editor,
+  and **Save** stores it. Apply or cancel Quick Setup first, and the same goes for Split This
+  Calendar.
+- The preview runs no taps, so it never opens the card full size. The review names what full
+  size opens with instead; try it on the dashboard once saved.
 - A new card from Home Assistant's card picker starts with the first calendar Home Assistant
   lists, which nobody chose. Quick Setup starts such a card with no calendar chosen, and the
   overview names that calendar under **Calendars**, with **Change Calendar** to pick another.
@@ -363,10 +371,11 @@ which layout they are about, and a calendar's page is about every layout the car
 | **Grid Default: 12px**                                 | after the layout's icon | Under Layout Defaults: Grid stores nothing and uses its own default                                                                                                    |
 | **Uses Grid's Default, Not 15px From Layout Defaults** | after the layout's icon | Under Grid: Layout Defaults stores a value Grid's own default takes over from                                                                                          |
 
-Under a card-wide setting that some calendars set for themselves, such as Event Locations, a
+Under a card-wide setting that some calendars set for themselves, such as Event Color, a
 line reads **Set on Calendars:** with the name of each calendar entry that stores its own value,
-as in **Set on Calendars: Ben, Bin Day**. Unlike the facts above, those names can be pressed:
-each opens that entry's page.
+as in **Set on Calendars: Ben, Bin Day**. Under the event parts, each entry is named with the
+parts it sets, as in **Set on Calendars: Ben (Location, Countdown)**. Unlike the facts above,
+those names can be pressed: each opens that entry's page.
 
 A setting with a stored value is always open, with **Reset** in plain view right after **Set**,
 on the side away from ⓘ. **Reset (In the Day Header)** keeps the setting open and names the value
@@ -597,12 +606,12 @@ says which entry it is, as in **Entry 2 of 3 · calendar.anna**. **Previous Cale
 
 | Heading                 | What it holds                                                                                                                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name & Look**         | Its Accent Color first, then the calendar's Name on the card, Show in Calendar Filter, [its label](#per-calendar-labels) with Label Icon Color, Event Color and Text Scale                                             |
+| **Name & Look**         | Its Accent Color first, then the calendar's Name on the card, Show in Calendar Filter, Hidden by Default, [its label](#per-calendar-labels) with Label Icon Color, Event Color and Text Scale                          |
 | **Who Sees It**         | [Visibility conditions](/features/core-settings#showing-a-calendar-under-conditions), in Home Assistant's own Visibility editor, then [Private](/features/core-settings#keeping-a-calendar-private)                    |
 | **Which Events**        | [Split This Calendar](#split-this-calendar), Days of the Week, Event Type, Starts At or After, Starts Before, All-Day Events Expire At, Hide Events Containing, Only Show Events Containing and Compact Events to Show |
 | **Text Replacement**    | Find and Replace With, rewriting the event's title, location or description                                                                                                                                            |
 | **Multi-Day Events**    | Whether this calendar's long events split across days, and how Grid draws them                                                                                                                                         |
-| **Visible Event Parts** | Whether this calendar's events show their time, location, description and weather on the card, and its Location Icon                                                                                                   |
+| **Visible Event Parts** | Whether this calendar's events show their time, location, description, countdowns, time left and weather on the card, its Location Icon, and what its countdowns do                                                    |
 
 To show a calendar only on some days of the week, use **Days of the Week** under **Which
 Events**; the line under **Who Sees It** leads there.
@@ -620,8 +629,8 @@ Each takes one word or phrase at a time, matched as written, so punctuation need
 each is ready to type in the moment it is added. They check the event title unless **Match
 Against** names another field.
 
-The calendar's name and **Show in Calendar Filter** belong to the calendar, not to one entry:
-changing them on one entry changes every entry, and the page says so.
+The calendar's name, **Show in Calendar Filter** and **Hidden by Default** belong to the calendar,
+not to one entry: changing them on one entry changes every entry, and the page says so.
 
 A calendar's settings are stored once and apply wherever a layout uses them, so its page shows
 those any of the card's layouts use, and a setting only some of them use says which, as in
@@ -654,8 +663,8 @@ removes the whole calendar, and each entry row duplicates, copies, pastes or rem
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | **Move Up**, **Move Down**, **Move to Top** | Moves the calendar, with all its entries; see [Reordering](#reordering)                                                            |
 | **Duplicate**                               | Adds a second entry for the calendar, carrying this one's settings                                                                 |
-| **Copy Settings**                           | Takes this entry's settings, without the calendar itself, its name or Show in Calendar Filter                                      |
-| **Paste Settings**                          | Applies them to this entry, keeping the calendar it reads, its name and Show in Calendar Filter                                    |
+| **Copy Settings**                           | Takes this entry's settings, without the calendar itself, its name, Show in Calendar Filter or Hidden by Default                   |
+| **Paste Settings**                          | Applies them to this entry, keeping the calendar it reads, its name, Show in Calendar Filter and Hidden by Default                 |
 | **Remove**                                  | On an entry, drops that entry; on a calendar's own row, removes the calendar with every entry, as **Remove Anna (2 entries)** says |
 
 - **Remove asks nothing.** A line takes the row's place, such as **Removed Ben · Undo**, and
@@ -666,7 +675,7 @@ removes the whole calendar, and each entry row duplicates, copies, pastes or rem
   or a word list, so until then every event shows twice, unless Filter Duplicates is on; the page
   says so.
 - **The calendar an entry reads can change**: its page's **Calendar** field points it at another
-  calendar and keeps its settings, except its Name and Show in Calendar Filter. Those belong to
+  calendar and keeps its settings, except its Name, Show in Calendar Filter and Hidden by Default. Those belong to
   the calendar, so an entry pointed at a calendar already on the card takes that calendar's, and
   its page says so.
 
@@ -722,7 +731,7 @@ forward:
 
 An entry page's **Name & Look** opens with **Accent Color**, then **Name**, the
 calendar's [name on the card](/features/core-settings#naming-a-calendar-in-the-card), then
-**Show in Calendar Filter** while the toolbar shows a
+**Show in Calendar Filter** and **Hidden by Default** while the toolbar shows a
 [calendar filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter), and the
 control after them is **Label Type**. **Event Color** and **Text Scale** close the heading. A label is the mark shown before every event from
 that calendar, and it can be four things — nothing, text or an emoji, an icon, or an image — or
@@ -924,7 +933,7 @@ Assistant's code editor, ends what Undo can reach.
 **Stored Settings**, under **More** on the overview, lists every value this card stores, in
 words, grouped by where it lives: **Whole Card** for settings with one value for every layout,
 **Layout Defaults** for the values every layout uses unless it has its own, then each layout,
-and each calendar entry. It lists a value written equal to its default, one stored but not in
+each calendar entry, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
 use, and a line written as `null` or empty, too; an action written as `null` reads **Nothing**. Anything not listed uses its default; a card that stores nothing says **No Stored
 Settings**.
 
@@ -940,8 +949,11 @@ Pressing a line opens its actions under it:
 A layout's group adds **Reset All in Grid**. A line written at its default says **Same as the
 Default**, one stored but not in use says when it would apply, and a line under Layout Defaults
 says, a line per layout, which layouts keep a value of their own (**Grid Has Its Own**) or a
-default of their own (**Grid Default**). Lines the editor does not own, such as options it
-does not know, are listed under **Kept as Written**, and the editor keeps them exactly as written.
+default of their own (**Grid Default**). Under **Full Size**, Full-Size Settings' own settings
+open their actions as any line does; the other lines are named as
+[Also Set for Full Size](#full-size-settings) names them, and **Go to Full-Size Settings** removes
+them there. Lines the editor does not own, such as options it does not know, are listed under
+**Kept as Written**, and the editor keeps them exactly as written.
 
 ## ⚖️ View Exceptions
 

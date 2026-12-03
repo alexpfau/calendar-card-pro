@@ -1,6 +1,8 @@
 {
   "panel.card.description": "Title, colours and toolbar controls",
   "panel.events.description": "Event details, text styles and colours",
+  "value.first_calendar_color": "First Calendar's Colour",
+  "value.text_or_calendar_color": "Text Colour, or Calendar Colour in Lanes",
   "color.calendar_color": "Calendar Colour",
   "color.follow_card.description": "The card's Accent Colour, {value}",
   "color.follow_ha.card": "Each calendar's colour in Home Assistant, where it holds one",
@@ -78,6 +80,7 @@
   "week_separator_color": "Week Rule Colour",
   "month_separator_color": "Month Rule Colour",
   "month_separator_label_color": "Month Name Colour",
+  "lane_separator_color": "Lane Rule Colour",
   "column.day_header_separator_color": "Day Header Rule Colour",
   "time_grid.day_header_separator_color": "Day Header Rule Colour",
   "date.color": "Colour Beside Days",

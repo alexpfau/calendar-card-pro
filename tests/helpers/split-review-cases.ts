@@ -227,6 +227,28 @@ export function reviewCases(): ReviewCase[] {
       }
     }
   }
+  // Month draws every timed day as a line, whatever hours Grid shows: here Grid's are narrowed, so
+  // the early, late and overnight events fall outside them.
+  for (const start of [undefined, 'today+1', 'start_of_week', '2026-01-13T08:00:00'] as const) {
+    for (const banners of [true, false]) {
+      for (const past of [false, true]) {
+        cases.push({
+          name: `month · ${start ?? 'today'} · Grid 09:00 to 18:00 · banners ${banners} · past ${past}`,
+          view: 'month',
+          hass: hassFor(undefined, undefined),
+          config: buildConfig({
+            view: 'month',
+            entities: [{ entity: CALENDAR }],
+            days_to_show: 7,
+            ...(start === undefined ? {} : { start_date: start }),
+            multiday_banners: banners,
+            time_grid: { start_time: '09:00', end_time: '18:00' },
+            month: { show_past_events: past },
+          } as Partial<Types.Config>),
+        });
+      }
+    }
+  }
   for (const view of ['list', 'grid'] as const) {
     for (const start of [undefined, 'start_of_week'] as const) {
       cases.push({

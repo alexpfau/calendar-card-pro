@@ -569,6 +569,29 @@ describe('pressing the add-event button', () => {
     ]);
   });
 
+  it('offers no to-do list listed among the calendars, and draws nothing for one alone', async () => {
+    // A to-do list's own features (15: create, delete, update, move) number create as a
+    // calendar's do; Home Assistant refuses `calendar/event/create` for it.
+    const todo = 'todo.shopping';
+    const withTodo = {
+      states: {
+        ...states(),
+        [todo]: { entity_id: todo, state: '0', attributes: { supported_features: 15 } },
+      },
+    };
+
+    const card = await mount({ entities: [todo, WRITABLE], toolbar: ADD_ONLY }, withTodo);
+    button(card)!.click();
+    const params = openedOnce();
+    expect(params.calendarId).toBe(WRITABLE);
+    expect(params.calendars.map(({ id }) => id)).toEqual([WRITABLE]);
+
+    // Beside a read-only calendar it is the only one left, and nothing is offered.
+    const alone = await mount({ entities: [READ_ONLY, todo], toolbar: ADD_ONLY }, withTodo);
+    expect(button(alone)).toBeNull();
+    expect(markup(header(alone))).toBe(HEADER_BEFORE_TOOLBAR.untitled);
+  });
+
   it('preselects the first writable calendar that is not failing to load', async () => {
     const callApi = vi.fn((_method: string, path: string) =>
       path.startsWith(`calendars/${WRITABLE_2}`)

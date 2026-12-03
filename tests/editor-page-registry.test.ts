@@ -361,6 +361,7 @@ const APPROVED_MAP: ReadonlyArray<
       'events:show_location P',
       'events:show_description P SLCG',
       'events:show_countdown P SLCG',
+      'events:show_time_left P SLCG',
       'events:show_progress_bar P SLCG',
       'events:show_duration P',
       'events:show_now_indicator P SLCM',
@@ -373,6 +374,8 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['layout:time_grid.show_now_line A G', 'events:now_color A'],
   ],
+  // Where each calendar's events sit in a day, before how events sharing a time sit together.
+  ['Event Appearance', 'Calendars Side by Side', '', ['layout:lanes E SLCG']],
   [
     'Event Appearance',
     'Overlapping Events',
@@ -527,6 +530,8 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:time_grid.min_days_fallback W G',
       'layout:column.min_day_width A C',
       'layout:time_grid.min_day_width A G',
+      'layout:min_lane_width A SLG',
+      'layout:lanes_fallback A L',
       'layout:month.min_day_width A M',
     ],
   ],
@@ -547,6 +552,12 @@ const APPROVED_MAP: ReadonlyArray<
       'separators:month_separator_label_color A L',
       'separators:month_separator_label_font_size A L',
     ],
+  ],
+  [
+    'Size & Spacing',
+    'Between Lanes',
+    '',
+    ['separators:lane_separator_width A SLC', 'separators:lane_separator_color A SLC'],
   ],
   [
     'Size & Spacing',
@@ -646,6 +657,8 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:accent_color W',
       'calendar:name E',
       'calendar:show_in_legend A',
+      'calendar:hidden_by_default A',
+      'calendar:lane A SLCG',
       'calendar:label_type E',
       'calendar:label_icon_source W',
       'calendar:label_image_source W',
@@ -694,6 +707,11 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:show_location A',
       'calendar:location_icon A',
       'calendar:show_description A SLCG',
+      'calendar:show_countdown A SLCG',
+      'calendar:countdown_max_days A SLCG',
+      'calendar:show_countdown_allday A SLC',
+      'calendar:countdown_exact_days A SLCG',
+      'calendar:show_time_left A SLCG',
       'calendar:show_weather A LCGM',
     ],
   ],
@@ -708,19 +726,20 @@ const HEADINGS: ReadonlyArray<HeadingDef> = [
 describe('the page registry places every built field exactly once', () => {
   it('walks the whole corpus', () => {
     // The denominators, beside the verdicts below. A short walk shows here first: the approved
-    // map places 258 ids, Month's own nine, Layouts in Switcher, the three of the month's name
+    // map places 271 ids, Month's own nine, Layouts in Switcher, the three of the month's name
     // on List's month separator, a calendar's two start hours, When Too Narrow, the events area's
     // own height pair, Full-Size Settings' three settings and its toolbar chip, List's forecast
-    // on a line of its own and its two compact heights, a calendar's Image Size, and the
-    // full-size card's nine toolbar settings among them, and every one of them is built under some
-    // workspace and state.
+    // on a line of its own and its two compact heights, a calendar's Image Size, the full-size
+    // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
+    // Fit, the line between two lanes, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
+    // countdown settings among them, and every one of them is built under some workspace and state.
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(258);
-    expect(PLACED).toHaveLength(258);
+    expect(BUILT.size).toBe(271);
+    expect(PLACED).toHaveLength(271);
   });
 
   it('has no field built but unplaced', () => {
@@ -986,13 +1005,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('draws each extra once, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
-    expect(extras.sort()).toEqual([
-      'full-size-lines',
-      'full-size-link',
-      'own-buttons',
-      'split',
-      'weather-calendar-links',
-    ]);
+    expect(extras.sort()).toEqual(['full-size-lines', 'full-size-link', 'own-buttons', 'split']);
 
     const own = HEADINGS.find((heading) => heading.extras?.includes('own-buttons'));
     expect(own?.fields.map(([id]) => id)).toEqual(
