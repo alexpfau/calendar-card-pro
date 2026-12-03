@@ -1215,8 +1215,8 @@ export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
 
 /**
  * The To-dos page: the card's to-do settings, one value for the whole card, on a card with lists
- * (`todos.ts` › `todosApply`). It is a row under Whole Card on every such card (`wholeCardPages`);
- * the Layouts block's To-dos row, a card with a calendar's, opens it at To-dos View too.
+ * (`todos.ts` › `todosApply`). It opens only from Whole Card on the overview (`wholeCardPages`);
+ * the Layouts block's To-dos row only picks the starting layout.
  */
 export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 

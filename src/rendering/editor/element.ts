@@ -635,7 +635,6 @@ const TOPIC_PAGE_IDS: ReadonlySet<string> = new Set(TOPIC_PAGES.map((page) => pa
  * apart from Whole Card's row for the page (`nav:todos`), the page's home, which Back returns to
  * whichever row opened it (`navigation.ts` › `parentOf`).
  */
-const TODOS_ROW_FOCUS = 'layout:todos';
 
 /** The string each note under a list's lane name says (`todo-list.ts` › `laneNote`). */
 const LANE_NOTE_KEYS: Readonly<Record<TodoList.LaneNoteKind, string>> = {
@@ -6368,7 +6367,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Layouts, a frame as Calendars is: the help above the rows, a row per layout whose radio picks
-   * the layout the card opens in and whose rest opens the layout's page, the fallback note, then
+   * the layout the card opens in and whose rest opens its settings if it has its own, the fallback note, then
    * Layout Defaults. The radios write through the frame the card's own display form always had,
    * and the Grid notice follows them.
    *
@@ -6420,9 +6419,9 @@ export class CalendarCardProEditor extends LitElement {
         help,
         options.map((choice) => ({
           ...choice,
-          settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
-          // To-dos' row opens the To-dos page at To-dos View, the page Whole Card lists too.
-          ...(choice.value === 'todos' ? { focus: TODOS_ROW_FOCUS } : {}),
+          ...(choice.value !== 'todos' && {
+            settingsName: t('layouts.settings_named').replace('{layout}', choice.label),
+          }),
           ...(choice.value === 'todos' && fullSizeOnly
             ? { disabled: true, description: t('layouts.todos_full_size_only') }
             : {}),
@@ -6432,17 +6431,10 @@ export class CalendarCardProEditor extends LitElement {
         html`<div class="rows layout-defaults">${defaults}</div>`,
         (view) => this._pickStartingLayout(ctx, chassis, value, view),
         (view) =>
-          view === 'todos'
-            ? this._open(
-                { kind: 'page', page: Todos.TODOS_PAGE },
-                TODOS_ROW_FOCUS,
-                'push',
-                'heading.todos_view',
-              )
-            : this._open(
-                { kind: 'layout', layout: view as Workspace.EditorWorkspace },
-                `layout:${view}`,
-              ),
+          this._open(
+            { kind: 'layout', layout: view as Workspace.EditorWorkspace },
+            `layout:${view}`,
+          ),
       )}
       ${
         this._layoutsNotice === undefined

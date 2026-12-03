@@ -91,7 +91,7 @@ function controls(editor: Editor): string[] {
 }
 
 describe('the To-dos page on a card with a list and a calendar', () => {
-  it('is a row under Whole Card, and the Layouts block’s To-dos row opens it at To-dos View', async () => {
+  it('opens at the top from Whole Card and offers only a starting-layout radio under Layouts', async () => {
     const editor = await mountEditor(mixed());
     const root = editor.shadowRoot!;
     const radios = [...root.querySelectorAll<HTMLInputElement>('.layout-block input[type=radio]')];
@@ -102,29 +102,25 @@ describe('the To-dos page on a card with a list and a calendar', () => {
       'month',
       'todos',
     ]);
-    // Whole Card lists the page on every card with lists, as its settings are the whole card's
-    // (backlog item 608); the Layouts block keeps To-dos' radio, whose row opens the same page.
+    // The settings are shared, so the overview has one route to them. Layouts only picks a start.
     const whole = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
     expect(whole).toHaveLength(1);
     expect(whole[0].closest('.row-group')).not.toBeNull();
     expect(whole[0].closest('.layout-block')).toBeNull();
-    const open = root.querySelectorAll<HTMLElement>('[data-focus="layout:todos"]');
-    expect(open).toHaveLength(1);
-    expect(open[0].closest('.layout-block')).not.toBeNull();
-    expect(open[0].getAttribute('aria-label')).toBe('To-dos Settings');
-    expect(open[0].querySelector('.display-description')?.textContent?.trim()).toBe(
+    const todoRadio = radios[radios.length - 1];
+    const option = todoRadio.closest('.layout-choice')!;
+    expect(option.querySelector('button, .nav-chevron')).toBeNull();
+    expect(option.querySelector('label')?.contains(todoRadio)).toBe(true);
+    expect(option.querySelector('.display-description')?.textContent?.trim()).toBe(
       'Every to-do list, to work through',
     );
-    expect(open[0].querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    expect(option.querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
 
-    open[0].click();
+    whole[0].click();
     await editor.updateComplete;
     await editor.updateComplete;
     expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
-    // It lands on To-dos View, the heading about the layout it is a row of.
-    expect(root.activeElement?.closest('.page-group')?.getAttribute('data-heading')).toBe(
-      'heading.todos_view',
-    );
+    expect(root.activeElement).toBe(root.querySelector('.page-title'));
     expect(headings(editor)).toEqual([
       'Sidebar',
       'To-dos View',
@@ -312,13 +308,10 @@ describe('Whole Card’s rows on a card with lists (backlog item 614)', () => {
 describe('Back from the To-dos page', () => {
   it.each([
     ['Whole Card’s, with a calendar', mixed(), 'nav:todos', '.row-group'],
-    ['the Layouts block’s, with a calendar', mixed(), 'layout:todos', '.layout-block'],
     ['Whole Card’s, with lists alone', todoOnly(), 'nav:todos', '.row-group'],
   ] as const)(
     'lands on its Whole Card row, opened from %s',
     async (_name, config, focus, block) => {
-      // Whole Card's row is `nav:todos` on every card with lists, the page's home, where Back lands
-      // as it does from any page; the Layouts block's, a card with a calendar's, is `layout:todos`.
       const editor = await mountEditor(config);
       const root = editor.shadowRoot!;
       const rows = root.querySelectorAll<HTMLElement>(`[data-focus="${focus}"]`);
@@ -730,7 +723,7 @@ describe('the Layouts block’s To-dos row on a card with lists', () => {
     const plain = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
     const editor = await mountEditor(plain);
     const row = (): Element | null =>
-      editor.shadowRoot!.querySelector('.layout-block [data-focus="layout:todos"]');
+      editor.shadowRoot!.querySelector('.layout-block [data-focus="view:todos"]');
     expect(row()).toBeNull();
     // A list added in the YAML editor arrives as a new configuration, not as a reload.
     editor.setConfig(mixed());
