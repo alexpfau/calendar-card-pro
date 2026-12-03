@@ -1084,6 +1084,7 @@ function checkDocumentedSizes() {
   }
 
   for (const { what, pattern, floor, measure } of DOC_SIZES.claims) {
+    if (!Number.isFinite(floor)) throw new Error(`DOC_SIZES' ${what} claim has no numeric floor`);
     const found = page.match(pattern);
     if (!found) {
       error(
@@ -1166,7 +1167,7 @@ function checkDocumentedSizes() {
  * on the installation page describe what a user downloads *today*, so they track the
  * bundle. Historical claims freeze; current figures track. That is the whole distinction.
  */
-const SIZE_CLAIMS = {
+export const SIZE_CLAIMS = {
   baseline: { version: 'v3.6.0', raw: 351905, gzip: 98613 },
   file: 'calendar-card-pro.js',
 
@@ -1180,7 +1181,7 @@ const SIZE_CLAIMS = {
   claims: [
     {
       what: 'compressed',
-      floor: 1,
+      tolerance: 1,
       measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
       against: (b) => b.gzip,
       sites: [
@@ -1192,7 +1193,7 @@ const SIZE_CLAIMS = {
     },
     {
       what: 'on disk',
-      floor: 0,
+      tolerance: 0,
       measure: (file) => statSync(join(DIST, file)).size,
       against: (b) => b.raw,
       sites: [['docs/RELEASE_NOTES.md', /the reduction is larger still, at \*\*(\d+)%\*\*/]],
@@ -1207,18 +1208,25 @@ const SIZE_CLAIMS = {
  * build itself while that release is still being prepared. See the note on
  * {@link SIZE_CLAIMS} for why the two cases cannot be the same case.
  *
- * @returns Nothing; failures are collected in `errors`
+ * @param table - The claims to check; a test hands in its own
+ * @returns The failures this call added to `errors`
  */
-function checkSizeClaims() {
+export function checkSizeClaims(table = SIZE_CLAIMS) {
+  const start = errors.length;
   // The claims compare the released card; a dev-only build has nothing to compare against.
-  if (!existsSync(join(DIST, SIZE_CLAIMS.file))) return;
+  if (!existsSync(join(DIST, table.file))) return [];
 
-  const frozen = SIZE_CLAIMS.published;
+  const frozen = table.published;
   let sitesRead = 0;
 
-  for (const { what, tolerance, measure, against, sites } of SIZE_CLAIMS.claims) {
-    const before = against(SIZE_CLAIMS.baseline);
-    const measured = Math.round(((before - measure(SIZE_CLAIMS.file)) / before) * 100);
+  for (const { what, tolerance, measure, against, sites } of table.claims) {
+    // A missing or renamed allowance compares as `> undefined`, which is never true, so every
+    // figure would pass whatever it says.
+    if (!Number.isFinite(tolerance)) {
+      throw new Error(`SIZE_CLAIMS' ${what} claim has no numeric tolerance`);
+    }
+    const before = against(table.baseline);
+    const measured = Math.round(((before - measure(table.file)) / before) * 100);
 
     // A shipped figure is checked against what shipped, never against today's bundle.
     const expected = frozen ? frozen[what] : measured;
@@ -1258,12 +1266,12 @@ function checkSizeClaims() {
         error(
           relative,
           frozen
-            ? `says the card is ${claimed}% smaller ${what} than ${SIZE_CLAIMS.baseline.version}, ` +
+            ? `says the card is ${claimed}% smaller ${what} than ${table.baseline.version}, ` +
                 `but ${frozen.version} shipped with ${expected}% and its release notes are ` +
                 `published — that sentence is a record of what was announced, not a live ` +
                 `measurement. Restore ${expected}. If the bundle has grown, that is expected ` +
                 `and belongs in the next release's notes, not in this one`
-            : `claims the card is ${claimed}% smaller ${what} than ${SIZE_CLAIMS.baseline.version}; ` +
+            : `claims the card is ${claimed}% smaller ${what} than ${table.baseline.version}; ` +
                 `this build measures ${measured}%` +
                 (allowed > 0 ? `, beyond the ${allowed} point allowed for compressor spread` : '') +
                 `. Change the figure to ${measured}`,
@@ -1280,6 +1288,7 @@ function checkSizeClaims() {
         'pattern went stale at once, or the site list was emptied',
     );
   }
+  return errors.slice(start);
 }
 
 /**
