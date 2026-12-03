@@ -4673,7 +4673,8 @@ class CalendarCardPro extends LitElement {
     window.addEventListener(CalendarChanges.CALENDARS_CHANGED_EVENT, this._handleCalendarsChanged);
     window.addEventListener(Legend.LEGEND_CHANGED_EVENT, this._handleLegendChanged);
     window.addEventListener('storage', this._handleStorageChanged);
-    this.addEventListener('focusout', this._forgetFoldedChip);
+    // On the shadow root: a move between two of its elements never reaches the host.
+    this.renderRoot.addEventListener('focusout', this._forgetFoldedChip as EventListener);
     this._resyncHiddenCalendars();
 
     // Judged again on return, its listeners and timer taken up again by that update: a condition
@@ -4698,7 +4699,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.removeEventListener('focusout', this._forgetFoldedChip);
+    this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 
     this._stopWidthObserver();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
