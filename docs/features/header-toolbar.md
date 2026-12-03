@@ -686,7 +686,7 @@ calendar answers, the search finds the events the card already holds.
 - Every word the panel shows is Home Assistant's own, in its language, whatever the card's
   `language` says. On a phone the panel is a
   sheet from the bottom of the screen, and while you type it stands on the on-screen keyboard,
-  the field and the results above the keys. Held sideways, it moves up out of the keyboard's way.
+  the field and the results above the keys. Where it hangs from the magnifier, it stays under it while the keyboard is up, its results scrolling in the room the keys leave; held sideways, with too little room for that, it moves up out of the keyboard's way.
 
 :::
 

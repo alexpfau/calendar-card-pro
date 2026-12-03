@@ -796,6 +796,24 @@ describe('over an on-screen keyboard', () => {
     expect(placed(root)).toEqual(opened);
   });
 
+  it('stays under the magnifier where the keys leave room for the field and a result', async () => {
+    // The keys leave 268px, less than the 240 the panel opened with plus its margins. It used to
+    // move up to the top of the screen over the magnifier, its beak pointing at the app's bar.
+    const vv = fakeViewport();
+    const { el, root } = await open();
+    const opened = placed(root);
+
+    await keyboard(el, vv, 500);
+    expect(placed(root)).toEqual({
+      ...opened,
+      panel: '--past-opacity:0.6;max-height:182px;transform-origin:408px top',
+    });
+
+    // With less than that under it, the panel moves up as before.
+    await keyboard(el, vv, 560);
+    expect(placed(root).dialog).toBe('left:314px;top:12px;');
+  });
+
   it('stays at the magnifier where the keys leave it room enough, its results shorter', async () => {
     const vv = fakeViewport();
     const { el, root } = await open();
