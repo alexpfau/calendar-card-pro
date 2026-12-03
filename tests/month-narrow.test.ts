@@ -1988,6 +1988,25 @@ describe('the day panel', () => {
     });
   });
 
+  it('opens a row’s details centered where none of the row is in sight (624)', async () => {
+    const manager = playDialogManager();
+    const card = await mount({ event_tap_action: { action: 'details' } });
+    more(card).click();
+    await settle(card);
+    const panel = manager.panel();
+    await panel?.updateComplete;
+    const review = rowNamed(panel!, 'Review');
+    // Past the window's right edge, as a key on a row scrolled away may find it.
+    const gone = window.innerWidth + 40;
+    review.getBoundingClientRect = () => new DOMRect(gone + 21, 340, 300, 24);
+    review.closest('td')!.getBoundingClientRect = () => new DOMRect(gone, 340, 321, 24);
+    review.click();
+    await afterClose(card);
+    const opened = dialogs.filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG);
+    expect(opened).toHaveLength(1);
+    expect((opened[0].dialogParams as PopoverParams).anchor).toBeUndefined();
+  });
+
   it('adds on its day from its title where day_tap_action adds, opened by a key on the day', async () => {
     // The keys open the day's panel whatever a press on the day runs, as that is how they reach
     // the day's events; where that press adds, the panel's title adds, as a narrow day's name does.

@@ -1966,16 +1966,15 @@ class CalendarCardPro extends LitElement {
    * events are tinted.
    *
    * @param node - The element pressed
-   * @returns Its center and the boxes, or undefined for anything that is not an element
+   * @returns Its center and the boxes, or undefined for anything that is not an element and for a
+   *   row none of which is in sight, which details then open centered for
    */
   private _detailsOrigin(node: EventTarget | null): Feedback.PressOrigin | undefined {
     if (!(node instanceof Element)) return undefined;
+    const box = Feedback.detailsBox(node, () => this.effectiveConfig.event_background_opacity > 0);
+    if (!box) return undefined;
     const rect = node.getBoundingClientRect();
-    return {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-      ...Feedback.detailsBox(node, () => this.effectiveConfig.event_background_opacity > 0),
-    };
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, ...box };
   }
 
   /**

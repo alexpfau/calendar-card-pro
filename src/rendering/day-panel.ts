@@ -145,14 +145,15 @@ export interface DayPanelSource {
    * `stacks` says so, else once the panel has gone.
    *
    * @param target - The event, and the accent it is drawn in
-   * @param origin - The row, for what opens above the panel to open beside it; where the panel
-   *   opened, for what runs once it has gone to open in its place
+   * @param origin - The row, for what opens above the panel to open beside it, or nothing where
+   *   none of the row is in sight; where the panel opened, for what runs once it has gone to open
+   *   in its place
    * @param gesture - A tap, the default, or a hold where `holds` says one runs anything
    * @param stack - Where it runs above the panel, what tells the panel that its popover is open
    */
   activate(
     target: Activation.EventTapTarget,
-    origin: Feedback.PressOrigin,
+    origin: Feedback.PressOrigin | undefined,
     gesture?: 'tap' | 'hold',
     stack?: DayPanelStack,
   ): void;
@@ -865,11 +866,12 @@ export class DayPanel extends Shell.PopoverShell {
     const source = this._params.source;
     const row = hit.element as HTMLElement;
     if (source.stacks?.(hit.target, gesture)) {
-      // Beside the row as a whole, its accent bar included, as a to-do's opens (`detailsBox`).
-      const rect = row.getBoundingClientRect();
+      // Beside the row as a whole, its accent bar included, as a to-do's opens (`detailsBox`);
+      // centered where none of the row is in sight.
+      const box = Feedback.detailsBox(row);
       source.activate(
         hit.target,
-        { ...boxOrigin(rect), ...Feedback.detailsBox(row) },
+        box && { ...boxOrigin(row.getBoundingClientRect()), ...box },
         gesture,
         this._stackFrom(row),
       );

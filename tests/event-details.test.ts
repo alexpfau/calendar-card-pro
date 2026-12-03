@@ -1831,6 +1831,20 @@ describe('what the card lets the popover offer', () => {
     expect(anchors).toEqual(Array(3).fill({ rect: row, words: { ...row, left: 110, right: 180 } }));
   });
 
+  it('opens centered, beside nothing, for a key on an event scrolled out of sight (backlog item 624)', async () => {
+    const { card, dialogs } = await mount(
+      { ...DETAILS, view: 'column' },
+      { states: calendarState(7) },
+    );
+    const cell = buttonsShowing(card, 'Dentist')[0];
+    // happy-dom lays nothing out: the cell is given a box past the window's right edge.
+    cell.getBoundingClientRect = () => new DOMRect(window.innerWidth + 60, 200, 160, 60);
+    cell.focus();
+    key(cell, 'keydown', 'Enter');
+    await settle();
+    expect(dialogs[dialogs.length - 1].dialogParams.anchor).toBeUndefined();
+  });
+
   it('opens a duplicate merged from two calendars with neither Edit nor Delete', async () => {
     const entities = ['calendar.anna', 'calendar.ben'];
 

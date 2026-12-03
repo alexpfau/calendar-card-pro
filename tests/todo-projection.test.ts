@@ -2929,11 +2929,14 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
    * to-do's cell on a day is given a box of its own as well, narrower than its row, which reaches
    * past it with its ring and its wash.
    */
-  const anchorFor = async (card: Card, pressed: HTMLElement, row: HTMLElement) => {
-    row.getBoundingClientRect = () => new DOMRect(400, 300, 320, 30);
-    if (pressed !== row) pressed.getBoundingClientRect = () => new DOMRect(424, 300, 296, 30);
+  const anchorFor = async (card: Card, pressed: HTMLElement, row: HTMLElement, dx = 0) => {
+    row.getBoundingClientRect = () => new DOMRect(400 + dx, 300, 320, 30);
+    if (pressed !== row) {
+      pressed.getBoundingClientRect = () => new DOMRect(424 + dx, 300, 296, 30);
+    }
     const cell = row.closest<HTMLElement>('.todo-cell');
-    if (cell && cell !== row) cell.getBoundingClientRect = () => new DOMRect(412, 300, 308, 30);
+    if (cell && cell !== row)
+      cell.getBoundingClientRect = () => new DOMRect(412 + dx, 300, 308, 30);
     const asked: PopoverParams[] = [];
     const listen = (ev: Event) => {
       const { dialogTag, dialogParams } = (ev as CustomEvent).detail;
@@ -2997,6 +3000,22 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
     const todo = $(card, '.todo-cell .todo-body')!;
     expect(await anchorFor(card, event, event)).toEqual(WHOLE);
     expect(await anchorFor(card, todo, todo.closest<HTMLElement>('.todo-row')!)).toEqual(WHOLE);
+  });
+
+  it('opens both centered, beside nothing, where none of the row is in sight', async () => {
+    const card = await mount({ view: 'column', days_to_show: 4, ...DETAILS }, 1200);
+    const event = $(card, '.event[role="button"]')!;
+    const todo = $(card, '.todo-cell .todo-body')!;
+    // Past the window's right edge, as a row scrolled out of a list that scrolls sideways is.
+    const gone = window.innerWidth;
+    expect(await anchorFor(card, event, event, gone)).toEqual({
+      rect: undefined,
+      words: undefined,
+    });
+    expect(await anchorFor(card, todo, todo.closest<HTMLElement>('.todo-row')!, gone)).toEqual({
+      rect: undefined,
+      words: undefined,
+    });
   });
 
   it('opens both beside the whole line in a wide month', async () => {

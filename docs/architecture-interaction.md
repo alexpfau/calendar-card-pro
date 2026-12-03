@@ -167,7 +167,10 @@ and borrows nothing from its frontend beyond the public dialog contract.
   ends where its words do (`eventBox`), and a to-do follows the layout's events. A to-do's row is
   `.todo-row`, which reaches past its cell on a calendar day. Both boxes are cut to what its
   scrolling list and the viewport leave in sight (`inSight`), stopping at the first element fixed
-  in place. Where no side of a row has room, the panel opens beside its visible words, measured
+  in place; the card's events area is cut below its pinned rows (`--calendar-card-pinned-head-height`),
+  except for a row inside them. Where none of a row is in sight there is no anchor, and the panel
+  opens centered. A side is taken only where the whole panel is on screen there (`placeBeside`).
+  Where no side of a row has room, the panel opens beside its visible words, measured
   across the row whatever was pressed in it, on either side (`PopoverAnchor.words`). It grows out
   of the point its arrow names, the middle of what is seen of the row, at its edge.
 - **Words.** All from `hass.localize`, with English fallbacks, so the card ships no translations

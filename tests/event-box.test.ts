@@ -272,7 +272,7 @@ describe('detailsBox', () => {
     stubLayout();
     const block = surface(`<div class="event grid-event">${TEXT}</div>`, '.event', '.event');
     (block as HTMLElement).style.backgroundColor = 'rgba(63, 81, 181, 0.2)';
-    expect(detailsBox(block).rect).toEqual(ROW);
+    expect(detailsBox(block)?.rect).toEqual(ROW);
   });
 
   it('measures a right-to-left row’s words from their start on the right', () => {
@@ -306,7 +306,7 @@ describe('detailsBox', () => {
       const element = surface(`<div class="event">${TEXT}</div>`, '.event', '.event');
       const top = window.innerHeight - 20;
       boxes.set(element, { ...ROW, top, bottom: top + 40 });
-      expect(detailsBox(element).rect).toEqual({ ...ROW, top, bottom: window.innerHeight });
+      expect(detailsBox(element)?.rect).toEqual({ ...ROW, top, bottom: window.innerHeight });
     });
 
     it('is not clipped by what lies around a panel fixed in place', () => {
@@ -321,7 +321,61 @@ describe('detailsBox', () => {
       dialog.style.position = 'fixed';
       // The page would cut the row in half, were the dialog not above it.
       clips(dialog.parentElement!, { left: 0, top: 0, right: 300, bottom: 220 }, 'overflow');
-      expect(detailsBox(element).rect).toEqual(ROW);
+      expect(detailsBox(element)?.rect).toEqual(ROW);
+    });
+
+    it('leaves nothing to open beside where none of the row is in sight', () => {
+      stubLayout();
+      // A row scrolled out of a list that scrolls sideways, still holding focus for a key.
+      const element = surface(
+        `<div class="results"><div class="result">${TEXT}</div></div>`,
+        '.result',
+        '.result',
+      );
+      clips(element.parentElement!, { left: 600, top: 0, right: 1000, bottom: 700 }, 'overflowX');
+      expect(detailsBox(element)).toBeUndefined();
+      // List's rows the same.
+      document.body.innerHTML = '';
+      const event = surface(
+        `<div class="area"><table class="day-table"><tr><td class="event"><div class="event-button">${TEXT}</div></td></tr></table></div>`,
+        '.event-button',
+        'td',
+      );
+      clips(event.closest('.area')!, { left: 600, top: 0, right: 1000, bottom: 700 }, 'overflowX');
+      expect(detailsBox(event)).toBeUndefined();
+    });
+
+    it('keeps the box of a row not laid out, which has no size to see', () => {
+      stubLayout();
+      const element = surface(`<div class="event">${TEXT}</div>`, '.event', '.event');
+      boxes.delete(element);
+      expect(detailsBox(element)).toEqual({ rect: { left: 0, top: 0, right: 0, bottom: 0 } });
+    });
+
+    /** The card's events area scrolling from y 100, the rows pinned at its top 230px tall. */
+    const pinnedArea = (inner: string) => {
+      const element = surface(`<div class="content-container">${inner}</div>`, '.event', '.event');
+      const row = { ...ROW, top: 300, bottom: 340 };
+      boxes.set(element, row);
+      const area = element.closest<HTMLElement>('.content-container')!;
+      clips(area, { left: 0, top: 100, right: 600, bottom: 700 }, 'overflowY');
+      area.style.setProperty('--calendar-card-pinned-head-height', '230px');
+      return { element, row };
+    };
+
+    it('leaves out the part of a row scrolled under the rows pinned at the top', () => {
+      stubLayout();
+      const { element, row } = pinnedArea(`<div class="event">${TEXT}</div>`);
+      expect(detailsBox(element)?.rect).toEqual({ ...row, top: 330 });
+    });
+
+    it('leaves a row in the pinned rows whole, as they stick', () => {
+      stubLayout();
+      // A Grid banner in the all-day band, pinned with the day headers.
+      const { element, row } = pinnedArea(
+        `<div class="band" style="position: sticky"><div class="event">${TEXT}</div></div>`,
+      );
+      expect(detailsBox(element)?.rect).toEqual(row);
     });
 
     it('counts only the words that can be seen, not a title cut short or a hidden label', () => {
@@ -343,7 +397,7 @@ describe('detailsBox', () => {
         { left: 101, top: 201, right: 102, bottom: 202 },
         'overflow',
       );
-      expect(detailsBox(element).words).toEqual({ ...WORDS_BOX, right: 150 });
+      expect(detailsBox(element)?.words).toEqual({ ...WORDS_BOX, right: 150 });
     });
   });
 
@@ -394,6 +448,19 @@ describe('placeAt beside a row', () => {
     const placed = placeAt({ x: 510, y: 320, rect, words }, 200, { width: 780, height: 900 }, 340);
     expect(placed.left).toBe(371 - GAP - 340);
     expect(placed.arrow?.side).toBe('right');
+  });
+
+  it('opens on no side that would put it off the screen, centered instead', () => {
+    // A row past the window's right edge, and one past its left: neither side is on screen.
+    const viewport = { width: 1592, height: 900 };
+    for (const rect of [
+      { left: 1652, top: 300, right: 1992, bottom: 340 },
+      { left: -400, top: 300, right: -10, bottom: 340 },
+    ]) {
+      const placed = placeAt({ x: 0, y: 320, rect }, 200, viewport, 340);
+      expect(placed.arrow).toBeUndefined();
+      expect(placed.left).toBe((1592 - 340) / 2);
+    }
   });
 
   it('opens beside the whole row wherever it has room, and centered without words', () => {

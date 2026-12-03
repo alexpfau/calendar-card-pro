@@ -238,13 +238,15 @@ export function placeBeside(
 ): Placement {
   const { width, height } = viewport;
   const centerY = (rect.top + rect.bottom) / 2;
+  // A side is taken only where the whole panel is on screen there, whichever side the box is.
+  const fits = (at: number) => at >= MARGIN && at + panelWidth <= width - MARGIN;
   let side: 'left' | 'right' | undefined = 'left';
   let left = rect.right + GAP;
-  if (left + panelWidth > width - MARGIN) {
+  if (!fits(left)) {
     side = 'right';
     left = rect.left - GAP - panelWidth;
   }
-  if (left < MARGIN) {
+  if (!fits(left)) {
     side = undefined;
     left = Math.max(MARGIN, (width - panelWidth) / 2);
   }

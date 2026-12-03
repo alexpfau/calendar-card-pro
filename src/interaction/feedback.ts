@@ -4,6 +4,7 @@
 
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
+import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import * as Logger from '../utils/logger';
 
 //-----------------------------------------------------------------------------
@@ -232,7 +233,15 @@ function parentAcross(node: Node): Element | null {
  * The part of a box left in sight by the elements around it that clip what overflows them, a
  * scrolling list above all, from `from` outward: up to `until` where it is given, else up to the
  * first element fixed in place, which nothing around it clips, such as a panel's dialog, and the
- * viewport. An element with no box of its own, inline or not laid out, clips nothing.
+ * viewport. An element with no box of its own, inline or not laid out, clips nothing. The card's
+ * events area clips below the rows pinned at its top (`PINNED_HEAD_HEIGHT_PROPERTY`), which cover
+ * what scrolls under them, unless the box is in those rows, which stick.
+ *
+ * Its limits, which no layout of the card reaches: an element fixed in place ends the walk even
+ * where a transform around it makes it scroll with the page; an element scaled by a transform is
+ * read in its own unscaled pixels, as `clientWidth` gives them; and an element slotted into
+ * another's shadow tree is walked through its light tree, past any clipping wrapper around the
+ * slot.
  *
  * @param box - The box
  * @param from - The innermost element that may clip it
@@ -241,6 +250,7 @@ function parentAcross(node: Node): Element | null {
  */
 function inSight(box: Rect, from: Element | null, until?: Element): Rect {
   let { left, top, right, bottom } = box;
+  let sticks = false;
   for (let at = from; at; at = parentAcross(at)) {
     const style = getComputedStyle(at);
     const clipsX = style.overflowX !== 'visible';
@@ -248,12 +258,17 @@ function inSight(box: Rect, from: Element | null, until?: Element): Rect {
     if ((clipsX || clipsY) && (at.clientWidth > 0 || at.clientHeight > 0)) {
       const outer = at.getBoundingClientRect();
       const x = outer.left + at.clientLeft;
+      const pinned = sticks
+        ? 0
+        : parseFloat((at as HTMLElement).style?.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)) || 0;
       const y = outer.top + at.clientTop;
       if (clipsX) [left, right] = [Math.max(left, x), Math.min(right, x + at.clientWidth)];
-      if (clipsY) [top, bottom] = [Math.max(top, y), Math.min(bottom, y + at.clientHeight)];
+      if (clipsY)
+        [top, bottom] = [Math.max(top, y + pinned), Math.min(bottom, y + at.clientHeight)];
     }
     if (at === until) return { left, top, right, bottom };
     if (style.position === 'fixed') break;
+    if (style.position === 'sticky') sticks = true;
   }
   if (until) return { left, top, right, bottom };
   return {
@@ -317,38 +332,44 @@ function wordsIn(row: Element, seen: Rect, rtl: boolean): Rect | undefined {
  * card's far edge, past it or nowhere, and their box where they are tinted. A to-do among them
  * follows its events, which a to-do's own row cannot say, since it is never tinted.
  *
- * Either box is what can be seen of it, in its scrolling list and on the screen, so details grow
- * out of the middle of what is in sight rather than out of a part scrolled away (`inSight`). Where
+ * Either box is what can be seen of it, in its scrolling list, below the rows pinned over it and on
+ * the screen, so details grow out of the middle of what is in sight rather than out of a part
+ * scrolled away (`inSight`); where none of it is, they have nothing to open beside. Where
  * no side of the row has room, details open beside its words instead, on either side (`words`);
  * not in List, which keeps its rule.
  *
  * @param element - The element pressed, or an element inside its row
  * @param tinted - Whether the layout's events are tinted, which List's to-dos follow; asked only
  *   of one of them, so a press anywhere else reads nothing more
- * @returns The box, and its words' box where that differs
+ * @returns The box, and its words' box where that differs; nothing where none of the row is in
+ *   sight
  */
 export function detailsBox(
   element: Element,
   tinted: () => boolean = () => false,
-): Pick<PressOrigin, 'words'> & { rect: Rect } {
+): (Pick<PressOrigin, 'words'> & { rect: Rect }) | undefined {
   const row = rowOf(element);
   const rtl = getComputedStyle(row).direction === 'rtl';
   const box = (of: Element) => {
     const rect = of.getBoundingClientRect();
     return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
   };
-  // What is in sight of a box, or the box where nothing of it is, as a key may press a row
-  // scrolled away.
+  // What is in sight of a box. Nothing, where a key pressed a row scrolled out of sight: details
+  // then open with nothing to point at. A box not laid out, with no size, is kept as it is.
   const seen = (rect: Rect) => {
     const left = inSight(rect, parentAcross(row));
-    return holds(left) ? left : rect;
+    return holds(left) ? left : holds(rect) ? undefined : rect;
   };
   if (row.closest('.day-table')) {
-    if (!row.classList.contains('todo-row')) return { rect: seen(eventBox(element)) };
-    const rect = box(element);
-    return { rect: seen(rtl || tinted() ? rect : toWordsEnd(element, rect)) };
+    if (!row.classList.contains('todo-row')) {
+      const rect = seen(eventBox(element));
+      return rect && { rect };
+    }
+    const rect = seen(rtl || tinted() ? box(element) : toWordsEnd(element, box(element)));
+    return rect && { rect };
   }
   const rect = seen(box(row));
+  if (!rect) return undefined;
   const words = wordsIn(row, rect, rtl);
   return words && (words.left > rect.left || words.right < rect.right) ? { rect, words } : { rect };
 }
