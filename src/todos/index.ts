@@ -16,8 +16,7 @@ import {
   type TodoKit,
   type TodoRuntime,
 } from './kit';
-import { railCounts } from './model';
-import { itemSession } from './popover';
+import { type RowModel, railCounts } from './model';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
@@ -58,6 +57,16 @@ export function install(kit: TodoKit): TodoRuntime {
   const owners = new Map<string, TodoHost>();
   const views = new WeakMap<TodoHost, ViewSurface>();
   const sidebars = new WeakMap<TodoHost, SidebarSurface>();
+  const searchPicks = new WeakMap<
+    TodoHost,
+    { row: RowModel; surface: 'view' | 'sidebar' | 'calendar'; until: number }
+  >();
+  const searchRings = new WeakMap<TodoHost, () => void>();
+  const cancelSearchReveal = (host: TodoHost) => {
+    searchPicks.delete(host);
+    searchRings.get(host)?.();
+    sidebars.get(host)?.clearReveal();
+  };
   /** A handoff made before the host's To-dos view exists: its destination, for when it is made. */
   const handedTo = new WeakMap<TodoHost, { destination: string; anchor?: string }>();
   /** Each host's slide and fade (backlog item 459), made the first time it plays. */
@@ -140,6 +149,8 @@ export function install(kit: TodoKit): TodoRuntime {
           handoff(host, destination, anchor),
         );
         sidebars.set(host, sidebar);
+        const pick = searchPicks.get(host);
+        if (pick?.surface === 'sidebar') sidebar.reveal(pick.row);
         return {
           render: () => sidebar.render(),
           updated: () => sidebar.updated?.(),
@@ -153,6 +164,8 @@ export function install(kit: TodoKit): TodoRuntime {
       const view = createView(sessionOf(host), handed?.destination, handed?.anchor);
       handedTo.delete(host);
       views.set(host, view);
+      const pick = searchPicks.get(host);
+      if (pick?.surface === 'view') view.reveal(pick.row);
       return {
         render: (heading) => view.render(heading),
         updated: () => view.updated?.(),
@@ -201,6 +214,7 @@ export function install(kit: TodoKit): TodoRuntime {
       if (onPage(host)) sessionOf(host).sync();
     },
     release(host) {
+      cancelSearchReveal(host);
       slides.get(host)?.dispose();
       slides.delete(host);
       const session = sessions.get(host);
@@ -226,20 +240,73 @@ export function install(kit: TodoKit): TodoRuntime {
     searchTodos(host, everyList) {
       return onPage(host) ? searchTodos(sessionOf(host), everyList) : { rows: [], loading: false };
     },
-    openTodo(host, picked, anchor) {
+    revealSearchTodo(host, picked) {
       if (!onPage(host) || host.inert()) return;
+      cancelSearchReveal(host);
       const session = sessionOf(host);
-      // Gone while the search panel closed, as when another device deleted or moved it.
       const found = stillThere(session, picked);
       if (!found) {
         session.announce(session.strings().itemGone);
         return;
       }
-      host.openPopover(
-        itemSession(session, found.list.id, found.row.key, () => host.requestUpdate()),
-        anchor,
-      );
+      const { row, list } = found;
+      const setup = host.setup();
+      const until = Date.now() + 5000;
+      if (setup.reachable || setup.kind === 'todo-only' || views.has(host)) {
+        searchPicks.set(host, { row, surface: 'view', until });
+        views.get(host)?.reveal(row);
+        host.openTodos(`list:${list.id}`);
+      } else if (host.hiddenLists().includes(list.id)) {
+        return;
+      } else if (host.openSearchSidebar()) {
+        searchPicks.set(host, { row, surface: 'sidebar', until });
+        sidebars.get(host)?.reveal(row);
+      } else if (
+        row.due.dayKey &&
+        (!row.done || session.todos().show_completed) &&
+        session.lists().some((each) => each.entity === list.id && each.show_in_calendar)
+      ) {
+        searchPicks.set(host, { row, surface: 'calendar', until });
+        host.openSearchDay(row.due.dayKey);
+      }
     },
+    searchUpdated(host) {
+      const pick = searchPicks.get(host);
+      if (!pick) return;
+      if (host.inert() || Date.now() >= pick.until) {
+        cancelSearchReveal(host);
+        return;
+      }
+      const selector =
+        pick.surface === 'view'
+          ? '.todo-view-surface .todo-row'
+          : pick.surface === 'sidebar'
+            ? '.todo-sb .todo-row'
+            : '.todo-cal';
+      const root = host.root();
+      if (!root) return;
+      const row = Array.from(root.querySelectorAll<HTMLElement>(`${selector}[data-key]`)).find(
+        (element) => element.dataset.key === pick.row.key,
+      );
+      const focus = row?.matches('[role="button"][tabindex]')
+        ? row
+        : row?.querySelector<HTMLElement>('.todo-body');
+      if (!row || !focus) return;
+      focus.focus({ preventScroll: true });
+      // The sidebar draws its first rows hidden until it has measured their fit.
+      if (root.activeElement !== focus) return;
+      searchPicks.delete(host);
+      row.classList.add('todo-search-ring');
+      row.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      const clear = () => {
+        clearTimeout(timer);
+        row.classList.remove('todo-search-ring');
+        searchRings.delete(host);
+      };
+      const timer = setTimeout(() => cancelSearchReveal(host), 2000);
+      searchRings.set(host, clear);
+    },
+    cancelSearchReveal,
     composeTodoDays: calendar.compose,
     todosOn: calendar.todosOn,
     projects: calendar.projects,

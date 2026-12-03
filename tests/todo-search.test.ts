@@ -13,7 +13,6 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
-import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -31,6 +30,7 @@ const SHOPPING = 'todo.shopping';
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
+  requestUpdate(): void;
   hass?: Types.Hass;
   updateComplete: Promise<unknown>;
 };
@@ -241,49 +241,123 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(found(opened, 'clean')).toEqual([]);
   });
 
-  it('opens a picked to-do’s details beside the magnifier once the panel has gone, paging nothing', async () => {
+  it('opens its To-dos view list and focuses the picked row once search is gone', async () => {
     const card = await mount(LIST_CARD, home());
-    const heading = $(card, '.toolbar-heading')?.textContent;
     const opened = await openSearch(card);
     const milk = opened.params.source.find('milk').groups[0].hits[0].row;
 
     opened.params.source.pick(milk.id);
     await settle([card]);
-    expect(requests[requests.length - 1]?.dialogTag).toBe(SEARCH_PANEL_TAG);
+    expect($(card, '.todo-view-surface')).toBeNull();
     opened.gone();
     await afterClose(card);
 
-    const popover = requests[requests.length - 1];
-    expect(popover.dialogTag).toBe(EVENT_POPOVER_TAG);
-    const params = popover.dialogParams as { todo?: unknown; anchor?: unknown };
-    expect(params.todo).toBeDefined();
-    expect(params.anchor).toBeDefined();
-    expect($(card, '.toolbar-heading')?.textContent).toBe(heading);
+    expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+    const ring = $(card, '.todo-view-surface .todo-search-ring');
+    expect(ring?.querySelector('.todo-title')?.textContent).toBe('Milk');
+    expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    expect($(card, '.todo-pane-title')?.textContent).toContain('Shopping');
   });
 
-  it('opens a picked to-do’s details above the panel, beside its result, the panel staying (604)', async () => {
-    const card = await mount(LIST_CARD, home());
-    const heading = $(card, '.toolbar-heading')?.textContent;
-    const opened = await openSearch(card);
-    const milk = opened.params.source.find('milk').groups[0].hits[0].row;
-    const polo = opened.params.source.find('polo').groups[0].hits[0].row;
-    // A to-do's details open above it; an event's pick pages the card, which closes it first.
-    expect(opened.params.source.stacks?.(milk.id)).toBe(true);
-    expect(opened.params.source.stacks?.(polo.id)).toBe(false);
-
-    const result = document.createElement('div');
-    result.getBoundingClientRect = () => new DOMRect(600, 200, 300, 40);
-    document.body.appendChild(result);
-    opened.params.source.pick(milk.id, result);
+  it('unfolds a completed list and reveals a result beyond its first page', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(
+      SHOPPING,
+      Array.from({ length: 32 }, (_, index) =>
+        pushed(`w${index}`, `Washed cup ${index}`, { status: 'completed' }),
+      ),
+    );
     await settle([card]);
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('cup 31').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
 
-    const popover = requests[requests.length - 1];
-    expect(popover.dialogTag).toBe(EVENT_POPOVER_TAG);
-    const params = popover.dialogParams as { todo?: unknown; anchor?: { rect?: unknown } };
-    expect(params.todo).toBeDefined();
-    expect(params.anchor?.rect).toEqual({ left: 600, top: 200, right: 900, bottom: 240 });
-    expect($(card, '.toolbar-heading')?.textContent).toBe(heading);
-    result.remove();
+    expect($(card, '.todo-fold')?.getAttribute('aria-expanded')).toBe('true');
+    const ring = $(card, '.todo-view-surface .todo-search-ring');
+    expect(ring?.querySelector('.todo-title')?.textContent).toBe('Washed cup 31');
+    expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+  });
+
+  it.each(['the ring ends', 'another search opens'])(
+    'reveals the completed sidebar row only until %s',
+    async (finish) => {
+      const at = home();
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          toolbar: { ...LIST_CARD.toolbar, view_switcher_layouts: ['list', 'month'] },
+          todos: { sidebar: 'closed', sidebar_mode: 'today', show_completed: true },
+        },
+        at,
+      );
+      at.fake.push(CHORES, [CHORE_ITEMS[2]]);
+      await settle([card]);
+      expect($(card, '.todo-sb')).toBeNull();
+      const opened = await openSearch(card);
+      opened.params.source.pick(opened.params.source.find('clean').groups[0].hits[0].row.id);
+      // The newly opened sidebar has rows but the browser won't focus them until it measures.
+      const nativeFocus = HTMLElement.prototype.focus;
+      const blocked = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+        this: HTMLElement,
+        options?: FocusOptions,
+      ) {
+        if (!this.matches('.todo-sb .todo-body')) nativeFocus.call(this, options);
+      });
+      try {
+        opened.gone();
+        await afterClose(card);
+        expect($(card, '.todo-sb .todo-search-ring')).toBeNull();
+      } finally {
+        blocked.mockRestore();
+      }
+      card.requestUpdate();
+      await settle([card]);
+
+      expect($(card, '.todo-view-surface')).toBeNull();
+      expect($(card, '.todo-sb [data-mode="lists"]')?.getAttribute('aria-pressed')).toBe('true');
+      const ring = $(card, '.todo-sb .todo-search-ring');
+      expect(ring?.querySelector('.todo-title')?.textContent).toBe('Clean the watering can');
+      expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+      expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+
+      if (finish === 'the ring ends') {
+        vi.advanceTimersByTime(Constants.TIMING.SEARCH_RING);
+        await settle([card]);
+      } else {
+        await openSearch(card);
+      }
+      const block = $(card, `.todo-sb [data-block-key="list:${CHORES}"]`);
+      expect(block?.querySelector('.todo-row')).toBeNull();
+      expect(block?.querySelector('.todo-sb-status')?.textContent?.trim()).toBe('All done');
+      expect(card.shadowRoot?.activeElement).toBe(
+        finish === 'the ring ends' ? block?.querySelector('h3') : $(card, '.search-button'),
+      );
+    },
+  );
+
+  it('pages to the calendar row when neither list surface is available', async () => {
+    const card = await mount(LIST_CARD, home());
+    card.setConfig({
+      ...LIST_CARD,
+      view: 'list',
+      days_to_show: 2,
+      toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['list', 'month'] },
+      todos: { sidebar: 'closed' },
+    });
+    await settle([card]);
+    expect($(card, '.todo-cal[data-todo-day="2026-11-24"][data-key]')).toBeNull();
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+
+    const ring = $(card, '.todo-cal.todo-search-ring[data-todo-day="2026-11-24"]');
+    expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
+    expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
   });
 
   it('writes a to-do’s time as the layout searched writes it, after a switch in the same minute (backlog item 594)', async () => {
@@ -418,7 +492,7 @@ describe('what a pick and the card do around an open search', () => {
     expect($(card, '.todo-status')?.textContent?.trim()).toBe('This to-do is no longer available.');
   });
 
-  it('still opens a to-do without a uid that nothing moved', async () => {
+  it('still reveals a to-do without a uid that nothing moved', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     at.fake.push(SHOPPING, [pushed(null, 'Buy milk', { description: 'oat' })]);
@@ -428,7 +502,8 @@ describe('what a pick and the card do around an open search', () => {
     opened.gone();
     await afterClose(card);
 
-    expect(requests[requests.length - 1].dialogTag).toBe(EVENT_POPOVER_TAG);
+    expect($(card, '.todo-view-surface .todo-search-ring')?.textContent).toContain('Buy milk');
+    expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
   });
 
   it('lists checked to-dos by when they were completed, those without a time after, by list order', async () => {

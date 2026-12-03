@@ -252,9 +252,10 @@ owned by the card's `SearchSession`.
   (`findRows` › `SearchRow.todo`): open dated ones among the upcoming events, then the undated and
   the checked ones in groups of their own. `todos.js` keeps the same rows while what the panel would
   draw of them is unchanged, so the card, asking after each of its updates, tells a change from a
-  redraw by identity (`_syncSearchBody`, `todosChanged`). A pick opens the to-do's details above
-  the panel, beside its result, the panel keeping its query (`SearchSource.stacks`,
-  `TodoRuntime.openTodo`, backlog item 604), or says it is gone where it went meanwhile. In the To-dos view the session loads no events
+  redraw by identity (`_syncSearchBody`, `todosChanged`). After the panel closes, a pick reveals
+  the row in its To-dos view list, in the sidebar's Lists mode or on its calendar day
+  (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. A row deleted meanwhile
+  is announced as unavailable. In the To-dos view the session loads no events
   (`SearchHost.todosOnly`), and a switch between the two bodies closes an open panel.
 - **Closing.** The panel closes before anything takes its magnifier away.
 

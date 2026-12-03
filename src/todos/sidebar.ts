@@ -144,6 +144,10 @@ interface Plan {
 
 /** The sidebar's handle, with what the card's Reset and the overlay read. */
 export interface SidebarSurface extends TodoSurfaceHandle {
+  /** Temporarily shows a picked result in its list, even if it is completed or beyond the fit. */
+  reveal(row: RowModel): void;
+  /** Restores the list's usual rows when the search highlight ends or is canceled. */
+  clearReveal(): void;
   /** The mode it draws. */
   mode(): SidebarMode;
   /** Whether that mode is other than the one the author's `sidebar_mode` would draw now. */
@@ -165,6 +169,7 @@ export function createSidebar(
   const { host, kit } = session;
   const { html, nothing, repeat, styleMap } = kit.lit;
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
+  let revealKey: string | undefined;
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
@@ -686,9 +691,19 @@ export function createSidebar(
     mode === 'today'
       ? todayBlocks(lists, model.now)
       : // A reorder made here and still on its way draws as it will be (`row-drag.ts`).
-        listBlocks(lists).map((block) =>
-          block.list ? { ...block, rows: rowDrag.drawnOrder(block.list, [...block.rows]) } : block,
-        );
+        listBlocks(lists).map((block) => {
+          if (!block.list) return block;
+          const row =
+            revealKey && block.list.rows.find((item) => item.key === revealKey && item.done);
+          const rows = rowDrag.drawnOrder(block.list, [...block.rows]);
+          return row
+            ? {
+                ...block,
+                rows: [...rows, row],
+                status: block.status === 'allDone' ? undefined : block.status,
+              }
+            : { ...block, rows };
+        });
 
   /**
    * The blocks to draw, and the rows of each: a fresh plan, or the held one with each row's
@@ -729,15 +744,26 @@ export function createSidebar(
         rowPx: readings && (one ? readings.row : readings.row2),
         fit: next,
         measuredBy: readings,
-        blocks: fresh.map((block, at) => ({
-          key: block.key,
-          slots: block.rows.slice(0, counts[at]).map((row) => row.key),
-          holds: block.rows.map((row) => row.key),
-          status: block.status,
-          list: block.list,
-          tomorrow: block.tomorrow,
-          more: counts[at] < block.rows.length,
-        })),
+        blocks: fresh.map((block, at) => {
+          const slots = block.rows.slice(0, counts[at]).map((row) => row.key);
+          if (
+            revealKey &&
+            !slots.includes(revealKey) &&
+            block.rows.some((row) => row.key === revealKey)
+          ) {
+            if (slots.length) slots.pop();
+            slots.push(revealKey);
+          }
+          return {
+            key: block.key,
+            slots,
+            holds: block.rows.map((row) => row.key),
+            status: block.status,
+            list: block.list,
+            tomorrow: block.tomorrow,
+            more: slots.length < block.rows.length,
+          };
+        }),
       };
     } else {
       for (const listId of resorts) plan = resort(plan, model, listId);
@@ -752,7 +778,9 @@ export function createSidebar(
       // stand-in's slot draws the copy once its list shows it (backlog item 606).
       const slots = planned.slots.map((key) => {
         const row = findRow(model, rowDrag.landed(key, model));
-        return row && (!row.done || checkedHere.has(row.key) || row.intent) ? row : key;
+        return row && (!row.done || row.key === revealKey || checkedHere.has(row.key) || row.intent)
+          ? row
+          : key;
       });
       const drawn = new Set(slots.map((slot) => (typeof slot === 'string' ? slot : slot.key)));
       return {
@@ -914,6 +942,7 @@ export function createSidebar(
    */
   const chooseMode = (next: SidebarMode) => {
     if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
+    if (next !== 'lists') revealKey = undefined;
     host.store({ sidebarMode: next });
     motion.skip();
     release();
@@ -1414,6 +1443,18 @@ export function createSidebar(
 
   return {
     mode: () => modeOf(session.model()),
+    reveal(row) {
+      revealKey = row.key;
+      chooseMode('lists');
+      release();
+      host.requestUpdate();
+    },
+    clearReveal() {
+      if (revealKey === undefined) return;
+      revealKey = undefined;
+      plan = undefined;
+      host.requestUpdate();
+    },
 
     differs: () => {
       const model = session.model();

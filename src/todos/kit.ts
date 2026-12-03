@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 30;
+export const KIT_VERSION = 31;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -216,6 +216,10 @@ export interface TodoHost {
    * (spec §8.7, §8.8); the view itself is told the destination by `todos.js`.
    */
   openTodos(destination: string): void;
+  /** Opens the sidebar if it is available on this card, returning whether it shows. */
+  openSearchSidebar(): boolean;
+  /** Pages to a to-do's day without opening its details. */
+  openSearchDay(day: string): void;
   /** Shows every list the filter hides, leaving hidden calendars hidden (spec §6.8). */
   showLists(): void;
   /** The calendar's days as the body on screen draws them, for its to-dos (spec §4.1). */
@@ -468,11 +472,13 @@ export interface TodoRuntime {
    */
   searchTodos?(host: TodoHost, everyList: boolean): TodoSearch;
   /**
-   * Opens the details of a to-do a search picked (backlog item 530) beside a control, as a press on
-   * its row does, or says it is gone. One without a uid, known by its place alone, which another
-   * takes when it goes, opens only while that place would still be drawn exactly as the pick was.
+   * Reveals a picked to-do in its list or on its calendar day, or says it is gone.
    */
-  openTodo?(host: TodoHost, picked: SearchRow, anchor?: Element): void;
+  revealSearchTodo?(host: TodoHost, picked: SearchRow): void;
+  /** Rings and focuses the picked row once its destination draws it. */
+  searchUpdated?(host: TodoHost): void;
+  /** Cancels a pending row reveal when a new search starts. */
+  cancelSearchReveal?(host: TodoHost): void;
   /**
    * What the overlay's card takes of the host's To-dos view beyond the eager state: its
    * destination, sidebar mode, rail and add mode (spec §8.6).

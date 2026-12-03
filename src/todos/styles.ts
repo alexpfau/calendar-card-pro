@@ -28,6 +28,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: 0;
     }
 
+    .todo-search-ring {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+      animation: ccp-search-ring 2s ease-out forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .todo-search-ring {
+        animation: none;
+      }
+    }
+
     /* The event and time sizes as the card's host inherits them, before a layout writes its own
        on ha-card: what a CSS-wide keyword in event_font_size or time_font_size reaches for on
        the to-do regions, as it does on ha-card in a layout that keeps the top-level value. */
