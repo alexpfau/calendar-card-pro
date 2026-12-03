@@ -846,10 +846,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin: 0;
     }
 
-    .todo-grid-label .label-image,
-    .todo-grid-label .label-icon,
-    .todo-grid-label .calendar-label {
-      margin-inline-end: 0;
+    /* Its parts keep the 4px each kind of label holds at its end, as an event's do, and the pill's
+       gap after it is taken back, so its title starts where an event's starts after the same
+       label (backlog item 679). */
+    .todo-grid-label {
+      margin-inline-end: -0.3em;
     }
 
     .todo-icon {
@@ -3851,6 +3852,25 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       gap: 0.3em;
       padding-inline-start: 2px;
       cursor: pointer;
+    }
+
+    /* A list's label in a line's label run, set as an event's calendar label is (backlog item
+       679): its parts are the run's own, each with the 4px every kind of label holds at its end,
+       and the line's gap after it is taken back. Its own box took the run's 4px on top of its
+       picture's, and the gap then added a third, the title 8px further from it than an event's.
+       The gap is in the line's font, so the run keeps that font to take it back exactly, and its
+       parts take the events' size, resolved against the line as the run's own was. */
+    .month-line-label > .todo-label {
+      display: contents;
+    }
+
+    .todo-line > .month-line-label {
+      font-size: inherit;
+      margin-inline-end: -0.3em;
+    }
+
+    .todo-line > .month-line-label > .todo-label > * {
+      font-size: var(--calendar-card-font-size-event);
     }
 
     .todo-line-ring {
