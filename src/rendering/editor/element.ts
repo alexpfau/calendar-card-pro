@@ -11957,8 +11957,10 @@ export class CalendarCardProEditor extends LitElement {
       // A linked list without its own color shows the calendar's in its place (backlog item 481).
       fallback = token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token);
     } else {
-      // An icon label's color the list does not write is the calendar's, where it links one.
-      fallback = typeof linked?.label_icon_color === 'string' ? linked.label_icon_color : undefined;
+      // An icon label's color the list does not write is the calendar's, only while the list takes
+      // the calendar's label: a label of its own, or a shape written, ends the inheritance.
+      const taken = TodoList.inheritedLabel(entry, config)?.label_icon_color;
+      fallback = typeof taken === 'string' ? taken : undefined;
     }
     const stored = TodoList.listFormData(entry)[field.node.name];
     return this._renderColor({
@@ -13819,7 +13821,10 @@ export class CalendarCardProEditor extends LitElement {
     const verb = open
       ? (this._resetActionOf(field.id, appearance, pctx, owner) ?? 'reset')
       : 'reset';
-    const placed = placementOf(field.id)?.page;
+    // Card Height and the to-dos' text on a card of lists alone are Card & Header's.
+    const placed = Plan.atTodoOnlyCopy(field.id, this._config!)
+      ? 'card_header'
+      : placementOf(field.id)?.page;
     const page =
       entry !== undefined
         ? this._entryName(entry)

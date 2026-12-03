@@ -1606,6 +1606,20 @@ describe('a list linked to a calendar (backlog item 481)', () => {
     expect(listLabel(list)).toBeUndefined();
   });
 
+  it('names the calendar’s icon color as the default only while the list takes the calendar’s label', async () => {
+    const entities = [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }];
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const colorText = async (entry: Record<string, unknown>) => {
+      const editor = await mountEditor(card({ entities, todo_lists: [entry] }), { hass: hass() });
+      await press(editor, 'todo-row:0');
+      const field = editor.shadowRoot!.querySelector('[data-field="todo_list:label_icon_color"]')!;
+      return field.innerHTML;
+    };
+    expect(await colorText(linked)).toContain('#00ff00');
+    expect(await colorText({ ...linked, label: 'mdi:pot-steam' })).not.toContain('#00ff00');
+    expect(await colorText({ ...linked, label_type: 'icon' })).not.toContain('#00ff00');
+  });
+
   it('keeps following a calendar that writes its label’s shape, and starts Custom from its icon', async () => {
     const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
     const states = hass().states;
@@ -2114,6 +2128,17 @@ describe('a list on calendar days in a layout that draws lanes', () => {
       'column',
       'grid',
     ]);
+  });
+
+  it('judges each layout’s lanes: Grid leaves out a calendar that keeps only all-day events', () => {
+    const config = laned({
+      entities: [{ entity: 'calendar.anna', event_type: 'all_day' }, { entity: 'calendar.ben' }],
+    });
+    // Anna has a lane in List and Columns, and none in Grid.
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.anna' }, config)).toEqual([
+      'grid',
+    ]);
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.ben' }, config)).toEqual([]);
   });
 
   it('says nothing where no layout draws lanes, or the list is off the days', () => {

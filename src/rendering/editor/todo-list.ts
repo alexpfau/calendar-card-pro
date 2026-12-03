@@ -41,7 +41,7 @@ import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors
 import { listLane, normalizeTodoLists, resolveLinks } from '../../todos/config';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
 import * as Helpers from '../../utils/helpers';
-import { buildLanes, canonicalEntries, laneKey, listLanes } from '../../utils/lanes';
+import { buildLanes, canonicalEntries, laneKey, laneUniverse, listLanes } from '../../utils/lanes';
 
 /** The lists as stored: `todo_lists`, each entry as written, and a key per entry. */
 export interface TodoListState {
@@ -316,18 +316,20 @@ export function layoutsNeedingLane(
   const [list] = normalizeTodoLists([entry]);
   const entities = normalizeEntities([...(config.entities ?? [])]);
   if (list === undefined || list.show_in_calendar === false || entities.length === 0) return [];
-  const laned = (['list', 'column', 'grid'] as const).filter(
-    (view) => ViewConfig.resolveViewOption(config, 'lanes', view) === true,
-  );
-  if (laned.length === 0) return [];
   const { lane } = resolveLinks([list], entities)[0];
   const here = listLane(lane, entities);
-  const drawn = new Set(
-    [...buildLanes(entities), ...listLanes([{ entity: list.entity, lane }], entities)].map(
-      (each) => each.key,
-    ),
-  );
-  return here !== undefined && drawn.has(here) ? [] : [...laned];
+  // Each layout lays out its own lanes (`laneUniverse`): Grid leaves a calendar that keeps only
+  // all-day events out of them, so the lane a list takes from it is not drawn there.
+  return (['list', 'column', 'grid'] as const).filter((view) => {
+    const effective = ViewConfig.resolveEffectiveConfig(config, view);
+    const universe = laneUniverse(
+      { ...effective, entities, todo_lists: [{ entity: list.entity, lane }] },
+      view,
+    );
+    return (
+      universe.length > 0 && !(here !== undefined && universe.some((each) => each.key === here))
+    );
+  });
 }
 
 /**

@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   changeField,
+  factsOf,
   goOverview,
   goPage,
   lastConfig,
@@ -527,6 +528,28 @@ describe('To-do Text on a card of lists alone', () => {
     expect(lastConfig(editor)).toEqual(
       todoOnly({ view: 'month', event_font_size: '18px', time_two_digit_hours: true }),
     );
+  });
+
+  it('says nothing of layouts, which that card does not draw', async () => {
+    for (const extra of [{}, { list: { event_font_size: '18px' } }]) {
+      const [editor] = await fieldsOf(todoOnly(extra));
+      await unfoldAll(editor);
+      for (const id of ['events:event_font_size', 'events:time_font_size']) {
+        expect(factsOf(editor, id).join(' '), `${id} ${JSON.stringify(extra)}`).not.toMatch(
+          /Grid|List|Columns|Month|Own/,
+        );
+      }
+      document.body.replaceChildren();
+    }
+  });
+
+  it('draws Time Font Size and Pad Hours with Show Time off, which the to-dos never read', async () => {
+    const [, fields] = await fieldsOf(todoOnly({ show_time: false }));
+    expect(fields).toEqual([
+      'events:event_font_size',
+      'events:time_font_size',
+      'events:time_two_digit_hours',
+    ]);
   });
 
   it('is drawn on no other card, which reaches them on its layouts’ pages', async () => {
