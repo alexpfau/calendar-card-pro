@@ -392,6 +392,15 @@ describe('outcomes', () => {
     expect(write.outcome).toBe('confirmed');
   });
 
+  it('is unknown, not refused, when its connection was lost before the answer (backlog item 648)', async () => {
+    const { fake, ops } = await setup();
+    const write = ops.start(checkOff());
+    await settle();
+    fake.calls[0].reject({ error: { code: 3, message: 'Connection lost' } });
+    await settle();
+    expect(write).toMatchObject({ outcome: 'unknown', reason: 'connection' });
+  });
+
   it('is rejected with Home Assistant’s error', async () => {
     const { fake, ops } = await setup();
     const write = ops.start(checkOff());

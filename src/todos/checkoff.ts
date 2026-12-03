@@ -16,6 +16,7 @@
  * Day Panel or a popover, or switching the card's body, flushes nothing.
  */
 
+import type { Due } from './due';
 import type { Operation, Reason, TodoOps } from './ops';
 import type { TodoItem } from './store';
 
@@ -70,6 +71,8 @@ export interface CheckoffHost {
   items(listId: string): readonly TodoItem[] | undefined;
   /** Whether a list's provider drops an item once it is completed. */
   dropsCompleted(listId: string): boolean;
+  /** Whether a list's provider repeats its items, closing one by moving its due date on. */
+  repeats(listId: string): boolean;
   /** Tells every card holding the list to draw again. */
   changed(listId: string): void;
 }
@@ -87,6 +90,23 @@ interface Live extends Intent {
   timers: Array<ReturnType<typeof setTimeout>>;
   /** Takes the window's focus and modality listeners off again. */
   stopWatching?: () => void;
+  /** The item's due as the write went out, which a repeating list's rollover moves forward. */
+  dueAtSend?: Due;
+}
+
+/**
+ * Whether a due falls after another of its own kind: a repeating list's rollover. A due cleared,
+ * moved back or changed in kind can't be told from an edit, so it is none.
+ *
+ * @param due - The due now
+ * @param before - The due as the write went out
+ * @returns Whether it does
+ */
+function movedOn(due: Due, before: Due | undefined): boolean {
+  if (due.kind === 'date' && before?.kind === 'date') {
+    return due.y * 10_000 + due.m * 100 + due.d > before.y * 10_000 + before.m * 100 + before.d;
+  }
+  return due.kind === 'datetime' && before?.kind === 'datetime' && due.at > before.at;
 }
 
 //-----------------------------------------------------------------------------
@@ -221,6 +241,13 @@ export class Checkoffs {
       timers: [],
     };
     const shows = (item: TodoItem | undefined) => item !== undefined && item.state === target;
+    // A repeating item is closed by moving its due date on and leaving it open: back open with a
+    // later due than it had as the write went out, it was checked off.
+    const rolledOn = (item: TodoItem) =>
+      target === 'completed' &&
+      item.state === 'open' &&
+      movedOn(item.due, live.dueAtSend) &&
+      this.host.repeats(press.listId);
     this.intents.set(key, live);
     const op = this.host.ops.start({
       listId: press.listId,
@@ -230,7 +257,7 @@ export class Checkoffs {
       bits: 4,
       confirms: (items) => {
         const item = items.find((each) => each.uid === press.uid);
-        if (item) return shows(item);
+        if (item) return shows(item) || rolledOn(item);
         // Gone after a completion was sent, on a provider that drops completed items. Seen while
         // sending, it is kept and confirms only once the write is acknowledged (`TodoOps.send`).
         return target === 'completed' && this.host.dropsCompleted(press.listId);
@@ -367,6 +394,9 @@ export class Checkoffs {
         return;
       case 'sending':
       case 'acknowledged':
+        if (op.outcome === 'sending') {
+          live.dueAtSend = this.host.items(live.listId)?.find((each) => each.uid === live.uid)?.due;
+        }
         live.state = op.outcome;
         this.watchFlush();
         break;
@@ -414,6 +444,9 @@ export class Checkoffs {
     live.reason = reason;
     live.endWindow = undefined;
     live.stopWatching?.();
+    // A window still to end, ended by a reconnect or a reload, watches nothing more.
+    for (const timer of live.timers) clearTimeout(timer);
+    live.timers = [];
     this.watchFlush();
     live.timers.push(setTimeout(() => this.drop(live), SETTLED_CLEAR_MS));
     live.settledBy?.(live);

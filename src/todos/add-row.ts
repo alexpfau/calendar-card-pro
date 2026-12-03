@@ -65,6 +65,9 @@ interface Pending {
   readonly title: string;
   readonly notes: string;
   readonly due: DueDraft;
+  /** The list it was sent to, which a refused one is taken back onto. */
+  readonly listId: string;
+  readonly timeChosen?: boolean;
   /** Set once it was refused: its row says why and stays until pressed. */
   failed?: string;
   /** Set once its outcome was left uncertain: the row goes once the list next changes. */
@@ -692,7 +695,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const { data, bits } = addData(due, notes || null);
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
-    const entry: Pending = { title, notes: draft.notes, due: draft.due };
+    const entry: Pending = {
+      title,
+      notes: draft.notes,
+      due: draft.due,
+      listId: list.id,
+      timeChosen: draft.timeChosen,
+    };
     pending.set(rowKey, [...(pending.get(rowKey) ?? []), entry]);
     ops.add({
       listId: list.id,
@@ -1612,7 +1621,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       rowKey,
                       (pending.get(rowKey) ?? []).filter((each) => each !== entry),
                     );
-                    write(rowKey, { title: entry.title, notes: entry.notes, due: entry.due });
+                    const { title, notes, due, listId, timeChosen } = entry;
+                    write(rowKey, { title, notes, due, listId, timeChosen });
                     state.open = true;
                     fillFields(rowKey);
                   }

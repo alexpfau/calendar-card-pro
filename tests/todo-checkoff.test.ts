@@ -214,6 +214,110 @@ describe('after the window', () => {
     expect(settled).not.toHaveBeenCalled();
   });
 
+  it('confirms a completion a repeating provider answered by moving the due date on (backlog item 642)', async () => {
+    const { fake, card, checkbox } = await setup();
+    (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
+    const daily = [pushed('a', 'Water the plants', { due: '2026-11-20' }), ITEMS[1]];
+    fake.push(CHORES, daily);
+    await settle();
+    const settled = vi.fn();
+    card.checkoffs!.press({
+      listId: CHORES,
+      uid: 'a',
+      current: 'open',
+      cardId: 'card-1',
+      checkbox,
+      settled,
+    });
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    fake.calls[0].resolve();
+    await settle();
+    // Todoist closes a recurring task by moving it to its next date, open, under the same uid.
+    fake.push(CHORES, [{ ...daily[0], due: '2026-11-21' }, ITEMS[1]]);
+    await settle();
+    expect(card.checkoffs!.of(CHORES, 'a')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it('confirms nothing from a due date cleared or moved back, before the send or after (backlog item 642)', async () => {
+    for (const [edited, pushedDue] of [
+      // Cleared in the window: still open, with no due.
+      [null, null],
+      // Cleared after the send.
+      ['2026-11-20', null],
+      // Moved back after the send, a day earlier.
+      ['2026-11-20', '2026-11-19'],
+      // Moved back in the window, shown as it was.
+      ['2026-11-19', '2026-11-19'],
+    ] as const) {
+      const { fake, card, checkbox } = await setup();
+      (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
+      fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-20' }), ITEMS[1]]);
+      await settle();
+      card.checkoffs!.press({
+        listId: CHORES,
+        uid: 'a',
+        current: 'open',
+        cardId: 'card-1',
+        checkbox,
+      });
+      // Edited elsewhere during the window, then sent.
+      fake.push(CHORES, [pushed('a', 'Water the plants', { due: edited }), ITEMS[1]]);
+      await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+      fake.calls[0].resolve();
+      await settle();
+      fake.push(CHORES, [pushed('a', 'Water the plants', { due: pushedDue }), ITEMS[1]]);
+      await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+      expect(card.checkoffs!.of(CHORES, 'a')?.state).toBe('unconfirmed');
+      document.body.replaceChildren();
+    }
+  });
+
+  it('confirms a rollover from the due date at the send, not the press (backlog item 642)', async () => {
+    const { fake, card, checkbox } = await setup();
+    (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-20' }), ITEMS[1]]);
+    await settle();
+    card.checkoffs!.press({
+      listId: CHORES,
+      uid: 'a',
+      current: 'open',
+      cardId: 'card-1',
+      checkbox,
+    });
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-25' }), ITEMS[1]]);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    fake.calls[0].resolve();
+    await settle();
+    // The press saw the 20th, the send the 25th: only a date past the 25th is a rollover.
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-25' }), ITEMS[1]]);
+    await settle();
+    expect(card.checkoffs!.of(CHORES, 'a')?.state).toBe('acknowledged');
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-26' }), ITEMS[1]]);
+    await settle();
+    expect(card.checkoffs!.of(CHORES, 'a')).toBeUndefined();
+  });
+
+  it('confirms no completion from a moved due date on a list that does not repeat', async () => {
+    const { fake, card, checkbox } = await setup();
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-20' }), ITEMS[1]]);
+    await settle();
+    card.checkoffs!.press({
+      listId: CHORES,
+      uid: 'a',
+      current: 'open',
+      cardId: 'card-1',
+      checkbox,
+    });
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    fake.calls[0].resolve();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-21' }), ITEMS[1]]);
+    await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+    expect(card.checkoffs!.of(CHORES, 'a')?.state).toBe('unconfirmed');
+  });
+
   it('is still refused when Home Assistant refuses a completion the list already dropped', async () => {
     const { fake, press, checkoffs } = await setup();
     (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
@@ -251,6 +355,20 @@ describe('after the window', () => {
     expect(checkoffs.of(CHORES, 'a')).toBeUndefined();
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MAX_MS);
     expect(fake.calls).toEqual([]);
+  });
+
+  it('watches no focus for a check-off that settled while held (backlog item 648)', async () => {
+    const { fake, checkbox, press, checkoffs } = await setup();
+    checkbox.focus();
+    key();
+    press();
+    fake.emit('disconnected');
+    fake.emit('ready');
+    await settle();
+    expect(checkoffs.of(CHORES, 'a')?.state).toBe('failed');
+    const listen = vi.spyOn(checkbox, 'addEventListener');
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(listen).not.toHaveBeenCalled();
   });
 
   it('says it was not saved, sending nothing, when a reconnect or a reload ends it while held (backlog item 584)', async () => {
