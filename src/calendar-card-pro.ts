@@ -1961,7 +1961,25 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Opens the popover on a to-do session from `todos.js`, beside the control that opened it.
+   * Where an event's or a to-do's details open for a press on its row (backlog item 624): the
+   * element's center, and the row's box (`detailsBox`), which in List follows whether the layout's
+   * events are tinted.
+   *
+   * @param node - The element pressed
+   * @returns Its center and the boxes, or undefined for anything that is not an element and for a
+   *   row none of which is in sight, which details then open centered for
+   */
+  private _detailsOrigin(node: EventTarget | null): Feedback.PressOrigin | undefined {
+    if (!(node instanceof Element)) return undefined;
+    const box = Feedback.detailsBox(node, () => this.effectiveConfig.event_background_opacity > 0);
+    if (!box) return undefined;
+    const rect = node.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, ...box };
+  }
+
+  /**
+   * Opens the popover on a to-do session from `todos.js`, beside the row of the control that opened
+   * it (`_detailsOrigin`).
    *
    * @param session - The session
    * @param anchor - The control
@@ -1969,9 +1987,7 @@ class CalendarCardPro extends LitElement {
   private _openTodoPopover(
     session: PopoverModel.TodoPopoverSession,
     anchor?: Element,
-    origin: Feedback.PressOrigin | undefined = anchor instanceof HTMLElement
-      ? originOf(anchor)
-      : undefined,
+    origin: Feedback.PressOrigin | undefined = this._detailsOrigin(anchor ?? null),
   ): void {
     if (this._isBeingEdited) {
       session.dispose();
@@ -10086,13 +10102,15 @@ class CalendarCardPro extends LitElement {
     const dayHit = this._pointerDayHit;
     // Where the press went down: a pointer that moved after a hold fired still acts on what it
     // held, so the cue belongs there rather than where it was let go. On an event it carries
-    // what can be seen of the event, for the popover to open beside; on a day or an empty slot
-    // only the point, for it to open right there.
+    // the event's row, for its details to open beside (`_detailsOrigin`); on a day or an empty
+    // slot only the point, for it to open right there.
     const pressedAt = this._pointerStart ?? { x: ev.clientX, y: ev.clientY };
+    const row = tapTarget ? this._detailsOrigin(tapTarget.element) : undefined;
     const origin: Feedback.PressOrigin = {
       ...pressedAt,
       pointerType: ev.pointerType,
-      rect: tapTarget ? originOf(tapTarget.element)?.rect : undefined,
+      rect: row?.rect,
+      ...(row?.words && { words: row.words }),
     };
     const actions = this._cardActions(this._pointerAddContext, origin);
     let ranOffEvents = false;
@@ -10678,7 +10696,7 @@ class CalendarCardPro extends LitElement {
     if (ev.repeat) return true;
 
     if (ev.key === 'Enter') {
-      this._activate(target, originOf(ev.target));
+      this._activate(target, this._keyOrigin(target, ev.target));
     } else {
       this._spaceArmedOn = ev.target;
     }
@@ -10710,7 +10728,22 @@ class CalendarCardPro extends LitElement {
 
     ev.preventDefault();
     ev.stopPropagation();
-    this._activate(target, originOf(ev.target));
+    this._activate(target, this._keyOrigin(target, ev.target));
+  }
+
+  /**
+   * Where a key's activation opens what it opens: an event's details beside its row
+   * (`_detailsOrigin`), a day's add button's popover beside the button.
+   *
+   * @param target - What the key activates
+   * @param node - The element it was pressed on
+   * @returns The origin
+   */
+  private _keyOrigin(
+    target: { event: Activation.EventTapTarget } | { day: number },
+    node: EventTarget | null,
+  ): Feedback.PressOrigin | undefined {
+    return 'event' in target ? this._detailsOrigin(node) : originOf(node);
   }
 
   /**
@@ -10750,7 +10783,7 @@ class CalendarCardPro extends LitElement {
     if (!element) return;
     ev.stopPropagation();
     if (eventHit) {
-      this._activate({ event: eventHit.target }, originOf(eventHit.element));
+      this._activate({ event: eventHit.target }, this._detailsOrigin(eventHit.element));
     } else if (dayHit) {
       this._activate({ day: dayHit.timestamp }, originOf(dayHit.element));
     } else if (pickHit) {

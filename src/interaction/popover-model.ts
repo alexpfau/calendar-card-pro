@@ -58,6 +58,11 @@ export interface PopoverAnchor {
    * event under it, on a day or an empty slot, has none, and the popover opens at its point.
    */
   rect?: PopoverBox;
+  /**
+   * Where the pressed row's words lie, as far as they can be seen (`detailsBox`), which the popover
+   * opens beside, on either side, where no side of `rect` has room for it.
+   */
+  words?: PopoverBox;
   /** Open below the box rather than beside it, as for a toolbar button. */
   below?: boolean;
   /** What pressed it: `mouse`, `touch` or `pen`, or nothing for the keyboard. */

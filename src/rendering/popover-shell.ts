@@ -238,13 +238,15 @@ export function placeBeside(
 ): Placement {
   const { width, height } = viewport;
   const centerY = (rect.top + rect.bottom) / 2;
+  // A side is taken only where the whole panel is on screen there, whichever side the box is.
+  const fits = (at: number) => at >= MARGIN && at + panelWidth <= width - MARGIN;
   let side: 'left' | 'right' | undefined = 'left';
   let left = rect.right + GAP;
-  if (left + panelWidth > width - MARGIN) {
+  if (!fits(left)) {
     side = 'right';
     left = rect.left - GAP - panelWidth;
   }
-  if (left < MARGIN) {
+  if (!fits(left)) {
     side = undefined;
     left = Math.max(MARGIN, (width - panelWidth) / 2);
   }
@@ -314,12 +316,12 @@ export function placeBelow(
 }
 
 /**
- * Where a panel goes for the press that opened it. A press on an event comes with what can be
- * seen of the event, and the panel opens beside it, as macOS opens one beside an event: the edge
- * of its box, or the end of its text where it draws no box (`eventBox`). A press with no event
- * under it, on a day or an empty slot, comes with its point alone, and the panel opens right
- * there. A toolbar button asks for the panel below it instead. Without a press, the panel is
- * centered on the screen.
+ * Where a panel goes for the press that opened it. A press on an event or a to-do comes with its
+ * row's box, and the panel opens beside it, as macOS opens one beside an event (`detailsBox`): the
+ * whole row, or in List the end of its words where it draws no box, and beside its words where no
+ * side of the row has room. A press with no row under it, on a day or an empty slot, comes with its
+ * point alone, and the panel opens right there. A toolbar button asks for the panel below it
+ * instead. Without a press, the panel is centered on the screen.
  *
  * @param anchor - Where the press was, if anywhere
  * @param panelHeight - The panel's height
@@ -345,9 +347,12 @@ export function placeAt(
     top: anchor.y,
     bottom: anchor.y,
   };
-  return anchor.below
-    ? placeBelow(rect, panelHeight, viewport, panelWidth)
-    : placeBeside(rect, panelHeight, viewport, panelWidth);
+  if (anchor.below) return placeBelow(rect, panelHeight, viewport, panelWidth);
+  const beside = placeBeside(rect, panelHeight, viewport, panelWidth);
+  // A row too wide for anything beside it: beside its words, which leave room on their right.
+  return !beside.arrow && anchor.words
+    ? placeBeside(anchor.words, panelHeight, viewport, panelWidth)
+    : beside;
 }
 
 //-----------------------------------------------------------------------------
