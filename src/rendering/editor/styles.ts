@@ -737,13 +737,6 @@ export default css`
     }
   }
 
-  .icon-button:active:not(:disabled),
-  .nav-row:active,
-  .display-choice:active,
-  .chip-choice:not(:has(input:checked)):active {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
-  }
-
   .icon-button:focus-visible,
   .audit-edit:focus-visible,
   .nav-row:focus-visible,
@@ -967,10 +960,6 @@ export default css`
     }
   }
 
-  .display-choice.layout-choice:not(:has(input:checked)):active {
-    background: none;
-  }
-
   /* Each half rounds the corners it shares with the row, to the row's 12px less its 1px border, so
      its fill follows the frame rather than squaring off across it. The frame does not clip, so the
      row's focus ring is never cut. Logical corners, so a right-to-left editor needs no rule of its
@@ -1012,11 +1001,6 @@ export default css`
     .layout-open:hover {
       background: var(--secondary-background-color);
     }
-  }
-
-  .layout-pick:active,
-  .layout-open:active {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   /* Drawn 4px in, so the row's own fill lies on both sides of the ring: at 2px it touched the
@@ -2132,10 +2116,6 @@ export default css`
     }
   }
 
-  .cal-block .cal-row:has(> .cal-body:active) {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
-  }
-
   .cal-block .cal-body {
     border-radius: 0;
   }
@@ -2144,10 +2124,6 @@ export default css`
     .cal-block .cal-body:hover {
       background: none;
     }
-  }
-
-  .cal-block .cal-body:active {
-    background: none;
   }
 
   .cal-block .cal-group.grabbed {
@@ -2191,11 +2167,6 @@ export default css`
     .drag-handle:hover {
       background: var(--secondary-background-color);
     }
-  }
-
-  .cal-body:active,
-  .drag-handle:active {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
   /* --- Reordering -------------------------------------------------------------
@@ -3327,12 +3298,8 @@ export default css`
     text-decoration-thickness: 2px;
   }
 
-  /* A setting's row fills under its name, as it does for hover. ⓘ and the target button inside it
-     answer for themselves, and the row stands aside while one is pressed. */
-  .setting-head.folds:active:not(:has(.setting-info:active, .setting-target:active)) {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
-  }
-
+  /* A setting's row fills under its name through its toggle's press, in the setting section above;
+     ⓘ and the target button answer for themselves. */
   .setting-info:active,
   .setting-target:active {
     color: var(--primary-color);
