@@ -4327,24 +4327,33 @@ export class CalendarCardProEditor extends LitElement {
     if (note !== undefined) {
       return { ...show, line: ShownView.fieldLine({ notes: [{ text: note }], actions: [] }) };
     }
+    if (field.id !== SHOW_IN_CALENDAR) return show;
     const entity = String(TodoList.entityOf(entry) ?? '');
-    if (field.id !== SHOW_IN_CALENDAR || TodoList.takesDates(entity, this.hass ?? undefined)) {
-      return show;
+    const notes: Array<{ text: string }> = [];
+    // A layout that draws lanes leaves a list with none off its days, and the flag still means on.
+    const laned = TodoList.layoutsNeedingLane(entry, this._config!);
+    if (laned.length > 0) {
+      notes.push({
+        text: this._string(ctx, 'todo_list.show_in_calendar.needs_lane', {
+          layouts: EditorLocalize.formatList(
+            ctx.language,
+            laned.map((view) => this._layoutTitle(view, ctx)),
+            'conjunction',
+          ),
+        }),
+      });
     }
     // A list that cannot take due dates here still shows the dates its integration sends.
-    return {
-      ...show,
-      line: ShownView.fieldLine({
-        notes: [
-          {
-            text: this._string(ctx, 'todo_list.show_in_calendar.no_dates', {
-              list: this._listName(owner.key),
-            }),
-          },
-        ],
-        actions: [],
-      }),
-    };
+    if (!TodoList.takesDates(entity, this.hass ?? undefined)) {
+      notes.push({
+        text: this._string(ctx, 'todo_list.show_in_calendar.no_dates', {
+          list: this._listName(owner.key),
+        }),
+      });
+    }
+    return notes.length === 0
+      ? show
+      : { ...show, line: ShownView.fieldLine({ notes, actions: [] }) };
   }
 
   /**

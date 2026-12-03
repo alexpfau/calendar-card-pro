@@ -1965,3 +1965,52 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
     ]);
   });
 });
+
+describe('a list on calendar days in a layout that draws lanes', () => {
+  const laned = (extra: Record<string, unknown> = {}) =>
+    ({
+      ...Config.DEFAULT_CONFIG,
+      entities: [{ entity: 'calendar.anna' }, { entity: 'calendar.ben', lane: 'Kids' }],
+      lanes: true,
+      ...extra,
+    }) as unknown as Types.Config;
+  const needs = (entry: unknown, config = laned()) => TodoList.layoutsNeedingLane(entry, config);
+
+  it('needs a lane in each layout that draws them, from its own or its calendar', () => {
+    expect(needs('todo.chores')).toEqual(['list', 'column', 'grid']);
+    expect(needs('todo.chores', laned({ lanes: false, time_grid: { lanes: true } }))).toEqual([
+      'grid',
+    ]);
+    expect(needs({ entity: 'todo.chores', lane: 'Household' })).toEqual([]);
+    expect(needs({ entity: 'todo.chores', lane: 'calendar.anna' })).toEqual([]);
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.ben' })).toEqual([]);
+    // A calendar the card does not show gives no lane, and a lane named as a calendar's no one's.
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.nobody' })).toEqual([
+      'list',
+      'column',
+      'grid',
+    ]);
+  });
+
+  it('says nothing where no layout draws lanes, or the list is off the days', () => {
+    expect(needs('todo.chores', laned({ lanes: false }))).toEqual([]);
+    expect(needs({ entity: 'todo.chores', show_in_calendar: false })).toEqual([]);
+    expect(needs('todo.chores', laned({ entities: [] }))).toEqual([]);
+  });
+
+  it('is told under Show on Calendar Days, naming the layouts, and only then', async () => {
+    const note = (editor: Editor) =>
+      editor.shadowRoot!.querySelector('[data-setting="todo_list:show_in_calendar"]')?.textContent;
+    const config = (extra: Record<string, unknown>) =>
+      card({ lanes: true, todo_lists: [{ entity: 'todo.chores', ...extra }] });
+    const editor = await mountEditor(config({}), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    expect(note(editor)).toContain('Needs a lane to show in List, Columns, and Grid');
+    const joined = await mountEditor(config({ lane: 'Household' }), { hass: hass() });
+    await press(joined, 'todo-row:0');
+    expect(note(joined)).not.toContain('Needs a lane');
+    const plain = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
+    await press(plain, 'todo-row:0');
+    expect(note(plain)).not.toContain('Needs a lane');
+  });
+});

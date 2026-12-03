@@ -842,7 +842,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Follows the icon under Settings, Devices & Services, Entities. Lists without one keep their dot.',
   'todo_list.show_in_calendar': 'Show on Calendar Days',
   'todo_list.show_in_calendar.helper':
-    'Dated to-dos appear on calendar days. This doesn’t change the sidebar or the To-dos view.',
+    'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-dos view.',
+  // Under Show on Calendar Days while a layout draws lanes and the list has none.
+  'todo_list.show_in_calendar.needs_lane':
+    'Needs a lane to show in {layouts}. Choose one under Belongs To.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
   'todo_list.lane': 'Lane Name',

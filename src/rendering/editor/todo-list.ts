@@ -36,6 +36,7 @@ import { deepEqual } from './value';
 import { normalizeEntities } from '../../config/config';
 import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
+import * as ViewConfig from '../../config/view';
 import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors';
 import { listLane, normalizeTodoLists, resolveLinks } from '../../todos/config';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
@@ -296,6 +297,37 @@ export function laneNote(
   const calendar =
     entries.find((each) => laneKey(each) === lane) ?? entries.find((each) => each.entity === lane);
   return calendar === undefined ? undefined : { kind: 'joins', calendar: calendar.entity };
+}
+
+/**
+ * The layouts that draw lanes and so leave this list off their days: it shows on calendar days, but
+ * no lane the card draws is its own, from `lane` or from the calendar it links (`todos/calendar.ts`
+ * › `drawnOn`). The flag keeps its meaning in the layouts that draw no lanes, where the list is
+ * drawn anyway, so it is never read as off.
+ *
+ * @param entry - The entry as written
+ * @param config - The card's configuration
+ * @returns The layouts, in the card's order; none where the list shows in each, or shows nowhere
+ */
+export function layoutsNeedingLane(
+  entry: unknown,
+  config: Readonly<Types.Config>,
+): Types.EffectiveView[] {
+  const [list] = normalizeTodoLists([entry]);
+  const entities = normalizeEntities([...(config.entities ?? [])]);
+  if (list === undefined || list.show_in_calendar === false || entities.length === 0) return [];
+  const laned = (['list', 'column', 'grid'] as const).filter(
+    (view) => ViewConfig.resolveViewOption(config, 'lanes', view) === true,
+  );
+  if (laned.length === 0) return [];
+  const { lane } = resolveLinks([list], entities)[0];
+  const here = listLane(lane, entities);
+  const drawn = new Set(
+    [...buildLanes(entities), ...listLanes([{ entity: list.entity, lane }], entities)].map(
+      (each) => each.key,
+    ),
+  );
+  return here !== undefined && drawn.has(here) ? [] : [...laned];
 }
 
 /**

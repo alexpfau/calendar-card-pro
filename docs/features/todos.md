@@ -349,7 +349,9 @@ todo_lists:
 - A list without a lane, from `lane` or from the calendar it [links](#linking-a-list-to-a-calendar),
   or whose lane is not shown, is on no day while the card draws lanes, and nothing counts it there.
   It stays in the sidebar and the To-dos view, and the overdue count on today's date still counts
-  it. Give it a lane to see it on the days.
+  it. Give it a lane to see it on the days. In the visual editor, **Show on Calendar Days** says
+  so under its switch, naming the layouts that draw lanes: **Needs a lane to show in Grid**. The switch
+  keeps its meaning, so a layout that draws no lanes still shows the list.
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,
