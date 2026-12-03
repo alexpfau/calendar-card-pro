@@ -63,20 +63,11 @@ export interface SearchSource {
    */
   attach(panel: SearchPanelHandle): () => void;
   /**
-   * Pages the card to a result's day, and rings the event there; or opens a to-do's details.
+   * Takes the card to a result and rings it there.
    *
    * @param id - The result's row (`SearchRow.id`)
-   * @param result - The result's option, where its details open above the panel (`stacks`)
    */
-  pick(id: string, result?: Element): void;
-  /**
-   * Whether a result opens above the panel, which stays with its query: a to-do's details. An
-   * event's pages the card, which closes the panel first (backlog item 604).
-   *
-   * @param id - The result's row
-   * @returns Whether the panel stays
-   */
-  stacks?(id: string): boolean;
+  pick(id: string): void;
 }
 
 /** What the card hands the search panel, through Home Assistant's `show-dialog`. */
@@ -443,10 +434,7 @@ export class SearchPanel extends Shell.PopoverShell {
       case 'Enter':
         if (at >= 0) {
           ev.preventDefault();
-          this._pick(
-            rows[at].id,
-            this.renderRoot.querySelector('[role="option"][aria-selected="true"]') ?? undefined,
-          );
+          this._pick(rows[at].id);
         }
         return;
       case 'Escape':
@@ -457,20 +445,13 @@ export class SearchPanel extends Shell.PopoverShell {
   }
 
   /**
-   * Picks a result: the panel closes, and the card pages to its day and rings it. A to-do's details
-   * open above the panel instead, beside the result, and the panel stays with its query (backlog
-   * item 604).
+   * Closes the panel and takes the card to the result.
    *
    * @param id - The result's row
-   * @param result - The result's option
    */
-  private _pick(id: string, result?: Element): void {
+  private _pick(id: string): void {
     const source = this._params?.source;
     if (!source || this._closing) return;
-    if (result && source.stacks?.(id)) {
-      source.pick(id, result);
-      return;
-    }
     this._close();
     source.pick(id);
   }
@@ -725,7 +706,7 @@ export class SearchPanel extends Shell.PopoverShell {
       aria-selected=${active ? 'true' : 'false'}
       aria-label=${name}
       style="--event-color:${row.color}"
-      @click=${(ev: MouseEvent) => this._pick(row.id, ev.currentTarget as Element)}
+      @click=${() => this._pick(row.id)}
     >
       <span class="bar"></span>
       <span class="lines">
@@ -775,7 +756,7 @@ export class SearchPanel extends Shell.PopoverShell {
       aria-selected=${active ? 'true' : 'false'}
       aria-label=${name}
       style="--event-color:${row.color}"
-      @click=${(ev: MouseEvent) => this._pick(row.id, ev.currentTarget as Element)}
+      @click=${() => this._pick(row.id)}
     >
       <span class="bar"></span>
       <span class="lines">

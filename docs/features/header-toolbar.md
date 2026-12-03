@@ -639,12 +639,12 @@ toolbar:
   the case and the accents: "zurich" finds "Zürich". Upcoming events come first, soonest first,
   then the past, most recent first and dimmed, each grouped under its month. At most 200 are
   listed, the past's oldest left out first.
-- **Picking a result,** with a press, or with the arrow keys and Enter, pages the card to that day
+- **Picking an event,** with a press, or with the arrow keys and Enter, pages the card to that day
   in the layout on screen and rings the event in the theme's primary color for two seconds. The
   [home button](#paging-through-dates) brings the card back, as after any page.
 - **To-dos** are found by their title and their notes, among the upcoming events by due date,
-  then those without one and those checked off, and a pick opens the to-do's details above the
-  search, which keeps its results. In the To-dos view the magnifier finds to-dos alone. See
+  then those without one and those checked off. Picking one closes search and highlights the
+  to-do in its list or on its calendar day. In the To-dos view the magnifier finds to-dos alone. See
   [Searching To-dos](/features/todos#searching-to-dos).
 - **A search finds only what the card would show** on some page, in the words the card or the
   [event's popover](/features/actions#event-details) would show: a calendar's own filters apply,

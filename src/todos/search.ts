@@ -2,7 +2,7 @@
  * What a search of the card finds of its to-dos (backlog item 530): every to-do on its lists, as
  * the search panel draws it beside the events, folded and headed by the card's own rules (the
  * kit's `search`). The card matches them with its events (`interaction/search-session.ts`); a pick
- * opens the to-do's details (`index.ts` › `openTodo`).
+ * reveals the to-do in its list or on its calendar day (`index.ts` › `revealSearchTodo`).
  */
 
 import type { TodoSearch } from './kit';
