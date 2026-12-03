@@ -118,11 +118,19 @@ export function monthLinesOf(
   config: Types.Config,
   scaleLines?: MonthScaleLines,
 ): (event: Types.CalendarEventData) => number {
-  return (event) => {
-    const scale = TextScale.textScaleOf(event, config);
-    if (scale <= 1) return 1;
-    return scaleLines?.get(scale) ?? Math.ceil(scale - 0.01);
-  };
+  const linesAt = monthLinesAt(scaleLines);
+  return (event) => linesAt(TextScale.textScaleOf(event, config));
+}
+
+/**
+ * How many lines a month's line set at a scale takes, as {@link monthLinesOf} counts an event's: a
+ * list's to-dos, at their linked calendar's scale, take what its events take (backlog item 680).
+ *
+ * @param scaleLines - The lines each scale takes, as measured
+ * @returns Each scale's lines
+ */
+export function monthLinesAt(scaleLines?: MonthScaleLines): (scale: number) => number {
+  return (scale) => (scale <= 1 ? 1 : (scaleLines?.get(scale) ?? Math.ceil(scale - 0.01)));
 }
 
 /** What a narrow month draws besides its weeks. */
@@ -295,6 +303,7 @@ interface MonthWeek {
  * @param capacity - Lines that fit under a date
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
+ * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @returns The rows, first first
  */
 export function monthWeeks(
@@ -303,6 +312,7 @@ export function monthWeeks(
   capacity: number,
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
+  linesAt: (scale: number) => number = monthLinesAt(),
 ): MonthWeek[] {
   const byDate = new Map(
     days.map((day) => [FormatUtils.getLocalDateKey(new Date(day.timestamp)), day]),
@@ -320,7 +330,12 @@ export function monthWeeks(
     const lines = Math.max(0, capacity);
     const keep = new Set(
       grouped.flatMap((day, column) =>
-        todoLeaves(day?.todos)?.monthKeeps(day!.todos, { column, capacity: lines, layout })
+        todoLeaves(day?.todos)?.monthKeeps(day!.todos, {
+          column,
+          capacity: lines,
+          layout,
+          linesAt,
+        })
           ? [column]
           : [],
       ),
@@ -346,6 +361,7 @@ export function monthWeeks(
  * @param capacity - Lines that fit under a date
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
+ * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @returns True where a rung event is drawn
  */
 export function monthDrawsRing(
@@ -354,8 +370,9 @@ export function monthDrawsRing(
   capacity: number,
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
+  linesAt?: (scale: number) => number,
 ): boolean {
-  return monthWeeks(days, rowsStart, capacity, linesOf, rows).some((week) =>
+  return monthWeeks(days, rowsStart, capacity, linesOf, rows, linesAt).some((week) =>
     week.layout.placements.some(
       (placement) => placement.visible && placement.item.event._searchRing === true,
     ),
@@ -945,6 +962,7 @@ function renderMore(
  * @param eventsTappable - Whether events are tap targets of their own
  * @param focusKey - The date of the month's tab stop, `YYYY-MM-DD`
  * @param more - Opens a day's panel from its "+N more"
+ * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @returns The row
  */
 function renderWeek(
@@ -958,6 +976,7 @@ function renderWeek(
   eventsTappable = false,
   focusKey = '',
   more?: MonthOptions['more'],
+  linesAt: (scale: number) => number = monthLinesAt(),
 ): TemplateResult {
   const lines = Math.max(0, capacity);
   const dayLabelIds = week.starts.map((start) =>
@@ -974,6 +993,8 @@ function renderWeek(
       date,
       capacity: lines,
       layout: week.layout,
+      scaled: TextScale.scalerFor(config),
+      linesAt,
       weekNumber,
       monthText:
         date.getDate() === 1 && config.show_month
@@ -1313,6 +1334,7 @@ export function renderMonthGroupedEvents(
     capacity,
     monthLinesOf(config, options.scaleLines),
     page.rows,
+    monthLinesAt(options.scaleLines),
   );
   const cells = cellConfig(config);
 
@@ -1340,6 +1362,7 @@ export function renderMonthGroupedEvents(
           eventsTappable,
           focusKey,
           options.more,
+          monthLinesAt(options.scaleLines),
         ),
       )}
       <div
@@ -1813,6 +1836,7 @@ export function renderMonthDayRows(
       leaves
         ? leaves.rows('day-rows', todos, {
             events,
+            scaled: TextScale.scalerFor(rows),
             event: eventRow,
             gap,
             todos: todoRows,

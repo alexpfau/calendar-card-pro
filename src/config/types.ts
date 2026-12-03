@@ -1376,6 +1376,11 @@ export interface LinkedCalendar {
    * `home-assistant` where it has none and the card's is that; absent otherwise.
    */
   readonly accent_color?: string;
+  /**
+   * The scale its events' text is drawn at (`text_scale`), where it is a number above 0 other than
+   * 1; absent otherwise. The list's to-dos on calendar days are drawn at it (backlog item 680).
+   */
+  readonly text_scale?: number;
 }
 
 /** One to-do list, normalized (`todos/config.ts` › `normalizeTodoLists`). */

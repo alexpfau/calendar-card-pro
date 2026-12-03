@@ -2039,6 +2039,7 @@ export function renderGridGroupedEvents(
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
+    scaled: TextScale.scalerFor(config),
     place: (column, minute, lane) => {
       const day = gridDays[column];
       const key = lane >= 0 ? lanes[lane]?.key : undefined;

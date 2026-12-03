@@ -66,6 +66,12 @@ const text = (value: unknown): string | undefined =>
 /** The shapes `label_type` names, as `utils/helpers.ts` › `isLabelType` reads them. */
 const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image'];
 
+/** A `text_scale` a calendar's events are drawn at, as `TextScale.textScaleOf` reads one: 1 is none. */
+const scaleOf = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 && value !== 1
+    ? value
+    : undefined;
+
 /**
  * A list's `label` as the card reads a calendar's: a non-empty string, or a list of its non-empty
  * strings, which may be empty. Anything else is no label.
@@ -220,6 +226,7 @@ export function resolveLinks(
       ...(text(entry?.accent_color) !== undefined
         ? { accent_color: entry!.accent_color }
         : cardAccent === FOLLOW_HOME_ASSISTANT && { accent_color: FOLLOW_HOME_ASSISTANT }),
+      ...(scaleOf(entry?.text_scale) !== undefined && { text_scale: entry!.text_scale }),
     };
     return { ...list, lane: list.lane ?? id, linked };
   });

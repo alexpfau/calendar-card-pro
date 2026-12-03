@@ -900,9 +900,11 @@ export function createCalendar(
         // A to-do's cell carries its row's key, so all of it, the details' description included,
         // belongs to its list (`views/pick.ts` › `todoListOf`).
         const rowKey = item.todo.row.key;
+        const scaled = scaledStyle(rows.scaled(item.todo.list.scale));
         if (layout === 'column') {
           return html`<div
             class=${className}
+            style=${scaled}
             data-todo-day=${day.key}
             data-key=${rowKey}
             .calendarCardDaySlot=${COVERED}
@@ -914,6 +916,7 @@ export function createCalendar(
           ${at === 0 && rows.date ? rows.date(count) : nothing}
           <td
             class=${className}
+            style=${scaled}
             data-todo-day=${day.key}
             data-key=${rowKey}
             .calendarCardDaySlot=${COVERED}
@@ -970,6 +973,22 @@ export function createCalendar(
     };
   };
 
+  /** The tracks each of a day's to-dos holds: as many as a line at its list's scale is tall. */
+  const linesOf = (cell: Pick<TodoMonthDay, 'linesAt'>) => (todo: DayTodo) =>
+    cell.linesAt(todo.list.scale);
+
+  /**
+   * A to-do's own sizes at its list's scale, as an event of its linked calendar writes them where
+   * both are drawn (backlog item 680): its style's declarations, or `nothing` at 1, so a to-do of a
+   * list at the card's size keeps its markup.
+   */
+  const scaledStyle = (properties: Readonly<Record<string, string>>) => {
+    const text = Object.entries(properties)
+      .map(([property, value]) => `${property}: ${value}`)
+      .join('; ');
+    return text === '' ? nothing : text;
+  };
+
   /** An id a wide month day's to-do part carries, so its cell can own it. */
   const monthId = (day: CalendarDay, part: string | number) => `month-todo-${day.key}-${part}`;
 
@@ -1001,7 +1020,14 @@ export function createCalendar(
     const day = todos as CalendarDay;
     const { session } = day;
     const language = session.host.language();
-    const plan = planMonthDay(room(cell), day.todos, day.overdue, day.sidebarOpen, day.entryPlace);
+    const plan = planMonthDay(
+      room(cell),
+      day.todos,
+      day.overdue,
+      day.sidebarOpen,
+      day.entryPlace,
+      linesOf(cell),
+    );
     const column = String(cell.column + 1);
     const at = (track: number) => `grid-column: ${column}; grid-row: ${track + 2}`;
     const owns: string[] = [];
@@ -1044,7 +1070,7 @@ export function createCalendar(
         </div>`,
       );
     }
-    for (const { todo, track } of plan.lines) {
+    for (const { todo, track, lines } of plan.lines) {
       const id = monthId(day, track);
       owns.push(id);
       const overdue = todo.row.due.overdue && !todo.row.done;
@@ -1060,7 +1086,18 @@ export function createCalendar(
           id=${id}
           role="button"
           tabindex="-1"
-          style=${`${at(track)}; --calendar-card-todo-ring: ${todo.list.ring}`}
+          style=${`${
+            // A line set larger takes its tracks from the top, at its own height, as an event's.
+            lines > 1
+              ? `grid-column: ${column}; grid-row: ${track + 2} / span ${lines}; align-self: start`
+              : at(track)
+          }; --calendar-card-todo-ring: ${todo.list.ring}${
+            todo.list.scale === 1
+              ? ''
+              : Object.entries(cell.scaled(todo.list.scale))
+                  .map(([property, value]) => `; ${property}: ${value}`)
+                  .join('')
+          }`}
           title=${status || nothing}
           aria-label=${denseName(session, todo)}
           data-todo-day=${day.key}
@@ -1201,7 +1238,14 @@ export function createCalendar(
     month: monthLeaf,
     monthKeeps: (todos, cell) => {
       const day = todos as CalendarDay;
-      return planMonthDay(room(cell), day.todos, day.overdue, day.sidebarOpen, day.entryPlace).keep;
+      return planMonthDay(
+        room(cell),
+        day.todos,
+        day.overdue,
+        day.sidebarOpen,
+        day.entryPlace,
+        linesOf(cell),
+      ).keep;
     },
     narrow: (todos, events) => {
       const day = todos as CalendarDay;

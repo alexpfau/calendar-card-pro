@@ -12214,6 +12214,7 @@ class CalendarCardPro extends LitElement {
           this._monthCapacity,
           MonthRender.monthLinesOf(this.effectiveConfig, this._monthScaleLines),
           ViewConfig.monthWeekRows(this.config),
+          MonthRender.monthLinesAt(this._monthScaleLines),
         );
         if (!this._searchRingDrawn) this._searchRingBehindMore = Paging.pageStart(ring.day);
       }

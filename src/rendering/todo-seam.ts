@@ -29,6 +29,12 @@ export interface TodoRows {
   /** The events the day draws, whose times place its to-dos among them. */
   readonly events: ReadonlyArray<CalendarEventData>;
   /**
+   * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
+   * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
+   * nothing at 1 (backlog item 680).
+   */
+  readonly scaled: (scale: number) => Readonly<Record<string, string>>;
+  /**
    * An event's row, by its index among the day's events, at its place among `rows` rows, and where
    * it starts or ends a run of events inside the day (List and Columns).
    */
@@ -84,6 +90,17 @@ export interface TodoMonthDay {
   readonly monthText: string;
   /** Opens the day's panel from a "+N more" beside a button. */
   readonly more?: (date: Date, button: HTMLElement) => void;
+  /**
+   * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
+   * the linked calendar drawn in these weeks writes (`TextScale.scalerFor` over this layout's configuration):
+   * nothing at 1 (backlog item 680).
+   */
+  readonly scaled: (scale: number) => Readonly<Record<string, string>>;
+  /**
+   * The lines a to-do set at a scale takes, as an event of its linked calendar does
+   * (`monthLinesAt`): a line set larger holds as many tracks as it is tall (backlog item 680).
+   */
+  readonly linesAt: (scale: number) => number;
 }
 
 /** What the leaves add to a wide month day. */
@@ -123,6 +140,12 @@ export interface TodoGridInput {
   readonly endMin: number;
   /** The lanes each day is divided among, by key, in order; empty for none. */
   readonly lanes: ReadonlyArray<string>;
+  /**
+   * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
+   * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
+   * nothing at 1 (backlog item 680).
+   */
+  readonly scaled: (scale: number) => Readonly<Record<string, string>>;
   /**
    * Where a timed to-do's marker goes, as an event block starting at its minute would be drawn:
    * its top and inline edges as a style's declarations by CSS property name, by its day's column,
@@ -177,7 +200,10 @@ export interface TodoLeaves {
    * Whether a wide month day asks its week to keep its last line for "+N more": its to-dos have no
    * free track and nothing else counts them. Asked before `month`, of the week laid out without it.
    */
-  monthKeeps(todos: unknown, day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout'>): boolean;
+  monthKeeps(
+    todos: unknown,
+    day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
+  ): boolean;
   /**
    * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its
    * name's to-dos (spec §4.6).

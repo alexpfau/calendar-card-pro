@@ -116,9 +116,9 @@ todo_lists:
     link_calendar: calendar.anna
 ```
 
-| Option                       | Type   | Default | Description                                                                                                           |
-| ---------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------- |
-| `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none, and whose filter chip it shares |
+| Option                       | Type   | Default | Description                                                                                                                                                             |
+| ---------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none, whose text size its to-dos on calendar days take, and whose filter chip it shares |
 
 - **Label:** the calendar's `label`, with its `label_type` and `label_icon_color`, wherever the list
   writes neither a `label` nor a `label_type` of its own. `home-assistant` there means the
@@ -133,6 +133,10 @@ todo_lists:
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
   color take the place of the calendar's. One naming that same lane, by its name or the calendar's
   ID, changes nothing, and the visual editor says the name isn't needed.
+- **Text size:** the calendar's [`text_scale`](/features/core-settings#scaling-one-calendars-text),
+  for the list's to-dos on calendar days, so they are drawn at the size of the events around them.
+  A wide month gives one set larger as many lines as an event at that scale. The sidebar and the
+  To-dos view keep their own sizes, and a list linked to no calendar keeps the card's.
 - **Filter:** the calendar's chip in the [filter](#hiding-lists-with-the-filter), which the list
   shares rather than drawing one of its own, so one press shows or hides the person.
 - A calendar the card does not show links nothing, with a warning in the browser's console. The

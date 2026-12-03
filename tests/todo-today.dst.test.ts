@@ -135,6 +135,7 @@ function model(rows: RowModel[], now: number): Model {
     name: 'A',
     color: '#000',
     ring: '#000',
+    scale: 1,
     order: 0,
     status: 'ready',
     available: true,

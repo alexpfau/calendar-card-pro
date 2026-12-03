@@ -5008,3 +5008,102 @@ describe('one weight for every title in a layout (backlog item 680)', () => {
     }
   });
 });
+
+describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 680)', () => {
+  const SIZE = '--calendar-card-font-size-event';
+  /** Anna's events at 1.5, Chores linked to her, Shopping linked to no calendar. */
+  const scaled = {
+    entities: [{ entity: ANNA, text_scale: 1.5 }, BEN],
+    todo_lists: [{ entity: CHORES, link_calendar: ANNA }, SHOPPING],
+    todos: { sidebar: 'closed' },
+  };
+  const ofList = (elements: HTMLElement[], list: string) =>
+    elements.filter((each) =>
+      (each.closest('[data-key]')?.getAttribute('data-key') ?? '').includes(`\n${list}\n`),
+    );
+  /**
+   * Each to-do element of Chores writes the size Anna's events write there; each of Shopping's
+   * writes none, as Ben's events write none.
+   */
+  const matches = (root: ParentNode, todoSelector: string, where: string) => {
+    const events = [...root.querySelectorAll<HTMLElement>('.event-text-scaled')].map((each) =>
+      each.style.getPropertyValue(SIZE),
+    );
+    expect(events.length, `${where}: Anna's events`).toBeGreaterThan(0);
+    const [size] = new Set(events);
+    expect(size, where).not.toBe('');
+    expect(new Set(events).size, where).toBe(1);
+    const todos = [...root.querySelectorAll<HTMLElement>(todoSelector)];
+    const chores = ofList(todos, CHORES);
+    const shopping = ofList(todos, SHOPPING);
+    expect(chores.length, `${where}: Chores`).toBeGreaterThan(0);
+    expect(shopping.length, `${where}: Shopping`).toBeGreaterThan(0);
+    expect([...new Set(chores.map((each) => each.style.getPropertyValue(SIZE)))], where).toEqual([
+      size,
+    ]);
+    expect(
+      shopping.map((each) => each.getAttribute('style') ?? ''),
+      where,
+    ).not.toContainEqual(expect.stringContaining(SIZE));
+  };
+
+  beforeEach(() => {
+    lists[CHORES] = CHORE_ITEMS;
+    lists[SHOPPING] = [
+      ...SHOPPING_ITEMS,
+      pushed('s3', 'Stamps', { due: '2026-06-17' }),
+      pushed('s4', 'Batteries', { due: '2026-06-17T12:00:00Z' }),
+    ];
+  });
+
+  it.each([
+    ['list', '.todo-cell-todo'],
+    ['column', '.todo-cell-todo'],
+    [
+      'grid',
+      '.todo-grid-pill:not(.todo-grid-entry), .todo-grid-marker:not(.todo-grid-group), .todo-grid-probe-box',
+    ],
+    ['month', '.todo-line:not(.todo-entry-line)'],
+  ] as const)('draws %s’s to-dos of a linked list at the calendar’s scale', async (view, todos) => {
+    const card = await mount({ ...scaled, view, days_to_show: 7 }, 1200);
+    matches(card.shadowRoot!, todos, view);
+  });
+
+  it('draws the Day Panel’s and the Day List’s at it too', async () => {
+    const wide = await mount({ ...scaled, view: 'month' }, 1200);
+    matches((await openPanelOn(wide, '2026-06-17')).shadowRoot!, '.todo-cell-todo', 'Day Panel');
+    wide.remove();
+    document.body.replaceChildren();
+    const narrow = await mount({ ...scaled, view: 'month' }, 375);
+    matches($(narrow, '.month-day-list')!, '.todo-cell-todo', 'Day List');
+  });
+
+  it('gives a wide month’s scaled line the tracks an event at that scale takes', async () => {
+    const card = await mount({ ...scaled, view: 'month' }, 1200);
+    const root = card.shadowRoot!;
+    const rows = (each: HTMLElement) => {
+      const [start, span] = /^(\d+)(?: \/ span (\d+))?$/
+        .exec(each.style.gridRow.trim())!
+        .slice(1)
+        .map(Number);
+      return { start, lines: span || 1 };
+    };
+    const event = rows(root.querySelector<HTMLElement>('.month-line.event-text-scaled')!);
+    const chores = ofList([...root.querySelectorAll<HTMLElement>('.todo-line')], CHORES);
+    expect(chores.length).toBeGreaterThan(0);
+    expect(event.lines).toBeGreaterThan(1);
+    expect([...new Set(chores.map((each) => rows(each).lines))]).toEqual([event.lines]);
+    // No line in a week holds another's track in its own day.
+    for (const week of root.querySelectorAll('.month-week')) {
+      const held = new Map<string, HTMLElement>();
+      for (const line of week.querySelectorAll<HTMLElement>('.month-line')) {
+        const { start, lines } = rows(line);
+        for (let track = start; track < start + lines; track += 1) {
+          const at = `${line.style.gridColumn}:${track}`;
+          expect(held.get(at), at).toBeUndefined();
+          held.set(at, line);
+        }
+      }
+    }
+  });
+});

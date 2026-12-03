@@ -260,6 +260,17 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       .join('; ');
 
   /**
+   * A to-do's own sizes at its list's scale, as an event of its linked calendar writes them in Grid
+   * (backlog item 680), each after a `; `; empty at 1, so a to-do at the card's size keeps its markup.
+   */
+  const scaledText = (todo: DayTodo, input: TodoGridInput) =>
+    todo.list.scale === 1
+      ? ''
+      : Object.entries(input.scaled(todo.list.scale))
+          .map(([property, value]) => `; ${property}: ${value}`)
+          .join('');
+
+  /**
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
    */
@@ -288,13 +299,19 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   };
 
   /** A date-only to-do's pill in the band, opening its details. */
-  const pill = (day: CalendarDay, todo: DayTodo, column: number, row: number) => {
+  const pill = (
+    day: CalendarDay,
+    todo: DayTodo,
+    column: number,
+    row: number,
+    input: TodoGridInput,
+  ) => {
     const { session } = day;
     const status = h.denseStatus(session, todo);
     return html`<button
       type="button"
       class=${classesOf('todo-grid-pill', todo, true, !!status)}
-      style=${`grid-column: ${column + 2}; grid-row: ${row}; --calendar-card-todo-ring: ${todo.list.ring}`}
+      style=${`grid-column: ${column + 2}; grid-row: ${row}; --calendar-card-todo-ring: ${todo.list.ring}${scaledText(todo, input)}`}
       title=${status || nothing}
       aria-label=${h.denseName(session, todo)}
       data-todo-day=${day.key}
@@ -395,7 +412,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       class="todo-grid-at"
       style=${styleText(input.place(column, placed.minute, first.lane))}
     >
-      ${markerButton(day, placed, todos)}
+      ${markerButton(day, placed, todos, input)}
     </div>`;
   };
 
@@ -404,10 +421,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     day: CalendarDay,
     placed: PlacedMarker,
     todos: ReadonlyMap<string, { readonly todo: DayTodo; readonly lane: number }>,
+    input: TodoGridInput,
   ) => {
     const { session } = day;
     const first = todos.get(placed.ids[0])!;
-    const style = `--calendar-card-todo-ring: ${first.todo.list.ring}`;
+    // A collapsed marker is its first to-do's box, as its probe measured it.
+    const style = `--calendar-card-todo-ring: ${first.todo.list.ring}${scaledText(first.todo, input)}`;
     if (placed.ids.length === 1) {
       const status = h.denseStatus(session, first.todo);
       return html`<button
@@ -477,7 +496,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           class="todo-grid-at todo-grid-probe"
           data-key=${todo.row.key}
           style=${styleText(at)}
-          ><span class="todo-grid-probe-box"></span><span class="todo-grid-probe-gap"></span
+          ><span
+            class="todo-grid-probe-box"
+            style=${scaledText(todo, input).slice(2) || nothing}
+          ></span
+          ><span class="todo-grid-probe-gap"></span
         ></span>`
       : nothing;
   };
@@ -541,7 +564,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         );
       }
       for (const { todo, row } of plan.pills) {
-        bandItems.push([todo.row.key, pill(day, todo, column, row)]);
+        bandItems.push([todo.row.key, pill(day, todo, column, row, input)]);
       }
       const times = timed[column]!;
       const markers = measured[column];

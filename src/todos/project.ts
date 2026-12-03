@@ -451,8 +451,15 @@ export interface MonthDayRoom {
 export interface MonthPlan {
   /** The overdue entry's track, where today draws it on a line or keeps it empty. */
   readonly entryTrack?: number;
-  /** Each drawn to-do's track, in the day's order. */
-  readonly lines: ReadonlyArray<{ readonly todo: DayTodo; readonly track: number }>;
+  /**
+   * Each drawn to-do's first track and the tracks it holds from there, in the day's order: one, or
+   * as many as a line set larger at its list's scale is tall (backlog item 680).
+   */
+  readonly lines: ReadonlyArray<{
+    readonly todo: DayTodo;
+    readonly track: number;
+    readonly lines: number;
+  }>;
   /** A "+N more" on the last free track, for the to-dos it and the tracks after it cannot hold. */
   readonly moreTrack?: { readonly track: number; readonly count: number };
   /** To-dos the day's drawn "+N more" counts with its hidden events. */
@@ -487,6 +494,41 @@ export function freeTracks(room: MonthDayRoom): number[] {
 }
 
 /**
+ * The day's to-dos, in order, each on the first run of consecutive tracks from `from` on that holds
+ * its lines, after the one before it: as many as fit before the first that does not, so a later
+ * to-do never stands above an earlier one.
+ *
+ * @param todos - The day's to-dos, in order
+ * @param tracks - The tracks to place them on, from the top
+ * @param from - The first of `tracks` to use
+ * @param linesOf - How many tracks each takes
+ * @returns The placed ones, in order
+ */
+function placeLines(
+  todos: readonly DayTodo[],
+  tracks: readonly number[],
+  from: number,
+  linesOf: (todo: DayTodo) => number,
+): MonthPlan['lines'] {
+  const placed: Array<MonthPlan['lines'][number]> = [];
+  let at = from;
+  for (const todo of todos) {
+    const lines = Math.max(1, linesOf(todo));
+    let start = at;
+    while (
+      start + lines <= tracks.length &&
+      tracks[start + lines - 1] - tracks[start] !== lines - 1
+    ) {
+      start += 1;
+    }
+    if (start + lines > tracks.length) break;
+    placed.push({ todo, track: tracks[start], lines });
+    at = start + lines;
+  }
+  return placed;
+}
+
+/**
  * Where a wide month day's to-dos go (spec §4.5). They never enter the event layout: they take the
  * tracks it left free, the overdue entry first on today, then the day's to-dos in order. What
  * they cannot hold goes to the day's drawn "+N more" where an event is hidden, else to a "+N more"
@@ -503,6 +545,8 @@ export function freeTracks(room: MonthDayRoom): number[] {
  * @param overdue - The overdue entry's number on today, else 0
  * @param sidebarOpen - Whether the sidebar is open, which takes the entry to the date-row mark
  * @param track - Whether the entry has a track, drawn or held
+ * @param linesOf - The tracks each to-do holds: more than one for a line set larger at its list's
+ *   scale, which takes consecutive free tracks, as an event set larger does (backlog item 680)
  * @returns The plan
  */
 export function planMonthDay(
@@ -511,15 +555,17 @@ export function planMonthDay(
   overdue: number,
   sidebarOpen: boolean,
   track = overdue > 0,
+  linesOf: (todo: DayTodo) => number = () => 1,
 ): MonthPlan {
   const free = freeTracks(room);
   const wantsEntry = track && !sidebarOpen;
-  const items = (wantsEntry ? 1 : 0) + todos.length;
-  // Every item fits on a free track.
-  if (items <= free.length) {
+  // Every item fits on the free tracks.
+  const all =
+    wantsEntry && free.length === 0 ? [] : placeLines(todos, free, wantsEntry ? 1 : 0, linesOf);
+  if (all.length === todos.length && (!wantsEntry || free.length > 0)) {
     return {
       ...(wantsEntry && { entryTrack: free[0] }),
-      lines: todos.map((todo, index) => ({ todo, track: free[index + (wantsEntry ? 1 : 0)] })),
+      lines: all,
       onMore: 0,
       keep: false,
       markOverdue: overdue > 0 && !wantsEntry,
@@ -531,19 +577,13 @@ export function planMonthDay(
   const room1 = room.more ? free.length : Math.max(0, free.length - 1);
   const entryDrawn = wantsEntry && room1 > 0;
   // The entry gone to the date-row mark, the to-dos alone may fit the free tracks.
-  if (wantsEntry && !entryDrawn && todos.length <= free.length) {
-    return {
-      lines: todos.map((todo, index) => ({ todo, track: free[index] })),
-      onMore: 0,
-      keep: false,
-      markOverdue: overdue > 0,
-      unseen: 0,
-    };
+  if (wantsEntry && !entryDrawn) {
+    const alone = placeLines(todos, free, 0, linesOf);
+    if (alone.length === todos.length) {
+      return { lines: alone, onMore: 0, keep: false, markOverdue: overdue > 0, unseen: 0 };
+    }
   }
-  const drawn = Math.max(0, room1 - (entryDrawn ? 1 : 0));
-  const lines = todos
-    .slice(0, drawn)
-    .map((todo, index) => ({ todo, track: free[index + (entryDrawn ? 1 : 0)] }));
+  const lines = placeLines(todos, free.slice(0, room1), entryDrawn ? 1 : 0, linesOf);
   const left = todos.length - lines.length;
   const base = {
     ...(entryDrawn && { entryTrack: free[0] }),
