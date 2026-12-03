@@ -1939,6 +1939,7 @@ class CalendarCardPro extends LitElement {
         EventUtils.emptyDay(date, this.effectiveConfig, this.effectiveLanguage, this.hass),
       openDay: (date, anchor) => this._openDayPanel(date, anchor, false, true),
       openPeek: (peek, anchor) => this._openTodoPeek(peek, anchor),
+      closePeek: () => this._dayPanel?.close(),
       leftOpen: () => this._sidebarShown,
       toggleLeft: () => this._toggleLeft(),
     };
@@ -3414,6 +3415,8 @@ class CalendarCardPro extends LitElement {
     // Back on the calendar, the card fits its current width once (spec §8.5): the layout's
     // measurements and fits waited while To-dos showed.
     if (was && !shown && this._cardWidthPx !== null) this._handleWidthMeasured(this._cardWidthPx);
+    // The chips' unfold is judged on the calendar's heading row alone (`_syncLegendFit`).
+    if (was && !shown) this._scheduleLegendFit();
     this.requestUpdate();
   }
 
@@ -7545,6 +7548,7 @@ class CalendarCardPro extends LitElement {
       if (changedProps.has('hass') || changedProps.has('config')) {
         this._todos.sync?.(this._todoHost);
       }
+      this._todos.filtered?.(this._todoHost);
       for (const surface of this._todoSurfaces.values()) surface.updated?.();
       // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
       const sidebar = this._todoSurfaces.get('sidebar');
@@ -7714,7 +7718,7 @@ class CalendarCardPro extends LitElement {
     this._syncToolbarLabelFit();
     this._syncMonthFit();
     this._syncHeadingMiddle();
-    if (calendarShown) this._syncLegendFit(false);
+    this._syncLegendFit(false);
     this._handFocusToMenu();
     this._handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
@@ -14075,13 +14079,21 @@ class CalendarCardPro extends LitElement {
    * @param mayUnfold - Whether the card width may move, which can draw the chips again
    */
   private _syncLegendFit(mayUnfold = true): void {
-    // The fold is the calendar body's, which the To-dos body draws as it is: its heading row has no
-    // month to measure the chips against, and room the month leaves (backlog item 670).
-    if (!this.isConnected || !this._wantsLegendChips || this._showsTodos) return;
+    if (!this.isConnected || !this._wantsLegendChips) return;
     this._watchToolbarFonts();
 
     const cardWidth = this.getBoundingClientRect().width;
     if (cardWidth <= 0) return;
+    if (this._showsTodos) {
+      // As below: a width not judged yet is a resize, which the pass a frame later decides.
+      const judged = this._legendWidthPx;
+      if (!mayUnfold && judged !== null && Math.abs(cardWidth - judged) > 0.5) {
+        this._scheduleLegendFit();
+      } else {
+        this._foldLegendInTodos(cardWidth);
+      }
+      return;
+    }
     if (mayUnfold || this._legendWidthPx === null) {
       this._legendWidthPx = cardWidth;
     } else if (Math.abs(cardWidth - this._legendWidthPx) > 0.5) {
@@ -14124,6 +14136,57 @@ class CalendarCardPro extends LitElement {
     Logger.debug(
       `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(available)}px; folded until ` +
         `${this._legendFold.unfoldAtPx}px`,
+    );
+    this.requestUpdate();
+  }
+
+  /**
+   * Under `legend: chips` in the To-dos view (backlog item 670), folds the chips into the filter's
+   * button where they overflow the room that view's heading row gives them: the row less its end,
+   * which holds the overlay's Close where it does, the gaps and the chips' box's own padding; the
+   * title, a small label, wraps in what is left, as it does over the month. Only folds: the calendar
+   * body decides an unfold, a frame after the card returns to it (`_showTodos`), so the switcher's
+   * plan, which reads whether the filter's button is drawn, never flips between bodies.
+   *
+   * @param cardWidth - The card's width now
+   */
+  private _foldLegendInTodos(cardWidth: number): void {
+    const lane = this.renderRoot.querySelector<HTMLElement>(
+      '.toolbar-heading.todos-body .toolbar-legend',
+    );
+    const chips = lane?.querySelector<HTMLElement>('.legend-chips');
+    const row = lane?.parentElement;
+    if (!lane || !chips || !row) return;
+    const rowWidth = row.getBoundingClientRect().width;
+    const needed = chips.getBoundingClientRect().width;
+    if (rowWidth <= 0 || needed <= 0) return;
+    const px = (value: string): number => parseFloat(value) || 0;
+    const rowStyle = getComputedStyle(row);
+    const laneStyle = getComputedStyle(lane);
+    const end = row.querySelector<HTMLElement>('.toolbar-heading-end');
+    const available =
+      rowWidth -
+      px(rowStyle.paddingLeft) -
+      px(rowStyle.paddingRight) -
+      (end?.getBoundingClientRect().width ?? 0) -
+      2 * px(rowStyle.columnGap) -
+      px(laneStyle.paddingLeft) -
+      px(laneStyle.paddingRight) -
+      px(laneStyle.marginLeft) -
+      px(laneStyle.marginRight);
+    // Judged at this width, so a later render here does not ask again.
+    this._legendWidthPx = cardWidth;
+    if (needed <= available + 0.5) return;
+    const legend = this._legend();
+    if (!legend) return;
+    this._legendFold = {
+      signature: this._legendSignature(Legend.legendItems(legend)),
+      unfoldAtPx: Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN,
+    };
+    this._legendUnfoldedAtPx = null;
+    Logger.debug(
+      `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(available)}px in the To-dos ` +
+        `view; folded until ${this._legendFold.unfoldAtPx}px`,
     );
     this.requestUpdate();
   }
@@ -14559,7 +14622,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Hands focus to the menu button where the render just made folded the control that held it,
-   * so a keyboard is not dropped at the start of the page.
+   * so a keyboard is not dropped at the start of the page. Where it took the control away instead,
+   * as the filter takes + from the To-dos view once it hides every list that could take a to-do
+   * (backlog item 670), focus goes to the filter's button, else the start's first control, else
+   * the switcher.
    */
   private _handFocusToMenu(): void {
     const focused = this._focusBeforeFold;
@@ -14579,7 +14645,27 @@ class CalendarCardPro extends LitElement {
       this.renderRoot
         .querySelector<HTMLElement>('.custom-menu-button')
         ?.focus({ preventScroll: true });
+      return;
     }
+    const root = this.renderRoot;
+    // Only where + itself went and took focus to the page with it: a press that opened a dialog
+    // moved focus there, and keeps it.
+    const page = document.activeElement;
+    if (
+      focused.kind !== 'add' ||
+      root.querySelector('.toolbar-start > .add-event-button') !== null ||
+      (page !== null && page !== document.body && page !== this)
+    ) {
+      return;
+    }
+    const active = this._focusedInCard();
+    if (active !== null && active !== root.querySelector('ha-card')) return;
+    const target =
+      root.querySelector<HTMLElement>('.toolbar-start > .legend-button') ??
+      root.querySelector<HTMLElement>('.toolbar-start > button') ??
+      root.querySelector<HTMLElement>('.view-switcher-segment[aria-pressed="true"]') ??
+      root.querySelector<HTMLElement>('.view-switcher-pill');
+    target?.focus({ preventScroll: true });
   }
 
   /**

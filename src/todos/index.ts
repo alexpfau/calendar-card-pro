@@ -214,6 +214,9 @@ export function install(kit: TodoKit): TodoRuntime {
     sync(host) {
       if (onPage(host)) sessionOf(host).sync();
     },
+    filtered(host) {
+      if (onPage(host)) sessions.get(host)?.noticeFilter();
+    },
     release(host) {
       cancelSearchReveal(host);
       slides.get(host)?.dispose();

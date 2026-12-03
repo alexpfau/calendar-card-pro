@@ -34,6 +34,8 @@ export class Session {
   private version = 0;
   private built?: { key: readonly unknown[]; model: Model };
   private shownMemo?: { model: Model; hidden: string; shown: Model };
+  /** The filter's hidden lists as `noticeFilter` last saw them. */
+  private filterKey?: string;
   private listsMemo?: { from: unknown; lists: ResolvedTodoList[]; todos: ResolvedTodos };
   private lanesMemo?: { from: unknown; lanes: ReadonlyMap<string, string | undefined> };
   private modalityStops = 0;
@@ -71,6 +73,17 @@ export class Session {
   /** The host of the card that owns what is pressed here: this one, or the overlay's opener. */
   private owner(): TodoHost {
     return this.host.ownsCheckoffs ? this.host : (this.owners(this.host.cardId) ?? this.host);
+  }
+
+  /**
+   * Tells the watchers, every open surface, where the filter's hidden lists changed since this was
+   * last asked (backlog item 670); the host is drawing already, so it is not asked to again.
+   */
+  noticeFilter(): void {
+    const key = this.host.hiddenLists().join('\n');
+    const changed = this.filterKey !== undefined && this.filterKey !== key;
+    this.filterKey = key;
+    if (changed) for (const watcher of [...this.watchers]) watcher();
   }
 
   /** Reconciles the host's leases with its lists and `hass`. */

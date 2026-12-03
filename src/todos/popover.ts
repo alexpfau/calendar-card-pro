@@ -560,6 +560,17 @@ export function itemSession(
         });
 
   /**
+   * The lists a move can take the item to now, as the List row's menu offers them.
+   *
+   * @param row - The item's row
+   * @returns The lists
+   */
+  const moveTargetsNow = (row: RowModel): readonly ListModel[] => {
+    const offer = offerFor(row);
+    return offer.kind === 'move' ? offer.targets : [];
+  };
+
+  /**
    * The list the draft moves to, where one other than the item's is chosen and still offered.
    *
    * @param offer - What the List row offers
@@ -995,7 +1006,16 @@ export function itemSession(
                   aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
                   aria-describedby=${moveLines.length ? 'todo-move-lines' : nothing}
                   @change=${(ev: Event) => {
-                    const chosen = (ev.target as HTMLSelectElement).value;
+                    const select = ev.target as HTMLSelectElement;
+                    const chosen = select.value;
+                    // A list the filter hid since the menu was drawn is no target (backlog item 670).
+                    if (
+                      chosen !== listId &&
+                      !moveTargetsNow(row).some((each) => each.id === chosen)
+                    ) {
+                      select.value = draft.list ?? listId;
+                      return;
+                    }
                     draft = { ...draft, list: chosen };
                     requireTime(session.model().lists.find((each) => each.id === chosen));
                     update();
@@ -1414,7 +1434,14 @@ export function addSession(
                   aria-describedby=${kept.length ? 'todo-kept' : nothing}
                   ?disabled=${!editing}
                   @change=${(ev: Event) => {
-                    listId = (ev.target as HTMLSelectElement).value;
+                    const select = ev.target as HTMLSelectElement;
+                    // A list the filter hid since the picker was drawn is not taken; the one chosen
+                    // before stays (backlog item 670).
+                    if (!lists().some((each) => each.id === select.value)) {
+                      select.value = listId;
+                      return;
+                    }
+                    listId = select.value;
                     followTime();
                     requireTime();
                     update();

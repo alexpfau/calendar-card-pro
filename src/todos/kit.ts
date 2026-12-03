@@ -220,6 +220,11 @@ export interface TodoHost {
   openSearchSidebar(): boolean;
   /** Pages to a to-do's day without opening its details. */
   openSearchDay(day: string): void;
+  /**
+   * Closes an open peek (`openPeek`), and the Day Panel it is drawn in: one whose every row the
+   * filter has since hidden (backlog item 670).
+   */
+  closePeek(): void;
   /** Shows every list the filter hides, leaving hidden calendars hidden (spec §6.8). */
   showLists(): void;
   /** The calendar's days as the body on screen draws them, for its to-dos (spec §4.1). */
@@ -414,6 +419,12 @@ export interface TodoRuntime {
    * change of its lists or `hass`, and once `todos.js` is here.
    */
   sync?(host: TodoHost): void;
+  /**
+   * The card drew again: where the filter's hidden lists changed since, from this card, another or
+   * another tab, every open surface of the host is told, as on a change of its lists (backlog item
+   * 670), so an open add form or details read the lists the filter shows now.
+   */
+  filtered?(host: TodoHost): void;
   /**
    * A host goes away: a dashboard card flushes the check-offs it made and still holds, then lets
    * go of its lists, its surfaces and every timer (spec §13.1); the overlay's card flushes nothing.

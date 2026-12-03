@@ -717,6 +717,25 @@ describe('the To-dos view', () => {
     expect(tileCount(card, 'all')).toBe('6');
   });
 
+  it('counts nothing of a hidden list on any tile, Today and Scheduled kept (670)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1400);
+    await press(card, '[data-view="todos"]');
+    expect([
+      tileCount(card, 'today'),
+      tileCount(card, 'scheduled'),
+      tileCount(card, 'all'),
+    ]).toEqual(['2', '3', '6']);
+    // Chores holds every dated to-do: hidden, Today and Scheduled stay, and count none of it.
+    await press(card, chip(CHORES));
+    expect([
+      tileCount(card, 'today'),
+      tileCount(card, 'scheduled'),
+      tileCount(card, 'all'),
+    ]).toEqual(['0', '0', '2']);
+    await press(card, '.todo-tile[data-at="today"]');
+    expect($$(card, '.todo-pane-body [data-key]')).toEqual([]);
+  });
+
   it('draws All for a list the filter hides, and keeps the destination remembered (670)', async () => {
     const card = await mount(CHIPS_CARD, home(), 1400);
     await press(card, '[data-view="todos"]');
@@ -743,6 +762,120 @@ describe('the To-dos view', () => {
     await press(card, '.todo-pane-body .todo-sb-hidden button');
     expect(boardCards(card)).toEqual(['Chores', 'Shopping']);
     expect($(card, '.toolbar-start .add-event-button')).not.toBeNull();
+  });
+
+  it('tells an open add form a list another card hid, keeping a choice made before (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
+    const root = await popover(card, at);
+    const select = () => root.querySelector<HTMLSelectElement>('select')!;
+    const options = () => [...select().options].map((option) => option.value);
+    expect(options()).toEqual([CHORES, SHOPPING]);
+
+    await press(other, chip(SHOPPING));
+    await settle([card]);
+    expect(options()).toEqual([CHORES]);
+    // A pick of the list hidden since is not taken.
+    const stale = document.createElement('option');
+    stale.value = SHOPPING;
+    select().append(stale);
+    select().value = SHOPPING;
+    select().dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([card]);
+    expect(select().value).toBe(CHORES);
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Bins in';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.target)).toEqual([{ entity_id: CHORES }]);
+  });
+
+  it('keeps a list chosen in the add form before another card hid it (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
+    const root = await popover(card, at);
+    const select = root.querySelector<HTMLSelectElement>('select')!;
+    select.value = SHOPPING;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([card]);
+    await press(other, chip(SHOPPING));
+    await settle([card]);
+    expect(root.querySelector<HTMLSelectElement>('select')!.value).toBe(SHOPPING);
+  });
+
+  it('tells open details a list another card hid, which Move then does not offer (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    const root = await popover(card, at);
+    const select = () => root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    const options = () => [...select().options].map((option) => option.value);
+    expect(options()).toEqual([CHORES, SHOPPING]);
+    await press(other, chip(SHOPPING));
+    await settle([card]);
+    expect(root.querySelector('.cell.calendar select')).toBeNull();
+  });
+
+  it('folds the chips into the filter’s button where the To-dos view’s heading cannot hold them (670)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1200);
+    await press(card, '[data-view="todos"]');
+    expect($$(card, '.toolbar-heading.todos-body .legend-chip').length).toBeGreaterThan(0);
+    // Laid out as a 300px card: the row 268px wide, the chips 480px.
+    let width = 1200;
+    const box = (right: number) => ({
+      left: 0,
+      right,
+      width: right,
+      top: 0,
+      bottom: 20,
+      height: 20,
+    });
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.localName === 'calendar-card-pro-dev') return box(width) as DOMRect;
+      if (this.classList.contains('toolbar-heading')) return box(width - 32) as DOMRect;
+      if (this.classList.contains('legend-chips')) return box(480) as DOMRect;
+      if (this.classList.contains('toolbar-heading-end')) return box(0) as DOMRect;
+      return real.call(this);
+    });
+    width = 300;
+    deliverWidth(card, 300);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    expect($(card, '.toolbar-heading .legend-chip')).toBeNull();
+    expect($(card, '.toolbar-start .legend-button')).not.toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('hands focus to the filter’s button when the filter takes + away from under it (670)', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const other = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    $(card, '.toolbar-start .add-event-button')!.focus();
+    (other as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
+      [CHORES, SHOPPING],
+      false,
+    );
+    await settle([card, other]);
+    expect($(card, '.toolbar-start .add-event-button')).toBeNull();
+    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
   });
 
   it('offers only the lists the filter shows in the add form (670)', async () => {

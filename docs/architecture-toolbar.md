@@ -272,8 +272,9 @@ fits (`railButton`).
   `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
   (`_todosBodyToolbar`): the filter is drawn as the calendar body draws it, its button or its chips
-  in the heading row, since it hides lists there too; the chips' fold is the calendar body's, which
-  `_syncLegendFit` measures only there. The magnifier finds the to-dos, the heading row holds the
+  in the heading row, since it hides lists there too. The To-dos body folds the chips where its own
+  heading row cannot hold them (`_foldLegendInTodos`), and only the calendar body unfolds them, a
+  frame after the card returns to it, so the plan never flips between bodies. The magnifier finds the to-dos, the heading row holds the
   title and the chips, and + adds a to-do to a list the filter shows (`todoAdd`,
   `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
   body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
@@ -323,7 +324,10 @@ included.
 
 The hidden set holds calendars and lists alike, but each half is stored under its own key, the
 lists' in the to-do choice's `hiddenLists`. A hidden list leaves the calendar's days, the sidebar,
-◧'s dot, the overlay, search, the add form's and Move's list choices (`TodoHost.hiddenLists`), and
+◧'s dot, the overlay, search, the add form's and Move's list choices (`TodoHost.hiddenLists`), an
+open peek, which closes once it holds nothing the filter shows (`TodoHost.closePeek`), and
 the To-dos view, which draws from `Session.shown()`, the model without the hidden lists, and keeps
 its Today and Scheduled tiles by every list, as the sidebar's Today is. Show all, Hide all and
-Reset act on both halves.
+Reset act on both halves. An open add form or details hear a change of the hidden set from any
+card or tab (`TodoRuntime.filtered`): the add form keeps a list chosen before it was hidden and
+takes no new pick of one.
