@@ -239,7 +239,7 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 - 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) keeps a calendar in the calendar filter but off the card until someone shows it
 - ⏳ **Countdowns for One Calendar & Time Left**: a calendar can set [its own countdowns](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar), and [`show_time_left`](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) says how long an event under way has left, such as "47 min left"
 - 🏷️ **A Calendar's Label Inside the All-Day Pill**: with `allday_badge: title`, a calendar's [icon, picture or name](https://calendar-card-pro.alexpfau.com/features/event-content#a-calendars-label-inside-the-pill) now sits inside the pill, ahead of the title. ⚠️ `label_icon_color` and `label_image_size` no longer reach a label there
-- 🐛 **Grid Shows What Fits**: a block's [location, description and forecast](https://calendar-card-pro.alexpfau.com/features/grid-view#what-a-block-shows) now show wherever their line fits
+- 🐛 **Grid Shows What Fits**: a block's [location and description](https://calendar-card-pro.alexpfau.com/features/grid-view#what-a-block-shows) now show wherever a line of them fits, and its forecast wherever it fits whole
 - 🐛 **Countdowns in Seven More Languages**: Croatian, Lithuanian and Chinese countdowns, and some counts in Icelandic, Latvian, Romanian and Serbian, now read the way those languages write them
 
 ### v6.1

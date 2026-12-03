@@ -17,7 +17,7 @@ public release in January 2025 to today.
 - 📖 **The Example Stories, Reviewed**: the [Family Hub](/guide/family-calendar) draws a lane per person on the wall, Now & Next shows time left, Small Card, Big Picture opens on the coming four weeks, and Today & Tomorrow and House Log gain a variation each
 - 🐛 **Countdowns in Seven More Languages**: Croatian, Lithuanian and Chinese countdowns, and some counts in Icelandic, Latvian, Romanian and Serbian, now read the way those languages write them
 - 🐛 **Event Limits After an Edit**: a calendar listed twice keeps each entry's `compact_events_to_show` after an edit, instead of showing one event for the whole calendar
-- 🐛 **Grid Shows What Fits**: a block's [location, description and forecast](/features/grid-view#what-a-block-shows) show wherever their line fits rather than only from 72px tall, and a one-hour event on the hour keeps its time
+- 🐛 **Grid Shows What Fits**: a block's [location and description](/features/grid-view#what-a-block-shows) show wherever a line of them fits rather than only from 72px tall, its forecast wherever it fits whole, and a one-hour event on the hour keeps its time
 - 🐛 **Phones & Search**: a press answers once, with the control's own wash, [search](/features/header-toolbar#searching-the-card) reads clearly and its ✕ clears the field, and a sheet's handle closes it on a drag down
 - 🐛 **Full Size & the Forecast**: panels opened over [the full-size card](/features/header-toolbar#opening-the-card-full-size) scroll again, and a forecast missing after a Home Assistant restart arrives once it can
 - 🐛 **Typing in Other Scripts**: the Return that confirms a word in Japanese, Chinese or another input method no longer saves the event in Safari
