@@ -13,6 +13,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { distFiles } from '../rollup.config.mjs';
+import { kitShape } from './helpers/kit-shape';
 import { VERSION } from '../src/config/constants';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
@@ -67,6 +68,29 @@ function fakeModule(overrides: Partial<Module> = {}): Module {
 let url = 0;
 /** A URL no other test has loaded, since loads are kept for the page. */
 const fresh = () => `https://example.test/hacsfiles/ccp/todos-dev.js?v=${(url += 1)}`;
+
+/**
+ * The kit's contract, by kit version: every declaration `src/todos/kit.ts` holds or reaches
+ * through a type of this repository's own, as the type checker reads it (`helpers/kit-shape.ts`).
+ * A change to it is a new kit version, so that a card and a `todos.js` built on either side of it
+ * refuse each other rather than one calling what the other lacks (backlog item 675): raise
+ * `KIT_VERSION` and add its entry here.
+ */
+const KIT_SHAPES: Readonly<Record<number, string>> = {
+  32: '6264cb4f2989ec10',
+};
+
+describe('the kit version', () => {
+  it('is raised with every change to the kit’s contract, each version’s shape its own', () => {
+    expect(
+      KIT_SHAPES[KIT_VERSION],
+      `The kit's contract changed under KIT_VERSION ${KIT_VERSION}. Raise KIT_VERSION and add ` +
+        'its shape to KIT_SHAPES; never change an entry already written.',
+    ).toBe(kitShape());
+    const shapes = Object.values(KIT_SHAPES);
+    expect(new Set(shapes).size).toBe(shapes.length);
+  });
+});
 
 describe('the URL of todos.js', () => {
   it('sits beside the card and carries its query, so it is fetched afresh with the card', () => {

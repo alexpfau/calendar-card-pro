@@ -46,6 +46,7 @@ import {
 } from '@mdi/js';
 import { TemplateResult, html, nothing, svg } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
+import { repeat } from 'lit/directives/repeat.js';
 
 import { CalendarLegend, drawsFilterButton, renderLegendButton, renderLegendChips } from './legend';
 import * as Menu from './menu';
@@ -826,30 +827,47 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
  * does not move on a switch; the configuration's own buttons, and the menu button, close up by one
  * place where a room went.
  *
+ * Each control is drawn by its key rather than its place, so a control that comes or goes before
+ * another, as `◧` does once the card is wide enough to dock its sidebar, leaves the others'
+ * elements in place, and focus on them with it (backlog item 675).
+ *
  * @param toolbar - The controls the card wants
  * @returns The controls
  */
-function renderStartGroup(toolbar: HeaderToolbar): Array<TemplateResult | typeof nothing> {
+function renderStartGroup(toolbar: HeaderToolbar): unknown {
   const fold = toolbar.startFold;
   // The room kept for `◧` comes first, as `◧` would; nothing in a row without it. The To-dos body
   // draws its rail's `◧` there, where the rail can show.
-  const slot = toolbar.todosSlot
+  // The room and `◧` are never drawn together, so they share a key.
+  const slot: Keyed[] = toolbar.todosSlot
     ? [
-        toolbar.body === 'todos' && toolbar.railButton
-          ? renderTodosButton(toolbar.railButton)
-          : html`<span class="todos-slot" aria-hidden="true"></span>`,
+        [
+          'todos',
+          toolbar.body === 'todos' && toolbar.railButton
+            ? renderTodosButton(toolbar.railButton)
+            : html`<span class="todos-slot" aria-hidden="true"></span>`,
+        ],
       ]
     : [];
   const folded = fold !== undefined && fold.plan.overflow.length > 0;
-  const drawn: Array<TemplateResult | typeof nothing> = [];
-  const rooms: TemplateResult[] = [];
+  const drawn: Keyed[] = [];
+  const rooms: Keyed[] = [];
   for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
     const rendered = renderStartControl(toolbar, control);
-    if (rendered === SLOT && control.kind !== 'todos') rooms.push(rendered);
-    else drawn.push(rendered);
+    const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
+    if (rendered === SLOT && control.kind !== 'todos') rooms.push([`room:${key}`, rendered]);
+    else drawn.push([key, rendered]);
   }
-  return [...slot, ...drawn, ...(folded ? [renderStartMenu(toolbar, fold)] : []), ...rooms];
+  const menu: Keyed[] = folded ? [['menu', renderStartMenu(toolbar, fold)]] : [];
+  return repeat(
+    [...slot, ...drawn, ...menu, ...rooms],
+    ([key]) => key,
+    ([, rendered]) => rendered,
+  );
 }
+
+/** A start control drawn, by the key that keeps its element across renders. */
+type Keyed = [string, TemplateResult | typeof nothing];
 
 /**
  * Render `◧`, the to-do sidebar's button: the toolbar's round command with a docked-sidebar

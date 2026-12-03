@@ -394,7 +394,13 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   and `KIT_VERSION`, the kit shape it expects. `loadTodos` refuses a module where either differs
   from the card's, rather than warn, since a mismatched kit would draw with another build's Lit. A
   failed or refused load is forgotten, so the next card to ask tries again, and the card says in
-  its body that the lists could not be loaded (`_todoSurface`).
+  its body that the lists could not be loaded (`_todoSurface`). Any change to the kit's contract
+  raises `KIT_VERSION`: `tests/todos-bundle.test.ts` records, for each version (`KIT_SHAPES`), the
+  declarations `todos/kit.ts` holds or reaches through a type of the repository's own, as the type
+  checker reads them (`tests/helpers/kit-shape.ts`), and fails where they changed under the same
+  number. It stops at the types each side takes from outside, the YAML as written and Home
+  Assistant's objects (`OUT_OF_CONTRACT`), so a new option raises nothing. Comments, bodies,
+  import order, quote style and the words of a strings file are not part of it either.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists
   that loaded it shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the
   layouts draw a day's to-dos with, and the stylesheet, adopted into each root that draws them. A

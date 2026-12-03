@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 31;
+export const KIT_VERSION = 32;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
