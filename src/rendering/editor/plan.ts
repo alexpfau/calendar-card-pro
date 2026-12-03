@@ -93,7 +93,7 @@ import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
-import { hasOwn } from '../../utils/helpers';
+import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
 /** Why a field is live, or what stands in its place. */
 export type FieldState =
@@ -1244,41 +1244,91 @@ function drawsLanes(config: Readonly<Types.Config>): boolean {
   );
 }
 
+/** The member of a list's entry each list setting with a value of its own stores. */
+const LIST_STORED_MEMBER: Readonly<Record<string, string>> = {
+  [SHOW_IN_CALENDAR]: 'show_in_calendar',
+  [LANE]: 'lane',
+  [LINK_CALENDAR]: 'link_calendar',
+};
+
+/**
+ * Whether a list's entry stores a value for a setting the page draws as stored but not in use while
+ * the card withholds it: the one decision the page's plan and search share.
+ *
+ * @param id - A list setting's field id
+ * @param entry - The list's entry as written
+ * @returns `true` where the entry stores the setting's own member
+ */
+export function listStoresWithheld(id: FieldId, entry: unknown): boolean {
+  return (
+    hasOwn(LIST_STORED_MEMBER, id) &&
+    isConfigBlock(entry) &&
+    entry[LIST_STORED_MEMBER[id]] !== undefined
+  );
+}
+
+/**
+ * What withholds a list's setting on this card (spec §18.2): the ones acting beside a calendar wait
+ * on one, and the lane's name, on a card with a calendar, waits on a layout drawing lanes. The one
+ * decision the list's page and Stored Settings both read, so neither offers a setting as live that
+ * the card ignores.
+ *
+ * @param id - A list setting's field id
+ * @param config - The card's configuration
+ * @returns The gate and its unmet condition, or `undefined` where the setting applies
+ */
+export function todoListGate(
+  id: FieldId,
+  config: Readonly<Types.Config>,
+): { gate: Gate; unmet: Prereq } | undefined {
+  const mixed = todosMixed(config);
+  if ((id === SHOW_IN_CALENDAR || id === LANE_MODE || id === LINK_CALENDAR) && !mixed) {
+    return { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
+  }
+  if (id === LANE && !(mixed && drawsLanes(config))) {
+    return mixed
+      ? { gate: LANE_GATE, unmet: LANES_DRAWN }
+      : { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
+  }
+  return undefined;
+}
+
 /**
  * What a to-do list's page draws (spec §18.2): every field its label's shape and Belongs To call
  * for, each on every list's page; Show on Calendar Days, Belongs To and its calendar withheld on a
  * card with lists alone, a heading left with none withheld with them, as the To-dos page's headings
  * are ("Appears once the card has a calendar."); and the lane's name withheld where no layout draws
- * lanes. What This List Can Do holds no field.
+ * lanes (`todoListGate`). A withheld setting the entry stores a value for is drawn as stored but not
+ * in use, with its Reset, as a calendar's page draws one. What This List Can Do holds no field.
  *
  * @param config - The card's configuration
  * @param present - The list's own fields (`todoListFieldIndex` for its label's shape); absent, all
+ * @param entry - The list's entry as stored, for the values it holds
  * @returns A plan per heading
  */
 export function planTodoList(
   config: Readonly<Types.Config>,
   present?: ReadonlyMap<FieldId, unknown>,
+  entry?: unknown,
 ): HeadingPlan[] {
-  const mixed = todosMixed(config);
-  const laned = mixed && drawsLanes(config);
   return TODO_LIST_GROUPS.map((heading): HeadingPlan => {
     const live: Array<HeadingPlan['live'][number]> = [];
     const gated: Array<HeadingPlan['gated'][number]> = [];
+    const inactive: Array<HeadingPlan['inactive'][number]> = [];
     for (const [id, appearance] of heading.fields) {
       // A label field the list's shape does not call for is not built, as on a calendar's page.
       if (present !== undefined && !present.has(id)) continue;
-      if ((id === SHOW_IN_CALENDAR || id === LANE_MODE || id === LINK_CALENDAR) && !mixed) {
-        gated.push({ id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR });
-      } else if (id === LANE && !laned) {
-        gated.push(
-          mixed
-            ? { id, gate: LANE_GATE, unmet: LANES_DRAWN }
-            : { id, gate: CALENDAR_GATE, unmet: HAS_CALENDAR },
-        );
-      } else live.push({ id, appearance, why: 'essential' });
+      const withheld = todoListGate(id, config);
+      if (withheld === undefined) {
+        live.push({ id, appearance, why: 'essential' });
+      } else if (listStoresWithheld(id, entry)) {
+        inactive.push({ id, ...withheld, source: 'here' });
+      } else gated.push({ id, ...withheld });
     }
-    const plan = { heading, live, add: [], gated, inactive: [], references: [] };
-    return live.length === 0 && gated.length > 0 ? { ...plan, withheld: true } : plan;
+    const plan = { heading, live, add: [], gated, inactive, references: [] };
+    return live.length === 0 && inactive.length === 0 && gated.length > 0
+      ? { ...plan, withheld: true }
+      : plan;
   });
 }
 

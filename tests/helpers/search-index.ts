@@ -89,7 +89,11 @@ export function searchIndex(
       ? TodoList.listRows({
           todo_lists: TodoList.entriesOf(config.todo_lists),
           keys: TodoList.entriesOf(config.todo_lists).map((_, at) => at),
-        }).map((row) => ({ entry: TodoList.entriesOf(config.todo_lists)[row.index], key: row.key }))
+        }).map((row) => ({
+          entry: TodoList.entriesOf(config.todo_lists)[row.index],
+          key: row.key,
+          index: row.index,
+        }))
       : undefined,
     t: (key) => lookup(language, key) ?? key,
   });

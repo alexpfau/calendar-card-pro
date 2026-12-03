@@ -26,7 +26,7 @@ import { FULL_SIZE_KEY, FULL_SIZE_PATHS } from './full-size';
 import type { Gate, Prereq } from './gates';
 import type { SelectOption, SelectorSchema } from './ha-form';
 import type { PageId } from './pages';
-import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy } from './plan';
+import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
 import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
 import { labelShape, listFormData, listRows } from './todo-list';
@@ -441,7 +441,12 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
         const path = ['todo_lists', String(at), key];
         const text = `todo_lists[${at}].${key}`;
         const ids = members.get(key);
-        return [ids ? ownedLine(path, text, value, ids, pctx) : { path, text, value }];
+        if (!ids) return [{ path, text, value }];
+        const line = ownedLine(path, text, value, ids, pctx);
+        // As the list's page judges it: a setting the card ignores is stored, not in use.
+        const withheld =
+          line.field === undefined ? undefined : todoListGate(line.field, ctx.config);
+        return [withheld === undefined ? line : { ...line, inactive: withheld }];
       });
       groups.push({ kind: 'todo_list', workspace: 'shared', key: keys[at], lines });
     });

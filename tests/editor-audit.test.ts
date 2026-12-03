@@ -314,6 +314,39 @@ describe('Stored Settings, its groups', () => {
     expect(text($(editor, '.page-title'))).toBe('Chores');
   });
 
+  it('says a list’s stored lane is not in use where no layout can place it, and keeps Change Here', async () => {
+    const stored = [{ entity: 'todo.chores', lane: 'Kids' }];
+    const meta = async (raw: Record<string, unknown>) => {
+      const editor = await mountEditor({ config_version: VERSION, ...raw });
+      await openAudit(editor);
+      return { editor, row: rows(editor)['todo_lists[0].lane'] };
+    };
+    // A card with lists alone has no calendar to carry a lane; a mixed one, no layout drawing lanes.
+    for (const raw of [
+      { todo_lists: stored },
+      { entities: ['calendar.anna'], view: 'list', todo_lists: stored },
+    ]) {
+      const { editor, row } = await meta(raw);
+      expect(row.meta).toMatch(/^Not in Use until /);
+      expect(await strip(editor, 'todo_lists[0].lane')).toMatchObject([
+        { id: 'change' },
+        { id: 'open' },
+        { id: 'reset' },
+      ]);
+      await act(editor, 'todo_lists[0].lane', 'open');
+      expect(
+        editor.shadowRoot!.querySelector('[data-focus="reset:todo_list:lane"]'),
+      ).not.toBeNull();
+    }
+    const { row } = await meta({
+      entities: ['calendar.anna'],
+      view: 'list',
+      lanes: true,
+      todo_lists: stored,
+    });
+    expect(row.meta).not.toMatch(/Not in Use/);
+  });
+
   /**
    * Reconciled against an independent walk of each configuration of the gate corpus: every
    * stored leaf lies under exactly one listed line, and every listed line holds what the YAML
