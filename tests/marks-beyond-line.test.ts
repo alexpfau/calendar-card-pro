@@ -471,11 +471,11 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         'padding-inline': SUMMARY_ROOM,
         'margin-inline': `calc(-1 * ${SUMMARY_ROOM})`,
       },
-      // A column event's end keeps the room, so the box a scrolling title is clipped in ends at
-      // the event; tinted, the card writes the start side's 12px instead.
-      '.column-events > .event': {
+      // A list or column event's end keeps the room, at the title's size, so the box a scrolling
+      // title is clipped in ends at the event; tinted, the card writes the start side's 12px.
+      'td.event, .column-events > .event': {
         'padding-inline-end':
-          'var(--calendar-card-event-text-end, var(--calendar-card-inline-room))',
+          'var(--calendar-card-event-text-end, var(--calendar-card-event-row-room))',
       },
       // The separations a summary keeps from a badge beside it measure 12px from its text.
       '.summary:not(:only-child)': { 'margin-inline-end': `calc(12px - ${SUMMARY_ROOM})` },

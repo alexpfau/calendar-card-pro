@@ -139,12 +139,13 @@ export function titleDirection(title: string): 'ltr' | 'rtl' | undefined {
 }
 
 /**
- * Breaking whitespace after a character, ahead of an emoji or a flag. Matched with the character
- * before it rather than a lookbehind, which Safari cannot parse before 16.4 (#735), and so that a
- * title opening in a space keeps its space collapsing as it did.
+ * Breaking whitespace after a character, ahead of an emoji, a flag or a keycap (`1️⃣`, whose
+ * base is a digit, `#` or `*` and which has no emoji property of its own). Matched with the
+ * character before it rather than a lookbehind, which Safari cannot parse before 16.4 (#735),
+ * and so that a title opening in a space keeps its space collapsing as it did.
  */
 const SPACE_BEFORE_EMOJI =
-  /(\S)[^\S\u00A0\u2007\u202F]+(?=[\p{Extended_Pictographic}\p{Regional_Indicator}])/gu;
+  /(\S)[^\S\u00A0\u2007\u202F]+(?=[\p{Extended_Pictographic}\p{Regional_Indicator}]|[0-9#*]\uFE0F?\u20E3)/gu;
 
 /**
  * A title with the space before each emoji made a no-break space, so an emoji wraps with the word

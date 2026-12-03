@@ -209,6 +209,12 @@ describe('keepEmojiWithWord', () => {
     expect(keepEmojiWithWord('Trip to 🇩🇪')).toBe('Trip to\u00A0🇩🇪');
     expect(keepEmojiWithWord('Cake 🎂 🎉')).toBe('Cake\u00A0🎂\u00A0🎉');
     expect(keepEmojiWithWord('Cake \t 🎂')).toBe('Cake\u00A0🎂');
+    // Keycaps, with and without the variation selector.
+    expect(keepEmojiWithWord('Room 1\uFE0F\u20E3')).toBe('Room\u00A01\uFE0F\u20E3');
+    expect(keepEmojiWithWord('Room 1\u20E3')).toBe('Room\u00A01\u20E3');
+    expect(keepEmojiWithWord('Tag #\uFE0F\u20E3 and *\uFE0F\u20E3')).toBe(
+      'Tag\u00A0#\uFE0F\u20E3 and\u00A0*\uFE0F\u20E3',
+    );
   });
 
   it('leaves a title with no space before an emoji exactly as it was', () => {
@@ -220,6 +226,8 @@ describe('keepEmojiWithWord', () => {
       'Party🎉',
       'Party\u00A0🎉',
       'Order #1 at 10:30',
+      'Room 1 and 2 * 3',
+      'Room 1\uFE0F',
       '会議 Quarterly review',
     ]) {
       expect(keepEmojiWithWord(title), title).toBe(title);
