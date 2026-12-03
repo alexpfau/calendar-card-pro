@@ -1893,13 +1893,6 @@ export class EventPopover extends Shell.PopoverShell {
       width: 100%;
       height: 30px;
     }
-    /* Under a finger every button, the confirmations' too, is 44px tall; a mouse keeps 28. */
-    @media (pointer: coarse) {
-      .btn,
-      .ask .btn {
-        height: 44px;
-      }
-    }
     .btn.primary {
       background: var(--accent);
       color: #fff;

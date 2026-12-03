@@ -9934,14 +9934,6 @@ export const cardStyles = css`
     cursor: pointer;
   }
 
-  /* Where a finger is the pointer, "+N more" takes more than one line (monthMoreLines) and the
-     card centers its words in them, cut with an ellipsis as before. */
-  .month-more-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   @media (hover: hover) {
     .month-more:hover {
       background-color: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
@@ -10343,19 +10335,9 @@ export const cardStyles = css`
   /* While some of the day's events end below where the rows come to rest, a pill over the list's
      foot says how many, in the words of "+N more", and a press pages down (renderListBelow). It
      floats over the rows, so it is drawn opaque: the toolbar buttons' tint over the card's
-     background, so it looks like them, lifted by a shadow. Its words are "+N more"'s. Under a
-     finger it has a strip of its own instead (below). With nothing below it stays drawn, unseen,
-     so that strip keeps its height. */
+     background, so it looks like them, lifted by a shadow. Its words are "+N more"'s. */
   .month-day-list.scrolls {
     position: relative;
-  }
-
-  .month-day-list-below-slot {
-    display: contents;
-  }
-
-  .month-day-list-below[data-idle] {
-    visibility: hidden;
   }
 
   .month-day-list-below {
@@ -10385,41 +10367,6 @@ export const cardStyles = css`
     color: var(--secondary-text-color);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-  }
-
-  /* Under a finger no row scrolls under the pill, which would take a tap meant for the row: the
-     pill stands in a strip of its own under the box, 44px tall, which a day with events keeps
-     whether the pill is seen or not, so the box never changes height as the pill comes and goes.
-     The box ends where its rows come to rest, and the list keeps the card's foot room under the
-     strip. The list is at least its header, a row, the strip and the foot, so a short overlay
-     scrolls the card rather than leaving the box with no room for a row. */
-  @media (pointer: coarse) {
-    .month-day-list.scrolls {
-      padding-block-end: var(--calendar-card-overlay-foot, 0px);
-      min-height: calc(
-        var(--calendar-card-month-list-min, calc(2.4em + 33px)) + 44px + 44px +
-          var(--calendar-card-overlay-foot, 0px)
-      );
-    }
-
-    .month-day-list-rows.scrolls {
-      padding-block-end: 0;
-      min-height: 44px;
-    }
-
-    .month-day-list-below-slot {
-      flex: none;
-      box-sizing: border-box;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 44px;
-    }
-
-    .month-day-list-below {
-      position: static;
-      margin: 0;
-    }
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
@@ -10473,17 +10420,6 @@ export const cardStyles = css`
 
   .month-day-table + .month-day-list-more {
     margin-top: var(--calendar-card-event-gap, 0px);
-  }
-
-  /* Under a finger the button is 44px tall, its words centered in it; the card fits the day's rows
-     to what is left, since it measures this button staged beside the list. */
-  @media (pointer: coarse) {
-    .month-day-list-more {
-      display: flex;
-      align-items: center;
-      min-height: 44px;
-      padding-block: 0;
-    }
   }
 
   @media (hover: hover) {
