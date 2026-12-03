@@ -47,6 +47,7 @@ import {
   todayBlocks,
   todayCount,
 } from './sidebar-model';
+import { fadeInParts } from './slide';
 import { countText, fill, relativeDay, shortDue } from './text';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import type { TodoPopoverSession } from '../interaction/popover-model';
@@ -170,6 +171,10 @@ export function createSidebar(
   const { html, nothing, repeat, styleMap } = kit.lit;
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
   let revealKey: string | undefined;
+  /** Whether the next draw fades in the mode just chosen (`chooseMode`, backlog item 674). */
+  let fadeMode = false;
+  /** The mode's fade while it plays, ended by another choice or the sidebar going. */
+  let modeFades: Animation[] = [];
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
@@ -944,7 +949,9 @@ export function createSidebar(
     if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
     if (next !== 'lists') revealKey = undefined;
     host.store({ sidebarMode: next });
+    // No row slides from one mode to the other; the new mode's blocks fade in instead.
     motion.skip();
+    fadeMode = true;
     release();
     host.requestUpdate();
   };
@@ -1661,6 +1668,14 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
+      // A mode chosen: its blocks rise and fade in as a layout picked does, under the mode control
+      // and the head drawn at once, never the probes, which are drawn nowhere (backlog item 674).
+      const scroll = fadeMode ? surface.querySelector('.todo-sb-scroll') : null;
+      fadeMode = false;
+      if (scroll) {
+        for (const fade of modeFades) fade.cancel();
+        modeFades = fadeInParts(scroll, '.todo-sb-probes');
+      }
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
       if (!observer && typeof ResizeObserver === 'function') {
@@ -1750,6 +1765,8 @@ export function createSidebar(
     dispose(): void {
       disposed = true;
       motion.dispose();
+      for (const fade of modeFades) fade.cancel();
+      modeFades = [];
       clearTimeout(idle);
       for (const timer of sentTimers) clearTimeout(timer);
       sentTimers.clear();

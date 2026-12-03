@@ -491,6 +491,45 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(played).toEqual([]);
   });
 
+  it('fades in the sidebar’s blocks on a choice of mode, its mode control and head drawn at once (674)', async () => {
+    const card = await mount(home(), { todos: { sidebar: 'open' } });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    played.length = 0;
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    // No row slides across: the mode's blocks rise and fade in, as a layout picked does.
+    expect($(card, '[data-motion]')).toBeNull();
+    const targets = played.map((each) => each.target);
+    expect(targets.length).toBeGreaterThan(0);
+    expect(targets).toEqual(
+      [...card.shadowRoot!.querySelectorAll('.todo-sb-scroll > .todo-sb-block')].filter((block) =>
+        targets.includes(block),
+      ),
+    );
+    expect(targets).toContain($(card, '.todo-sb-block[data-block-key="today"]'));
+    for (const target of targets) {
+      expect(target.closest('.todo-sb-mode, .todo-sb-probes')).toBeNull();
+    }
+    for (const each of played) {
+      expect(each.keyframes).toEqual([
+        { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
+        { opacity: 1, transform: 'translateY(0px)' },
+      ]);
+      expect(each.options.duration).toBe(Constants.TIMING.LAYOUT_FADE);
+    }
+
+    // The same mode again fades nothing, nor does a mode chosen where less motion is asked for.
+    played.length = 0;
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    expect(played).toEqual([]);
+    reduce = true;
+    await press(card, '.todo-sb-segment[data-mode="lists"]');
+    expect(played).toEqual([]);
+    expect($(card, '.todo-sb-segment[data-mode="lists"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
   it('draws All’s list headers and their pictures at once, and a list’s title (backlog item 572)', async () => {
     const at = home();
     const card = await mount(at, { todo_lists: [{ entity: CHORES, label: '/local/anna.png' }] });
