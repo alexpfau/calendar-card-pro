@@ -238,6 +238,8 @@ list:
 - Each answer is a real edit of the card, so pressing Home Assistant's **Save** before
   **Apply** saves what the preview shows.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
+- Leaving the visual editor before **Apply**, for Home Assistant's code editor or by closing the
+  dialog, cancels Quick Setup and puts the card back as it was.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
 - A new card from Home Assistant's card picker starts with the first calendar Home Assistant

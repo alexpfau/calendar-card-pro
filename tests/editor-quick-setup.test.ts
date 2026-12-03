@@ -312,6 +312,17 @@ describe('Quick Setup', () => {
     expect(lastConfig(editor)).toEqual({ ...OPENING, title: 'After' });
   });
 
+  it('takes the preview back when the editor is detached before Apply', async () => {
+    const { editor } = await mount();
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="family_hub"]');
+    expect(lastConfig(editor)).toMatchObject({ view: 'grid' });
+
+    editor.remove();
+
+    expect(lastConfig(editor)).toEqual(OPENING);
+  });
+
   it('cancels without writing when nothing was picked', async () => {
     const { editor, reports } = await mount();
     await click(editor, '[data-quick-setup-open]');

@@ -1658,6 +1658,25 @@ export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Conf
   );
 }
 
+/**
+ * Whether grid view draws the event a search rang (`_searchRing`): as a banner the band's rows
+ * keep, or as a timed block. A banner `allday_band_max_rows` leaves out is drawn nowhere, so
+ * there is nothing to ring or to focus. Timed blocks count as drawn: a search finds only those
+ * inside the visible hours, and the `+N` strip does not enter into it.
+ *
+ * @param gridDays - The days grid view renders, after any width-driven reduction, with the pick
+ *   marked
+ * @param config - Card configuration, resolved for grid view
+ * @returns True when the ringed event is drawn
+ */
+export function gridDrawsRing(gridDays: Types.EventsByDay[], config: Types.Config): boolean {
+  const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
+  if (layoutBanners(gridDays, maxRows).some(({ event }) => event._searchRing === true)) {
+    return true;
+  }
+  return gridDays.some((day) => sortDayEvents(day).timed.some((event) => event._searchRing));
+}
+
 //-----------------------------------------------------------------------------
 // GRID CONTAINER
 //-----------------------------------------------------------------------------

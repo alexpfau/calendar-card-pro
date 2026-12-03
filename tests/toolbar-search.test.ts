@@ -1180,6 +1180,50 @@ describe('picking a result', () => {
     expect(markup()).toBe(drawn);
   });
 
+  describe('an all-day event in grid view', () => {
+    const allDay = (summary: string, uid: string): RawEvent => ({
+      summary,
+      uid,
+      start: { date: '2026-12-08' },
+      end: { date: '2026-12-09' },
+    });
+
+    async function pickHoliday(term: string): Promise<CardUnderTest> {
+      calendars[ANNA].push(
+        allDay('Holiday 1', 'h-1'),
+        allDay('Holiday 2', 'h-2'),
+        allDay('Holiday 3', 'h-3'),
+        allDay('Holiday 4', 'h-4'),
+      );
+      const card = await mount(
+        configFor({
+          view: 'grid',
+          event_tap_action: { action: 'details' },
+        } as Partial<Types.Config>),
+        { width: 1100 },
+      );
+      await openSearch(card);
+      await pickWithKeyboard(card, term);
+      await afterClose(card);
+      return card;
+    }
+
+    it('rings the banner the band draws and moves focus to it', async () => {
+      const card = await pickHoliday('Holiday 1');
+      expect(ringed(card)).toBe('Holiday 1');
+      expect(root(card).querySelector('.grid-banner.search-ring')).not.toBeNull();
+      expect((focused(card) as HTMLElement | null)?.closest('.grid-banner')).not.toBeNull();
+    });
+
+    it('rings nothing for a banner the band’s rows leave out, and keeps focus on the magnifier', async () => {
+      const card = await pickHoliday('Holiday 4');
+      expect(root(card).querySelector('.grid-banner')).not.toBeNull();
+      expect(ringed(card)).toBeNull();
+      expect(focused(card)).toBe(magnifier(card));
+      expect((card as unknown as { _searchRing: unknown })._searchRing).toBeNull();
+    });
+  });
+
   it('pages all the same and rings nothing where the page does not draw the event', async () => {
     calendars[ANNA].push(
       timed('2026-12-08T08:00:00Z', '2026-12-08T09:00:00Z', 'Breakfast', { uid: 'b-1' }),
