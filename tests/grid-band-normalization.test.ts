@@ -117,4 +117,6 @@ it.each([
     expect(reports).toHaveLength(2);
     expect(draw(reports[1])).toEqual({ first: '8', last: '19' });
   },
+  // Mounts the editor and opens every panel: about a second alone, past 5 s under CI load.
+  30_000,
 );
