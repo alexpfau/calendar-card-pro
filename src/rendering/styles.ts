@@ -8262,6 +8262,21 @@ export const cardStyles = css`
     padding-bottom: 2px;
   }
 
+  /* The same 2px for the titles that drop their own: a scrolling one beside a label, to center on
+     it, and a cut one, so the next line cannot show through. Without it the title sat as close
+     to the time as a wrapped line of the time does, and closer than the weather's 2px margin
+     (backlog item 681). A margin, outside the cut; it gives way as the padding above does. */
+  .grid-event:not(
+      [data-grid-title-fit='measuring'],
+      [data-grid-title-fit='compact'],
+      [data-grid-title-fit='blank'],
+      [data-grid-title-gap='yielded']
+    )
+    .grid-event-disclosure
+    .summary:is(.summary-scroll:has(> :not(.event-title)), [data-grid-title-lines]) {
+    margin-bottom: 2px;
+  }
+
   /* The same 2px under every other title, its own bottom padding, given way on the same terms.
      Kept, it cost a one-hour block on the hour its time row at hour_height: 35px or 36px, the
      Family Hub's, while one starting at a quarter past, 2px taller for clearing no hour line,
