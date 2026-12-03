@@ -3146,9 +3146,15 @@ export default css`
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
-  /* A row a split leaves already sits on a faint tint, so its press is a deeper wash over it. */
+  /* A row a split leaves already sits on a faint tint, and the wash stacks on it. The secondary
+     text of its summary would fall under 4.5:1 on that stack on the default dark theme, so a
+     pressed row's summary takes the primary text color. */
   .split-done-row:active {
-    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  .split-done-row:active .cal-summary {
+    color: var(--primary-text-color);
   }
 
   .chip:active:not([aria-disabled='true']) {

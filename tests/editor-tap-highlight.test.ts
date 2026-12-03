@@ -869,6 +869,48 @@ describe('the editor on a touch screen', { timeout: 60_000 }, () => {
     }
   });
 
+  it('keeps a split row’s text readable on the tint and the wash stacked', () => {
+    const rules = declarations(SHEET) as Declaration[];
+    const of = (selector: string, property: string): string | undefined =>
+      rules.find((d) => d.selectors.includes(selector) && d.property === property)?.value;
+    const alphaOf = (value: string | undefined): number =>
+      Number(/,\s*([\d.]+)\)$/.exec(value ?? '')?.[1]);
+    const tintAlpha = alphaOf(of('.split-done', 'background'));
+    const washAlpha = alphaOf(of('.split-done-row:active', 'background'));
+    expect(tintAlpha).toBeGreaterThan(0);
+    expect(washAlpha).toBeGreaterThan(0);
+    // The row is pressed with the same fill as every other control, so its text is not asked to
+    // clear a deeper stack than the one the rest of the editor already answers with.
+    expect(washAlpha).toBeLessThanOrEqual(0.14);
+
+    const channel = (value: number): number => {
+      const unit = value / 255;
+      return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = (rgb: number[]): number =>
+      0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+    const ratio = (a: number[], b: number[]): number => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const primary = [3, 169, 244];
+    const lay = (surface: number[], alpha: number): number[] =>
+      surface.map((v, i) => Math.round(primary[i] * alpha + v * (1 - alpha)));
+
+    // Home Assistant's default themes: the dialog surface, then primary and secondary text.
+    const themes: Array<[string, number[], number[], number[]]> = [
+      ['dark', [28, 28, 28], [225, 225, 225], [155, 155, 155]],
+      ['light', [255, 255, 255], [33, 33, 33], [114, 114, 114]],
+    ];
+    const pressedSummary = of('.split-done-row:active .cal-summary', 'color');
+    for (const [name, surface, text, secondary] of themes) {
+      const stack = lay(lay(surface, tintAlpha), washAlpha);
+      const summary = pressedSummary === 'var(--primary-text-color)' ? text : secondary;
+      expect(ratio(summary, stack), `${name} summary`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(text, stack), `${name} title`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('surveys the places and the controls that once had no press of their own', async () => {
     const found = await surveyEverywhere();
     // Every layout's workspace was reached, with the shared one besides.
