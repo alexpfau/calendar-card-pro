@@ -12,7 +12,6 @@
 import { CALENDAR_ID, isTodoListId } from './id';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
-import { normalizeVisibility } from '../utils/visibility';
 
 /**
  * The to-do options' defaults: the `todo_lists` and `todos` keys, and the toolbar's `todos`.
@@ -131,8 +130,15 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       label_icon_color: text(iconColor),
       link_calendar:
         typeof link === 'string' && CALENDAR_ID.test(link.trim()) ? link.trim() : undefined,
-      // Read as a calendar entry's; the card judges them, `todos.js` only carries them.
-      visibility: normalizeVisibility(visibility),
+      // Read as a calendar entry's (`utils/visibility.ts` › `normalizeVisibility`, which `todos.js`
+      // may not import): a list, one condition a list of one, an empty list none. The card judges
+      // them; `todos.js` only carries them.
+      visibility:
+        visibility == null || (Array.isArray(visibility) && visibility.length === 0)
+          ? undefined
+          : ((Array.isArray(visibility)
+              ? visibility
+              : [visibility]) as Types.TodoListConfig['visibility']),
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;
