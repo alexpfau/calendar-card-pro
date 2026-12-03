@@ -10140,10 +10140,16 @@ class CalendarCardPro extends LitElement {
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
-      // Grid draws a subset of what its days hold: a banner the band's rows leave out is no event
-      // on screen, so there is no ring to wait for.
+      // Grid draws a subset of what its days hold: a banner the band's rows leave out, or a timed
+      // event only a "+N" strip stands for, is no event on screen, so there is no ring to wait for.
       if (this.effectiveView === 'grid' && ringed.found) {
-        this._searchRingDrawn = GridRender.gridDrawsRing(days, this.effectiveConfig);
+        this._searchRingDrawn = GridRender.gridDrawsRing(
+          days,
+          this.effectiveConfig,
+          this._cascadeThresholds,
+          this._overflowStripPct,
+          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+        );
       }
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;

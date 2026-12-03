@@ -1660,21 +1660,50 @@ export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Conf
 
 /**
  * Whether grid view draws the event a search rang (`_searchRing`): as a banner the band's rows
- * keep, or as a timed block. A banner `allday_band_max_rows` leaves out is drawn nowhere, so
- * there is nothing to ring or to focus. Timed blocks count as drawn: a search finds only those
- * inside the visible hours, and the `+N` strip does not enter into it.
+ * keep, or as a timed block the column places. A banner `allday_band_max_rows` leaves out and a
+ * timed event that only a `+N` strip stands for are drawn nowhere, so there is nothing to ring
+ * or to focus. The blocks are the ones `renderDayBody` draws, from the same layout.
  *
  * @param gridDays - The days grid view renders, after any width-driven reduction, with the pick
  *   marked
  * @param config - Card configuration, resolved for grid view
+ * @param cascadeThresholdMin - As `renderGridGroupedEvents` takes it
+ * @param overflowStripPct - As `renderGridGroupedEvents` takes it
+ * @param lanes - The lanes each day is divided among, or none
  * @returns True when the ringed event is drawn
  */
-export function gridDrawsRing(gridDays: Types.EventsByDay[], config: Types.Config): boolean {
+export function gridDrawsRing(
+  gridDays: Types.EventsByDay[],
+  config: Types.Config,
+  cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
+  overflowStripPct: number,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+): boolean {
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   if (layoutBanners(gridDays, maxRows).some(({ event }) => event._searchRing === true)) {
     return true;
   }
-  return gridDays.some((day) => sortDayEvents(day).timed.some((event) => event._searchRing));
+
+  const band = Grid.resolveBand(
+    ViewConfig.resolveTimeGridOption(config, 'start_time'),
+    ViewConfig.resolveTimeGridOption(config, 'end_time'),
+  );
+  const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
+  return gridDays.some((day) =>
+    layoutDayBlocks(
+      day,
+      band,
+      config,
+      maxLanes,
+      cascadeThresholdMin,
+      overflowStripPct,
+      lanes,
+    ).blocks.some(
+      ({ event }) =>
+        event._searchRing === true &&
+        Grid.computeEventPlacement(event.startMin, event.endMin, band) !== null,
+    ),
+  );
 }
 
 //-----------------------------------------------------------------------------
@@ -2107,46 +2136,45 @@ function renderDayHeader(
   `;
 }
 
+/** One day's timed blocks as the column draws them, and the `+N` strips for what does not fit. */
+interface DayBlocks {
+  blocks: Array<{
+    event: Types.CalendarEventData & Grid.LaneInput;
+    horizontal: BlockHorizontal;
+    span: Grid.BlockSpan;
+    lane?: { key: string; name: string };
+  }>;
+  overflowBlocks: Array<{
+    overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
+    horizontal: BlockHorizontal;
+    span: Grid.BlockSpan;
+  }>;
+}
+
 /**
- * Render one day's column of the time body.
+ * Lay one day's timed events out into the blocks the column draws and the `+N` strips for the
+ * ones that do not fit. What `renderDayBody` draws and `gridDrawsRing` asks about, so a search
+ * pick is judged against the blocks that are drawn rather than against the events a day holds.
  *
  * @param day - Day whose events to place
  * @param band - The visible band
  * @param config - Card configuration
- * @param language - Language code for translations
- * @param columnIndex - Zero-based day track
  * @param maxLanes - Overlap cap
  * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
  *   drawn over it, under the cascade: one for every event, or one per `text_scale`
  * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column
- * @param showNowLine - Whether the now line is enabled
- * @param now - Instant to draw the now line at
- * @param weatherForecasts - Weather forecasts for event badges
- * @param hass - Home Assistant instance
- * @param eventsTappable - Whether each timed block is a tap target of its own
- * @param dayLabelId - The id of the day's header, which describes each tappable block
  * @param lanes - The lanes the day is divided among, in order, or none
- * @returns Rendered column
+ * @returns The blocks and the strips
  */
-function renderDayBody(
+function layoutDayBlocks(
   day: Types.EventsByDay,
   band: Grid.GridBand,
   config: Types.Config,
-  language: string,
-  columnIndex: number,
   maxLanes: number,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
   overflowStripPct: number,
-  showNowLine: boolean,
-  now: Date,
-  weatherForecasts?: Types.WeatherForecasts,
-  hass?: Types.Hass | null,
-  eventsTappable = false,
-  dayLabelId?: string,
-  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
-): TemplateResult {
-  const dayDate = new Date(day.timestamp);
-  const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+): DayBlocks {
   const { timed } = sortDayEvents(day);
   // Lanes are shared out among events that overlap, so the set they are computed over
   // decides how wide each drawn block is. Handing `layoutLanes` the whole day let an event
@@ -2246,6 +2274,59 @@ function renderDayBody(
       }
     }
   });
+
+  return { blocks, overflowBlocks };
+}
+
+/**
+ * Render one day's column of the time body.
+ *
+ * @param day - Day whose events to place
+ * @param band - The visible band
+ * @param config - Card configuration
+ * @param language - Language code for translations
+ * @param columnIndex - Zero-based day track
+ * @param maxLanes - Overlap cap
+ * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
+ *   drawn over it, under the cascade: one for every event, or one per `text_scale`
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column
+ * @param showNowLine - Whether the now line is enabled
+ * @param now - Instant to draw the now line at
+ * @param weatherForecasts - Weather forecasts for event badges
+ * @param hass - Home Assistant instance
+ * @param eventsTappable - Whether each timed block is a tap target of its own
+ * @param dayLabelId - The id of the day's header, which describes each tappable block
+ * @param lanes - The lanes the day is divided among, in order, or none
+ * @returns Rendered column
+ */
+function renderDayBody(
+  day: Types.EventsByDay,
+  band: Grid.GridBand,
+  config: Types.Config,
+  language: string,
+  columnIndex: number,
+  maxLanes: number,
+  cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
+  overflowStripPct: number,
+  showNowLine: boolean,
+  now: Date,
+  weatherForecasts?: Types.WeatherForecasts,
+  hass?: Types.Hass | null,
+  eventsTappable = false,
+  dayLabelId?: string,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+): TemplateResult {
+  const dayDate = new Date(day.timestamp);
+  const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
+  const { blocks, overflowBlocks } = layoutDayBlocks(
+    day,
+    band,
+    config,
+    maxLanes,
+    cascadeThresholdMin,
+    overflowStripPct,
+    lanes,
+  );
 
   // Over every block the column draws, `+N` strips included, because a strip touching a
   // block in time sits against it exactly as another event would.

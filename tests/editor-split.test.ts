@@ -681,6 +681,35 @@ describe('Split This Calendar when the editor goes away or a run is left behind'
     ]);
   });
 
+  it('hands Home Assistant the card as it was when the code editor is switched to', async () => {
+    const { editor } = await onBensPage();
+    // Home Assistant leaves GUI mode before it removes the editor, and drops what it sends after.
+    let held = structuredClone(lastConfig(editor)!);
+    let gui = true;
+    editor.addEventListener('config-changed', (event) => {
+      if (gui) held = structuredClone((event as CustomEvent).detail.config);
+    });
+    const toggle = document.createElement('button');
+    toggle.id = 'toggle-editor-mode';
+    toggle.addEventListener('click', () => {
+      gui = false;
+      queueMicrotask(() => editor.remove());
+    });
+    document.body.append(toggle);
+    await press(editor, 'split-row');
+    await press(editor, 'split-next');
+    expect((held.entities as unknown[]).length).toBe(3);
+
+    toggle.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(held.entities).toEqual([
+      { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
+      'calendar.anna',
+    ]);
+  });
+
   it('ignores a change sent late by a form of a canceled run', async () => {
     const { editor } = await onBensPage();
     await press(editor, 'split-row');

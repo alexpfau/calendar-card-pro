@@ -219,6 +219,9 @@ function sameConditions(a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): b
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** The id of the button in Home Assistant's card dialog that switches to the code editor. */
+const CODE_EDITOR_TOGGLE_ID = 'toggle-editor-mode';
+
 /** Editors waiting for Home Assistant's Visibility editor to be defined. */
 const awaitingConditionsEditor = new Set<{ requestUpdate(): void }>();
 
@@ -621,8 +624,33 @@ export class CalendarCardProEditor extends LitElement {
 
   private _widthObserver?: ResizeObserver;
 
+  /**
+   * Cancels a Quick Setup or a split before Home Assistant's card dialog switches to its code
+   * editor, from the button's press or the shortcut.
+   *
+   * Home Assistant sets its mode before it removes this editor, and from then on drops every
+   * configuration the editor sends (`hui-element-editor` ignores `config-changed` outside GUI
+   * mode), so the cancel on disconnect cannot reach it: the YAML kept the preview, and Save
+   * stored it. Heard on the way in, in the capture phase, the cancel is still taken. Where the
+   * button's id or the shortcut changes nothing is heard and the editor behaves as it did.
+   *
+   * @param ev - A press or a key, anywhere on the page
+   */
+  private readonly _leaveForCode = (ev: Event): void => {
+    if (this._quickSetup === undefined && this._split === undefined) return;
+    const toggles =
+      ev instanceof KeyboardEvent
+        ? (ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'y'
+        : ev.composedPath().some((node) => (node as Element).id === CODE_EDITOR_TOGGLE_ID);
+    if (!toggles) return;
+    this._cancelSplit(false);
+    this._cancelQuickSetup();
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener('click', this._leaveForCode, true);
+    window.addEventListener('keydown', this._leaveForCode, true);
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
     // putting it back without a new configuration: Lit draws a reattached element only when
     // asked, and `updated` is where the editor writes an upgrade the code editor's YAML needs,
@@ -666,9 +694,11 @@ export class CalendarCardProEditor extends LitElement {
     this._titleCheck.destroy();
     this._titleError = undefined;
     // Leaving the visual editor, for the code editor or by closing the dialog, cancels a split
-    // or a Quick Setup that has not been applied, so the preview is never what is kept.
+    // that has not been made, so the preview is never what is kept. For the code editor that is
+    // too late to be honored: see `_leaveForCode`.
     this._cancelSplit(false);
-    this._cancelQuickSetup();
+    window.removeEventListener('click', this._leaveForCode, true);
+    window.removeEventListener('keydown', this._leaveForCode, true);
     awaitingConditionsEditor.delete(this);
     // The warm-up's search ends here, and starts again should the editor come back.
     this._endWarmUp();

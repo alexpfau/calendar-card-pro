@@ -160,6 +160,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_openQuickSetup',
     '_quickSetupFormChanged',
     '_cancelQuickSetup',
+    '_leaveForCode',
     '_applyQuickSetup',
     '_filterChanged',
     '_clearSearch',

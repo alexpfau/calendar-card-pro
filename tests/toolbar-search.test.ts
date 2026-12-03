@@ -1180,6 +1180,40 @@ describe('picking a result', () => {
     expect(markup()).toBe(drawn);
   });
 
+  describe('a timed event in grid view', () => {
+    async function pickOverlap(term: string): Promise<CardUnderTest> {
+      calendars[ANNA].push(
+        timed('2026-12-08T15:45:00Z', '2026-12-08T16:30:00Z', 'Overlap check', { uid: 'o-1' }),
+      );
+      const card = await mount(
+        configFor({
+          view: 'grid',
+          time_grid: { max_simultaneous_events: 1 },
+          event_tap_action: { action: 'details' },
+        } as Partial<Types.Config>),
+        { width: 1100 },
+      );
+      await openSearch(card);
+      await pickWithKeyboard(card, term);
+      await afterClose(card);
+      return card;
+    }
+
+    it('rings the block the column places', async () => {
+      const card = await pickOverlap('Dentist check');
+      expect(ringed(card)).toContain('Dentist check-up');
+      expect(root(card).querySelector('.grid-event.search-ring')).not.toBeNull();
+    });
+
+    it('rings nothing for an event only the "+N" strip stands for, and lets the ring go at once', async () => {
+      const card = await pickOverlap('Overlap check');
+      expect(root(card).querySelector('.grid-event-overflow, .grid-overflow')).not.toBeNull();
+      expect(ringed(card)).toBeNull();
+      expect(focused(card)).toBe(magnifier(card));
+      expect((card as unknown as { _searchRing: unknown })._searchRing).toBeNull();
+    });
+  });
+
   describe('an all-day event in grid view', () => {
     const allDay = (summary: string, uid: string): RawEvent => ({
       summary,

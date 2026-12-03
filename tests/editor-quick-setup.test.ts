@@ -312,15 +312,66 @@ describe('Quick Setup', () => {
     expect(lastConfig(editor)).toEqual({ ...OPENING, title: 'After' });
   });
 
-  it('takes the preview back when the editor is detached before Apply', async () => {
+  /**
+   * Home Assistant's card dialog around the editor, as far as the code editor's switch is
+   * concerned: `hui-element-editor` leaves GUI mode before it removes the editor, and from then
+   * on drops what the editor sends. `value` is the configuration Home Assistant holds.
+   */
+  function hostedInDialog(editor: EditorHost, opening: Record<string, unknown>) {
+    const frame = { gui: true, value: structuredClone(opening) };
+    editor.addEventListener('config-changed', (event) => {
+      if (!frame.gui) return;
+      frame.value = structuredClone((event as CustomEvent).detail.config);
+    });
+    const toggle = document.createElement('button');
+    toggle.id = 'toggle-editor-mode';
+    toggle.addEventListener('click', () => {
+      frame.gui = false;
+      queueMicrotask(() => editor.remove());
+    });
+    document.body.append(toggle);
+    return { frame, toggle };
+  }
+
+  it('hands Home Assistant the opening card when the code editor is switched to', async () => {
     const { editor } = await mount();
+    const { frame, toggle } = hostedInDialog(editor, OPENING);
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
-    expect(lastConfig(editor)).toMatchObject({ view: 'grid' });
+    expect(frame.value).toMatchObject({ view: 'grid' });
 
-    editor.remove();
+    toggle.click();
+    await Promise.resolve();
+    await Promise.resolve();
 
-    expect(lastConfig(editor)).toEqual(OPENING);
+    expect(editor.isConnected).toBe(false);
+    expect(frame.value).toEqual(OPENING);
+  });
+
+  it('does the same for the shortcut, and for nothing else', async () => {
+    const { editor } = await mount();
+    const { frame } = hostedInDialog(editor, OPENING);
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="family_hub"]');
+
+    // Other keys, and other buttons, leave Quick Setup open.
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true }));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'x', ctrlKey: true, shiftKey: true, bubbles: true }),
+    );
+    const other = document.createElement('button');
+    document.body.append(other);
+    other.click();
+    expect(step(editor)).toBe('story');
+    expect(frame.value).toMatchObject({ view: 'grid' });
+
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Y', metaKey: true, shiftKey: true, bubbles: true }),
+    );
+
+    await editor.updateComplete;
+    expect(step(editor)).toBeUndefined();
+    expect(frame.value).toEqual(OPENING);
   });
 
   it('cancels without writing when nothing was picked', async () => {
