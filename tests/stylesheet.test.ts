@@ -3122,7 +3122,13 @@ describe('card stylesheet', () => {
       expect(declared('.grid-banner-title', 'font-size')).toBe(
         'var(--calendar-card-font-size-event)',
       );
-      expect(declared('.grid-banner-title', 'font-weight')).toBe('500');
+      // The weight every title of a layout reads (backlog item 680), 500 in Grid as on a timed title.
+      expect(declared('.grid-banner-title', 'font-weight')).toBe(
+        'var(--calendar-card-font-weight-event, 500)',
+      );
+      expect(declared('.event-title', 'font-weight')).toBe(
+        'var(--calendar-card-font-weight-event, 500)',
+      );
       expect(declared('.grid-banner-title', 'line-height')).toBe('1.2');
       expect(declared('.grid-banner-title', 'color')).toBe('var(--calendar-card-color-event)');
     });

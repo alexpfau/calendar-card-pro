@@ -3379,9 +3379,14 @@ export const cardStyles = css`
   /* No font-size: the title inherits event_font_size from .summary, which every view draws
      it inside, and font-size-nesting.test.ts fails if one does not. Declaring it here as
      well applied a relative size twice, so 1.5em drew the title at 2.25x while the labels
-     beside it drew at 1.5x. */
+     beside it drew at 1.5x.
+
+     The weight is --calendar-card-font-weight-event, which every event title reads, so the titles
+     in one layout never drift apart (backlog item 680). A layout drawing its titles at another
+     weight sets the property once on what holds them, as the wide Month does on its weeks. List's
+     all-day title pill is the one title that keeps a weight of its own (.allday-title-pill). */
   .event-title {
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     padding-bottom: 2px;
@@ -7833,7 +7838,7 @@ export const cardStyles = css`
      twice: 1.5em drew a banner title at 2.25x. */
   .grid-banner-title {
     font-size: var(--calendar-card-font-size-event);
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     overflow: hidden;
@@ -7995,7 +8000,7 @@ export const cardStyles = css`
     flex: none;
     margin-inline-start: 0.35em;
     font-size: inherit;
-    font-weight: 500;
+    font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;
     color: var(--calendar-card-color-event);
     white-space: nowrap;
@@ -9970,6 +9975,10 @@ export const cardStyles = css`
     min-height: 0;
     overflow: hidden;
     border-block-start: 1px solid var(--calendar-card-month-rule);
+    /* The wide Month draws every title in its weeks a step lighter than other layouts, its lines'
+       and its bars' alike, in cells too dense for 500 (backlog item 680). Its Day List and Day
+       Panel draw rows, as other layouts do; the narrow form's weeks draw no titles. */
+    --calendar-card-font-weight-event: 400;
   }
 
   /* The first week's rule is the one under the weekday names, in either form. */
@@ -10271,6 +10280,13 @@ export const cardStyles = css`
     /* Room at its inline edges; see "Marks above and below the line". */
     padding-inline: var(--calendar-card-inline-room);
     margin-inline: calc(-1 * var(--calendar-card-inline-room));
+  }
+
+  /* The weight every title of the month's days reads (.month-week), held at no specificity: the
+     title declared none before it read the property, so a card-mod rule naming the class set it,
+     and this one, later in the cascade, would otherwise win over it (backlog item 680). */
+  :where(.month-line-title) {
+    font-weight: var(--calendar-card-font-weight-event, 500);
   }
 
   /* A title running against the dashboard carries its own direction (titleAgainstDashboard in
