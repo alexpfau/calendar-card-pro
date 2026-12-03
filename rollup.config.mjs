@@ -509,11 +509,13 @@ function keepRenamedMembers(renamed, current, whose) {
 /**
  * Refuses, at the start of every dev build, a source the production build could not rename
  * safely (`cardPrivateMembers`). A dev build renames nothing, so a member read by its string works
- * there and breaks only in production; this stops it in both.
+ * there and breaks only in production. Check both name sets: the to-do build can keep a name
+ * that the eager card renames.
  */
 const refuseCardMemberReads = {
   name: 'refuse-card-member-reads',
   buildStart() {
+    cardPrivateMembers();
     cardPrivateMembers('src', true);
   },
 };

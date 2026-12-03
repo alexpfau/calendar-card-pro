@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
+import { pathToFileURL } from 'url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -76,6 +78,41 @@ describe('cardPrivateMembers', () => {
       names: ['_fine'],
       kept: ['_decorated', '_destructured', '_foreign', '_keyed', '_public', '_typed'],
     });
+  });
+
+  it('rejects a quoted card-only private name at the start of a dev build', () => {
+    const src = tree({
+      'entry.js': 'export const entry = true;',
+      'calendar-card-pro.ts': `
+        export class Card {
+          private _move = null;
+          updated(changed: Map<string, unknown>) { changed.has('_move'); }
+        }
+      `,
+      'rendering/editor/element.ts': 'class Editor { private _move = null; }',
+    });
+    const cwd = dirname(src);
+    writeFileSync(join(cwd, 'package.json'), '{"version":"0.0.0"}');
+    const config = pathToFileURL(join(process.cwd(), 'rollup.config.mjs')).href;
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          const { default: [card] } = await import(${JSON.stringify(config)});
+          const { rollup } = await import(${JSON.stringify(import.meta.resolve('rollup'))});
+          const plugins = card.plugins.filter((plugin) => plugin.name === 'refuse-card-member-reads');
+          await (await rollup({ input: 'src/entry.js', plugins })).close();
+        `,
+      ],
+      { cwd, env: { ...process.env, NODE_ENV: 'development' }, encoding: 'utf8' },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(
+      /calendar-card-pro\.ts quotes _move, which the card build renames/,
+    );
   });
 
   it("leaves the editor's members to the editor build", () => {
