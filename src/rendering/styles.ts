@@ -367,6 +367,9 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
   if (config.event_background_opacity > 0) {
     props['--calendar-card-event-accent-side-radius'] = 'var(--calendar-card-event-border-radius)';
     props['--calendar-card-event-accent-bar-inset'] = '4px';
+    // A column event's text stops this far short of the tint's end, as it starts 12px past the
+    // bar; see `.column-events > .event` in the stylesheet.
+    props['--calendar-card-event-text-end'] = '12px';
     if (ColorMix.supportsColorMix()) {
       props['--calendar-card-event-wash-hover'] =
         'color-mix(in srgb, currentColor 6%, transparent)';
@@ -2540,6 +2543,16 @@ export const cardStyles = css`
   td.event,
   .column-events > .event {
     position: relative;
+  }
+
+  /* Room at a column event's end for its text. Without it a title ran to the tint's edge, where
+     the start side keeps 12px clear of the bar, and a title that scrolls (scroll_long_titles) ran
+     on past the event: .summary pads itself by the inline room and takes it back with a negative
+     margin, so the box that clips it stands that far outside the event. Untinted, the room itself
+     keeps the clip box inside the event, and costs a title 1 or 2px of its line. Tinted, the card
+     writes --calendar-card-event-text-end, which is the start side's 12px. */
+  .column-events > .event {
+    padding-inline-end: var(--calendar-card-event-text-end, var(--calendar-card-inline-room));
   }
 
   /* ===== The ink an accent-colored event writes its text in =====

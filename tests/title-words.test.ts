@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { gridTitleUsefulPrefix } from '../src/utils/grid-title-fit';
-import { splitTitleWords } from '../src/utils/title-words';
+import { keepEmojiWithWord, splitTitleWords } from '../src/utils/title-words';
 
 const words = (title: string) => splitTitleWords(title).map(({ kind, text }) => `${kind}:${text}`);
 
@@ -199,6 +199,31 @@ describe('splitTitleWords', () => {
     }
     expect(compared).toBe(50_000);
     expect(mismatches.slice(0, 5)).toEqual([]);
+  });
+});
+
+describe('keepEmojiWithWord', () => {
+  it('ties each emoji, flags included, to the word before it with a no-break space', () => {
+    expect(keepEmojiWithWord('Birthday party 🎉')).toBe('Birthday party\u00A0🎉');
+    expect(keepEmojiWithWord('Soccer ⚽ with the team')).toBe('Soccer\u00A0⚽ with the team');
+    expect(keepEmojiWithWord('Trip to 🇩🇪')).toBe('Trip to\u00A0🇩🇪');
+    expect(keepEmojiWithWord('Cake 🎂 🎉')).toBe('Cake\u00A0🎂\u00A0🎉');
+    expect(keepEmojiWithWord('Cake \t 🎂')).toBe('Cake\u00A0🎂');
+  });
+
+  it('leaves a title with no space before an emoji exactly as it was', () => {
+    for (const title of [
+      '',
+      'Swim',
+      '🎂 Birthday',
+      '  🎉 Party',
+      'Party🎉',
+      'Party\u00A0🎉',
+      'Order #1 at 10:30',
+      '会議 Quarterly review',
+    ]) {
+      expect(keepEmojiWithWord(title), title).toBe(title);
+    }
   });
 });
 
