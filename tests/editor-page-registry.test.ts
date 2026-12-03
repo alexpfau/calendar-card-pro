@@ -926,6 +926,9 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Card & Header › General: layout:height_mode copy',
   'Card & Header › General: layout:fixed_height copy',
   'Card & Header › General: layout:maximum_height copy',
+  'Card & Header › To-do Text: events:event_font_size copy',
+  'Card & Header › To-do Text: events:time_font_size copy',
+  'Card & Header › To-do Text: events:time_two_digit_hours copy',
   'Days › Weeks: content:first_day_of_week reference',
   'Event Appearance › Visible Event Parts: content:time_format reference',
   'Weather › Forecast: weather:weather_entity copy',
@@ -951,10 +954,14 @@ describe('a whole-card setting drawn on a topic', () => {
 
   it('is at home on a Whole Card page and drawn on a topic', () => {
     for (const { id, page } of BORROWED) {
-      // Card Height the other way round, for a card of lists alone: at home on Size & Spacing,
-      // drawn on Card & Header, which such a card reaches.
+      // The other way round, for a card of lists alone: Card Height at home on Size & Spacing and
+      // the to-dos' text and hours on Event Appearance, drawn on Card & Header, which such a card
+      // reaches.
       if (TODO_ONLY_COPIES.has(id)) {
-        expect([placementOf(id)?.page, page], id).toEqual(['size_spacing', 'card_header']);
+        expect(
+          [['size_spacing', 'events'].includes(placementOf(id)?.page as string), page],
+          id,
+        ).toEqual([true, 'card_header']);
         continue;
       }
       // A to-do setting names its counterpart across the pages no layout owns, To-dos among them:

@@ -347,6 +347,21 @@ describe('Stored Settings, its groups', () => {
     expect(row.meta).not.toMatch(/Not in Use/);
   });
 
+  it('opens Card Height and the to-dos’ text at Card & Header on a card of lists alone', async () => {
+    const editor = await mountEditor({
+      config_version: VERSION,
+      entities: [],
+      todo_lists: ['todo.chores'],
+      event_font_size: '18px',
+      card_height: '300px',
+    });
+    await openAudit(editor);
+    for (const path of ['event_font_size', 'card_height']) {
+      const open = (await strip(editor, path)).find((action) => action.id === 'open');
+      expect(open?.label, path).toBe('Open in Card & Header');
+    }
+  });
+
   /**
    * Reconciled against an independent walk of each configuration of the gate corpus: every
    * stored leaf lies under exactly one listed line, and every listed line holds what the YAML

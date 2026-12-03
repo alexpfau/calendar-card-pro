@@ -112,6 +112,12 @@ function written(editor: Editor): unknown {
 
 /** Sends a list field's form a change, as Home Assistant's form does. */
 async function changeList(editor: Editor, field: string, value: unknown): Promise<void> {
+  // A color is the editor's own control, which the harness drives as a user would.
+  const wrapper = editor.shadowRoot!.querySelector(`[data-field="todo_list:${field}"]`);
+  if (wrapper?.classList.contains('color-field')) {
+    await changeField(editor, `todo_list:${field}`, value);
+    return;
+  }
   const form = editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
     `[data-field="todo_list:${field}"] ha-form`,
   )!;
@@ -1600,6 +1606,20 @@ describe('a list linked to a calendar (backlog item 481)', () => {
     expect(listLabel(list)).toBeUndefined();
   });
 
+  it('names the calendar’s icon color as the default only while the list takes the calendar’s label', async () => {
+    const entities = [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }];
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const colorText = async (entry: Record<string, unknown>) => {
+      const editor = await mountEditor(card({ entities, todo_lists: [entry] }), { hass: hass() });
+      await press(editor, 'todo-row:0');
+      const field = editor.shadowRoot!.querySelector('[data-field="todo_list:label_icon_color"]')!;
+      return field.innerHTML;
+    };
+    expect(await colorText(linked)).toContain('#00ff00');
+    expect(await colorText({ ...linked, label: 'mdi:pot-steam' })).not.toContain('#00ff00');
+    expect(await colorText({ ...linked, label_type: 'icon' })).not.toContain('#00ff00');
+  });
+
   it('keeps following a calendar that writes its label’s shape, and starts Custom from its icon', async () => {
     const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
     const states = hass().states;
@@ -1758,6 +1778,30 @@ describe('Calendar offers the card’s own calendars (backlog item 548)', () => 
       todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.work' }, 'todo.inbox'],
     } as unknown as Types.Config);
     expect([...ids]).toEqual(['calendar.anna', 'todo.chores', 'todo.inbox', 'calendar.work']);
+  });
+
+  it('draws a list’s icon color as the shared color control, naming the calendar’s as its default', async () => {
+    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
+    const editor = await mountEditor(
+      card({
+        entities: [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }],
+        todo_lists: [linked],
+      }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    const field = editor.shadowRoot!.querySelector('[data-field="todo_list:label_icon_color"]')!;
+    expect(field.classList.contains('color-field')).toBe(true);
+    expect(field.querySelector('ha-form')).toBeNull();
+    expect(field.innerHTML).toContain('#00ff00');
+    await press(editor, 'color:todo_list:0|todo_list:label_icon_color');
+    const pink = field.querySelector<HTMLInputElement>('[data-swatch="pink"] input')!;
+    pink.checked = true;
+    pink.dispatchEvent(new Event('change', { bubbles: true }));
+    await editor.updateComplete;
+    expect(written(editor)).toEqual([{ ...linked, label_icon_color: 'var(--pink-color)' }]);
+    await press(editor, 'reset:todo_list:label_icon_color');
+    expect(written(editor)).toEqual([linked]);
   });
 });
 
@@ -2057,5 +2101,65 @@ describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 50
       ['label_icon_source', ['label_type', 'label']],
       ['label_image_source', ['label_type', 'label']],
     ]);
+  });
+});
+
+describe('a list on calendar days in a layout that draws lanes', () => {
+  const laned = (extra: Record<string, unknown> = {}) =>
+    ({
+      ...Config.DEFAULT_CONFIG,
+      entities: [{ entity: 'calendar.anna' }, { entity: 'calendar.ben', lane: 'Kids' }],
+      lanes: true,
+      ...extra,
+    }) as unknown as Types.Config;
+  const needs = (entry: unknown, config = laned()) => TodoList.layoutsNeedingLane(entry, config);
+
+  it('needs a lane in each layout that draws them, from its own or its calendar', () => {
+    expect(needs('todo.chores')).toEqual(['list', 'column', 'grid']);
+    expect(needs('todo.chores', laned({ lanes: false, time_grid: { lanes: true } }))).toEqual([
+      'grid',
+    ]);
+    expect(needs({ entity: 'todo.chores', lane: 'Household' })).toEqual([]);
+    expect(needs({ entity: 'todo.chores', lane: 'calendar.anna' })).toEqual([]);
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.ben' })).toEqual([]);
+    // A calendar the card does not show gives no lane, and a lane named as a calendar's no one's.
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.nobody' })).toEqual([
+      'list',
+      'column',
+      'grid',
+    ]);
+  });
+
+  it('judges each layout’s lanes: Grid leaves out a calendar that keeps only all-day events', () => {
+    const config = laned({
+      entities: [{ entity: 'calendar.anna', event_type: 'all_day' }, { entity: 'calendar.ben' }],
+    });
+    // Anna has a lane in List and Columns, and none in Grid.
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.anna' }, config)).toEqual([
+      'grid',
+    ]);
+    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.ben' }, config)).toEqual([]);
+  });
+
+  it('says nothing where no layout draws lanes, or the list is off the days', () => {
+    expect(needs('todo.chores', laned({ lanes: false }))).toEqual([]);
+    expect(needs({ entity: 'todo.chores', show_in_calendar: false })).toEqual([]);
+    expect(needs('todo.chores', laned({ entities: [] }))).toEqual([]);
+  });
+
+  it('is told under Show on Calendar Days, naming the layouts, and only then', async () => {
+    const note = (editor: Editor) =>
+      editor.shadowRoot!.querySelector('[data-setting="todo_list:show_in_calendar"]')?.textContent;
+    const config = (extra: Record<string, unknown>) =>
+      card({ lanes: true, todo_lists: [{ entity: 'todo.chores', ...extra }] });
+    const editor = await mountEditor(config({}), { hass: hass() });
+    await press(editor, 'todo-row:0');
+    expect(note(editor)).toContain('Needs a lane to show in List, Columns, and Grid');
+    const joined = await mountEditor(config({ lane: 'Household' }), { hass: hass() });
+    await press(joined, 'todo-row:0');
+    expect(note(joined)).not.toContain('Needs a lane');
+    const plain = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
+    await press(plain, 'todo-row:0');
+    expect(note(plain)).not.toContain('Needs a lane');
   });
 });

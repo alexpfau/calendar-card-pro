@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   changeField,
+  factsOf,
   goOverview,
   goPage,
   lastConfig,
@@ -488,6 +489,76 @@ describe('Card Height on a card of lists alone', () => {
     ]) {
       const [, fields] = await general(config);
       expect(fields, JSON.stringify(config)).toEqual(card);
+      document.body.replaceChildren();
+    }
+  });
+});
+
+describe('To-do Text on a card of lists alone', () => {
+  const fieldsOf = async (config: Record<string, unknown>): Promise<[Editor, string[]]> => {
+    const editor = await mountEditor(config);
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:card_header"]')!.click();
+    await editor.updateComplete;
+    return [editor, drawn(group(editor, 'heading.todo_text'))];
+  };
+
+  it('draws the sizes and hours the To-dos view reads, and writes them at the root', async () => {
+    const [editor, fields] = await fieldsOf(todoOnly({ view: 'month' }));
+    expect(fields).toEqual([
+      'events:event_font_size',
+      'events:time_font_size',
+      'events:time_two_digit_hours',
+    ]);
+    await unfoldAll(editor);
+    for (const [id, patch] of [
+      ['events:event_font_size', { event_font_size: '18px' }],
+      ['events:time_two_digit_hours', { time_two_digit_hours: true }],
+    ] as const) {
+      const form = editor.shadowRoot!.querySelector<
+        HTMLElement & { data: Record<string, unknown> }
+      >(`[data-field="${id}"] ha-form`)!;
+      form.dispatchEvent(
+        new CustomEvent('value-changed', {
+          detail: { value: { ...form.data, ...patch } },
+          bubbles: true,
+        }),
+      );
+      await editor.updateComplete;
+    }
+    expect(lastConfig(editor)).toEqual(
+      todoOnly({ view: 'month', event_font_size: '18px', time_two_digit_hours: true }),
+    );
+  });
+
+  it('says nothing of layouts, which that card does not draw', async () => {
+    for (const extra of [{}, { list: { event_font_size: '18px' } }]) {
+      const [editor] = await fieldsOf(todoOnly(extra));
+      await unfoldAll(editor);
+      for (const id of ['events:event_font_size', 'events:time_font_size']) {
+        expect(factsOf(editor, id).join(' '), `${id} ${JSON.stringify(extra)}`).not.toMatch(
+          /Grid|List|Columns|Month|Own/,
+        );
+      }
+      document.body.replaceChildren();
+    }
+  });
+
+  it('draws Time Font Size and Pad Hours with Show Time off, which the to-dos never read', async () => {
+    const [, fields] = await fieldsOf(todoOnly({ show_time: false }));
+    expect(fields).toEqual([
+      'events:event_font_size',
+      'events:time_font_size',
+      'events:time_two_digit_hours',
+    ]);
+  });
+
+  it('is drawn on no other card, which reaches them on its layouts’ pages', async () => {
+    for (const config of [
+      mixed(),
+      { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] },
+    ]) {
+      const [editor] = await fieldsOf(config);
+      expect(group(editor, 'heading.todo_text'), JSON.stringify(config)).toBeNull();
       document.body.replaceChildren();
     }
   });

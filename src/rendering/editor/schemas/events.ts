@@ -8,7 +8,7 @@ import * as Helpers from '../../../utils/helpers';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
-import { todosMixed } from '../todos';
+import { todoOnly, todosMixed } from '../todos';
 import { resolveWorkspaceOption } from '../workspace';
 import { bool, color, number, select, text } from './common';
 
@@ -295,7 +295,9 @@ export function buildEventsSchema(ctx: SchemaCtx): HaFormSchema[] {
   const workspace = ctx.workspace ?? ctx.view;
   return eventsSchema(
     ctx.language,
-    resolveWorkspaceOption(ctx.config, 'show_time', workspace),
+    // A card of lists alone reads Time Font Size and Pad Hours for its to-dos whatever `show_time`
+    // says, which only an event's time reads, so they are built (`pages.ts` › `TODO_ONLY_COPIES`).
+    todoOnly(ctx.config) || resolveWorkspaceOption(ctx.config, 'show_time', workspace),
     resolveWorkspaceOption(ctx.config, 'show_location', workspace),
     resolveWorkspaceOption(ctx.config, 'show_description', workspace),
     Synthetic.locationCountryMode(ctx.config),
