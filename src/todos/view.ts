@@ -125,9 +125,10 @@ export interface ViewSurface extends TodoSurfaceHandle {
   add(anchor?: Element): void;
   /**
    * A handoff from the sidebar (spec §8.7): this destination, focus to the pane's title; the card
-   * remembers it with the body, in one write.
+   * remembers it with the body, in one write. From Coming Up (`anchor` `coming`), Scheduled
+   * brings its first group after today into view and focus goes to that group's heading.
    */
-  handoff(destination: string): void;
+  handoff(destination: string, anchor?: string): void;
   /** Whether a list can take a new to-do. */
   canAdd(): boolean;
 }
@@ -143,12 +144,40 @@ const uncertain = (progress: ClearProgress) =>
   progress.unknown !== undefined || progress.unconfirmed.length > 0;
 
 /**
+ * The heading of Scheduled's first group after today, which a handoff from Coming Up brings into
+ * view: the first day group past today or the first month group, never Overdue nor today's own.
+ *
+ * @param surface - The view's drawn surface
+ * @param now - The moment
+ * @returns The heading, or null where Scheduled holds nothing after today
+ */
+export function firstFutureHeading(surface: ParentNode, now: number): HTMLElement | null {
+  const date = new Date(now);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const today = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  for (const rows of surface.querySelectorAll<HTMLElement>('.todo-pane-body [data-group]')) {
+    const key = (rows.dataset.group ?? '').replace(/^scheduled:/, '');
+    const future = key.startsWith('month:') || (key.startsWith('day:') && key.slice(4) > today);
+    if (future) {
+      return rows.closest('section')?.querySelector<HTMLElement>(':scope > h3') ?? null;
+    }
+  }
+  return null;
+}
+
+/**
  * Makes the To-dos view for a host.
  *
  * @param session - The host's session
+ * @param handedTo - The destination a handoff made before the view existed named
+ * @param handedAnchor - The sidebar section that handoff started from
  * @returns The view
  */
-export function createView(session: Session, handedTo?: string): ViewSurface {
+export function createView(
+  session: Session,
+  handedTo?: string,
+  handedAnchor?: string,
+): ViewSurface {
   const { host, kit } = session;
   const { html, nothing, repeat, styleMap } = kit.lit;
   const stored = session.stored();
@@ -200,6 +229,8 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
   let railFocused = false;
   /** Whether a handoff asked for the pane's title to take focus once drawn (spec §8.7). */
   let focusTitle = false;
+  /** The section a handoff started from, brought into view once the pane draws its groups. */
+  let anchor: string | undefined;
   /** The first row a "+N more" holding focus brought, which takes focus where the line goes. */
   let focusPaged: string | undefined;
   let restoreScroll = true;
@@ -307,15 +338,18 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
    *
    * @param next - The destination
    * @param remember - Whether to remember it here
+   * @param from - The sidebar section it started from, which the pane brings into view
    */
-  const handoff = (next: Destination, remember = true) => {
+  const handoff = (next: Destination, remember = true, from?: string) => {
     focusTitle = true;
+    anchor = from;
     choose(next, false, remember);
   };
   // Made by a handoff from the sidebar: its destination, focus to the pane's title.
   if (handedTo !== undefined && known(handedTo) && !host.inert()) {
     destination = handedTo;
     focusTitle = true;
+    anchor = handedAnchor;
   }
 
   /** `◧` in this body: the card's left column, the calendar's sidebar with it (spec §7.2). */
@@ -1762,9 +1796,9 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
     railOpen: () => host.leftOpen(),
     toggleRail,
     add: addHere,
-    handoff: (next) => {
+    handoff: (next, from) => {
       if (!known(next)) return;
-      handoff(next, false);
+      handoff(next, false, from);
       fadePane = false;
     },
     canAdd: () => session.model().lists.some((list) => list.can.add),
@@ -2027,13 +2061,42 @@ export function createView(session: Session, handedTo?: string): ViewSurface {
           ?.focus({ preventScroll: true });
         focusPaged = undefined;
       }
-      // A handoff's focus: the pane's title, else the card's own (spec §8.7).
-      if (focusTitle) {
+      // A handoff from Coming Up brings Scheduled's first group after today to the top of the
+      // pane once its lists have answered, and focus goes to that group's heading.
+      let anchored: HTMLElement | null = null;
+      let waiting = false;
+      if (anchor !== undefined) {
+        if (anchor !== 'coming' || destination !== 'scheduled') {
+          anchor = undefined;
+        } else if (!settled(session.model())) {
+          waiting = true;
+        } else {
+          anchor = undefined;
+          anchored = firstFutureHeading(surface, session.model().now);
+          const body = surface.querySelector<HTMLElement>('.todo-pane-body');
+          if (anchored && body) {
+            const top =
+              anchored.getBoundingClientRect().top -
+              body.getBoundingClientRect().top +
+              body.scrollTop;
+            body.scrollTop = top;
+            scroll.set(destination, body.scrollTop);
+          }
+        }
+      }
+      // A handoff's focus: the pane's title, else the card's own (spec §8.7); the heading the
+      // pane scrolled to, where it did.
+      if (focusTitle && !waiting) {
         focusTitle = false;
-        (
-          surface.querySelector<HTMLElement>('.todo-title-menu, #todo-pane-title[tabindex]') ??
-          session.focusTarget()
-        ).focus({ preventScroll: true });
+        if (anchored) {
+          anchored.tabIndex = -1;
+          anchored.focus({ preventScroll: true });
+        } else {
+          (
+            surface.querySelector<HTMLElement>('.todo-title-menu, #todo-pane-title[tabindex]') ??
+            session.focusTarget()
+          ).focus({ preventScroll: true });
+        }
       }
       // The rail went while it held focus: to the title menu button (spec §7.2).
       if (railFocused && !surface.querySelector('.todo-rail')) {

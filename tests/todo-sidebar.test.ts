@@ -162,6 +162,7 @@ interface Sizes {
   more?: number;
   room?: number;
   due?: number;
+  dueLong?: number;
   width?: number;
 }
 
@@ -176,6 +177,7 @@ async function measure(card: Card, sizes: Sizes = {}): Promise<void> {
     more = 28,
     room = 200,
     due = 50,
+    dueLong = due,
     width = 320,
   } = sizes;
   const tell = (selector: string, inline: number, block: number) => {
@@ -190,6 +192,7 @@ async function measure(card: Card, sizes: Sizes = {}): Promise<void> {
   tell('[data-measure="more"]', width - 16, more);
   tell('[data-measure="room"]', room, 20);
   tell('.todo-sb-due', due, 18);
+  tell('.todo-sb-due-long', dueLong, 18);
   await vi.advanceTimersByTimeAsync(20);
   await settle([card]);
 }
@@ -382,7 +385,8 @@ describe('the sidebar', () => {
     // Overdue first, then today date-only before timed, then by due, then undated.
     expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1', 'p1', 'd1']);
     const words = $$(card, `[data-block-key="list:${CHORES}"] .todo-meta`).map(text);
-    expect(words).toEqual(['Overdue', 'Today', '18:00', 'Tomorrow', 'Tue']);
+    // An overdue one says its day beside the word, as the peek does.
+    expect(words).toEqual(['Overdue, Thu 19', 'Today', '18:00', 'Tomorrow', 'Tue']);
     const route = $(card, `[data-block-key="list:${CHORES}"] h3 .todo-route`)!;
     expect(route.getAttribute('aria-label')).toBe('Chores, 6 to-dos, 1 overdue');
     expect(text(route.querySelector('.todo-list-name'))).toBe('Chores');
@@ -698,6 +702,29 @@ describe('the sidebar', () => {
     expect($(card, '.todo-sb.one-line')).not.toBeNull();
   });
 
+  it('says an overdue to-do’s day beside "Overdue" in Default, and "Overdue" alone in Compact', async () => {
+    const overdue = (card: Card) =>
+      text($(card, `[data-block-key="list:${CHORES}"] [data-key] .todo-overdue-word`));
+    const card = await mount(CARD, home());
+    await measure(card, { height: 600, room: 180, due: 50 });
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+    expect(overdue(card)).toMatch(/^Overdue, \S/);
+    // Beside the title, the day is left out where it would leave the title less than its room.
+    await measure(card, { height: 600, room: 180, due: 50, dueLong: 120 });
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+    expect(overdue(card)).toBe('Overdue');
+    // Two lines a row: the due stands under the title, as long.
+    await measure(card, { height: 600, room: 160, due: 50 });
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+    expect(overdue(card)).toMatch(/^Overdue, \S/);
+    document.body.replaceChildren();
+
+    const compact = await mount({ ...CARD, todos: { sidebar_density: 'compact' } }, home());
+    await measure(compact, { height: 600, room: 160, due: 50 });
+    expect($(compact, '.todo-sb.two-line')).not.toBeNull();
+    expect(overdue(compact)).toBe('Overdue');
+  });
+
   it('lays its two-line probe out in two lines whichever mode it draws', async () => {
     const card = await mount(CARD, home());
     await measure(card);
@@ -931,6 +958,42 @@ describe('the sidebar', () => {
     await measure(card);
     await press(card, '[data-block-key="today"] h3 .todo-route');
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: 'today' });
+  });
+
+  it('opens Scheduled at its first group after today from Coming Up, and focuses that heading', async () => {
+    const card = await mount(CARD, home());
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 600 });
+    // Each group heading 200px under the last in a pane that starts at 100.
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    const layout = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.matches('.todo-pane-body')) return new DOMRect(0, 100, 400, 300);
+        if (this.matches('h3.todo-group-heading')) {
+          const all = [
+            ...this.closest('.todo-pane-body')!.querySelectorAll('h3.todo-group-heading'),
+          ];
+          return new DOMRect(0, 100 + all.indexOf(this) * 200, 400, 44);
+        }
+        return real.call(this);
+      });
+    await press(card, '[data-block-key="coming"] h3 .todo-route');
+    await settle([card]);
+
+    const headings = $$(card, '.todo-pane-body h3.todo-group-heading');
+    expect(headings.map(text).slice(0, 3)).toEqual(['Overdue', 'Today', 'Tomorrow']);
+    // Past Overdue and Today's own: Tomorrow, 400px down the pane, with focus on it.
+    expect($(card, '.todo-pane-body')!.scrollTop).toBe(400);
+    expect(card.shadowRoot!.activeElement).toBe(headings[2]);
+    layout.mockRestore();
+
+    // The rail's own Scheduled keeps the title's focus and the pane's top.
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card);
+    await press(card, '[data-block-key="today"] h3 .todo-route');
+    expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
+    expect($(card, '.todo-pane-body')!.scrollTop).toBe(0);
   });
 
   it('draws no route where the To-dos view is not reachable', async () => {
@@ -1579,6 +1642,25 @@ describe('the sidebar’s slots and geometry', () => {
       '--todo-sb-one': 'max(24px, var(--todo-sb-row-height, 28px))',
       '--todo-sb-two-step': '4px',
     });
+  });
+
+  it('makes the Add, the mode tabs and "+N more" 44px under a finger, in either density, and only then', () => {
+    const coarse = declarations(todoStyles(css).cssText)
+      .filter(
+        (decl) =>
+          decl.at.join() === '@media (pointer: coarse)' &&
+          decl.selectors.some((x) => x.startsWith('.todo-sb.todo-surface')),
+      )
+      .map((decl) => [decl.selectors.join(), decl.property, decl.value]);
+    const both = '.todo-sb.todo-surface,.todo-sb.todo-surface.density-compact';
+    expect(coarse).toEqual([
+      [both, '--todo-sb-tab-height', '44px'],
+      [both, '--todo-sb-head', '44px'],
+      [both, '--todo-sb-more', '44px'],
+    ]);
+    // A mouse keeps each density's own sizes, pinned above.
+    expect(declared('.todo-sb.todo-surface')['--todo-sb-more']).toBe('28px');
+    expect(declared('.todo-sb.todo-surface')['--todo-sb-head']).toBe('32px');
   });
 
   it('pads a list’s card where it is drawn and where the fill measures it, and names it at its density’s size', async () => {
@@ -2375,6 +2457,15 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
         `inset-block-start: ${lowered('var(--todo-ring-size, 1.25em)')[1]}`,
       ]);
     }
+    // A wide month's line takes the ring's lowering off the box its height is sized from, by the
+    // same amount as a margin over it, so a to-do line is as tall as an event's and the month's
+    // planned pitch holds: every other ring keeps only the shift.
+    expect(at('.todo-line > .todo-line-ring', '')).toContain(
+      'margin-block-start: calc(0.35em - var(--todo-ring-size, 1.25em) / 2)',
+    );
+    expect(at('.todo-line > .todo-line-ring', capped)).toEqual([
+      'margin-block-start: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2)',
+    ]);
     // The words they stand beside.
     for (const words of [
       '.todo-cell .todo-body > .todo-text',
@@ -2442,6 +2533,7 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     expect(of('.todo-line > .todo-line-ring')).toEqual([
       '--todo-ring-size: 1.1em',
       'font-size: var(--calendar-card-font-size-event)',
+      'margin-block-start: calc(0.35em - var(--todo-ring-size, 1.25em) / 2)',
     ]);
   });
 });

@@ -157,6 +157,16 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
         return shortDue(due, dueState(due, true, now), clock, 'Overdue', false);
       };
       expect(word(-1)).toBe('Overdue');
+      // Under the title, where the row has the room, an overdue one keeps its day, as the peek says
+      // it; nothing else changes.
+      const dated = (days: number) => {
+        const due = parseDue(plusDays(date, days));
+        return shortDue(due, dueState(due, true, now), clock, 'Overdue', false, true);
+      };
+      const [y, m, d] = plusDays(date, -3).split('-').map(Number);
+      expect(dated(-3)).toBe(`Overdue, ${weekdayDay(new Date(y, m - 1, d), 'en', now)}`);
+      expect(dated(0)).toBe('Today');
+      expect(dated(2)).toBe(word(2));
       expect(word(0)).toBe('Today');
       expect(word(1)).toBe('Tomorrow');
       expect(word(2)).toBe(written(plusDays(date, 2), { weekday: 'short' }));

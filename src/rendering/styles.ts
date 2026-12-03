@@ -7701,6 +7701,19 @@ export const cardStyles = css`
     cursor: pointer;
   }
 
+  /* Under a finger the button is 44px tall, and its band row grows with it: rows are auto, so
+     the band, and the grid under it, move down rather than the button reaching over a banner.
+     A banner in a row the button holds, another day's, keeps its own height at the row's top. */
+  @media (pointer: coarse) {
+    .grid-more {
+      min-height: 44px;
+    }
+
+    .grid-allday-band > .grid-banner {
+      align-self: start;
+    }
+  }
+
   @media (hover: hover) {
     .grid-more:hover {
       background-color: ${EVENT_WASH_HOVER};

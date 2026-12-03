@@ -4,19 +4,24 @@
  *
  * Wednesday, November 18, 2026, 10:00 UTC; Mondays first. Names are invented.
  */
+import type { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
 import * as Constants from '../src/config/constants';
+import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
 import {
+  CardOverlay,
   FADE_IN_EASING,
   FADE_IN_MS,
   GROW_EASING,
   GROW_FROM,
   GROW_MS,
+  MAX_WIDTH,
   OVERLAY_TAG,
   type OverlayParams,
 } from '../src/rendering/overlay';
@@ -903,6 +908,45 @@ describe('how the overlay opens and closes', () => {
         options: { duration: 180, easing: 'cubic-bezier(0, 0, 0.58, 1)' },
       },
     ]);
+  });
+
+  it('is never narrower than the sidebar docks on for an opener with lists, where the screen is as wide as that', () => {
+    const sheet = declarations((CardOverlay.styles as CSSResult).cssText);
+    const width = (at: string, selector: string) =>
+      sheet.find(
+        (d) => d.at.join() === at && d.selectors.join() === selector && d.property === 'width',
+      )?.value;
+    // A card without lists draws 92% of the screen as it always did.
+    expect(width('', 'dialog')).toBe(`min(92vw, ${MAX_WIDTH}px)`);
+    // One with lists never goes under the floor, in the screens that are not a phone's.
+    const rule = width('@media (min-width: 600px) and (min-height: 500px)', 'dialog[data-docks]')!;
+    expect(rule).toBe(`min(max(92vw, ${DOCK_MIN_WIDTH}px), 100vw, ${MAX_WIDTH}px)`);
+    const widthAt = (vw: number) => Math.min(Math.max(vw * 0.92, DOCK_MIN_WIDTH), vw, MAX_WIDTH);
+    for (const vw of [720, 747, 783, 800])
+      expect(widthAt(vw)).toBeGreaterThanOrEqual(DOCK_MIN_WIDTH);
+    expect(widthAt(1000)).toBe(920);
+    expect(widthAt(2400)).toBe(MAX_WIDTH);
+  });
+
+  it('marks the dialog of an opener with lists, and no other', async () => {
+    const without = await openFrom();
+    expect(without.shadowRoot!.querySelector('dialog')!.hasAttribute('data-docks')).toBe(false);
+    document.body.replaceChildren();
+    const element = document.createElement(OVERLAY_TAG) as OverlayUnderTest;
+    element.hass = hass();
+    element.showDialog({
+      cardTag: 'calendar-card-pro-dev',
+      config: { entities: [ANNA], view: 'month' },
+      day: null,
+      hidden: [],
+      label: 'Family',
+      pointer: true,
+      todos: { sidebarOpen: true },
+    } as unknown as OverlayParams);
+    document.body.appendChild(element);
+    overlay = element;
+    await settle();
+    expect(element.shadowRoot!.querySelector('dialog')!.hasAttribute('data-docks')).toBe(true);
   });
 
   it('opens exactly as the popovers do', () => {

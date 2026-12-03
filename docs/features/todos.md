@@ -407,7 +407,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   once a list keeps due dates or holds a dated to-do.
 - **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
   ones in the list's own order, each with a short due word such as **Fri**, and its time within the
-  week, such as **Tomorrow, 15:00**.
+  week, such as **Tomorrow, 15:00**. In Default, an overdue to-do says its day too, **Overdue, Wed 2**,
+  under its title where rows take two lines, and beside it where the title keeps its room; a
+  sidebar too narrow for that keeps **Overdue** alone, and so does Compact.
 - Its first list, or Today's first section, starts level with the top of the calendar beside it,
   the band of [lanes](/features/lanes#lines-between-lanes) included, in every layout, so a switch
   moves neither. Where the sidebar's own heading is the taller, as on a card without a toolbar,

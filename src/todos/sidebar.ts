@@ -82,6 +82,8 @@ interface Readings {
   readonly room: number;
   /** The widest due word Lists mode would draw. */
   readonly due: number;
+  /** The widest overdue word with its day, "Overdue, Wed 2", beside which no title is guaranteed room. */
+  readonly dueLong: number;
   /** The sidebar's own width. */
   readonly width: number;
 }
@@ -153,12 +155,13 @@ export interface SidebarSurface extends TodoSurfaceHandle {
  * Makes the sidebar for a host.
  *
  * @param session - The host's session
- * @param handoff - Opens the To-dos view on a destination, focus to its pane's title (spec §8.7)
+ * @param handoff - Opens the To-dos view on a destination, focus to its pane's title (spec §8.7),
+ *   or to the part of it named by the section the handoff started from
  * @returns The sidebar
  */
 export function createSidebar(
   session: Session,
-  handoff: (destination: string) => void,
+  handoff: (destination: string, anchor?: string) => void,
 ): SidebarSurface {
   const { host, kit } = session;
   const { html, nothing, repeat, styleMap } = kit.lit;
@@ -237,6 +240,8 @@ export function createSidebar(
    */
   let peekLine: { key: string; count: number } | undefined;
   let dues: string[] = [];
+  /** The overdue words with their days, measured apart from the due words that decide the rows' lines. */
+  let duesLong: string[] = [];
   let disposed = false;
   const stopModality = session.trackModality();
   const stopPointer = () => {
@@ -930,9 +935,10 @@ export function createSidebar(
    * A route into the To-dos view (spec §8.7).
    *
    * @param destination - Where it opens
+   * @param anchor - The section it started from, where the destination holds several
    */
-  const route = (destination: string) => {
-    if (!host.inert()) handoff(destination);
+  const route = (destination: string, anchor?: string) => {
+    if (!host.inert()) handoff(destination, anchor);
   };
 
   //---------------------------------------------------------------------------
@@ -1128,7 +1134,7 @@ export function createSidebar(
                 type="button"
                 class="todo-route"
                 aria-label=${session.inDirection(name)}
-                @click=${() => route(sectionRoute(key))}
+                @click=${() => route(sectionRoute(key), key)}
               >
                 ${inside}${chevron(sectionInk(key).trim())}
               </button>`
@@ -1142,23 +1148,25 @@ export function createSidebar(
    * A Lists-mode row's due word, beside its title or under it (spec §6.4).
    *
    * @param row - The row
+   * @param withDate - Whether an overdue one says its day too
    * @returns The word
    */
-  const listDue = (row: RowModel): TemplateResult | string => {
-    const word = dueWord(row);
+  const listDue = (row: RowModel, withDate: boolean): TemplateResult | string => {
+    const word = dueWord(row, withDate);
     if (!word) return '';
     return html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : ''}
       >${word}</bdi
     >`;
   };
 
-  const dueWord = (row: RowModel) =>
+  const dueWord = (row: RowModel, withDate = false) =>
     shortDue(
       row.item.due,
       row.due,
       session.clock(),
       strings().overdue,
       !!readings && readings.width < COMPACT_BELOW,
+      withDate,
     );
 
   /**
@@ -1314,6 +1322,12 @@ export function createSidebar(
         (word) => word,
         (word) => html`<span class="todo-meta todo-sb-due" data-measure="due">${word}</span>`,
       )}
+      ${repeat(
+        duesLong,
+        (word) => word,
+        (word) =>
+          html`<span class="todo-meta todo-sb-due-long" data-measure="due-long">${word}</span>`,
+      )}
     </div>`;
   };
 
@@ -1345,7 +1359,24 @@ export function createSidebar(
         (element) => sizes.get(element)?.inline ?? 0,
       ),
     );
-    const next: Readings = { height, header, row, row2, status, more, room: roomPx, due, width };
+    const dueLong = Math.max(
+      0,
+      ...[...surface.querySelectorAll('.todo-sb-due-long')].map(
+        (element) => sizes.get(element)?.inline ?? 0,
+      ),
+    );
+    const next: Readings = {
+      height,
+      header,
+      row,
+      row2,
+      status,
+      more,
+      room: roomPx,
+      due,
+      dueLong,
+      width,
+    };
     // This sidebar's first reading is drawn even where it is the one it was made with, so the plan
     // stops being provisional and a hold keeps it from here on.
     const first = !measuredHere;
@@ -1415,10 +1446,31 @@ export function createSidebar(
         mode === 'lists'
           ? [
               ...new Set(
-                lists.flatMap((list) => list.rows.filter((row) => !row.done).map(dueWord)),
+                lists.flatMap((list) =>
+                  list.rows.filter((row) => !row.done).map((row) => dueWord(row)),
+                ),
               ),
             ].filter(Boolean)
           : [];
+      duesLong =
+        mode === 'lists'
+          ? [
+              ...new Set(
+                lists.flatMap((list) =>
+                  list.rows
+                    .filter((row) => !row.done && row.due.overdue)
+                    .map((row) => dueWord(row, true)),
+                ),
+              ),
+            ].filter(Boolean)
+          : [];
+      // An overdue to-do says its day too in Default, under its title in two lines, and beside it
+      // where the title keeps its room with the longer word; Compact, and a sidebar not yet read,
+      // keep "Overdue" alone.
+      const datesShown =
+        densityOf(todos) !== 'compact' &&
+        !!readings &&
+        (!one || readings.room - readings.dueLong - DUE_GAP >= TWO_LINE_BELOW);
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const n = todayCount(lists);
@@ -1530,7 +1582,7 @@ export function createSidebar(
                               rows,
                               (row) =>
                                 mode === 'lists'
-                                  ? listDue(row)
+                                  ? listDue(row, datesShown)
                                   : todayMeta(model, row, block.key, !!block.tomorrow),
                               rowPx,
                               mode !== 'lists',

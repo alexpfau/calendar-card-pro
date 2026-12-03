@@ -5,6 +5,7 @@ import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EVENTS, FROZEN_NOW, WEATHER, buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import { GRID_DETAIL_ROWS } from '../src/calendar-card-pro';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -1766,6 +1767,27 @@ describe('all-day events go in the band, not the body', () => {
     expect(requireElement<HTMLElement>(container, '.grid-allday-band').style.gridTemplateRows).toBe(
       'repeat(2, auto)',
     );
+  });
+
+  it('makes a day\'s all-day "+N more" 44px tall under a finger, in a band row that grows with it', () => {
+    const coarse = (selector: string) =>
+      declarations(cardStyles.cssText)
+        .filter(
+          (d) => d.at.join() === '@media (pointer: coarse)' && d.selectors.join() === selector,
+        )
+        .map((d) => `${d.property}: ${d.value}`);
+    expect(coarse('.grid-more')).toEqual(['min-height: 44px']);
+    // A banner another day draws in the row the button holds keeps its own height, at the top.
+    expect(coarse('.grid-allday-band > .grid-banner')).toEqual(['align-self: start']);
+    // With a mouse it stays a banner's height: no declaration outside the touch media sets one.
+    expect(
+      declarations(cardStyles.cssText).filter(
+        (d) =>
+          d.selectors.join() === '.grid-more' &&
+          d.at.length === 0 &&
+          /^(min-|max-)?height$/.test(d.property),
+      ),
+    ).toEqual([]);
   });
 
   it('counts a banner in every day it spans where one of them keeps its one row', () => {
