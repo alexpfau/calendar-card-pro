@@ -146,7 +146,9 @@ export class Session {
     const config = this.host.config();
     if (this.lanesMemo?.from !== config) {
       const lanes = new Map<string, string | undefined>();
-      for (const list of this.lists()) {
+      // Every list, those the viewer's conditions hide included: a lane is the configuration's, so
+      // a list that shows later finds its lane here (backlog item 671).
+      for (const list of this.everyList()) {
         const lane = listLane(list.lane, config.entities);
         if (list.lane && lane === undefined) {
           this.kit.Logger.warn(

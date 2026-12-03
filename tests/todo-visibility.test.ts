@@ -236,7 +236,7 @@ describe('a list under visibility conditions (671)', () => {
     expect(at.fake.calls).toEqual([]);
   });
 
-  it('draws no lane of its own for a list its conditions hide', async () => {
+  it('draws no lane of its own for a list its conditions hide, and its to-dos in it once shown', async () => {
     const at = home('u-anna');
     const card = await mount(
       {
@@ -250,6 +250,9 @@ describe('a list under visibility conditions (671)', () => {
     expect(lanes()).not.toContain('Errands');
     await signIn(card, at, 'u-ben');
     expect(lanes()).toContain('Errands');
+    // Its to-dos too, not only the lane's head: the lane was the configuration's all along.
+    const cells = $$(card, '.lane-cell[data-lane="Errands"]').map((cell) => cell.textContent!);
+    expect(cells.some((cell) => cell.includes('Milk'))).toBe(true);
   });
 
   it('tells an open add form a list the viewer’s conditions now hide', async () => {

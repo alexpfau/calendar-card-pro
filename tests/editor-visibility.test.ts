@@ -557,8 +557,13 @@ describe("a list's Who Sees It (671)", () => {
         heading.textContent?.trim(),
       ),
     ).toContain('Who Sees It');
-    expect(EDITOR_STRINGS['todo_list.visibility.helper']).toContain(
-      'Without any, it follows the conditions of the calendar it belongs to.',
+    const field = root.querySelector<HTMLElement>('.todo-list-page .entity-visibility')!;
+    // Its helper is the list's, said once: behind the head row's ⓘ, which describes the field.
+    expect(root.querySelector('.todo-list-page .entity-visibility-helper')).toBeNull();
+    const helper = root.querySelector(`#${field.getAttribute('aria-describedby')}`);
+    expect(helper?.textContent?.trim()).toBe(
+      'Shows this list only while all of these conditions hold. Without any, it follows the ' +
+        'conditions of the calendar it belongs to. Not applied while you edit the card.',
     );
   });
 

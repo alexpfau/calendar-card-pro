@@ -196,6 +196,8 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
   const strings = () => session.strings();
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
   const { key, keys, list, tomorrow = false } = spec;
+  /** The list each of its rows was last seen on, so a row whose list leaves the model is known. */
+  const listOf = new Map<string, string>();
   let status = '';
   /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
   let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
@@ -299,14 +301,20 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       // A row completed here leaves once Home Assistant's list shows it done; one completed
       // elsewhere leaves at once, and a deleted one is gone (`leftPeek`). One whose list the filter
       // hides leaves too (backlog item 670).
-      const rows = keys
-        .map((each) => findRow(now, each))
-        .filter((row): row is RowModel => !leftPeek(row));
-      // Every row it still held hidden by the filter: the peek closes rather than say "All done",
+      const found = keys.map((each) => findRow(now, each));
+      for (const row of found) if (row) listOf.set(row.key, row.listId);
+      const rows = found.filter((row): row is RowModel => !leftPeek(row));
+      // Every row it still held hidden, by the filter or by the viewer's conditions, which take its
+      // list out of the model too (backlog item 671): the peek closes rather than say "All done",
       // and its opener lets go of what it held for it.
       if (!rows.length) {
         const all = session.model();
-        if (keys.some((each) => !leftPeek(findRow(all, each))))
+        const gone = host.goneLists?.();
+        const hidden = (each: string) => {
+          const seen = listOf.get(each);
+          return seen !== undefined && gone?.has(seen) === true;
+        };
+        if (keys.some((each) => hidden(each) || !leftPeek(findRow(all, each))))
           queueMicrotask(() => host.closePeek());
       }
       const clock = session.clock();
