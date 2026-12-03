@@ -633,6 +633,7 @@ export class CalendarCardProEditor extends LitElement {
    * mode), so the cancel on disconnect cannot reach it: the YAML kept the preview, and Save
    * stored it. Heard on the way in, in the capture phase, the cancel is still taken. Where the
    * button's id or the shortcut changes nothing is heard and the editor behaves as it did.
+   * Listened for only while a Quick Setup or a split is open (`_syncLeaveHook`).
    *
    * @param ev - A press or a key, anywhere on the page
    */
@@ -647,10 +648,24 @@ export class CalendarCardProEditor extends LitElement {
     this._cancelQuickSetup();
   };
 
+  private _hearingLeave = false;
+
+  /**
+   * Hears the code editor's switch on the page for as long as a Quick Setup or a split is open and
+   * the editor is attached, and not otherwise. Called after every update, which every change to
+   * either session causes, and when the editor goes away.
+   */
+  private _syncLeaveHook(): void {
+    const hear = this.isConnected && (this._quickSetup !== undefined || this._split !== undefined);
+    if (hear === this._hearingLeave) return;
+    this._hearingLeave = hear;
+    const change = hear ? window.addEventListener : window.removeEventListener;
+    change.call(window, 'click', this._leaveForCode, true);
+    change.call(window, 'keydown', this._leaveForCode, true);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
-    window.addEventListener('click', this._leaveForCode, true);
-    window.addEventListener('keydown', this._leaveForCode, true);
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
     // putting it back without a new configuration: Lit draws a reattached element only when
     // asked, and `updated` is where the editor writes an upgrade the code editor's YAML needs,
@@ -697,8 +712,7 @@ export class CalendarCardProEditor extends LitElement {
     // that has not been made, so the preview is never what is kept. For the code editor that is
     // too late to be honored: see `_leaveForCode`.
     this._cancelSplit(false);
-    window.removeEventListener('click', this._leaveForCode, true);
-    window.removeEventListener('keydown', this._leaveForCode, true);
+    this._syncLeaveHook();
     awaitingConditionsEditor.delete(this);
     // The warm-up's search ends here, and starts again should the editor come back.
     this._endWarmUp();
@@ -866,6 +880,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   protected override updated(): void {
+    this._syncLeaveHook();
     // A switch row is fitted once Home Assistant has drawn it, as the observer reports its size.
     this._watchSizes();
     // A title that is a template is rendered by Home Assistant, which says what is wrong with it.

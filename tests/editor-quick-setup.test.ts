@@ -10,7 +10,7 @@
  * next unrelated edit keeps every line the story wrote.
  */
 import { mdiCreation } from '@mdi/js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CARD,
@@ -24,6 +24,7 @@ import {
   mountEditor,
   openPanels,
 } from './helpers/editor-host';
+import { trackWindowListeners } from './helpers/window-listeners';
 import * as Config from '../src/config/config';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { storyById } from '../src/rendering/editor/stories';
@@ -100,7 +101,10 @@ function hints(editor: EditorHost): string[] {
   return all.slice(0, -1);
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
 
 describe('Quick Setup', () => {
   it('is offered on a fresh card as a banner with Dismiss, and always under More', async () => {
@@ -346,6 +350,45 @@ describe('Quick Setup', () => {
 
     expect(editor.isConnected).toBe(false);
     expect(frame.value).toEqual(OPENING);
+  });
+
+  it('listens for the code editor’s switch only while Quick Setup is open', async () => {
+    const hearing = trackWindowListeners();
+    const { editor } = await mount();
+    const mine = (editor as unknown as { _leaveForCode: unknown })._leaveForCode;
+    const heard = ['click', 'keydown'];
+    expect(hearing(mine)).toEqual([]);
+
+    await click(editor, '[data-quick-setup-open]');
+    expect(hearing(mine)).toEqual(heard);
+    await click(editor, '[data-story="family_hub"]');
+    expect(hearing(mine)).toEqual(heard);
+    await click(editor, '[data-quick-setup-cancel]');
+    expect(hearing(mine)).toEqual([]);
+
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="family_hub"]');
+    editor.remove();
+    expect(hearing(mine)).toEqual([]);
+    document.body.append(editor);
+    await editor.updateComplete;
+    expect(hearing(mine)).toEqual(heard);
+  });
+
+  it('stops listening once Quick Setup is applied', async () => {
+    const hearing = trackWindowListeners();
+    const { editor } = await mount();
+    const mine = (editor as unknown as { _leaveForCode: unknown })._leaveForCode;
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="family_hub"]');
+    await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-apply]');
+
+    expect(step(editor)).toBeUndefined();
+    expect(hearing(mine)).toEqual([]);
   });
 
   it('does the same for the shortcut, and for nothing else', async () => {
