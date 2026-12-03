@@ -140,10 +140,14 @@ const cardKit = (): TodoKit => ({
 });
 
 const loads = new Map<string, Promise<TodoRuntime>>();
+/** How many loads of each URL and kit version have failed, which a retry's URL counts. */
+const failures = new Map<string, number>();
 
 /**
  * The runtime `todos.js` builds, loaded once per URL and kit version, however many cards ask.
- * A failed or refused load is forgotten, so the next card to ask tries again.
+ * A failed or refused load is forgotten, so the next card to ask tries again, under a URL of its
+ * own (`todos_retry=N` after the card's query): WebKit, and older Chromium, keep a failed module
+ * fetch for the page's life and refuse the same URL again without fetching it.
  *
  * @param url - From {@link todosModuleUrl}
  * @param load - How a module is fetched; a test passes its own
@@ -158,13 +162,18 @@ export function loadTodos(
   const key = `${url} ${KIT_VERSION}`;
   let runtime = loads.get(key);
   if (!runtime) {
-    runtime = load(url).then((module) => {
+    const tries = failures.get(key) ?? 0;
+    const href = tries ? `${url}${url.includes('?') ? '&' : '?'}todos_retry=${tries}` : url;
+    runtime = load(href).then((module) => {
       if (module.VERSION !== VERSION.CURRENT || module.KIT_VERSION !== KIT_VERSION) {
         throw new Error(`todos.js ${module.VERSION}/${module.KIT_VERSION} refused`);
       }
       return module.install(kit());
     });
-    runtime.catch(() => loads.delete(key));
+    runtime.catch(() => {
+      loads.delete(key);
+      failures.set(key, tries + 1);
+    });
     loads.set(key, runtime);
   }
   return runtime;

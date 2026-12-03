@@ -120,6 +120,28 @@ describe('loading todos.js', () => {
     await expect(Loader.loadTodos(where, load, kit)).resolves.toBeDefined();
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it('tries again under a URL of its own, the card’s query kept, as WebKit refuses a failed one (backlog item 646)', async () => {
+    const where = fresh();
+    const load = vi
+      .fn<(href: string) => Promise<Module>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(fakeModule());
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(Loader.loadTodos(where, load, kit)).rejects.toThrow('offline');
+      await Promise.resolve();
+    }
+    await expect(Loader.loadTodos(where, load, kit)).resolves.toBeDefined();
+    expect(load.mock.calls.map(([href]) => href)).toEqual([
+      where,
+      `${where}&todos_retry=1`,
+      `${where}&todos_retry=2`,
+    ]);
+    // Loaded, every card asking for it is given the same runtime, fetching nothing more.
+    await Loader.loadTodos(where, load, kit);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe('the module', () => {
