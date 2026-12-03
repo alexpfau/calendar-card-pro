@@ -3,7 +3,7 @@
   #text "\n          "
   #comment "?lit$#$"
   #text "\n          "
-  <div class="day-panel-head" style="--ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-color: var(--primary-color, #03a9f4)">
+  <div class="day-panel-head" data-sheet-drag="" style="--ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-color: var(--primary-color, #03a9f4)">
     #text "\n            "
     <h2 class="day-panel-title" id="day-panel-title">
       #text "\n              "

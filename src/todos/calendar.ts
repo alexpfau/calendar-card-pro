@@ -967,7 +967,6 @@ export function createCalendar(
       taken,
       hidden: day?.hidden.length ?? 0,
       more: day?.more ?? false,
-      moreLines: cell.layout.moreLines,
     };
   };
 

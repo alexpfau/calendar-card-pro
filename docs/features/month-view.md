@@ -182,8 +182,7 @@ you choose others, or twelve with the toolbar. Anywhere else the card's own
 [`card_height`](/features/layout-appearance#card-dimensions-scrolling) sets the whole card's
 height, by default `632px`, or `760px` with the toolbar, and `card_height` in `month:` sets one for
 Month alone. At the default text sizes either default leaves a day four lines under its date, the
-last of a busy day being "+N more". On a touch screen a wide month's "+N more" takes two lines, so
-a finger has room to hit it, and a day shows one event fewer above it.
+last of a busy day being "+N more".
 
 ```yaml
 # On a Sections dashboard: the month fills its rows
@@ -347,8 +346,7 @@ See [How Tall the Month Is](#how-tall-the-month-is) for the heights and the maxi
 When the card is [opened full size](/features/actions#opening-the-card-full-size), the list shows
 every event of the day instead and scrolls them, while the weeks above it stay where they are. A
 "+N more" with an arrow floats at its foot while events are still below, and a tap on it scrolls
-down. On a touch screen it stands in a strip of its own under the list, so it never covers an
-event.
+down.
 
 - **Times sit beside the titles**, whatever `time_position` says, as a phone's day list puts them:
   a row is a line shorter, and the times line up at its end.
@@ -361,7 +359,7 @@ event.
   [event details](/features/actions#event-details) a tap on an event opens; see
   [below](#options-that-do-nothing-in-month-view).
 - **"+N more" is a button** in the tab order, after the month. Closing the panel it opens brings
-  you back to it. On a touch screen it is 44px tall, and a day's list fits its rows around it.
+  you back to it.
 
 The panel "+N more" opens, here or on a wide month, lists a day the same way, without the one-line
 limit.

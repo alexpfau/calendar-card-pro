@@ -1375,41 +1375,10 @@ describe('the list fitted to its room', () => {
     expect(rule(':host([in-overlay]) ha-card:has(.month-day-list-rows.scrolls)')).toEqual([
       'padding-bottom: 0',
     ]);
-    // Under a finger the day's "+N more" is 44px tall, and the card fits the rows around it.
-    const coarse = (selector: string) =>
-      declarations(cardStyles.cssText)
-        .filter(
-          (d) => d.at.join() === '@media (pointer: coarse)' && d.selectors.join() === selector,
-        )
-        .map((d) => `${d.property}: ${d.value}`);
-    expect(coarse('.month-day-list-more')).toEqual([
-      'display: flex',
-      'align-items: center',
-      'min-height: 44px',
-      'padding-block: 0',
-    ]);
-    // With a mouse the pill floats just above where the rows come to rest, as it always did.
-    expect(rule('.month-day-list-below')).toEqual(
-      expect.arrayContaining([
-        'position: absolute',
-        'bottom: calc(var(--calendar-card-overlay-foot, 0px) + 8px)',
-      ]),
+    // Its pill floats just above where the rows come to rest.
+    expect(rule('.month-day-list-below')).toContain(
+      'bottom: calc(var(--calendar-card-overlay-foot, 0px) + 8px)',
     );
-    expect(rule('.month-day-list-below-slot')).toEqual(['display: contents']);
-    expect(rule('.month-day-list-below[data-idle]')).toEqual(['visibility: hidden']);
-    // Under a finger it stands in a strip of its own under the box, in the flow, so no row
-    // scrolls under it; the list keeps room for its header, a row, the strip and the foot, and the
-    // box for a row, so a short overlay scrolls the card rather than collapsing the box.
-    expect(coarse('.month-day-list-below')).toEqual(['position: static', 'margin: 0']);
-    expect(coarse('.month-day-list-below-slot')).toContain('min-height: 44px');
-    expect(coarse('.month-day-list-rows.scrolls')).toEqual([
-      'padding-block-end: 0',
-      'min-height: 44px',
-    ]);
-    expect(coarse('.month-day-list.scrolls')).toEqual([
-      'padding-block-end: var(--calendar-card-overlay-foot, 0px)',
-      'min-height: calc( var(--calendar-card-month-list-min, calc(2.4em + 33px)) + 44px + 44px + var(--calendar-card-overlay-foot, 0px) )',
-    ]);
     expect(rule('.month-day-list-rows.scrolls:focus-visible')).toEqual([
       'outline: 2px solid var(--calendar-card-line-color-vertical)',
       'outline-offset: -2px',

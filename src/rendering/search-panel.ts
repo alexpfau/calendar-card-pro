@@ -103,6 +103,12 @@ const PANEL_WIDTH = 440;
  */
 const MIN_ROOM = 240;
 
+/**
+ * The room under the magnifier that is enough to stay there: the field and about a result. With
+ * less the panel moves up over the magnifier instead (`hangIn`).
+ */
+const MIN_STAND = 140;
+
 /** How long typing has to pause before the count is announced, as in Home Assistant's search. */
 const ANNOUNCE_AFTER_MS = 500;
 
@@ -190,10 +196,12 @@ function kept(room: number): number {
 
 /**
  * Where a hanging panel stands in the part of the screen in sight now: where it opened, reaching
- * to the foot of what is in sight below the magnifier, or to its top above it. Where an on-screen
- * keyboard leaves it less room there than it keeps, it moves away from the magnifier as far as it
- * must to keep that room (`keepInView`), and no further, so where it stands depends on what is
- * in sight alone, not on how many results it lists.
+ * to the foot of what is in sight below the magnifier, or to its top above it. A panel below the
+ * magnifier stays under it, its results scrolling in what the keys leave, for as long as that is
+ * `MIN_STAND` or more, so it never opens from the app's top bar instead. Where an on-screen
+ * keyboard leaves less, or the panel is above the magnifier, it moves away from the magnifier as
+ * far as it must to keep the room it opened with (`keepInView`), and no further, so where it
+ * stands depends on what is in sight alone, not on how many results it lists.
  *
  * @param hung - Where it hangs (`hangFrom`)
  * @param room - The part of the screen in sight now
@@ -202,6 +210,12 @@ function kept(room: number): number {
  */
 export function hangIn(hung: Hang, room: Shell.Room, height: number): Hung {
   const { opened, keeps } = hung;
+  if (opened.arrow?.side === 'top') {
+    const stays = room.bottom - Shell.MARGIN - opened.top;
+    if (stays >= MIN_STAND && opened.top >= room.top + Shell.MARGIN) {
+      return { place: opened, maxHeight: stays };
+    }
+  }
   const { left, top, arrow } = Shell.keepInView(opened, keeps, keeps, room);
   if (arrow?.side === 'bottom') {
     const foot = Math.min(top + keeps, room.bottom - Shell.MARGIN);
@@ -328,6 +342,11 @@ export class SearchPanel extends Shell.PopoverShell {
   private _close(): void {
     if (this._closing || !this._params) return;
     this._finish();
+  }
+
+  protected override _dismiss(): boolean {
+    this._close();
+    return true;
   }
 
   //---------------------------------------------------------------------------
