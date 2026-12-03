@@ -279,8 +279,17 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(296_000);
-    // Both lines meeting moved the ceiling last, from 292,000 to 296,000: feature/v6.2's render
+    expect(saved).toBeLessThan(306_000);
+    // The lanes' ledger moved the ceiling last, from 296,000 to 306,000 (backlog item 619):
+    // feature/v6.2's notes on the band, the lines and the rail each standing in the middle of its
+    // gap, on the quiet rule between days, on a date's ground reaching past what stands between two
+    // dates while the lanes scroll, and on the lines starting under the band's rule, merged onto
+    // feature/v7.0, and the carry's own: the band taking the docked sidebar's corners, and a lane
+    // starting later by what a to-do's ring reaches past an accent bar. feature/v7.0 read 295,731 at
+    // a13f5cc6 before it; with both the reading went to 302,757, taken with stripComments after the
+    // last comment was written.
+    //
+    // Both lines meeting moved the ceiling before that, from 292,000 to 296,000: feature/v6.2's render
     // fixes merged onto feature/v7.0's hovers, each paragraph below written for one side. The
     // reading went to 292,992 with feature/v6.2 at e15db261 merged onto feature/v7.0 at f822f137,
     // taken with stripComments after the last comment was written.
