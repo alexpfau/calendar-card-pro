@@ -39,7 +39,9 @@ import type * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors';
 import { listLane, normalizeTodoLists, resolveLinks } from '../../todos/config';
+import { isTodoListId as isListId } from '../../todos/id';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
+import { FEATURE as LIST_FEATURE } from '../../todos/writes';
 import * as Helpers from '../../utils/helpers';
 import { buildLanes, canonicalEntries, laneKey, laneUniverse, listLanes } from '../../utils/lanes';
 
@@ -62,18 +64,7 @@ export interface ListRow {
 /** The fields a list's page edits, each a member of its entry. */
 export const LIST_FIELDS = ['name', 'color', 'show_in_calendar', 'lane', 'link_calendar'] as const;
 
-/** A list's capabilities, as Home Assistant's `supported_features` bits name them. */
-export const LIST_FEATURE = {
-  create: 1,
-  delete: 2,
-  update: 4,
-  move: 8,
-  date: 16,
-  datetime: 32,
-  notes: 64,
-} as const;
-
-const TODO_ID = /^todo\.[a-z0-9_]+$/;
+export { isListId };
 
 /**
  * `todo_lists` as a list of entries: a single string is one, any other value none.
@@ -94,16 +85,6 @@ export function entriesOf(value: unknown): unknown[] {
  */
 export function entityOf(entry: unknown): unknown {
   return Helpers.isConfigBlock(entry) ? entry.entity : entry;
-}
-
-/**
- * Whether a value is a `todo.*` entity id the card reads as a list.
- *
- * @param value - Anything
- * @returns `true` for a list's id
- */
-export function isListId(value: unknown): value is string {
-  return typeof value === 'string' && TODO_ID.test(value);
 }
 
 /**
@@ -167,23 +148,6 @@ export function moveList(state: TodoListState, entity: string, to: number): Todo
   return {
     todo_lists: placed.map((index) => state.todo_lists[index]),
     keys: placed.map((index) => state.keys[index]),
-  };
-}
-
-/**
- * Removes a list: every entry naming it.
- *
- * @param state - The lists
- * @param entity - The list to remove
- * @returns The lists without it
- */
-export function removeList(state: TodoListState, entity: string): TodoListState {
-  const kept = state.todo_lists.flatMap((entry, index) =>
-    entityOf(entry) === entity ? [] : [index],
-  );
-  return {
-    todo_lists: kept.map((index) => state.todo_lists[index]),
-    keys: kept.map((index) => state.keys[index]),
   };
 }
 

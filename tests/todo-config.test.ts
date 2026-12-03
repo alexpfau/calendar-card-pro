@@ -6,13 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as Config from '../src/config/config';
-import {
-  NO_TODOS,
-  filterableIds,
-  hasTodoLists,
-  resolveTodoSetup,
-  todoListIds,
-} from '../src/config/todo-config';
+import { NO_TODOS, filterableIds, resolveTodoSetup, todoListIds } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
 import * as Logger from '../src/utils/logger';
@@ -220,7 +214,6 @@ describe('resolveTodoSetup', () => {
   ])('gives a card without lists the frozen no-list setup, silently: %s', (_name, raw) => {
     const setup = setupOf({ entities: ['calendar.anna'], ...raw });
     expect(setup).toBe(NO_TODOS);
-    expect(hasTodoLists(setup)).toBe(false);
     expect(Object.isFrozen(setup)).toBe(true);
     expect(Logger.warn).not.toHaveBeenCalled();
   });

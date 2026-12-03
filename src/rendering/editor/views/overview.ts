@@ -94,59 +94,6 @@ export interface DisplayChoice {
   readonly image?: string;
 }
 
-/**
- * Starting Layout: a row per layout, as Quick Setup draws its examples: a native radio, the
- * layout's picture, its name over its description, then the helper line. Its frame's heading
- * already says its name, so the legend is read and not seen.
- *
- * @param label - The group's name
- * @param helper - The line under it
- * @param choices - The layouts
- * @param value - The layout the card displays
- * @param onPick - A layout was chosen
- * @returns The group
- */
-export function displayControl(
-  label: string,
-  helper: string | undefined,
-  choices: ReadonlyArray<DisplayChoice>,
-  value: string,
-  onPick: (view: string) => void,
-): TemplateResult {
-  return html`<fieldset class="displays">
-    <legend class="visually-hidden">${label}</legend>
-    <div class="display-choices">
-      ${choices.map(
-        (choice) =>
-          html`<label class="display-choice">
-            <input
-              type="radio"
-              name="view"
-              value=${choice.value}
-              data-focus=${`view:${choice.value}`}
-              .checked=${
-                // Compared with the radio as it is, so a press the editor did not take leaves no
-                // other radio checked.
-                live(choice.value === value)
-              }
-              @change=${() => onPick(choice.value)}
-            />
-            ${choice.image ? html`<img class="display-image" src=${choice.image} alt="" />` : nothing}
-            <span class="display-text">
-              <span class="display-label">${choice.label}</span>
-              ${
-                choice.description
-                  ? html`<span class="display-description">${choice.description}</span>`
-                  : nothing
-              }
-            </span>
-          </label>`,
-      )}
-    </div>
-    ${helper ? html`<p class="hint">${helper}</p>` : nothing}
-  </fieldset>`;
-}
-
 /** One layout's row under Layouts. */
 export interface LayoutChoice extends DisplayChoice {
   /** The settings button's accessible name: "Grid Settings". */

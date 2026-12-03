@@ -9,6 +9,7 @@
  */
 
 import type { SwitcherWrite } from './chips';
+import { entityOf, entriesOf } from './todo-list';
 import { NO_TODOS, todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS } from '../../config/views';
@@ -24,27 +25,6 @@ export interface ListsBefore {
   readonly had: boolean;
   /** What it wrote, where it did. */
   readonly value?: unknown;
-}
-
-/**
- * The YAML's `todo_lists` as a list of entries: a single string is one, any other value none.
- *
- * @param value - `todo_lists` as written
- * @returns Its entries, as written
- */
-function entriesOf(value: unknown): unknown[] {
-  if (typeof value === 'string') return [value];
-  return Array.isArray(value) ? [...value] : [];
-}
-
-/**
- * The entity an entry names, whichever form it is written in.
- *
- * @param entry - One entry as written
- * @returns The entity, or `undefined`
- */
-function entityOf(entry: unknown): unknown {
-  return Helpers.isConfigBlock(entry) ? entry.entity : entry;
 }
 
 /**

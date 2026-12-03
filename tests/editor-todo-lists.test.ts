@@ -427,23 +427,18 @@ describe('the To-do Lists block', () => {
       todo_lists: ['todo.groceries', 7, 'todo.chores', { entity: 'todo.chores', name: 'Old' }],
       keys: [12, 11, 10, 13],
     });
-    expect(TodoList.removeList(state, 'todo.chores')).toEqual({
-      todo_lists: [7, 'todo.groceries'],
-      keys: [11, 12],
-    });
   });
 
-  it('removes a list from its ⋮, as one step, leaving a line with Undo where its row was', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
-      hass: hass(),
-    });
+  it('removes all entries for a list from its ⋮, keeping other entries and an Undo', async () => {
+    const stored = ['todo.chores', 7, 'todo.groceries', { entity: 'todo.chores', name: 'Old' }];
+    const editor = await mountEditor(card({ todo_lists: stored }), { hass: hass() });
     await press(editor, 'more:todo:0');
     await press(editor, 'strip:todo:0:remove');
-    expect(written(editor)).toEqual(['todo.groceries']);
+    expect(written(editor)).toEqual([7, 'todo.groceries']);
     const bar = editor.shadowRoot!.querySelector('[data-heading="todo_lists"] [data-status-bar]');
     expect(bar?.textContent).toContain('Removed Chores');
     await press(editor, 'status-undo');
-    expect(written(editor)).toEqual(['todo.chores', 'todo.groceries']);
+    expect(written(editor)).toEqual(stored);
   });
 });
 

@@ -5,10 +5,11 @@
  *
  * Read by `todos.js`, which only a card with lists loads, and by the editor; never by the card's
  * eager bundle, which decides only what a card must know before `todos.js` arrives
- * (`config/todo-config.ts`). It imports nothing from the card at run time, so `todos.js` stays
- * free of the card's modules: a warning goes through the function its caller passes.
+ * (`config/todo-config.ts`). It shares the id predicate with the eager card but keeps warnings
+ * behind a function its caller passes, so `todos.js` does not need the card's logger.
  */
 
+import { isTodoListId } from './id';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
 
@@ -54,8 +55,6 @@ export type ResolvedTodos = Types.ResolvedTodosConfig;
 
 /** Where a warning goes; the card's `Logger.warn` in `todos.js`, nowhere in the editor. */
 export type Warn = (message: string, about: unknown) => void;
-
-const TODO_ID = /^todo\.[a-z0-9_]+$/;
 
 /** A calendar's entity id, as `link_calendar` names one. */
 const CALENDAR_ID = /^calendar\.[a-z0-9_]+$/;
@@ -105,7 +104,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     const { entity, name, color, show_in_calendar: onDays, lane } = entry;
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
-    if (typeof entity !== 'string' || !TODO_ID.test(entity)) {
+    if (!isTodoListId(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
       continue;
     }
