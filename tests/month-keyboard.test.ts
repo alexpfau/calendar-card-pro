@@ -945,6 +945,37 @@ describe('a search pick on a month', () => {
     expect(dialogs).toEqual([]);
   });
 
+  it('hands a timed banner the band leaves out to its day’s panel, as an all-day one', async () => {
+    // Timed events of two days are drawn as banners (`multiday_banners`), and the band's rows keep
+    // the last for "+N more": its events are counted there, whether they are all-day or not.
+    EVENTS = [
+      ...BASE_EVENTS,
+      ...['Away 1', 'Away 2', 'Away 3', 'Away 4'].map((summary) =>
+        timed(ANNA, summary, '2026-11-19', '09:00', '09:00', '2026-11-21'),
+      ),
+    ];
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: { allday_band_max_rows: 2 },
+    });
+    const drawn = [...root(card).querySelectorAll('.grid-banner')].map((banner) => text(banner));
+    const hidden = ['Away 1', 'Away 2', 'Away 3', 'Away 4'].find(
+      (name) => !drawn.some((shown) => shown.includes(name)),
+    );
+    expect(hidden).toBeDefined();
+    await pick(card, hidden!);
+
+    expect(ringed(root(card))).toEqual([]);
+    expect(
+      dialogs.map(({ dialogTag, dialogParams }) => [
+        dialogTag,
+        (dialogParams as DayPanelParams).title,
+      ]),
+    ).toEqual([[DAY_PANEL_TAG, 'Thursday, November 19, 2026']]);
+    expect(ringed(panel!.shadowRoot!)).toEqual([expect.stringContaining(hidden!)]);
+  });
+
   it('waits for the search panel to have gone before it opens the day’s', async () => {
     const card = await mount();
     const picking = card as unknown as Picking;

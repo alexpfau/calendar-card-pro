@@ -2022,6 +2022,20 @@ describe('the to-do popover', () => {
     expect(at.fake.calls).toHaveLength(1);
   });
 
+  it('sends nothing on the Return that commits an input method candidate in the add form’s title', async () => {
+    const at = home();
+    const { card, title, enter } = await addForm(at, 'Bins in');
+    title.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }),
+    );
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+
+    enter();
+    await settle([card]);
+    expect(at.fake.calls).toHaveLength(1);
+  });
+
   it('says in the card when an add it closed on goes unconfirmed (backlog item 584)', async () => {
     const at = home();
     const { card, root, enter } = await addForm(at, 'Bins in');

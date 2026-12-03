@@ -12031,10 +12031,13 @@ class CalendarCardPro extends LitElement {
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
+      // The band's events, as `sortDayEvents` takes them: all-day ones and timed ones drawn as a banner.
       const gridColumn =
         ringed.found && this.effectiveView === 'grid'
           ? days.findIndex((day) =>
-              day.events.some((event) => event._searchRing && !event.start.dateTime),
+              day.events.some(
+                (event) => event._searchRing && (!event.start.dateTime || event._gridBanner),
+              ),
             )
           : -1;
       this._searchRingGridDay =
