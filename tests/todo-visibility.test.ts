@@ -71,8 +71,11 @@ function home(user = 'u-anna') {
 type Home = ReturnType<typeof home>;
 
 let recorder: Recorder;
+/** Each popover a card asked Home Assistant to show. */
+let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
 
 beforeEach(() => {
+  requests = [];
   recorder = new Recorder();
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
@@ -96,6 +99,9 @@ async function mount(config: Record<string, unknown>, at: Home, width = 1200): P
     ...config,
   });
   card.hass = at.hass;
+  card.addEventListener('show-dialog', (ev) =>
+    requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+  );
   document.body.appendChild(card);
   await settle([card]);
   deliverWidth(card, width);
@@ -244,6 +250,33 @@ describe('a list under visibility conditions (671)', () => {
     expect(lanes()).not.toContain('Errands');
     await signIn(card, at, 'u-ben');
     expect(lanes()).toContain('Errands');
+  });
+
+  it('tells an open add form a list the viewer’s conditions now hide', async () => {
+    const at = home('u-ben');
+    const card = await mount(
+      { todo_lists: [CHORES, { entity: SHOPPING, visibility: BEN_ONLY }] },
+      at,
+    );
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
+    const request = requests[requests.length - 1];
+    const dialog = document.createElement(request.dialogTag) as Card & {
+      showDialog(params: unknown): void;
+    };
+    dialog.hass = at.hass;
+    dialog.showDialog(request.dialogParams);
+    document.body.appendChild(dialog);
+    await settle([dialog, card]);
+    const options = () =>
+      [...dialog.shadowRoot!.querySelectorAll<HTMLOptionElement>('select option')].map(
+        (option) => option.value,
+      );
+    expect(options()).toEqual([CHORES, SHOPPING]);
+    await signIn(card, at, 'u-anna');
+    await settle([dialog, card]);
+    expect(options()).toEqual([CHORES]);
   });
 
   it('shows every list while the card is being edited', async () => {

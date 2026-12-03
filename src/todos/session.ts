@@ -87,11 +87,12 @@ export class Session {
   }
 
   /**
-   * Tells the watchers, every open surface, where the filter's hidden lists changed since this was
-   * last asked (backlog item 670); the host is drawing already, so it is not asked to again.
+   * Tells the watchers, every open surface, where the filter's hidden lists, or those the viewer's
+   * visibility conditions hide, changed since this was last asked (backlog items 670, 671); the
+   * host is drawing already, so it is not asked to again.
    */
   noticeFilter(): void {
-    const key = this.host.hiddenLists().join('\n');
+    const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.host.goneLists()].join('\n')}`;
     const changed = this.filterKey !== undefined && this.filterKey !== key;
     this.filterKey = key;
     if (changed) for (const watcher of [...this.filterWatchers]) watcher();
