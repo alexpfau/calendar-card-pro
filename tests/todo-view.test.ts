@@ -1759,6 +1759,26 @@ describe('the to-do popover', () => {
     ]);
   });
 
+  it('leaves the Return that commits an input method candidate alone, as Safari sends it with keyCode 229', async () => {
+    const { at, card, root } = await details();
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Dust the bookshelves';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+
+    title.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }),
+    );
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'd1', rename: 'Dust the bookshelves' },
+    ]);
+  });
+
   it('keeps a title to one line of words that wraps, a pasted line break read as a space', async () => {
     const { at, card, root } = await details();
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
@@ -2272,6 +2292,20 @@ describe('the to-do popover', () => {
     await settle([card]);
     expect(text(root.querySelector('.foot'))).toContain('Not confirmed yet');
     expect(title.disabled).toBe(true);
+    enter();
+    await settle([card]);
+    expect(at.fake.calls).toHaveLength(1);
+  });
+
+  it('sends nothing on the Return that commits an input method candidate in the add form’s title', async () => {
+    const at = home();
+    const { card, title, enter } = await addForm(at, 'Bins in');
+    title.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }),
+    );
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+
     enter();
     await settle([card]);
     expect(at.fake.calls).toHaveLength(1);

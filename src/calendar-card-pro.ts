@@ -12171,14 +12171,29 @@ class CalendarCardPro extends LitElement {
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
+      // The band's events, as `sortDayEvents` takes them: all-day ones and timed ones drawn as a banner.
       const gridColumn =
         ringed.found && this.effectiveView === 'grid'
           ? days.findIndex((day) =>
-              day.events.some((event) => event._searchRing && !event.start.dateTime),
+              day.events.some(
+                (event) => event._searchRing && (!event.start.dateTime || event._gridBanner),
+              ),
             )
           : -1;
       this._searchRingGridDay =
         gridColumn < 0 ? null : { column: gridColumn, day: new Date(days[gridColumn].timestamp) };
+      // A timed event only a "+N" strip stands for is no event on screen, so there is no ring to wait
+      // for. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
+      // (`_gridRingMore`).
+      if (this.effectiveView === 'grid' && ringed.found) {
+        this._searchRingDrawn = GridRender.gridDrawsRing(
+          days,
+          this.effectiveConfig,
+          this._cascadeThresholds,
+          this._overflowStripPct,
+          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+        );
+      }
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;
       const narrowView = rowsStart && this._monthNarrowView(rowsStart, ringTarget);

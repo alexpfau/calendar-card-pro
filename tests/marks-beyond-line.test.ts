@@ -472,6 +472,12 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         'padding-inline': SUMMARY_ROOM,
         'margin-inline': `calc(-1 * ${SUMMARY_ROOM})`,
       },
+      // A list or column event's end keeps the room, at the title's size, so the box a scrolling
+      // title is clipped in ends at the event; tinted, the card writes the start side's 12px.
+      '.column-events > .event, td.event': {
+        'padding-inline-end':
+          'var(--calendar-card-event-text-end, var(--calendar-card-event-row-room))',
+      },
       // The separations a summary keeps from a badge beside it measure 12px from its text.
       '.summary:not(:only-child)': { 'margin-inline-end': `calc(12px - ${SUMMARY_ROOM})` },
       ".summary-row:dir(rtl) > .summary[dir='ltr']:not(:only-child), .summary-row:dir(ltr) > .summary[dir='rtl']:not(:only-child)":
@@ -665,12 +671,27 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       '2.4px',
       'max(2.4px, 1.5px, 1.5px, 1.5px)',
     ]);
-    // A size naming a custom property keeps the room of the box's own font: what it holds is
-    // known only at layout, and a percentage there would make the padding a share of the box's
-    // width, and the time beside a cut title placed by another share.
+    // A size naming a custom property is multiplied as it is, so the room is the same length on the
+    // event as on its title: 0.125em of the event's own font was 2px against a 24px title's 3px.
     expect(
       rooms({ event_font_size: 'var(--event-size)', time_font_size: 'var(--x, 14px)' }),
-    ).toEqual(['0.125em', 'max(0.125em, 0.125em, 1.5px, 1.5px)']);
+    ).toEqual([
+      'calc(0.125 * (var(--event-size)))',
+      'max(var(--calendar-card-event-room, 0.125em), var(--calendar-card-time-room, 0.125em), 1.5px, 1.5px)',
+    ]);
+    // Each such size's room is a property of its own, read with a fallback in the combination: a
+    // size naming a property that is not set is invalid where it is used, and in one max() it took
+    // the other fonts' rooms with it (a 32px title's crop padding fell from 4px to 2px).
+    const properties = generateCustomPropertiesObject(
+      buildConfig({ event_font_size: '32px', time_font_size: 'var(--missing-size)' }),
+    );
+    expect(properties['--calendar-card-grid-text-inline-room']).toBe(
+      'max(4px, var(--calendar-card-time-room, 0.125em), 1.5px, 1.5px)',
+    );
+    expect(properties['--calendar-card-time-room']).toBe('calc(0.125 * (var(--missing-size)))');
+    expect(Object.keys(properties).filter((name) => name.endsWith('-room'))).not.toContain(
+      '--calendar-card-event-room',
+    );
   });
 
   it('is kept by every box that cuts its inline axis around event text, every other one named', () => {

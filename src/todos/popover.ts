@@ -12,6 +12,7 @@
 import type { TemplateResult } from 'lit';
 
 import type { Intent } from './checkoff';
+import { isComposing } from './composition';
 import { type Due, NO_DUE } from './due';
 import type { ListModel, Model, RowModel } from './model';
 import {
@@ -925,7 +926,7 @@ export function itemSession(
                       update();
                     }}
                     @keydown=${(ev: KeyboardEvent) => {
-                      if (ev.key === 'Enter' && !ev.isComposing) {
+                      if (ev.key === 'Enter' && !isComposing(ev)) {
                         ev.preventDefault();
                         save(closeIt);
                       }
@@ -1401,7 +1402,7 @@ export function addSession(
                 update();
               }}
               @keydown=${(ev: KeyboardEvent) => {
-                if (ev.key === 'Enter' && !ev.isComposing) {
+                if (ev.key === 'Enter' && !isComposing(ev)) {
                   ev.preventDefault();
                   submit(closeIt);
                 }

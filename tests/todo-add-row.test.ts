@@ -590,6 +590,9 @@ describe('sending', () => {
     await type(card, field(card), 'Bins in');
     await key(card, field(card), 'Enter', { isComposing: true });
     expect(at.fake.calls).toEqual([]);
+    // Safari's committing Return: composing is already false, and keyCode is 229.
+    await key(card, field(card), 'Enter', { keyCode: 229 });
+    expect(at.fake.calls).toEqual([]);
   });
 
   it('adds a time from the menu, in the card’s clock, or one picked', async () => {
@@ -657,6 +660,9 @@ describe('sending', () => {
     ]);
     expect([$(card, '.todo-add-time'), pickers(card)]).toEqual([time, ['Tomorrow', '[time]']]);
     await typeKeys(card, time, [['ArrowDown', '09:30']]);
+    // Safari's committing Return (keyCode 229) takes nothing: it is the input method's.
+    const committed = await key(card, time, 'Enter', { keyCode: 229 });
+    expect([committed.defaultPrevented, pickers(card)]).toEqual([false, ['Tomorrow', '[time]']]);
     const ev = await key(card, time, 'Enter');
     expect([ev.defaultPrevented, pickers(card)]).toEqual([true, ['Tomorrow', '9:30']]);
     expect(card.shadowRoot!.activeElement).toBe(picker(card, 'time'));

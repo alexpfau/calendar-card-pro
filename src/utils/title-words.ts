@@ -139,6 +139,27 @@ export function titleDirection(title: string): 'ltr' | 'rtl' | undefined {
 }
 
 /**
+ * Breaking whitespace after a character, ahead of an emoji, a flag or a keycap (`1️⃣`, whose
+ * base is a digit, `#` or `*` and which has no emoji property of its own). Matched with the
+ * character before it rather than a lookbehind, which Safari cannot parse before 16.4 (#735),
+ * and so that a title opening in a space keeps its space collapsing as it did.
+ */
+const SPACE_BEFORE_EMOJI =
+  /(\S)[^\S\u00A0\u2007\u202F]+(?=[\p{Extended_Pictographic}\p{Regional_Indicator}]|[0-9#*]\uFE0F?\u20E3)/gu;
+
+/**
+ * A title with the space before each emoji made a no-break space, so an emoji wraps with the word
+ * before it and is never left alone on a line of its own, as "Party 🎉" was where it just did not
+ * fit. Not for grid titles, which wrap between words they draw as units of their own.
+ *
+ * @param title - The title as it is shown
+ * @returns The title, the same to read
+ */
+export function keepEmojiWithWord(title: string): string {
+  return title.replace(SPACE_BEFORE_EMOJI, '$1\u00A0');
+}
+
+/**
  * Split a title into the words it may wrap between.
  *
  * @param title - The title as it is shown
