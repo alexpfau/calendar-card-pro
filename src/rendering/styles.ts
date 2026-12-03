@@ -48,8 +48,8 @@ function cardAccentColor(config: Types.Config): string {
     : String(Config.DEFAULT_CONFIG.accent_color);
 }
 
-/** A value that names something substituted at layout: a custom property, or an attribute. */
-const SUBSTITUTED = /(?:^|[^\w-])(?:var|attr)\(/i;
+/** A value that names an attribute, which no multiplication can follow. */
+const ATTRIBUTE = /(?:^|[^\w-])attr\(/i;
 
 /**
  * The share of `size` a box keeps as room at its inline edges for text set in that size, as a
@@ -58,16 +58,39 @@ const SUBSTITUTED = /(?:^|[^\w-])(?:var|attr)\(/i;
  *
  * Every size the card accepts is rewritten as a length first, as the date column's is: a
  * percentage anywhere in it as the em it is, a keyword as the length it stands for, and an
- * !important dropped. A size that names a custom property is the exception, because what it
- * holds is not known until layout, and a percentage there would make the padding a share of the
- * box's width and place the time beside a cut title by another share again. That size keeps
- * 0.125em of the box's own font, the room the box keeps for text of its own.
+ * !important dropped. A size that names a custom property is multiplied as it is, so the room is
+ * the same length on every element, the title's own and the event around it: 0.125em of the box's
+ * own font was a share of the wrong font wherever the property holds a length in another size
+ * than the box's, and left the box that clips a scrolling title 1px outside its event. What it
+ * cannot follow is a property holding a percentage or a keyword, which its own font-size reads
+ * and padding does not: there the room is a share of the box's width.
  *
  * @param size - A font size option, as `toValidFontSize` leaves it
  * @returns A length for padding and positioning
  */
 function inlineRoom(size: string): string {
-  return SUBSTITUTED.test(size) ? '0.125em' : ViewConfig.scaleFontSize(size, 0.125);
+  return ATTRIBUTE.test(size) ? '0.125em' : ViewConfig.scaleFontSize(size, 0.125);
+}
+
+/** The fonts a grid block's rows are set in, which the room of the part a covering block leaves follows. */
+const GRID_TEXT_FONTS = ['event', 'time', 'location', 'description'] as const;
+
+/**
+ * One font's term of the room for a grid block's rows. A size naming a custom property is
+ * written to a property of its own and read with a fallback: one holding a value the multiplication
+ * cannot take, or not set at all, is invalid where it is used, and in the `max()` beside the other
+ * terms it would have taken them with it.
+ *
+ * @param name - The font, as its option names it
+ * @param size - Its size
+ * @param extra - Where the property of a size naming a custom property is written
+ * @returns The term
+ */
+function sizeRoom(name: string, size: string, extra: Record<string, string>): string {
+  const room = inlineRoom(size);
+  if (!/var\(/i.test(size)) return room;
+  extra[`--calendar-card-${name}-room`] = room;
+  return `var(--calendar-card-${name}-room, 0.125em)`;
 }
 
 /**
@@ -149,6 +172,8 @@ function dateColorProperties(config: Types.Config): Record<string, string> {
  * @returns CSS custom property names mapped to values.
  */
 export function generateCustomPropertiesObject(config: Types.Config): Record<string, string> {
+  // The rooms of a size naming a custom property, each in a property of its own (`sizeRoom`).
+  const extra: Record<string, string> = {};
   const props: Record<string, string> = {
     '--calendar-card-background-color': config.background_color,
     '--calendar-card-font-size-weekday': config.weekday_font_size,
@@ -218,14 +243,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
     // that holds it, and the largest of the four a grid block's rows are set in, for the part of
     // the block a block covering it leaves. Each is a length in the parent's font, as the size is.
     '--calendar-card-event-inline-room': inlineRoom(config.event_font_size),
-    '--calendar-card-grid-text-inline-room': `max(${[
-      config.event_font_size,
-      config.time_font_size,
-      config.location_font_size,
-      config.description_font_size,
-    ]
-      .map(inlineRoom)
-      .join(', ')})`,
+    '--calendar-card-grid-text-inline-room': `max(${GRID_TEXT_FONTS.map((name) => sizeRoom(name, config[`${name}_font_size` as const], extra)).join(', ')})`,
     // How much of the 0.2em under a labeled title is a margin, outside the cut, rather than
     // padding inside it. All of it with a limit, so no piece of a hidden line shows there; none
     // without one, where nothing is hidden and a mark below the line keeps the room.
@@ -367,6 +385,9 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
   if (config.event_background_opacity > 0) {
     props['--calendar-card-event-accent-side-radius'] = 'var(--calendar-card-event-border-radius)';
     props['--calendar-card-event-accent-bar-inset'] = '4px';
+    // A list or column event's text stops this far short of the tint's end, as it starts 12px past the
+    // bar; see `.column-events > .event` in the stylesheet.
+    props['--calendar-card-event-text-end'] = '12px';
     if (ColorMix.supportsColorMix()) {
       props['--calendar-card-event-wash-hover'] =
         'color-mix(in srgb, currentColor 6%, transparent)';
@@ -399,6 +420,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
     props[property] = ColorMix.floorColor(value);
   }
 
+  Object.assign(props, extra);
   return props;
 }
 
@@ -2744,6 +2766,20 @@ export const cardStyles = css`
   td.event,
   .column-events > .event {
     position: relative;
+  }
+
+  /* Room at a list or column event's end for its text. Without it a title ran to the tint's edge, where
+     the start side keeps 12px clear of the bar, and a title that scrolls (scroll_long_titles) ran
+     on past the event: .summary pads itself by the inline room and takes it back with a negative
+     margin, so the box that clips it stands that far outside the event. Untinted, the room itself
+     keeps the clip box inside the event, and costs a title 1 or 2px of its line. It is the room at
+     the title's size (--calendar-card-event-row-room), since this box is set in the card's font,
+     where the summary's margin is taken back in the event font's. Tinted, the card
+     writes --calendar-card-event-text-end, which is the start side's 12px. */
+  /* Listed in this order, so the rule above keeps its selector list to itself (accent-bar.test.ts). */
+  .column-events > .event,
+  td.event {
+    padding-inline-end: var(--calendar-card-event-text-end, var(--calendar-card-event-row-room));
   }
 
   /* ===== The ink an accent-colored event writes its text in =====

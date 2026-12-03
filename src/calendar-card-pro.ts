@@ -12039,6 +12039,18 @@ class CalendarCardPro extends LitElement {
           : -1;
       this._searchRingGridDay =
         gridColumn < 0 ? null : { column: gridColumn, day: new Date(days[gridColumn].timestamp) };
+      // A timed event only a "+N" strip stands for is no event on screen, so there is no ring to wait
+      // for. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
+      // (`_gridRingMore`).
+      if (this.effectiveView === 'grid' && ringed.found) {
+        this._searchRingDrawn = GridRender.gridDrawsRing(
+          days,
+          this.effectiveConfig,
+          this._cascadeThresholds,
+          this._overflowStripPct,
+          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+        );
+      }
       const month = this.effectiveView === 'month';
       const rowsStart = month ? this._monthRowsStart(this._pageShown) : undefined;
       const narrowView = rowsStart && this._monthNarrowView(rowsStart, ringTarget);

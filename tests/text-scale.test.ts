@@ -322,6 +322,36 @@ describe('the properties a scaled event writes', () => {
     expect(properties['--calendar-card-icon-size-time']).toBeUndefined();
   });
 
+  it('writes the combined grid room again where every font names a custom property', () => {
+    // The combined expression reads the same before and after scaling then, so it differs in no
+    // string; but what it inherited from the card was resolved there, ignoring the event's own
+    // rooms, and the crop padding stayed at the card's size.
+    const names = ['event', 'time', 'location', 'description'];
+    const sizes = Object.fromEntries(names.map((name) => [`${name}_font_size`, `var(--${name})`]));
+    const properties = TextScale.textScaleProperties(
+      buildConfig(sizes as Partial<Types.Config>),
+      2,
+    );
+    const combined = generateCustomPropertiesObject(buildConfig(sizes as Partial<Types.Config>))[
+      '--calendar-card-grid-text-inline-room'
+    ];
+
+    expect(properties['--calendar-card-grid-text-inline-room']).toBe(combined);
+    for (const name of names) {
+      expect(properties[`--calendar-card-${name}-room`], name).toContain(`var(--${name})`);
+    }
+    // Sizes that are lengths scale to a different expression, which is written as it always was.
+    expect(
+      TextScale.textScaleProperties(buildConfig(), 2)['--calendar-card-grid-text-inline-room'],
+    ).toBeDefined();
+    expect(
+      TextScale.textScaleProperties(
+        buildConfig({ event_font_size: 'var(--a)' } as Partial<Types.Config>),
+        2,
+      )['--calendar-card-grid-text-inline-room'],
+    ).toBeDefined();
+  });
+
   it('is computed once per configuration and scale', () => {
     const config = buildConfig();
     expect(TextScale.textScaleProperties(config, 2)).toBe(TextScale.textScaleProperties(config, 2));

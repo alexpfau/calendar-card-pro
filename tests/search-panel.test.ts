@@ -493,6 +493,21 @@ describe('the keyboard', () => {
     expect(panel.dialog().open).toBe(true);
   });
 
+  it('leaves the Enter that commits a candidate alone, as Safari sends it with keyCode 229', async () => {
+    const panel = await open();
+    await panel.type('dent');
+    await panel.key('ArrowDown');
+
+    const commit = await panel.key('Enter', { keyCode: 229 });
+
+    expect(commit.defaultPrevented).toBe(false);
+    expect(panel.pick).not.toHaveBeenCalled();
+    expect(panel.dialog().open).toBe(true);
+
+    await panel.key('Enter');
+    expect(panel.pick).toHaveBeenCalledTimes(1);
+  });
+
   it('closes with Escape, picking nothing', async () => {
     const panel = await open();
     await panel.type('dent');

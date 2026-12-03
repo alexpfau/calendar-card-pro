@@ -1484,6 +1484,26 @@ describe('the to-do popover', () => {
     ]);
   });
 
+  it('leaves the Return that commits an input method candidate alone, as Safari sends it with keyCode 229', async () => {
+    const { at, card, root } = await details();
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Dust the bookshelves';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+
+    title.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }),
+    );
+    await settle([card]);
+    expect(at.fake.calls).toEqual([]);
+
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 'd1', rename: 'Dust the bookshelves' },
+    ]);
+  });
+
   it('keeps a title to one line of words that wraps, a pasted line break read as a space', async () => {
     const { at, card, root } = await details();
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;

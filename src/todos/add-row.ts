@@ -20,6 +20,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState } from './due';
 import {
   ICON_CHECK,
@@ -1135,7 +1136,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         capture: true,
         handleEvent: (ev: KeyboardEvent) => {
           keyed();
-          if (ev.key !== 'Enter' || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) {
+          if (ev.key !== 'Enter' || isComposing(ev) || ev.ctrlKey || ev.metaKey || ev.altKey) {
             return;
           }
           const value = (ev.currentTarget as HTMLInputElement).value;
@@ -1496,7 +1497,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             write(rowKey, { title: oneLine(ev.target as HTMLTextAreaElement) });
           }}
           @keydown=${(ev: KeyboardEvent) => {
-            if (ev.key !== 'Enter' || ev.isComposing || ev.ctrlKey || ev.metaKey) return;
+            if (ev.key !== 'Enter' || isComposing(ev) || ev.ctrlKey || ev.metaKey) return;
             // A title holds no line breaks, so Shift+Return sends too.
             ev.preventDefault();
             send(list, rowKey);

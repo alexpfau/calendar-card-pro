@@ -590,6 +590,9 @@ describe('sending', () => {
     await type(card, field(card), 'Bins in');
     await key(card, field(card), 'Enter', { isComposing: true });
     expect(at.fake.calls).toEqual([]);
+    // Safari's committing Return: composing is already false, and keyCode is 229.
+    await key(card, field(card), 'Enter', { keyCode: 229 });
+    expect(at.fake.calls).toEqual([]);
   });
 
   it('adds a time from the menu, in the card’s clock, or one picked', async () => {

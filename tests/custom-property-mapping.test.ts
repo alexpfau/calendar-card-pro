@@ -131,6 +131,7 @@ describe('custom property mapping', () => {
       const props = propsFor(opacity === undefined ? {} : { event_background_opacity: opacity });
       expect(Object.keys(props)).not.toContain('--calendar-card-event-accent-side-radius');
       expect(Object.keys(props)).not.toContain('--calendar-card-event-accent-bar-inset');
+      expect(Object.keys(props)).not.toContain('--calendar-card-event-text-end');
     }
     for (const opacity of [1, 20, 100]) {
       const props = propsFor({ event_background_opacity: opacity });
@@ -138,6 +139,7 @@ describe('custom property mapping', () => {
         'var(--calendar-card-event-border-radius)',
       );
       expect(props['--calendar-card-event-accent-bar-inset']).toBe('4px');
+      expect(props['--calendar-card-event-text-end']).toBe('12px');
     }
   });
 

@@ -480,6 +480,8 @@ describe('Split This Calendar on an entry’s page', () => {
       'ha-form.split-words',
     )!;
     expect(form.data).toEqual({ filter_field: 'location', words: [''] });
+    // The field is shown as held, not as a choice that is then ignored.
+    expect(matchAgainst(form).disabled).toBe(true);
     expect(
       root(editor).querySelector<HTMLButtonElement>('[data-focus="split-next"]')?.disabled,
     ).toBe(true);
@@ -506,6 +508,18 @@ describe('Split This Calendar on an entry’s page', () => {
       { entity: 'calendar.ben', blocklist: 'Field', filter_field: 'location', allowlist: 'Lake' },
       expect.objectContaining({ blocklist: 'Field|Lake', filter_field: 'location' }),
     ]);
+  });
+
+  it('leaves Match Against free where no blocklist holds it', async () => {
+    const { editor } = await onBensPage();
+    await press(editor, 'split-row');
+    const words = root(editor).querySelector<HTMLInputElement>('[data-focus="split-how:words"]')!;
+    words.checked = true;
+    words.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+    const form = root(editor).querySelector<HTMLElement>('ha-form.split-words')!;
+
+    expect(matchAgainst(form).disabled).toBe(false);
   });
 
   it('shows each part’s rule alone where the events cannot be read', async () => {
@@ -665,6 +679,12 @@ describe('Split This Calendar in Stored Settings', () => {
     expect(history.undo()).toBeUndefined();
   });
 });
+
+/** The Match Against node of a By Words form's schema. */
+function matchAgainst(form: HTMLElement): { disabled?: boolean } {
+  const schema = (form as unknown as { schema: { name: string; disabled?: boolean }[] }).schema;
+  return schema.find((node) => node.name === 'filter_field')!;
+}
 
 describe('Split This Calendar when the editor goes away or a run is left behind', () => {
   it('takes the preview back when the editor is detached before Split', async () => {
