@@ -4383,7 +4383,7 @@ describe('what the to-do stylesheet keeps', () => {
       ]);
       expect(of(`${cell} .todo-title`)).toEqual([
         'margin-block-start: calc(-0.175em - var(--todo-ink-shift, 0em))',
-        'font-weight: 500',
+        'font-weight: var(--calendar-card-font-weight-event, 500)',
         'line-height: 1.2',
         'color: var(--calendar-card-color-event, var(--primary-text-color))',
       ]);
@@ -4823,5 +4823,188 @@ describe('what the to-do stylesheet keeps', () => {
     expect(text(entry.querySelector('.todo-entry-words'))).toBe('2 overdue');
     expect(entry.querySelector('.todo-entry-count')?.getAttribute('aria-hidden')).toBe('true');
     expect(entry.querySelector('.todo-entry-glyph')?.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('one weight for every title in a layout (backlog item 680)', () => {
+  /** The computed weight of each title an event and a to-do draws in a root. */
+  const weights = (root: ParentNode) => {
+    const of = (selector: string) =>
+      [...root.querySelectorAll<HTMLElement>(selector)].map(
+        (each) => getComputedStyle(each).fontWeight,
+      );
+    return {
+      events: of('.event-title, .grid-banner-title, .month-line:not(.todo-line) .month-line-title'),
+      todos: of(
+        '.todo-cell .todo-title, .todo-grid-title, .todo-line .month-line-title, .todo-grid-entry',
+      ),
+    };
+  };
+  /** Events and to-dos are both drawn there, every one at `weight`. */
+  const allAt = (root: ParentNode, weight: string, where: string) => {
+    const { events, todos } = weights(root);
+    expect(events.length, `${where}: events`).toBeGreaterThan(0);
+    expect(todos.length, `${where}: to-dos`).toBeGreaterThan(0);
+    expect([...new Set([...events, ...todos])], where).toEqual([weight]);
+  };
+
+  it.each([
+    ['list', 1200, '500'],
+    ['column', 1200, '500'],
+    ['grid', 1200, '500'],
+    ['month', 1200, '400'],
+  ] as const)(
+    'draws %s’s titles at one weight, events’ and to-dos’ alike',
+    async (view, width, weight) => {
+      lists[CHORES] = BUSY;
+      const card = await mount({ view, todos: { sidebar: 'closed' } }, width);
+      allAt(card.shadowRoot!, weight, view);
+      if (view === 'month') {
+        // A wide month's bars are its titles too, at its lines' weight, where Grid's are 500.
+        expect(weights(card.shadowRoot!).events.length).toBeGreaterThan(
+          card.shadowRoot!.querySelectorAll('.month-line:not(.todo-line) .month-line-title').length,
+        );
+      }
+    },
+  );
+
+  it('draws the Day Panel’s and the Day List’s titles at one weight', async () => {
+    lists[CHORES] = BUSY;
+    const wide = await mount({ view: 'month', todos: { sidebar: 'closed' } }, 1200);
+    allAt((await openPanelOn(wide, '2026-06-18')).shadowRoot!, '500', 'Day Panel');
+    wide.remove();
+    document.body.replaceChildren();
+    const narrow = await mount({ view: 'month' }, 375);
+    allAt($(narrow, '.month-day-list')!, '500', 'Day List');
+  });
+
+  it.each(['grid', 'list'])(
+    'moves every title of %s together with --calendar-card-font-weight-event',
+    async (view) => {
+      lists[CHORES] = BUSY;
+      const card = await mount({ view, todos: { sidebar: 'closed' } }, 1200);
+      card.style.setProperty('--calendar-card-font-weight-event', '600');
+      allAt(card.shadowRoot!, '600', view);
+    },
+  );
+
+  it('sets a wide month to-do’s time as far from its title as an event’s, at an event time’s size', () => {
+    // Measured in a browser, a to-do's time stood 6.2px past its title where an event's stood 2px:
+    // the line's gap came before it as well as its own margin. The line's gap is a fixed length,
+    // so the time takes it back exactly whatever size it is drawn at, and it keeps the times' own
+    // size and box, which a rule on an event's time reaches as well.
+    const card = cssDeclarations(cardStyles.cssText).filter(({ at }) => !at.length);
+    const todo = cssDeclarations(todoStyles(css).cssText).filter(({ at }) => !at.length);
+    const value = (rules: typeof card, selector: string, property: string) =>
+      rules.find((each) => each.selectors.includes(selector) && each.property === property)?.value;
+    const eventMargin = value(card, '.month-line-time', 'margin-inline-start');
+    expect(eventMargin).toBe('4px');
+    expect(value(todo, '.todo-line', 'gap')).toBe('var(--todo-line-gap)');
+    expect(value(todo, '.todo-line', '--todo-line-gap')).toMatch(/^\d+(\.\d+)?px$/);
+    const time = '.todo-line > .month-line-time';
+    expect(
+      todo
+        .filter(({ selectors }) => selectors.some((each) => each.startsWith(time)))
+        .map(
+          ({ selectors, property, value: written }) =>
+            `${selectors.join(', ')} ${property}: ${written}`,
+        ),
+    ).toEqual([`${time} margin-inline-start: calc(${eventMargin} - var(--todo-line-gap))`]);
+  });
+
+  it('lets a card-mod rule size a wide month to-do’s time as it sizes an event’s', async () => {
+    // A size the to-do time sets for itself fails here. A size set on its ::first-line, as the
+    // digits once took, does not, since happy-dom draws no ::first-line; the test above fails on
+    // that, as it pins the time's rules to its margin alone.
+    lists[CHORES] = [pushed('p1', 'Call the plumber', { due: '2026-06-24T09:00:00Z' })];
+    const card = await mount({ view: 'month', todos: { sidebar: 'closed' } }, 1200);
+    const style = document.createElement('style');
+    style.textContent = '.month-line .month-line-time { font-size: 8px; }';
+    card.shadowRoot!.prepend(style);
+    const sizes = (selector: string) => [
+      ...new Set(
+        [...card.shadowRoot!.querySelectorAll<HTMLElement>(selector)].map(
+          (each) => getComputedStyle(each).fontSize,
+        ),
+      ),
+    ];
+    expect(sizes('.month-line:not(.todo-line) .month-line-time')).toEqual(['8px']);
+    expect(sizes('.todo-line:not(.todo-entry-line) .month-line-time')).toEqual(['8px']);
+  });
+
+  it('lets a card-mod rule on a Grid pill set its title’s weight, as before the property', async () => {
+    // The pill and the marker declared no weight before they read the property, so a rule naming
+    // either reached the title inside it.
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'grid', todos: { sidebar: 'closed' } }, 1200);
+    const style = document.createElement('style');
+    style.textContent = '.todo-grid-pill, .todo-grid-marker { font-weight: 700; }';
+    card.shadowRoot!.prepend(style);
+    const titles = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>(
+        ':is(.todo-grid-pill, .todo-grid-marker):not(.todo-grid-entry) .todo-grid-title',
+      ),
+    ];
+    expect(titles.length).toBeGreaterThan(0);
+    expect([...new Set(titles.map((title) => getComputedStyle(title).fontWeight))]).toEqual([
+      '700',
+    ]);
+  });
+
+  it('lets a card-mod rule on a Grid to-do’s title set its weight, as before the property', async () => {
+    // The title declared no weight before it read the property, so a rule naming its class won;
+    // the to-do sheet, adopted after card-mod's style, must still lose to it.
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'grid', todos: { sidebar: 'closed' } }, 1200);
+    const style = document.createElement('style');
+    style.textContent = '.todo-grid-title { font-weight: 700; }';
+    card.shadowRoot!.prepend(style);
+    const titles = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.todo-grid-title')];
+    expect(titles.length).toBeGreaterThan(0);
+    expect([...new Set(titles.map((title) => getComputedStyle(title).fontWeight))]).toEqual([
+      '700',
+    ]);
+  });
+
+  it('reads the weight from the one property in every title rule, both stylesheets', () => {
+    // A title rule that sets a weight of its own, or none, falls out of step with the rest the
+    // moment a layout or a theme sets the property. List's all-day title pill stands apart on
+    // purpose, a step lighter beside its border and color. The overdue entry's words read it too,
+    // so they stand at the weight of the titles beside them.
+    const TITLES =
+      /\.(event-title|grid-banner-title|grid-banner-duration|month-line-title|todo-title|todo-grid-title)$/;
+    const SHARED = 'var(--calendar-card-font-weight-event, 500)';
+    // Grid's to-do title takes its weight from what holds it, as the words after it do.
+    const GRID = ['.todo-grid-pill', '.todo-grid-marker', '.todo-grid-strut', '.todo-grid-entry'];
+    // A rule held at no specificity, `:where(…)`, counts as its selector: it reads the property
+    // all the same.
+    const bare = (selector: string) => selector.replace(/^:where\((.*)\)$/, '$1');
+    const rules = [
+      ...cssDeclarations(cardStyles.cssText),
+      ...cssDeclarations(todoStyles(css).cssText),
+    ].filter(({ property }) => property === 'font-weight');
+    const titled = rules.flatMap(({ selectors, value }) =>
+      selectors
+        .map(bare)
+        .filter((selector) => TITLES.test(selector) || GRID.includes(selector))
+        .map((selector) => `${selector}: ${value}`),
+    );
+    expect(titled.filter((each) => !each.endsWith(`: ${SHARED}`))).toEqual([]);
+    for (const selector of [
+      '.event-title',
+      '.grid-banner-title',
+      '.grid-banner-duration',
+      '.month-line-title',
+      '.todo-grid-pill',
+      '.todo-grid-marker',
+      '.todo-grid-strut',
+      '.day-table td.todo-cell .todo-title',
+      '.month-day-table td.todo-cell .todo-title',
+      '.column-events > .todo-cell .todo-title',
+      '.todo-entry-line .month-line-title',
+      '.todo-grid-entry',
+    ]) {
+      expect(titled, selector).toContain(`${selector}: ${SHARED}`);
+    }
   });
 });

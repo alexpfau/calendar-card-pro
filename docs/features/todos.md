@@ -219,7 +219,8 @@ todos:
   time, after an event that starts the same minute. Events never move to make room, and under
   `event_order: latest_first` the to-dos run latest first, as the events do.
 - A list's [label](#showing-whose-list-it-is) leads its to-dos' titles, as a calendar's label leads
-  its events'.
+  its events'. Every layout draws a to-do's title in the weight of its events' titles: a wide
+  month's line and a Grid pill or marker as much as a List or Columns row.
 - In List and Columns a to-do's row is drawn as an event's row is: as tall as its text, its title
   in the event title's weight and `event_color`, its time on a line of its own after the event's
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,

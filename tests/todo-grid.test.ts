@@ -2073,8 +2073,9 @@ describe('Grid’s events beside its to-dos', () => {
       }
       return out;
     };
-    const entry = declared('.todo-grid-pill', '.todo-grid-entry');
-    const strut = declared('.todo-grid-strut');
+    // The font they undo is held at no specificity (backlog item 680), in a rule of its own.
+    const entry = declared(':where(.todo-grid-pill)', '.todo-grid-pill', '.todo-grid-entry');
+    const strut = declared(':where(.todo-grid-strut)', '.todo-grid-strut');
     const box = [
       'display',
       'align-items',
