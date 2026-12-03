@@ -304,6 +304,9 @@ describe('a wide month day', () => {
     expect(freeTracks(room(4, [0, 2]))).toEqual([1, 3]);
     expect(freeTracks(room(4, [0], 2, true))).toEqual([1, 2]);
     expect(freeTracks(room(0, []))).toEqual([]);
+    // A "+N more" a finger can hit takes its last two tracks, which no to-do line is drawn on.
+    expect(freeTracks({ ...room(5, [0], 2, true), moreLines: 2 })).toEqual([1, 2]);
+    expect(freeTracks({ ...room(5, [0], 2, false), moreLines: 2 })).toEqual([1, 2, 3, 4]);
   });
 
   it('counts the rest on the day’s own "+N more" where events are hidden (board 11, Thursday)', () => {

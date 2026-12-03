@@ -5911,11 +5911,11 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Counts the events of a narrow month's list that scrolls that end below where its rows come to
-   * rest, the top of the room it keeps at its foot (its bottom padding), and draws its pill again
-   * where the count changed. A row cut there counts, as "+N more" on a dashboard counts every row
-   * it does not show whole, unless by a pixel or less, which rounding leaves. Read in the page's
-   * pixels, with the padding scaled to match, so a list read while the overlay grows counts as it
-   * will once it has.
+   * rest, the top of the room it keeps at its foot (its bottom padding, none under a finger, where
+   * the pill has a strip of its own), and draws its pill again where the count changed. A row cut
+   * there counts, as "+N more" on a dashboard counts every row it does not show whole, unless by a
+   * pixel or less, which rounding leaves. Read in the page's pixels, with the padding scaled to
+   * match, so a list read while the overlay grows counts as it will once it has.
    *
    * @param box - The list's rows' box
    * @param day - The day it is drawn for
@@ -11997,6 +11997,7 @@ class CalendarCardPro extends LitElement {
             narrow: monthNarrow,
             focusDay: this._monthTabStop(rowsStart),
             scaleLines: this._monthScaleLines,
+            moreLines: MonthRender.monthMoreLines(),
           },
         );
       }
@@ -12082,6 +12083,7 @@ class CalendarCardPro extends LitElement {
           this._monthCapacity,
           MonthRender.monthLinesOf(this.effectiveConfig, this._monthScaleLines),
           ViewConfig.monthWeekRows(this.config),
+          MonthRender.monthMoreLines(),
         );
         if (!this._searchRingDrawn) this._searchRingBehindMore = Paging.pageStart(ring.day);
       }
