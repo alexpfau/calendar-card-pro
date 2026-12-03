@@ -32,6 +32,11 @@ export interface ListModel {
   readonly label?: TodoListLabel;
   /** The entity whose icon its label's `home-assistant` reads: itself, or its linked calendar. */
   readonly labelFrom?: string;
+  /**
+   * The scale its to-dos' text is drawn at on calendar days: its linked calendar's `text_scale`, so
+   * they match the events around them, else 1 (backlog item 680).
+   */
+  readonly scale: number;
   /** Its place among the card's lists. */
   readonly order: number;
   readonly status: TodoListStatus;
@@ -155,6 +160,7 @@ export function buildModel(input: ModelInput): Model {
       ring: ringColor(colors[order], input.mixes),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
+      scale: config.linked?.text_scale ?? 1,
       order,
       status: list?.status ?? 'loading',
       available,

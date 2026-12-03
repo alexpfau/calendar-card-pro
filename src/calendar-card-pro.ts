@@ -1927,6 +1927,7 @@ class CalendarCardPro extends LitElement {
         return this._drawsSidebar;
       },
       openSearchDay: (day) => this._pickSearchDay(day),
+      openSearchPanel: (day) => this._openSearchPanel(day),
       showLists: () => this._showLists(),
       calendar: () => this._todoCalendar(),
       emptyDay: (date) =>
@@ -2400,6 +2401,12 @@ class CalendarCardPro extends LitElement {
    * (`_syncSearchRing`).
    */
   private _searchRingPending = false;
+
+  /**
+   * The day a narrow month's Day List was last drawn for and the rows it drew, undefined before the
+   * card had fitted it: what a to-do search's reveal waits on (`_openSearchPanel`).
+   */
+  private _monthListShownDrawn: { day: string; shown: number | undefined } | null = null;
 
   /**
    * Whether no search panel is open or closing, and Home Assistant has had its moment to put
@@ -6401,6 +6408,7 @@ class CalendarCardPro extends LitElement {
       : this._monthListFit?.day === day
         ? this._monthListFit.shown
         : undefined;
+    this._monthListShownDrawn = { day, shown };
     // A list that scrolls holds every row from its first render, so a pick waits for nothing.
     const waits = !scrolls && this._searchRing?.listFitted === false;
     const pending = (shown === undefined || waits) && count > 0;
@@ -12214,6 +12222,7 @@ class CalendarCardPro extends LitElement {
           this._monthCapacity,
           MonthRender.monthLinesOf(this.effectiveConfig, this._monthScaleLines),
           ViewConfig.monthWeekRows(this.config),
+          MonthRender.monthLinesAt(this._monthScaleLines),
         );
         if (!this._searchRingDrawn) this._searchRingBehindMore = Paging.pageStart(ring.day);
       }
@@ -13601,6 +13610,45 @@ class CalendarCardPro extends LitElement {
     };
     Logger.debug(`Search: paging to ${row.day} to ring a result`);
     this.requestUpdate();
+  }
+
+  /**
+   * Opens the Day Panel of a month's day on the page for a to-do a search picked that the page
+   * draws only behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an
+   * event: a narrow month's from its Day List's "+N more", a wide month's from the day's cell,
+   * focus starting on the row the panel rings.
+   *
+   * @param key - The day, `YYYY-MM-DD`
+   * @returns Whether it opened
+   */
+  private _openSearchPanel(key: string): boolean {
+    if (this.effectiveView !== 'month' || this._isBeingEdited || this.isLoading) return false;
+    const [year, month, date] = key.split('-').map(Number);
+    const day = new Date(year, month - 1, date);
+    if (this._drawsNarrowMonth) {
+      // Only once the day's list is drawn with the fit the card last made for it: before that it
+      // draws no rows, and the fit may still move the pick into view.
+      const drawn = this._monthListShownDrawn;
+      const fit = this._monthListFit;
+      if (
+        drawn?.day !== key ||
+        drawn.shown === undefined ||
+        fit?.day !== key ||
+        fit.shown !== drawn.shown
+      ) {
+        return false;
+      }
+      const listMore = this.renderRoot.querySelector<HTMLElement>(
+        '.month-day-list .month-day-list-more',
+      );
+      if (!listMore) return false;
+      this._openDayPanel(day, listMore, true, true);
+      return true;
+    }
+    const cell = this._monthCellFor(day);
+    if (!cell) return false;
+    this._openDayPanel(day, cell, true);
+    return true;
   }
 
   /** Pages to a search result's day and selects it in Month. */

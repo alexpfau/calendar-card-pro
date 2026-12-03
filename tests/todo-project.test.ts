@@ -67,6 +67,7 @@ function list(id: string, order: number, rows: RowModel[], available = true): Li
     name: id,
     color: '#888',
     ring: '#888',
+    scale: 1,
     order,
     status: 'ready',
     available,
@@ -327,6 +328,28 @@ describe('a wide month day', () => {
       keep: false,
       markOverdue: true,
     });
+  });
+
+  it('gives a to-do set larger as many consecutive free tracks as it is tall (backlog item 680)', () => {
+    // T1 is set at its linked calendar's scale, two lines tall, as an event of it is.
+    const linesOf = (each: DayTodo) => (each.row.item.summary === 'T1' ? 2 : 1);
+    // Track 3 is free alone: T1 takes 5 and 6 below it, and T2 does not climb back above T1.
+    expect(planMonthDay(room(8, [0, 2, 4]), todos(3), 0, false, false, linesOf).lines).toEqual([
+      expect.objectContaining({ track: 1, lines: 1 }),
+      expect.objectContaining({ track: 5, lines: 2 }),
+      expect.objectContaining({ track: 7, lines: 1 }),
+    ]);
+    // One track short: the last free track is "+N more", and T1 no longer fits above it.
+    expect(planMonthDay(room(7, [0, 2, 4]), todos(3), 0, false, false, linesOf)).toMatchObject({
+      lines: [{ track: 1, lines: 1 }],
+      moreTrack: { track: 6, count: 2 },
+    });
+    // At the card's size every to-do holds one track, as before.
+    expect(planMonthDay(room(8, [0, 2, 4]), todos(3), 0, false).lines).toEqual([
+      expect.objectContaining({ track: 1, lines: 1 }),
+      expect.objectContaining({ track: 3, lines: 1 }),
+      expect.objectContaining({ track: 5, lines: 1 }),
+    ]);
   });
 
   it('turns the last free track into "+N more" for what it cannot hold (a free track)', () => {

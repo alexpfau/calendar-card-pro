@@ -27,6 +27,12 @@ import { todoStyles } from './styles';
 import { countText } from './text';
 import { type ViewSurface, createView } from './view';
 
+/**
+ * The unseen copy a narrow month's Day List measures its fit on (`utils/month-list-fit.ts` ›
+ * `MONTH_LIST_STAGING_CLASS`), whose rows a search's reveal never takes for drawn ones.
+ */
+const STAGED = '.month-day-list-probe';
+
 /** Rewritten to the package version by the build, as `constants.ts` is. */
 const STAMP = { CURRENT: 'vPLACEHOLDER' };
 
@@ -62,8 +68,14 @@ export function install(kit: TodoKit): TodoRuntime {
     { row: RowModel; surface: 'view' | 'sidebar' | 'calendar'; until: number }
   >();
   const searchRings = new WeakMap<TodoHost, () => void>();
+  /**
+   * The row a search pick rings in its day's Day Panel, where the page drew it only behind the
+   * day's "+N more" (backlog item 680), and until when: the panel's rows draw it ringed.
+   */
+  const panelRings = new WeakMap<TodoHost, { key: string; until: number }>();
   const cancelSearchReveal = (host: TodoHost) => {
     searchPicks.delete(host);
+    panelRings.delete(host);
     searchRings.get(host)?.();
     sidebars.get(host)?.clearReveal();
   };
@@ -130,6 +142,10 @@ export function install(kit: TodoKit): TodoRuntime {
     kit,
     (host) => (onPage(host) && host.setup().lists.length > 0 ? sessionOf(host) : undefined),
     handoff,
+    (host) => {
+      const ring = panelRings.get(host);
+      return ring && Date.now() < ring.until ? ring.key : undefined;
+    },
   );
 
   runtime = {
@@ -290,9 +306,29 @@ export function install(kit: TodoKit): TodoRuntime {
             : '.todo-cal';
       const root = host.root();
       if (!root) return;
+      // Never the unseen copy a narrow month's Day List measures its fit on.
       const row = Array.from(root.querySelectorAll<HTMLElement>(`${selector}[data-key]`)).find(
-        (element) => element.dataset.key === pick.row.key,
+        (element) => element.dataset.key === pick.row.key && !element.closest(STAGED),
       );
+      // A month that draws the to-do only behind its day's "+N more", once the page shows the day:
+      // its Day Panel, the row ringed there and focus on it, as an event's is (backlog item 680).
+      if (!row && pick.surface === 'calendar' && pick.row.due.dayKey) {
+        panelRings.set(host, { key: pick.row.key, until: Date.now() + 2000 });
+        if (host.openSearchPanel(pick.row.due.dayKey)) {
+          searchPicks.delete(host);
+          const timer = setTimeout(() => cancelSearchReveal(host), 2000);
+          searchRings.set(host, () => {
+            clearTimeout(timer);
+            panelRings.delete(host);
+            searchRings.delete(host);
+            // The open panel draws its rows again, without the ring, as the card's update does.
+            if (onPage(host)) host.requestUpdate();
+          });
+        } else {
+          panelRings.delete(host);
+        }
+        return;
+      }
       const focus = row?.matches('[role="button"][tabindex]')
         ? row
         : row?.querySelector<HTMLElement>('.todo-body');

@@ -16,6 +16,7 @@ import {
   normalizeTodoLists,
   resolveLinks,
   resolveTodos,
+  scaledFor,
 } from './config';
 import type { LaneLabel, TodoHost, TodoKit } from './kit';
 import type { ListModel } from './model';
@@ -44,7 +45,12 @@ export class Session {
   private shownMemo?: { model: Model; hidden: string; shown: Model };
   /** The filter's hidden lists as `noticeFilter` last saw them. */
   private filterKey?: string;
-  private listsMemo?: { from: unknown; lists: ResolvedTodoList[]; todos: ResolvedTodos };
+  private listsMemo?: {
+    from: unknown;
+    config: unknown;
+    lists: ResolvedTodoList[];
+    todos: ResolvedTodos;
+  };
   private lanesMemo?: { from: unknown; lanes: ReadonlyMap<string, string | undefined> };
   private modalityStops = 0;
   private stopModality?: () => void;
@@ -111,13 +117,14 @@ export class Session {
     const frame = this.host.frame();
     const config = this.host.config();
     const from = frame ?? config;
-    if (this.listsMemo?.from === from) return this.listsMemo;
+    // The overlay's own configuration too, whose calendars set its lists' scale.
+    if (this.listsMemo?.from === from && this.listsMemo.config === config) return this.listsMemo;
     const warn = (message: string, about: unknown) => this.kit.Logger.warn(message, about);
     const ids = this.host.setup().lists;
     // A link is read against the card's own calendars; the overlay's lists come from its opener as
-    // the opener read them, link and all.
+    // the opener read them, link and all, but at the scale of the calendars it draws itself.
     const lists = (
-      frame?.lists ??
+      (frame?.lists && scaledFor(frame.lists, config.entities)) ??
       resolveLinks(
         normalizeTodoLists(config.todo_lists, warn),
         config.entities,
@@ -130,7 +137,7 @@ export class Session {
     const todos: ResolvedTodos = frame
       ? (frame.todos ?? { ...resolveTodos(undefined), allow_edit: false, allow_delete: false })
       : resolveTodos(config.todos, warn);
-    this.listsMemo = { from, lists, todos };
+    this.listsMemo = { from, config, lists, todos };
     return this.listsMemo;
   }
 

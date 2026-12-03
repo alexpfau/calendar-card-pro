@@ -863,6 +863,29 @@ describe('a list linked to a calendar', () => {
     expect(listLabel(bare)).toBeUndefined();
   });
 
+  it('takes the calendar’s text_scale, from its first entry, and none at the card’s size (680)', () => {
+    const scale = (entries: Array<Record<string, unknown>>) =>
+      resolveLinks(
+        [{ entity: 'todo.a', show_in_calendar: true, link_calendar: ANNA }],
+        entries as never,
+      )[0].linked?.text_scale;
+    expect(
+      scale([
+        { entity: ANNA, text_scale: 1.5 },
+        { entity: ANNA, text_scale: 2 },
+      ]),
+    ).toBe(1.5);
+    expect(scale([{ entity: ANNA, text_scale: 1 }])).toBeUndefined();
+    expect(scale([{ entity: ANNA }])).toBeUndefined();
+    // An unlinked list takes no calendar's.
+    expect(
+      resolveLinks(
+        [{ entity: 'todo.a', show_in_calendar: true }],
+        [{ entity: ANNA, text_scale: 1.5 }],
+      )[0],
+    ).not.toHaveProperty('linked');
+  });
+
   it('takes the calendar’s own color, Home Assistant’s where it follows it, never the card’s', () => {
     const registry = new Map([[ANNA, 'var(--teal-color)']]);
     const color = (accent: string | undefined, cardAccent: string, calendar = ANNA) =>

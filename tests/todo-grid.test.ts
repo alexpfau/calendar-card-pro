@@ -501,6 +501,36 @@ describe('the marker plan', () => {
     expect(placeMarkers({ ...base, todos: [at('nowhere', 600, NaN)] }).hidden).toEqual(['nowhere']);
   });
 
+  it('bounds and meets each marker at its own height, a scaled one’s taller (backlog item 680)', () => {
+    // The day's height is the first probe's; each to-do carries the one its own probe measured.
+    const sized = (id: string, minute: number, height: number) => ({ ...at(id, minute), height });
+    // 44px from 871 runs past the plane's end; the 22px one before it does not decide that.
+    expect(
+      placeMarkers({ ...base, todos: [sized('small', 600, 22), sized('tall', 1290, 44)] }).hidden,
+    ).toEqual(['tall']);
+    // A 22px marker there fits, though the first probe measured 44px.
+    expect(
+      placeMarkers({
+        ...base,
+        markerHeight: 44,
+        todos: [sized('tall', 600, 44), sized('small', 1290, 22)],
+      }).hidden,
+    ).toEqual([]);
+    // A tall marker's hit area meets one 40 minutes on, which a 22px one would not.
+    expect(
+      placeMarkers({
+        ...base,
+        todos: [sized('tall', 600, 44), sized('next', 640, 22)],
+      }).markers.map((marker) => marker.ids),
+    ).toEqual([['tall', 'next']]);
+    expect(
+      placeMarkers({
+        ...base,
+        todos: [sized('short', 600, 22), sized('next', 640, 22)],
+      }).markers.map((marker) => marker.ids),
+    ).toEqual([['short'], ['next']]);
+  });
+
   it('counts a to-do outside the hours, crossing their end, or over an event', () => {
     const plan = placeMarkers({
       ...base,
@@ -680,6 +710,22 @@ describe('Grid’s to-dos', () => {
     ]);
     // Today counts the one over Football and the one after the drawn hours.
     expect(mores(card)).toEqual(['0/3 +2 more']);
+  });
+
+  it('bounds a marker at a list’s scale by its own probe, not the day’s first (backlog item 680)', async () => {
+    unlayOut = layOutGrid();
+    // Thursday: Shopping's 10:30 probe is the day's first, 22px; Chores, linked to Anna at 2, is
+    // 44px at 21:30, which runs past the plane's end where 22px would not.
+    lists = {
+      [CHORES]: [pushed('late', 'Lock the shed', { due: '2026-06-18T21:30:00Z' })],
+      [SHOPPING]: [pushed('early', 'Buy bread', { due: '2026-06-18T10:30:00Z' })],
+    };
+    const card = await mount({
+      entities: [{ entity: ANNA, text_scale: 2 }, BEN],
+      todo_lists: [{ entity: CHORES, link_calendar: ANNA }, SHOPPING],
+    });
+    expect(markers(card)).toEqual(['1 Buy bread 23.333333333333332%']);
+    expect(mores(card)).toEqual(['1/1 +1 more']);
   });
 
   it('opens a marker’s details, and the Day Panel from a collapsed marker or the mark', async () => {

@@ -224,3 +224,25 @@ export function textScaleProperties(
   byScale.set(scale, properties);
   return properties;
 }
+
+/** What a to-do on a calendar day writes at a scale (`todo-seam.ts`). */
+export type Scaler = (scale: number) => Readonly<Record<string, string>>;
+
+/** Each configuration's {@link Scaler}, so a seam hands the leaves the same function each render. */
+const SCALERS = new WeakMap<Types.Config, Scaler>();
+
+/**
+ * {@link textScaleProperties} for one configuration: what a list's to-dos write on a calendar day
+ * drawn with it, at their linked calendar's scale, as its events there do (backlog item 680).
+ *
+ * @param config - The configuration the day's events are drawn with
+ * @returns The scaler
+ */
+export function scalerFor(config: Types.Config): Scaler {
+  let scaler = SCALERS.get(config);
+  if (!scaler) {
+    scaler = (scale) => textScaleProperties(config, scale);
+    SCALERS.set(config, scaler);
+  }
+  return scaler;
+}

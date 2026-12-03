@@ -159,9 +159,14 @@ export function layOutGrid(): () => void {
       )[Number((element as HTMLElement).dataset.column)];
       return body ? layoutOf(body as HTMLElement) : real.call(element);
     }
-    // A marker, and its probe's box, fill the place their wrapper is given.
+    // A marker, and its probe's box, fill the place their wrapper is given; one drawn at its
+    // list's scale writes its own event size, from the card's 14px, and is that much taller.
     if (element.matches('.todo-grid-marker, .todo-grid-probe-box') && element.parentElement) {
-      return layoutOf(element.parentElement);
+      const place = layoutOf(element.parentElement);
+      const own = parseFloat(element.style.getPropertyValue('--calendar-card-font-size-event'));
+      return Number.isFinite(own)
+        ? rect(place.left, place.top, place.width, (place.height * own) / 14)
+        : place;
     }
     const plane = element.closest('.grid-day-body, .todo-grid-day');
     if (plane && element.matches('.event, .todo-grid-at')) {

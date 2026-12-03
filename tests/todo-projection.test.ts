@@ -5008,3 +5008,125 @@ describe('one weight for every title in a layout (backlog item 680)', () => {
     }
   });
 });
+
+describe('a linked list’s to-dos at its calendar’s text_scale (backlog item 680)', () => {
+  const SIZE = '--calendar-card-font-size-event';
+  /** Anna's events at 1.5, Chores linked to her, Shopping linked to no calendar. */
+  const scaled = {
+    entities: [{ entity: ANNA, text_scale: 1.5 }, BEN],
+    todo_lists: [{ entity: CHORES, link_calendar: ANNA }, SHOPPING],
+    todos: { sidebar: 'closed' },
+  };
+  const ofList = (elements: HTMLElement[], list: string) =>
+    elements.filter((each) =>
+      (each.closest('[data-key]')?.getAttribute('data-key') ?? '').includes(`\n${list}\n`),
+    );
+  /**
+   * Each to-do element of Chores writes the size Anna's events write there; each of Shopping's
+   * writes none, as Ben's events write none.
+   */
+  const matches = (root: ParentNode, todoSelector: string, where: string) => {
+    const events = [...root.querySelectorAll<HTMLElement>('.event-text-scaled')].map((each) =>
+      each.style.getPropertyValue(SIZE),
+    );
+    expect(events.length, `${where}: Anna's events`).toBeGreaterThan(0);
+    const [size] = new Set(events);
+    expect(size, where).not.toBe('');
+    expect(new Set(events).size, where).toBe(1);
+    const todos = [...root.querySelectorAll<HTMLElement>(todoSelector)];
+    const chores = ofList(todos, CHORES);
+    const shopping = ofList(todos, SHOPPING);
+    expect(chores.length, `${where}: Chores`).toBeGreaterThan(0);
+    expect(shopping.length, `${where}: Shopping`).toBeGreaterThan(0);
+    expect([...new Set(chores.map((each) => each.style.getPropertyValue(SIZE)))], where).toEqual([
+      size,
+    ]);
+    expect(
+      shopping.map((each) => each.getAttribute('style') ?? ''),
+      where,
+    ).not.toContainEqual(expect.stringContaining(SIZE));
+  };
+
+  beforeEach(() => {
+    lists[CHORES] = CHORE_ITEMS;
+    lists[SHOPPING] = [
+      ...SHOPPING_ITEMS,
+      pushed('s3', 'Stamps', { due: '2026-06-17' }),
+      pushed('s4', 'Batteries', { due: '2026-06-17T12:00:00Z' }),
+    ];
+  });
+
+  it.each([
+    ['list', '.todo-cell-todo'],
+    ['column', '.todo-cell-todo'],
+    [
+      'grid',
+      '.todo-grid-pill:not(.todo-grid-entry), .todo-grid-marker:not(.todo-grid-group), .todo-grid-probe-box',
+    ],
+    ['month', '.todo-line:not(.todo-entry-line)'],
+  ] as const)('draws %s’s to-dos of a linked list at the calendar’s scale', async (view, todos) => {
+    const card = await mount({ ...scaled, view, days_to_show: 7 }, 1200);
+    matches(card.shadowRoot!, todos, view);
+  });
+
+  it('draws the Day Panel’s and the Day List’s at it too', async () => {
+    const wide = await mount({ ...scaled, view: 'month' }, 1200);
+    matches((await openPanelOn(wide, '2026-06-17')).shadowRoot!, '.todo-cell-todo', 'Day Panel');
+    wide.remove();
+    document.body.replaceChildren();
+    const narrow = await mount({ ...scaled, view: 'month' }, 375);
+    matches($(narrow, '.month-day-list')!, '.todo-cell-todo', 'Day List');
+  });
+
+  it('gives a wide month’s scaled line the tracks an event at that scale takes, under a bar too', async () => {
+    // Saturday under Ben's Camp: five Chores to-dos at Anna's 1.5, and Shopping's Bread.
+    lists[CHORES] = [1, 2, 3, 4, 5].map((n) =>
+      pushed(`z${n}`, `Sweep ${n}`, { due: '2026-06-20' }),
+    );
+    const card = await mount({ ...scaled, view: 'month' }, 1200);
+    const root = card.shadowRoot!;
+    /** The first track or column and how many a `grid-row` or `grid-column` holds. */
+    const span = (value: string) => {
+      const [start, count] = /^(\d+)(?: \/ span (\d+))?$/.exec(value.trim())!.slice(1).map(Number);
+      return { start, count: count || 1 };
+    };
+    // No cell of a week is held twice, by a line, a bar or a "+N more", columns and tracks
+    // spanned alike.
+    let parts = 0;
+    for (const week of root.querySelectorAll('.month-week')) {
+      const held = new Map<string, string>();
+      for (const part of week.querySelectorAll<HTMLElement>(
+        '.month-line, .month-bar, .month-more',
+      )) {
+        parts += 1;
+        const columns = span(part.style.gridColumn);
+        const rows = span(part.style.gridRow);
+        for (let column = columns.start; column < columns.start + columns.count; column += 1) {
+          for (let track = rows.start; track < rows.start + rows.count; track += 1) {
+            const at = `${column}:${track}`;
+            const name = part.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+            expect(held.get(at), `${at} ${name}`).toBeUndefined();
+            held.set(at, name);
+          }
+        }
+      }
+    }
+    expect(parts).toBeGreaterThan(10);
+    const event = span(
+      root.querySelector<HTMLElement>('.month-line.event-text-scaled')!.style.gridRow,
+    );
+    expect(event.count).toBeGreaterThan(1);
+    const saturday = [...root.querySelectorAll<HTMLElement>('.todo-line')].filter(
+      (each) => each.dataset.todoDay === '2026-06-20',
+    );
+    // The bar holds the first track; Sweep 1 takes the next two as Anna's events do, and the
+    // last is the day's "+N more", for the four Sweeps and Bread with no room left.
+    expect(saturday.map((each) => [each.textContent?.trim(), span(each.style.gridRow)])).toEqual([
+      ['Sweep 1', { start: 3, count: event.count }],
+    ]);
+    const more = root.querySelector<HTMLElement>(
+      '.month-more.todo-cal[data-todo-day="2026-06-20"]',
+    );
+    expect(more?.textContent?.replace(/\s+/g, ' ').trim()).toBe('+5 more');
+  });
+});

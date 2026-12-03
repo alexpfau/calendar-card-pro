@@ -329,6 +329,7 @@ function renderColumnLaneCells(
           todos && lane
             ? todos.rows('column', day.todos, {
                 events,
+                scaled: TextScale.scalerFor(config),
                 event,
                 lane: lane.head.key,
                 lanes: keys,
@@ -445,6 +446,7 @@ function renderDayColumn(
             : leaves
               ? leaves.rows('column', day.todos, {
                   events: day.events,
+                  scaled: TextScale.scalerFor(config),
                   event: (index, at, rows, run) =>
                     renderColumnEvent(
                       day.events[index],
