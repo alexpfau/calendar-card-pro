@@ -77,7 +77,7 @@ const fresh = () => `https://example.test/hacsfiles/ccp/todos-dev.js?v=${(url +=
  * `KIT_VERSION` and add its entry here.
  */
 const KIT_SHAPES: Readonly<Record<number, string>> = {
-  32: '69281938e4fb6bdc',
+  32: '6264cb4f2989ec10',
 };
 
 describe('the kit version', () => {

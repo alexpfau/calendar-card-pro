@@ -1,8 +1,10 @@
 /**
  * The kit's contract as the type checker sees it (backlog item 675): every declaration in
  * `src/todos/kit.ts`, and every declaration of this repository's own that one reaches through a
- * type, printed without comments, bodies, initializers or private members, sorted by file and
- * name, and hashed. Lit's and the standard library's own types are not followed.
+ * type, written or inferred, printed without comments, bodies, initializers or private members,
+ * sorted by file and name, and hashed. The walk stops at the types each side takes from outside
+ * (`OUT_OF_CONTRACT`), except for the members a `Pick` or an indexed access takes from one, which
+ * are in it alone. Lit's and the standard library's own types are not followed.
  */
 
 import { createHash } from 'node:crypto';
@@ -43,7 +45,12 @@ function ours(node: ts.Node): boolean {
 function keyOf(node: ts.Declaration): string {
   const name = ts.getNameOfDeclaration(node);
   const file = relative(ROOT, node.getSourceFile().fileName).split('\\').join('/');
-  return `${file}#${name ? name.getText() : ts.SyntaxKind[node.kind]}`;
+  // A member, reached alone through a `Pick` of a type outside the contract, by its type's name.
+  const owner =
+    ts.isPropertySignature(node) || ts.isPropertyDeclaration(node)
+      ? ts.getNameOfDeclaration(node.parent as ts.Declaration)?.getText()
+      : undefined;
+  return `${file}#${owner ? `${owner}.` : ''}${name ? name.getText() : ts.SyntaxKind[node.kind]}`;
 }
 
 /** Whether a class member is private, and so outside the contract. */
@@ -191,6 +198,74 @@ function jsonShape(node: ts.Node | undefined): string {
   return ts.SyntaxKind[node.kind];
 }
 
+/** The declarations a type names: its own or its alias's, its type arguments', its members'. */
+function declarationsOfType(
+  type: ts.Type,
+  checker: ts.TypeChecker,
+  seen = new Set<ts.Type>(),
+): ts.Declaration[] {
+  if (seen.has(type)) return [];
+  seen.add(type);
+  const found: ts.Declaration[] = [];
+  for (const symbol of [type.aliasSymbol, type.getSymbol()]) {
+    for (const declaration of symbol?.declarations ?? []) {
+      if (ours(declaration) && !ts.isTypeLiteralNode(declaration)) found.push(declaration);
+    }
+  }
+  const parts = [
+    ...(type.aliasTypeArguments ?? []),
+    ...(type.isUnionOrIntersection() ? type.types : []),
+    ...(type.flags & ts.TypeFlags.Object &&
+    (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference
+      ? checker.getTypeArguments(type as ts.TypeReference)
+      : []),
+  ];
+  for (const part of parts) found.push(...declarationsOfType(part, checker, seen));
+  return found;
+}
+
+/** Whether a type node names a declaration outside the contract. */
+function outsideContract(node: ts.TypeNode, checker: ts.TypeChecker): boolean {
+  if (!ts.isTypeReferenceNode(node)) return false;
+  const name = ts.isQualifiedName(node.typeName) ? node.typeName.right : node.typeName;
+  let symbol = checker.getSymbolAtLocation(name);
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  return (symbol?.declarations ?? []).some(
+    (declaration) => ours(declaration) && OUT_OF_CONTRACT.has(keyOf(declaration)),
+  );
+}
+
+/** The string literals a key type names: `'a'`, or `'a' | 'b'`. */
+function literalKeys(node: ts.TypeNode): string[] {
+  if (ts.isUnionTypeNode(node)) return node.types.flatMap(literalKeys);
+  if (ts.isLiteralTypeNode(node) && ts.isStringLiteral(node.literal)) return [node.literal.text];
+  return [];
+}
+
+/**
+ * The member declarations a `Pick<T, …>` or a `T['…']` takes from a type outside the contract: the
+ * contract holds what it picks, whatever the rest of that type does.
+ */
+function pickedMembers(node: ts.Node, checker: ts.TypeChecker): ts.Declaration[] {
+  let from: ts.TypeNode | undefined;
+  let keys: ts.TypeNode | undefined;
+  if (ts.isIndexedAccessTypeNode(node)) {
+    from = node.objectType;
+    keys = node.indexType;
+  } else if (
+    ts.isTypeReferenceNode(node) &&
+    node.typeName.getText() === 'Pick' &&
+    node.typeArguments?.length === 2
+  ) {
+    [from, keys] = node.typeArguments;
+  }
+  if (!from || !keys || !outsideContract(from, checker)) return [];
+  const type = checker.getTypeFromTypeNode(from);
+  return literalKeys(keys).flatMap((key) =>
+    (checker.getPropertyOfType(type, key)?.declarations ?? []).filter(ours),
+  );
+}
+
 /** Whether a node is where a declaration does its work rather than states its type. */
 function isBody(node: ts.Node): boolean {
   const parent = node.parent;
@@ -211,6 +286,12 @@ function reachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Declaration[] {
   const visit = (each: ts.Node): void => {
     if (isBody(each)) return;
     if (ts.isClassElement(each) && isPrivate(each)) return;
+    // A type only inferred is followed through what the checker infers, as a written one is.
+    if ((ts.isPropertyDeclaration(each) || ts.isVariableDeclaration(each)) && !each.type) {
+      found.push(...declarationsOfType(checker.getTypeAtLocation(each), checker));
+    }
+    // Members picked from a type outside the contract are in it, each alone.
+    found.push(...pickedMembers(each, checker));
     let name: ts.Node | undefined;
     if (ts.isTypeReferenceNode(each)) name = each.typeName;
     else if (ts.isExpressionWithTypeArguments(each)) name = each.expression;
