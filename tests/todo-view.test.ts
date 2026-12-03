@@ -860,16 +860,34 @@ describe('the To-dos view', () => {
       vi.advanceTimersToNextFrame();
       await settle([card]);
     };
-    $(card, '.toolbar-heading .legend-chip')!.focus();
+    const chips = () => $$(card, '.toolbar-heading .legend-chip');
+    const focused = () => card.shadowRoot!.activeElement as HTMLElement | null;
+    const second = chips()[1]!.dataset.calendar!;
+    expect(second).not.toBe(chips()[0]!.dataset.calendar);
+    chips()[1]!.focus();
     await resize(300);
     expect($(card, '.toolbar-heading .legend-chip')).toBeNull();
     expect($(card, '.toolbar-start .legend-button')).not.toBeNull();
     // A focused chip that folds hands focus to the button it folded into.
-    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    expect(focused()?.classList.contains('legend-button')).toBe(true);
     // Wide enough again, and still too narrow to dock, so drawn with the same signature: they are
     // drawn again once the card is as wide as the fold said they need.
     await resize(700);
     expect($(card, '.toolbar-heading .legend-chip')).not.toBeNull();
+    expect($(card, '.toolbar-start .legend-button')).toBeNull();
+    // The button that held focus is gone: focus goes back to the chip it came from.
+    expect(focused()?.classList.contains('legend-chip')).toBe(true);
+    expect(focused()?.dataset.calendar).toBe(second);
+    // Focus that left the button in between forgets that chip: the first takes it instead.
+    await resize(300);
+    expect(focused()?.classList.contains('legend-button')).toBe(true);
+    $(card, '.toolbar-start .add-event-button')!.focus();
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+    $(card, '.toolbar-start .legend-button')!.focus();
+    // An unfold that folded again unfolds only from wider than before, still short of docking.
+    await resize(710);
+    expect(focused()?.dataset.calendar).toBe(chips()[0]!.dataset.calendar);
     vi.restoreAllMocks();
   });
 

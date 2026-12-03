@@ -2280,8 +2280,17 @@ class CalendarCardPro extends LitElement {
 
   private _legendFitRaf: number | null = null;
 
-  /** Whether a chip of the legend held focus as the coming render began (`_handFocusFromChips`). */
-  private _chipFocusBefore = false;
+  /**
+   * What of the legend held focus as the coming render began: a chip, by its calendar's id, or
+   * the filter's button (`_handFocusFromChips`).
+   */
+  private _chipFocusBefore: { chip: string } | 'button' | null = null;
+
+  /**
+   * The chip whose focus the filter's button took when the chips folded, kept while the button
+   * holds focus, so unfolding hands focus back to that chip.
+   */
+  private _chipFoldedFrom: string | null = null;
 
   /**
    * What the action row held when it was last drawn, as the start group's plan reckons with it,
@@ -7503,7 +7512,7 @@ class CalendarCardPro extends LitElement {
       this._dayPanel.close();
     }
     this._focusBeforeFold = this._focusedStartControl();
-    this._chipFocusBefore = this._focusedInCard()?.classList.contains('legend-chip') === true;
+    this._chipFocusBefore = this._focusedLegendPart();
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcherFocusBefore = this._focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
@@ -14695,16 +14704,50 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Hands focus to the filter's button where the render just made folded the chip that held it,
-   * so a keyboard is not dropped at the start of the page (backlog item 670).
+   * The part of the legend holding focus: a chip, by its calendar's id, or the filter's button.
+   * Focus anywhere else forgets which chip the button took focus from.
+   *
+   * @returns The part, or null where focus is elsewhere
+   */
+  private _focusedLegendPart(): { chip: string } | 'button' | null {
+    const active = this._focusedInCard();
+    if (active instanceof HTMLElement && active.classList.contains('legend-chip')) {
+      return { chip: active.dataset.calendar ?? '' };
+    }
+    if (active instanceof HTMLElement && active.classList.contains('legend-button')) {
+      return 'button';
+    }
+    this._chipFoldedFrom = null;
+    return null;
+  }
+
+  /**
+   * Hands focus across where the render just made folded the legend's chips into the filter's
+   * button, or unfolded them, while one held it: a chip's to the button, and the button's back to
+   * the chip it came from, else the first chip, so a keyboard is not dropped at the start of the
+   * page (backlog item 670). Focus that survived the render is left alone.
    */
   private _handFocusFromChips(): void {
     const before = this._chipFocusBefore;
-    this._chipFocusBefore = false;
-    if (!before || this.renderRoot.querySelector('.legend-chip') !== null) return;
+    this._chipFocusBefore = null;
+    if (before === null) return;
+    const root = this.renderRoot;
     const active = this._focusedInCard();
-    if (active !== null && active !== this.renderRoot.querySelector('ha-card')) return;
-    this.renderRoot.querySelector<HTMLElement>('.legend-button')?.focus({ preventScroll: true });
+    if (active !== null && active !== root.querySelector('ha-card')) return;
+    if (before === 'button') {
+      if (root.querySelector('.legend-button') !== null) return;
+      const chips = [...root.querySelectorAll<HTMLElement>('.legend-chip')];
+      const target =
+        chips.find((chip) => chip.dataset.calendar === this._chipFoldedFrom) ?? chips[0];
+      this._chipFoldedFrom = null;
+      target?.focus({ preventScroll: true });
+      return;
+    }
+    if (root.querySelector('.legend-chip') !== null) return;
+    const button = root.querySelector<HTMLElement>('.legend-button');
+    if (button === null) return;
+    this._chipFoldedFrom = before.chip;
+    button.focus({ preventScroll: true });
   }
 
   /**

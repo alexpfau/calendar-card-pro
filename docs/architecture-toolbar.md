@@ -276,7 +276,8 @@ fits (`railButton`).
   heading row cannot hold them (`_foldLegendInTodos`), and draws them again once the card is as
   wide as the fold said they need, as the calendar body does; a switch of bodies alone never
   unfolds them, so it never flips the plan. Focus on a chip that folds goes to the filter's
-  button (`_handFocusFromChips`). The magnifier finds the to-dos, the heading row holds the
+  button, and focus on the button when they unfold goes back to that chip, else the first
+  (`_handFocusFromChips`). The magnifier finds the to-dos, the heading row holds the
   title and the chips, and + adds a to-do to a list the filter shows (`todoAdd`,
   `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
   body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
