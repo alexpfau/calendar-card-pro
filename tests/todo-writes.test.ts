@@ -357,6 +357,25 @@ describe('an add', () => {
     expect([second.outcome, ops.unresolved(CHORES)]).toEqual(['confirmed', 0]);
   });
 
+  it('frees the uid of an add refused after its wait ended, for the add whose item it was (backlog item 647)', async () => {
+    const { fake, ops } = await setup([]);
+    const first = ops.add({ listId: CHORES, title: 'Water', bits: 1 });
+    const second = ops.add({ listId: CHORES, title: 'Water', bits: 1 });
+    await settle();
+    // The second lands and is shown first, and is acknowledged; the first has no answer in time.
+    fake.push(CHORES, [pushed('n', 'Water')]);
+    await settle();
+    fake.calls[1].resolve();
+    await settle();
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
+    expect([first.outcome, first.uid, second.uid]).toEqual(['unknown', 'n', undefined]);
+    fake.calls[0].reject({ code: 'invalid', message: 'Locked' });
+    await settle();
+    expect([first.uid, second.uid, ops.unresolved(CHORES)]).toEqual([undefined, 'n', 0]);
+    // Nothing is sent again.
+    expect(fake.calls).toHaveLength(2);
+  });
+
   it('ends an add waiting for a reconnect once its list leaves Home Assistant (backlog item 648)', async () => {
     const { fake, card, ops } = await setup([]);
     fake.emit('disconnected');

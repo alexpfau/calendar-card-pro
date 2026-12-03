@@ -859,27 +859,47 @@ export class TodoOps {
             return;
           }
           add.code = typeof error?.code === 'string' ? error.code : undefined;
-          // A uid a snapshot gave it while it was sending was another add's item: freed, it goes
-          // to whichever add it was.
-          const given = add.uid;
-          if (given !== undefined) {
-            add.uid = undefined;
-            this.attributed.get(request.listId)?.delete(given);
-          }
+          const freed = this.freeUid(add);
           add.move('rejected', error?.message ?? add.code);
           this.forgetAdd(add);
-          const items = given === undefined ? undefined : this.host.list(request.listId)?.items;
-          if (items) this.attribute(request.listId, items, (this.ledger.clock += 1));
+          if (freed) this.reattribute(request.listId);
           return;
         }
-        // Refused after its wait ended: what it showed stays, but it will never land.
-        if (!lost && add.unresolved) {
+        if (lost) return;
+        // Refused after its wait ended: it will never land, and is not sent again.
+        const freed = this.freeUid(add);
+        if (add.unresolved) {
           add.unresolved = false;
           this.forgetAdd(add);
           this.addMoved(add);
         }
+        if (freed) this.reattribute(request.listId);
       },
     );
+  }
+
+  /**
+   * Takes back the uid a snapshot gave a refused add: that item was another add's, landed first.
+   *
+   * @param add - The refused add
+   * @returns Whether it had one
+   */
+  private freeUid(add: Add): boolean {
+    const given = add.uid;
+    if (given === undefined) return false;
+    add.uid = undefined;
+    this.attributed.get(add.listId)?.delete(given);
+    return true;
+  }
+
+  /**
+   * Attributes a list's latest items again, as a uid freed may be the item of an add still open.
+   *
+   * @param listId - The list
+   */
+  private reattribute(listId: string): void {
+    const items = this.host.list(listId)?.items;
+    if (items) this.attribute(listId, items, (this.ledger.clock += 1));
   }
 
   /**

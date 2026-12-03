@@ -240,6 +240,65 @@ describe('after the window', () => {
     expect(settled).not.toHaveBeenCalled();
   });
 
+  it('confirms nothing from a due date cleared or moved back, before the send or after (backlog item 642)', async () => {
+    for (const [edited, pushedDue] of [
+      // Cleared in the window: still open, with no due.
+      [null, null],
+      // Cleared after the send.
+      ['2026-11-20', null],
+      // Moved back after the send, a day earlier.
+      ['2026-11-20', '2026-11-19'],
+      // Moved back in the window, shown as it was.
+      ['2026-11-19', '2026-11-19'],
+    ] as const) {
+      const { fake, card, checkbox } = await setup();
+      (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
+      fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-20' }), ITEMS[1]]);
+      await settle();
+      card.checkoffs!.press({
+        listId: CHORES,
+        uid: 'a',
+        current: 'open',
+        cardId: 'card-1',
+        checkbox,
+      });
+      // Edited elsewhere during the window, then sent.
+      fake.push(CHORES, [pushed('a', 'Water the plants', { due: edited }), ITEMS[1]]);
+      await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+      fake.calls[0].resolve();
+      await settle();
+      fake.push(CHORES, [pushed('a', 'Water the plants', { due: pushedDue }), ITEMS[1]]);
+      await vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT);
+      expect(card.checkoffs!.of(CHORES, 'a')?.state).toBe('unconfirmed');
+      document.body.replaceChildren();
+    }
+  });
+
+  it('confirms a rollover from the due date at the send, not the press (backlog item 642)', async () => {
+    const { fake, card, checkbox } = await setup();
+    (fake.hass as { entities?: unknown }).entities = { [CHORES]: { platform: 'todoist' } };
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-20' }), ITEMS[1]]);
+    await settle();
+    card.checkoffs!.press({
+      listId: CHORES,
+      uid: 'a',
+      current: 'open',
+      cardId: 'card-1',
+      checkbox,
+    });
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-25' }), ITEMS[1]]);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    fake.calls[0].resolve();
+    await settle();
+    // The press saw the 20th, the send the 25th: only a date past the 25th is a rollover.
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-25' }), ITEMS[1]]);
+    await settle();
+    expect(card.checkoffs!.of(CHORES, 'a')?.state).toBe('acknowledged');
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-26' }), ITEMS[1]]);
+    await settle();
+    expect(card.checkoffs!.of(CHORES, 'a')).toBeUndefined();
+  });
+
   it('confirms no completion from a moved due date on a list that does not repeat', async () => {
     const { fake, card, checkbox } = await setup();
     fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-20' }), ITEMS[1]]);

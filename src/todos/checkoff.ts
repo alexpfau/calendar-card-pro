@@ -16,9 +16,9 @@
  * Day Panel or a popover, or switching the card's body, flushes nothing.
  */
 
+import type { Due } from './due';
 import type { Operation, Reason, TodoOps } from './ops';
 import type { TodoItem } from './store';
-import { sameDue } from './writes';
 
 /** The cancel window's least length. */
 export const TODO_GRACE_MS = 3_000;
@@ -90,6 +90,23 @@ interface Live extends Intent {
   timers: Array<ReturnType<typeof setTimeout>>;
   /** Takes the window's focus and modality listeners off again. */
   stopWatching?: () => void;
+  /** The item's due as the write went out, which a repeating list's rollover moves forward. */
+  dueAtSend?: Due;
+}
+
+/**
+ * Whether a due falls after another of its own kind: a repeating list's rollover. A due cleared,
+ * moved back or changed in kind can't be told from an edit, so it is none.
+ *
+ * @param due - The due now
+ * @param before - The due as the write went out
+ * @returns Whether it does
+ */
+function movedOn(due: Due, before: Due | undefined): boolean {
+  if (due.kind === 'date' && before?.kind === 'date') {
+    return due.y * 10_000 + due.m * 100 + due.d > before.y * 10_000 + before.m * 100 + before.d;
+  }
+  return due.kind === 'datetime' && before?.kind === 'datetime' && due.at > before.at;
 }
 
 //-----------------------------------------------------------------------------
@@ -224,15 +241,12 @@ export class Checkoffs {
       timers: [],
     };
     const shows = (item: TodoItem | undefined) => item !== undefined && item.state === target;
-    // A repeating item is closed by moving its due date on and leaving it open: back open with
-    // another due than the press saw, it was checked off.
-    const dueAtPress = this.host.items(press.listId)?.find((each) => each.uid === press.uid)?.due;
+    // A repeating item is closed by moving its due date on and leaving it open: back open with a
+    // later due than it had as the write went out, it was checked off.
     const rolledOn = (item: TodoItem) =>
       target === 'completed' &&
       item.state === 'open' &&
-      dueAtPress !== undefined &&
-      dueAtPress.kind !== 'none' &&
-      !sameDue(item.due, dueAtPress) &&
+      movedOn(item.due, live.dueAtSend) &&
       this.host.repeats(press.listId);
     this.intents.set(key, live);
     const op = this.host.ops.start({
@@ -380,6 +394,9 @@ export class Checkoffs {
         return;
       case 'sending':
       case 'acknowledged':
+        if (op.outcome === 'sending') {
+          live.dueAtSend = this.host.items(live.listId)?.find((each) => each.uid === live.uid)?.due;
+        }
         live.state = op.outcome;
         this.watchFlush();
         break;
