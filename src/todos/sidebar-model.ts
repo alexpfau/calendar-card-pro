@@ -44,8 +44,9 @@ export function shownLists(model: Model, hidden: ReadonlySet<string>): ListModel
 }
 
 /**
- * Whether the mode control offers Today (spec §6.5): some configured list is still loading, keeps
- * dates and is available, or holds a dated item. Judged over every configured list, so the filter
+ * Whether the mode control offers Today (spec §6.5): some configured list is still loading, or is
+ * available and keeps dates or holds a dated item, as the To-dos view offers it (`offersDates`):
+ * an unavailable list counts nowhere (§15.2). Judged over every configured list, so the filter
  * never takes the segment away.
  *
  * @param model - The model
@@ -55,8 +56,8 @@ export function offersToday(model: Model): boolean {
   return model.lists.some(
     (list) =>
       list.status === 'loading' ||
-      (list.available && list.keeps.date) ||
-      list.rows.some((row) => row.item.due.kind !== 'none'),
+      (list.available &&
+        (list.keeps.date || list.rows.some((row) => row.item.due.kind !== 'none'))),
   );
 }
 

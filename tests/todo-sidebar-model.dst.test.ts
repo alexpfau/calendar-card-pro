@@ -219,6 +219,12 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       ),
     ).toBe(false);
     expect(offersToday(model([plain({ rows: [row(parseDue('2026-04-02'), 0, now)] })]))).toBe(true);
+    // An unavailable list's cached dated rows offer nothing, as in the To-dos view (backlog item 648).
+    expect(
+      offersToday(
+        model([plain({ rows: [row(parseDue('2026-04-02'), 0, now)], available: false })]),
+      ),
+    ).toBe(false);
   });
 });
 

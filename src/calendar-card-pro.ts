@@ -1916,7 +1916,7 @@ class CalendarCardPro extends LitElement {
         ),
       requestUpdate: () => this._repaintInPlace(),
       announce: (text) => {
-        this._todoStatus = text;
+        this._todoStatus = document.createTextNode(text);
         this._repaintInPlace();
       },
       focusTarget: () => this,
@@ -2080,8 +2080,8 @@ class CalendarCardPro extends LitElement {
   /** The part of the dock that held focus before the coming render (`_focusedDockPart`). */
   private _dockFocusBefore: 'button' | 'sidebar' | null = null;
 
-  /** What the to-do surfaces last said in the card's status region. */
-  private _todoStatus = '';
+  /** What the to-do surfaces last said in the card's status region (`TodoStructure.status`). */
+  private _todoStatus: string | Text = '';
 
   /** This card as the to-do surfaces reach it. */
   private readonly _todoHost: TodoHost = this._makeTodoHost();
@@ -3609,7 +3609,7 @@ class CalendarCardPro extends LitElement {
             id="todo-sidebar"
             role="region"
             aria-label=${name}
-            aria-busy=${this._todos ? 'false' : 'true'}
+            aria-busy=${this._todos === undefined ? 'true' : 'false'}
             style=${styleMap({
               'inline-size': `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`,
               ...surfaceType,
@@ -4615,6 +4615,33 @@ class CalendarCardPro extends LitElement {
     Logger.initializeLogger(Constants.VERSION.CURRENT);
   }
 
+  /**
+   * Loads `todos.js` for a card with lists, in parallel with the calendars' first load. A refusal
+   * is said where the card draws its to-dos (`_todoSurface`), else at its foot
+   * (`_renderFetchErrorNotice`), and asked again when the card connects again.
+   */
+  private _loadTodos(): void {
+    // Asked again after a refusal, it is pending once more; a runtime already here stays drawn.
+    if (this._todos === null) this._todos = undefined;
+    TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
+      (runtime) => {
+        this._todos = runtime;
+        setTodoLeaves(runtime.leaves);
+        // The configuration may have lost its lists while the file loaded. A card removed
+        // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
+        if (this._todoSetup.kind === 'none' || !this.isConnected) return;
+        if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
+        runtime.sync?.(this._todoHost);
+        this.requestUpdate();
+      },
+      (error) => {
+        this._todos = null;
+        Logger.error('todos.js could not be loaded:', error);
+        if (this.isConnected) this.requestUpdate();
+      },
+    );
+  }
+
   connectedCallback() {
     super.connectedCallback();
     Logger.debug('Component connected');
@@ -4622,6 +4649,8 @@ class CalendarCardPro extends LitElement {
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
     if (this._todoSetup.kind !== 'none') {
+      // Refused before, as on a dropped connection, it is asked for again (the loader forgets it).
+      if (this._todos === null) this._loadTodos();
       this._todos?.attachStyles(this.shadowRoot!);
       adoptTodoSeams(this.shadowRoot!);
       this._todos?.sync?.(this._todoHost);
@@ -10899,23 +10928,7 @@ class CalendarCardPro extends LitElement {
       if ((mergedConfig.view as string) === 'todos') mergedConfig.view = todos.returnLayout;
       // In parallel with the calendars' first load; a card without lists never asks.
       if (this.shadowRoot) adoptTodoSeams(this.shadowRoot);
-      TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
-        (runtime) => {
-          this._todos = runtime;
-          setTodoLeaves(runtime.leaves);
-          // The configuration may have lost its lists while the file loaded. A card removed
-          // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
-          if (this._todoSetup.kind === 'none' || !this.isConnected) return;
-          if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
-          runtime.sync?.(this._todoHost);
-          this.requestUpdate();
-        },
-        (error) => {
-          this._todos = null;
-          Logger.error('todos.js could not be loaded:', error);
-          if (this.isConnected) this.requestUpdate();
-        },
-      );
+      this._loadTodos();
     }
     Config.normalizeNumericOptions(this.config);
     // What the day line brings where nothing is written, as the editor shows it (`DayLine`).
@@ -11197,9 +11210,12 @@ class CalendarCardPro extends LitElement {
         ...this._todoSetup,
         startsOnTodos: false,
         rawSwitcher: authored,
-        reachable: authored
-          ? authored.includes('todos')
-          : TodoConfig.fullSizeReachable(this.config, this._todoSetup),
+        // A card with no calendars is its to-dos, whatever the switcher it writes leaves out.
+        reachable:
+          this._todoSetup.kind === 'todo-only' ||
+          (authored
+            ? authored.includes('todos')
+            : TodoConfig.fullSizeReachable(this.config, this._todoSetup)),
       },
       openerCardId: this._todoHost.cardId,
       surface: this._todosShown ? 'todos' : 'calendar',
@@ -12406,14 +12422,22 @@ class CalendarCardPro extends LitElement {
    * @returns The notice, or `nothing`
    */
   private _renderFetchErrorNotice(): TemplateResult | typeof nothing {
-    const failed = this._shownFailures;
-    if (this.isInitialLoad || failed.length === 0) {
+    const failed = this.isInitialLoad ? [] : this._shownFailures;
+    // `todos.js` refused where no to-do surface is drawn to say so (`_todoSurface`): its dated
+    // to-dos are missing from the days, so the to-do lists are named here.
+    const todosUnsaid =
+      this._todos === null &&
+      this._todoSetup.kind !== 'none' &&
+      !this._drawsSidebar &&
+      !this._showsTodos;
+    if (failed.length === 0 && !todosUnsaid) {
       return nothing;
     }
 
     const names = failed.map((entityId) =>
       CalendarNames.failedCalendarName(entityId, this.config, this.hass),
     );
+    if (todosUnsaid) names.push(this._haString('panel.todo') ?? 'To-do lists');
 
     return Render.renderFetchErrorNotice(names, this.effectiveLanguage, this.hass);
   }
@@ -13464,7 +13488,11 @@ class CalendarCardPro extends LitElement {
       // The To-dos view, which a to-do-only card always shows, finds its to-dos alone, on every
       // list; a calendar layout finds them beside its events, on the lists the filter shows.
       todosOnly: this._showsTodos,
-      todos: () => this._todos?.searchTodos?.(this._todoHost, this._showsTodos),
+      // A card whose lists were removed since keeps its runtime, but builds no session for it.
+      todos: () =>
+        this._todoSetup.kind === 'none'
+          ? undefined
+          : this._todos?.searchTodos?.(this._todoHost, this._showsTodos),
     };
   }
 

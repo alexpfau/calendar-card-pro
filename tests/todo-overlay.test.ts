@@ -688,3 +688,23 @@ describe('the full-size card of a card with lists', () => {
     expect(field(card).value).toBe('');
   });
 });
+
+describe('a card with no calendars, full size (backlog item 641)', () => {
+  it('draws its to-dos whatever layouts its overlay’s switcher writes', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        entities: [],
+        todo_lists: [CHORES],
+        overlay: { toolbar: { view_switcher_layouts: ['grid', 'month'] } },
+      },
+      at,
+    );
+    expect(card.shadowRoot!.querySelector('.todo-view')).not.toBeNull();
+    const inner = await overlay(card, at);
+    expect(inner.shadowRoot!.querySelector('.todo-view')).not.toBeNull();
+    expect(text(inner.shadowRoot!.querySelector('.todo-view .todo-title'))).toBe(
+      'Water the plants',
+    );
+  });
+});

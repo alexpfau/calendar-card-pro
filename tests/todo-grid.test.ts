@@ -383,6 +383,15 @@ describe('the band plan', () => {
     expect(one.rows).toBe(1);
   });
 
+  it('gives the entry’s row to the day’s to-dos where that alone fits them all (backlog item 648)', () => {
+    // One row, the entry and one pill: the entry goes to the date, the pill takes the row, and
+    // nothing asks for a "+N more" or a kept row.
+    const plan = planGridBand([{ todos: [todo('a')], entry: true, extra: 0 }], [], 1);
+    expect(plan.columns[0]).toMatchObject({ pills: [{ row: 1 }], left: 0, reserve: false });
+    expect(plan.columns[0]!.entryRow).toBeUndefined();
+    expect(plan.columns[0]!.more).toBeUndefined();
+  });
+
   it('counts timed to-dos the plane does not draw on the lowest free row, opening one', () => {
     const plan = planGridBand(
       [
