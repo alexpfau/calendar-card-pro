@@ -121,8 +121,10 @@ todo_lists:
 | `todo_lists → link_calendar` | string | -       | A calendar on the card whose label, color and lane the list takes where it sets none, and whose filter chip it shares |
 
 - **Label:** the calendar's `label`, with its `label_type` and `label_icon_color`, wherever the list
-  writes no `label` of its own. `home-assistant` there means the calendar's icon. The list's own
-  `label_icon_color` still tints an icon it takes, and `label_type: none` on the list draws none.
+  writes neither a `label` nor a `label_type` of its own. `home-assistant` there means the
+  calendar's icon. The list's own `label_icon_color` still tints an icon it takes. A `label_type`
+  on the list ends the inheritance: `none` draws none, and a shape with no `label` yet draws none
+  until it has one.
 - **Color:** the color the calendar's events draw in, where it is the calendar's own: its
   `accent_color`, or the color Home Assistant holds for it where the calendar or the card follows
   Home Assistant. A list's own `color` wins; a calendar with no color of its own leaves the list
