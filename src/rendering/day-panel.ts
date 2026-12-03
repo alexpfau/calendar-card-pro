@@ -285,6 +285,11 @@ export class DayPanel extends Shell.PopoverShell {
     this._finish();
   }
 
+  protected override _dismiss(): boolean {
+    this._close();
+    return true;
+  }
+
   /**
    * Puts focus where the panel starts: on Close, or on the row a search rang where it was opened
    * for one and the row is a button, scrolled into the rows' view.
@@ -611,7 +616,7 @@ export class DayPanel extends Shell.PopoverShell {
       >
         <div class="panel day-panel" style=${panelStyle} ?inert=${this._closing}>
           ${Shell.renderGrabber(this._sheet)}
-          <div class="day-panel-head">
+          <div class="day-panel-head" data-sheet-drag>
             <h2
               class="day-panel-title"
               id="day-panel-title"

@@ -359,6 +359,10 @@ export class EventPopover extends Shell.PopoverShell {
     return false;
   }
 
+  protected override _dismiss(): boolean {
+    return this._requestClose('discard');
+  }
+
   /**
    * Writes the draft, and closes once Home Assistant has saved it. The popover takes no input
    * meanwhile, so nothing typed during the save is silently left out of it.
