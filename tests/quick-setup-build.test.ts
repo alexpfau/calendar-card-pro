@@ -75,6 +75,7 @@ describe('buildQuickSetupConfig', () => {
         event_background_opacity: 15,
         lanes: true,
         show_location: false,
+        event_spacing: '2px',
         weather: { position: 'date' },
       },
       time_grid: {

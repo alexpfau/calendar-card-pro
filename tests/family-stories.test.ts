@@ -150,7 +150,7 @@ describe('the two family stories describe one family', () => {
       view: 'grid',
       days_to_show: 7,
       list: { days_to_show: 3, lanes: true, lanes_fallback: 'list' },
-      column: { min_days_to_show: 3, lanes: true, show_location: false },
+      column: { min_days_to_show: 3, lanes: true, show_location: false, event_spacing: '2px' },
       time_grid: { start_time: '07:00', end_time: '22:00', hour_height: '36px' },
     });
     expect(CARDS.hub.config.start_date).toBeUndefined();
@@ -161,7 +161,11 @@ describe('the two family stories describe one family', () => {
     );
     // A lane per person in Columns and the wall's List, and the plain list where they don't fit.
     expect(hub).toContain('`lanes_fallback: list` draws the plain list instead');
-    expect(hub).toContain('`show_location: false` keeps the week inside the wall');
+    // Lanes in Columns (#1176) add 26px on the wall: without the event padding the 800px screen
+    // scrolls, so the sentence that promises the fit names both options.
+    expect(hub).toContain(
+      '`show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall',
+    );
     // "`lane: Home` on the Family and Trash pickup calendars": the household's own lane, and every
     // other calendar in a lane of its own.
     expect(
