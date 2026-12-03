@@ -1073,6 +1073,22 @@ describe('the To-dos view', () => {
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
   });
 
+  it('keeps the filter’s button, and focus on it, when widening the card adds ◧ before it (675)', async () => {
+    const card = await mount(LIST_CARD, home(), 600);
+    await press(card, '[data-view="todos"]');
+    const start = () => $$(card, '.toolbar-start > *').map((each) => each.classList[1]);
+    expect(start()).not.toContain('todos-button');
+    const button = $(card, '.toolbar-start > .legend-button')!;
+    button.focus();
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect(start()[0]).toBe('todos-button');
+    // The button is the one drawn before, not a new one, so focus stays on it.
+    expect($(card, '.toolbar-start > .legend-button')).toBe(button);
+    expect(card.shadowRoot!.activeElement).toBe(button);
+  });
+
   it('hands focus to the title menu’s button when the last focused row leaves in one pane', async () => {
     // In one pane the heading wraps the title menu's button, so a selector list naming both found
     // the heading first, and the tabindex written on it sent later handoffs there too.
