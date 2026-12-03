@@ -610,6 +610,66 @@ describe('the label’s styles', () => {
     expect(sheet).toMatch(/\.todo-grid-label ~ \.todo-grid-title\s*\{\s*flex-shrink:\s*1000;/);
   });
 
+  it('set a label as far from its title as an event’s, in a wide month’s line and a grid’s pill (679)', () => {
+    // Measured in a browser, a to-do's title stood 12.2px past its picture in a wide month's line
+    // where an event's stood 4px, and 3.6px in a grid pill: each kind of label holds 4px at its
+    // end, and a to-do's container adds a gap after it. The label takes that gap back, in the
+    // font the gap is in, and is no box of its own where the month's label run holds it, so its
+    // parts keep the one 4px an event's parts keep.
+    const rules = declarations(todoStyles(css).cssText).filter(({ at }) => !at.length);
+    const of = (selector: string) =>
+      rules
+        .filter(({ selectors }) => selectors.includes(selector))
+        .map(({ property, value }) => `${property}: ${value}`);
+    const gapOf = (selector: string) =>
+      of(selector)
+        .find((each) => each.startsWith('gap: '))
+        ?.slice('gap: '.length);
+    const lineGap = gapOf('.todo-line');
+    expect(lineGap).toBeDefined();
+    expect(of('.month-line-label > .todo-label')).toContain('display: contents');
+    expect(of('.todo-line > .month-line-label')).toEqual(
+      expect.arrayContaining(['font-size: inherit', `margin-inline-end: -${lineGap}`]),
+    );
+    expect(of('.todo-line > .month-line-label > .todo-label > *')).toContain(
+      'font-size: var(--calendar-card-font-size-event)',
+    );
+    const pillGap = gapOf('.todo-grid-pill');
+    expect(pillGap).toBeDefined();
+    expect(gapOf('.todo-grid-marker')).toBe(pillGap);
+    expect(of('.todo-grid-label')).toContain(`margin-inline-end: -${pillGap}`);
+    // The 4px each part holds, as the card's rules give it to an event's; nothing in the to-do
+    // sheet takes it from a part a line or a pill draws.
+    const card = declarations(cardStyles.cssText).filter(({ at }) => !at.length);
+    for (const part of [
+      '.label-image',
+      '.label-icon',
+      '.calendar-label',
+      '.month-line-label > *',
+    ]) {
+      expect(
+        card
+          .filter(
+            ({ selectors, property }) =>
+              selectors.includes(part) && property === 'margin-inline-end',
+          )
+          .map(({ value }) => value),
+        part,
+      ).toEqual(['4px']);
+    }
+    expect(
+      rules.filter(
+        ({ selectors, property }) =>
+          property.startsWith('margin') &&
+          selectors.some((each) =>
+            /(todo-grid-label|month-line-label).*\.(label-image|label-icon|calendar-label)/.test(
+              each,
+            ),
+          ),
+      ),
+    ).toEqual([]);
+  });
+
   it('size a list’s mark by one token, a pane title’s 28px, centered on its line (500, 559)', () => {
     // Backlog item 500: half as big again as the title drew a face taller than its line, set on
     // the baseline above the words. One mark size wherever a list is named (559): 24px beside a
