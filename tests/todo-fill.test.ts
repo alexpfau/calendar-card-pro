@@ -182,20 +182,19 @@ describe('the fill with "+N more" lines', () => {
 describe('fit', () => {
   const growth = { row: 8, head: 12, gap: 6, foot: 4 };
 
-  it('grows nothing and keeps the panel full with no blocks, no growth or no room', () => {
+  it('grows nothing with no blocks, no growth or no room', () => {
     expect(fit(600, 200, 0, 0, growth, false)).toBe(NO_FIT);
     expect(fit(600, 200, 2, 6, { row: 0, head: 0, gap: 0, foot: 0 }, false)).toBe(NO_FIT);
     expect(fit(600, 599, 2, 6, growth, false)).toBe(NO_FIT);
     expect(fit(600, 640, 2, 6, growth, false)).toBe(NO_FIT);
   });
 
-  it('shares a cut sidebar’s room out exactly, in whole pixels, and keeps the panel full', () => {
+  it('shares a cut sidebar’s room out exactly, in whole pixels', () => {
     // Three lists of three rows on the phone: 138 px of growth, 99 px to spare. A 0.72 share,
     // rounded down, grows rows 5, headers 8, gaps 4 and feet 2, 87 px; the 12 px rounding left are
     // 4 a block, 2 to each foot and 2 to each header (backlog item 623).
     expect(fit(600, 500, 3, 9, growth, false)).toEqual({
       give: { row: 5, head: 10, gap: 4, foot: 4 },
-      panelEnd: 0,
       fitted: false,
     });
   });
@@ -212,21 +211,21 @@ describe('fit', () => {
       gap: 0,
       foot: FIT_MOST * 1,
     });
-    // A panel ending under its last block grows each part in full and nothing more.
+    // A short list grows each part in full and nothing more.
     expect(fit(667, 200, 1, 3, growth, false).give).toEqual(growth);
   });
 
-  it('grows every part in full and ends the panel under the last block where a list is short', () => {
-    // One list of three rows on the phone's 667 px: 46 px of growth, 466 to spare.
+  it('grows every part in full, and nothing more, where a list is short', () => {
+    // One list of three rows on the phone's 667 px: 46 px of growth, 466 to spare, 421 of them
+    // left under the list, where the panel runs on to the foot (backlog item 662).
     expect(fit(667, 200, 1, 3, growth, false)).toEqual({
       give: { row: 8, head: 12, gap: 6, foot: 4 },
-      panelEnd: 421,
       fitted: true,
     });
   });
 
   it('grows a part at most twice in full, so a sidebar just short of fitting has no strip', () => {
-    // 30 px of growth, 110 px to spare: under the line, so the panel stays full.
+    // 30 px of growth, 110 px to spare: under the line, so the parts take the room.
     const read = fit(400, 289, 1, 1, growth, false);
     expect(read.give).toEqual({
       row: FIT_MOST * 8,
@@ -234,24 +233,23 @@ describe('fit', () => {
       gap: FIT_MOST * 6,
       foot: FIT_MOST * 4,
     });
-    expect(read.panelEnd).toBe(0);
+    expect(read.fitted).toBe(false);
   });
 
-  it('keeps the panel as it was until the room passes the line by the margin, either way', () => {
-    // 80 px would be left under the panel: the line itself, inside the margin either side.
+  it('keeps the fit as it was until the room passes the line by the margin, either way', () => {
+    // 80 px would be left under the last block: the line itself, inside the margin either side.
     expect(fit(400, 289, 1, 1, growth, false).fitted).toBe(false);
     expect(fit(400, 289, 1, 1, growth, true)).toEqual({
       give: { row: 8, head: 12, gap: 6, foot: 4 },
-      panelEnd: 81,
       fitted: true,
     });
-    // Past the margin, the panel moves whatever it did last.
+    // Past the margin, the fit changes whatever it did last.
     expect(fit(400, 289 - FIT_MARGIN - 1, 1, 1, growth, false).fitted).toBe(true);
     expect(fit(400, 289 + FIT_MARGIN + 1, 1, 1, growth, true).fitted).toBe(false);
   });
 
   it('draws the line at the larger of its least and its share of the height', () => {
-    // On 1000 px the line is 150 px, not 80: 140 px left under the panel is too little.
+    // On 1000 px the line is 150 px, not 80: 140 px left under the last block is too little.
     const growthOne = { row: 0, head: 10, gap: 0, foot: 0 };
     expect(fit(1000, 1000 - 1 - 10 - 140, 1, 0, growthOne, false).fitted).toBe(false);
     expect(fit(1000, 1000 - 1 - 10 - 140, 1, 0, growthOne, true).fitted).toBe(false);
@@ -274,7 +272,7 @@ describe('fit', () => {
       const grown =
         blocks * (read.give.head + read.give.gap + read.give.foot) + rows * read.give.row;
       const label = JSON.stringify({ height, used, blocks, rows, fitted });
-      expect(used + grown + read.panelEnd, label).toBeLessThanOrEqual(Math.max(height, used));
+      expect(used + grown, label).toBeLessThanOrEqual(Math.max(height, used));
       for (const part of ['row', 'head', 'gap', 'foot'] as const) {
         expect(Number.isInteger(read.give[part]), label).toBe(true);
         expect(read.give[part], label).toBeLessThanOrEqual(FIT_MOST * grows[part]);
@@ -287,11 +285,11 @@ describe('fit', () => {
           gap: grows.gap,
           foot: grows.foot,
         });
-        expect(read.panelEnd, label).toBeGreaterThanOrEqual(
+        expect(height - 1 - used - grown, label).toBeGreaterThanOrEqual(
           Math.max(FIT_MIN, 0.15 * height) - FIT_MARGIN,
         );
-      } else expect(read.panelEnd, label).toBe(0);
-      // Where the panel reaches the foot, what rounding left is shared out until it is under a
+      }
+      // Where the parts take the room, what rounding left is shared out until it is under a
       // pixel a block, unless the headers have grown to their most (backlog item 623).
       if (read !== NO_FIT && !read.fitted) {
         const strip = height - 1 - used - grown;

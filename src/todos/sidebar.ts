@@ -103,10 +103,9 @@ const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolea
  *
  * @param a - One fit
  * @param b - The other
- * @returns `true` where every growth and the panel's end are the same
+ * @returns `true` where every growth is the same
  */
 const sameFit = (a: Fit, b: Fit): boolean =>
-  a.panelEnd === b.panelEnd &&
   a.give.row === b.give.row &&
   a.give.head === b.give.head &&
   a.give.gap === b.give.gap &&
@@ -136,7 +135,7 @@ interface Plan {
   /** Whether its rows are one line each, and how tall they are: held with the plan. */
   readonly one: boolean;
   readonly rowPx?: number;
-  /** What its rows, headers and gaps grow by, and where its panel ends: held with it (605). */
+  /** What its rows, headers and gaps grow by: held with it (605). */
   readonly fit: Fit;
   /** The reading it was made from, so a fit that changed with the to-dos eases and one a new
       measurement changed does not. */
@@ -648,7 +647,7 @@ export function createSidebar(
    * @param blocks - The blocks drawn
    * @param counts - The rows each draws
    * @param one - Whether its rows are one line each
-   * @param fitted - Whether the panel ended early last time
+   * @param fitted - Whether every part grew in full last time
    * @returns The fit
    */
   const fitOf = (
@@ -1437,8 +1436,8 @@ export function createSidebar(
       // The line mode and row height the plan was made with, held with it (spec §6.6).
       const one = plan ? plan.one : mode === 'lists' && !twoLine;
       const rowPx = plan ? plan.rowPx : readings && (one ? readings.row : readings.row2);
-      // What the room left gives each part, and where the panel ends, held with the plan (605).
-      const { give, panelEnd } = plan ? plan.fit : NO_FIT;
+      // What the room left gives each part, held with the plan (605).
+      const { give } = plan ? plan.fit : NO_FIT;
       const todos = session.todos();
       const px = (value: number) => (value ? `${value}px` : undefined);
       // Every due word Lists mode could draw, measured apart from the rows (spec §6.4).
@@ -1482,7 +1481,6 @@ export function createSidebar(
           '--todo-sb-give-head': px(give.head),
           '--todo-sb-give-gap': px(give.gap),
           '--todo-sb-give-foot': px(give.foot),
-          '--todo-sb-panel-end': px(panelEnd),
           ...densityStyle(todos, host.config()),
         })}
         ?inert=${host.inert()}

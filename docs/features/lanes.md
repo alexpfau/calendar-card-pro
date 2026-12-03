@@ -146,8 +146,8 @@ lane_separator_color: '#03a9f440'
   and every day in column view, starts later by the difference, about 7px at the default event
   size, and a to-do's title still starts where an event's does. `min_lane_width`, and column
   view's `min_day_width`, count that room, so the events keep the width they promise.
-- Beside the [sidebar](/features/todos#the-sidebar), the band's top is level with the sidebar's
-  first list, and its top corners are rounded as the sidebar's lists are.
+- Beside the [sidebar](/features/todos#the-sidebar), the band's top corners are rounded as the
+  sidebar's lists are.
 - In column view, a day's, a week's or a month's rule runs down the lanes only, under the band,
   where a week's number marks where its week starts.
 - In a lane, an event's [forecast](/features/weather#weather-in-the-list-layout) has a line of its

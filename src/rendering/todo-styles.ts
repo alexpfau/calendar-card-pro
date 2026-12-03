@@ -222,15 +222,11 @@ export const todoSeamStyles: CSSResult = css`
     gap: 8px;
   }
 
-  /* Where the sidebar's heading reaches past where the events area would start, the calendar
-     starts lower by the difference, so the sidebar's first block and the events area share a top
-     (the card writes it, _syncDockLine; backlog item 619). */
   .todo-calendar {
     display: flex;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    padding-block-start: var(--todo-dock-pad, 0px);
   }
 
   .todo-calendar > .content-container {

@@ -7004,8 +7004,7 @@ export const cardStyles = css`
      it. The lines sit in the middle of the gaps, so an event, its accent bar and a to-do's ring
      keep the same room from the line on either side of them.
 
-     Beside the docked to-do sidebar, the band starts level with the sidebar's first block, which
-     the card moves to the events area's top, and its corners are the blocks' (--todo-dock-radius,
+     Beside the docked to-do sidebar, the band's corners are the sidebar blocks' (--todo-dock-radius,
      written on the dock; 10px elsewhere, the blocks' own at their default density). */
   .lane-matrix,
   .column-grid.with-lanes {

@@ -1501,7 +1501,7 @@ describe('the sidebar’s slots and geometry', () => {
     expect(surface().style.getPropertyValue('--todo-sb-row')).toBe('60px');
   });
 
-  /** What the sidebar's fit wrote: each growth and where its panel ends (backlog item 605). */
+  /** What the sidebar's fit wrote: each growth (backlog item 605), and no end for its panel. */
   const fitOf = (card: Card) => {
     const style = $(card, '.todo-sb')!.style;
     return Object.fromEntries(
@@ -1513,7 +1513,7 @@ describe('the sidebar’s slots and geometry', () => {
   };
   const FEW = { chores: CHORE_ITEMS.slice(4, 6), shopping: SHOPPING_ITEMS.slice(0, 1) };
 
-  it('grows a short sidebar’s rows, headers and gaps in full, and ends its panel under them', async () => {
+  it('grows a short sidebar’s rows, headers and gaps in full, and runs its panel to the foot', async () => {
     const card = await mount(CARD, home(), 1200, FEW);
     // 2 headers of 45 and 3 rows of 44 use 222 of 600 px: 378 left, 68 of it growth in full.
     await measure(card, { height: 600 });
@@ -1526,7 +1526,7 @@ describe('the sidebar’s slots and geometry', () => {
       'give-head': '12px',
       'give-gap': '6px',
       'give-foot': '4px',
-      'panel-end': '310px',
+      'panel-end': '',
     });
     expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(false);
   });
@@ -1591,8 +1591,6 @@ describe('the sidebar’s slots and geometry', () => {
     // 6px under its last row, its names at 15px, its rows from 32px; Compact keeps Default's card,
     // its pictures, insets, icons and corners, without that padding, its names at 13.5px and its
     // rows from 28px. Pinned whole, so a part added to either, or dropped, is a deliberate edit.
-    // The room under the heading is the density's, or the dock's line where the card writes one
-    // (backlog item 619).
     expect(declared('.todo-sb.todo-surface')).toEqual({
       '--todo-sb-tab-size': '13px',
       '--todo-sb-tab-height': '32px',
@@ -1606,7 +1604,6 @@ describe('the sidebar’s slots and geometry', () => {
       '--todo-sb-foot': '6px',
       '--todo-sb-radius': '10px',
       '--todo-sb-head': '32px',
-      '--todo-sb-head-after': 'max(var(--todo-sb-tab-after), var(--todo-dock-head-after, 0px))',
       '--todo-sb-name-size': '15px',
       '--todo-sb-title-size': 'max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px))',
       '--todo-sb-meta-size': 'max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px))',
@@ -1692,18 +1689,39 @@ describe('the sidebar’s slots and geometry', () => {
   it('keeps its fit while held, takes the new one on release, and eases only what the lists changed', async () => {
     const at = home();
     const card = await mount(CARD, at, 1200, FEW);
-    await measure(card, { height: 600 });
+    // 2 headers of 45 and 3 rows of 44 use 222 of 330 px: 107 to share out, a 1.57 share of the
+    // 68 px of growth, and the 5 px rounding left go to the feet and headers.
+    await measure(card, { height: 330 });
+    const first = {
+      'give-row': '12px',
+      'give-head': '19px',
+      'give-gap': '9px',
+      'give-foot': '7px',
+    };
+    expect(fitOf(card)).toEqual({ ...first, 'panel-end': '' });
     hold(card);
     at.fake.push(SHOPPING, SHOPPING_ITEMS.slice(0, 2));
     await settle([card]);
-    expect(fitOf(card)['panel-end']).toBe('310px');
+    expect(fitOf(card)).toEqual({ ...first, 'panel-end': '' });
     await letGo(card);
-    // One row more: 44 px of room less, and 8 more of it grown.
-    expect(fitOf(card)['panel-end']).toBe('258px');
+    // One row more: 44 px of room less, 63 to share out over 76 px of growth.
+    expect(fitOf(card)).toEqual({
+      'give-row': '6px',
+      'give-head': '10px',
+      'give-gap': '4px',
+      'give-foot': '5px',
+      'panel-end': '',
+    });
     expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(true);
     // A new size is a new measurement, drawn at once.
-    await measure(card, { height: 640 });
-    expect(fitOf(card)['panel-end']).toBe('298px');
+    await measure(card, { height: 360 });
+    expect(fitOf(card)).toEqual({
+      'give-row': '9px',
+      'give-head': '15px',
+      'give-gap': '7px',
+      'give-foot': '6px',
+      'panel-end': '',
+    });
     expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(false);
   });
 
