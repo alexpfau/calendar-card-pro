@@ -446,18 +446,21 @@ describe('what a pick and the card do around an open search', () => {
     expect(state._searchRing).toBeNull();
   });
 
-  it('closes the panel when the card switches between the calendar and the To-dos view', async () => {
+  it('takes an event picked in the To-dos view to the layout last shown, its day and its ring (673)', async () => {
     const card = await mount(LIST_CARD, home());
-    await press(card, '.search-button');
-    const params = requests.filter((each) => each.dialogTag === SEARCH_PANEL_TAG).pop()!
-      .dialogParams as SearchPanelParams;
-    const close = vi.fn();
-    params.source.attach({ changed: () => {}, close });
-    await settle([card]);
-    expect(close).not.toHaveBeenCalled();
-
+    await press(card, '[data-view="list"]');
     await press(card, '[data-view="todos"]');
-    expect(close).toHaveBeenCalled();
+    const opened = await openSearch(card);
+    await settle([card]);
+    const polo = opened.params.source.find('polo').groups[0].hits[0].row;
+    expect(polo.todo).toBeUndefined();
+    opened.params.source.pick(polo.id);
+    opened.gone();
+    await afterClose(card);
+
+    expect($(card, '.todo-view-surface')).toBeNull();
+    expect($(card, '[data-view="list"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect($(card, '.search-ring')?.textContent).toContain('Water polo');
   });
 
   it('says a picked to-do is gone, and opens nothing, where it went while the panel closed', async () => {
@@ -569,7 +572,7 @@ describe('a card without lists', () => {
 });
 
 describe('search in the To-dos view', () => {
-  it('draws the magnifier rather than an empty slot, and finds the to-dos alone, on the lists the filter shows (670)', async () => {
+  it('draws the magnifier rather than an empty slot, and finds events and to-dos as a layout does, on the lists the filter shows (670, 673)', async () => {
     const at = home();
     const card = await mount(
       { ...LIST_CARD, toolbar: { ...LIST_CARD.toolbar, legend: 'chips' } },
@@ -589,6 +592,7 @@ describe('search in the To-dos view', () => {
         'November 2026',
         [
           ['Water the plants', 'Overdue, Wed 18|Chores'],
+          ['Water polo', 'event'],
           ['Buy a watering can', 'Tue|Chores'],
         ],
       ],
@@ -596,9 +600,10 @@ describe('search in the To-dos view', () => {
     ]);
     // Shopping, hidden by the filter, is hidden from the To-dos view's search too.
     expect(opened.params.source.find('milk').total).toBe(0);
-    // No year of events is loaded for it.
-    expect(at.fetched.slice(fetchedBefore)).toEqual([]);
-    expect(opened.params.source.failed).toEqual([]);
+    // The year of events a layout's search loads is loaded here too.
+    expect(
+      at.fetched.slice(fetchedBefore).some((path) => path.startsWith(`calendars/${ANNA}`)),
+    ).toBe(true);
   });
 
   it('is drawn on a to-do-only card, which pages nothing', async () => {

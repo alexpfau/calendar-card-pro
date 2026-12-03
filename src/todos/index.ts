@@ -241,8 +241,8 @@ export function install(kit: TodoKit): TodoRuntime {
     refresh(host) {
       sessions.get(host)?.consumer.refresh();
     },
-    searchTodos(host, inView) {
-      return onPage(host) ? searchTodos(sessionOf(host), inView) : { rows: [], loading: false };
+    searchTodos(host) {
+      return onPage(host) ? searchTodos(sessionOf(host)) : { rows: [], loading: false };
     },
     revealSearchTodo(host, picked) {
       if (!onPage(host) || host.inert()) return;

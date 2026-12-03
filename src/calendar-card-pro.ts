@@ -2372,9 +2372,6 @@ class CalendarCardPro extends LitElement {
    */
   private _searchPanelGone = true;
 
-  /** Whether the To-dos view showed as the search panel opened (`_syncSearchBody`). */
-  private _searchBody = false;
-
   /** The to-do a search picked, revealed once the panel has gone (`_searchGone`). */
   private _searchTodoPick: Search.SearchRow | null = null;
 
@@ -13378,7 +13375,6 @@ class CalendarCardPro extends LitElement {
     if (session.isOpen) return;
     this._searchTodoPick = null;
     this._todos?.cancelSearchReveal?.(this._todoHost);
-    this._searchBody = this._showsTodos;
     session.prepare();
 
     button.focus({ preventScroll: true });
@@ -13437,14 +13433,12 @@ class CalendarCardPro extends LitElement {
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
-      // The To-dos view, which a to-do-only card always shows, finds its to-dos alone, on every
-      // list; a calendar layout finds them beside its events, on the lists the filter shows.
-      todosOnly: this._showsTodos,
+      // A card of lists alone finds its to-dos alone; every other finds them beside its events, in
+      // either body, on the lists the filter shows (backlog item 673).
+      todosOnly: this._todoSetup.kind === 'todo-only',
       // A card whose lists were removed since keeps its runtime, but builds no session for it.
       todos: () =>
-        this._todoSetup.kind === 'none'
-          ? undefined
-          : this._todos?.searchTodos?.(this._todoHost, this._showsTodos),
+        this._todoSetup.kind === 'none' ? undefined : this._todos?.searchTodos?.(this._todoHost),
     };
   }
 
@@ -13466,6 +13460,9 @@ class CalendarCardPro extends LitElement {
       this._searchTodoPick = row;
       return;
     }
+    // From the To-dos view, an event is found on the calendar: the layout last shown, else the
+    // starting one, paged to its day and ringed as in a layout (backlog item 673).
+    if (this._showsTodos) this._showTodos(false);
     this._pickSearchDay(row.day);
     this._searchRing = {
       target: row.target,
@@ -13643,17 +13640,12 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Keeps an open search panel true to the body on screen, after every update: a switch between
-   * the calendar and the To-dos view closes it, since the one finds events and to-dos on the lists
-   * the filter shows and the other the to-dos alone; otherwise it reads its results again where what
-   * it finds of the to-dos changed, as after a write, a push or a list renamed in Home Assistant
-   * (`SearchSession.todosChanged`).
+   * Keeps an open search panel true to the to-dos, after every update: it reads its results again
+   * where what it finds of them changed, as after a write, a push or a list renamed in Home
+   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673).
    */
   private _syncSearchBody(): void {
-    const search = this._search;
-    if (!search?.isOpen) return;
-    if (this._searchBody !== this._showsTodos) search.close();
-    else search.todosChanged();
+    if (this._search?.isOpen) this._search.todosChanged();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

@@ -983,7 +983,9 @@ toolbar:
   order, and checked ones come last under **Completed**, dimmed.
   Each shows its list's name and a ring in its color.
 - A list the [filter](#hiding-lists-with-the-filter) hides is not searched. **In the To-dos view**
-  the magnifier finds to-dos alone, and loads no events.
+  the magnifier finds what it finds in a layout, events and to-dos alike. Picking an event there
+  returns the card to the layout last shown, or the one it starts on, at that event's day, with
+  the event ringed. A card of to-do lists alone finds its to-dos.
 - **Checked to-dos are found where the card shows them:** in its To-dos view's **Completed**, or on
   their days with `show_completed`. A card with neither finds open to-dos only.
 - Picking a to-do closes search and highlights and focuses its row, without opening details.
