@@ -1453,6 +1453,8 @@ export function createSidebar(
     reveal(row) {
       revealKey = row.key;
       chooseMode('lists');
+      // A pick arrives at its row, which is ringed and focused: nothing under it fades in.
+      fadeMode = false;
       release();
       host.requestUpdate();
     },
@@ -1668,13 +1670,14 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
-      // A mode chosen: its blocks rise and fade in as a layout picked does, under the mode control
-      // and the head drawn at once, never the probes, which are drawn nowhere (backlog item 674).
+      // A mode chosen: its rows rise and fade in as a layout picked does, under the mode control
+      // and the heads drawn at once, a list's and a section's as the To-dos view's headings are,
+      // never the probes, which are drawn nowhere (backlog item 674).
       const scroll = fadeMode ? surface.querySelector('.todo-sb-scroll') : null;
       fadeMode = false;
       if (scroll) {
         for (const fade of modeFades) fade.cancel();
-        modeFades = fadeInParts(scroll, '.todo-sb-probes');
+        modeFades = fadeInParts(scroll, '.todo-sb-probes, .todo-sb-head');
       }
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
