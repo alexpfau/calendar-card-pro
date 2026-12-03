@@ -48,8 +48,8 @@ function cardAccentColor(config: Types.Config): string {
     : String(Config.DEFAULT_CONFIG.accent_color);
 }
 
-/** A value that names something substituted at layout: a custom property, or an attribute. */
-const SUBSTITUTED = /(?:^|[^\w-])(?:var|attr)\(/i;
+/** A value that names an attribute, which no multiplication can follow. */
+const ATTRIBUTE = /(?:^|[^\w-])attr\(/i;
 
 /**
  * The share of `size` a box keeps as room at its inline edges for text set in that size, as a
@@ -58,16 +58,18 @@ const SUBSTITUTED = /(?:^|[^\w-])(?:var|attr)\(/i;
  *
  * Every size the card accepts is rewritten as a length first, as the date column's is: a
  * percentage anywhere in it as the em it is, a keyword as the length it stands for, and an
- * !important dropped. A size that names a custom property is the exception, because what it
- * holds is not known until layout, and a percentage there would make the padding a share of the
- * box's width and place the time beside a cut title by another share again. That size keeps
- * 0.125em of the box's own font, the room the box keeps for text of its own.
+ * !important dropped. A size that names a custom property is multiplied as it is, so the room is
+ * the same length on every element, the title's own and the event around it: 0.125em of the box's
+ * own font was a share of the wrong font wherever the property holds a length in another size
+ * than the box's, and left the box that clips a scrolling title 1px outside its event. What it
+ * cannot follow is a property holding a percentage or a keyword, which its own font-size reads
+ * and padding does not: there the room is a share of the box's width.
  *
  * @param size - A font size option, as `toValidFontSize` leaves it
  * @returns A length for padding and positioning
  */
 function inlineRoom(size: string): string {
-  return SUBSTITUTED.test(size) ? '0.125em' : ViewConfig.scaleFontSize(size, 0.125);
+  return ATTRIBUTE.test(size) ? '0.125em' : ViewConfig.scaleFontSize(size, 0.125);
 }
 
 /**

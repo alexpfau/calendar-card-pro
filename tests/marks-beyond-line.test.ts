@@ -670,12 +670,14 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       '2.4px',
       'max(2.4px, 1.5px, 1.5px, 1.5px)',
     ]);
-    // A size naming a custom property keeps the room of the box's own font: what it holds is
-    // known only at layout, and a percentage there would make the padding a share of the box's
-    // width, and the time beside a cut title placed by another share.
+    // A size naming a custom property is multiplied as it is, so the room is the same length on the
+    // event as on its title: 0.125em of the event's own font was 2px against a 24px title's 3px.
     expect(
       rooms({ event_font_size: 'var(--event-size)', time_font_size: 'var(--x, 14px)' }),
-    ).toEqual(['0.125em', 'max(0.125em, 0.125em, 1.5px, 1.5px)']);
+    ).toEqual([
+      'calc(0.125 * (var(--event-size)))',
+      'max(calc(0.125 * (var(--event-size))), calc(0.125 * (var(--x, 14px))), 1.5px, 1.5px)',
+    ]);
   });
 
   it('is kept by every box that cuts its inline axis around event text, every other one named', () => {
