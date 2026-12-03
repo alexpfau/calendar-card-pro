@@ -33,10 +33,11 @@ import {
   buttonFieldIndex,
   entityFieldIndex,
   schemaCtx,
+  todoListFieldIndex,
 } from './field-index';
-import { type GateData, needsText } from './gates';
+import { CALENDAR_GATE, type GateData, HAS_CALENDAR, needsText } from './gates';
 import * as EditorLocalize from './localize';
-import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_PAGE } from './pages';
+import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
   ENTRY_GROUPS,
@@ -80,6 +81,8 @@ export type SearchTarget =
   | { readonly kind: 'field'; readonly id: FieldId; readonly page?: PageId }
   | { readonly kind: 'entry-field'; readonly id: FieldId; readonly key: number }
   | { readonly kind: 'button-field'; readonly id: FieldId; readonly key: number }
+  /** A field of one to-do list, by the list's key. */
+  | { readonly kind: 'todo-list-field'; readonly id: FieldId; readonly key: number }
   | { readonly kind: 'page'; readonly page: PageId }
   | { readonly kind: 'ha-tab'; readonly tab: HaTab }
   /** Split This Calendar, at the top of an entry's Which Events. */
@@ -92,7 +95,10 @@ export type SearchTarget =
 /** A result that opens a field. */
 export type FieldTarget = Extract<
   SearchTarget,
-  { kind: 'field' } | { kind: 'entry-field' } | { kind: 'button-field' }
+  | { kind: 'field' }
+  | { kind: 'entry-field' }
+  | { kind: 'button-field' }
+  | { kind: 'todo-list-field' }
 >;
 
 /** Where a field stands here, which its row's tag and what choosing it does follow. */
@@ -183,8 +189,12 @@ export interface SearchCtx extends SchemaCtx {
    */
   readonly entryWorkspace?: EditorWorkspace;
   readonly buttons: ReadonlyArray<SearchOwner>;
-  /** Each to-do list the card draws, with its key: on a card with lists alone. */
-  readonly lists?: ReadonlyArray<{ readonly entry: unknown; readonly key: number }>;
+  /** Each to-do list the card draws, with its key and its place in `todo_lists`. */
+  readonly lists?: ReadonlyArray<{
+    readonly entry: unknown;
+    readonly key: number;
+    readonly index: number;
+  }>;
   /** The editor's strings, by literal key. */
   readonly t: (key: string) => string;
   readonly describe?: Describe;
@@ -1030,7 +1040,8 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
 
 /**
  * The overview's Starting Layout: found by its label, its words from before it had that name, and
- * its layouts, with the layout the card opens in as its value.
+ * its layouts, with the layout the card opens in as its value. On a card with lists alone it
+ * waits on a calendar, as the overview's withheld block says, and a pick opens the Calendars block.
  *
  * @param ctx - The index's context
  * @returns Its row
@@ -1049,13 +1060,19 @@ function startingLayoutRow(ctx: SearchCtx): SearchEntry {
     todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
       ? 'todos'
       : Routing.startingView(ctx.config);
+  const waits = todoOnly(ctx.config);
+  const data: GateData = { card: ctx.data };
   return {
     target: { kind: 'overview', block: 'starting_layout' },
     label,
     yamlPath: 'view',
     crumbs: [ctx.t('search.overview')],
     value: ctx.t(`view.option.${shown}.label`),
-    status: { kind: 'live' },
+    status: waits ? { kind: 'gated', by: HAS_CALENDAR.field } : { kind: 'live' },
+    ...(waits && {
+      tag: Plan.needsTag(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)),
+      needs: needsText(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)) ?? '',
+    }),
     tier: 0,
     essential: true,
     text: folded([
@@ -1152,7 +1169,10 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
   }
   for (const owner of ctx.entries) rows.push(...entryRows(owner, ctx), splitRow(owner, ctx));
   // A list's page, found by its name, on a card with lists alone (spec §18.8, §21).
-  if (lists) for (const owner of ctx.lists ?? []) rows.push(listPageRow(owner, ctx));
+  if (lists) {
+    for (const owner of ctx.lists ?? [])
+      rows.push(listPageRow(owner, ctx), ...listFieldRows(owner, ctx));
+  }
   rows.push(...haTabRows(ctx));
   return rows;
 }
@@ -1191,6 +1211,63 @@ function listPageRow(
       [lookup('en', `${key}.aliases`), 'alias'],
     ]),
   };
+}
+
+/**
+ * Rows for each setting of one to-do list, in its page's order: what its page draws, and what the
+ * card withholds from it (`Plan.todoListGate`), found by its own text and the list's name. A
+ * withheld one is gated, or stored but not in use, and opens where what it waits on is.
+ *
+ * @param owner - The list's entry, its key and its place in `todo_lists`
+ * @param owner.entry - The entry as written
+ * @param owner.key - Its key
+ * @param owner.index - Its place in `todo_lists`
+ * @param ctx - The index's context
+ * @returns Its rows
+ */
+function listFieldRows(
+  owner: { readonly entry: unknown; readonly key: number; readonly index: number },
+  ctx: SearchCtx,
+): SearchEntry[] {
+  const config = ctx.plan.config as Types.Config;
+  const name = TodoList.listName(owner.entry, ctx.hass);
+  const data = TodoList.listFormData(owner.entry, config);
+  const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
+  const gateData: GateData = { card: ctx.data };
+  const rows: SearchEntry[] = [];
+  for (const heading of TODO_LIST_GROUPS) {
+    for (const [id, appearance] of heading.fields) {
+      const field = present.get(id);
+      if (field === undefined) continue;
+      const withheld = Plan.todoListGate(id, config);
+      const stored = withheld !== undefined && Plan.listStoresWithheld(id, owner.entry);
+      const status: ResultStatus =
+        withheld === undefined
+          ? { kind: 'live' }
+          : { kind: stored ? 'inactive' : 'gated', by: withheld.unmet.field };
+      rows.push({
+        target: { kind: 'todo-list-field', id, key: owner.key },
+        label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
+        yamlPath: `todo_lists[${owner.index}].${keyOf(field.node.name, field.configKeys)}`,
+        crumbs: [ctx.t('todo_lists.title'), name],
+        value: valueWords(field, Routing.atPath(data, field.dataPath, field.node.name), ctx),
+        ...(withheld !== undefined && {
+          tag: stored
+            ? interpolate(ctx.t('search.not_in_use'), {
+                needs: needsText(withheld.gate, gateData, ctx.language, labelNamer(ctx)) ?? '',
+              })
+            : Plan.needsTag(withheld.gate, gateData, ctx.language, labelNamer(ctx)),
+          needs: needsText(withheld.gate, gateData, ctx.language, labelNamer(ctx)) ?? '',
+        }),
+        status,
+        tier: 1,
+        essential: Plan.keepsControl(appearance),
+        stored,
+        text: folded([...fieldTexts(field, ctx, 'entry'), [name, 'heading']]),
+      });
+    }
+  }
+  return rows;
 }
 
 /**

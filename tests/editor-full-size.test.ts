@@ -504,7 +504,9 @@ describe('the lines leading to Full-Size Settings', () => {
 
 describe('the preview on Full-Size Settings', () => {
   type Previewing = {
-    _previewedScope(): { view: string; config: object; fullSize?: true } | undefined;
+    _previewedScope():
+      | { view: string; config: Record<string, unknown>; fullSize?: true; start?: 'todos' }
+      | undefined;
   };
   const previewed = (editor: Editor) => (editor as unknown as Previewing)._previewedScope();
   const line = (editor: Editor) => text($(editor, '.scope-preview-text'));
@@ -534,6 +536,27 @@ describe('the preview on Full-Size Settings', () => {
     await goPage(editor, 'full_size');
     await searchFor(editor, 'refresh');
     expect(previewed(editor)).toBeUndefined();
+  });
+
+  it('takes the opener’s lists and body, as the full-size card does', async () => {
+    const editor = await mountEditor({
+      ...LEAN,
+      todo_lists: ['todo.chores'],
+      todos: { view_in: 'full_size' },
+      overlay: { todo_lists: [] },
+    });
+    await goPage(editor, 'full_size');
+    const kept = previewed(editor);
+    expect(kept?.config.todo_lists).toEqual(['todo.chores']);
+    expect(kept?.config.todos).toEqual({ view_in: 'card' });
+    expect(kept?.start).toBeUndefined();
+    expect(
+      (kept?.config.toolbar as { view_switcher_layouts: string[] }).view_switcher_layouts,
+    ).toContain('todos');
+
+    const starts = await mountEditor({ ...LEAN, todo_lists: ['todo.chores'], view: 'todos' });
+    await goPage(starts, 'full_size');
+    expect(previewed(starts)).toMatchObject({ view: 'grid', start: 'todos' });
   });
 
   it('draws full size in the layout it opens in, the card’s own layout included', async () => {
