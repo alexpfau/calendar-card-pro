@@ -4013,6 +4013,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       grid-area: 3 / 1 / auto / -1;
     }
 
+    /* Under a finger the pill's strip is a row of its own after the rows' box, not the list's next
+       free cell, which is the title's empty second line. With a mouse the strip draws nothing of its
+       own (display: contents) and the pill floats. */
+    @media (pointer: coarse) {
+      .month-day-list:has(> .todo-dl-after) > .month-day-list-below-slot {
+        grid-area: 4 / 1 / auto / -1;
+      }
+    }
+
     .todo-dl-today {
       display: inline-flex;
       align-items: center;

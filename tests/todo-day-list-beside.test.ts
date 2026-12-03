@@ -219,4 +219,22 @@ describe('today’s overdue entry beside a narrow month’s Day List header', ()
       of('.month-day-list:has(> .todo-dl-after[data-under]) > .month-day-list-header'),
     ).toContain('grid-column: 1 / -1');
   });
+
+  it('puts the pill’s strip under a finger on a row after the rows, not in the title’s empty line', async () => {
+    const card = await narrow();
+    const sheets = [...card.shadowRoot!.adoptedStyleSheets];
+    const coarse = sheets
+      .flatMap((sheet) => [...sheet.cssRules])
+      .filter((rule): rule is CSSMediaRule => 'conditionText' in rule)
+      .filter((rule) => rule.conditionText.replace(/\s+/g, '') === '(pointer:coarse)')
+      .flatMap((rule) => [...rule.cssRules])
+      .filter((rule): rule is CSSStyleRule => 'selectorText' in rule);
+    const strip = coarse.find(
+      (rule) =>
+        rule.selectorText === '.month-day-list:has(> .todo-dl-after) > .month-day-list-below-slot',
+    );
+    // The list is a grid of the title's line, an empty second line and the rows' box (row 3): the
+    // strip is the fourth, where auto placement would have put it in the second.
+    expect(strip?.style.cssText).toContain('grid-area: 4 / 1 / auto / -1');
+  });
 });

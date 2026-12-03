@@ -272,9 +272,13 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'event popover | .map-link:active::after | wash',
       'search | .cell:hover | var(--cell-hover)',
       'search | button.cell:active | wash',
+      'search | .field-clear:hover | wash',
       'search | .field-close:hover | wash',
+      'search | .field-clear:active | wash',
       'search | .field-close:active | wash',
       'search | .result:active | wash',
+      "search | .past .result:not([aria-selected='true']):hover | var(--cell-hover)",
+      "search | .past .result:not([aria-selected='true']):active | wash",
     ]);
   });
 

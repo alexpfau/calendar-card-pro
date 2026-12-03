@@ -227,6 +227,7 @@ export function hangIn(hung: Hang, room: Shell.Room, height: number): Hung {
 const T = {
   search: ['ui.common.search', 'Search'],
   close: ['ui.common.close', 'Close'],
+  clear: ['ui.common.clear', 'Clear'],
   noMatch: ['ui.components.combo-box.no_match', 'No matching items found'],
   noResults: ['ui.components.combo-box.no_results', 'No results for {term}'],
   count: ['ui.components.combo-box.result_count', '{count} results for {term}'],
@@ -403,6 +404,17 @@ export class SearchPanel extends Shell.PopoverShell {
   }
 
   /**
+   * Empties the field, as its ✕ does, and keeps focus in it so the keyboard stays up and typing
+   * goes on; Close is the button beside the field.
+   */
+  private _clearTerm(): void {
+    this._term = '';
+    this._active = undefined;
+    this._scheduleAnnounce();
+    this.renderRoot.querySelector<HTMLInputElement>('.field-input')?.focus();
+  }
+
+  /**
    * The field's keys: Down and Up move through the results while focus stays in the field, Enter
    * picks the one the keyboard is on, Escape closes. Not while an input method is composing.
    *
@@ -571,46 +583,52 @@ export class SearchPanel extends Shell.PopoverShell {
       >
         <div class="panel search" style=${panelStyle} ?inert=${this._closing}>
           ${Shell.renderGrabber(this._sheet)}
-          <div class="cell field">
-            <span class="field-mark" aria-hidden="true">
-              ${
-                params.source.loading
-                  ? html`<span class="field-wait">
-                      ${this._renderMagnifier()}
-                      <span class="field-ring"><span class="spinner"></span></span>
-                    </span>`
-                  : this._renderMagnifier()
-              }
-            </span>
-            <input
-              type="search"
-              class="field-input"
-              role="combobox"
-              autofocus
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              enterkeyhint="search"
-              aria-autocomplete="list"
-              aria-controls="search-results"
-              aria-expanded=${rows.length > 0 ? 'true' : 'false'}
-              aria-activedescendant=${active >= 0 ? `search-option-${active}` : nothing}
-              aria-label=${this._named('search')}
-              placeholder=${searchWord ?? nothing}
-              .value=${this._term}
-              @input=${this._onInput}
-              @keydown=${this._onKeyDown}
-            />
-            <button
-              type="button"
-              class="field-close"
-              aria-label=${this._named('close')}
-              title=${this._localized(T.close[0]) ?? nothing}
-              @click=${() => this._close()}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d=${mdiClose}></path>
-              </svg>
+          <div class="field-row">
+            <div class="cell field">
+              <span class="field-mark" aria-hidden="true">
+                ${
+                  params.source.loading
+                    ? html`<span class="field-wait">
+                        ${this._renderMagnifier()}
+                        <span class="field-ring"><span class="spinner"></span></span>
+                      </span>`
+                    : this._renderMagnifier()
+                }
+              </span>
+              <input
+                type="search"
+                class="field-input"
+                role="combobox"
+                autofocus
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                aria-autocomplete="list"
+                aria-controls="search-results"
+                aria-expanded=${rows.length > 0 ? 'true' : 'false'}
+                aria-activedescendant=${active >= 0 ? `search-option-${active}` : nothing}
+                aria-label=${this._named('search')}
+                placeholder=${searchWord ?? nothing}
+                .value=${this._term}
+                @input=${this._onInput}
+                @keydown=${this._onKeyDown}
+              />
+              <button
+                type="button"
+                class="field-clear"
+                aria-label=${this._named('clear')}
+                ?disabled=${this._term === ''}
+                @pointerdown=${(ev: Event) => ev.preventDefault()}
+                @click=${() => this._clearTerm()}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d=${mdiClose}></path>
+                </svg>
+              </button>
+            </div>
+            <button type="button" class="field-close" @click=${() => this._close()}>
+              ${this._named('close')}
             </button>
           </div>
           <div class="visually-hidden" role="status">${this._status}</div>
@@ -815,11 +833,18 @@ export class SearchPanel extends Shell.PopoverShell {
   static styles = css`
     ${Shell.shellStyles}
     ${Shell.cellStyles}
+    /* The secondary ink of the words that tell results apart, a day and a month: at least 4.5:1
+       over the glass on the light and the dark card, where the shell's --dim, which keeps to
+       icons and placeholders, reached 2.5:1 on a light card. The dark glass is more opaque here
+       than the shell's, so a bright page behind it does not lift it out of that. */
     .light {
       --mark: rgba(255, 204, 0, 0.45);
+      --dim-text: rgba(0, 0, 0, 0.62);
     }
     .dark {
-      --mark: rgba(255, 214, 10, 0.34);
+      --mark: rgba(255, 214, 10, 0.24);
+      --dim-text: rgba(255, 255, 255, 0.68);
+      --pop-bg: rgba(44, 44, 46, 0.94);
     }
     .panel.search {
       width: 440px;
@@ -834,8 +859,17 @@ export class SearchPanel extends Shell.PopoverShell {
       width: 100%;
       height: 85vh;
     }
-    .field {
+    /* The field and, beside it, Close: the field's own ✕ empties it, so a touch that corrects a
+       query never takes the sheet away with it. */
+    .field-row {
       flex: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .field {
+      flex: 1 1 0;
+      width: auto;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -917,7 +951,7 @@ export class SearchPanel extends Shell.PopoverShell {
     .field-input::placeholder {
       color: var(--dim);
     }
-    .field-close {
+    .field-clear {
       flex: none;
       display: inline-flex;
       align-items: center;
@@ -931,19 +965,49 @@ export class SearchPanel extends Shell.PopoverShell {
       color: var(--text);
       cursor: pointer;
     }
+    /* Drawn from the start, unseen and out of the Tab order while the field is empty, so the
+       input keeps its width as the first character is typed. */
+    .field-clear:disabled {
+      visibility: hidden;
+    }
     /* ✕ answers as the popover's buttons do, the accent's wash over its fill. */
     @media (hover: hover) {
+      .field-clear:hover,
       .field-close:hover {
         background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
       }
     }
+    /* A press the accent's wash over its fill. */
+    .field-clear:active,
     .field-close:active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
-    .field-close svg {
+    .field-clear svg {
       width: 16px;
       height: 16px;
       fill: currentColor;
+    }
+    .field-close {
+      flex: none;
+      min-height: 32px;
+      padding: 0 6px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    @media (pointer: coarse) {
+      .field-clear {
+        width: 32px;
+        height: 32px;
+      }
+      .field-close {
+        min-width: 44px;
+        min-height: 44px;
+      }
     }
     .results {
       flex: 0 1 auto;
@@ -971,7 +1035,7 @@ export class SearchPanel extends Shell.PopoverShell {
       padding: 2px 4px 0;
       font-size: 12px;
       font-weight: 600;
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .result {
       padding: 8px 12px 8px 10px;
@@ -995,8 +1059,20 @@ export class SearchPanel extends Shell.PopoverShell {
     .result:active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
-    .past .result > * {
+    /* A past result is dimmed by its stripe and an outline in place of its fill, never by its
+       words, which keep the ink the day and the title are read in. */
+    .past .result > .bar {
       opacity: var(--past-opacity, 0.6);
+    }
+    .past .result:not([aria-selected='true']) {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--pop-edge);
+    }
+    .past .result:not([aria-selected='true']):hover {
+      background: var(--cell-hover);
+    }
+    .past .result:not([aria-selected='true']):active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     .lines {
       display: flex;
@@ -1022,7 +1098,7 @@ export class SearchPanel extends Shell.PopoverShell {
     }
     .result-detail {
       font-size: 13px;
-      color: var(--dim);
+      color: var(--dim-text);
     }
     /* A to-do's ring where an event's bar is, as its rows draw it on the card. The ring's
        column is wider than the bar's, so the result starts further out and the ring stands
@@ -1055,15 +1131,16 @@ export class SearchPanel extends Shell.PopoverShell {
     .todo.overdue .due {
       color: var(--danger);
     }
+    /* The found words keep the full text ink, not the dimmed one of the line they sit in. */
     mark {
       border-radius: 3px;
       background: var(--mark);
-      color: inherit;
+      color: var(--text);
     }
     .note {
       padding: 2px 4px;
       font-size: 13px;
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .note.error {
       color: var(--danger);
