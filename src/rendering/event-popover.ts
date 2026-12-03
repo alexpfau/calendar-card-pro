@@ -480,6 +480,10 @@ export class EventPopover extends Shell.PopoverShell {
     return false;
   }
 
+  protected override _dismiss(): boolean {
+    return this._requestClose('discard');
+  }
+
   /**
    * Writes the draft, and closes once Home Assistant has saved it. The popover takes no input
    * meanwhile, so nothing typed during the save is silently left out of it.
@@ -2288,13 +2292,6 @@ export class EventPopover extends Shell.PopoverShell {
     .ask .btn {
       width: 100%;
       height: 30px;
-    }
-    /* Under a finger every button, the confirmations' too, is 44px tall; a mouse keeps 28. */
-    @media (pointer: coarse) {
-      .btn,
-      .ask .btn {
-        height: 44px;
-      }
     }
     .btn.primary {
       background: var(--accent);

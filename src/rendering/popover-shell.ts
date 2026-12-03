@@ -65,6 +65,23 @@ export const LEAVE_MS = 180;
 export const LEAVE_SCALE = 0.15;
 export const LEAVE_SHRINK = 'cubic-bezier(0.37, 0, 0.63, 1)';
 
+/**
+ * How a sheet is dragged down to close it: how far a finger moves before it is a drag and not a
+ * press, how far down the sheet must be let go to close, as a share of its height and at most
+ * `SHEET_CLOSE_PX`, and the speed of a flick that closes it from a shorter way.
+ */
+const SHEET_DRAG_SLOP = 6;
+const SHEET_CLOSE_PX = 120;
+const SHEET_CLOSE_SHARE = 0.25;
+const SHEET_FLICK_PX = 24;
+const SHEET_FLICK_SPEED = 0.6;
+/** A flick is the speed at the end; held still longer than this before letting go, it is none. */
+const SHEET_FLICK_STALE_MS = 100;
+
+/** What takes a press of its own, so a drag never starts on it. */
+const SHEET_CONTROLS =
+  'button, a, input, textarea, select, summary, label, [role="button"], [contenteditable]';
+
 /** The height a panel is placed for before it has been drawn and can be measured. */
 const UNMEASURED_HEIGHT = 420;
 
@@ -636,12 +653,32 @@ export const shellStyles = css`
   .sheet.lifted .panel {
     --panel-end: 16px;
   }
+  /* The grabber's box is the panel's whole top strip, reaching its edges and the 14px of padding
+     above it, so a finger finds it; the bar is drawn in the middle, where it always stood: 14px
+     down, 5px tall, 9px above the next row. In a sheet it and a head marked data-sheet-drag
+     leave the gesture to the drag that closes the sheet (_onSheetDown); a popover has no
+     handle, and its head keeps the browser's pinch-zoom. */
   .grabber {
-    align-self: center;
+    position: relative;
+    flex: none;
+    align-self: stretch;
+    height: 28px;
+    margin: -14px -14px -9px;
+  }
+  .grabber::after {
+    content: '';
+    position: absolute;
+    top: 14px;
+    left: 50%;
     width: 36px;
     height: 5px;
+    margin-left: -18px;
     border-radius: 3px;
     background: var(--dim);
+  }
+  .sheet .grabber,
+  .sheet [data-sheet-drag] {
+    touch-action: none;
   }
   /* The beak hangs off the dialog, not the panel, whose scrolling would clip it. Its box is a
      point on the panel's outer edge, where it grows from and shrinks to; the beak is drawn
@@ -992,6 +1029,18 @@ export abstract class PopoverShell extends LitElement {
   protected _wantOpen = false;
   /** Whether the page's scrolling is held while the panel is open (`_guardScroll`). */
   private _scrollGuarded = false;
+  /** A drag of the sheet's grabber or head under way (`_onSheetDown`). */
+  private _drag?: {
+    id: number;
+    y: number;
+    moved: boolean;
+    offset: number;
+    prevY: number;
+    prevAt: number;
+    speed: number;
+  };
+  /** How far down a closing sheet was let go, where its way out starts (`_leave`). */
+  private _dragOffset = 0;
   /** Where the finger moving now last was, to tell which way it moves (`_onTouchMove`). */
   private _touchAt?: { x: number; y: number };
   /** When the modal last showed, which keeps the press that opened it from closing it. */
@@ -1073,6 +1122,7 @@ export abstract class PopoverShell extends LitElement {
       true,
     );
     this.addEventListener('keydown', () => (this._pressedLast = false), true);
+    this.addEventListener('pointerdown', this._onSheetDown);
   }
 
   protected updated(changed: PropertyValues): void {
@@ -1111,6 +1161,7 @@ export abstract class PopoverShell extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._endDrag(false);
     this._guardScroll(false);
     this._watchRoom(false);
   }
@@ -1448,6 +1499,110 @@ export abstract class PopoverShell extends LitElement {
   }
 
   //---------------------------------------------------------------------------
+  // DRAGGING A SHEET
+  //---------------------------------------------------------------------------
+
+  /**
+   * Closes the panel as a press on its backdrop does, for a sheet dragged down. A panel with
+   * something to settle first says so by overriding it.
+   *
+   * @returns Whether it closed now
+   */
+  protected _dismiss(): boolean {
+    return this._finish();
+  }
+
+  /**
+   * Starts a drag of a sheet from its grabber or its head (`data-sheet-drag`), where no control
+   * takes the press. Only those places drag: the content under them scrolls as it always did,
+   * and the stylesheet gives them `touch-action: none`, so the browser leaves the gesture to
+   * this instead of scrolling the sheet and canceling it.
+   *
+   * @param ev - A press on the panel
+   */
+  private readonly _onSheetDown = (ev: PointerEvent): void => {
+    if (!this._sheet || this._closing || this._drag || !ev.isPrimary) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const panel = this._panel;
+    const path = ev.composedPath();
+    const end = panel ? path.indexOf(panel) : -1;
+    if (!panel || end < 0) return;
+    const inside = path.slice(0, end).filter((node): node is Element => node instanceof Element);
+    const draggable = inside.some(
+      (node) => node.classList.contains('grabber') || node.hasAttribute('data-sheet-drag'),
+    );
+    if (!draggable || inside.some((node) => node.matches(SHEET_CONTROLS))) return;
+    this._drag = {
+      id: ev.pointerId,
+      y: ev.clientY,
+      moved: false,
+      offset: 0,
+      prevY: ev.clientY,
+      prevAt: ev.timeStamp,
+      speed: 0,
+    };
+    window.addEventListener('pointermove', this._onSheetMove, true);
+    window.addEventListener('pointerup', this._onSheetUp, true);
+    window.addEventListener('pointercancel', this._onSheetUp, true);
+    window.addEventListener('lostpointercapture', this._onSheetUp, true);
+  };
+
+  private readonly _onSheetMove = (ev: PointerEvent): void => {
+    const drag = this._drag;
+    const panel = this._panel;
+    if (!drag || !panel || ev.pointerId !== drag.id) return;
+    const dy = ev.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.abs(dy) < SHEET_DRAG_SLOP) return;
+      drag.moved = true;
+      panel.style.transition = 'none';
+    }
+    drag.offset = Math.max(0, dy);
+    const dt = ev.timeStamp - drag.prevAt;
+    if (dt > 0) drag.speed = (ev.clientY - drag.prevY) / dt;
+    drag.prevY = ev.clientY;
+    drag.prevAt = ev.timeStamp;
+    panel.style.transform = `translateY(${drag.offset}px)`;
+  };
+
+  private readonly _onSheetUp = (ev: PointerEvent): void => {
+    const drag = this._drag;
+    if (!drag || ev.pointerId !== drag.id) return;
+    const height = this._panel?.getBoundingClientRect().height ?? 0;
+    const far = drag.offset >= Math.min(SHEET_CLOSE_PX, height * SHEET_CLOSE_SHARE);
+    const speed = ev.timeStamp - drag.prevAt > SHEET_FLICK_STALE_MS ? 0 : drag.speed;
+    const flicked = drag.offset >= SHEET_FLICK_PX && speed >= SHEET_FLICK_SPEED;
+    this._endDrag(ev.type === 'pointerup' && drag.moved && (far || flicked));
+  };
+
+  /**
+   * Ends a drag: the sheet closes from where it was let go, or snaps back.
+   *
+   * @param close - Whether to close it
+   */
+  private _endDrag(close: boolean): void {
+    const drag = this._drag;
+    if (!drag) return;
+    this._drag = undefined;
+    window.removeEventListener('pointermove', this._onSheetMove, true);
+    window.removeEventListener('pointerup', this._onSheetUp, true);
+    window.removeEventListener('pointercancel', this._onSheetUp, true);
+    window.removeEventListener('lostpointercapture', this._onSheetUp, true);
+    const panel = this._panel;
+    if (!panel || !drag.moved) return;
+    if (close) {
+      this._dragOffset = drag.offset;
+      if (this._dismiss()) return;
+      this._dragOffset = 0;
+    }
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    panel.style.transition = still ? 'none' : 'transform 180ms ease-out';
+    panel.style.removeProperty('transform');
+    if (!still) setTimeout(() => panel.style.removeProperty('transition'), 200);
+    else panel.style.removeProperty('transition');
+  }
+
+  //---------------------------------------------------------------------------
   // CLOSING
   //---------------------------------------------------------------------------
 
@@ -1459,6 +1614,8 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _finish(): boolean {
     this._wantOpen = false;
+    // A drag under way ends with the sheet, or its finger would go on moving whatever opens next.
+    this._endDrag(false);
     const animations = this._leave();
     const closedAtOnce = !animations.length && this._dialog?.open === true;
     if (animations.length) {
@@ -1489,6 +1646,7 @@ export abstract class PopoverShell extends LitElement {
   protected _closeNow(): void {
     // Before the modal closes, so its `close` is never taken for the browser's (`_onDialogClose`).
     this._guardScroll(false);
+    this._endDrag(false);
     const dialog = this._dialog;
     if (dialog?.open) {
       dialog.close();
@@ -1505,6 +1663,8 @@ export abstract class PopoverShell extends LitElement {
     this._leaving?.forEach((animation) => animation.cancel());
     this._leaving = undefined;
     this._closing = false;
+    this._dragOffset = 0;
+    this._panel?.style.removeProperty('transform');
     this._clear();
   }
 
@@ -1550,11 +1710,13 @@ export abstract class PopoverShell extends LitElement {
       fill: 'forwards',
     });
     if (this._sheet) {
+      // From where a drag let it go, which is none for a sheet closed any other way.
+      const from = this._dragOffset;
       return [
         panel.animate(
           [
-            { transform: 'none', opacity: 1 },
-            { transform: 'translateY(24px)', opacity: 0 },
+            { transform: from > 0 ? `translateY(${from}px)` : 'none', opacity: 1 },
+            { transform: `translateY(${from + 24}px)`, opacity: 0 },
           ],
           timing('ease-in'),
         ),

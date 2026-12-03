@@ -445,8 +445,6 @@ export interface MonthDayRoom {
   readonly hidden: number;
   /** Whether the day draws its "+N more" on its last track. */
   readonly more: boolean;
-  /** The last tracks its "+N more" takes, 1 unless a finger needs more room (`month-layout.ts`). */
-  readonly moreLines?: number;
 }
 
 /** Where a day's to-dos go in a wide month (spec §4.5). */
@@ -482,7 +480,7 @@ export function freeTracks(room: MonthDayRoom): number[] {
   const free: number[] = [];
   for (let track = 0; track < room.capacity; track += 1) {
     if (room.taken.has(track)) continue;
-    if (room.more && track >= room.capacity - (room.moreLines ?? 1)) continue;
+    if (room.more && track >= room.capacity - 1) continue;
     free.push(track);
   }
   return free;

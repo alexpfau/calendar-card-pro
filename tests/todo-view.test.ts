@@ -16,7 +16,6 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import { sidebarWidth } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
-import { EventPopover } from '../src/rendering/event-popover';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { ringColor } from '../src/todos/colors';
 import { CONFIRM_TIMEOUT, SEND_TIMEOUT } from '../src/todos/ops';
@@ -1836,28 +1835,6 @@ describe('the to-do popover', () => {
       ['.todo-due.open > .row > .key', 'text-align', 'start'],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
     ]);
-  });
-
-  it('draws the details’ buttons and the delete confirmation with the sheet’s 44px touch height', async () => {
-    const { card, root } = await details();
-    const sheet = declarations(EventPopover.styles.cssText);
-    const coarse = sheet.filter(
-      (d) =>
-        d.at.join() === '@media (pointer: coarse)' &&
-        d.property === 'height' &&
-        d.selectors.join() === '.btn,.ask .btn',
-    );
-    expect(coarse.map((d) => d.value)).toEqual(['44px']);
-
-    // Every button of the details' foot and of the confirmation is one of those two rules'.
-    const foot = [...root.querySelectorAll<HTMLButtonElement>('.foot button')];
-    expect(foot.length).toBeGreaterThan(0);
-    expect(foot.every((each) => each.classList.contains('btn'))).toBe(true);
-    button(root, 'Delete')!.click();
-    await settle([card]);
-    const ask = [...root.querySelectorAll<HTMLButtonElement>('.ask button')];
-    expect(ask.map(text)).toEqual(['Cancel', 'Delete item']);
-    expect(ask.every((each) => each.classList.contains('btn'))).toBe(true);
   });
 
   it('sends nothing early when it closes on a held check-off; the window ends as usual', async () => {

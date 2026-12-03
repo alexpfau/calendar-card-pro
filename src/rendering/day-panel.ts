@@ -572,6 +572,11 @@ export class DayPanel extends Shell.PopoverShell {
     this._finish();
   }
 
+  protected override _dismiss(): boolean {
+    this._close();
+    return true;
+  }
+
   //---------------------------------------------------------------------------
   // ABOVE THE PANEL
   //---------------------------------------------------------------------------
@@ -1075,6 +1080,7 @@ export class DayPanel extends Shell.PopoverShell {
           ${Shell.renderGrabber(this._sheet)}
           <div
             class="day-panel-head"
+            data-sheet-drag
             style=${styleMap(headStyle)}
             ${beforeClose(params.source.head?.() ?? nothing)}
           >
