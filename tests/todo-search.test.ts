@@ -30,6 +30,7 @@ const SHOPPING = 'todo.shopping';
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
+  requestUpdate(): void;
   hass?: Types.Hass;
   updateComplete: Promise<unknown>;
 };
@@ -292,8 +293,23 @@ describe('to-dos in a calendar layout’s search', () => {
     expect($(card, '.todo-sb')).toBeNull();
     const opened = await openSearch(card);
     opened.params.source.pick(opened.params.source.find('clean').groups[0].hits[0].row.id);
-    opened.gone();
-    await afterClose(card);
+    // The newly opened sidebar has rows but the browser won't focus them until it measures.
+    const nativeFocus = HTMLElement.prototype.focus;
+    const blocked = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (!this.matches('.todo-sb .todo-body')) nativeFocus.call(this, options);
+    });
+    try {
+      opened.gone();
+      await afterClose(card);
+      expect($(card, '.todo-sb .todo-search-ring')).toBeNull();
+    } finally {
+      blocked.mockRestore();
+    }
+    card.requestUpdate();
+    await settle([card]);
 
     expect($(card, '.todo-view-surface')).toBeNull();
     expect($(card, '.todo-sb [data-mode="lists"]')?.getAttribute('aria-pressed')).toBe('true');

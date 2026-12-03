@@ -282,16 +282,20 @@ export function install(kit: TodoKit): TodoRuntime {
           : pick.surface === 'sidebar'
             ? '.todo-sb .todo-row'
             : '.todo-cal';
-      const row = Array.from(
-        host.root()?.querySelectorAll<HTMLElement>(`${selector}[data-key]`) ?? [],
-      ).find((element) => element.dataset.key === pick.row.key);
+      const root = host.root();
+      if (!root) return;
+      const row = Array.from(root.querySelectorAll<HTMLElement>(`${selector}[data-key]`)).find(
+        (element) => element.dataset.key === pick.row.key,
+      );
       const focus = row?.matches('[role="button"][tabindex]')
         ? row
         : row?.querySelector<HTMLElement>('.todo-body');
       if (!row || !focus) return;
+      focus.focus({ preventScroll: true });
+      // The sidebar draws its first rows hidden until it has measured their fit.
+      if (root.activeElement !== focus) return;
       searchPicks.delete(host);
       row.classList.add('todo-search-ring');
-      focus.focus({ preventScroll: true });
       row.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       const clear = () => {
         clearTimeout(timer);
