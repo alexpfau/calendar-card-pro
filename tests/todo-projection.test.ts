@@ -2915,6 +2915,147 @@ describe('the Day Panel', () => {
   });
 });
 
+describe('where details open, an event’s and a to-do’s alike (backlog item 624)', () => {
+  /** The row's box, and the box of what is pressed in it: a button inside its accent bar or ring. */
+  const ROW = { left: 400, top: 300, right: 720, bottom: 330 };
+  const PRESSED = { left: 424, top: 300, right: 720, bottom: 330 };
+
+  /** Where the words end in every row: well before its far edge. */
+  const WORDS = 600;
+
+  /**
+   * Where details were handed for a press: the row and what is pressed in it given boxes of their
+   * own, and its words their line boxes, as happy-dom lays nothing out; then the details closed. A
+   * to-do's cell on a day is given a box of its own as well, narrower than its row, which reaches
+   * past it with its ring and its wash.
+   */
+  const anchorFor = async (card: Card, pressed: HTMLElement, row: HTMLElement, dx = 0) => {
+    row.getBoundingClientRect = () => new DOMRect(400 + dx, 300, 320, 30);
+    if (pressed !== row) {
+      pressed.getBoundingClientRect = () => new DOMRect(424 + dx, 300, 296, 30);
+    }
+    const cell = row.closest<HTMLElement>('.todo-cell');
+    if (cell && cell !== row)
+      cell.getBoundingClientRect = () => new DOMRect(412 + dx, 300, 308, 30);
+    const asked: PopoverParams[] = [];
+    const listen = (ev: Event) => {
+      const { dialogTag, dialogParams } = (ev as CustomEvent).detail;
+      if (dialogTag === EVENT_POPOVER_TAG) asked.push(dialogParams as PopoverParams);
+    };
+    const real = document.createRange.bind(document);
+    const ranges = vi.spyOn(document, 'createRange').mockImplementation(() => {
+      const range = real();
+      let text = '';
+      const select = range.selectNodeContents.bind(range);
+      range.selectNodeContents = (node: Node) => {
+        text = node.nodeValue?.trim() ?? '';
+        select(node);
+      };
+      range.getClientRects = () =>
+        (text ? [new DOMRect(424, 300, WORDS - 424, 30)] : []) as unknown as DOMRectList;
+      return range;
+    });
+    document.addEventListener('show-dialog', listen, true);
+    try {
+      pressed.click();
+      await play(card, 100);
+    } finally {
+      document.removeEventListener('show-dialog', listen, true);
+      ranges.mockRestore();
+    }
+    document.body
+      .querySelector(EVENT_POPOVER_TAG)
+      ?.shadowRoot?.querySelector('dialog')
+      ?.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await play(card, 500);
+    expect(asked).toHaveLength(1);
+    const { rect, words } = asked[0].anchor ?? {};
+    return { rect, words };
+  };
+  /** Beside the whole row, and beside its words, start to end, where nothing fits beside it. */
+  const WHOLE = { rect: ROW, words: { ...ROW, left: 424, right: WORDS } };
+  const DETAILS = { event_tap_action: { action: 'details' } };
+
+  it('opens both beside the whole row in the Day Panel, accent bar and ring included', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'month', ...DETAILS }, 1200);
+    const root = (await openPanelOn(card, '2026-06-18')).shadowRoot!;
+    const event = root.querySelector<HTMLElement>('.day-panel-rows .event-button')!;
+    const todo = root.querySelector<HTMLElement>('.day-panel-rows .todo-body')!;
+    expect(await anchorFor(card, event, event.closest('td')!)).toEqual(WHOLE);
+    expect(await anchorFor(card, todo, todo.closest('.todo-row')!)).toEqual(WHOLE);
+  });
+
+  it('opens both beside the whole row in a narrow month’s Day List', async () => {
+    const card = await mount({ view: 'month', ...DETAILS }, 375);
+    const event = $(card, '.month-day-list-rows .event-button')!;
+    const todo = $(card, '.month-day-list-rows .todo-cell .todo-body')!;
+    expect(await anchorFor(card, event, event.closest('td')!)).toEqual(WHOLE);
+    expect(await anchorFor(card, todo, todo.closest('.todo-row')!)).toEqual(WHOLE);
+  });
+
+  it('opens both beside the whole row in Columns', async () => {
+    const card = await mount({ view: 'column', days_to_show: 4, ...DETAILS }, 1200);
+    const event = $(card, '.event[role="button"]')!;
+    const todo = $(card, '.todo-cell .todo-body')!;
+    expect(await anchorFor(card, event, event)).toEqual(WHOLE);
+    expect(await anchorFor(card, todo, todo.closest<HTMLElement>('.todo-row')!)).toEqual(WHOLE);
+  });
+
+  it('opens both centered, beside nothing, where none of the row is in sight', async () => {
+    const card = await mount({ view: 'column', days_to_show: 4, ...DETAILS }, 1200);
+    const event = $(card, '.event[role="button"]')!;
+    const todo = $(card, '.todo-cell .todo-body')!;
+    // Past the window's right edge, as a row scrolled out of a list that scrolls sideways is.
+    const gone = window.innerWidth;
+    expect(await anchorFor(card, event, event, gone)).toEqual({
+      rect: undefined,
+      words: undefined,
+    });
+    expect(await anchorFor(card, todo, todo.closest<HTMLElement>('.todo-row')!, gone)).toEqual({
+      rect: undefined,
+      words: undefined,
+    });
+  });
+
+  it('opens both beside the whole line in a wide month', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'month', ...DETAILS }, 1200);
+    const event = $$(card, '.month-line[role="button"]').find(
+      (line) => !line.classList.contains('todo-line') && !line.classList.contains('month-bar'),
+    )!;
+    const todo = $(card, '#month-todo-2026-06-20-1')!;
+    expect(await anchorFor(card, event, event)).toEqual(WHOLE);
+    expect(await anchorFor(card, todo, todo)).toEqual(WHOLE);
+  });
+
+  it('opens both in List as its events always opened: beside their words, or their tinted box', async () => {
+    for (const [tint, rect] of [
+      [0, { ...PRESSED, right: WORDS }],
+      [20, PRESSED],
+    ] as const) {
+      const card = await mount(
+        { view: 'list', days_to_show: 7, event_background_opacity: tint, ...DETAILS },
+        1200,
+      );
+      const event = $(card, '.day-table .event-button')!;
+      const todo = $(card, '.day-table .todo-cell .todo-body')!;
+      // happy-dom computes no tint from the card's properties: the event's cell is painted as a
+      // browser paints it. A to-do's row is never tinted, and follows the layout's events.
+      if (tint) event.closest('td')!.style.backgroundColor = 'rgba(0, 154, 199, 0.2)';
+      expect(await anchorFor(card, event, event.closest('td')!)).toEqual({
+        rect,
+        words: undefined,
+      });
+      expect(await anchorFor(card, todo, todo.closest('.todo-row')!)).toEqual({
+        rect,
+        words: undefined,
+      });
+      card.remove();
+    }
+  });
+});
+
 describe('what stays drawn as a day’s to-dos come and go', () => {
   it.each([
     ['Columns', { ...COLUMNS, days_to_show: 4 }, 900, '.column-day-header.day-add-button'],

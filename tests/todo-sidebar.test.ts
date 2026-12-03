@@ -15,8 +15,10 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import type { PopoverParams } from '../src/interaction/popover-model';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { GAP, placeAt } from '../src/rendering/popover-shell';
 import { SETTLED_CLEAR_MS, TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { stepsFontSize } from '../src/todos/density';
 import { SEND_TIMEOUT } from '../src/todos/ops';
@@ -2540,6 +2542,43 @@ describe('a sidebar block’s peek', () => {
       mixed: getComputedStyle(header).getPropertyValue('--todo-heading-ink').trim(),
     });
     expect(header.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+  });
+
+  it('opens a row’s details beside it, growing out of it, not the sidebar’s row for it (622, 624)', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, `list:${CHORES}`);
+    // A to-do the block shows as well, its sidebar row elsewhere on the screen. happy-dom lays
+    // nothing out, so each row and its details button are given their boxes.
+    const body = bodyOf(panel, 'Bins out')!;
+    const row = body.closest<HTMLElement>('.todo-row')!;
+    const twin = $$(card, `[data-block-key="list:${CHORES}"] .todo-row`).find((each) =>
+      text(each.querySelector('.todo-title'))?.endsWith('Bins out'),
+    )!;
+    expect(twin.dataset.key).toBe(row.dataset.key);
+    row.getBoundingClientRect = () => new DOMRect(640, 110, 330, 40);
+    body.getBoundingClientRect = () => new DOMRect(684, 110, 286, 40);
+    twin.getBoundingClientRect = () => new DOMRect(300, 140, 300, 32);
+    twin.querySelector<HTMLElement>('.todo-body')!.getBoundingClientRect = () =>
+      new DOMRect(334, 140, 266, 32);
+    body.click();
+    await settle([card, panel]);
+    const opened = requests.filter((each) => each.dialogTag === EVENT_POPOVER_TAG);
+    expect(opened).toHaveLength(1);
+    const anchor = (opened[0].dialogParams as PopoverParams).anchor!;
+    // The whole row, its ring included.
+    expect(anchor.rect).toEqual({ left: 640, top: 110, right: 970, bottom: 150 });
+    // It grows out of the row's middle, beside its edge, wherever it is placed.
+    for (const width of [1400, 1000]) {
+      const placed = placeAt(anchor, 300, { width, height: 900 }, 340);
+      const side = placed.arrow!.side;
+      expect([
+        side,
+        placed.left + (side === 'left' ? 0 : 340),
+        placed.top + placed.arrow!.at,
+      ]).toEqual(side === 'left' ? ['left', 970 + GAP, 130] : ['right', 640 - GAP, 130]);
+    }
   });
 
   it('keeps its "+N more" while open, though what it hid is done elsewhere', async () => {

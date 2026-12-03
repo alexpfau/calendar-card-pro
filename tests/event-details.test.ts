@@ -1782,6 +1782,69 @@ describe('what the card lets the popover offer', () => {
     });
   });
 
+  it('anchors a pointer, a key or a click on a Columns event beside its whole cell (backlog item 624)', async () => {
+    const { card, dialogs } = await mount(
+      { ...DETAILS, view: 'column' },
+      { states: calendarState(7) },
+    );
+    const cell = buttonsShowing(card, 'Dentist')[0];
+    const leaf = leafShowing(cell, 'Dentist');
+    // happy-dom lays nothing out: the cell is given a box, its words a line ending at 180.
+    cell.getBoundingClientRect = () => new DOMRect(100, 200, 160, 60);
+    let selected: Node | null = null;
+    const range = vi.spyOn(document, 'createRange').mockImplementation(
+      () =>
+        ({
+          selectNodeContents: (node: Node) => (selected = node),
+          getClientRects: () =>
+            selected?.nodeValue?.includes('Dentist')
+              ? [{ left: 110, top: 210, right: 180, bottom: 230 }]
+              : [],
+        }) as unknown as Range,
+    );
+    const presses = [
+      () => {
+        pointer(leaf, 'pointerdown', 150, 210);
+        pointer(leaf, 'pointerup', 150, 210);
+        click(leaf);
+      },
+      () => {
+        cell.focus();
+        key(cell, 'keydown', 'Enter');
+      },
+      () => click(cell),
+    ];
+    const anchors: Array<{ rect?: unknown; words?: unknown }> = [];
+    try {
+      for (const press of presses) {
+        const before = dialogs.length;
+        press();
+        await settle();
+        expect(dialogs).toHaveLength(before + 1);
+        const { rect, words } = dialogs[dialogs.length - 1].dialogParams.anchor ?? {};
+        anchors.push({ rect, words });
+      }
+    } finally {
+      range.mockRestore();
+    }
+    const row = { left: 100, top: 200, right: 260, bottom: 260 };
+    expect(anchors).toEqual(Array(3).fill({ rect: row, words: { ...row, left: 110, right: 180 } }));
+  });
+
+  it('opens centered, beside nothing, for a key on an event scrolled out of sight (backlog item 624)', async () => {
+    const { card, dialogs } = await mount(
+      { ...DETAILS, view: 'column' },
+      { states: calendarState(7) },
+    );
+    const cell = buttonsShowing(card, 'Dentist')[0];
+    // happy-dom lays nothing out: the cell is given a box past the window's right edge.
+    cell.getBoundingClientRect = () => new DOMRect(window.innerWidth + 60, 200, 160, 60);
+    cell.focus();
+    key(cell, 'keydown', 'Enter');
+    await settle();
+    expect(dialogs[dialogs.length - 1].dialogParams.anchor).toBeUndefined();
+  });
+
   it('opens a duplicate merged from two calendars with neither Edit nor Delete', async () => {
     const entities = ['calendar.anna', 'calendar.ben'];
 
