@@ -42,6 +42,12 @@ export class Session {
   private stopModality?: () => void;
   /** Told whenever the model may have moved, beside the host. */
   readonly watchers = new Set<() => void>();
+  /**
+   * Told when the lists the filter hides changed (`noticeFilter`): an open add form's or details'
+   * own channel, apart from `watchers`, whose calls count as a change of the lists' data, on which
+   * the To-dos view lets go of an unconfirmed add (backlog item 670).
+   */
+  readonly filterWatchers = new Set<() => void>();
   /** What runs once the host goes, with its lists. */
   private readonly releases = new Set<() => void>();
 
@@ -83,7 +89,7 @@ export class Session {
     const key = this.host.hiddenLists().join('\n');
     const changed = this.filterKey !== undefined && this.filterKey !== key;
     this.filterKey = key;
-    if (changed) for (const watcher of [...this.watchers]) watcher();
+    if (changed) for (const watcher of [...this.filterWatchers]) watcher();
   }
 
   /** Reconciles the host's leases with its lists and `hass`. */

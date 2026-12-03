@@ -2729,6 +2729,32 @@ describe('the overdue entry under the filter (670)', () => {
     expect($(card, '.todo-entry')).toBeNull();
   });
 
+  it('turns a peek drawn as a page over a day back to the day once the filter empties it', async () => {
+    const card = await mount(
+      { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.focus();
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const root = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
+    const day = text(root.querySelector('#day-panel-day'));
+    root.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
+    await play(card);
+    expect(text(root.querySelector('#day-panel-day'))).toBe('Overdue');
+    (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
+      [CHORES, SHOPPING],
+      false,
+    );
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    expect(text(root.querySelector('#day-panel-day'))).toBe(day);
+    expect(root.querySelector('.day-panel-back')).toBeNull();
+  });
+
   it('closes the peek from Month’s mark once the filter hides every row it held', async () => {
     const card = await mount({ view: 'month', toolbar: { show: true } }, 1200);
     $(card, '#month-todo-2026-06-17-mark')!.click();

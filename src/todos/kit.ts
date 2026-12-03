@@ -221,8 +221,8 @@ export interface TodoHost {
   /** Pages to a to-do's day without opening its details. */
   openSearchDay(day: string): void;
   /**
-   * Closes an open peek (`openPeek`), and the Day Panel it is drawn in: one whose every row the
-   * filter has since hidden (backlog item 670).
+   * Lets go of an open peek (`openPeek`) whose every row the filter has since hidden (backlog item
+   * 670): turned back to the day where it is a page over one, else closed.
    */
   closePeek(): void;
   /** Shows every list the filter hides, leaving hidden calendars hidden (spec §6.8). */
@@ -421,8 +421,8 @@ export interface TodoRuntime {
   sync?(host: TodoHost): void;
   /**
    * The card drew again: where the filter's hidden lists changed since, from this card, another or
-   * another tab, every open surface of the host is told, as on a change of its lists (backlog item
-   * 670), so an open add form or details read the lists the filter shows now.
+   * another tab, an open add form or details of the host are told on a channel of their own
+   * (`Session.filterWatchers`), so they read the lists the filter shows now (backlog item 670).
    */
   filtered?(host: TodoHost): void;
   /**

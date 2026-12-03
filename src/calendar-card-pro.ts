@@ -1939,7 +1939,11 @@ class CalendarCardPro extends LitElement {
         EventUtils.emptyDay(date, this.effectiveConfig, this.effectiveLanguage, this.hass),
       openDay: (date, anchor) => this._openDayPanel(date, anchor, false, true),
       openPeek: (peek, anchor) => this._openTodoPeek(peek, anchor),
-      closePeek: () => this._dayPanel?.close(),
+      // A peek drawn as a page over a day turns back to the day, as its back button does; one
+      // standing alone closes (backlog item 670).
+      closePeek: () => {
+        if (!this._dayPanel?.back()) this._dayPanel?.close();
+      },
       leftOpen: () => this._sidebarShown,
       toggleLeft: () => this._toggleLeft(),
     };
@@ -2275,6 +2279,9 @@ class CalendarCardPro extends LitElement {
   private _legendUnfoldedAtPx: number | null = null;
 
   private _legendFitRaf: number | null = null;
+
+  /** Whether a chip of the legend held focus as the coming render began (`_handFocusFromChips`). */
+  private _chipFocusBefore = false;
 
   /**
    * What the action row held when it was last drawn, as the start group's plan reckons with it,
@@ -7496,6 +7503,7 @@ class CalendarCardPro extends LitElement {
       this._dayPanel.close();
     }
     this._focusBeforeFold = this._focusedStartControl();
+    this._chipFocusBefore = this._focusedInCard()?.classList.contains('legend-chip') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcherFocusBefore = this._focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
@@ -7720,6 +7728,7 @@ class CalendarCardPro extends LitElement {
     this._syncHeadingMiddle();
     this._syncLegendFit(false);
     this._handFocusToMenu();
+    this._handFocusFromChips();
     this._handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
@@ -14090,7 +14099,7 @@ class CalendarCardPro extends LitElement {
       if (!mayUnfold && judged !== null && Math.abs(cardWidth - judged) > 0.5) {
         this._scheduleLegendFit();
       } else {
-        this._foldLegendInTodos(cardWidth);
+        this._foldLegendInTodos(cardWidth, mayUnfold);
       }
       return;
     }
@@ -14144,20 +14153,32 @@ class CalendarCardPro extends LitElement {
    * Under `legend: chips` in the To-dos view (backlog item 670), folds the chips into the filter's
    * button where they overflow the room that view's heading row gives them: the row less its end,
    * which holds the overlay's Close where it does, the gaps and the chips' box's own padding; the
-   * title, a small label, wraps in what is left, as it does over the month. Only folds: chips come
-   * back where what they are drawn with changes, the card's width among it (`_legendSignature`),
-   * and are measured here again, or a frame after the card returns to the calendar (`_showTodos`).
-   * A switch of bodies alone never unfolds them, so it never flips the switcher's plan.
+   * title, a small label, wraps in what is left, as it does over the month. Folded, they are drawn
+   * again once the card is as wide as the fold said they need, and measured here again, as in the
+   * calendar body; the calendar measures them itself a frame after the card returns to it
+   * (`_showTodos`). A switch of bodies alone never unfolds them, so it never flips the switcher's
+   * plan.
    *
    * @param cardWidth - The card's width now
+   * @param mayUnfold - Whether the card width may move, which can draw the chips again
    */
-  private _foldLegendInTodos(cardWidth: number): void {
+  private _foldLegendInTodos(cardWidth: number, mayUnfold = false): void {
     const lane = this.renderRoot.querySelector<HTMLElement>(
       '.toolbar-heading.todos-body .toolbar-legend',
     );
     const chips = lane?.querySelector<HTMLElement>('.legend-chips');
     const row = lane?.parentElement;
-    if (!lane || !chips || !row) return;
+    if (!lane || !chips || !row) {
+      // Folded: draw them again once the card is as wide as the fold said they need, as the
+      // calendar body does, and measure them then.
+      if (!mayUnfold || this.renderRoot.querySelector('.legend-button') === null) return;
+      this._legendWidthPx = cardWidth;
+      if (this._legend()?.folded === false) {
+        this._legendUnfoldedAtPx = cardWidth;
+        this.requestUpdate();
+      }
+      return;
+    }
     const rowWidth = row.getBoundingClientRect().width;
     const needed = chips.getBoundingClientRect().width;
     if (rowWidth <= 0 || needed <= 0) return;
@@ -14182,7 +14203,11 @@ class CalendarCardPro extends LitElement {
     if (!legend) return;
     this._legendFold = {
       signature: this._legendSignature(Legend.legendItems(legend)),
-      unfoldAtPx: Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN,
+      // An unfold that still does not fit folds again from wider, so the two cannot alternate.
+      unfoldAtPx: Math.max(
+        Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN,
+        (this._legendUnfoldedAtPx ?? 0) + 1,
+      ),
     };
     this._legendUnfoldedAtPx = null;
     Logger.debug(
@@ -14667,6 +14692,19 @@ class CalendarCardPro extends LitElement {
       root.querySelector<HTMLElement>('.view-switcher-segment[aria-pressed="true"]') ??
       root.querySelector<HTMLElement>('.view-switcher-pill');
     target?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Hands focus to the filter's button where the render just made folded the chip that held it,
+   * so a keyboard is not dropped at the start of the page (backlog item 670).
+   */
+  private _handFocusFromChips(): void {
+    const before = this._chipFocusBefore;
+    this._chipFocusBefore = false;
+    if (!before || this.renderRoot.querySelector('.legend-chip') !== null) return;
+    const active = this._focusedInCard();
+    if (active !== null && active !== this.renderRoot.querySelector('ha-card')) return;
+    this.renderRoot.querySelector<HTMLElement>('.legend-button')?.focus({ preventScroll: true });
   }
 
   /**

@@ -852,15 +852,52 @@ describe('the To-dos view', () => {
       if (this.classList.contains('toolbar-heading-end')) return box(0) as DOMRect;
       return real.call(this);
     });
-    width = 300;
-    deliverWidth(card, 300);
-    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
-    await settle([card]);
-    vi.advanceTimersToNextFrame();
-    await settle([card]);
+    const resize = async (to: number) => {
+      width = to;
+      deliverWidth(card, to);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+      vi.advanceTimersToNextFrame();
+      await settle([card]);
+    };
+    $(card, '.toolbar-heading .legend-chip')!.focus();
+    await resize(300);
     expect($(card, '.toolbar-heading .legend-chip')).toBeNull();
     expect($(card, '.toolbar-start .legend-button')).not.toBeNull();
+    // A focused chip that folds hands focus to the button it folded into.
+    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    // Wide enough again, and still too narrow to dock, so drawn with the same signature: they are
+    // drawn again once the card is as wide as the fold said they need.
+    await resize(700);
+    expect($(card, '.toolbar-heading .legend-chip')).not.toBeNull();
     vi.restoreAllMocks();
+  });
+
+  it('keeps an unconfirmed quick add through another card’s filter change (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    field.value = 'Bread';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
+    await settle([card]);
+    const pending = () =>
+      $$(card, '.todo-pending-row').map((row) => text(row.querySelector('.todo-title')));
+    expect(pending()).toEqual(['Bread']);
+    expect(text($(card, '.todo-status'))).toBe('Bread: Not confirmed yet');
+    // Hiding another list says nothing of Shopping's data: the row waits for Home Assistant.
+    for (let toggle = 0; toggle < 3; toggle += 1) {
+      await press(other, chip(CHORES));
+      await settle([card]);
+    }
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+    expect(pending()).toEqual(['Bread']);
   });
 
   it('hands focus to the filter’s button when the filter takes + away from under it (670)', async () => {

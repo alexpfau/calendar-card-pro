@@ -514,6 +514,7 @@ export function itemSession(
   let open = false;
   const watch = () => update();
   session.watchers.add(watch);
+  session.filterWatchers.add(watch);
 
   /** Whether the title was cleared, which is never written: Save waits for a title again. */
   const blank = () => draft.summary !== undefined && !draft.summary.trim();
@@ -768,6 +769,7 @@ export function itemSession(
     },
     dispose() {
       session.watchers.delete(watch);
+      session.filterWatchers.delete(watch);
       update = () => {};
       open = false;
     },
@@ -1243,6 +1245,7 @@ export function addSession(
   let picker = false;
   const watch = () => update();
   session.watchers.add(watch);
+  session.filterWatchers.add(watch);
 
   // The lists the filter shows (backlog item 670), and the one chosen, which a filter changed by
   // another card or tab while the form is open leaves chosen rather than moving the to-do unasked.
@@ -1349,6 +1352,7 @@ export function addSession(
     dispose() {
       disposed = true;
       session.watchers.delete(watch);
+      session.filterWatchers.delete(watch);
       update = () => {};
     },
     render(closeIt) {
