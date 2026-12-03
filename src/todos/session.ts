@@ -28,6 +28,9 @@ import type { Clock } from './text';
 import type { ResolvedTodoList, Translations } from '../config/types';
 import type { TodoChoice } from '../utils/todo-choice';
 
+/** No lists, kept as one set so a model built against it stays current. */
+const NO_LISTS: ReadonlySet<string> = new Set();
+
 /** A host's session. */
 export class Session {
   readonly consumer: TodoConsumer;
@@ -92,7 +95,7 @@ export class Session {
    * host is drawing already, so it is not asked to again.
    */
   noticeFilter(): void {
-    const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.host.goneLists()].join('\n')}`;
+    const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.gone()].join('\n')}`;
     const changed = this.filterKey !== undefined && this.filterKey !== key;
     this.filterKey = key;
     if (changed) for (const watcher of [...this.filterWatchers]) watcher();
@@ -172,12 +175,22 @@ export class Session {
   }
 
   /**
+   * The lists this viewer's visibility conditions hide (backlog item 671), none where the host
+   * does not say.
+   *
+   * @returns The lists, by entity id
+   */
+  private gone(): ReadonlySet<string> {
+    return this.host.goneLists?.() ?? NO_LISTS;
+  }
+
+  /**
    * The lists, normalized, in the order written, without those this viewer's visibility conditions
    * hide (backlog item 671): the model, and everything drawn from it, never holds them.
    */
   lists(): ResolvedTodoList[] {
     const from = this.configured().lists;
-    const gone = this.host.goneLists();
+    const gone = this.gone();
     if (gone.size === 0) return from;
     const memo = this.shownListsMemo;
     if (memo?.from === from && memo.gone === gone) return memo.lists;
@@ -205,7 +218,7 @@ export class Session {
       this.host.frame(),
       Math.floor(now / 60_000),
       registry,
-      this.host.goneLists(),
+      this.gone(),
     ];
     if (this.built && key.every((part, index) => part === this.built!.key[index])) {
       return this.built.model;
@@ -416,7 +429,7 @@ export class Session {
           : !this.host.setup().lists.includes(listId) ||
               !owner.setup().lists.includes(listId) ||
               // A list the viewer's conditions hide takes no writes (backlog item 671).
-              this.host.goneLists().has(listId)
+              this.gone().has(listId)
             ? 'unconfigured'
             : lock &&
                 (!this.todos()[lock] ||
