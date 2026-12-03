@@ -439,7 +439,11 @@ export function describeColor(
     if (!unset(options.fallback)) return describeText(String(options.fallback), language, options);
     return lookup(language, 'color.not_set') ?? 'Not Set';
   }
-  return describeText(String(value).trim(), language, options);
+  const text = String(value).trim();
+  // The sentinel reaches a field whose spec offers no row for it where the card's own Event Color
+  // is the calendar's (a calendar's color goes back to following it): worded as the row is.
+  if (text === ACCENT_TEXT_SENTINEL) return lookup(language, 'color.calendar_color') ?? text;
+  return describeText(text, language, options);
 }
 
 /**

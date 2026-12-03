@@ -151,7 +151,8 @@ Bars are filled, as Grid's banners are, so they start from two values of their o
   values, a bar's title and times take its calendar's color, even when those defaults are
   written out. Any other color reaches the bars as written. A calendar's own
   [`color`](/features/core-settings#available-options-for-entity-configuration-objects) sets a
-  bar's title, as it sets a line's; the times keep the card's colors.
+  bar's title, as it sets a line's; the times keep the card's colors. Because a bar sits on a tint of
+  the accent, its title's color is mixed toward your theme's text color to stay readable there.
 
 Set either at the top level or in `month:`.
 

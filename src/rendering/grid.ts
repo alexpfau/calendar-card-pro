@@ -1348,13 +1348,13 @@ export function renderBanner(
             )
           : lasts
             ? html`<span
-                  class="grid-banner-title"
+                  class=${titleClass(event)}
                   dir=${titleDir ?? nothing}
                   style=${titleStyle(event)}
                   >${bannerTitle(event)}</span
                 >${duration}`
             : html`<span
-                class="grid-banner-title"
+                class=${titleClass(event)}
                 dir=${titleDir ?? nothing}
                 style=${titleStyle(event)}
                 >${bannerTitle(event)}</span
@@ -1378,27 +1378,41 @@ function ownTitleColor(event: Types.CalendarEventData): string | undefined {
 }
 
 /**
- * The inline style of a banner's title: a calendar's own `color`, as a row, a block and a
- * month's line color their titles. Nothing where it sets none, so the title reads the card's
- * Event Color through the stylesheet as it always has.
+ * The class of a banner's title: marked as in its calendar's own color where the calendar sets
+ * one, so the stylesheet derives the title's ink from it as it derives the accent's.
+ *
+ * @param event - The banner's event
+ * @returns The class attribute value
+ */
+function titleClass(event: Types.CalendarEventData): string {
+  return ownTitleColor(event) ? 'grid-banner-title own-color' : 'grid-banner-title';
+}
+
+/**
+ * The inline style of a banner's title: a calendar's own `color`, as the source its ink is
+ * derived from rather than the ink itself. A banner sits on a tint of the calendar's accent, so
+ * a color set for text on a row would not be legible there on every theme. Nothing where the
+ * calendar sets none, so the title reads the card's Event Color through the stylesheet as it
+ * always has.
  *
  * @param event - The banner's event
  * @returns The style attribute value, or `nothing`
  */
 function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
   const color = ownTitleColor(event);
-  return color ? `color: ${color};` : nothing;
+  return color ? `--calendar-card-title-ink-source: ${color};` : nothing;
 }
 
 /**
- * A banner's title: the event's, after a lock where it is a private event's Private.
+ * A banner's title: the event's, after a lock where it is a private event's Private. The lock
+ * inherits the title's color.
  *
  * @param event - The banner's event
  * @returns The title
  */
 function bannerTitle(event: Types.CalendarEventData): TemplateResult | string {
   return event._privateTitle
-    ? html`${PrivateLock.renderRowLock(ownTitleColor(event))}${event.summary ?? ''}`
+    ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
 }
 
@@ -1516,7 +1530,7 @@ function renderTimedBannerContent(
       aria-hidden="true"
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class="grid-banner-title" dir=${titleDir ?? nothing} style=${titleStyle(event)}
+      <span class=${titleClass(event)} dir=${titleDir ?? nothing} style=${titleStyle(event)}
         >${bannerTitle(event)}</span
       >${duration}
       ${

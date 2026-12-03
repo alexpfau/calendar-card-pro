@@ -344,7 +344,8 @@ const CARD_COUNTERPART: Readonly<Record<string, string | undefined>> = {
   event_type: 'event_type',
   days_of_week: undefined,
   // The title's color, in every layout's rows, blocks, lines, banners and bars (`leaves.ts`,
-  // `month.ts`, `grid.ts` › `titleStyle`), and the accent (`events.ts` › `resolveAccentColor`).
+  // `month.ts`, and `grid.ts` › `titleClass`, which mixes it toward the text color on a banner),
+  // and the accent (`events.ts` › `resolveAccentColor`).
   color: 'event_color',
   accent_color: 'accent_color',
   // Read together, the calendar's before the card's (`presentation.ts` › `countdownSettings`).
