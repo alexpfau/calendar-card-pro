@@ -676,8 +676,21 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       rooms({ event_font_size: 'var(--event-size)', time_font_size: 'var(--x, 14px)' }),
     ).toEqual([
       'calc(0.125 * (var(--event-size)))',
-      'max(calc(0.125 * (var(--event-size))), calc(0.125 * (var(--x, 14px))), 1.5px, 1.5px)',
+      'max(var(--calendar-card-event-room, 0.125em), var(--calendar-card-time-room, 0.125em), 1.5px, 1.5px)',
     ]);
+    // Each such size's room is a property of its own, read with a fallback in the combination: a
+    // size naming a property that is not set is invalid where it is used, and in one max() it took
+    // the other fonts' rooms with it (a 32px title's crop padding fell from 4px to 2px).
+    const properties = generateCustomPropertiesObject(
+      buildConfig({ event_font_size: '32px', time_font_size: 'var(--missing-size)' }),
+    );
+    expect(properties['--calendar-card-grid-text-inline-room']).toBe(
+      'max(4px, var(--calendar-card-time-room, 0.125em), 1.5px, 1.5px)',
+    );
+    expect(properties['--calendar-card-time-room']).toBe('calc(0.125 * (var(--missing-size)))');
+    expect(Object.keys(properties).filter((name) => name.endsWith('-room'))).not.toContain(
+      '--calendar-card-event-room',
+    );
   });
 
   it('is kept by every box that cuts its inline axis around event text, every other one named', () => {

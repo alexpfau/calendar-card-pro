@@ -72,6 +72,27 @@ function inlineRoom(size: string): string {
   return ATTRIBUTE.test(size) ? '0.125em' : ViewConfig.scaleFontSize(size, 0.125);
 }
 
+/** The fonts a grid block's rows are set in, which the room of the part a covering block leaves follows. */
+const GRID_TEXT_FONTS = ['event', 'time', 'location', 'description'] as const;
+
+/**
+ * One font's term of the room for a grid block's rows. A size naming a custom property is
+ * written to a property of its own and read with a fallback: one holding a value the multiplication
+ * cannot take, or not set at all, is invalid where it is used, and in the `max()` beside the other
+ * terms it would have taken them with it.
+ *
+ * @param name - The font, as its option names it
+ * @param size - Its size
+ * @param extra - Where the property of a size naming a custom property is written
+ * @returns The term
+ */
+function sizeRoom(name: string, size: string, extra: Record<string, string>): string {
+  const room = inlineRoom(size);
+  if (!/var\(/i.test(size)) return room;
+  extra[`--calendar-card-${name}-room`] = room;
+  return `var(--calendar-card-${name}-room, 0.125em)`;
+}
+
 /**
  * The custom properties that size the invisible struts in a column or grid day header, so every
  * header is as tall as the tallest a day can be drawn at (see "Struts" in the stylesheet).
@@ -151,6 +172,8 @@ function dateColorProperties(config: Types.Config): Record<string, string> {
  * @returns CSS custom property names mapped to values.
  */
 export function generateCustomPropertiesObject(config: Types.Config): Record<string, string> {
+  // The rooms of a size naming a custom property, each in a property of its own (`sizeRoom`).
+  const extra: Record<string, string> = {};
   const props: Record<string, string> = {
     '--calendar-card-background-color': config.background_color,
     '--calendar-card-font-size-weekday': config.weekday_font_size,
@@ -220,14 +243,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
     // that holds it, and the largest of the four a grid block's rows are set in, for the part of
     // the block a block covering it leaves. Each is a length in the parent's font, as the size is.
     '--calendar-card-event-inline-room': inlineRoom(config.event_font_size),
-    '--calendar-card-grid-text-inline-room': `max(${[
-      config.event_font_size,
-      config.time_font_size,
-      config.location_font_size,
-      config.description_font_size,
-    ]
-      .map(inlineRoom)
-      .join(', ')})`,
+    '--calendar-card-grid-text-inline-room': `max(${GRID_TEXT_FONTS.map((name) => sizeRoom(name, config[`${name}_font_size` as const], extra)).join(', ')})`,
     // How much of the 0.2em under a labeled title is a margin, outside the cut, rather than
     // padding inside it. All of it with a limit, so no piece of a hidden line shows there; none
     // without one, where nothing is hidden and a mark below the line keeps the room.
@@ -404,6 +420,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
     props[property] = ColorMix.floorColor(value);
   }
 
+  Object.assign(props, extra);
   return props;
 }
 
