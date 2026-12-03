@@ -364,10 +364,7 @@ const NONE: FieldState = { kind: 'none' };
  * day, and only a calendar can narrow it. `compact_events_to_show` is left out on purpose: a
  * calendar's limit caps its own events while the card's still caps them all (`events.ts`), so
  * neither replaces the other, and the calendar's field reads the card's value as the one that
- * applies when it stores none. A calendar's `color` is left out too: it replaces the card's Event
- * Color in rows, Grid's blocks and Month's lines, but Grid's banners and the wide month's bars
- * draw every title in the card's (`--calendar-card-color-event`), so "Set on Calendars" would be
- * false for them.
+ * applies when it stores none.
  */
 const CARD_COUNTERPART: Readonly<Record<string, string | undefined>> = {
   show_time: 'show_time',
@@ -378,7 +375,10 @@ const CARD_COUNTERPART: Readonly<Record<string, string | undefined>> = {
   multiday_banners: 'multiday_banners',
   event_type: 'event_type',
   days_of_week: undefined,
-  // The accent (`events.ts` › `resolveAccentColor`).
+  // The title's color, in every layout's rows, blocks, lines, banners and bars (`leaves.ts`,
+  // `month.ts`, and `grid.ts` › `titleClass`, which mixes it toward the text color on a banner),
+  // and the accent (`events.ts` › `resolveAccentColor`).
+  color: 'event_color',
   accent_color: 'accent_color',
   // Read together, the calendar's before the card's (`presentation.ts` › `countdownSettings`).
   show_countdown: 'show_countdown',

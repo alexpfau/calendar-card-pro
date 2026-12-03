@@ -410,7 +410,11 @@ time_grid:
 - All-day banners show the calendar's
   [label](/features/core-settings#available-options-for-entity-configuration-objects) and the
   title, filled with the calendar's color and with no accent bar. A picture is held to the
-  height of the line, whatever `label_image_size` says. Banners follow background opacity and
+  height of the line, whatever `label_image_size` says. The title takes the calendar's own
+  [`color`](/features/core-settings#available-options-for-entity-configuration-objects) where
+  one is set, and the card's `event_color` where it is not. A banner sits on a tint of the
+  accent, so the calendar's `color` is mixed toward your theme's text color to stay readable
+  there; a calendar without one keeps today's look. Banners follow background opacity and
   past-event dimming, but time badges, location, description, event weather, countdowns and
   progress bars stay out of the band. A timed banner adds its start and end times and nothing
   else. With

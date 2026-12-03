@@ -2851,6 +2851,55 @@ export const cardStyles = css`
     }
   }
 
+  /* ===== A banner title in its calendar's own color =====
+   *
+   * A banner, and a wide month's bar, sits on a 20% tint of the calendar's accent, so a color
+   * the calendar sets for its text is no more a text color there than the accent is: a light
+   * color on a light theme, or a dark one on a dark theme, vanishes into the tint. The renderer
+   * writes the calendar's color to title-ink-source on the title and marks it own-color, and
+   * the title derives its ink by the rule the accent's is derived by, in the same four tiers,
+   * so a color set for text stays legible on both themes and keeps its hue. The title derives
+   * it, not the banner: the banner's times and badge read the banner's own ink and stay as they
+   * are. A private banner's lock sits inside the title and inherits the result. Without a color
+   * the title carries no mark, and reads the card's Event Color as it always has. */
+  .grid-banner-title.own-color {
+    --calendar-card-title-ink: color-mix(
+      in srgb,
+      var(--calendar-card-title-ink-source) 30%,
+      var(--primary-text-color)
+    );
+    color: var(--calendar-card-title-ink);
+  }
+
+  /* Without color-mix() the ink is invalid, and the color with it. The floor is the theme's text
+     color, as the accent's ink falls back to it. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: var(--primary-text-color);
+    }
+  }
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: color-mix(
+        in oklab,
+        var(--calendar-card-title-ink-source) 45%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .grid-banner-title.own-color {
+      --calendar-card-title-ink: oklab(
+        from
+          color-mix(in oklab, var(--calendar-card-title-ink-source) 45%, var(--primary-text-color))
+          l calc(a * 2.2) calc(b * 2.2)
+      );
+    }
+  }
+
   /* ===== Now: an event under way, in list and column view =====
    *
    * A running timed event's clock fills in, a "Now ·" label goes ahead of its time, and the

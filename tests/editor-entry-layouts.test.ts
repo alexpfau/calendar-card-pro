@@ -142,6 +142,36 @@ describe('a calendar’s page across the card’s layouts', () => {
     expect(resetLabel(alone, 'calendar:show_location')).toBe('Reset (Always show)');
   });
 
+  it('words a calendar color that goes back to the accent as Calendar Color, never as the raw word', async () => {
+    // No narrow fallback to List, so Grid is the card's one layout and its Event Color the one value.
+    const grid = {
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp' },
+    };
+    const resetOf = (editor: MountedEditor) =>
+      lineOf(editor, 'calendar:color' as never)?.querySelector<HTMLElement>(
+        '[data-focus="reset:calendar:color"]',
+      );
+    // Grid's own default Event Color is the accent, and an explicit one reads the same.
+    for (const config of [grid, { ...grid, event_color: 'accent' }]) {
+      const editor = await annaOn(config, { color: '#e57373' });
+      const reset = resetOf(editor);
+      expect(reset?.querySelector('.line-text')?.textContent?.trim()).toBe(
+        'Reset (Calendar Color)',
+      );
+      expect(reset?.getAttribute('aria-label')).not.toMatch(/\baccent\b/i);
+      expect(reset?.getAttribute('aria-label')).toContain('Calendar Color');
+      document.body.replaceChildren();
+    }
+    // A card with a color of its own still words that color.
+    const colored = await annaOn(
+      { ...grid, time_grid: { ...grid.time_grid, event_color: '#123456' } },
+      { color: '#e57373' },
+    );
+    expect(resetLabel(colored, 'calendar:color')).not.toBe('Reset (Calendar Color)');
+  });
+
   it('adds the layout a result names for an option none of the card’s layouts applies', async () => {
     // Grid alone, with no narrow fallback to List.
     const editor = await mountEditor(
