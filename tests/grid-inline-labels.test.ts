@@ -309,6 +309,11 @@ describe('timed Grid labels share the title line', () => {
     expect(under(), 'the gap where the block has room for it').toBe(2);
     block.dataset.gridTitleGap = 'yielded';
     expect(under(), 'none where it alone would cost a row').toBe(0);
+    delete block.dataset.gridTitleGap;
+    // No row left below the title: the margin goes, so a title alone is placed as before it had
+    // one, and every other title keeps the 2px it always had there.
+    block.dataset.gridTitleAlone = '';
+    expect(under(), 'with no row below it').toBe((scroll && label) || cut ? 0 : 2);
     root.host.remove();
   });
 

@@ -5349,7 +5349,10 @@ class CalendarCardPro extends LitElement {
     titles.forEach(GridTitleFit.resetGridTitle);
     // Every pass starts with the gap in, so the title is measured the same way whatever the
     // last pass decided. The hand-back below would correct the outcome anyway, not the reads.
-    for (const block of pending) delete block.dataset.gridTitleGap;
+    for (const block of pending) {
+      delete block.dataset.gridTitleGap;
+      delete block.dataset.gridTitleAlone;
+    }
     GridTitleFit.reserveScrollingLabelWidths(titles.map((target) => target.title));
 
     try {
@@ -5492,9 +5495,12 @@ class CalendarCardPro extends LitElement {
         const details = GRID_DETAIL_ROWS.flatMap(({ selector }) =>
           Array.from(target.disclosure.querySelectorAll<HTMLElement>(selector)),
         );
-        if (details.length && details.every((detail) => detail.getClientRects().length === 0)) {
-          centered.push(target);
-        }
+        const alone = details.every((detail) => detail.getClientRects().length === 0);
+        // The 2px a scrolling labeled or a cut title keeps from the row below it, where no row
+        // is left below it: it would only move the title, and off-center it. Before the centering
+        // measures the title, so a title alone is placed as it was before it had the gap.
+        if (alone) target.block.dataset.gridTitleAlone = '';
+        if (details.length && alone) centered.push(target);
       }
       GridTitleFit.centerGridTitles(centered);
       GridTitleFit.fitCompactGridTitles(compact);

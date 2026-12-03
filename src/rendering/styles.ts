@@ -8265,12 +8265,14 @@ export const cardStyles = css`
   /* The same 2px for the titles that drop their own: a scrolling one beside a label, to center on
      it, and a cut one, so the next line cannot show through. Without it the title sat as close
      to the time as a wrapped line of the time does, and closer than the weather's 2px margin
-     (backlog item 681). A margin, outside the cut; it gives way as the padding above does. */
+     (backlog item 681). A margin, outside the cut; it gives way as the padding above does, and
+     where no row is left below the title. */
   .grid-event:not(
       [data-grid-title-fit='measuring'],
       [data-grid-title-fit='compact'],
       [data-grid-title-fit='blank'],
-      [data-grid-title-gap='yielded']
+      [data-grid-title-gap='yielded'],
+      [data-grid-title-alone]
     )
     .grid-event-disclosure
     .summary:is(.summary-scroll:has(> :not(.event-title)), [data-grid-title-lines]) {

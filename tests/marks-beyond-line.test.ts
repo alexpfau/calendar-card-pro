@@ -982,7 +982,8 @@ describe("a summary that clamps a labeled title's line (backlog item 264)", () =
     // Grid's summary has no padding below its text, and the row cut beside the time is cut by
     // the card, which reads the padding it keeps. The one other margin is Grid's 2px under a
     // title that keeps none of its own, a cut one or a scrolling one beside a label, given way
-    // where the block has no room (backlog item 681); outside the cut for the same reason.
+    // where the block has no room or no row is left below the title (backlog item 681); outside
+    // the cut for the same reason.
     const margins = RULES.filter(
       ({ selectors, declarations }) =>
         selectors
@@ -997,7 +998,8 @@ describe("a summary that clamps a labeled title's line (backlog item 264)", () =
     expect(margins).toEqual([
       ENDS_AT_LAST_LINE,
       ".grid-event:not([data-grid-title-fit='measuring'], [data-grid-title-fit='compact'], " +
-        "[data-grid-title-fit='blank'], [data-grid-title-gap='yielded']) .grid-event-disclosure " +
+        "[data-grid-title-fit='blank'], [data-grid-title-gap='yielded'], [data-grid-title-alone]) " +
+        '.grid-event-disclosure ' +
         '.summary:is(.summary-scroll:has(> :not(.event-title)), [data-grid-title-lines])',
     ]);
   });
