@@ -469,6 +469,19 @@ export function itemSession(
   let update = () => {};
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
+  /**
+   * Draws again, then focuses what took the pressed control's place: a control swapped for another
+   * takes focus with it, never leaving it on the page (spec §13.3).
+   *
+   * @param selector - The control to focus, in the popover
+   */
+  const updateFocusing = (selector: string) => {
+    update();
+    const root = drawnIn;
+    void (root?.host as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete?.then(
+      () => root?.querySelector<HTMLElement>(selector)?.focus(),
+    );
+  };
   let phase: Phase = 'edit';
   let error = '';
   let draft: {
@@ -935,7 +948,7 @@ export function itemSession(
                         @click=${() => {
                           requireTime(shape);
                           dueOpen = true;
-                          update();
+                          updateFocusing('.todo-due.open input');
                         }}
                       >
                         <span class="key"
@@ -1071,7 +1084,8 @@ export function itemSession(
                   autofocus
                   @click=${() => {
                     phase = 'edit';
-                    update();
+                    // Delete is the foot's one plain button.
+                    updateFocusing('.foot .btn:not(.end):not(.primary)');
                   }}
                 >
                   ${session.ha('ui.common.cancel', 'Cancel')}
@@ -1115,7 +1129,7 @@ export function itemSession(
                                   class="btn"
                                   @click=${() => {
                                     phase = 'delete';
-                                    update();
+                                    updateFocusing('.ask .btn');
                                   }}
                                 >
                                   ${session.ha('ui.common.delete', 'Delete')}

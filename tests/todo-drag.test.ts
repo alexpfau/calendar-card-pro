@@ -586,6 +586,40 @@ describe('the keyboard', () => {
     expect(card.shadowRoot!.activeElement).toBe(dust);
   });
 
+  it('keeps focus on the control of a row a refusal moves back, its checkbox too (backlog item 643)', async () => {
+    const { at, card, draw } = await onTodos(`list:${CHORES}`);
+    const laundry = body(card, CHORES, 'u3');
+    laundry.focus();
+    press(laundry, 'ArrowUp', { altKey: true });
+    press(laundry, 'Home');
+    press(laundry, 'Enter');
+    await draw();
+    const check = $(card, `[data-key="${CSS.escape(key(CHORES, 'u3'))}"] input.todo-ring`)!;
+    check.focus();
+    moves(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Dust', 'Vacuum', 'Laundry']);
+    expect(card.shadowRoot!.activeElement).toBe(check);
+  });
+
+  it('puts a held row back once focus moves to its own checkbox (backlog item 643)', async () => {
+    const { at, card, draw } = await onTodos(`list:${CHORES}`);
+    const laundry = body(card, CHORES, 'u3');
+    laundry.focus();
+    press(laundry, 'ArrowUp', { altKey: true });
+    await draw();
+    expect($(card, '[data-grabbed]')).not.toBeNull();
+    const check = $(card, `[data-key="${CSS.escape(key(CHORES, 'u3'))}"] input.todo-ring`)!;
+    laundry.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: check }),
+    );
+    check.focus();
+    await draw();
+    expect($(card, '[data-grabbed]')).toBeNull();
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Dust', 'Vacuum', 'Laundry']);
+    expect(moves(at)).toEqual([]);
+  });
+
   it('puts the row back and says so where Home Assistant refuses', async () => {
     const { at, card, draw } = await onTodos(`list:${CHORES}`);
     const dust = body(card, CHORES, 'u1');
@@ -1082,6 +1116,36 @@ describe('the drag itself', () => {
     drag.detach();
     expect(live()).toBe(0);
     expect(surface.querySelector('.todo-drag-ghost')).toBeNull();
+    host.remove();
+  });
+
+  it('lets Escape through while a row is pressed but not yet lifted (backlog item 643)', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const surface = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).append(surface);
+    surface.innerHTML =
+      '<div class="todo-rows" data-group="list:x"><div data-key="k"><button class="todo-body">A</button></div></div>';
+    const drag = attachDrag(surface, {
+      source: () => ({ key: 'k', listId: 'x', lists: new Set<string>() }),
+      drop: vi.fn(),
+      targets: '.todo-rail-row',
+      scroller: '.todo-pane-body',
+    });
+    const init = { pointerId: 9, pointerType: 'mouse', isPrimary: true, button: 0 };
+    surface
+      .querySelector('.todo-body')!
+      .dispatchEvent(
+        new PointerEvent('pointerdown', { ...init, bubbles: true, composed: true, clientX: 5 }),
+      );
+    const heard = vi.fn();
+    document.addEventListener('keydown', heard);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(escape);
+    document.removeEventListener('keydown', heard);
+    // The dialog or Day Panel around it hears it and closes, as it would with nothing pressed.
+    expect([escape.defaultPrevented, heard.mock.calls.length]).toEqual([false, 1]);
+    drag.detach();
     host.remove();
   });
 });

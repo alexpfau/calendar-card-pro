@@ -332,7 +332,11 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
                   spec.openDetails(
                     whenEnded(
                       itemSession(session, row.listId, row.key, () => host.requestUpdate()),
-                      () => (details -= 1),
+                      () => {
+                        details -= 1;
+                        // Closing draws nothing here: its row gone meanwhile, focus moves on now.
+                        queueMicrotask(handOn);
+                      },
                     ),
                     opener,
                   );
