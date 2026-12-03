@@ -570,6 +570,28 @@ describe('a labeled list’s to-dos on calendar days', () => {
     expect($(mixed, '.todo-grid-label')).toBeNull();
   });
 
+  it('set a text label in a Grid pill in an event label’s weight, its title in the title’s', async () => {
+    // The pill carries the titles' weight for its title and what follows it (backlog item 680);
+    // a label is no title, and an event's beside its title keeps the line's weight.
+    unlayOut = layOutGrid();
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 7,
+      entities: [{ entity: ANNA, label: 'Anna' }, BEN],
+      todo_lists: [{ entity: CHORES, label: 'Chores' }, SHOPPING],
+    });
+    const root = card.shadowRoot!;
+    const weights = (selector: string) => [
+      ...new Set($$(root, selector).map((each) => getComputedStyle(each).fontWeight)),
+    ];
+    const events = weights('.event-title > .calendar-label, .grid-event .calendar-label');
+    expect(events).toHaveLength(1);
+    expect(weights('.todo-grid-label .calendar-label')).toEqual(events);
+    expect(weights('.todo-grid-pill:not(.todo-grid-entry) .todo-grid-title')).toEqual([
+      getComputedStyle($(root, '.event-title')!).fontWeight,
+    ]);
+  });
+
   it('keep the labels in Grid’s lanes, which draw no header', async () => {
     unlayOut = layOutGrid();
     const card = await mount({
@@ -614,8 +636,9 @@ describe('the label’s styles', () => {
     // Measured in a browser, a to-do's title stood 12.2px past its picture in a wide month's line
     // where an event's stood 4px, and 3.6px in a grid pill: each kind of label holds 4px at its
     // end, and a to-do's container adds a gap after it. The label takes that gap back, in the
-    // font the gap is in, and is no box of its own where the month's label run holds it, so its
-    // parts keep the one 4px an event's parts keep.
+    // font the gap is in (a month line's is a fixed length, backlog item 680), and is no box of
+    // its own where the month's label run holds it, so its parts keep the one 4px an event's
+    // parts keep.
     const rules = declarations(todoStyles(css).cssText).filter(({ at }) => !at.length);
     const of = (selector: string) =>
       rules
@@ -626,13 +649,11 @@ describe('the label’s styles', () => {
         .find((each) => each.startsWith('gap: '))
         ?.slice('gap: '.length);
     const lineGap = gapOf('.todo-line');
-    expect(lineGap).toBeDefined();
+    expect(lineGap).toBe('var(--todo-line-gap)');
+    expect(of('.todo-line')).toContain('--todo-line-gap: 4px');
     expect(of('.month-line-label > .todo-label')).toContain('display: contents');
-    expect(of('.todo-line > .month-line-label')).toEqual(
-      expect.arrayContaining(['font-size: inherit', `margin-inline-end: -${lineGap}`]),
-    );
-    expect(of('.todo-line > .month-line-label > .todo-label > *')).toContain(
-      'font-size: var(--calendar-card-font-size-event)',
+    expect(of('.todo-line > .month-line-label')).toContain(
+      `margin-inline-end: calc(-1 * ${lineGap})`,
     );
     const pillGap = gapOf('.todo-grid-pill');
     expect(pillGap).toBeDefined();

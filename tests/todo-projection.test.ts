@@ -4888,28 +4888,67 @@ describe('one weight for every title in a layout (backlog item 680)', () => {
     },
   );
 
-  it('sets a wide month to-do’s time as far from its title as an event’s, its line as tall', () => {
+  it('sets a wide month to-do’s time as far from its title as an event’s, at an event time’s size', () => {
     // Measured in a browser, a to-do's time stood 6.2px past its title where an event's stood 2px:
-    // the line's gap came before it as well as its own margin. The time takes the gap back, in the
-    // line's font, as the gap is; its digits keep the times' size and the line's line height.
+    // the line's gap came before it as well as its own margin. The line's gap is a fixed length,
+    // so the time takes it back exactly whatever size it is drawn at, and it keeps the times' own
+    // size and box, which a rule on an event's time reaches as well.
     const card = cssDeclarations(cardStyles.cssText).filter(({ at }) => !at.length);
     const todo = cssDeclarations(todoStyles(css).cssText).filter(({ at }) => !at.length);
     const value = (rules: typeof card, selector: string, property: string) =>
       rules.find((each) => each.selectors.includes(selector) && each.property === property)?.value;
     const eventMargin = value(card, '.month-line-time', 'margin-inline-start');
-    const lineGap = value(todo, '.todo-line', 'gap');
     expect(eventMargin).toBe('4px');
-    expect(lineGap).toBeDefined();
+    expect(value(todo, '.todo-line', 'gap')).toBe('var(--todo-line-gap)');
+    expect(value(todo, '.todo-line', '--todo-line-gap')).toMatch(/^\d+(\.\d+)?px$/);
     const time = '.todo-line > .month-line-time';
-    expect(value(todo, time, 'margin-inline-start')).toBe(`calc(${eventMargin} - ${lineGap})`);
-    expect(value(todo, time, 'font-size')).toBe('inherit');
-    expect(value(todo, time, 'line-height')).toBe('0');
-    expect(value(todo, `${time}::first-line`, 'font-size')).toBe(
-      value(card, '.month-line-time', 'font-size'),
-    );
-    expect(value(todo, `${time}::first-line`, 'line-height')).toBe(
-      value(card, '.month-line', 'line-height'),
-    );
+    expect(
+      todo
+        .filter(({ selectors }) => selectors.some((each) => each.startsWith(time)))
+        .map(
+          ({ selectors, property, value: written }) =>
+            `${selectors.join(', ')} ${property}: ${written}`,
+        ),
+    ).toEqual([`${time} margin-inline-start: calc(${eventMargin} - var(--todo-line-gap))`]);
+  });
+
+  it('lets a card-mod rule size a wide month to-do’s time as it sizes an event’s', async () => {
+    // A size the to-do time sets for itself fails here. A size set on its ::first-line, as the
+    // digits once took, does not, since happy-dom draws no ::first-line; the test above fails on
+    // that, as it pins the time's rules to its margin alone.
+    lists[CHORES] = [pushed('p1', 'Call the plumber', { due: '2026-06-24T09:00:00Z' })];
+    const card = await mount({ view: 'month', todos: { sidebar: 'closed' } }, 1200);
+    const style = document.createElement('style');
+    style.textContent = '.month-line .month-line-time { font-size: 8px; }';
+    card.shadowRoot!.prepend(style);
+    const sizes = (selector: string) => [
+      ...new Set(
+        [...card.shadowRoot!.querySelectorAll<HTMLElement>(selector)].map(
+          (each) => getComputedStyle(each).fontSize,
+        ),
+      ),
+    ];
+    expect(sizes('.month-line:not(.todo-line) .month-line-time')).toEqual(['8px']);
+    expect(sizes('.todo-line:not(.todo-entry-line) .month-line-time')).toEqual(['8px']);
+  });
+
+  it('lets a card-mod rule on a Grid pill set its title’s weight, as before the property', async () => {
+    // The pill and the marker declared no weight before they read the property, so a rule naming
+    // either reached the title inside it.
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'grid', todos: { sidebar: 'closed' } }, 1200);
+    const style = document.createElement('style');
+    style.textContent = '.todo-grid-pill, .todo-grid-marker { font-weight: 700; }';
+    card.shadowRoot!.prepend(style);
+    const titles = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>(
+        ':is(.todo-grid-pill, .todo-grid-marker):not(.todo-grid-entry) .todo-grid-title',
+      ),
+    ];
+    expect(titles.length).toBeGreaterThan(0);
+    expect([...new Set(titles.map((title) => getComputedStyle(title).fontWeight))]).toEqual([
+      '700',
+    ]);
   });
 
   it('lets a card-mod rule on a Grid to-do’s title set its weight, as before the property', async () => {
@@ -4935,6 +4974,8 @@ describe('one weight for every title in a layout (backlog item 680)', () => {
     const TITLES =
       /\.(event-title|grid-banner-title|grid-banner-duration|month-line-title|todo-title|todo-grid-title)$/;
     const SHARED = 'var(--calendar-card-font-weight-event, 500)';
+    // Grid's to-do title takes its weight from what holds it, as the words after it do.
+    const GRID = ['.todo-grid-pill', '.todo-grid-marker', '.todo-grid-strut', '.todo-grid-entry'];
     // A rule held at no specificity, `:where(…)`, counts as its selector: it reads the property
     // all the same.
     const bare = (selector: string) => selector.replace(/^:where\((.*)\)$/, '$1');
@@ -4945,7 +4986,7 @@ describe('one weight for every title in a layout (backlog item 680)', () => {
     const titled = rules.flatMap(({ selectors, value }) =>
       selectors
         .map(bare)
-        .filter((selector) => TITLES.test(selector) || selector === '.todo-grid-entry')
+        .filter((selector) => TITLES.test(selector) || GRID.includes(selector))
         .map((selector) => `${selector}: ${value}`),
     );
     expect(titled.filter((each) => !each.endsWith(`: ${SHARED}`))).toEqual([]);
@@ -4954,7 +4995,9 @@ describe('one weight for every title in a layout (backlog item 680)', () => {
       '.grid-banner-title',
       '.grid-banner-duration',
       '.month-line-title',
-      '.todo-grid-title',
+      '.todo-grid-pill',
+      '.todo-grid-marker',
+      '.todo-grid-strut',
       '.day-table td.todo-cell .todo-title',
       '.month-day-table td.todo-cell .todo-title',
       '.column-events > .todo-cell .todo-title',

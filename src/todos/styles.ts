@@ -3847,9 +3847,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline-start: calc(var(--todo-day-axis) + 13px);
     }
 
-    /* A wide month's to-do line: the event line's own box, a ring where its bar would be. */
+    /* A wide month's to-do line: the event line's own box, a ring where its bar would be. Its gap
+       is a fixed 4px, as an event line's spacings are, so what follows it can take it back to the
+       pixel in whatever font it is set in (backlog items 679, 680). */
     .todo-line {
-      gap: 0.3em;
+      --todo-line-gap: 4px;
+      gap: var(--todo-line-gap);
       padding-inline-start: 2px;
       cursor: pointer;
     }
@@ -3857,35 +3860,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* A list's label in a line's label run, set as an event's calendar label is (backlog item
        679): its parts are the run's own, each with the 4px every kind of label holds at its end,
        and the line's gap after it is taken back. Its own box took the run's 4px on top of its
-       picture's, and the gap then added a third, the title 8px further from it than an event's.
-       The gap is in the line's font, so the run keeps that font to take it back exactly, and its
-       parts take the events' size, resolved against the line as the run's own was. */
+       picture's, and the gap then added a third, the title 8px further from it than an event's. */
     .month-line-label > .todo-label {
       display: contents;
     }
 
     .todo-line > .month-line-label {
-      font-size: inherit;
-      margin-inline-end: -0.3em;
-    }
-
-    .todo-line > .month-line-label > .todo-label > * {
-      font-size: var(--calendar-card-font-size-event);
+      margin-inline-end: calc(-1 * var(--todo-line-gap));
     }
 
     /* The time stands as far from the title as an event's does, its 4px, the line's gap taken
-       back as the label's is (backlog item 680). The box is in the line's font, so the gap it
-       takes back is the line's to the pixel; its digits take the times' size on their line, and
-       the box adds no line of its own around them, so the line keeps its height. */
+       back as the label's is (backlog item 680). It keeps the times' own size and box, so a rule
+       sizing an event's time sizes a to-do's alike. */
     .todo-line > .month-line-time {
-      font-size: inherit;
-      line-height: 0;
-      margin-inline-start: calc(4px - 0.3em);
-    }
-
-    .todo-line > .month-line-time::first-line {
-      font-size: var(--calendar-card-font-size-time);
-      line-height: 1.2;
+      margin-inline-start: calc(4px - var(--todo-line-gap));
     }
 
     .todo-line-ring {
@@ -4151,11 +4139,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         color-mix(in srgb, var(--secondary-text-color) 14%, transparent)
       );
       color: var(--primary-text-color);
-      font: inherit;
       line-height: 1.4;
       white-space: nowrap;
       text-align: start;
       cursor: pointer;
+    }
+
+    /* A button's font, undone, in the weight of the titles around it, as an event's in the same
+       layout (backlog item 680): the title and what follows it take it from here. Held at no
+       specificity, as the font it undoes was a button's: a card-mod rule naming the pill, the
+       marker or its title sets their weight, as it did before they read the property. */
+    :where(.todo-grid-pill),
+    :where(.todo-grid-marker),
+    :where(.todo-grid-strut) {
+      font: inherit;
+      font-weight: var(--calendar-card-font-weight-event, 500);
+    }
+
+    /* A list's label in the line's own weight, as an event's calendar label is beside a title in
+       the titles' weight (backlog items 679, 680). */
+    :where(.todo-grid-label) {
+      font-weight: normal;
     }
 
     .todo-grid-pill,
@@ -4175,14 +4179,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-
-    /* In the weight of the titles around it, as an event's in the same layout (backlog item 680);
-       the pill's own weight, a button's, stays on what follows the title. Held at no specificity:
-       the title declared none before, so a card-mod rule naming its class set it, and this one,
-       later in the cascade, would otherwise win over it. */
-    :where(.todo-grid-title) {
-      font-weight: var(--calendar-card-font-weight-event, 500);
     }
 
     .todo-grid-extra {
