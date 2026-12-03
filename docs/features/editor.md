@@ -125,8 +125,9 @@ leaves the full-size card its Close button alone.
 While the page is open, the preview shows the card as full size opens it, in its layout, with its
 days and its toolbar, and changes as you do. A line says **Preview shows the full-size view, as
 wide as this dialog. Full size adds Close.** It is as wide as the dialog, so Columns and Grid
-draw as many days as fit there, and it leaves out Close. Leaving the page shows the card as it
-opens again.
+draw as many days as fit there, and it leaves out Close. On a card with to-do lists, the preview
+has the lists, the To-dos entry and the starting body the full-size card gets from the card
+itself, so `overlay` never changes them. Leaving the page shows the card as it opens again.
 
 Below them, **Also Set for Full Size** lists whatever else `overlay` holds, set in YAML, each line
 with its value and **Remove**, after which the full-size card takes what it would without it, for

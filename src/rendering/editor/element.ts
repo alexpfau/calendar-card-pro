@@ -1516,8 +1516,8 @@ export class CalendarCardProEditor extends LitElement {
     if (this._quickSetup !== undefined || this._split !== undefined) return undefined;
     const route = this._nav.route;
     if (route.kind === 'page' && FULL_SIZE_PAGES.has(route.page)) {
-      const { view, config } = FullSize.fullSizePreview(this._rawConfig);
-      return { view, config, authored: this._rawConfig, fullSize: true };
+      const { view, config, start } = FullSize.fullSizePreview(this._rawConfig);
+      return { view, config, authored: this._rawConfig, fullSize: true, ...(start && { start }) };
     }
     const auditing = route.kind === 'audit' || route.kind === 'notices';
     const edited = auditing ? (this._auditEdit?.group.workspace ?? 'shared') : this._workspace;
