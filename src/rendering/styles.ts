@@ -9959,12 +9959,18 @@ export const cardStyles = css`
     min-width: 0;
     overflow: hidden;
     font-size: var(--calendar-card-font-size-event);
-    font-weight: var(--calendar-card-font-weight-event, 500);
     color: var(--calendar-card-color-event);
     text-overflow: ellipsis;
     /* Room at its inline edges; see "Marks above and below the line". */
     padding-inline: var(--calendar-card-inline-room);
     margin-inline: calc(-1 * var(--calendar-card-inline-room));
+  }
+
+  /* The weight every title of the month's days reads (.month-week), held at no specificity: the
+     title declared none before it read the property, so a card-mod rule naming the class set it,
+     and this one, later in the cascade, would otherwise win over it (backlog item 680). */
+  :where(.month-line-title) {
+    font-weight: var(--calendar-card-font-weight-event, 500);
   }
 
   /* A title running against the dashboard carries its own direction (titleAgainstDashboard in
