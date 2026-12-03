@@ -473,7 +473,7 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       },
       // A list or column event's end keeps the room, at the title's size, so the box a scrolling
       // title is clipped in ends at the event; tinted, the card writes the start side's 12px.
-      'td.event, .column-events > .event': {
+      '.column-events > .event, td.event': {
         'padding-inline-end':
           'var(--calendar-card-event-text-end, var(--calendar-card-event-row-room))',
       },

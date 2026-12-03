@@ -2553,8 +2553,9 @@ export const cardStyles = css`
      the title's size (--calendar-card-event-row-room), since this box is set in the card's font,
      where the summary's margin is taken back in the event font's. Tinted, the card
      writes --calendar-card-event-text-end, which is the start side's 12px. */
-  td.event,
-  .column-events > .event {
+  /* Listed in this order, so the rule above keeps its selector list to itself (accent-bar.test.ts). */
+  .column-events > .event,
+  td.event {
     padding-inline-end: var(--calendar-card-event-text-end, var(--calendar-card-event-row-room));
   }
 
