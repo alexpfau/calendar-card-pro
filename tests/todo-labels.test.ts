@@ -774,6 +774,12 @@ describe('a list linked to a calendar', () => {
     });
     expect(listLabel(off)).toBeUndefined();
     expect(listLabel(iconColor)?.label.label_icon_color).toBe('red');
+    // A shape with no label to draw ends the inheritance too, as the visual editor reads it.
+    const [bare] = resolveLinks(
+      normalizeTodoLists([{ entity: 'todo.e', link_calendar: ANNA, label_type: 'icon' }]),
+      [ANNA_ENTRY],
+    );
+    expect(listLabel(bare)).toBeUndefined();
   });
 
   it('takes the calendar’s own color, Home Assistant’s where it follows it, never the card’s', () => {

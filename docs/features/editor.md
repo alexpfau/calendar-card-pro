@@ -125,8 +125,9 @@ leaves the full-size card its Close button alone.
 While the page is open, the preview shows the card as full size opens it, in its layout, with its
 days and its toolbar, and changes as you do. A line says **Preview shows the full-size view, as
 wide as this dialog. Full size adds Close.** It is as wide as the dialog, so Columns and Grid
-draw as many days as fit there, and it leaves out Close. Leaving the page shows the card as it
-opens again.
+draw as many days as fit there, and it leaves out Close. On a card with to-do lists, the preview
+has the lists, the To-dos entry and the starting body the full-size card gets from the card
+itself, so `overlay` never changes them. Leaving the page shows the card as it opens again.
 
 Below them, **Also Set for Full Size** lists whatever else `overlay` holds, set in YAML, each line
 with its value and **Remove**, after which the full-size card takes what it would without it, for
@@ -938,6 +939,10 @@ opens in. Where layouts hold different values, a result names the layout, as in 
 **Back**, or Escape in an empty field, returns to the page. The **✕** beside the field, or Escape
 in it, clears the search. On a very narrow screen, Undo, Redo and the other buttons sit on a line
 under the field, so the field keeps room to type in.
+
+A to-do list's own settings are found too, each under To-do Lists and the list's name. One that
+waits on a calendar, as Show on Calendar Days does on a card with lists alone, opens the Calendars
+block, where Add Calendar is.
 
 Results that match alike list a page's main settings first, so `past` leads with **Show Past
 Events**. Choosing a result opens its page at the setting, under the layout it belongs to,

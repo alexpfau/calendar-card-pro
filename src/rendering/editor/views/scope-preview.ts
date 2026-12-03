@@ -33,6 +33,8 @@ export interface ScopePreviewWant {
   readonly authored: Readonly<Record<string, unknown>>;
   /** Whether it is the card as full size opens it, which the preview line says. */
   readonly fullSize?: true;
+  /** `todos` where the card starts on the To-dos view, which `view` is then the layout under. */
+  readonly start?: 'todos';
 }
 
 /** Keeps the preview's card in the layout asked for. */
@@ -103,7 +105,7 @@ export class ScopePreview {
     }
     this._card = card;
     this._shown = want;
-    card.setConfig({ ...want.config, view: want.view });
+    card.setConfig({ ...want.config, view: want.start ?? want.view });
   };
 }
 

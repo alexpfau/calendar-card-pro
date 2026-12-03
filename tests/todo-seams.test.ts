@@ -13,9 +13,11 @@ import { declarations } from './helpers/css-declarations';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
+import { overlayConfig } from '../src/config/overlay';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
+import { fullSizePreview } from '../src/rendering/editor/full-size';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as MonthRender from '../src/rendering/month';
 import {
@@ -1063,6 +1065,87 @@ describe('the overlay', () => {
     starts.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
     (starts as unknown as { _openOverlay(): void })._openOverlay();
     expect(detail.dialogParams!.todos!.setup.startsOnTodos).toBe(false);
+  });
+
+  it('is previewed by the editor with the setup and body the full-size card opens with', async () => {
+    type Inner = Card & { overlayFrame?: unknown; preview?: boolean };
+    type Seen = { _todoSetup: TodoConfig.TodoSetup; _showsTodos: boolean };
+    const seen = (card: Card) => {
+      const { _todoSetup: setup, _showsTodos: shows } = card as unknown as Seen;
+      return { kind: setup.kind, lists: setup.lists, reachable: setup.reachable, shows };
+    };
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ['kept for full size', { ...LIST_CARD, view: 'month', todos: { view_in: 'full_size' } }],
+      [
+        'kept, switcher without it',
+        {
+          ...LIST_CARD,
+          view: 'list',
+          overlay: { toolbar: { view_switcher_layouts: ['list', 'grid'] } },
+        },
+      ],
+      ['own lists ignored', { ...LIST_CARD, view: 'month', overlay: { todo_lists: [] } }],
+      ['lists only in overlay', { entities: [ANNA], overlay: { todo_lists: [CHORES] } }],
+      ['starts on To-dos', { ...LIST_CARD, view: 'todos' }],
+      [
+        'starts on To-dos, switcher without it',
+        {
+          ...LIST_CARD,
+          view: 'todos',
+          overlay: { toolbar: { view_switcher_layouts: ['month', 'grid'] } },
+        },
+      ],
+      [
+        'starts on To-dos, kept for full size',
+        { ...LIST_CARD, view: 'todos', todos: { view_in: 'full_size' } },
+      ],
+      ['lists only', { entities: [], todo_lists: [CHORES], toolbar: { show: true } }],
+      [
+        'a switcher naming it',
+        {
+          ...LIST_CARD,
+          view: 'month',
+          overlay: { toolbar: { view_switcher_layouts: ['month', 'todos'] } },
+        },
+      ],
+    ];
+    const comparison: Array<[string, unknown, unknown]> = [];
+    for (const [name, raw] of cases) {
+      document.body.replaceChildren();
+      const opener = await mount(raw);
+      let detail: { dialogParams?: { todos?: TodoConfig.OverlayTodos } } = {};
+      opener.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
+      (opener as unknown as { _openOverlay(): void })._openOverlay();
+      const real = document.createElement('calendar-card-pro-dev') as Inner;
+      real.overlayFrame = { close() {}, hidden: [], todos: detail.dialogParams?.todos };
+      real.setConfig({
+        type: 'custom:calendar-card-pro',
+        ...overlayConfig({ entities: [ANNA], ...raw }),
+      });
+      real.hass = hass();
+      document.body.appendChild(real);
+      await settle([real]);
+
+      const preview = fullSizePreview({ entities: [ANNA], ...raw });
+      const shown = document.createElement('calendar-card-pro-dev') as Inner;
+      shown.preview = true;
+      shown.setConfig({
+        type: 'custom:calendar-card-pro',
+        ...preview.config,
+        view: preview.start ?? preview.view,
+      });
+      shown.hass = hass();
+      document.body.appendChild(shown);
+      await settle([shown]);
+      comparison.push([name, seen(shown), seen(real)]);
+    }
+    for (const [name, previewed, opened] of comparison) {
+      expect({ name, ...(previewed as object) }).toEqual({ name, ...(opened as object) });
+    }
+    // The cases are not all alike: some offer To-dos and start on it, some neither.
+    expect(
+      new Set(comparison.map(([, previewed]) => JSON.stringify(previewed))).size,
+    ).toBeGreaterThan(3);
   });
 
   it('lends the overlay the opener’s card id, so its check-offs are the opener’s', async () => {

@@ -9,8 +9,9 @@
  * are `audit.ts` › `fullSizeLines`, since Stored Settings already walks a card-shaped block.
  */
 
-import { DEFAULT_CONFIG, toValidNumber } from '../../config/config';
+import { DEFAULT_CONFIG, mergeConfig, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
+import { fullSizeReachable, resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { routeForKey, viewBlockFor } from '../../config/view';
 import { VIEWS } from '../../config/views';
@@ -134,21 +135,87 @@ export function fullSizePath(field: {
 }
 
 /**
- * What the preview draws on Full-Size Settings: the card as full size opens it (`overlayConfig`),
- * in the layout it opens in, at the height it takes there with nothing to fill. Close is not
- * drawn: that takes the overlay's frame, which makes the card fill a height the editor's preview
- * never gives it, and measured in Home Assistant's dialog it drew the card 141 px tall. Kept for
- * the configuration last asked about, so the preview is configured once per change.
+ * The to-do side of the card as full size opens it, on the configuration `overlayConfig` made. The
+ * full-size card takes its lists, its `todos:` block, whether To-dos is offered and the body it
+ * starts on from the card that opens it (`OverlayFrame.todos`), never from `overlay:`, and the
+ * preview's card is an ordinary one that reads them from its own configuration. So the opener's
+ * `todo_lists` and `todos` stand in place of `overlay:`'s, and what the preview's card would read
+ * differently is said in its configuration: `todos.view_in: full_size` no longer keeps To-dos from
+ * it, and where `overlay.toolbar.view_switcher_layouts` writes no list, `todos` joins the default
+ * one (the switcher's order is `VIEWS`', so nothing else moves) where the full-size card offers
+ * To-dos (`fullSizeReachable`). A card that starts on To-dos opens full size on it where it is
+ * offered, which `start` says; the layout it returns to is put first, as the full-size card's own.
+ * A card without lists, and an `overlay:` without either, are handed back as they were.
  *
  * @param raw - The configuration as stored
- * @returns The layout, and the configuration the preview's card is handed
+ * @param config - What `overlayConfig` made of it
+ * @returns The configuration, and `'todos'` where the preview starts on the To-dos view
+ */
+function withOpenersTodos(
+  raw: Readonly<Record<string, unknown>>,
+  config: Record<string, unknown>,
+): { readonly config: Record<string, unknown>; readonly start?: 'todos' } {
+  const overlay = isConfigBlock(raw.overlay) ? raw.overlay : {};
+  const names = ['todo_lists', 'todos'] as const;
+  if (!names.some((name) => name in raw || name in overlay)) return { config };
+  const out: Record<string, unknown> = { ...config };
+  for (const name of names) {
+    if (name in raw) out[name] = raw[name];
+    else delete out[name];
+  }
+  const opener = mergeConfig(
+    DEFAULT_CONFIG as unknown as Record<string, unknown>,
+    raw as Record<string, unknown>,
+  ) as unknown as Types.Config;
+  const setup = resolveTodoSetup(raw, opener);
+  // A lists-only opener's full-size card is not reachable on a switcher without todos: backlog item 641.
+  if (setup.kind !== 'mixed') return { config: out };
+
+  const toolbar = isConfigBlock(overlay.toolbar) ? overlay.toolbar : {};
+  const authored = Array.isArray(toolbar.view_switcher_layouts);
+  const reachable = authored
+    ? (toolbar.view_switcher_layouts as unknown[]).includes('todos')
+    : fullSizeReachable(opener, setup);
+  if (isConfigBlock(out.todos) && out.todos.view_in === 'full_size') {
+    out.todos = { ...out.todos, view_in: 'card' };
+  }
+  const start = reachable && setup.startsOnTodos ? 'todos' : undefined;
+  const outToolbar = isConfigBlock(out.toolbar) ? out.toolbar : {};
+  const list = Array.isArray(outToolbar.view_switcher_layouts)
+    ? (outToolbar.view_switcher_layouts as unknown[])
+    : [];
+  const view = overlayView(raw as Pick<Types.Config, 'overlay'>);
+  const named = [
+    ...(start ? [view] : []),
+    ...list.filter((entry) => !start || entry !== view),
+    ...(reachable && !authored ? ['todos'] : []),
+  ];
+  out.toolbar = { ...outToolbar, view_switcher_layouts: named };
+  return { config: out, ...(start && { start }) };
+}
+
+/**
+ * What the preview draws on Full-Size Settings: the card as full size opens it (`overlayConfig`),
+ * with the to-do lists and the body it opens from the card (`withOpenersTodos`), in the layout it
+ * opens in, at the height it takes there with nothing to fill. Close is not drawn: that takes the
+ * overlay's frame, which makes the card fill a height the editor's preview never gives it, and
+ * measured in Home Assistant's dialog it drew the card 141 px tall. Kept for the configuration
+ * last asked about, so the preview is configured once per change.
+ *
+ * @param raw - The configuration as stored
+ * @returns The layout, the configuration the preview's card is handed, and `start` where it
+ *   starts on the To-dos view
  */
 export const fullSizePreview = memoizeLast(
   (
     raw: Readonly<Record<string, unknown>>,
-  ): { readonly view: Types.EffectiveView; readonly config: Record<string, unknown> } => ({
+  ): {
+    readonly view: Types.EffectiveView;
+    readonly config: Record<string, unknown>;
+    readonly start?: 'todos';
+  } => ({
     view: overlayView(raw as Pick<Types.Config, 'overlay'>),
-    config: overlayConfig(raw),
+    ...withOpenersTodos(raw, overlayConfig(raw)),
   }),
 );
 
