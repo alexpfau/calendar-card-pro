@@ -21,7 +21,7 @@ import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
 import * as TextDirection from '../utils/text-direction';
-import { splitTitleWords, titleDirection } from '../utils/title-words';
+import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
 import * as Weather from '../utils/weather';
 
 //-----------------------------------------------------------------------------
@@ -756,7 +756,9 @@ function renderEventTitle(
                 : segment.text,
           )}</span
         >`
-      : titleString;
+      : titleString === undefined
+        ? titleString
+        : keepEmojiWithWord(titleString);
 
   // The pill is nested INSIDE `.event-title` rather than replacing it, and that placement is
   // what makes the `neutral` treatment mean the right thing here.

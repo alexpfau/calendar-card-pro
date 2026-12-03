@@ -397,6 +397,26 @@ describe('card stylesheet', () => {
       );
     });
 
+    it('keeps a list or column event’s text, and the box that clips a scrolling title, inside the event', () => {
+      // Untinted, the end padding is the inline room `.summary` pads itself by and takes back with
+      // a negative margin, so the box that clips a scrolling title ends at the event's edge and no
+      // further. Tinted, the card writes the start side's 12px (`generateCustomPropertiesObject`).
+      for (const selector of ['td.event', '.column-events > .event']) {
+        expect(declared(selector, 'padding-inline-end'), selector).toBe(
+          'var(--calendar-card-event-text-end, var(--calendar-card-event-row-room))',
+        );
+      }
+      expect(declared('.summary', 'padding-inline')).toBe(
+        'var(--calendar-card-summary-inline-room)',
+      );
+      expect(declared('.summary', 'margin-inline')).toBe(
+        'calc(-1 * var(--calendar-card-summary-inline-room))',
+      );
+      expect(declared('.summary', '--calendar-card-summary-inline-room')).toBe(
+        'var(--calendar-card-inline-room)',
+      );
+    });
+
     it('sets the first row under a title directly under it, in every view', () => {
       // The rows keep 2px between each other; the first one has no margin of its own.
       expect(declared('.time', 'margin-top')).toBe('2px');
