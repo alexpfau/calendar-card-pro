@@ -1213,6 +1213,30 @@ describe('sending', () => {
     ]);
   });
 
+  it('keeps a refused add whose title another add’s item was first shown for (backlog item 647)', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('n', 'Bins in'),
+    ]);
+    await settle([card]);
+    const adds = at.fake.calls.filter((call) => call.message.service === 'add_item');
+    adds[0].reject({ code: 'invalid', message: 'Locked' });
+    await settle([card]);
+    // The refused one says so, to be taken back, rather than going as though it had landed.
+    expect($$(card, '.todo-pending-row').map(text)).toEqual([
+      'Bins in Not saved: Locked',
+      'Bins in Adding…',
+    ]);
+  });
+
   it('keeps a refused add while another is being typed, its row pressed', async () => {
     const at = home();
     const card = await onList(CHORES, at);
@@ -2264,6 +2288,27 @@ describe('Today in sections (backlog item 546)', () => {
     failed()!.click();
     await settle([card]);
     expect(fieldOf(card, 'afternoon').value).toBe('Buy stamps');
+  });
+
+  it('takes a refused add back on the list it was sent to, another chosen since (backlog item 644)', async () => {
+    const at = home();
+    const card = await onToday(at, '2026-11-20T10:40:00Z');
+    at.fake.emit('disconnected');
+    await openRow(card, 'anyTime');
+    await type(card, fieldOf(card, 'anyTime'), 'Ring Ben');
+    await type(card, addRow(card, 'anyTime')!.querySelector('.todo-add-notes')!, 'About Friday');
+    await key(card, fieldOf(card, 'anyTime'), 'Enter');
+    await openRow(card, 'anyTime');
+    await listMenu(card, 'anyTime');
+    await pickList(card, 'anyTime', 'Tasks');
+    expect(said(card, 'anyTime')[1]).toBe('Today, Tasks');
+    $(card, 'section[data-section="anyTime"] .todo-pending-row.todo-failed')!.click();
+    await settle([card]);
+    expect([
+      fieldOf(card, 'anyTime').value,
+      addRow(card, 'anyTime')!.querySelector<HTMLTextAreaElement>('.todo-add-notes')!.value,
+      said(card, 'anyTime')[1],
+    ]).toEqual(['Ring Ben', 'About Friday', 'Today, Chores']);
   });
 
   it('keeps a draft on the list it was begun on, and asks again once that list stops taking it', async () => {

@@ -18,6 +18,7 @@
 import { Checkoffs } from './checkoff';
 import { type Due, NO_DUE, nextBoundary, parseDue } from './due';
 import type { TodoKit } from './kit';
+import { REPEATING_PLATFORMS } from './move';
 import { AddLedger, type OpsHost, TodoOps } from './ops';
 import { READS_FROM, atLeast, parseVersion } from './version';
 import type { Hass, HassEntity } from '../config/types';
@@ -419,6 +420,8 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         items: (listId) => registry.lists.get(listId)?.items,
         dropsCompleted: (listId) =>
           DROPS_COMPLETED.has(registry.hass?.entities?.[listId]?.platform ?? ''),
+        repeats: (listId) =>
+          REPEATING_PLATFORMS.includes(registry.hass?.entities?.[listId]?.platform ?? ''),
         changed: (listId) => {
           const entry = registry.lists.get(listId);
           if (entry) notify(entry);
@@ -719,6 +722,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     if (before === state) return;
     if (!state) {
       close(registry, entry);
+      // Gone from Home Assistant: what waited on it, a reconnect's first push among it, ends.
+      registry.ops.endList(entry.listId);
+      registry.ops.refused(entry.listId);
+      entry.fresh = false;
+      entry.behind = false;
       notify(entry);
       return;
     }

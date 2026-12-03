@@ -769,6 +769,8 @@ for up to 30 seconds.
 - A check-off still waiting when the connection to Home Assistant drops and comes back, or when the
   list reloads, is not sent and says **Not saved**. So is a change made after the connection comes
   back but before the list has caught up.
+- A repeating Todoist or Habitica to-do that comes back open with a later due date after a
+  check-off was checked off: the list moved it to its next date.
 - **Clear** adds **Not confirmed yet** to its count while a to-do it deleted is still on the list.
   :::
 
