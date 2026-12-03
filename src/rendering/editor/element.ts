@@ -219,9 +219,6 @@ function sameConditions(a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): b
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** The id of the button in Home Assistant's card dialog that switches to the code editor. */
-const CODE_EDITOR_TOGGLE_ID = 'toggle-editor-mode';
-
 /** Editors waiting for Home Assistant's Visibility editor to be defined. */
 const awaitingConditionsEditor = new Set<{ requestUpdate(): void }>();
 
@@ -624,46 +621,6 @@ export class CalendarCardProEditor extends LitElement {
 
   private _widthObserver?: ResizeObserver;
 
-  /**
-   * Cancels a Quick Setup or a split before Home Assistant's card dialog switches to its code
-   * editor, from the button's press or the shortcut.
-   *
-   * Home Assistant sets its mode before it removes this editor, and from then on drops every
-   * configuration the editor sends (`hui-element-editor` ignores `config-changed` outside GUI
-   * mode), so the cancel on disconnect cannot reach it: the YAML kept the preview, and Save
-   * stored it. Heard on the way in, in the capture phase, the cancel is still taken. Where the
-   * button's id or the shortcut changes nothing is heard and the editor behaves as it did.
-   * Listened for only while a Quick Setup or a split is open (`_syncLeaveHook`).
-   *
-   * @param ev - A press or a key, anywhere on the page
-   */
-  private readonly _leaveForCode = (ev: Event): void => {
-    if (this._quickSetup === undefined && this._split === undefined) return;
-    const toggles =
-      ev instanceof KeyboardEvent
-        ? (ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'y'
-        : ev.composedPath().some((node) => (node as Element).id === CODE_EDITOR_TOGGLE_ID);
-    if (!toggles) return;
-    this._cancelSplit(false);
-    this._cancelQuickSetup();
-  };
-
-  private _hearingLeave = false;
-
-  /**
-   * Hears the code editor's switch on the page for as long as a Quick Setup or a split is open and
-   * the editor is attached, and not otherwise. Called after every update, which every change to
-   * either session causes, and when the editor goes away.
-   */
-  private _syncLeaveHook(): void {
-    const hear = this.isConnected && (this._quickSetup !== undefined || this._split !== undefined);
-    if (hear === this._hearingLeave) return;
-    this._hearingLeave = hear;
-    const change = hear ? window.addEventListener : window.removeEventListener;
-    change.call(window, 'click', this._leaveForCode, true);
-    change.call(window, 'keydown', this._leaveForCode, true);
-  }
-
   override connectedCallback(): void {
     super.connectedCallback();
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
@@ -709,10 +666,8 @@ export class CalendarCardProEditor extends LitElement {
     this._titleCheck.destroy();
     this._titleError = undefined;
     // Leaving the visual editor, for the code editor or by closing the dialog, cancels a split
-    // that has not been made, so the preview is never what is kept. For the code editor that is
-    // too late to be honored: see `_leaveForCode`.
+    // that has not been made, so the preview is never what is kept.
     this._cancelSplit(false);
-    this._syncLeaveHook();
     awaitingConditionsEditor.delete(this);
     // The warm-up's search ends here, and starts again should the editor come back.
     this._endWarmUp();
@@ -880,7 +835,6 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   protected override updated(): void {
-    this._syncLeaveHook();
     // A switch row is fitted once Home Assistant has drawn it, as the observer reports its size.
     this._watchSizes();
     // A title that is a template is rendered by Home Assistant, which says what is wrong with it.

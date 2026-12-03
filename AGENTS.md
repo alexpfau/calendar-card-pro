@@ -2024,22 +2024,6 @@ Labels resolve through `entities.ts` › `resolvedLabel`, a mirror of the card's
 `resolveEntityLabel` held to it by the same test: importing `utils/events.ts` for it added about
 30 KB to `editor.js`. Do not add a third exception without the same guard and fallback.
 
-**A dependency on Home Assistant's card dialog, not an element: `#toggle-editor-mode` and the
-Mod+Shift+Y shortcut.** Quick Setup and Split preview with real writes, so leaving the visual
-editor for Home Assistant's code editor has to take them back. The cancel on disconnect cannot:
-`hui-element-editor` sets `GUImode` to false before it removes the editor and, from then on,
-ignores every `config-changed` the editor sends, so the rollback was dropped, the YAML kept the
-story and Save stored it (v5.3 to v6.1.1). `element.ts` › `_leaveForCode` therefore listens on
-`window`, in the capture phase, for a click through the element with id `toggle-editor-mode` (the
-dialog's footer button) and for Cmd or Ctrl+Shift+Y, and cancels first, while the mode is still
-GUI. Both were read from frontend 20261125.4 (`hui-dialog-edit-card.ts`,
-`hui-element-editor.ts`) and checked in a real Home Assistant. The listeners exist only while a
-Quick Setup or a split is open and the editor is attached (`_syncLeaveHook`), and
-`tests/editor-quick-setup.test.ts` and `tests/editor-split.test.ts` fail if they outlive the
-preview, and model the `GUImode` guard. If Home Assistant renames the id or the shortcut, nothing
-is heard and the editor falls back to v6.1's behavior: the story stays in the YAML. Nothing breaks
-and nothing flags it, so re-read both files when a Home Assistant bump touches the dialog.
-
 Everything except `element.ts`, `styles.ts` and `views/` is free of Lit and of the DOM. That is
 load-bearing, not tidiness: it is what lets both the test suite and `check:i18n` import a
 schema and read it, rather than scraping the source that produces it. Keep it that way.

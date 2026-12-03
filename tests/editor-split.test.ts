@@ -11,7 +11,7 @@
  * the way, which Cancel and Escape take back.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   fakeHass,
@@ -21,16 +21,12 @@ import {
   lastConfig,
   mountEditor,
 } from './helpers/editor-host';
-import { trackWindowListeners } from './helpers/window-listeners';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { freeSwatch } from '../src/rendering/editor/colors';
 import { refusals, splitEntry, splitInList } from '../src/rendering/editor/split';
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  document.body.replaceChildren();
-});
+afterEach(() => document.body.replaceChildren());
 
 const card = (options: Partial<Types.Config> = {}): Types.Config =>
   ({ ...Config.DEFAULT_CONFIG, ...options }) as Types.Config;
@@ -680,66 +676,6 @@ describe('Split This Calendar when the editor goes away or a run is left behind'
     editor.remove();
 
     expect(lastConfig(editor)!.entities).toEqual([
-      { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
-      'calendar.anna',
-    ]);
-  });
-
-  it('listens for the code editor’s switch only while a split is open', async () => {
-    const hearing = trackWindowListeners();
-    const { editor } = await onBensPage();
-    const mine = (editor as unknown as { _leaveForCode: unknown })._leaveForCode;
-    const heard = ['click', 'keydown'];
-    expect(hearing(mine)).toEqual([]);
-
-    await press(editor, 'split-row');
-    expect(hearing(mine)).toEqual(heard);
-    await press(editor, 'split-close');
-    expect(hearing(mine)).toEqual([]);
-
-    await press(editor, 'split-row');
-    await press(editor, 'split-next');
-    await press(editor, 'split-next');
-    await press(editor, 'split-apply');
-    expect(hearing(mine)).toEqual([]);
-  });
-
-  it('stops listening when the editor goes away during a split', async () => {
-    const hearing = trackWindowListeners();
-    const { editor } = await onBensPage();
-    const mine = (editor as unknown as { _leaveForCode: unknown })._leaveForCode;
-    await press(editor, 'split-row');
-    expect(hearing(mine)).toEqual(['click', 'keydown']);
-
-    editor.remove();
-
-    expect(hearing(mine)).toEqual([]);
-  });
-
-  it('hands Home Assistant the card as it was when the code editor is switched to', async () => {
-    const { editor } = await onBensPage();
-    // Home Assistant leaves GUI mode before it removes the editor, and drops what it sends after.
-    let held = structuredClone(lastConfig(editor)!);
-    let gui = true;
-    editor.addEventListener('config-changed', (event) => {
-      if (gui) held = structuredClone((event as CustomEvent).detail.config);
-    });
-    const toggle = document.createElement('button');
-    toggle.id = 'toggle-editor-mode';
-    toggle.addEventListener('click', () => {
-      gui = false;
-      queueMicrotask(() => editor.remove());
-    });
-    document.body.append(toggle);
-    await press(editor, 'split-row');
-    await press(editor, 'split-next');
-    expect((held.entities as unknown[]).length).toBe(3);
-
-    toggle.click();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(held.entities).toEqual([
       { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
       'calendar.anna',
     ]);

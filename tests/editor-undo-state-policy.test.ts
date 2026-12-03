@@ -56,8 +56,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_wordModes',
     '_wordDrafts',
     '_registryHeld',
-    // Whether the code editor's switch is heard on the page, for as long as a session is open.
-    '_hearingLeave',
     // Home Assistant's error for a title template, which follows the title whatever put it there.
     '_titleCheck',
     '_titleError',
@@ -162,7 +160,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_openQuickSetup',
     '_quickSetupFormChanged',
     '_cancelQuickSetup',
-    '_leaveForCode',
     '_applyQuickSetup',
     '_filterChanged',
     '_clearSearch',
