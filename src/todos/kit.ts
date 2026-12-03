@@ -220,6 +220,11 @@ export interface TodoHost {
   openSearchSidebar(): boolean;
   /** Pages to a to-do's day without opening its details. */
   openSearchDay(day: string): void;
+  /**
+   * Lets go of an open peek (`openPeek`) whose every row the filter has since hidden (backlog item
+   * 670): turned back to the day where it is a page over one, else closed.
+   */
+  closePeek(): void;
   /** Shows every list the filter hides, leaving hidden calendars hidden (spec §6.8). */
   showLists(): void;
   /** The calendar's days as the body on screen draws them, for its to-dos (spec §4.1). */
@@ -324,8 +329,16 @@ export interface TodoChrome {
   overdue: boolean;
   /** The To-dos view's rail, for `◧` while the view shows: whether it fits, is open, and its toggle. */
   rail?: { readonly fits: boolean; readonly open: boolean; toggle(): void };
-  /** Whether a list can take a new to-do, which the + in the To-dos view needs. */
+  /**
+   * Whether a list can take a new to-do, the filter's hidden ones included: what the toolbar keeps
+   * +'s room for, so the filter never moves the switcher.
+   */
   canAdd: boolean;
+  /**
+   * Whether a list the filter shows can take a new to-do (backlog item 670): what + in the To-dos
+   * view and a day's add need to add one. As `canAdd` where absent.
+   */
+  shownCanAdd?: boolean;
   /** "2 overdue" over the shown lists, which `◧`'s name adds while its dot shows (spec §9.1). */
   overdueText: string;
   /**
@@ -407,6 +420,12 @@ export interface TodoRuntime {
    */
   sync?(host: TodoHost): void;
   /**
+   * The card drew again: where the filter's hidden lists changed since, from this card, another or
+   * another tab, an open add form or details of the host are told on a channel of their own
+   * (`Session.filterWatchers`), so they read the lists the filter shows now (backlog item 670).
+   */
+  filtered?(host: TodoHost): void;
+  /**
    * A host goes away: a dashboard card flushes the check-offs it made and still holds, then lets
    * go of its lists, its surfaces and every timer (spec §13.1); the overlay's card flushes nothing.
    */
@@ -465,12 +484,12 @@ export interface TodoRuntime {
    */
   panelClosed?(host: TodoHost, lost?: Date): void;
   /**
-   * The to-dos a search of the card finds (backlog item 530): every one on its lists, those the
-   * filter hides left out unless `everyList` (the To-dos view, which the filter never narrows, spec
-   * §9.6), and completed ones only where the card shows them, in its To-dos view or on their days.
-   * The same answer until the to-dos, the filter or the minute change.
+   * The to-dos a search of the card finds (backlog item 530): every one on its lists but those the
+   * filter hides, in either body (backlog item 670), and completed ones only where the card shows
+   * them, in its To-dos view (`inView`) or on their days. The same answer until the to-dos, the
+   * filter or the minute change.
    */
-  searchTodos?(host: TodoHost, everyList: boolean): TodoSearch;
+  searchTodos?(host: TodoHost, inView: boolean): TodoSearch;
   /**
    * Reveals a picked to-do in its list or on its calendar day, or says it is gone.
    */

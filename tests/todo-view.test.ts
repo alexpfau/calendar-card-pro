@@ -627,15 +627,13 @@ describe('the To-dos view', () => {
     ]);
   });
 
-  it('draws the toolbar’s filter as an empty slot and search as the magnifier, and ◧ folds the rail to a menu', async () => {
+  it('draws the toolbar’s filter and search as the magnifier, and ◧ folds the rail to a menu', async () => {
     const card = await mount(LIST_CARD, home());
     await press(card, '[data-view="todos"]');
-    const slots = $$(card, '.todos-slot');
-    expect(slots.length).toBeGreaterThan(0);
-    for (const slot of slots) {
-      expect([slot.childElementCount, slot.getAttribute('aria-hidden')]).toEqual([0, 'true']);
-    }
-    // Search finds the to-dos there (backlog item 530); only the filter keeps its empty room.
+    // The filter hides lists here too, so its button is drawn rather than a room (backlog item 670).
+    expect($(card, '.toolbar-start .legend-button')).not.toBeNull();
+    expect($(card, '.toolbar-start .todos-slot')).toBeNull();
+    // Search finds the to-dos there (backlog item 530).
     expect($$(card, '.toolbar-end > *').map((each) => each.className.split(' ')[1])).toEqual([
       'refresh-button',
       'search-button',
@@ -650,31 +648,26 @@ describe('the To-dos view', () => {
     expect($(card, '[aria-controls="todo-rail"]')?.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('draws + before the filter and keeps the filter’s room at the start group’s end (549)', async () => {
-    // The To-dos view keeps the filter's room so nothing moves on a switch; after + it reads as
-    // the space before the switcher, where between ◧ and + it was a gap.
+  it('draws ◧, the filter, then + in both bodies, so nothing moves on a switch (670)', async () => {
     const start = (card: Card) =>
       $$(card, '.toolbar-start > *').map((each) =>
-        each.classList.contains('todos-slot') ? 'room' : each.className.split(' ')[1],
+        each.classList.contains('todos-slot')
+          ? 'room'
+          : ([...each.classList].find(
+              (cls) => /-(button|menu)$/.test(cls) && cls !== 'toolbar-button',
+            ) ?? each.className),
       );
     const wide = await mount(LIST_CARD, home());
     const narrow = await mount(LIST_CARD, home(), 600);
-    expect(start(wide)).toEqual([
-      'todos-button',
-      'add-event-button',
-      'legend-button',
-      // The filter's menu, in its button's place.
-      undefined,
-    ]);
-    expect(start(narrow)).toEqual(['add-event-button', 'legend-button', undefined]);
+    const calendar = start(wide);
+    expect(calendar).toEqual(['todos-button', 'legend-button', 'legend-menu', 'add-event-button']);
+    expect(start(narrow)).toEqual(['legend-button', 'legend-menu', 'add-event-button']);
     await press(wide, '[data-view="todos"]');
-    expect(start(wide)).toEqual(['todos-button', 'add-event-button', 'room']);
-    // As wide in both bodies, so the switcher stays where it is.
-    expect($$(wide, '.toolbar-start > :is(button, .todos-slot)')).toHaveLength(3);
+    expect(start(wide)).toEqual(calendar);
     await press(narrow, '[data-view="todos"]');
-    expect(start(narrow)).toEqual(['add-event-button', 'room']);
+    expect(start(narrow)).toEqual(['legend-button', 'legend-menu', 'add-event-button']);
 
-    // A button of the configuration's own closes up to +, which a gap would otherwise part.
+    // A button of the configuration's own follows +.
     const own = await mount(
       {
         ...LIST_CARD,
@@ -686,7 +679,276 @@ describe('the To-dos view', () => {
       home(),
     );
     await press(own, '[data-view="todos"]');
-    expect(start(own)).toEqual(['todos-button', 'add-event-button', 'custom-button', 'room']);
+    expect(start(own)).toEqual([
+      'todos-button',
+      'legend-button',
+      'legend-menu',
+      'add-event-button',
+      'custom-button',
+    ]);
+  });
+
+  /** A card whose filter is chips, which a test presses to hide a list. */
+  const CHIPS_CARD = { ...LIST_CARD, toolbar: { show: true, legend: 'chips' } };
+  const chip = (id: string) => `.legend-chip[data-calendar="${id}"]`;
+  const boardCards = (card: Card) =>
+    $$(card, '.todo-board-card').map((list) => list.getAttribute('aria-label'));
+  const tileCount = (card: Card, at: string) =>
+    text($(card, `.todo-tile[data-at="${at}"] .todo-tile-count`));
+
+  it('hides a list the filter hides from the To-dos view too, and its chips act there (670)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1400);
+    await press(card, chip(SHOPPING));
+    await press(card, '[data-view="todos"]');
+    expect(boardCards(card)).toEqual(['Chores']);
+    expect($$(card, '.todo-rail-row').map((row) => row.dataset.at)).toEqual([`list:${CHORES}`]);
+    expect(tileCount(card, 'all')).toBe('4');
+    await press(card, '.todo-tile[data-at="completed"]');
+    expect([
+      ...new Set($$(card, '[data-group^="completed:"]').map((group) => group.dataset.group)),
+    ]).toEqual([`completed:${CHORES}`]);
+
+    // The chips are drawn in the To-dos view's heading row, and act there.
+    expect($(card, `.toolbar-heading.todos-body ${chip(SHOPPING)}`)).not.toBeNull();
+    await press(card, chip(SHOPPING));
+    await press(card, '.todo-tile[data-at="all"]');
+    expect(boardCards(card)).toEqual(['Chores', 'Shopping']);
+    expect(tileCount(card, 'all')).toBe('6');
+  });
+
+  it('counts nothing of a hidden list on any tile, Today and Scheduled kept (670)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1400);
+    await press(card, '[data-view="todos"]');
+    expect([
+      tileCount(card, 'today'),
+      tileCount(card, 'scheduled'),
+      tileCount(card, 'all'),
+    ]).toEqual(['2', '3', '6']);
+    // Chores holds every dated to-do: hidden, Today and Scheduled stay, and count none of it.
+    await press(card, chip(CHORES));
+    expect([
+      tileCount(card, 'today'),
+      tileCount(card, 'scheduled'),
+      tileCount(card, 'all'),
+    ]).toEqual(['0', '0', '2']);
+    await press(card, '.todo-tile[data-at="today"]');
+    expect($$(card, '.todo-pane-body [data-key]')).toEqual([]);
+  });
+
+  it('draws All for a list the filter hides, and keeps the destination remembered (670)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    expect(selected(card)).toBe(`list:${SHOPPING}`);
+    await press(card, chip(SHOPPING));
+    expect(selected(card)).toBe('all');
+    expect(choices()).toEqual([expect.objectContaining({ destination: `list:${SHOPPING}` })]);
+  });
+
+  it('says every list is hidden, with Show Lists, rather than a blank view, and draws no + (670)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1400);
+    await press(card, chip(CHORES));
+    await press(card, chip(SHOPPING));
+    await press(card, '[data-view="todos"]');
+    expect(text($(card, '.todo-pane-body .todo-sb-hidden p'))).toBe(
+      'Every to-do list is hidden by the filter.',
+    );
+    expect($(card, '.todo-rail-heading')).toBeNull();
+    // +'s room is kept, so the switcher does not move.
+    expect($(card, '.toolbar-start .add-event-button')).toBeNull();
+    expect($(card, '.toolbar-start .todos-slot')).not.toBeNull();
+
+    await press(card, '.todo-pane-body .todo-sb-hidden button');
+    expect(boardCards(card)).toEqual(['Chores', 'Shopping']);
+    expect($(card, '.toolbar-start .add-event-button')).not.toBeNull();
+  });
+
+  it('tells an open add form a list another card hid, keeping a choice made before (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
+    const root = await popover(card, at);
+    const select = () => root.querySelector<HTMLSelectElement>('select')!;
+    const options = () => [...select().options].map((option) => option.value);
+    expect(options()).toEqual([CHORES, SHOPPING]);
+
+    await press(other, chip(SHOPPING));
+    await settle([card]);
+    expect(options()).toEqual([CHORES]);
+    // A pick of the list hidden since is not taken.
+    const stale = document.createElement('option');
+    stale.value = SHOPPING;
+    select().append(stale);
+    select().value = SHOPPING;
+    select().dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([card]);
+    expect(select().value).toBe(CHORES);
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
+    title.value = 'Bins in';
+    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.target)).toEqual([{ entity_id: CHORES }]);
+  });
+
+  it('keeps a list chosen in the add form before another card hid it (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
+    const root = await popover(card, at);
+    const select = root.querySelector<HTMLSelectElement>('select')!;
+    select.value = SHOPPING;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle([card]);
+    await press(other, chip(SHOPPING));
+    await settle([card]);
+    expect(root.querySelector<HTMLSelectElement>('select')!.value).toBe(SHOPPING);
+  });
+
+  it('tells open details a list another card hid, which Move then does not offer (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    const root = await popover(card, at);
+    const select = () => root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    const options = () => [...select().options].map((option) => option.value);
+    expect(options()).toEqual([CHORES, SHOPPING]);
+    await press(other, chip(SHOPPING));
+    await settle([card]);
+    expect(root.querySelector('.cell.calendar select')).toBeNull();
+  });
+
+  it('folds the chips into the filter’s button where the To-dos view’s heading cannot hold them (670)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1200);
+    await press(card, '[data-view="todos"]');
+    expect($$(card, '.toolbar-heading.todos-body .legend-chip').length).toBeGreaterThan(0);
+    // Laid out as a 300px card: the row 268px wide, the chips 480px.
+    let width = 1200;
+    const box = (right: number) => ({
+      left: 0,
+      right,
+      width: right,
+      top: 0,
+      bottom: 20,
+      height: 20,
+    });
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.localName === 'calendar-card-pro-dev') return box(width) as DOMRect;
+      if (this.classList.contains('toolbar-heading')) return box(width - 32) as DOMRect;
+      if (this.classList.contains('legend-chips')) return box(480) as DOMRect;
+      if (this.classList.contains('toolbar-heading-end')) return box(0) as DOMRect;
+      return real.call(this);
+    });
+    const resize = async (to: number) => {
+      width = to;
+      deliverWidth(card, to);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+      vi.advanceTimersToNextFrame();
+      await settle([card]);
+    };
+    const chips = () => $$(card, '.toolbar-heading .legend-chip');
+    const focused = () => card.shadowRoot!.activeElement as HTMLElement | null;
+    const second = chips()[1]!.dataset.calendar!;
+    expect(second).not.toBe(chips()[0]!.dataset.calendar);
+    chips()[1]!.focus();
+    await resize(300);
+    expect($(card, '.toolbar-heading .legend-chip')).toBeNull();
+    expect($(card, '.toolbar-start .legend-button')).not.toBeNull();
+    // A focused chip that folds hands focus to the button it folded into.
+    expect(focused()?.classList.contains('legend-button')).toBe(true);
+    // Wide enough again, and still too narrow to dock, so drawn with the same signature: they are
+    // drawn again once the card is as wide as the fold said they need.
+    await resize(700);
+    expect($(card, '.toolbar-heading .legend-chip')).not.toBeNull();
+    expect($(card, '.toolbar-start .legend-button')).toBeNull();
+    // The button that held focus is gone: focus goes back to the chip it came from.
+    expect(focused()?.classList.contains('legend-chip')).toBe(true);
+    expect(focused()?.dataset.calendar).toBe(second);
+    // Focus that left the button in between forgets that chip: the first takes it instead.
+    await resize(300);
+    expect(focused()?.classList.contains('legend-button')).toBe(true);
+    $(card, '.toolbar-start .add-event-button')!.focus();
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+    $(card, '.toolbar-start .legend-button')!.focus();
+    // An unfold that folded again unfolds only from wider than before, still short of docking.
+    await resize(710);
+    expect(focused()?.dataset.calendar).toBe(chips()[0]!.dataset.calendar);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps an unconfirmed quick add through another card’s filter change (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    const field = $<HTMLInputElement>(card, '.todo-add-field')!;
+    field.value = 'Bread';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT);
+    await settle([card]);
+    const pending = () =>
+      $$(card, '.todo-pending-row').map((row) => text(row.querySelector('.todo-title')));
+    expect(pending()).toEqual(['Bread']);
+    expect(text($(card, '.todo-status'))).toBe('Bread: Not confirmed yet');
+    // Hiding another list says nothing of Shopping's data: the row waits for Home Assistant.
+    for (let toggle = 0; toggle < 3; toggle += 1) {
+      await press(other, chip(CHORES));
+      await settle([card]);
+    }
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+    expect(pending()).toEqual(['Bread']);
+  });
+
+  it('hands focus to the filter’s button when the filter takes + away from under it (670)', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const other = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    $(card, '.toolbar-start .add-event-button')!.focus();
+    (other as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
+      [CHORES, SHOPPING],
+      false,
+    );
+    await settle([card, other]);
+    expect($(card, '.toolbar-start .add-event-button')).toBeNull();
+    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+  });
+
+  it('offers only the lists the filter shows in the add form (670)', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.toolbar-start .add-event-button');
+    const before = await popover(card, at);
+    expect([...before.querySelectorAll('select option')].map((option) => text(option))).toEqual([
+      'Chores',
+      'Shopping',
+    ]);
+    document.querySelector(requests[requests.length - 1].dialogTag)?.remove();
+
+    await press(card, chip(CHORES));
+    await press(card, '.toolbar-start .add-event-button');
+    const after = await popover(card, at);
+    expect(after.querySelector('select')).toBeNull();
+    expect(text(after.querySelector('.cell.calendar'))).toBe('Shopping');
   });
 
   it('draws one pane or two for the body’s height in the next frame, never inside the observer’s delivery', async () => {

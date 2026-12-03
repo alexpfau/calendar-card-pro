@@ -178,11 +178,20 @@ export async function details(
     inbox?: unknown[];
     /** Where its details button is, `.todo-sidebar` or a calendar day, rather than the To-dos view. */
     within?: string;
+    /** The lists the filter's chips hide first. */
+    hide?: readonly string[];
   } = {},
 ) {
   const source = options.source ?? CHORES;
   const at = home(options.entities);
-  const card = await mount({ ...LIST_CARD, ...options.config }, at, options.chores, options.inbox);
+  const config = options.hide
+    ? { ...options.config, toolbar: { show: true, legend: 'chips' } }
+    : options.config;
+  const card = await mount({ ...LIST_CARD, ...config }, at, options.chores, options.inbox);
+  for (const id of options.hide ?? []) {
+    $(card, `.legend-chip[data-calendar="${id}"]`)!.click();
+    await settle([card]);
+  }
   if (!options.within) {
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);

@@ -569,7 +569,7 @@ describe('a card without lists', () => {
 });
 
 describe('search in the To-dos view', () => {
-  it('draws the magnifier rather than an empty slot, and finds the to-dos alone, on every list', async () => {
+  it('draws the magnifier rather than an empty slot, and finds the to-dos alone, on the lists the filter shows (670)', async () => {
     const at = home();
     const card = await mount(
       { ...LIST_CARD, toolbar: { ...LIST_CARD.toolbar, legend: 'chips' } },
@@ -592,10 +592,10 @@ describe('search in the To-dos view', () => {
           ['Buy a watering can', 'Tue|Chores'],
         ],
       ],
-      ['No date', [['Eggs', '|Shopping']]],
       ['Completed', [['Clean the watering can', 'Nov 10|Chores']]],
     ]);
-    expect(opened.params.source.find('milk').total).toBe(1);
+    // Shopping, hidden by the filter, is hidden from the To-dos view's search too.
+    expect(opened.params.source.find('milk').total).toBe(0);
     // No year of events is loaded for it.
     expect(at.fetched.slice(fetchedBefore)).toEqual([]);
     expect(opened.params.source.failed).toEqual([]);

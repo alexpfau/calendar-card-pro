@@ -25,34 +25,36 @@ export interface AddPress extends CalendarPress {
 
 /**
  * The list a press on the calendar adds to (spec §10.3): the first that can take a to-do, is shown
- * by the filter and keeps dates, else the first that can take a to-do.
+ * by the filter and keeps dates, else the first shown that can take a to-do. Never a list the
+ * filter hides (backlog item 670).
  *
  * @param model - The host's lists
  * @param hidden - The lists the filter hides
- * @returns The list's id, or undefined where none can take a to-do
+ * @returns The list's id, or undefined where no shown list can take a to-do
  */
 export function calendarList(model: Model, hidden: ReadonlySet<string>): string | undefined {
-  const adds = model.lists.filter((list) => list.can.add);
-  return (adds.find((list) => !hidden.has(list.id) && list.keeps.date) ?? adds[0])?.id;
+  const adds = model.lists.filter((list) => list.can.add && !hidden.has(list.id));
+  return (adds.find((list) => list.keeps.date) ?? adds[0])?.id;
 }
 
 /**
  * The list a press in a list's own lane adds to (backlog item 503): the first of the lane's lists
- * that can take a to-do and the filter shows, else the first that can take one. Never a list
- * outside the lane, so a lane none of whose lists can take a to-do adds none.
+ * that can take a to-do and the filter shows (backlog item 670). Never a list outside the lane, so
+ * a lane none of whose shown lists can take a to-do adds none.
  *
  * @param model - The host's lists
  * @param lane - The lane's lists, in its order
  * @param hidden - The lists the filter hides
- * @returns The list's id, or undefined where none of the lane's lists can take a to-do
+ * @returns The list's id, or undefined where none of the lane's shown lists can take a to-do
  */
 export function laneList(
   model: Model,
   lane: ReadonlyArray<string>,
   hidden: ReadonlySet<string>,
 ): string | undefined {
-  const adds = lane.filter((id) => model.lists.some((list) => list.id === id && list.can.add));
-  return adds.find((id) => !hidden.has(id)) ?? adds[0];
+  return lane.find(
+    (id) => !hidden.has(id) && model.lists.some((list) => list.id === id && list.can.add),
+  );
 }
 
 /**

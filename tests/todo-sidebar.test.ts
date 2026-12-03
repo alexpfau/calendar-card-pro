@@ -1228,13 +1228,13 @@ describe('◧ and the sidebar’s life', () => {
     const card = await mount(CARD, home());
     await measure(card);
     $(card, '.todos-button')!.focus();
-    // Narrower than the sidebar fits: ◧ goes, focus to the start group's next control, which on a
-    // card with lists is + (backlog item 549).
+    // Narrower than the sidebar fits: ◧ goes, focus to the start group's next control, the
+    // filter's button (backlog item 670).
     deliverWidth(card, 700);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todos-button')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('add-event-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
 
     deliverWidth(card, 1200);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -1245,7 +1245,7 @@ describe('◧ and the sidebar’s life', () => {
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todo-sidebar')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('add-event-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
   });
 
   it('fades in only as a viewer opens it, drawn at once on the way back and after a reconnect', async () => {

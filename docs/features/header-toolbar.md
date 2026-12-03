@@ -29,18 +29,18 @@ and `title_color` style it instead. A card without a title has no label over the
 row is left out while it holds no control, and a toolbar with every control turned off draws
 nothing at all. With the toolbar off, the header is exactly what it always was.
 
-| Control                                          | Option          | Where                                                                                     | Default               |
-| ------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------- | --------------------- |
-| [Sidebar button](/features/todos#the-sidebar)    | `todos`         | Top row, first, on a card with to-do lists                                                | On                    |
-| [Calendar filter](#showing-hiding-calendars)     | `legend`        | Top row, first; after the add button on a card with to-do lists; chips in the month's row | `menu`                |
-| [Add button](/features/actions#add-event-button) | `add_event`     | Top row, after the filter's button, if any; before it on a card with to-do lists          | On                    |
-| [Your own buttons](#your-own-buttons)            | `buttons`       | Top row, after the add button and the filter's button, if any                             | None                  |
-| [View switcher](#switching-between-layouts)      | `view_switcher` | Top row, in the middle                                                                    | On                    |
-| [Reset](#resetting-the-card)                     | `reset`         | Top row, before refresh                                                                   | Off                   |
-| [Refresh](#refreshing-the-events)                | `refresh`       | Top row, after reset                                                                      | On                    |
-| [Search](#searching-the-card)                    | `search`        | Top row, after refresh                                                                    | On, with `navigation` |
-| [Open full size](#opening-the-card-full-size)    | `overlay`       | Top row, last                                                                             | Off                   |
-| [Date navigation](#paging-through-dates)         | `navigation`    | Month's row, at the end                                                                   | On                    |
+| Control                                          | Option          | Where                                                                 | Default               |
+| ------------------------------------------------ | --------------- | --------------------------------------------------------------------- | --------------------- |
+| [Sidebar button](/features/todos#the-sidebar)    | `todos`         | Top row, first, on a card with to-do lists                            | On                    |
+| [Calendar filter](#showing-hiding-calendars)     | `legend`        | Top row, first, or after the sidebar button; chips in the month's row | `menu`                |
+| [Add button](/features/actions#add-event-button) | `add_event`     | Top row, after the filter's button, if any                            | On                    |
+| [Your own buttons](#your-own-buttons)            | `buttons`       | Top row, after the add button, if any                                 | None                  |
+| [View switcher](#switching-between-layouts)      | `view_switcher` | Top row, in the middle                                                | On                    |
+| [Reset](#resetting-the-card)                     | `reset`         | Top row, before refresh                                               | Off                   |
+| [Refresh](#refreshing-the-events)                | `refresh`       | Top row, after reset                                                  | On                    |
+| [Search](#searching-the-card)                    | `search`        | Top row, after refresh                                                | On, with `navigation` |
+| [Open full size](#opening-the-card-full-size)    | `overlay`       | Top row, last                                                         | Off                   |
+| [Date navigation](#paging-through-dates)         | `navigation`    | Month's row, at the end                                               | On                    |
 
 Each control can be turned on or off inside the block. `show: false` hides the whole toolbar and
 keeps those choices for when it is turned back on:

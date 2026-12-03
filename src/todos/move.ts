@@ -250,8 +250,9 @@ export type MoveOffer =
   | { readonly kind: 'none' };
 
 /**
- * The lists a to-do can move to (spec §12.1): every other list that is available, writable and
- * can create, in configuration order, hidden ones included; the filter never narrows a write.
+ * The lists a to-do can move to (spec §12.1): every other list in the model that is available,
+ * writable and can create, in configuration order. The popover hands it the lists the filter shows
+ * (backlog item 670).
  *
  * @param model - The card's model
  * @param sourceId - The item's list

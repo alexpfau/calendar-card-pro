@@ -56,6 +56,12 @@ describe('the List row', () => {
     expect(root.querySelector('.todo-move-line')).toBeNull();
   });
 
+  it('offers no list the filter hides (670)', async () => {
+    const { root } = await details('d1', { hide: [ERRANDS, REPAIRS] });
+    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    expect([...select.options].map((option) => option.value)).toEqual([CHORES, SHOPPING, INBOX]);
+  });
+
   it('asks to reopen a completed to-do first, and stays plain for one with no status', async () => {
     const completed = await details('c1', { destination: 'completed' });
     expect(completed.root.querySelector('.cell.calendar select')).toBeNull();

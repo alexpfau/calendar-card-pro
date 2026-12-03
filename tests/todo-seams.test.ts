@@ -236,15 +236,20 @@ describe('the fold planner with ◧', () => {
     expect(Fold.narrowestStartIcons(row(['add', 'filter', 'button', 'button'], 5))).toBe(3);
   });
 
-  it('puts + before the filter on a card with lists alone, as many controls either way (549)', () => {
+  it('puts + after the filter, on a card with lists too, in either body (670)', () => {
     const legend = { folded: true } as NonNullable<Toolbar.HeaderToolbar['legend']>;
     const add = { onActivate: () => {} } as unknown as Toolbar.AddEventButton;
+    const todos = { onActivate: () => {} } as unknown as Toolbar.TodosButton;
     const kinds = (toolbar: Partial<Toolbar.HeaderToolbar>) =>
       Toolbar.startControls(toolbar as Toolbar.HeaderToolbar).map((control) => control.kind);
     expect(kinds({ legend, addEvent: add })).toEqual(['filter', 'add']);
-    expect(kinds({ legend, addEvent: add, addLeads: true })).toEqual(['add', 'filter']);
-    expect(kinds({ legend, addSlot: true, addLeads: true })).toEqual(['add', 'filter']);
-    expect(kinds({ legend, addLeads: true })).toEqual(['filter']);
+    expect(kinds({ todos, legend, addEvent: add })).toEqual(['todos', 'filter', 'add']);
+    expect(kinds({ todos, legend, addSlot: true, body: 'todos' })).toEqual([
+      'todos',
+      'filter',
+      'add',
+    ]);
+    expect(kinds({ todos, legend })).toEqual(['todos', 'filter']);
   });
 
   it('gives the widths of §9.2, pictograms and words', () => {

@@ -25,7 +25,7 @@ import { itemSession } from './popover';
 import { rowTemplate, whenEnded } from './row';
 import { findRow } from './row-drag';
 import type { Session } from './session';
-import { shownLists, todayBlocks } from './sidebar-model';
+import { todayBlocks } from './sidebar-model';
 import { countText, dueDay, dueText, relativeDay, timeText, weekdayDay } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
@@ -255,7 +255,8 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
     status = text;
     host.requestUpdate();
   };
-  const live = () => (list ? session.model().lists.find((each) => each.id === list.id) : undefined);
+  // The lists the filter shows, which the peek's rows and counts follow (backlog item 670).
+  const live = () => (list ? session.shown().lists.find((each) => each.id === list.id) : undefined);
   const route = spec.route;
   return {
     title: () => live()?.name ?? (list ? list.name : sectionWord(key, tomorrow)),
@@ -277,16 +278,14 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
     head: () => {
       const s = strings();
       const language = host.language();
-      const now = session.model();
+      const now = session.shown();
       const at = live();
       const overdue = at ? at.overdueCount : 0;
       const count = at
         ? at.available
           ? at.openCount
           : 0
-        : (todayBlocks(shownLists(now, new Set(host.hiddenLists())), now.now).find(
-            (each) => each.key === key,
-          )?.count ?? 0);
+        : (todayBlocks(now.lists, now.now).find((each) => each.key === key)?.count ?? 0);
       const said = [
         countText(s.todoCount, language, count),
         overdue ? countText(s.overdueCount, language, overdue) : '',
@@ -296,12 +295,20 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
         >`;
     },
     rows: () => {
-      const now = session.model();
+      const now = session.shown();
       // A row completed here leaves once Home Assistant's list shows it done; one completed
-      // elsewhere leaves at once, and a deleted one is gone (`leftPeek`).
+      // elsewhere leaves at once, and a deleted one is gone (`leftPeek`). One whose list the filter
+      // hides leaves too (backlog item 670).
       const rows = keys
         .map((each) => findRow(now, each))
         .filter((row): row is RowModel => !leftPeek(row));
+      // Every row it still held hidden by the filter: the peek closes rather than say "All done",
+      // and its opener lets go of what it held for it.
+      if (!rows.length) {
+        const all = session.model();
+        if (keys.some((each) => !leftPeek(findRow(all, each))))
+          queueMicrotask(() => host.closePeek());
+      }
       const clock = session.clock();
       queueMicrotask(handOn);
       const meta = (row: RowModel) =>

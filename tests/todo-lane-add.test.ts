@@ -22,7 +22,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type * as PopoverModel from '../src/interaction/popover-model';
-import { laneList } from '../src/todos/add';
+import { calendarList, laneList } from '../src/todos/add';
 import type { Model } from '../src/todos/model';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
@@ -603,13 +603,19 @@ describe('a tap in a list’s own slice of Grid', () => {
 });
 
 describe('the list a lane’s press adds to', () => {
-  const list = (id: string, add = true) => ({ id, can: { add } });
+  const list = (id: string, add = true) => ({ id, can: { add }, keeps: { date: false } });
   const model = { lists: [list(CHORES), list(GROCERIES), list(NOTES, false)] } as unknown as Model;
 
   it('is the lane’s first that takes a to-do and the filter shows, never another list', () => {
     expect(laneList(model, [NOTES, GROCERIES, CHORES], new Set())).toBe(GROCERIES);
     expect(laneList(model, [GROCERIES, CHORES], new Set([GROCERIES]))).toBe(CHORES);
-    expect(laneList(model, [GROCERIES], new Set([GROCERIES]))).toBe(GROCERIES);
+    // Never a list the filter hides (backlog item 670).
+    expect(laneList(model, [GROCERIES], new Set([GROCERIES]))).toBeUndefined();
     expect(laneList(model, [NOTES, 'todo.elsewhere'], new Set())).toBeUndefined();
+  });
+
+  it('is, on the calendar, the first the filter shows, and none where it hides every one (670)', () => {
+    expect(calendarList(model, new Set([CHORES]))).toBe(GROCERIES);
+    expect(calendarList(model, new Set([CHORES, GROCERIES]))).toBeUndefined();
   });
 });

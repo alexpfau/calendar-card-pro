@@ -2702,6 +2702,74 @@ describe('the overdue entry', () => {
   });
 });
 
+describe('the overdue entry under the filter (670)', () => {
+  it('takes a list the filter hides out of its open peek, and closes the peek with the last', async () => {
+    const card = await mount(
+      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    const hide = async (id: string) => {
+      (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
+        [id],
+        false,
+      );
+      await play(card);
+    };
+    $(card, '.todo-entry')!.click();
+    await play(card);
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+
+    await hide(SHOPPING);
+    expect(peekRows()).toEqual(['Water the plants']);
+    expect(text($(card, '.todo-entry-count'))).toBe('1');
+
+    // Nothing left it may show: the peek closes, and its entry holds no count for it.
+    await hide(CHORES);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    expect($(card, '.todo-entry')).toBeNull();
+  });
+
+  it('turns a peek drawn as a page over a day back to the day once the filter empties it', async () => {
+    const card = await mount(
+      { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
+    today.focus();
+    today.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await play(card);
+    const root = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
+    const day = text(root.querySelector('#day-panel-day'));
+    root.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
+    await play(card);
+    expect(text(root.querySelector('#day-panel-day'))).toBe('Overdue');
+    (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
+      [CHORES, SHOPPING],
+      false,
+    );
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
+    expect(text(root.querySelector('#day-panel-day'))).toBe(day);
+    expect(root.querySelector('.day-panel-back')).toBeNull();
+  });
+
+  it('closes the peek from Month’s mark once the filter hides every row it held', async () => {
+    const card = await mount({ view: 'month', toolbar: { show: true } }, 1200);
+    $(card, '#month-todo-2026-06-17-mark')!.click();
+    await play(card);
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
+      [CHORES, SHOPPING],
+      false,
+    );
+    await play(card);
+    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+    expect($(card, '#month-todo-2026-06-17-mark')).toBeNull();
+  });
+});
+
 describe('the Day Panel', () => {
   it('opens from a wide month’s "+N more" of to-dos, and closes with the layout it came from', async () => {
     lists[CHORES] = BUSY_TUESDAY;

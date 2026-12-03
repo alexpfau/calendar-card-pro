@@ -13,7 +13,7 @@ import type { TemplateResult } from 'lit';
 
 import type { Intent } from './checkoff';
 import { type Due, NO_DUE } from './due';
-import type { ListModel, RowModel } from './model';
+import type { ListModel, Model, RowModel } from './model';
 import {
   type MoveDraft,
   type MoveOffer,
@@ -514,6 +514,7 @@ export function itemSession(
   let open = false;
   const watch = () => update();
   session.watchers.add(watch);
+  session.filterWatchers.add(watch);
 
   /** Whether the title was cleared, which is never written: Save waits for a title again. */
   const blank = () => draft.summary !== undefined && !draft.summary.trim();
@@ -521,6 +522,23 @@ export function itemSession(
   const find = () => {
     const list = session.model().lists.find((each) => each.id === listId);
     return { list, row: list?.rows.find((row) => row.key === key) };
+  };
+
+  /**
+   * The lists a move reads: the item's own and those the filter shows, so a list it hides is never
+   * a target (backlog item 670).
+   *
+   * @returns The model, narrowed
+   */
+  const movable = (): Model => {
+    const model = session.model();
+    const shown = session.shown();
+    return shown === model
+      ? model
+      : {
+          ...model,
+          lists: model.lists.filter((list) => list.id === listId || shown.lists.includes(list)),
+        };
   };
 
   const close = (closeIt: () => void) => {
@@ -537,10 +555,21 @@ export function itemSession(
   const offerFor = (row: RowModel): MoveOffer =>
     phase !== 'edit' || gone || !row.item.uid
       ? { kind: 'none' }
-      : moveOffer(session.model(), row, session.todos(), {
+      : moveOffer(movable(), row, session.todos(), {
           busy: !!session.consumer.ops?.busy(listId, row.item.uid),
           inert: session.host.inert(),
         });
+
+  /**
+   * The lists a move can take the item to now, as the List row's menu offers them.
+   *
+   * @param row - The item's row
+   * @returns The lists
+   */
+  const moveTargetsNow = (row: RowModel): readonly ListModel[] => {
+    const offer = offerFor(row);
+    return offer.kind === 'move' ? offer.targets : [];
+  };
 
   /**
    * The list the draft moves to, where one other than the item's is chosen and still offered.
@@ -740,6 +769,7 @@ export function itemSession(
     },
     dispose() {
       session.watchers.delete(watch);
+      session.filterWatchers.delete(watch);
       update = () => {};
       open = false;
     },
@@ -978,7 +1008,16 @@ export function itemSession(
                   aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
                   aria-describedby=${moveLines.length ? 'todo-move-lines' : nothing}
                   @change=${(ev: Event) => {
-                    const chosen = (ev.target as HTMLSelectElement).value;
+                    const select = ev.target as HTMLSelectElement;
+                    const chosen = select.value;
+                    // A list the filter hid since the menu was drawn is no target (backlog item 670).
+                    if (
+                      chosen !== listId &&
+                      !moveTargetsNow(row).some((each) => each.id === chosen)
+                    ) {
+                      select.value = draft.list ?? listId;
+                      return;
+                    }
                     draft = { ...draft, list: chosen };
                     requireTime(session.model().lists.find((each) => each.id === chosen));
                     update();
@@ -1206,8 +1245,16 @@ export function addSession(
   let picker = false;
   const watch = () => update();
   session.watchers.add(watch);
+  session.filterWatchers.add(watch);
 
-  const lists = () => session.model().lists.filter((list) => list.can.add);
+  // The lists the filter shows (backlog item 670), and the one chosen, which a filter changed by
+  // another card or tab while the form is open leaves chosen rather than moving the to-do unasked.
+  const lists = () => {
+    const shown = session.shown().lists;
+    return session
+      .model()
+      .lists.filter((list) => list.can.add && (list.id === listId || shown.includes(list)));
+  };
   // A list that requires a time starts it as Time does (`withRequiredTime`), as the form opens on
   // one and as one is picked.
   const requireTime = () => {
@@ -1305,6 +1352,7 @@ export function addSession(
     dispose() {
       disposed = true;
       session.watchers.delete(watch);
+      session.filterWatchers.delete(watch);
       update = () => {};
     },
     render(closeIt) {
@@ -1390,7 +1438,14 @@ export function addSession(
                   aria-describedby=${kept.length ? 'todo-kept' : nothing}
                   ?disabled=${!editing}
                   @change=${(ev: Event) => {
-                    listId = (ev.target as HTMLSelectElement).value;
+                    const select = ev.target as HTMLSelectElement;
+                    // A list the filter hid since the picker was drawn is not taken; the one chosen
+                    // before stays (backlog item 670).
+                    if (!lists().some((each) => each.id === select.value)) {
+                      select.value = listId;
+                      return;
+                    }
+                    listId = select.value;
                     followTime();
                     requireTime();
                     update();

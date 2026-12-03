@@ -33,12 +33,21 @@ export class Session {
   readonly consumer: TodoConsumer;
   private version = 0;
   private built?: { key: readonly unknown[]; model: Model };
+  private shownMemo?: { model: Model; hidden: string; shown: Model };
+  /** The filter's hidden lists as `noticeFilter` last saw them. */
+  private filterKey?: string;
   private listsMemo?: { from: unknown; lists: ResolvedTodoList[]; todos: ResolvedTodos };
   private lanesMemo?: { from: unknown; lanes: ReadonlyMap<string, string | undefined> };
   private modalityStops = 0;
   private stopModality?: () => void;
   /** Told whenever the model may have moved, beside the host. */
   readonly watchers = new Set<() => void>();
+  /**
+   * Told when the lists the filter hides changed (`noticeFilter`): an open add form's or details'
+   * own channel, apart from `watchers`, whose calls count as a change of the lists' data, on which
+   * the To-dos view lets go of an unconfirmed add (backlog item 670).
+   */
+  readonly filterWatchers = new Set<() => void>();
   /** What runs once the host goes, with its lists. */
   private readonly releases = new Set<() => void>();
 
@@ -70,6 +79,17 @@ export class Session {
   /** The host of the card that owns what is pressed here: this one, or the overlay's opener. */
   private owner(): TodoHost {
     return this.host.ownsCheckoffs ? this.host : (this.owners(this.host.cardId) ?? this.host);
+  }
+
+  /**
+   * Tells the watchers, every open surface, where the filter's hidden lists changed since this was
+   * last asked (backlog item 670); the host is drawing already, so it is not asked to again.
+   */
+  noticeFilter(): void {
+    const key = this.host.hiddenLists().join('\n');
+    const changed = this.filterKey !== undefined && this.filterKey !== key;
+    this.filterKey = key;
+    if (changed) for (const watcher of [...this.filterWatchers]) watcher();
   }
 
   /** Reconciles the host's leases with its lists and `hass`. */
@@ -170,6 +190,26 @@ export class Session {
     });
     this.built = { key, model };
     return model;
+  }
+
+  /**
+   * The model without the lists the card's filter hides (spec §9.6, backlog item 670): what the
+   * To-dos view, search and the add and move menus draw from. The model itself while nothing is
+   * hidden, and the same object while neither moved, so memos keyed on it keep their hits.
+   *
+   * @returns The model of the shown lists
+   */
+  shown(): Model {
+    const model = this.model();
+    const hidden = this.host.hiddenLists();
+    if (hidden.length === 0) return model;
+    const key = hidden.join('\n');
+    const memo = this.shownMemo;
+    if (memo?.model === model && memo.hidden === key) return memo.shown;
+    const gone = new Set(hidden);
+    const shown = { ...model, lists: model.lists.filter((list) => !gone.has(list.id)) };
+    this.shownMemo = { model, hidden: key, shown };
+    return shown;
   }
 
   /**

@@ -72,6 +72,12 @@ export interface DayPanelHandle {
    * @param back - What the back button says, and what takes focus on the way back
    */
   open(source: DayPanelSource, back: DayPanelBack): void;
+  /**
+   * Turns back the page on top, as its back button does, its rows' scroll as it was.
+   *
+   * @returns Whether there was a page to turn back
+   */
+  back(): boolean;
 }
 
 /** The back button from a page to the one under it (`DayPanelHandle.open`). */
@@ -473,6 +479,11 @@ export class DayPanel extends Shell.PopoverShell {
       close: () => this._close(),
       root: () => (this.renderRoot as ShadowRoot | undefined) ?? null,
       open: (source, back) => this._openPage(source, back),
+      back: () => {
+        const turned = this._turnBack();
+        if (turned) this.requestUpdate();
+        return turned;
+      },
     };
     this._detach = params.source.attach(this._handle);
     this._wantOpen = true;
