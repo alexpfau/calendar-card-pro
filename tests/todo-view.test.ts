@@ -1797,6 +1797,22 @@ describe('the to-do popover', () => {
     expect(root.querySelector('.error')).toBeNull();
   });
 
+  it('hands focus on as Due Date, Delete and its Cancel are swapped for what replaces them (backlog item 643)', async () => {
+    const { card, root } = await details();
+    const press = async (target: HTMLElement) => {
+      target.focus();
+      target.click();
+      await settle([card]);
+    };
+    await press(button(root, 'Delete')!);
+    expect(root.activeElement).toBe(root.querySelector('.ask .btn'));
+    expect(text(root.activeElement as HTMLElement)).toBe('Cancel');
+    await press(root.activeElement as HTMLElement);
+    expect(root.activeElement).toBe(button(root, 'Delete'));
+    await press(root.querySelector<HTMLButtonElement>('.todo-due-summary')!);
+    expect(root.activeElement).toBe(root.querySelector('.todo-due.open input'));
+  });
+
   it('asks before deleting, then removes the one item', async () => {
     const { at, card, root } = await details();
     button(root, 'Delete')!.click();
@@ -2716,5 +2732,28 @@ describe('the To-dos view’s groups', () => {
     expect(group()).toBe(before.group);
     expect(picture()).toBe(before.picture);
     expect(picture()!.getAttribute('src')).toBe('/local/ben.png');
+  });
+});
+
+describe('"+N more" in the To-dos view (backlog item 643)', () => {
+  it('hands focus to the first row its last page brings, as the line goes', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(
+      SHOPPING,
+      Array.from({ length: 40 }, (_, n) => pushed(`p${n}`, `Item ${n + 1}`)),
+    );
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    const more = $(card, '.todo-more')!;
+    expect(text(more)).toBe('+10 more');
+    more.focus();
+    more.click();
+    await settle([card]);
+    expect($(card, '.todo-more')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, `[data-key="${CSS.escape(key(SHOPPING, 'p30'))}"] .todo-body`),
+    );
   });
 });

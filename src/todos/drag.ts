@@ -310,7 +310,7 @@ export function attachDrag(
     if (gesture?.lifted && ev.pointerId === gesture.pointerId) end(false, false);
   };
   const escape = (ev: KeyboardEvent) => {
-    if (ev.key !== 'Escape' || !gesture) return;
+    if (ev.key !== 'Escape' || !gesture?.lifted) return;
     ev.preventDefault();
     ev.stopPropagation();
     end(false, false);

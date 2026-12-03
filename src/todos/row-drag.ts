@@ -34,6 +34,9 @@ import type { Session } from './session';
 import { fill } from './text';
 import { reorderWrite } from './writes';
 
+/** The controls of a row that can hold focus, as a render that moves the row gives it back. */
+const ROW_CONTROLS = ['.todo-body', 'input.todo-ring', '.todo-info'];
+
 /** Where a surface draws its rows, and what it does for a drag. */
 export interface RowDragOptions {
   /** The surface. */
@@ -189,11 +192,13 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
   /** A Space that dropped the held row: its keyup would click the row open. */
   let spaceDropped = false;
   /**
-   * The row whose details button held focus as the surface was last drawn: a render that moves it
-   * in the DOM, as a drop or a snapshot reordering the list does, takes focus from it, which goes
-   * back.
+   * The row one of whose controls held focus as the surface was last drawn: a render that moves
+   * it in the DOM, as a drop or a snapshot reordering the list does, takes focus from it, which
+   * goes back to the same control.
    */
   let focusedRow: string | undefined;
+  /** Which of that row's controls held focus: its checkbox, its body or its details button. */
+  let focusedPart = '.todo-body';
   /** What a drop that did not land says, until the next press. */
   let notice: string | undefined;
   /** Whether a pointer holds a row lifted. */
@@ -851,17 +856,26 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     focusout(ev: FocusEvent): void {
       const held = grab;
       if (!held) return;
-      const from = (ev.target as Element | null)?.closest?.<HTMLElement>('[data-key]');
-      const to = (ev.relatedTarget as Element | null)?.closest?.<HTMLElement>('[data-key]');
-      if (from?.dataset.key === held.key && to?.dataset.key !== held.key) putBack(true);
+      // The grab's keys are its body's: focus leaving the body, for the row's own checkbox too,
+      // puts it back.
+      const rowOf = (element: EventTarget | null) =>
+        (element as Element | null)?.closest?.('.todo-body')?.closest<HTMLElement>('[data-key]');
+      if (
+        rowOf(ev.target)?.dataset.key === held.key &&
+        rowOf(ev.relatedTarget)?.dataset.key !== held.key
+      ) {
+        putBack(true);
+      }
     },
 
     beforeRender(): void {
       const active = deepActive();
+      const part = ROW_CONTROLS.find((each) => active?.matches(each));
       focusedRow =
-        active?.matches('.todo-body') && options.root()?.contains(active)
-          ? (active.closest<HTMLElement>('[data-key]')?.dataset.key ?? undefined)
+        part && options.root()?.contains(active)
+          ? (active!.closest<HTMLElement>('[data-key]')?.dataset.key ?? undefined)
           : undefined;
+      if (part) focusedPart = part;
     },
 
     updated(): void {
@@ -910,7 +924,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
         const active = deepActive();
         if (!active || active === document.body || active === session.focusTarget()) {
           surface
-            .querySelector<HTMLElement>(`[data-key="${CSS.escape(held)}"] > .todo-body`)
+            .querySelector<HTMLElement>(`[data-key="${CSS.escape(held)}"] ${focusedPart}`)
             ?.focus({ preventScroll: true });
         }
       }

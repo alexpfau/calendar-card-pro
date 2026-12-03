@@ -1459,6 +1459,33 @@ describe('a calendar to-do that leaves', () => {
     expect(text(inPanel()?.querySelector('.todo-title'))).toBe('Errand 1');
   });
 
+  it('hands focus in the Day Panel down its rows as details close whose row left meanwhile (backlog item 643)', async () => {
+    lists[CHORES] = BUSY;
+    const card = await mount({ view: 'month' }, 1200);
+    const panel = await openPanelOn(card, '2026-06-18');
+    const details = (title: string) =>
+      [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-body')].find(
+        (body) => text(body.querySelector('.todo-title')) === title,
+      )!;
+    const swim = details('Pack the swim bag');
+    swim.focus();
+    swim.click();
+    await play(card);
+    const shell = document.body.querySelector<HTMLElement>(EVENT_POPOVER_TAG)!;
+    expect(shell.shadowRoot!.querySelector('dialog')?.open).toBe(true);
+    await push(
+      card,
+      CHORES,
+      BUSY.filter((item) => (item as { uid: string }).uid !== 'c5'),
+    );
+    shell
+      .shadowRoot!.querySelector('dialog')!
+      .dispatchEvent(new Event('cancel', { cancelable: true }));
+    await play(card, 500);
+    const active = panel.shadowRoot!.activeElement as HTMLElement | null;
+    expect(text(active?.querySelector('.todo-title'))).toBe('Errand 1');
+  });
+
   it('hands focus in the Day Panel to the nearest row still drawn', async () => {
     lists = {
       [CHORES]: [CHORE_ITEMS[0], CHORE_ITEMS[2], CHORE_ITEMS[1]],
@@ -2699,6 +2726,29 @@ describe('the Day Panel', () => {
     await play(card);
     expect(dayOf(card, '2026-06-17')).not.toBeNull();
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+  });
+
+  it('hands focus down its peek as details close whose row left meanwhile (backlog item 643)', async () => {
+    const card = await mount(
+      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    $(card, '.todo-entry')!.click();
+    await play(card);
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    const milk = [...panelRoot()!.querySelectorAll<HTMLElement>('.todo-peek .todo-body')][0];
+    milk.focus();
+    milk.click();
+    await play(card);
+    const shell = document.body.querySelector<HTMLElement>(EVENT_POPOVER_TAG)!;
+    await push(card, SHOPPING, SHOPPING_ITEMS.slice(1));
+    expect(peekRows()).toEqual(['Water the plants']);
+    shell
+      .shadowRoot!.querySelector('dialog')!
+      .dispatchEvent(new Event('cancel', { cancelable: true }));
+    await play(card, 500);
+    const active = panelRoot()!.activeElement as HTMLElement | null;
+    expect(text(active?.querySelector('.todo-title'))).toBe('Water the plants');
   });
 
   it('checks a to-do off in place, and stacks its details above it', async () => {
