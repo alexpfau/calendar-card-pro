@@ -4328,24 +4328,33 @@ export class CalendarCardProEditor extends LitElement {
     if (note !== undefined) {
       return { ...show, line: ShownView.fieldLine({ notes: [{ text: note }], actions: [] }) };
     }
+    if (field.id !== SHOW_IN_CALENDAR) return show;
     const entity = String(TodoList.entityOf(entry) ?? '');
-    if (field.id !== SHOW_IN_CALENDAR || TodoList.takesDates(entity, this.hass ?? undefined)) {
-      return show;
+    const notes: Array<{ text: string }> = [];
+    // A layout that draws lanes leaves a list with none off its days, and the flag still means on.
+    const laned = TodoList.layoutsNeedingLane(entry, this._config!);
+    if (laned.length > 0) {
+      notes.push({
+        text: this._string(ctx, 'todo_list.show_in_calendar.needs_lane', {
+          layouts: EditorLocalize.formatList(
+            ctx.language,
+            laned.map((view) => this._layoutTitle(view, ctx)),
+            'conjunction',
+          ),
+        }),
+      });
     }
     // A list that cannot take due dates here still shows the dates its integration sends.
-    return {
-      ...show,
-      line: ShownView.fieldLine({
-        notes: [
-          {
-            text: this._string(ctx, 'todo_list.show_in_calendar.no_dates', {
-              list: this._listName(owner.key),
-            }),
-          },
-        ],
-        actions: [],
-      }),
-    };
+    if (!TodoList.takesDates(entity, this.hass ?? undefined)) {
+      notes.push({
+        text: this._string(ctx, 'todo_list.show_in_calendar.no_dates', {
+          list: this._listName(owner.key),
+        }),
+      });
+    }
+    return notes.length === 0
+      ? show
+      : { ...show, line: ShownView.fieldLine({ notes, actions: [] }) };
   }
 
   /**
@@ -5413,7 +5422,9 @@ export class CalendarCardProEditor extends LitElement {
       return this._cardColors(ctx).specs.has(id) ? `card|${id}` : undefined;
     }
     if (owner.kind === 'todo_list') {
-      return id === Colors.TODO_LIST_COLOR_SPEC.value ? `todo_list:${owner.key}|${id}` : undefined;
+      return Colors.todoListColorSpec(id) === undefined
+        ? undefined
+        : `todo_list:${owner.key}|${id}`;
     }
     const spec = this._entryColors(ctx).specs.get(id);
     return spec === undefined ? undefined : `${owner.kind}:${owner.key}|${spec.mode ?? spec.value}`;
@@ -11836,7 +11847,7 @@ export class CalendarCardProEditor extends LitElement {
     show?: FieldShow,
   ): TemplateResult {
     const label = fieldLabel(field, ctx.language);
-    if (field.id === Colors.TODO_LIST_COLOR_SPEC.value) {
+    if (Colors.todoListColorSpec(field.id) !== undefined) {
       return html`<div
         class="field color-field"
         data-field=${field.id}
@@ -11916,11 +11927,13 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A list's color control (spec §18.2): Automatic, named with the color the card picks for the
-   * list until one is chosen, Home Assistant's swatches and Custom, writing the list's own `color`.
+   * A list's color control (spec §18.2): its color, Automatic, named with the color the card picks
+   * for the list until one is chosen, Home Assistant's swatches and Custom, writing the list's own
+   * `color`; and its icon label's color, which has no palette and names the one it takes from a
+   * linked calendar, writing `label_icon_color`.
    *
    * @param key - The list's key
-   * @param field - `todo_list:color`
+   * @param field - `todo_list:color` or `todo_list:label_icon_color`
    * @param ctx - Schema context
    * @param show - Its state words, where its head draws them
    * @returns The control
@@ -11934,24 +11947,32 @@ export class CalendarCardProEditor extends LitElement {
     const entry = this._todoListEntry(key);
     const owner: WriteFrames.WriteOwner = { kind: 'todo_list', key };
     const config = this._config!;
-    const registry = this._listRegistry(config);
+    const spec = Colors.todoListColorSpec(field.id)!;
     const entity = String(TodoList.entityOf(entry));
-    const token = TodoList.automaticColors(config, registry).get(entity);
-    // A linked list without its own color shows the calendar's in its place (backlog item 481).
-    const inherited = linkedColor(
-      TodoList.linkedLists(config).find((each) => each.entity === entity)?.linked,
-      registry,
-    );
+    const linked = TodoList.linkedLists(config).find((each) => each.entity === entity)?.linked;
+    let fallback: string | undefined;
+    if (field.id === Colors.TODO_LIST_COLOR_SPEC.value) {
+      const registry = this._listRegistry(config);
+      const token = TodoList.automaticColors(config, registry).get(entity);
+      // A linked list without its own color shows the calendar's in its place (backlog item 481).
+      fallback = token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token);
+    } else {
+      // An icon label's color the list does not write is the calendar's, only while the list takes
+      // the calendar's label: a label of its own, or a shape written, ends the inheritance.
+      const taken = TodoList.inheritedLabel(entry, config)?.label_icon_color;
+      fallback = typeof taken === 'string' ? taken : undefined;
+    }
+    const stored = TodoList.listFormData(entry)[field.node.name];
     return this._renderColor({
       owner,
-      spec: Colors.TODO_LIST_COLOR_SPEC,
+      spec,
       ctx,
       name: fieldLabel(field, ctx.language),
       words: show?.words,
       valueField: field,
       data: TodoList.listFormData(entry),
-      fallback: token === undefined ? inherited : Colors.swatchValue(token),
-      stored: TodoList.listFormData(entry).color,
+      fallback,
+      stored,
       destination: String(key),
       anchor: field.id,
       focusKey: `field:${field.id}`,
@@ -13800,7 +13821,10 @@ export class CalendarCardProEditor extends LitElement {
     const verb = open
       ? (this._resetActionOf(field.id, appearance, pctx, owner) ?? 'reset')
       : 'reset';
-    const placed = placementOf(field.id)?.page;
+    // Card Height and the to-dos' text on a card of lists alone are Card & Header's.
+    const placed = Plan.atTodoOnlyCopy(field.id, this._config!)
+      ? 'card_header'
+      : placementOf(field.id)?.page;
     const page =
       entry !== undefined
         ? this._entryName(entry)

@@ -351,7 +351,9 @@ todo_lists:
 - A list without a lane, from `lane` or from the calendar it [links](#linking-a-list-to-a-calendar),
   or whose lane is not shown, is on no day while the card draws lanes, and nothing counts it there.
   It stays in the sidebar and the To-dos view, and the overdue count on today's date still counts
-  it. Give it a lane to see it on the days.
+  it. Give it a lane to see it on the days. In the visual editor, **Show on Calendar Days** says
+  so under its switch, naming the layouts that draw lanes: **Needs a lane to show in Grid**. The switch
+  keeps its meaning, so a layout that draws no lanes still shows the list.
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 list's own lane adds a to-do to that list instead of an event: the add form opens on **To-do**,
@@ -422,7 +424,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   offers it.
 - Its text follows the card's own `event_font_size` and `time_font_size` in every layout, a
   little smaller as its [density](#density-text) sets it: a size set for one layout, such as
-  Grid's smaller titles, stays in that layout's calendar.
+  Grid's smaller titles, stays in that layout's calendar. In the visual editor these are Event Font
+  Size and Time Font Size in Layout Defaults, and, on a card with lists alone, **To-do Text** on
+  Card & Header.
 - A list's header and a Today heading open the [To-dos view](#the-to-dos-view) on that list, on
   Today or on Scheduled; the **+** beside a list's header adds to it.
 - In Lists mode, [drag a to-do](#drag-drop) up or down to reorder its list, or onto another list's

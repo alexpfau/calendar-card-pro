@@ -1596,6 +1596,10 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     else words = { kind: 'whole-card', stored: here };
     const ignoring = layoutsIgnoring(field);
     if (ignoring.length > 0) notIn = ignoring;
+  } else if (atTodoOnlyCopy(field.id, ctx.config as Types.Config)) {
+    // A card of lists alone draws no layout: the root option is the one value it reads, so no
+    // layout's own or ignoring facts apply to it.
+    words = here ? { kind: 'set' } : undefined;
   } else if (view === undefined) {
     if (here) words = { kind: 'set-all-layouts' };
     // Layout Defaults' value reaches only the layouts that read the option.
