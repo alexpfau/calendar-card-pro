@@ -940,6 +940,10 @@ opens in. Where layouts hold different values, a result names the layout, as in 
 in it, clears the search. On a very narrow screen, Undo, Redo and the other buttons sit on a line
 under the field, so the field keeps room to type in.
 
+A to-do list's own settings are found too, each under To-do Lists and the list's name. One that
+waits on a calendar, as Show on Calendar Days does on a card with lists alone, opens the Calendars
+block, where Add Calendar is.
+
 Results that match alike list a page's main settings first, so `past` leads with **Show Past
 Events**. Choosing a result opens its page at the setting, under the layout it belongs to,
 highlighted, with **Return to

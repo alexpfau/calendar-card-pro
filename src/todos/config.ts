@@ -221,8 +221,10 @@ export function resolveLinks(
 
 /**
  * The label a list draws and whose entity `home-assistant` reads its icon from: its own, where it
- * writes one; none, where it writes `label_type: none` alone; else its linked calendar's, with that
- * calendar's shape and the list's own icon color over the calendar's (backlog item 481).
+ * writes one; none, where it writes a `label_type` alone, `none` or a shape it has no value for yet;
+ * else its linked calendar's, with that calendar's shape and the list's own icon color over the
+ * calendar's (backlog item 481). Any `label_type` ends the inheritance, as the visual editor reads
+ * it (`inheritedLabel`).
  *
  * @param config - The list, its link resolved
  * @returns The label and its entity, or undefined
@@ -244,7 +246,7 @@ export function listLabel(config: Types.ResolvedTodoList):
     };
   }
   const linked = config.linked;
-  if (config.label_type === 'none' || linked?.label === undefined) return undefined;
+  if (config.label_type !== undefined || linked?.label === undefined) return undefined;
   return {
     label: {
       label: linked.label,
