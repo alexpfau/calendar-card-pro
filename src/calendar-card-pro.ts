@@ -267,6 +267,29 @@ function originOf(node: EventTarget | null): Feedback.PressOrigin | undefined {
  */
 const MONTH_LIST_PAGE_REST = 40;
 
+/**
+ * How far translations move an element down, in CSS pixels, its own and those of its ancestors
+ * below `stop`: the computed `transform`'s, an animation's included, and the `translate`
+ * property's. Taken off a box's top, it leaves where the box comes to rest once its motion ends,
+ * as a layout's fade-in, which starts its events area 6px low (`_syncLayoutFade`). A transform
+ * other than a translation is read as none; nothing below the dock scales or turns.
+ *
+ * @param element - The element
+ * @param stop - The ancestor whose own transforms are left in
+ * @returns The distance, in pixels
+ */
+function translationDown(element: Element, stop: Element): number {
+  let down = 0;
+  for (let at: Element | null = element; at && at !== stop; at = at.parentElement) {
+    const style = getComputedStyle(at);
+    const matrix = /^matrix(3d)?\(([^)]*)\)$/.exec(style.transform ?? '');
+    if (matrix) down += Number.parseFloat(matrix[2].split(',')[matrix[1] ? 13 : 5]) || 0;
+    const [, y] = (style.translate ?? '').trim().split(/\s+/);
+    if (y?.endsWith('px')) down += Number.parseFloat(y) || 0;
+  }
+  return down;
+}
+
 /** Whether the person asked for less motion, which turns a swipe's nudge and arrival off. */
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
@@ -12939,8 +12962,12 @@ class CalendarCardPro extends LitElement {
     if (box.height <= 0) return;
     const scale =
       Math.abs(box.width - dock.offsetWidth) < 1 ? 1 : box.width / dock.offsetWidth || 1;
+    // Each box where it rests: the layout's fade starts the events area 6px low, and nothing
+    // measures again once it ends. Offset coordinates leave transforms out too, but round to whole
+    // pixels, and a 40.8px lead read as 41 leaves the two edges 0.2px apart. The scale is the
+    // dock's own, as in Home Assistant's edit-mode preview, which moves every box alike.
     const top = (element: Element, edge: 'top' | 'bottom') =>
-      (element.getBoundingClientRect()[edge] - box.top) / scale;
+      (element.getBoundingClientRect()[edge] - box.top) / scale - translationDown(element, dock);
     const write = (name: string, value: string | null) => {
       if (value === null) dock.style.removeProperty(name);
       else if (dock.style.getPropertyValue(name) !== value) dock.style.setProperty(name, value);

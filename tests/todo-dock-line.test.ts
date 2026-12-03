@@ -118,7 +118,8 @@ async function lay(
     this: HTMLElement,
   ) {
     if (this.classList.contains('todo-dock')) return box(80, 980);
-    if (this.classList.contains('content-container')) return box(boxes.area);
+    // A box under a translation is drawn moved by it, as a browser draws one mid-animation.
+    if (this.classList.contains('content-container')) return box(boxes.area + risen(this));
     if (this.classList.contains('todo-sb-mode') || this.classList.contains('todo-sb-title')) {
       return box(80, boxes.headBottom);
     }
@@ -137,6 +138,41 @@ async function lay(
   (card as unknown as { requestUpdate(): void }).requestUpdate();
   await settle([card]);
   return dock;
+}
+
+/** The vertical translation an element is drawn under, from its inline `transform`. */
+function risen(element: HTMLElement): number {
+  const matrix = /^matrix\(([^)]*)\)$/.exec(element.style.transform);
+  return matrix ? Number.parseFloat(matrix[1].split(',')[5]) : 0;
+}
+
+/**
+ * Plays every animation as a browser would hold its first frame: a `translateY` keyframe is laid on
+ * the element as the matrix its computed style then reads, until the animation finishes.
+ *
+ * @returns Ends what is playing
+ */
+function holdFirstFrames(): () => void {
+  const playing: Array<() => void> = [];
+  vi.spyOn(Element.prototype, 'animate').mockImplementation(function (
+    this: Element,
+    keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+  ) {
+    const element = this as HTMLElement;
+    const first = (keyframes as Keyframe[])[0]?.transform;
+    const rise = /^translateY\((-?[\d.]+)px\)$/.exec(String(first ?? ''));
+    if (rise) element.style.transform = `matrix(1, 0, 0, 1, 0, ${rise[1]})`;
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => {
+      finish = () => {
+        element.style.removeProperty('transform');
+        resolve();
+      };
+    });
+    playing.push(finish);
+    return { finished, cancel: finish } as unknown as Animation;
+  });
+  return () => playing.splice(0).forEach((end) => end());
 }
 
 const LANES = { lanes: true, todo_lists: [CHORES], todos: { sidebar: 'open' } };
@@ -165,6 +201,33 @@ describe('the docked sidebar’s first block, level with the events area', () =>
     // never feeds itself.
     const again = await lay(card, { area: 116, headBottom: 112, radius: '8px' });
     expect(again.style.getPropertyValue('--todo-dock-pad')).toBe('36px');
+  });
+
+  it('reads where the events area rests while a layout fades in, so nothing moves as it ends', async () => {
+    // A layout picked rises 6px into place (`_syncLayoutFade`); once it ends nothing changes size,
+    // so nothing measures again, and the line read mid-rise is the line that stays.
+    const card = await mount({
+      ...LANES,
+      view: 'list',
+      toolbar: { show: true, view_switcher: true },
+    });
+    const dock = await lay(card, { area: 120.8, headBottom: 112 });
+    expect(dock.style.getPropertyValue('--todo-dock-head-after')).toBe('8.8px');
+    const finish = holdFirstFrames();
+    for (const view of ['column', 'grid', 'month', 'list']) {
+      $(card, `[data-view="${view}"]`)!.click();
+      await settle([card]);
+      const area = $(card, '.todo-calendar > .content-container')!;
+      expect(risen(area), `${view} is rising`).toBe(Constants.UI.LAYOUT_FADE_RISE);
+      expect(dock.style.getPropertyValue('--todo-dock-head-after'), view).toBe('8.8px');
+      expect(dock.style.getPropertyValue('--todo-dock-pad'), view).toBe('');
+      finish();
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle([card]);
+      expect(dock.style.getPropertyValue('--todo-dock-head-after'), `${view} at rest`).toBe(
+        '8.8px',
+      );
+    }
   });
 
   it('writes nothing where the sidebar does not dock, and lets go of what it wrote', async () => {
