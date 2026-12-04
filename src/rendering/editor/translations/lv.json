@@ -471,7 +471,7 @@
   "calendars.position": "ieraksts {position} no {total}",
   "calendars.actions": "Darbības: {name}",
   "calendars.add": "Pievienot kalendāru",
-  "calendars.started_with": "Home Assistant izveidoja šo karti ar kalendāru „{name}“ — pirmo savā sarakstā.",
+  "calendars.started_with": "Home Assistant izveidoja šo karti ar kalendāru „{name}“.",
   "calendars.change": "Mainīt kalendāru",
   "calendars.pick": "Kalendārs",
   "calendars.pick.helper": "Izvēlieties kalendāru un nospiediet „Pievienot“: tas tiek pievienots kartei, un atveras tā lapa.",

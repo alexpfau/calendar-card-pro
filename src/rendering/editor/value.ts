@@ -694,6 +694,7 @@ export function toStoredConfig(
   authored?: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   const draft = { ...(config as unknown as Record<string, unknown>) };
+  delete draft[Config.PICKER_CALENDAR_KEY];
   if (Config.toValidPercentage(draft.past_event_opacity) === undefined) {
     delete draft.past_event_opacity;
   }

@@ -470,7 +470,7 @@
   "calendars.position": "voce {position} di {total}",
   "calendars.actions": "Azioni per {name}",
   "calendars.add": "Aggiungi calendario",
-  "calendars.started_with": "Home Assistant ha creato questa scheda con {name}, il primo calendario del suo elenco.",
+  "calendars.started_with": "Home Assistant ha creato questa scheda con {name}.",
   "calendars.change": "Cambia calendario",
   "calendars.pick": "Calendario",
   "calendars.pick.helper": "Scegli un calendario, poi premi Aggiungi: entra nella scheda e si apre la sua pagina.",

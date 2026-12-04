@@ -259,9 +259,12 @@ list:
   Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
-- A new card from Home Assistant's card picker starts with the first calendar Home Assistant
-  lists, which nobody chose. Quick Setup starts such a card with no calendar chosen, and the
-  overview names that calendar under **Calendars**, with **Change Calendar** to pick another.
+- A new card from the **By card** picker starts with one available calendar, favoring one with
+  an event to preview. Quick Setup starts such a card with no calendar chosen, and the overview
+  names the suggested calendar under **Calendars**, with **Change Calendar** to pick another.
+  If you save without editing, the YAML may include `_ccp_picker_calendar`. It records the
+  calendar the picker suggested. You can delete the key without changing what the card shows;
+  Quick Setup will then keep that calendar selected.
 
 :::
 

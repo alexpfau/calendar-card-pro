@@ -471,7 +471,7 @@
   "calendars.position": "kirje {position} / {total}",
   "calendars.actions": "Toimingud: {name}",
   "calendars.add": "Lisa kalender",
-  "calendars.started_with": "Home Assistant lõi selle kaardi kalendriga {name}, mis on tema loendis esimene.",
+  "calendars.started_with": "Home Assistant lõi selle kaardi kalendriga {name}.",
   "calendars.change": "Muuda kalendrit",
   "calendars.pick": "Kalender",
   "calendars.pick.helper": "Vali kalender ja vajuta „Lisa“: see lisatakse kaardile ja selle leht avaneb.",

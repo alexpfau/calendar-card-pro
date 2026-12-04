@@ -473,7 +473,7 @@
   "calendars.position": "oppføring {position} av {total}",
   "calendars.actions": "Handlinger for {name}",
   "calendars.add": "Legg til kalender",
-  "calendars.started_with": "Home Assistant startet dette kortet med {name}, den første kalenderen i listen sin.",
+  "calendars.started_with": "Home Assistant startet dette kortet med {name}.",
   "calendars.change": "Bytt kalender",
   "calendars.pick": "Kalender",
   "calendars.pick.helper": "Velg en kalender, og trykk deretter «Legg til»: Den legges til på kortet, og siden dens åpnes.",

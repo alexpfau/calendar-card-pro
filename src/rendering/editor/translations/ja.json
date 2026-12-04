@@ -482,7 +482,7 @@
   "calendars.chose": "{name}を選びました。「追加」を押すとカードに追加され、そのページが開きます。",
   "calendars.already": "{name}はすでにカードにあります。",
   "calendars.open": "{name}を開く",
-  "calendars.started_with": "Home Assistantが、一覧の最初のカレンダーである{name}でこのカードを作成しました。",
+  "calendars.started_with": "Home Assistantが{name}でこのカードを作成しました。",
   "calendars.change": "カレンダーを変更",
   "calendars.empty": "カレンダーはまだありません",
   "calendars.empty_note": "このカードに表示するカレンダーを追加してください。",

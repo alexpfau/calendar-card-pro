@@ -459,7 +459,7 @@
   "config_migration.future_message": "이 편집기는 구성 버전 5를 지원하지만, 이 카드는 버전 {version}을(를) 사용합니다. 편집하기 전에 Calendar Card Pro를 업데이트하세요.",
   "config_migration.invalid_title": "구성 버전이 잘못되었습니다",
   "config_migration.invalid_message": "카드의 구성 버전({value})이 잘못되었습니다. 비주얼 편집기를 사용하기 전에 YAML에서 수정하세요.",
-  "calendars.started_with": "Home Assistant가 목록의 첫 번째 캘린더인 {name}(으)로 이 카드를 시작했습니다.",
+  "calendars.started_with": "Home Assistant가 {name}(으)로 이 카드를 시작했습니다.",
   "calendars.change": "캘린더 변경",
   "calendars.pick": "캘린더 선택",
   "calendars.pick.helper": "캘린더를 선택한 다음 추가를 누르세요. 카드에 추가되고 해당 페이지가 열립니다.",

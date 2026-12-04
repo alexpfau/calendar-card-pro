@@ -472,7 +472,7 @@
   "calendars.position": "įrašas {position} iš {total}",
   "calendars.actions": "Veiksmai: {name}",
   "calendars.add": "Pridėti kalendorių",
-  "calendars.started_with": "Home Assistant sukūrė šią kortelę su kalendoriumi „{name}“ – pirmuoju savo sąraše.",
+  "calendars.started_with": "Home Assistant sukūrė šią kortelę su kalendoriumi „{name}“.",
   "calendars.change": "Keisti kalendorių",
   "calendars.pick": "Kalendorius",
   "calendars.pick.helper": "Pasirinkite kalendorių ir paspauskite „Pridėti“: jis bus įtrauktas į kortelę ir atsivers jo puslapis.",

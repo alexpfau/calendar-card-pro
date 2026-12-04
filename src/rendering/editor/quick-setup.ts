@@ -98,7 +98,7 @@ const STUB_DAYS = Config.getStubConfig({}).days_to_show;
  * Whether a card is fresh, so the overview offers Quick Setup's banner: at most one calendar,
  * no layout block, no to-do list or to-do setting, and nothing stored beyond what the card
  * picker's stub writes (`type`, `entities`, `days_to_show`, `config_version`, and its
- * `_description` note), besides keys the card does not own, which Home Assistant or the user add
+ * metadata), besides keys the card does not own, which Home Assistant or the user add
  * (`grid_options`, `visibility`).
  * A day count other than the stub's was chosen by someone, so that card is theirs.
  *
@@ -117,36 +117,20 @@ export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
 
 /**
  * The calendar Home Assistant's card picker started a fresh card with, while that is all the card
- * holds: the picker's stub (`getStubConfig`) takes the first calendar Home Assistant lists, so the
- * card's preview has something to draw, and nobody chose it. A calendar given as a bare id and
- * equal to that first one is read as the stub's; once it is changed, another is added or the card
- * stores anything else of its own, it is the user's.
+ * holds: the picker's stub (`getStubConfig`) chooses a calendar so the card's preview has
+ * something to draw. Only the By card stub records the choice; a By entity suggestion or
+ * handwritten config can have the same calendar but the user chose it. The recorded choice
+ * stays stable as events come and go.
  *
  * @param raw - Configuration as the YAML holds it
- * @param first - The first calendar Home Assistant lists (`firstCalendar`)
  * @returns The calendar's entity id, or `undefined`
  */
-export function startedWith(
-  raw: Readonly<Record<string, unknown>>,
-  first: string | undefined,
-): string | undefined {
+export function startedWith(raw: Readonly<Record<string, unknown>>): string | undefined {
   if (!isFreshCard(raw) || !Array.isArray(raw.entities) || raw.entities.length !== 1) {
     return undefined;
   }
   const [only] = raw.entities as unknown[];
-  return typeof only === 'string' && only === first ? only : undefined;
-}
-
-/**
- * The first calendar Home Assistant lists, which its card picker starts a new card with
- * (`getStubConfig` › `findCalendarEntity`). It walks every state, so it is read outside a render.
- *
- * @param states - Home Assistant's `hass.states`
- * @returns Its entity id, or `undefined`
- */
-export function firstCalendar(states: unknown): string | undefined {
-  if (states === null || typeof states !== 'object') return undefined;
-  return Config.findCalendarEntity({ states } as never) ?? undefined;
+  return typeof only === 'string' && only === raw[Config.PICKER_CALENDAR_KEY] ? only : undefined;
 }
 
 /**
@@ -189,8 +173,7 @@ export function initialAnswers(
   return {
     story: storyId,
     title: textOf(opening.title) || textOf(shell.title),
-    calendars:
-      startedWith(opening, firstCalendar(states)) === undefined ? calendarsOf(opening) : [],
+    calendars: startedWith(opening) === undefined ? calendarsOf(opening) : [],
     weather: textOf(ownWeather) || (storyWeather ? (Config.findWeatherEntity(states) ?? '') : ''),
     toolbar: Helpers.isConfigBlock(shell.toolbar) && shell.toolbar.show === true,
     // A story that names no event tap opens events, as every card does by default.

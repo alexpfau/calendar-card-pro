@@ -471,7 +471,7 @@
   "calendars.position": "wpis {position} z {total}",
   "calendars.actions": "Akcje: {name}",
   "calendars.add": "Dodaj kalendarz",
-  "calendars.started_with": "Home Assistant utworzył tę kartę z kalendarzem {name}, pierwszym na swojej liście.",
+  "calendars.started_with": "Home Assistant utworzył tę kartę z kalendarzem {name}.",
   "calendars.change": "Zmień kalendarz",
   "calendars.pick": "Kalendarz",
   "calendars.pick.helper": "Wybierz kalendarz, a potem naciśnij „Dodaj”: trafi na kartę i otworzy się jego strona.",
