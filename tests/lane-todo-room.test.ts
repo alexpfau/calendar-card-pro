@@ -57,6 +57,13 @@ describe('the largest scale a to-do is drawn at on the calendar days', () => {
       ),
     ).toBe(1);
     expect(TodoConfig.calendarDayScale(undefined, entities)).toBe(1);
+    // A full-size card's opener's lists link as the opener resolved them: a list that links a
+    // calendar only as written, which the opener did not resolve, is drawn at 1.
+    const asWritten = [{ entity: 'todo.anna', link_calendar: ANNA }];
+    expect(TodoConfig.calendarDayScale(asWritten, entities, true)).toBe(1);
+    expect(
+      TodoConfig.calendarDayScale([{ ...asWritten[0], linked: { entity: ANNA } }], entities, true),
+    ).toBe(1.25);
     // A scale at or under nothing is no scale.
     expect(
       TodoConfig.calendarDayScale(
@@ -135,6 +142,7 @@ describe('the widest line a Columns lane’s start can stand beside', () => {
       '5px',
     ]);
     // A blank width is no rule, and would make the whole `max()` invalid.
+    expect(widths({ day_separator_width: '' })).toEqual(['1px']);
     expect(widths({ week_separator_width: '  ', month_separator_width: '' })).toEqual([
       '1px',
       '1px',
@@ -168,6 +176,19 @@ describe('a laned List on a card whose lists put to-dos on its days', () => {
     );
     const todoDays = card.shadowRoot!.querySelector<HTMLElement>('.todo-days')!;
     expect(todoDays.style.getPropertyValue('--todo-day-ring-scale')).toBe('1.25');
+  });
+
+  it('keeps the pixel track where the lane rule is blank, and writes it as none', async () => {
+    const card = await mount({
+      todo_lists: [{ entity: 'todo.anna', link_calendar: ANNA }],
+      lane_separator_width: '',
+    });
+    const matrix = card.shadowRoot!.querySelector<HTMLElement>('.lane-matrix')!;
+    expect(matrix.classList.contains('lane-matrix-scrolls')).toBe(true);
+    expect(matrix.style.gridTemplateColumns).toMatch(
+      /^max-content repeat\(2, minmax\(\d+(\.\d+)?px, 1fr\)\)$/,
+    );
+    expect(matrix.style.getPropertyValue('--calendar-card-lane-separator-width')).toBe('0px');
   });
 
   it('writes nothing of it where no calendar is scaled, and the plain track on a card without lists', async () => {

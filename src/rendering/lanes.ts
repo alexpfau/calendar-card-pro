@@ -130,8 +130,11 @@ export function laneHeads(
  * @returns The properties, for the element holding the lanes
  */
 export function laneRuleProperties(config: Types.Config): Record<string, string> {
+  // Where to-dos stand on the days, the lane's room does arithmetic with the width, which a blank
+  // one would make invalid; it draws nothing, as `0px` does.
+  const blank = config._todoDays !== undefined && config.lane_separator_width.trim() === '';
   return {
-    '--calendar-card-lane-separator-width': config.lane_separator_width,
+    '--calendar-card-lane-separator-width': blank ? '0px' : config.lane_separator_width,
     '--calendar-card-lane-separator-color': ColorMix.floorColor(config.lane_separator_color),
   };
 }

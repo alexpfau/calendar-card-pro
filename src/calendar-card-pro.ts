@@ -11286,10 +11286,9 @@ class CalendarCardPro extends LitElement {
             column: DayLine.drawsDayLine(config, 'column', todos),
           },
           // A full-size card draws its opener's lists, whatever its own `todo_lists` says.
-          scale: TodoConfig.calendarDayScale(
-            this.overlayFrame?.todos?.lists ?? this.config.todo_lists,
-            this.config.entities,
-          ),
+          scale: this.overlayFrame?.todos?.lists
+            ? TodoConfig.calendarDayScale(this.overlayFrame.todos.lists, this.config.entities, true)
+            : TodoConfig.calendarDayScale(this.config.todo_lists, this.config.entities),
         },
       });
     }

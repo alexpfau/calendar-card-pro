@@ -152,13 +152,16 @@ export function listsOnCalendarDays(value: unknown): boolean {
  * A ring is drawn at its list's scale, so the largest one is what a lane reserves room for
  * (`ViewConfig.laneStartRoomPx`).
  *
- * @param value - `todo_lists` as written
+ * @param value - `todo_lists` as written, or a full-size card's opener's lists, resolved
  * @param entities - The card's calendars, normalized
+ * @param resolved - Whether `value` is resolved lists, which link as the opener read them
+ *   (`linked`) rather than as written (`link_calendar`)
  * @returns The scale, 1 where no list is scaled
  */
 export function calendarDayScale(
   value: unknown,
   entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
+  resolved = false,
 ): number {
   const seen = new Set<string>();
   let largest = 0;
@@ -167,9 +170,13 @@ export function calendarDayScale(
     if (!isTodoListId(id) || seen.has(id)) continue;
     seen.add(id);
     if (isConfigBlock(item) && item.show_in_calendar === false) continue;
-    const link =
-      isConfigBlock(item) && typeof item.link_calendar === 'string'
-        ? item.link_calendar.trim()
+    const written = isConfigBlock(item) ? item[resolved ? 'linked' : 'link_calendar'] : undefined;
+    const link = resolved
+      ? isConfigBlock(written) && typeof written.entity === 'string'
+        ? written.entity
+        : ''
+      : typeof written === 'string'
+        ? written.trim()
         : '';
     const entry = CALENDAR_ID.test(link)
       ? (entities ?? []).find((each) => (typeof each === 'string' ? each : each?.entity) === link)

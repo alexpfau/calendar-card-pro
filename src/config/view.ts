@@ -3721,7 +3721,7 @@ export function laneFit(
 export function columnRuleWidths(config: Types.Config): string[] {
   const widths = ['1px'];
   const day = daySeparatorRule(config, true);
-  if (day) widths.push(day.width);
+  if (day && day.width.trim() !== '') widths.push(day.width);
   for (const width of [config.week_separator_width, config.month_separator_width]) {
     if (width.trim() !== '' && !isZeroLength(width)) widths.push(width);
   }
