@@ -58,6 +58,13 @@ export const CACHE = {
   RETRY_INITIAL_SECONDS: 60,
 
   EVENT_CACHE_KEY_PREFIX: 'cache_data_',
+
+  /**
+   * Each to-do list's last snapshot, for a card with lists to draw on its first frame
+   * (`src/todos/cache.ts`). Not a prefix of `EVENT_CACHE_KEY_PREFIX`, whose keys a calendar write
+   * walks (`expireStoredCalendars`).
+   */
+  TODO_CACHE_KEY_PREFIX: 'cache_todos_',
 };
 
 export const LOGGING = {

@@ -7,7 +7,9 @@
  *
  * A card holds a {@link TodoConsumer} and calls `update` whenever its lists, its `hass` or its
  * connection may have changed, and `release` when it disconnects. Leases follow: a list is
- * subscribed while some consumer holds it, and unsubscribed 5 s after the last lets go.
+ * subscribed while some consumer holds it, and unsubscribed 5 s after the last lets go. A list new
+ * to the page starts from the snapshot this browser kept of it (`cache.ts`), ready but not fresh,
+ * until its subscription delivers.
  *
  * Four generations decide what a snapshot or a result may prove (spec §3.1): the connection's,
  * which moves when `hass.connection` is replaced or comes back; a list's lease, which moves each
@@ -15,6 +17,7 @@
  * snapshot sequence, in order of receipt; and each write's operation id ({@link TodoOps}).
  */
 
+import { readTodoCache, removeTodoCache, writeTodoCache } from './cache';
 import { Checkoffs } from './checkoff';
 import { type Due, NO_DUE, nextBoundary, parseDue } from './due';
 import type { TodoKit } from './kit';
@@ -151,6 +154,11 @@ interface Entry {
   items: TodoItem[];
   seq: number;
   fresh: boolean;
+  /**
+   * Its items are the snapshot this browser kept from an earlier page (`cache.ts`), and its
+   * subscription has not delivered yet: drawn as ready, never fresh, so no write is sent on them.
+   */
+  cached: boolean;
   /**
    * Its subscription was sent again on a reconnect and has not answered: the items may predate
    * changes made while the connection was down, so adds to it wait (`OpsHost.list`).
@@ -599,6 +607,8 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         : code === 'invalid_entity_id' || code === 'not_found'
           ? 'notFound'
           : 'failed';
+    // A list Home Assistant no longer has is not drawn from the cache on the next page either.
+    if (entry.failure === 'notFound') removeTodoCache(entry.listId);
     notify(entry);
   }
 
@@ -630,6 +640,8 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.seq += 1;
     entry.items = items;
     entry.fresh = true;
+    entry.cached = false;
+    writeTodoCache(entry.listId, (payload as { items: unknown[] }).items);
     entry.pushedAt = Date.now();
     if (!baseline) registry.ops.snapshot(entry.listId, items, entry.seq, entry.sub?.lease ?? 0);
     else registry.ops.baseline(entry.listId, items);
@@ -754,13 +766,19 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   function acquire(consumer: Consumer, registry: Registry, listId: string): Entry {
     let entry = registry.lists.get(listId);
     if (!entry) {
+      // The snapshot an earlier page kept, so the list draws at once; its subscription's first
+      // push is a baseline over it, telling only what changed meanwhile (`accept`).
+      const kept = readTodoCache(listId);
+      const items = kept && normalizeItems(listId, kept, 0);
+      if (kept && !items) removeTodoCache(listId);
       entry = {
         listId,
         holders: new Set(),
         sub: null,
-        items: [],
+        items: items ?? [],
         seq: 0,
         fresh: false,
+        cached: !!items,
         behind: false,
         failure: null,
         state: undefined,
@@ -865,7 +883,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
               ? 'notFound'
               : !available(entry)
                 ? 'unavailable'
-                : entry.fresh
+                : entry.fresh || entry.cached
                   ? 'ready'
                   : 'loading');
           return {

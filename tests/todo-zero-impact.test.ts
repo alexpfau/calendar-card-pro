@@ -25,7 +25,9 @@
  * The editor's switcher line is pinned function by function in
  * `tests/editor-switcher-todos.test.ts`. One record was taken later, on purpose: Full-Size
  * Settings with size lines in `overlay:`, which backlog item 608 marks Not in Use on every card;
- * its block at the end of this file says what it differed in on the tree before.
+ * its block at the end of this file says what it differed in on the tree before. The card's activity
+ * record leaves out what remembering calendar-subscription support across page loads reads, once
+ * per connection, on every card (`withoutLiveSupport`).
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
@@ -36,6 +38,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import {
+  type Activity,
   Recorder,
   callerInSrc,
   deliverWidth,
@@ -48,6 +51,7 @@ import { DAY_PANEL_TAG, type DayPanelSource } from '../src/rendering/day-panel';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import { LINGER } from '../src/todos/store';
 import * as EventUtils from '../src/utils/events';
+import { LIVE_SUPPORT_STORAGE_KEY } from '../src/utils/live-calendars';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -607,7 +611,7 @@ async function record(
     await play(null);
     document.body.replaceChildren();
     await play(null, 0);
-    const activity = recorder.activity();
+    const activity = withoutLiveSupport(recorder.activity());
     return { dom, activity: JSON.stringify(activity, null, 2) };
   } finally {
     stopLayout?.();
@@ -1294,6 +1298,30 @@ function withoutAddTodoList(dom: string): string {
   return kept.join('\n');
 }
 
+/**
+ * A card's activity without what `live-calendars.ts` reads, once per connection, to find whether
+ * this browser remembers that Home Assistant pushes calendar changes: `hass.auth` and
+ * `hass.config.version` (one read of `config` with it), and one `getItem` of its key. Every card
+ * reads them, with lists or without, and the records were taken before. Each is left out once and
+ * only where it was read exactly once, so a second read, or a write of the key, still differs.
+ *
+ * @param activity - The record
+ * @returns The record without those reads
+ */
+function withoutLiveSupport(activity: Activity): Activity {
+  const reads = { ...activity.hassReads };
+  if (reads.auth === 1 && reads['config.version'] === 1 && reads.config > 0) {
+    delete reads.auth;
+    delete reads['config.version'];
+    reads.config -= 1;
+  }
+  const storage = [...activity.storage];
+  const read = `getItem ${LIVE_SUPPORT_STORAGE_KEY}`;
+  if (storage.filter((call) => call === read).length === 1)
+    storage.splice(storage.indexOf(read), 1);
+  return { ...activity, hassReads: reads, storage };
+}
+
 /** The card the editor is opened on, before each variant is laid over it. */
 const EDITOR_CONFIG = {
   type: 'custom:calendar-card-pro',
@@ -1420,6 +1448,37 @@ async function recordEditor(
     vi.useRealTimers();
   }
 }
+
+describe('the reads remembering calendar-subscription support', () => {
+  const base: Activity = {
+    hassReads: { auth: 1, config: 3, 'config.version': 1, language: 2 },
+    messages: [],
+    requests: [],
+    timers: [],
+    observers: [],
+    listeners: [],
+    storage: ['getItem cache_data_x', `getItem ${LIVE_SUPPORT_STORAGE_KEY}`],
+    storageAfter: {},
+  };
+
+  it('are left out once each, and only they', () => {
+    expect(withoutLiveSupport(base)).toEqual({
+      ...base,
+      hassReads: { config: 2, language: 2 },
+      storage: ['getItem cache_data_x'],
+    });
+    // Planted: a second read, or a write of the key, still differs from the record.
+    const twice = { ...base, storage: [...base.storage, `getItem ${LIVE_SUPPORT_STORAGE_KEY}`] };
+    expect(withoutLiveSupport(twice).storage).toEqual(twice.storage);
+    const written = {
+      ...base,
+      storage: [...base.storage, `setItem ${LIVE_SUPPORT_STORAGE_KEY} x`],
+    };
+    expect(withoutLiveSupport(written).storage).toContain(`setItem ${LIVE_SUPPORT_STORAGE_KEY} x`);
+    const reread = { ...base, hassReads: { ...base.hassReads, auth: 2 } };
+    expect(withoutLiveSupport(reread).hassReads).toEqual(reread.hassReads);
+  });
+});
 
 describe('the editor’s one approved difference', () => {
   /** The overview as recorded, a card without lists, before Add To-do List existed. */

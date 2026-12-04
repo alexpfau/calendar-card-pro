@@ -8,6 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
+import { VERSION } from '../src/config/constants';
+import { todoCacheKey } from '../src/todos/cache';
 import { NO_DUE } from '../src/todos/due';
 import {
   FALLBACK_READ,
@@ -33,7 +35,11 @@ beforeEach(() => {
   Logger.warn.mockClear();
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  // Each test is a page of its own: none starts from the snapshots another kept (`cache.ts`).
+  localStorage.clear();
+});
 
 /** A store with one card holding the given lists. */
 function setup(lists: Record<string, string> = { [CHORES]: '1' }, options = {}) {
@@ -300,6 +306,92 @@ describe('availability and freshness', () => {
     card.update(fake.withState(CHORES, listState(CHORES, '0')), [CHORES]);
     await settle();
     expect(fake.of(CHORES)).toHaveLength(1);
+  });
+});
+
+describe('the snapshots an earlier page kept', () => {
+  /** A page that holds the list long enough for its subscription to deliver once. */
+  async function earlierPage(items: unknown[]) {
+    const { fake, card } = setup();
+    await settle();
+    fake.push(CHORES, items);
+    card.release();
+  }
+
+  it('draws a list at once from the last snapshot, ready but never fresh', async () => {
+    await earlierPage([pushed('a', 'Water the plants'), pushed('b', 'Feed the cat')]);
+
+    const { fake, card } = setup();
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', fresh: false, seq: 0 });
+    expect(card.list(CHORES)?.items.map((item) => item.summary)).toEqual([
+      'Water the plants',
+      'Feed the cat',
+    ]);
+    // Nothing is written on the kept items: a write waits for the subscription to deliver.
+    expect(card.ops?.listGate(CHORES, 0)).toBe('lease');
+    expect(card.ops?.itemGate(CHORES, 'a', 0)).toBe('lease');
+    await settle();
+    expect(fake.of(CHORES)).toHaveLength(1);
+  });
+
+  it('tells only what changed meanwhile once the subscription delivers', async () => {
+    await earlierPage([pushed('a', 'Water the plants'), pushed('b', 'Feed the cat')]);
+
+    const { fake, card, changes } = setup();
+    await settle();
+    changes.length = 0;
+    fake.push(CHORES, [pushed('a', 'Water the plants'), pushed('b', 'Feed the cat')]);
+    expect(changes).toEqual([{ listId: CHORES, added: [], changed: [], removed: [] }]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', fresh: true, seq: 1 });
+
+    fake.push(CHORES, [pushed('a', 'Water the plants'), pushed('c', 'Bake bread')]);
+    expect(changes[changes.length - 1]).toEqual({
+      listId: CHORES,
+      added: ['c'],
+      changed: [],
+      removed: ['b'],
+    });
+  });
+
+  it('keeps the newest snapshot, an empty one included', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    await earlierPage([]);
+
+    const { card } = setup();
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', items: [] });
+  });
+
+  it('draws nothing kept by another version, too old or malformed, and removes the last two', () => {
+    const key = todoCacheKey(CHORES);
+    expect(key.endsWith(VERSION.CURRENT)).toBe(true);
+    const day = 24 * 60 * 60 * 1000;
+    const entry = (timestamp: number, items: unknown) => JSON.stringify({ timestamp, items });
+    const entries = [
+      [entry(Date.now() - day, [pushed('a', 'Old')]), null],
+      [entry(Date.now(), 'not a list'), null],
+      [entry(Date.now(), [7]), null],
+      ['{', null],
+    ] as const;
+    for (const [stored, after] of entries) {
+      localStorage.setItem(key, stored);
+      const { card } = setup();
+      expect(card.list(CHORES)?.status).toBe('loading');
+      expect(localStorage.getItem(key)).toBe(after);
+      card.release();
+    }
+    localStorage.setItem(
+      key.replace(VERSION.CURRENT, 'v0.0.1'),
+      entry(Date.now(), [pushed('a', 'x')]),
+    );
+    expect(setup().card.list(CHORES)?.status).toBe('loading');
+  });
+
+  it('forgets a list Home Assistant no longer has', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { card } = setup({ [CHORES]: '1' }, { refuse: { [CHORES]: 'not_found' } });
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('notFound');
+    expect(localStorage.getItem(todoCacheKey(CHORES))).toBeNull();
   });
 });
 
