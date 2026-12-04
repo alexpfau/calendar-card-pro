@@ -4268,17 +4268,17 @@ export const cardStyles = css`
      "in 6 hours", rather than break inside itself, "Day 12 of" / "45". The dot's zero-width space
      is the break. A phrase wider than a whole line still wraps, inside its box: shrink-to-fit
      never makes it wider than the line, and its floor stays its longest word, so the box beside
-     the title is no wider than before. On the baseline, not in the middle the .time span rule
-     sets, which sat the words a pixel below the time before them. Below the title the
-     countdown wraps as it always has. */
-  .time-beside-title
-    .summary-row
-    .title-aside
-    .time-text
-    > .time-countdown
-    > .time-countdown-words {
+     the      title is no wider than before. On the baseline, not in the middle the .time span rule
+     sets, which sat the words a pixel below the time before them. Columns keep the same
+     phrase together below the title. */
+  .time-beside-title .summary-row .title-aside .time-text > .time-countdown > .time-countdown-words,
+  .column-events .time-text > .time-countdown > .time-countdown-words {
     display: inline-block;
     vertical-align: baseline;
+  }
+
+  .column-events .time-text > .time-countdown > .time-countdown-words {
+    overflow-wrap: anywhere;
   }
 
   /* With times off, the countdown alone takes the time's place. It wraps like the time, against
@@ -8684,6 +8684,15 @@ export const cardStyles = css`
 
   .grid-event-disclosure .time {
     flex-wrap: nowrap;
+  }
+
+  /* The title keeps 2px already. Add the time's half-leading beyond that at larger fonts,
+     in its own em so relative authored sizes are resolved only once. Spacing yields first. */
+  .grid-event:not([data-grid-title-gap='yielded'])
+    .grid-event-disclosure
+    .time-location
+    > .time:first-child {
+    margin-top: max(0px, calc(0.1em - 2px));
   }
 
   .grid-event-disclosure .time .time-actual .time-text {

@@ -4238,6 +4238,24 @@ describe('what the to-do stylesheet keeps', () => {
     ]);
   });
 
+  it('keeps tinted event text on the to-do rail without moving text into a larger ring', () => {
+    const all = rules();
+    for (const selector of [
+      '.day-line .day-table td.event:not(.todo-cell)',
+      '.day-line .column-events > .event',
+    ]) {
+      expect(all.filter((rule) => rule.selector === selector)).toEqual([
+        {
+          at: '',
+          selector,
+          declarations: [
+            'padding-inline-start: calc( 12px + var(--calendar-card-line-width-vertical) + var(--calendar-card-event-accent-bar-inset, 0px) )',
+          ],
+        },
+      ]);
+    }
+  });
+
   it('cuts a to-do’s title at the card’s title_max_lines, with room for marks above and below', async () => {
     expect(rules().filter((rule) => rule.selector === '.todo-cell .todo-title')).toEqual([
       {
