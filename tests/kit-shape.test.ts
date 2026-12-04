@@ -72,7 +72,7 @@ export function open(host: Host): boolean {
 }
 `;
 
-// Each test parses the kit through the TypeScript compiler; the longest parse it
+// Each test parses the kit through the TypeScript compiler; the longest parses it
 // about fifteen times, which took 5.0 to 5.2 s on a loaded CI runner against 0.9 s here.
 describe('the kit’s shape', { timeout: 30_000 }, () => {
   it('is the same where only the text changes', () => {
