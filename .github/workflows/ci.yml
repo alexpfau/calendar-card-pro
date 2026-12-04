@@ -62,6 +62,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # A pull request checks out the merge result. Its first parent is the base we compare.
+          fetch-depth: 2
 
       # Read the Node version from .nvmrc so CI runs the same runtime as the
       # Cloudflare Workers build that publishes the docs site. They diverged once —
@@ -115,6 +118,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Check append-only kit history
+        if: github.event_name == 'pull_request'
+        run: node scripts/kit-shape.mjs --check-history HEAD^1
 
       - name: Lint
         run: npm run lint

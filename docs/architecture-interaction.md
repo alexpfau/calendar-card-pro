@@ -353,6 +353,10 @@ path changes.
 - **Gated fields.** Every input follows the list's live feature bits and the lock: a field the lock
   withholds is plain text, one the list cannot write says "Read only", and an item that vanishes
   while its details are open says so.
+- **List selection.** The Add and Move pickers keep the draft's list when availability changes.
+  `listPicker` keys options by list and sets the native select's value after the options update,
+  so the shown choice is also the destination the form writes to. An unavailable choice stays
+  visible, but blocks the write until it recovers or the viewer picks another list.
 - **Above the Day Panel.** Details opened from the Day Panel stack above it and close with it
   (`TodoRuntime.panelClosed`). An event's details and the add form opened from it do the same
   (backlog item 604): the card runs the press with the panel's `DayPanelStack` at hand

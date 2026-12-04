@@ -792,8 +792,9 @@ node scripts/kit-shape.mjs <base>   # a commit, branch or tag from before the ch
 
 It reads the base's kit with this tree's reader. The same hash means the toolchain moved and the
 contract did not: **append** the printed hash to the version's entry in `KIT_SHAPES`, never change
-a reading already there. Extend the test's pinned history with new readings, leaving its
-existing prefixes intact. A different contract reading from the base lists the declarations that
+a reading already there. CI runs `node scripts/kit-shape.mjs --check-history HEAD^1` on the pull
+request's merge result and requires every base entry to remain an unchanged prefix. A different
+contract reading from the base lists the declarations that
 differ, and that is a new kit version instead. Do not use this to wave through a contract change
 made in the same PR: the base is the commit before it, so such a PR reads differently and the
 script says so.

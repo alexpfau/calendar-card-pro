@@ -1596,6 +1596,9 @@ describe('the sidebar’s slots and geometry', () => {
       'panel-end': '',
     });
     expect($(card, '.todo-sb')!.style.getPropertyValue('--todo-sb-fit-tail')).toBe('4px');
+    expect(declared('.todo-sb-scroll > .todo-sb-block:last-child')['margin-block-end']).toContain(
+      'var(--todo-sb-fit-tail, 0px)',
+    );
   });
 
   it('grows the two-line rows by their own growth, and a row the author sized not at all', async () => {

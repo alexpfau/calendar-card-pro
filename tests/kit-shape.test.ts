@@ -124,12 +124,24 @@ describe('the kit’s shape', () => {
     const source = `import type { Config } from '../config/types';
       type Select<T, K extends keyof T> = Pick<T, K>;
       type FromConfig<K extends keyof Config> = Select<Config, K>;
-      export type Options = FromConfig<'color'>;`;
+      type WithOther<K extends keyof Config> = FromConfig<K> & { extra: boolean };
+      export type Options = WithOther<'color'>;`;
     const types = `export interface Config { color: string; size: number }`;
     const files = (text: string) => ({ 'config/types.ts': text });
     const shape = shapeOf(source, files(types));
     expect(shapeOf(source, files(types.replace('color: string', 'color: number')))).not.toBe(shape);
     expect(shapeOf(source, files(types.replace('size: number', 'size: string')))).toBe(shape);
+  });
+
+  it('does not pull in excluded options through other mapped types, even under aliases', () => {
+    const source = `import type { TodosConfig } from '../config/types';
+      type Rest<T> = Omit<T, 'layout'>;
+      export type Options = Readonly<Required<Rest<TodosConfig>>> & Partial<TodosConfig>;`;
+    const types = `export interface TodosConfig { layout?: string; other?: boolean }`;
+    const files = (text: string) => ({ 'config/types.ts': text });
+    expect(
+      shapeOf(source, files(types.replace('other?: boolean', 'other?: boolean; more?: number'))),
+    ).toBe(shapeOf(source, files(types)));
   });
 
   it('sees one reference rebound between two declarations it already reads', () => {

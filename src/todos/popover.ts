@@ -10,10 +10,12 @@
  */
 
 import type { TemplateResult } from 'lit';
+import type { ChildPart } from 'lit/directive.js';
 
 import type { Intent } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, timeFieldStep } from './due';
+import type { TodoKit } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import {
   type MoveDraft,
@@ -156,6 +158,33 @@ export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
 function listDot(session: Session, list: ListModel | undefined, blank?: string): unknown {
   const { html } = session.kit.lit;
   return html`<span class="dot" style="background:${list?.color ?? blank}"></span>`;
+}
+
+/** A picker's options, with the live value set after Lit applies their insertions and removals. */
+function listPicker({ html, repeat, Directive, directive, nothing }: TodoKit['lit']) {
+  const choose = directive(
+    class extends Directive {
+      render(_selected: string): typeof nothing {
+        return nothing;
+      }
+
+      update(part: ChildPart, [selected]: [string]): typeof nothing {
+        const select = part.parentNode;
+        if (select instanceof HTMLSelectElement && select.value !== selected)
+          select.value = selected;
+        return nothing;
+      }
+    },
+  );
+  const options = (
+    lists: readonly { readonly id: string; readonly name: string; readonly disabled?: boolean }[],
+  ) =>
+    repeat(
+      lists,
+      (list) => list.id,
+      (list) => html`<option value=${list.id} ?disabled=${list.disabled}>${list.name}</option>`,
+    );
+  return { options, choose };
 }
 
 /** A reason that is a token rather than words: the card's own, or Home Assistant's error code. */
@@ -510,6 +539,7 @@ export function itemSession(
   done?: (deleted: boolean) => void,
   moveTo?: string,
 ): TodoPopoverSession {
+  const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
@@ -1060,23 +1090,19 @@ export function itemSession(
                     update();
                   }}
                 >
-                  <option value=${listId} ?selected=${!draft.list || draft.list === listId}>
-                    ${list.name}
-                  </option>
-                  ${
-                    chosenGone
-                      ? html`<option value=${draft.list} disabled selected>
-                          ${session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list}
-                          · ${strings.unavailable}
-                        </option>`
-                      : nothing
-                  }
-                  ${(offer.kind === 'move' ? offer.targets : []).map(
-                    (each) =>
-                      html`<option value=${each.id} ?selected=${each.id === draft.list}>
-                        ${each.name}
-                      </option>`,
-                  )}
+                  ${listOptions([
+                    list,
+                    ...(chosenGone && draft.list
+                      ? [
+                          {
+                            id: draft.list,
+                            name: `${session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list} · ${strings.unavailable}`,
+                            disabled: true,
+                          },
+                        ]
+                      : []),
+                    ...(offer.kind === 'move' ? offer.targets : []),
+                  ])}${selectList(draft.list ?? listId)}
                 </select>
               </label>`
             : html`<div class="cell calendar">
@@ -1257,6 +1283,7 @@ export function addSession(
   seed: AddSeed,
   added?: (add: AddOperation) => void,
 ): TodoPopoverSession {
+  const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
@@ -1491,19 +1518,18 @@ export function addSession(
                     update();
                   }}
                 >
-                  ${
+                  ${listOptions(
                     addable
-                      ? nothing
-                      : html`<option value=${listId} disabled selected>
-                          ${list?.name ?? listId} · ${strings.unavailable}
-                        </option>`
-                  }
-                  ${choices.map(
-                    (each) =>
-                      html`<option value=${each.id} ?selected=${each.id === listId}>
-                        ${each.name}
-                      </option>`,
-                  )}
+                      ? choices
+                      : [
+                          {
+                            id: listId,
+                            name: `${list?.name ?? listId} · ${strings.unavailable}`,
+                            disabled: true,
+                          },
+                          ...choices,
+                        ],
+                  )}${selectList(listId)}
                 </select>
               </label>`
             : html`<div class="cell calendar">
