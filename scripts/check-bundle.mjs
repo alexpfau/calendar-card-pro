@@ -1498,6 +1498,64 @@ function checkCardLanguageUrls(file, ast, variant) {
         "files — the replace() entry for 'calendar-card-pro-dev' in rollup.config.mjs is what " +
         'rewrites it. A mismatch is a card that waits out its hold and then draws in English',
     );
+    return;
+  }
+
+  // The query is copied where the URL is built: in the function holding the template, or in the
+  // function the template is handed to (`siblingFileUrl`), whether the minifier inlined it or not.
+  // Scoped so, as `checkTodosImport` is, because the editor's and the to-do URL copy a query too.
+  const functions = new Map();
+  walk(ast.body, (node) => {
+    if (node.type === 'FunctionDeclaration' && node.id) functions.set(node.id.name, node);
+    if (
+      node.type === 'VariableDeclarator' &&
+      node.id?.type === 'Identifier' &&
+      /Function/.test(node.init?.type ?? '')
+    ) {
+      functions.set(node.id.name, node.init);
+    }
+  });
+  const copiesQuery = (fn) => {
+    let reads = false;
+    let copies = false;
+    walk(fn, (node) => {
+      if (isMemberNamed(node, 'search') && isNewUrl(node.object)) reads = true;
+      if (node.type === 'AssignmentExpression' && isMemberNamed(node.left, 'search')) copies = true;
+    });
+    return reads && copies;
+  };
+  const isTemplate = (node) =>
+    node?.type === 'TemplateLiteral' &&
+    node.quasis.map((quasi) => quasi.value.cooked).join('*') === expected;
+  const builders = [];
+  const visit = (node, enclosing) => {
+    if (!node || typeof node.type !== 'string') return;
+    const inner = /Function/.test(node.type) ? node : enclosing;
+    if (node.type === 'CallExpression' && node.arguments.some(isTemplate)) {
+      const callee =
+        node.callee.type === 'Identifier' ? functions.get(node.callee.name) : node.callee;
+      builders.push([inner, /Function/.test(callee?.type ?? '') ? callee : null]);
+    } else if (isTemplate(node) && !builders.some(([fn]) => fn === inner)) {
+      builders.push([inner, null]);
+    }
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (Array.isArray(value)) value.forEach((child) => visit(child, inner));
+      else if (value && typeof value.type === 'string') visit(value, inner);
+    }
+  };
+  visit(ast, null);
+  const unbusted = builders.filter(
+    ([fn, callee]) => !(fn && copiesQuery(fn)) && !(callee && copiesQuery(callee)),
+  );
+  if (builders.length === 0 || unbusted.length > 0) {
+    error(
+      `dist/${file}`,
+      `does not copy its own query onto the URL of its language files (${expected.replace(/\*/g, '<code>')}). ` +
+        'HACS serves /hacsfiles/** for a month and appends ?hacstag= to the registered resource ' +
+        'only, so a language file would never be fetched afresh after an update and would be ' +
+        'refused as stale — see cardLanguageFileUrl() in src/translations/card-language-files.ts',
+    );
   }
 }
 

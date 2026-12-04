@@ -39,12 +39,15 @@ let source: TodoLanguageSource | undefined;
 const refused = new Set<string>();
 
 /**
- * Reads languages from the card's language files from now on (`install`).
+ * Reads languages from the card's language files from now on (`install`), forgetting which
+ * tables were refused before.
  *
  * @param next - The card's source, or `undefined` for none
  */
 export function useTodoLanguages(next: TodoLanguageSource | undefined): void {
   source = next;
+  // A new source is judged afresh.
+  refused.clear();
 }
 
 /**

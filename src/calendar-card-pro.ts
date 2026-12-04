@@ -4860,9 +4860,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Holds the card's first draw until `settles` settles, or `FIRST_PAINT_HOLD` has passed since
-   * the hold began, whichever is first: one hold and one timeout, however many parts join it. A
-   * hold of 0 holds nothing. A part asked for again joins the hold as a second chance to end it, as
-   * a configuration set twice asks; a hold already ended is not begun again before the card draws.
+   * the first hold began, whichever is first: one timeout, however many parts join. A hold of 0
+   * holds nothing. A part asked for again joins the hold as a second chance to end it, as a
+   * configuration set twice asks. A part asked for after the hold ended, as a language a late
+   * `hass` names once `todos.js` is in, begins a hold again, for what is left of that timeout.
    *
    * @param part - What is waited for
    * @param settles - Settles once that part is in or refused
@@ -4875,22 +4876,25 @@ class CalendarCardPro extends LitElement {
     const cap = Constants.TIMING.FIRST_PAINT_HOLD;
     if (cap <= 0 || this.hasUpdated) return;
     if (!this._releaseFirstPaint) {
-      if (this._firstPaintHold) return;
       this._firstPaintDeadline ??= Date.now() + cap;
       const wait = this._firstPaintDeadline - Date.now();
       if (wait <= 0) return;
-      this._firstPaintHold = new Promise<void>((resolve) => {
+      // Ended at once, not once `scheduleUpdate` next looks: a part asked for in between begins a
+      // hold of its own, which that look then waits for.
+      const hold: Promise<void> = new Promise<void>((resolve) => {
         const release = () => {
           clearTimeout(timer);
           if (this._releaseFirstPaint === release) {
             this._releaseFirstPaint = undefined;
             this._firstPaintWaits.clear();
           }
+          if (this._firstPaintHold === hold) this._firstPaintHold = undefined;
           resolve();
         };
         const timer = setTimeout(release, wait);
         this._releaseFirstPaint = release;
       });
+      this._firstPaintHold = hold;
     }
     const release = this._releaseFirstPaint!;
     this._firstPaintWaits.add(part);
@@ -5043,8 +5047,13 @@ class CalendarCardPro extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     // A card removed before it drew waits for nothing: the update it holds runs now, its timer
-    // ends, and Lit is free to schedule the next.
+    // ends, and Lit is free to schedule the next. Put back before it drew, as a dashboard moving
+    // its cards between columns does, it asks for its language again under a hold of its own.
     this._releaseFirstPaint?.();
+    if (!this.hasUpdated) {
+      this._firstPaintDeadline = undefined;
+      this._languageAsked = '';
+    }
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 

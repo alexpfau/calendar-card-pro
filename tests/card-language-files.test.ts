@@ -12,7 +12,7 @@
  * Friday, November 20, 2026, 10:00 UTC. Every name is invented.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { settle } from './helpers/zero-impact';
@@ -44,7 +44,13 @@ import englishCard from '../src/translations/languages/en.json';
 import { TRANSLATIONS, getTranslations } from '../src/translations/localize';
 import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
 import englishTodos from '../src/translations/todos/en.json';
+import * as TodosLoader from '../src/utils/todos-loader';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return { ...original, loadTodos: vi.fn(original.loadTodos) };
+});
 
 vi.mock('../src/translations/intl-locale-data', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/translations/intl-locale-data')>();
@@ -483,5 +489,150 @@ describe('a card in a language it loads', () => {
     await settle([card]);
     expect(wording(card)).toBe('fr');
     expect(asked.mock.calls.map((call) => call[0])).toContain('fr');
+  });
+
+  /** A card with lists whose `todos.js` settles before Home Assistant names the language. */
+  function settledTodos(): void {
+    vi.mocked(TodosLoader.loadTodos).mockImplementation(() =>
+      Promise.reject(new Error('todos.js settled here')),
+    );
+    onTestFinished(() => {
+      vi.mocked(TodosLoader.loadTodos).mockReset();
+    });
+  }
+
+  it('holds for a language Home Assistant names after todos.js has settled', async () => {
+    settledTodos();
+    const files = heldFiles();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const frames: string[] = [];
+    const updated = card.updated.bind(card);
+    card.updated = (changed) => {
+      updated(changed);
+      frames.push(wording(card));
+    };
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      todo_lists: ['todo.chores'],
+    });
+    // todos.js has settled and its hold ended before Home Assistant is set.
+    await Promise.resolve();
+    await Promise.resolve();
+    card.hass = home('de');
+    document.body.appendChild(card);
+    await settle([]);
+    expect(files.importer).toHaveBeenCalledOnce();
+    expect(frames).toEqual([]);
+
+    await files.release('de');
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(wording(card)).toBe('de');
+    expect(frames).not.toContain('en');
+  });
+
+  it('holds for a language set in the same configuration that drops its lists', async () => {
+    vi.mocked(TodosLoader.loadTodos).mockImplementation(() => new Promise(() => undefined));
+    onTestFinished(() => {
+      vi.mocked(TodosLoader.loadTodos).mockReset();
+    });
+    const files = heldFiles();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const frames: string[] = [];
+    const updated = card.updated.bind(card);
+    card.updated = (changed) => {
+      updated(changed);
+      frames.push(wording(card));
+    };
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      todo_lists: ['todo.chores'],
+    });
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language: 'de' });
+    card.hass = home('en');
+    document.body.appendChild(card);
+    await settle([]);
+    expect(files.importer).toHaveBeenCalledOnce();
+    expect(frames).toEqual([]);
+
+    await files.release('de');
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(wording(card)).toBe('de');
+    expect(frames).not.toContain('en');
+  });
+
+  it('holds for a language asked for after a move to English ended the wait', async () => {
+    const files = heldFiles();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const frames: string[] = [];
+    const updated = card.updated.bind(card);
+    card.updated = (changed) => {
+      updated(changed);
+      frames.push(wording(card));
+    };
+    for (const language of ['de', 'en', 'fr']) {
+      card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language });
+    }
+    card.hass = home('en');
+    document.body.appendChild(card);
+    await settle([]);
+    expect(frames).toEqual([]);
+
+    await files.release('fr');
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(wording(card)).toBe('fr');
+    expect(frames).not.toContain('en');
+  });
+
+  it('never holds past the one timeout, however many holds begin', async () => {
+    const files = heldFiles();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const frames: string[] = [];
+    const updated = card.updated.bind(card);
+    card.updated = (changed) => {
+      updated(changed);
+      frames.push(wording(card));
+    };
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language: 'de' });
+    card.hass = home('en');
+    document.body.appendChild(card);
+    await settle([]);
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.FIRST_PAINT_HOLD / 2);
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language: 'en' });
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language: 'fr' });
+    await settle([]);
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.FIRST_PAINT_HOLD / 2 - 1);
+    expect(frames).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await settle([card]);
+    expect(frames.length).toBeGreaterThan(0);
+    void files;
+  });
+
+  it('holds again for its language when put back before it drew, as a dashboard moves cards', async () => {
+    const files = heldFiles();
+    const { card, frames } = recorded({ language: 'de' }, home('en'));
+    document.body.appendChild(card);
+    await settle([]);
+    card.remove();
+    await settle([]);
+    frames.length = 0;
+    document.body.appendChild(card);
+    await settle([]);
+    expect(frames.filter((frame) => frame !== 'none')).toEqual([]);
+
+    await files.release('de');
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(wording(card)).toBe('de');
+    expect(files.importer).toHaveBeenCalledOnce();
   });
 });
