@@ -17,17 +17,7 @@ const EDITOR_TAG = 'pick-test-editor';
 if (!customElements.get(EDITOR_TAG))
   customElements.define(EDITOR_TAG, class extends CalendarCardProEditor {});
 
-interface Card extends HTMLElement {
-  setConfig(config: unknown): void;
-  hass: Types.Hass;
-  preview: boolean;
-  events: Types.CalendarEventData[];
-  isInitialLoad: boolean;
-  config: Types.Config;
-  updateEvents(): Promise<void>;
-  updateComplete: Promise<boolean>;
-}
-
+type Card = HTMLElementTagNameMap['calendar-card-pro-dev'];
 type Editor = CalendarCardProEditor & { updateComplete: Promise<boolean> };
 
 // Nothing a List-or-other-layout migration would ask about, so the editor opens on its overview.
@@ -39,7 +29,7 @@ const CONFIG = {
 };
 
 async function makeCard(config: Record<string, unknown>, preview = true): Promise<Card> {
-  const card = document.createElement('calendar-card-pro-dev') as Card;
+  const card = document.createElement('calendar-card-pro-dev');
   vi.spyOn(card, 'updateEvents').mockResolvedValue();
   card.setConfig(config);
   card.preview = preview;
@@ -71,6 +61,7 @@ async function makeCard(config: Record<string, unknown>, preview = true): Promis
 async function dialog(
   options: {
     preview?: boolean;
+    editMode?: boolean;
     section?: boolean;
     card?: Record<string, unknown>;
     editor?: Record<string, unknown>;
@@ -85,6 +76,7 @@ async function dialog(
   holder.attachShadow({ mode: 'open' }).append(editor);
   const wrap = document.createElement('div');
   const card = await makeCard(options.card ?? CONFIG, options.preview ?? true);
+  if (options.editMode) card.editMode = true;
   wrap.append(card);
   if (options.section) {
     const section = document.createElement('div');
@@ -137,6 +129,70 @@ afterEach(() => {
 });
 
 describe('Pick From Preview', () => {
+  it('pairs temporary switching, yields to scoped editing and the picker, and focuses the authored layout', async () => {
+    const config = {
+      ...CONFIG,
+      config_version: 6,
+      view: 'list',
+      toolbar: { show: true, view_switcher: true, view_switcher_layouts: ['list', 'month'] },
+    };
+    const { editor, card, wrap } = await dialog({ card: config, editor: config, editMode: true });
+    const changed = vi.fn();
+    editor.addEventListener('config-changed', changed);
+    const press = async (target: Card, view: string) => {
+      const root = target.shadowRoot!;
+      target['_handleWidthMeasured'](1000);
+      await settle(editor, target);
+      root.querySelector<HTMLElement>(`.view-switcher-segment[data-view="${view}"]`)!.click();
+      await settle(editor, target);
+    };
+    await press(card, 'month');
+    expect(card.effectiveView).toBe('month');
+
+    $(editor, '[data-focus="nav:full_size"]')!.click();
+    await settle(editor, card);
+    expect(card.effectiveView).toBe('grid');
+    expect(card.shadowRoot!.querySelector('.layout-preview-note button')).toBeNull();
+    $(editor, '[data-focus="back-top"]')!.click();
+    await settle(editor, card);
+
+    await press(card, 'month');
+    expect(card.effectiveView).toBe('month');
+    // Even the authored layout's page has precedence over a temporary choice.
+    $(editor, '[data-focus="layout:list"]')!.click();
+    await settle(editor, card);
+    expect(card.effectiveView).toBe('list');
+    expect(card.shadowRoot!.querySelector('.layout-preview-note button')).toBeNull();
+    $(editor, '[data-focus="back-top"]')!.click();
+    await settle(editor, card);
+
+    await press(card, 'month');
+    expect(card.effectiveView).toBe('month');
+    const link = [
+      ...card.shadowRoot!.querySelectorAll<HTMLButtonElement>('.layout-preview-note button'),
+    ].find((button) => button.textContent?.trim() === 'Change Starting Layout')!;
+    link.click();
+    await settle(editor, card);
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-focus="view:list"]'));
+    expect(card.effectiveView).toBe('month');
+
+    const replacement = await makeCard(config);
+    replacement.editMode = true;
+    wrap.replaceChildren(replacement);
+    await settle(editor, replacement);
+    expect(replacement.effectiveView).toBe('list');
+    pickButton(editor)!.click();
+    await settle(editor, replacement);
+    const switcher = replacement.shadowRoot!.querySelector<HTMLElement>(
+      '.view-switcher-pill, .view-switcher-segment[data-view="month"]',
+    )!;
+    fire(switcher, 'click');
+    await settle(editor, replacement);
+    expect(replacement.effectiveView).toBe('list');
+    expect(replacement.shadowRoot!.querySelector('dialog.layout-menu[open]')).toBeNull();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
   it('draws no button where the dialog shows no preview of the card', async () => {
     const { editor } = await dialog({ preview: false });
     expect(pickButton(editor)).toBeNull();

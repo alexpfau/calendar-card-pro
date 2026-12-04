@@ -19,12 +19,14 @@ import { computeColumnThresholdPx } from './helpers/view-oracle';
 import { expectTapControl } from './tap-control';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
+import type { LayoutPreviewControls } from '../src/config/layout-preview';
 import type * as Types from '../src/config/types';
 import {
   computeColumnThresholdPxFor,
   resolveColumnFit,
   resolveColumnFitIfPicked,
 } from '../src/config/view';
+import { renderLayoutPreviewNote } from '../src/rendering/editor/views/layout-preview';
 import { cardStyles } from '../src/rendering/styles';
 import { VIEW_PICTOGRAMS } from '../src/rendering/view-pictograms';
 import {
@@ -83,15 +85,180 @@ const WIDE = 1400;
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: unknown): void;
+  setLayoutPreviewControls(controls?: LayoutPreviewControls): void;
   hass?: unknown;
   isInitialLoad: boolean;
   preview: boolean;
   editMode: boolean;
+  requestUpdate(): void;
+  updateEvents(): Promise<void>;
   readonly effectiveView: Types.EffectiveView;
+  readonly effectiveConfig: Types.Config;
   readonly requestedView: Types.EffectiveView;
   _columnCount: number;
   readonly updateComplete: Promise<boolean>;
 }
+
+const previewControls: LayoutPreviewControls = {
+  addUnavailable: 'Add is unavailable in preview',
+  renderNote: renderLayoutPreviewNote,
+  layouts: {
+    status: (start) => `Starting layout stays ${start}.`,
+    fallback: (layout) => `${layout} does not fit here.`,
+    reset: 'Reset preview',
+    startingLayout: 'Change Starting Layout',
+    openStartingLayout: vi.fn(),
+  },
+};
+
+describe('layout trial in the paired editor preview', () => {
+  it('keeps a temporary choice out of storage and YAML, and resets it with the preview', async () => {
+    const raw = configFor({
+      toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', 'column'] },
+    });
+    const card = await mount(raw, { flag: 'preview' });
+    card.editMode = true;
+    await measure(card, WIDE);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('list'); // Unpaired picker preview, even with both flags.
+
+    card.setLayoutPreviewControls(previewControls);
+    await card.updateEvents();
+    callApi.mockClear();
+    const storage = vi.spyOn(Storage.prototype, 'setItem');
+    const removeStorage = vi.spyOn(Storage.prototype, 'removeItem');
+    const configure = vi.spyOn(card, 'setConfig');
+    const emitted = vi.fn();
+    card.addEventListener('config-changed', emitted);
+    card.addEventListener('show-dialog', emitted);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('column');
+    expect(card.requestedView).toBe('list');
+    expect(
+      card.shadowRoot!.querySelector('.layout-preview-note [role="status"]')!.textContent,
+    ).toContain('Starting layout stays list.');
+    const add = card.shadowRoot!.querySelector<HTMLButtonElement>('.add-event-button')!;
+    expect(add.getAttribute('aria-label')).toBe('Add is unavailable in preview');
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    add.click();
+    const reset = [...card.shadowRoot!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Reset preview',
+    )!;
+    reset.focus();
+    reset.click();
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+    expect(card.shadowRoot!.activeElement).toBe(segment(card, 'list'));
+    expect(storage).not.toHaveBeenCalled();
+    expect(removeStorage).not.toHaveBeenCalled();
+    expect(configure).not.toHaveBeenCalled();
+    expect(emitted).not.toHaveBeenCalled();
+    expect(handleAction).not.toHaveBeenCalled();
+    expect(callApi).not.toHaveBeenCalled();
+
+    await press(card, 'column');
+    card.setConfig(raw);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+
+    await press(card, 'column');
+    card.remove();
+    document.body.append(card);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+  });
+
+  it('uses the real fit, but does not strand a third day behind disabled paging', async () => {
+    const raw = configFor({
+      days_to_show: 3,
+      list: { days_to_show: 1 },
+      column: { min_days_to_show: 2 },
+      toolbar: { ...SWITCHER_ONLY, navigation: true, view_switcher_layouts: ['list', 'column'] },
+    });
+    expect(resolveColumnFitIfPicked('column', raw, NARROW)).toEqual({ view: 'column', columns: 2 });
+    const card = await mount(raw, { flag: 'preview' });
+    card.editMode = true;
+    card.setLayoutPreviewControls(previewControls);
+    await measure(card, NARROW);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('list');
+    expect(card.effectiveConfig.days_to_show).toBe(3);
+    expect(
+      card.shadowRoot!.querySelector('.layout-preview-note [role="status"]')!.textContent,
+    ).toContain('column does not fit here.');
+    await measure(card, WIDE);
+    expect(drawnView(card)).toBe('column');
+    expect(
+      card.shadowRoot!.querySelector('.layout-preview-note [role="status"]')!.textContent,
+    ).not.toContain('does not fit');
+  });
+
+  it.each(['preview', 'editMode'] as const)(
+    'retires pairing when the %s flag clears',
+    async (flag) => {
+      const card = await mount({ toolbar: SWITCHER_AND_ADD }, { flag: 'preview' });
+      card.editMode = true;
+      card.setLayoutPreviewControls(previewControls);
+      await measure(card, WIDE);
+      await press(card, 'column');
+      expect(drawnView(card)).toBe('column');
+
+      card[flag] = false;
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('list');
+      expect(card.shadowRoot!.querySelector('.layout-preview-note')).toBeNull();
+      card[flag] = true;
+      await card.updateComplete;
+      await press(card, 'column');
+      expect(drawnView(card)).toBe('list'); // The flags alone do not grant the capability back.
+
+      card.preview = card.editMode = false;
+      await card.updateComplete;
+      const add = card.shadowRoot!.querySelector<HTMLButtonElement>('.add-event-button')!;
+      expect(add.getAttribute('aria-label')).toBe('Add event');
+      expect(add.hasAttribute('aria-disabled')).toBe(false);
+      const opened = vi.fn();
+      card.addEventListener('show-dialog', opened);
+      add.click();
+      expect(opened).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps the collapsed layout menu open through an ordinary preview redraw', async () => {
+    const card = await mount({ toolbar: SWITCHER_AND_ADD }, { flag: 'preview' });
+    card.editMode = true;
+    card.setLayoutPreviewControls(previewControls);
+    await measure(card, 200);
+    const root = card.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
+    expect(root.querySelector('dialog.layout-menu[open]')).not.toBeNull();
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(root.querySelector('dialog.layout-menu[open]')).not.toBeNull();
+    card.editMode = false;
+    await card.updateComplete;
+    expect(root.querySelector('dialog.layout-menu[open]')).toBeNull();
+  });
+
+  it('does not advertise a layout trial for the minimal To-dos switcher', async () => {
+    const card = await mount({}, { flag: 'preview' });
+    card.setConfig({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+      toolbar: { show: true, view_switcher: false },
+    });
+    card.editMode = true;
+    card.setLayoutPreviewControls(previewControls);
+    await measure(card, WIDE);
+    const root = card.shadowRoot!;
+    expect(root.querySelector('.view-switcher[data-minimal]')).not.toBeNull();
+    expect(root.querySelector('.layout-preview-note')?.textContent).toContain(
+      'Add is unavailable in preview',
+    );
+    expect(root.querySelector('.layout-preview-note [role="status"]')).toBeNull();
+    expect(root.querySelector('.layout-preview-note button')).toBeNull();
+  });
+});
 
 /** Records what the card asks of `ResizeObserver`, and hands back its callback. */
 class RecordingResizeObserver {
@@ -378,15 +545,29 @@ describe('the view switcher', () => {
     ['an arrow', (card: CardUnderTest) => part(card, '.date-navigation-segment')],
     // The arrows stand 4px apart, one group: a press between two is a near miss on it.
     ['the gap between two arrows', (card: CardUnderTest) => part(card, '.date-navigation')],
+    ['Reset preview', undefined],
+    ['Change Starting Layout', undefined],
   ])(
     "never runs the card's tap action from %s, while the rest of the card still does",
     async (_name, target) => {
       const card = await mount({ toolbar: { show: true }, tap_action: { action: 'more-info' } });
       await measure(card, WIDE);
-      const el = target(card);
+      if (!target) {
+        card.preview = card.editMode = true;
+        card.setLayoutPreviewControls(previewControls);
+        await card.updateComplete;
+        await press(card, 'month');
+      }
+      const el = target
+        ? target(card)
+        : [
+            ...card.shadowRoot!.querySelectorAll<HTMLButtonElement>('.layout-preview-note button'),
+          ].find((button) => button.textContent?.trim() === _name)!;
       // Nothing above the card may take the press for a tap on the card either.
       const clicksOnHost = vi.fn();
+      const pointerDownOnHost = vi.fn();
       card.addEventListener('click', clicksOnHost);
+      card.addEventListener('pointerdown', pointerDownOnHost);
 
       dispatchPointer(el, 'pointerdown');
       dispatchPointer(el, 'pointerup');
@@ -394,11 +575,17 @@ describe('the view switcher', () => {
       await card.updateComplete;
       expect(handleAction).not.toHaveBeenCalled();
       expect(clicksOnHost).not.toHaveBeenCalled();
+      expect(pointerDownOnHost).not.toHaveBeenCalled();
 
       // The control: the same press on the events reaches the card's gesture.
+      if (!target) {
+        card.preview = card.editMode = false;
+        await card.updateComplete;
+      }
       const content = card.shadowRoot!.querySelector('.content-container')!;
       dispatchPointer(content, 'pointerdown');
       dispatchPointer(content, 'pointerup');
+      expect(pointerDownOnHost).toHaveBeenCalledOnce();
       expect(handleAction).toHaveBeenCalledOnce();
     },
   );
