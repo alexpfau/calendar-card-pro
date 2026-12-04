@@ -10,6 +10,12 @@
     "few": "{count} restante",
     "other": "{count} de restante"
   },
+  "overdueShowMore": {
+    "one": "Arată încă {count} restantă",
+    "few": "Arată încă {count} restante",
+    "other": "Arată încă {count} de restante"
+  },
+  "overdueShowLess": "Arată mai puține",
   "todoCount": {
     "one": "{count} sarcină",
     "few": "{count} sarcini",

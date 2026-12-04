@@ -9,6 +9,11 @@
     "one": "{count} vencida",
     "other": "{count} vencidas"
   },
+  "overdueShowMore": {
+    "one": "Mostrar {count} vencida más",
+    "other": "Mostrar {count} vencidas más"
+  },
+  "overdueShowLess": "Mostrar menos",
   "todoCount": {
     "one": "{count} tarea",
     "other": "{count} tareas"

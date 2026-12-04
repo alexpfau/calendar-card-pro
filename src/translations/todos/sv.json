@@ -9,6 +9,11 @@
     "one": "{count} försenad",
     "other": "{count} försenade"
   },
+  "overdueShowMore": {
+    "one": "Visa {count} försenad till",
+    "other": "Visa {count} försenade till"
+  },
+  "overdueShowLess": "Visa färre",
   "todoCount": {
     "one": "{count} uppgift",
     "other": "{count} uppgifter"

@@ -9,6 +9,11 @@
     "one": "{count} überfällig",
     "other": "{count} überfällig"
   },
+  "overdueShowMore": {
+    "one": "{count} weitere überfällige anzeigen",
+    "other": "{count} weitere überfällige anzeigen"
+  },
+  "overdueShowLess": "Weniger anzeigen",
   "todoCount": {
     "one": "{count} Aufgabe",
     "other": "{count} Aufgaben"

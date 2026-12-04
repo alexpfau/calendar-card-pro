@@ -96,8 +96,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The printer's text, declaration trees, and the trees with resolved references and inference.
   // The kit was the same at v7.0.0-beta.1 under all three readers.
   33: ['7cc1514290b720f8', 'a8dc05c10cbdf44b', '0360c7ebf625b90c'],
+  // Today's Overdue disclosure strings (backlog item 595).
+  34: ['e06395333ea0e694'],
   // The to-do strings arrive in the card's language file, handed over unread (backlog item 686).
-  34: ['1bbad1ff45ffa6b7'],
+  35: ['56201a0f69b83556'],
 };
 
 describe('the kit version', () => {
