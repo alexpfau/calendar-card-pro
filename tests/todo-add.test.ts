@@ -526,6 +526,13 @@ describe('the add form shared with a to-do', () => {
       modeButton(root, 'To-do').click();
       await settle([popover, card]);
       expect(steps()).toEqual([String(minutes * 60)]);
+      // A minute typed off the step: the field steps by single minutes, and keeps it.
+      const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+      time.value = '10:07';
+      time.dispatchEvent(new Event('input'));
+      await settle([popover, card]);
+      const typed = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+      expect([typed.value, typed.getAttribute('step')]).toEqual(['10:07', '60']);
     },
   );
 

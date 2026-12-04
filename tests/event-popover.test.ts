@@ -587,6 +587,12 @@ describe('saving and closing', () => {
         (each) => each.value,
       );
     expect(times()).toEqual(['18:47', '19:47']);
+    // A field off the step steps by single minutes, so no picker offers it only times it lacks.
+    expect(
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map((each) =>
+        each.getAttribute('step'),
+      ),
+    ).toEqual(['60', '60']);
     // Another field changed: the times are written as stored, never moved onto a step.
     await type('textarea.title', 'Swim lesson');
     save(el);
@@ -605,7 +611,7 @@ describe('saving and closing', () => {
     await el.updateComplete;
     endTime.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(endTime.value).toBe('17:02');
+    expect([endTime.value, endTime.getAttribute('step')]).toEqual(['17:02', '60']);
     save(el);
     expect(writes()[0].event).toMatchObject({
       dtstart: '2026-11-03T16:00:00Z',

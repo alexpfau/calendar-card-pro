@@ -149,3 +149,18 @@ export function nextBoundary(dues: Iterable<Due>, now: number): number {
   }
   return Math.min(next - now, LONGEST_TIMER);
 }
+
+/**
+ * The `step` attribute of a to-do's time field, in seconds: `minute_step`, or a minute while the
+ * field holds a minute off it, so a time off the step shows and saves as it is. The twin of
+ * `config/minute-step.ts` › `fieldStep`, which `todos.js` may not import; `tests/minute-step.test.ts`
+ * holds the two equal.
+ *
+ * @param value - What the field holds, `HH:mm`, or empty
+ * @param minuteStep - The card's `minute_step`, already validated
+ * @returns The step in seconds
+ */
+export function timeFieldStep(value: string, minuteStep: number): number {
+  const minutes = /^\d{2}:(\d{2})/.exec(value)?.[1];
+  return minutes !== undefined && Number(minutes) % minuteStep !== 0 ? 60 : minuteStep * 60;
+}

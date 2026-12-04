@@ -499,10 +499,11 @@ minute_step: 15
 | ------------- | ------ | ------- | --------------------------------------------------------------------------------- |
 | `minute_step` | number | `5`     | Minutes per step of every time field the card draws: `1`, `5`, `10`, `15` or `30` |
 
-- Any minute can still be typed. An event already at 18:47 shows 18:47 and keeps it when you save
-  another change; only a time you change moves.
-- The time pickers of Chrome, Edge and Firefox on a computer follow it, and so do kiosk browsers
-  built on Chrome. In Chrome and Edge the arrow keys move the minutes by a step as well.
+- Any minute can still be typed. A time off the step, such as an event already at 18:47, keeps its
+  field to single minutes until it is back on a step, so it shows and saves as it is.
+- On a computer, the time pickers of Firefox, and of Chrome and Edge from version 156, follow it.
+  In Chrome and Edge the arrow keys move the minutes by a step too, in older versions as well, so
+  a kiosk browser built on an older Chrome steps by it only with the arrow keys.
 - The time wheels on an iPhone or an iPad, and the pickers on Android, always show every minute,
   in the browser and in the Home Assistant app alike. So does Safari on a Mac, which has no picker,
   only the typed field.

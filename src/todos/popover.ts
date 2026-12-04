@@ -13,7 +13,7 @@ import type { TemplateResult } from 'lit';
 
 import type { Intent } from './checkoff';
 import { isComposing } from './composition';
-import { type Due, NO_DUE } from './due';
+import { type Due, NO_DUE, timeFieldStep } from './due';
 import type { ListModel, Model, RowModel } from './model';
 import {
   type MoveDraft,
@@ -389,7 +389,7 @@ function dueEditor(
                   (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
                         type="time"
-                        step=${parts.session.host.config().minute_step * 60}
+                        step=${timeFieldStep(draft.time, parts.session.host.config().minute_step)}
                         class=${blank(draft.time)}
                         aria-label=${strings.time}
                         aria-required=${needsTime ? 'true' : nothing}

@@ -2184,8 +2184,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   allow_event_delete: 'Allow Deleting Events',
   'allow_event_delete.helper': "Offers Delete in an event's details, on calendars that support it.",
   // Every time field the card draws, an event's start and end and a to-do's due time. The picker's
-  // minute column follows it in Chrome, Edge and Firefox on a computer; iOS and Android pickers
-  // show every minute, which the docs say and the helper leaves to them.
+  // minute column follows it in Firefox, and Chrome and Edge from 156, on a computer; iOS and
+  // Android pickers show every minute, which the docs say and the helper leaves to them.
   minute_step: 'Minute Steps',
   'minute_step.aliases': 'time step',
   'minute_step.helper':

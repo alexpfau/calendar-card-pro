@@ -21,7 +21,7 @@
 import type { TemplateResult } from 'lit';
 
 import { isComposing } from './composition';
-import { type Due, NO_DUE, dueState } from './due';
+import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import {
   ICON_CHECK,
   ICON_CLOCK,
@@ -1124,7 +1124,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const blank = whole(which, start) ? '' : ' todo-blank';
     return html`<input
       type=${which}
-      step=${which === 'time' ? host.config().minute_step * 60 : nothing}
+      step=${which === 'time' ? timeFieldStep(start, host.config().minute_step) : nothing}
       class=${`todo-picker todo-add-${which}${blank}`}
       .value=${start}
       aria-label=${label}
