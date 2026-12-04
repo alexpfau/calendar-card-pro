@@ -807,7 +807,7 @@
 <div class="content-container">
   #comment "?lit$#$"
   #text "\n    "
-  <div class="column-grid with-lanes" style="--calendar-card-column-gap: 10px; --calendar-card-column-header-gap: 8px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; column-gap: 10px; grid-template-columns: 72px repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto repeat(2, auto)">
+  <div class="column-grid with-lanes" style="--calendar-card-column-gap: 10px; --calendar-card-column-header-gap: 8px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; --todo-day-rule-width: 1px; column-gap: 10px; grid-template-columns: 72px repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto repeat(2, auto)">
     #text "\n      "
     #comment "?lit$#$"
     <span class="lane-band" aria-hidden="true">
