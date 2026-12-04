@@ -45,6 +45,8 @@ export class Session {
   private shownMemo?: { model: Model; hidden: string; shown: Model };
   /** The filter's hidden lists as `noticeFilter` last saw them. */
   private filterKey?: string;
+  /** The lists the viewer's conditions hid at the last sync (`goneKey`); none before it. */
+  private syncedGone?: string;
   private listsMemo?: {
     from: unknown;
     config: unknown;
@@ -104,12 +106,38 @@ export class Session {
     const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.gone()].join('\n')}`;
     const changed = this.filterKey !== undefined && this.filterKey !== key;
     this.filterKey = key;
+    this.syncGone();
     if (changed) for (const watcher of [...this.filterWatchers]) watcher();
   }
 
-  /** Reconciles the host's leases with its lists and `hass`. */
+  /** The lists the viewer's conditions hide, as a key, in any order. */
+  private goneKey(): string {
+    return [...this.gone()].sort().join('\n');
+  }
+
+  /**
+   * Syncs again where the lists the viewer's conditions hide moved since the last sync, so a list
+   * hidden is let go of and one shown again is taken up before anything draws it: asked before
+   * every model is built, which a render builds before the host's `updated` would sync.
+   */
+  private syncGone(): void {
+    if (this.syncedGone !== undefined && this.syncedGone !== this.goneKey()) this.sync();
+  }
+
+  /**
+   * Reconciles the host's leases with its lists and `hass`, without those the viewer's visibility
+   * conditions hide (backlog item 671): nothing draws them, so nothing is subscribed for them, and
+   * nothing of them is kept for the next page. One that shows again, a time or a screen condition
+   * turning, is subscribed again, starting from what was kept while it last showed.
+   */
   sync(): void {
-    this.consumer.update(this.host.hass(), this.host.setup().lists);
+    const gone = this.gone();
+    this.syncedGone = this.goneKey();
+    const lists = this.host.setup().lists;
+    this.consumer.update(
+      this.host.hass(),
+      gone.size === 0 ? lists : lists.filter((listId) => !gone.has(listId)),
+    );
   }
 
   /** The lists as configured, normalized, and the `todos:` block; the overlay's are its opener's. */
@@ -214,6 +242,7 @@ export class Session {
    * @returns The model
    */
   model(): Model {
+    this.syncGone();
     const now = Date.now();
     const hass = this.host.hass();
     const config = this.host.config();

@@ -44,6 +44,8 @@ export interface FakeOptions {
    * apart from another's; null for none. Each fake is a Home Assistant of its own by default.
    */
   url?: string | null;
+  /** The id of the user signed in, `hass.user.id`; none by default. */
+  user?: string;
 }
 
 let fakes = 0;
@@ -149,6 +151,7 @@ export function fakeTodoHass(options: FakeOptions = {}) {
     states,
     config: { version: options.version ?? '2026.11.0' },
     ...(url === null ? {} : { auth: { data: { hassUrl: url } } }),
+    ...(options.user === undefined ? {} : { user: { id: options.user } }),
     connection,
     callApi: () => Promise.reject(new Error('callApi')),
     callService: () => {},

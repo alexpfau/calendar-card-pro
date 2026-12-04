@@ -58,6 +58,13 @@ export const CACHE = {
   RETRY_INITIAL_SECONDS: 60,
 
   EVENT_CACHE_KEY_PREFIX: 'cache_data_',
+
+  /**
+   * Each to-do list's last snapshot, for a card with lists to draw on its first frame
+   * (`src/todos/cache.ts`). Not a prefix of `EVENT_CACHE_KEY_PREFIX`, whose keys a calendar write
+   * walks (`expireStoredCalendars`).
+   */
+  TODO_CACHE_KEY_PREFIX: 'cache_todos_',
 };
 
 export const LOGGING = {
@@ -241,6 +248,14 @@ export const TIMING = {
    * stylesheet's fade lasts as long; only then does the button take its U-turn back, unseen.
    */
   RESET_FADE: 200,
+
+  /**
+   * The longest a card with to-do lists waits for `todos.js` before it draws for the first time
+   * (`scheduleUpdate`), so it appears once, its to-dos from the cache with its events, rather than
+   * drawing its events and growing as its to-dos land. The file is in memory well before this on
+   * any load measured; a load slower than this draws without it, as before, its to-dos following.
+   */
+  TODOS_FIRST_PAINT_HOLD: 1500,
 
   /**
    * Trailing delay, in milliseconds, between the last width measurement and acting on it.

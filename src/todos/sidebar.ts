@@ -108,6 +108,24 @@ interface Readings {
 const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolean }>();
 
 /**
+ * An element's size read from the layout at once, as the sidebar's observer would report it: the
+ * scroller's content box, which its rows share out and which, without padding or a border, is its
+ * client box, a scrollbar left out as the observer leaves it out; any other element's border box.
+ * Rounded to whole pixels for the scroller, or scaled with a transformed card: the observer's
+ * first report, in the same frame, corrects either.
+ *
+ * @param element - The sidebar, its scroller or a probe
+ * @returns Its inline and block size
+ */
+function boxOf(element: Element): { inline: number; block: number } {
+  if (element.classList.contains('todo-sb-scroll')) {
+    return { inline: element.clientWidth, block: element.clientHeight };
+  }
+  const rect = element.getBoundingClientRect();
+  return { inline: rect.width, block: rect.height };
+}
+
+/**
  * Whether two fits draw alike.
  *
  * @param a - One fit
@@ -192,6 +210,8 @@ export function createSidebar(
    * while it was closed.
    */
   let measuredHere = false;
+  /** Whether the observer has reported since this sidebar was made. */
+  let reported = false;
   let plan: Plan | undefined;
   /** Whether the last plan's fit changed with the to-dos rather than with a measurement. */
   let easeFit = false;
@@ -1722,7 +1742,19 @@ export function createSidebar(
                 : (box?.blockSize ?? entry.contentRect.height),
             });
           }
-          schedule();
+          // Committed as reported, after layout and before this frame is painted, until the
+          // sidebar is measured and once more for the observer's first report, so it shows its
+          // rows in the frame that first lays it out and a reading taken at once (`boxOf`) is
+          // corrected in that frame where the observer reads the layout otherwise; later ones
+          // wait for the next frame, together.
+          if (measuredHere && reported) {
+            schedule();
+          } else {
+            reported = true;
+            cancelFrame?.();
+            cancelFrame = undefined;
+            commit();
+          }
         });
       }
       for (const element of observed) {
@@ -1736,6 +1768,17 @@ export function createSidebar(
         if (observed.has(element)) continue;
         observed.add(element);
         observer?.observe(element);
+      }
+      // The first reading taken at once where the sidebar is laid out already, before this frame
+      // is painted, so it shows its rows in its first frame rather than one frame unseen and the
+      // next whole (backlog item 690). The observer's own first report follows and corrects it
+      // where the layout reads otherwise, a scaled card's among them; a sidebar Home Assistant
+      // has not laid out yet reads nothing here, and its first report is committed at once.
+      if (!measuredHere) {
+        for (const element of watched) if (!sizes.has(element)) sizes.set(element, boxOf(element));
+        cancelFrame?.();
+        cancelFrame = undefined;
+        commit();
       }
       // A "+N more" that had focus and is a route no more hands it to its block's route, else
       // its heading, as a row's leaving does.

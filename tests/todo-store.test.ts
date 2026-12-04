@@ -8,6 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
+import { CACHE, VERSION } from '../src/config/constants';
+import { CACHE as TODO_CACHE, todoCacheKey } from '../src/todos/cache';
 import { NO_DUE } from '../src/todos/due';
 import {
   FALLBACK_READ,
@@ -33,7 +35,11 @@ beforeEach(() => {
   Logger.warn.mockClear();
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  // Each test is a page of its own: none starts from the snapshots another kept (`cache.ts`).
+  localStorage.clear();
+});
 
 /** A store with one card holding the given lists. */
 function setup(lists: Record<string, string> = { [CHORES]: '1' }, options = {}) {
@@ -271,6 +277,23 @@ describe('leases', () => {
   });
 });
 
+describe('a list another consumer holds already', () => {
+  it('is told to a consumer taking it up, which has nothing new to wait for', async () => {
+    const { fake, store } = setup();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+
+    const told: TodoChange[] = [];
+    const later = store.consume((change) => told.push(change));
+    later.update(fake.hass, [CHORES]);
+    expect(told).toEqual([{ listId: CHORES, added: [], changed: [], removed: [] }]);
+    expect(later.list(CHORES)).toMatchObject({ status: 'ready', fresh: true });
+    // Held already, it is not told again.
+    later.update(fake.hass, [CHORES]);
+    expect(told).toHaveLength(1);
+  });
+});
+
 describe('availability and freshness', () => {
   it('is loading until the subscription delivers, and a fresh [] is ready and empty', async () => {
     const { fake, card } = setup();
@@ -300,6 +323,190 @@ describe('availability and freshness', () => {
     card.update(fake.withState(CHORES, listState(CHORES, '0')), [CHORES]);
     await settle();
     expect(fake.of(CHORES)).toHaveLength(1);
+  });
+});
+
+describe('the snapshots an earlier page kept', () => {
+  /** One Home Assistant and one user, across the pages of a test. */
+  const HOME = { url: 'http://home.local:8123', user: 'anna' };
+  const SCOPE = `${HOME.url}|${HOME.user}`;
+
+  /** A page of that Home Assistant holding the list, its options laid over it. */
+  const page = (options: Record<string, unknown> = {}) =>
+    setup({ [CHORES]: '1' }, { ...HOME, ...options });
+
+  /** A page that holds the list long enough for its subscription to deliver once. */
+  async function earlierPage(items: unknown[]) {
+    const { fake, card } = page();
+    await settle();
+    fake.push(CHORES, items);
+    card.release();
+  }
+
+  it('draws a list at once from the last snapshot, ready but never fresh', async () => {
+    await earlierPage([pushed('a', 'Water the plants'), pushed('b', 'Feed the cat')]);
+
+    const { fake, card } = page();
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', fresh: false, seq: 0 });
+    expect(card.list(CHORES)?.items.map((item) => item.summary)).toEqual([
+      'Water the plants',
+      'Feed the cat',
+    ]);
+    // Nothing is written on the kept items: a write waits for the subscription to deliver.
+    expect(card.ops?.listGate(CHORES, 0)).toBe('lease');
+    expect(card.ops?.itemGate(CHORES, 'a', 0)).toBe('lease');
+    await settle();
+    expect(fake.of(CHORES)).toHaveLength(1);
+  });
+
+  it('tells only what changed meanwhile once the subscription delivers', async () => {
+    await earlierPage([pushed('a', 'Water the plants'), pushed('b', 'Feed the cat')]);
+
+    const { fake, card, changes } = page();
+    await settle();
+    changes.length = 0;
+    fake.push(CHORES, [pushed('a', 'Water the plants'), pushed('b', 'Feed the cat')]);
+    expect(changes).toEqual([{ listId: CHORES, added: [], changed: [], removed: [] }]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', fresh: true, seq: 1 });
+
+    fake.push(CHORES, [pushed('a', 'Water the plants'), pushed('c', 'Bake bread')]);
+    expect(changes[changes.length - 1]).toEqual({
+      listId: CHORES,
+      added: ['c'],
+      changed: [],
+      removed: ['b'],
+    });
+  });
+
+  it('keeps the newest snapshot, an empty one included', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    await earlierPage([]);
+
+    const { card } = page();
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', items: [] });
+  });
+
+  it('keeps the event cache’s rules, which todos.js holds a copy of', () => {
+    expect(TODO_CACHE).toEqual({
+      TODO_CACHE_KEY_PREFIX: CACHE.TODO_CACHE_KEY_PREFIX,
+      MAX_STALE_HOURS: CACHE.MAX_STALE_HOURS,
+    });
+    expect(todoCacheKey(SCOPE, CHORES)).toBe(
+      `${CACHE.TODO_CACHE_KEY_PREFIX}${SCOPE}|${CHORES}_${VERSION.CURRENT}`,
+    );
+  });
+
+  it('draws nothing kept by another version, too old or malformed, and removes the last two', () => {
+    const key = todoCacheKey(SCOPE, CHORES);
+    const day = 24 * 60 * 60 * 1000;
+    const entry = (timestamp: number, items: unknown) => JSON.stringify({ timestamp, items });
+    const entries = [
+      [entry(Date.now() - day, [pushed('a', 'Old')]), null],
+      [entry(Date.now(), 'not a list'), null],
+      [entry(Date.now(), [7]), null],
+      ['{', null],
+    ] as const;
+    for (const [stored, after] of entries) {
+      localStorage.setItem(key, stored);
+      const { card } = page();
+      expect(card.list(CHORES)?.status).toBe('loading');
+      expect(localStorage.getItem(key)).toBe(after);
+      card.release();
+    }
+    localStorage.setItem(
+      key.replace(VERSION.CURRENT, 'v0.0.1'),
+      entry(Date.now(), [pushed('a', 'x')]),
+    );
+    expect(page().card.list(CHORES)?.status).toBe('loading');
+  });
+
+  it('forgets the snapshot before one storage refuses, rather than draw it next time', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { fake, card } = page();
+    await settle();
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    fake.push(CHORES, [pushed('b', 'Feed the cat')]);
+    setItem.mockRestore();
+    card.release();
+
+    expect(localStorage.getItem(todoCacheKey(SCOPE, CHORES))).toBeNull();
+    expect(page().card.list(CHORES)?.status).toBe('loading');
+  });
+
+  it('clears a check-off refused on a kept row once the list loads, unchanged', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { fake, card } = page();
+    await settle();
+    const press = { listId: CHORES, uid: 'a', current: 'open', cardId: 'card' } as const;
+    expect(card.checkoffs?.press(press)).toBe('blocked');
+    expect(card.checkoffs?.of(CHORES, 'a')).toMatchObject({ state: 'failed', reason: 'lease' });
+
+    // Its first snapshot says nothing changed, and the row no longer says it is loading.
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    expect(card.checkoffs?.of(CHORES, 'a')).toBeUndefined();
+    expect(card.checkoffs?.press(press)).toBe('held');
+  });
+
+  it('draws nothing another Home Assistant or another user kept', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    expect(page({ url: 'http://cabin.local:8123' }).card.list(CHORES)?.status).toBe('loading');
+    expect(page({ user: 'ben' }).card.list(CHORES)?.status).toBe('loading');
+    expect(page().card.list(CHORES)?.status).toBe('ready');
+  });
+
+  it('forgets the snapshot before one storage drops without a word', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { fake, card } = page();
+    await settle();
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => undefined);
+    fake.push(CHORES, [pushed('b', 'Feed the cat')]);
+    setItem.mockRestore();
+    card.release();
+
+    expect(localStorage.getItem(todoCacheKey(SCOPE, CHORES))).toBeNull();
+  });
+
+  it('reads as loading once subscribed afresh after its first push, not as kept', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { fake, card } = page();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    card.refresh();
+    expect(card.list(CHORES)?.status).toBe('loading');
+  });
+
+  it('forgets a list a page finds with no state, so one made again starts afresh', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    // A page that finds the list gone: notFound, and nothing kept.
+    const gone = setup({}, HOME);
+    gone.card.update(gone.fake.hass, [CHORES]);
+    expect(gone.card.list(CHORES)).toMatchObject({ status: 'notFound', items: [] });
+    expect(localStorage.getItem(todoCacheKey(SCOPE, CHORES))).toBeNull();
+    // Made again under the same id: loading, never the removed list's items.
+    gone.card.update(gone.fake.withState(CHORES, listState(CHORES, '0')), [CHORES]);
+    expect(gone.card.list(CHORES)).toMatchObject({ status: 'loading', items: [] });
+  });
+
+  it('forgets a list whose state goes while the page shows it', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { fake, card } = page();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    card.update(fake.withState(CHORES, undefined), [CHORES]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'notFound', items: [] });
+    expect(localStorage.getItem(todoCacheKey(SCOPE, CHORES))).toBeNull();
+    card.update(fake.withState(CHORES, listState(CHORES, '0')), [CHORES]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'loading', items: [] });
+  });
+
+  it('forgets a list Home Assistant no longer has', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { card } = page({ refuse: { [CHORES]: 'not_found' } });
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('notFound');
+    expect(localStorage.getItem(todoCacheKey(SCOPE, CHORES))).toBeNull();
   });
 });
 
