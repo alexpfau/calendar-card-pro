@@ -616,23 +616,46 @@ describe('a card in a language it loads', () => {
     void files;
   });
 
-  it('holds again for its language when put back before it drew, as a dashboard moves cards', async () => {
-    const files = heldFiles();
+  it('lets go of its update at once when removed during its hold, arming nothing new', async () => {
+    heldFiles();
     const { card, frames } = recorded({ language: 'de' }, home('en'));
     document.body.appendChild(card);
     await settle([]);
-    card.remove();
-    await settle([]);
-    frames.length = 0;
-    document.body.appendChild(card);
-    await settle([]);
-    expect(frames.filter((frame) => frame !== 'none')).toEqual([]);
+    expect(frames).toEqual([]);
+    const timers = vi.getTimerCount();
 
+    let done = false;
+    card.remove();
+    void card.updateComplete.then(() => (done = true));
+    for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    expect(done).toBe(true);
+    // Its hold's timer is gone, and no hold took its place.
+    expect(vi.getTimerCount()).toBeLessThan(timers);
+  });
+
+  it('holds on through a move, never past the one timeout in all', async () => {
+    const files = heldFiles();
+    const first = document.createElement('div');
+    const second = document.createElement('div');
+    document.body.append(first, second);
+    const { card, frames } = recorded({ language: 'de' }, home('en'));
+    first.appendChild(card);
+    await settle([]);
+    for (const into of [second, first]) {
+      await vi.advanceTimersByTimeAsync(Constants.TIMING.FIRST_PAINT_HOLD / 3);
+      into.appendChild(card);
+      await settle([]);
+      expect(frames).toEqual([]);
+    }
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.FIRST_PAINT_HOLD / 3 - 1);
+    expect(frames).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await settle([card]);
+    expect(frames.length).toBeGreaterThan(0);
+    // Asked for once, and redrawn in German once it is in.
+    expect(files.importer).toHaveBeenCalledOnce();
     await files.release('de');
     await settle([card]);
-    await vi.advanceTimersByTimeAsync(100);
-    await settle([card]);
     expect(wording(card)).toBe('de');
-    expect(files.importer).toHaveBeenCalledOnce();
   });
 });

@@ -1862,6 +1862,8 @@ class CalendarCardPro extends LitElement {
   private _firstPaintDeadline?: number;
   /** The language whose file the card last asked for, so it asks once per language. */
   private _languageAsked = '';
+  /** The language whose file's arrival already redraws the card, so it is listened for once. */
+  private _languageAwaited = '';
   /** True while the card keeps drawing in its last language until the next one's file is in. */
   private _languagePending = false;
   /** The language `_wantedLanguage` last resolved, and from which `hass` and `language:`. */
@@ -4908,6 +4910,8 @@ class CalendarCardPro extends LitElement {
     }
     const load = CardLanguageFiles.loadCardLanguage(language);
     this._holdFirstPaint('language', load, () => this._languageAsked === language);
+    if (this._languageAwaited === language) return;
+    this._languageAwaited = language;
     void load.then(() => this.requestUpdate());
   }
 
@@ -4925,7 +4929,7 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
-    if (this.hasUpdated) return super.scheduleUpdate();
+    if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
     const hold = this._firstPaintHold;
     if (!hold) {
@@ -5023,13 +5027,11 @@ class CalendarCardPro extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     // A card removed before it drew waits for nothing: the update it holds runs now, its timer
-    // ends, and Lit is free to schedule the next. Put back before it drew, as a dashboard moving
-    // its cards between columns does, it asks for its language again under a hold of its own.
+    // ends, and Lit is free to schedule the next (`scheduleUpdate` holds no card off the page).
+    // Put back before it drew, as a dashboard moving its cards does, it asks for its language
+    // again, under a hold for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
-    if (!this.hasUpdated) {
-      this._firstPaintDeadline = undefined;
-      this._languageAsked = '';
-    }
+    if (!this.hasUpdated) this._languageAsked = '';
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 
