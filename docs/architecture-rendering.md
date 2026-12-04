@@ -332,12 +332,10 @@ the card's whole body.
   what is left out to the rows, headers and gaps it drew, in whole pixels
   written as custom properties (`--todo-sb-give-*`). Only drawn blocks and rows read them, never a
   probe, and the scroller's height does not depend on its content, so a fit can never change the
-  reading it was made from. Where even every part grown in full leaves more than `FIT_MIN` pixels,
-  or `FIT_SHARE` of the height, each grows in full and the room is left under the last block; the
-  previous fit's side gets a `FIT_MARGIN` either way, so a sidebar on the line does not flicker.
-  Otherwise the parts take the room exactly, and the pixels lost to rounding each part down are
-  shared out again to each block's foot and header, so no strip is left under the last block. The
-  panel (`.todo-sb::before`) reaches the foot either way.
+  reading it was made from. Every part takes the same share of its density's growth budget,
+  rounded down to whole pixels. Each block's foot and header take some of the rounding remainder
+  without exceeding their budgets. The budgets never increase when space runs short. Any room
+  beyond them stays below the last block, and the panel (`.todo-sb::before`) still reaches the foot.
   The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
   same reading.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
