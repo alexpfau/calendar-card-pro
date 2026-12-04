@@ -93,7 +93,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   32: ['6264cb4f2989ec10'],
   // The first is the printer's text of each declaration, hashed, as 32's is; the second is each
   // declaration's tree. The kit was the same at v7.0.0-beta.1 under both.
-  33: ['7cc1514290b720f8', 'e433ee4b954fffd6'],
+  33: ['7cc1514290b720f8', 'a8dc05c10cbdf44b'],
 };
 
 describe('the kit version', () => {

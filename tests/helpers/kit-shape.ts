@@ -328,9 +328,15 @@ function reachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Declaration[] {
   return found;
 }
 
-/** A type as the checker writes it, with the spacing the checker chooses taken out. */
+/**
+ * A type as the checker writes it, with the spacing the checker chooses taken out. A quoted
+ * literal or a template is kept as it is: its spaces are the type.
+ */
 function typeText(text: string): string {
-  return text.replace(/\s+/g, ' ').replace(/ ?([^\w$ ]) ?/g, '$1');
+  return text
+    .split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)/)
+    .map((part, at) => (at % 2 ? part : part.replace(/\s+/g, ' ').replace(/ ?([^\w$ ]) ?/g, '$1')))
+    .join('');
 }
 
 /** The name of each node kind, by number: not a marker such as `FirstTypeNode` that shares one. */
@@ -348,7 +354,16 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map(
 function treeOf(node: ts.Node): string {
   const children: string[] = [];
   ts.forEachChild(node, (child) => {
-    if (!KIND_NAMES.get(child.kind)?.startsWith('JSDoc')) children.push(treeOf(child));
+    if (KIND_NAMES.get(child.kind)?.startsWith('JSDoc')) return;
+    // A type parameter's constraint and its default are children alike; which is which is the
+    // slot.
+    const slot =
+      ts.isTypeParameterDeclaration(node) && child === node.constraint
+        ? 'constraint:'
+        : ts.isTypeParameterDeclaration(node) && child === node.default
+          ? 'default:'
+          : '';
+    children.push(slot + treeOf(child));
   });
   // Every node that carries text: names, literals, and the parts of a template, such as a
   // template literal type's `a-` in `a-${string}`. A source file is not a declaration's part.
@@ -359,10 +374,15 @@ function treeOf(node: ts.Node): string {
   const says: string[] = [];
   const scalar = node as unknown as {
     operator?: unknown;
+    token?: unknown;
     isTypeOf?: unknown;
     isTypeOnly?: unknown;
+    isExportEquals?: unknown;
   };
   if (typeof scalar.operator === 'number') says.push(KIND_NAMES.get(scalar.operator) ?? '');
+  // `extends` or `implements` in a heritage clause.
+  if (ts.isHeritageClause(node)) says.push(KIND_NAMES.get(node.token) ?? '');
+  if (scalar.isExportEquals) says.push('export=');
   if (scalar.isTypeOf) says.push('typeof');
   if (scalar.isTypeOnly) says.push('type');
   if (ts.isVariableDeclarationList(node)) {

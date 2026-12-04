@@ -47,6 +47,20 @@ export class Store {
 export type Key = \`a-\${string}\`;
 export type Tuple = readonly [string];
 export type Words = 'a b';
+export const WORDS = 'a - b' as const;
+export const SPACED = 'a b' as const;
+
+export class Base {
+  readonly name = 'm';
+}
+
+export class Mark extends Base {
+  readonly name = 'm';
+}
+
+export function pick<T extends string>(value: T): T {
+  return value;
+}
 
 export function open(host: Host): boolean {
   return host.name === 'a';
@@ -56,7 +70,7 @@ export function open(host: Host): boolean {
 describe('the kit’s shape', () => {
   it('is the same where only the text changes', () => {
     const shape = shapeOf(KIT);
-    expect(shapeOf(KIT.replace(/;\n/g, ';\n\n').replace(/'a'/, '"a"'))).toBe(shape);
+    expect(shapeOf(KIT.replace(/;\n/g, ';\n\n').replace("'a b'", '"a b"'))).toBe(shape);
     expect(shapeOf(KIT.replace('/** What the card hands over. */', '// Another comment.'))).toBe(
       shape,
     );
@@ -78,6 +92,10 @@ describe('the kit’s shape', () => {
       KIT.replace('`a-${string}`', '`b-${string}`'),
       KIT.replace('readonly [string]', 'keyof [string]'),
       KIT.replace("'a b'", "'a  b'"),
+      KIT.replace("SPACED = 'a b'", "SPACED = 'a  b'"),
+      KIT.replace("'a - b'", "'a-b'"),
+      KIT.replace('Mark extends Base', 'Mark implements Base'),
+      KIT.replace('pick<T extends string>', 'pick<T = string>'),
       KIT.replace('open(host: Host): boolean', 'open(host: Host): boolean | undefined'),
       KIT.replace('  count(', '  static of(): Store {\n    return new Store();\n  }\n  count('),
     ]) {

@@ -66,8 +66,13 @@ function checkout(ref) {
     maxBuffer: 1 << 28,
   });
   const folder = mkdtempSync(join(tmpdir(), 'kit-shape-'));
-  execFileSync('tar', ['-x', '-C', folder], { input: archive });
-  symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'));
+  try {
+    execFileSync('tar', ['-x', '-C', folder], { input: archive });
+    symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'));
+  } catch (error) {
+    rmSync(folder, { recursive: true, force: true });
+    throw error;
+  }
   return folder;
 }
 
