@@ -30,6 +30,7 @@ let columnWidth = 200;
 let weatherWidth = 0;
 let entryWidth = 30;
 let lineLead = 0;
+let lineEndInset = 0;
 let lineDrop = 0;
 let drawnScale = 1;
 
@@ -46,6 +47,11 @@ export function setColumnWeatherWidth(width: number): void {
 /** Sets how far into its header a date's line starts, as a laned header's inset does. */
 export function setLineLead(lead: number): void {
   lineLead = lead;
+}
+
+/** Sets the gap between the end of the date's box and the end of its header. */
+export function setLineEndInset(inset: number): void {
+  lineEndInset = inset;
 }
 
 /** Sets how far a date's box reaches below its line's lowest part. */
@@ -104,7 +110,9 @@ export function layOutColumns(): () => void {
         !day!.querySelector(':scope > .todo-entry-date') || place === 'date' ? 50 : 78,
       );
     }
-    if (element.matches('.column-date-content')) return rect(left, 20, columnWidth, 25 + lineDrop);
+    if (element.matches('.column-date-content')) {
+      return along(0, columnWidth - lineLead - lineEndInset, 20, 25 + lineDrop);
+    }
     if (element.matches('.todo-entry-date')) return rect(0, 0, entryWidth, 24);
     if (!header) return real.call(element);
     if (element.matches('.column-date-content > .day')) return along(0, DAY_WIDTH, 20, 25);
@@ -116,7 +124,9 @@ export function layOutColumns(): () => void {
       const kept = parseFloat(
         element.closest<HTMLElement>('.column-date-content')!.style.paddingInlineEnd,
       );
-      const room = columnWidth - start - (Number.isFinite(kept) ? kept : 0);
+      // Chromium can round a fractional padding down to a layout unit.
+      const padding = Number.isFinite(kept) ? Math.floor(kept * 64) / 64 : 0;
+      const room = columnWidth - lineLead - lineEndInset - start - padding;
       // An empty one has no size, as a browser draws an empty grid item.
       return along(start, Math.max(0, Math.min(weatherWidth, room)), 25, weatherWidth > 0 ? 20 : 0);
     }
@@ -144,6 +154,7 @@ export function layOutColumns(): () => void {
     spy.mockRestore();
     width.mockRestore();
     drawnScale = 1;
+    lineEndInset = 0;
     lineDrop = 0;
   };
 }
