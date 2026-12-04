@@ -241,10 +241,10 @@ describe('the module', () => {
     styleSheet.mockRestore();
   });
 
-  it('answers its strings in a card language, its base language, else English', () => {
+  it('answers its strings in a card language, else English, as the card does', () => {
     expect(todoStrings('en').unavailable).toBe('Unavailable');
     expect(todoStrings('zh-TW')).toBe(todoStrings('zh-tw'));
-    expect(todoStrings('de-AT')).toBe(todoStrings('de'));
+    expect(todoStrings('de-AT')).toBe(todoStrings('en'));
     expect(todoStrings('xx')).toBe(todoStrings('en'));
   });
 });

@@ -37,6 +37,7 @@ import {
   loadCardLanguage,
   todoLanguageTable,
 } from '../src/translations/card-language-files';
+import { loadIntlLocaleData } from '../src/translations/intl-locale-data';
 import { CARD_LANGUAGES } from '../src/translations/language-codes';
 import { LANGUAGE_FILE_TIMEOUT, setLanguageImporter } from '../src/translations/language-file';
 import englishCard from '../src/translations/languages/en.json';
@@ -44,6 +45,11 @@ import { TRANSLATIONS, getTranslations } from '../src/translations/localize';
 import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
 import englishTodos from '../src/translations/todos/en.json';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
+
+vi.mock('../src/translations/intl-locale-data', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/translations/intl-locale-data')>();
+  return { ...original, loadIntlLocaleData: vi.fn(original.loadIntlLocaleData) };
+});
 
 const CARD_URL =
   'http://ha.local:8123/hacsfiles/calendar-card-pro/calendar-card-pro.js?hacstag=7001';
@@ -260,6 +266,32 @@ function recorded(config: Record<string, unknown>, hass: Types.Hass) {
   return { card, frames };
 }
 
+/** Each language's file, held back until the test lets that one in. */
+function heldFiles(): {
+  importer: ReturnType<typeof vi.fn>;
+  release: (code: string) => Promise<void>;
+} {
+  const gates = new Map<string, () => void>();
+  const waits = new Map<string, Promise<void>>();
+  const gate = (code: string) => {
+    if (!waits.has(code)) waits.set(code, new Promise<void>((resolve) => gates.set(code, resolve)));
+    return waits.get(code)!;
+  };
+  const importer = vi.fn((url: string) => {
+    const code = /calendar-card-pro-dev-([a-z-]+)\.js/.exec(url)![1];
+    return gate(code).then(() => fileFor(code));
+  });
+  setLanguageImporter(importer);
+  return {
+    importer,
+    release: async (code) => {
+      gate(code);
+      gates.get(code)!();
+      await loadCardLanguage(code);
+    },
+  };
+}
+
 /** The German file, held back until the test lets it in. */
 function heldGerman(): { importer: ReturnType<typeof vi.fn>; release: () => Promise<void> } {
   let release!: () => void;
@@ -364,5 +396,92 @@ describe('a card in a language it loads', () => {
     await settle([card]);
     expect(wording(card)).toBe('fr');
     expect(frames.slice(before)).not.toContain('en');
+  });
+
+  it('asks for the language a late Home Assistant names while it waits for todos.js', async () => {
+    const files = heldFiles();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const frames: string[] = [];
+    const updated = card.updated.bind(card);
+    card.updated = (changed) => {
+      updated(changed);
+      frames.push(wording(card));
+    };
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      todo_lists: ['todo.chores'],
+    });
+    document.body.appendChild(card);
+    await settle([]);
+    expect(files.importer).not.toHaveBeenCalled();
+
+    card.hass = home('de');
+    await settle([]);
+    // todos.js is refused at once here, and the draw still waits, now for German.
+    await vi.advanceTimersByTimeAsync(10);
+    expect(files.importer).toHaveBeenCalledOnce();
+    expect(frames).toEqual([]);
+
+    await files.release('de');
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(wording(card)).toBe('de');
+    expect(frames).not.toContain('en');
+  });
+
+  it('waits for the language it moved to before drawing, not for the one it left', async () => {
+    const files = heldFiles();
+    const { card, frames } = recorded({ language: 'de' }, home('en'));
+    document.body.appendChild(card);
+    await settle([]);
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language: 'fr' });
+    await settle([]);
+
+    await files.release('de');
+    await settle([]);
+    expect(frames).toEqual([]);
+
+    await files.release('fr');
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(wording(card)).toBe('fr');
+    expect(frames).not.toContain('en');
+    expect(frames).not.toContain('de');
+  });
+
+  it('draws at once when it moves to English, not waiting for the file it left', async () => {
+    const files = heldFiles();
+    const { card, frames } = recorded({ language: 'de' }, home('en'));
+    document.body.appendChild(card);
+    await settle([]);
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language: 'en' });
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(100);
+    await settle([card]);
+    expect(frames.length).toBeGreaterThan(0);
+    expect(wording(card)).toBe('en');
+    expect(files.importer).toHaveBeenCalledOnce();
+  });
+
+  it("teaches Home Assistant's Intl polyfill the language it moves to, once its file is in", async () => {
+    setLanguageImporter(async () => fileFor('de'));
+    const { card } = recorded({}, home('en'));
+    document.body.appendChild(card);
+    await settle([card]);
+    const asked = vi.mocked(loadIntlLocaleData);
+    asked.mockClear();
+
+    const files = heldFiles();
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], language: 'fr' });
+    await settle([card]);
+    expect(asked.mock.calls.map((call) => call[0])).not.toContain('fr');
+
+    await files.release('fr');
+    await settle([card]);
+    expect(wording(card)).toBe('fr');
+    expect(asked.mock.calls.map((call) => call[0])).toContain('fr');
   });
 });

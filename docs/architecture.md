@@ -393,7 +393,9 @@ A dashboard must not draw piecemeal, and a file the card asks for resolves only 
 first paint, even from cache, because the dashboard's own work holds the main thread. So the card
 holds that paint until the file is in (`_holdFirstPaint`), under the one hold and timeout that
 `todos.js` uses (`FIRST_PAINT_HOLD`), and appears once, in its language. It asks as soon as it
-knows the language: from `language:` in `setConfig`, else from the first `hass`. A language
+knows the language: from `language:` in `setConfig`, else from the first `hass`, even one set
+while the draw already waits; the hold waits only for the language last asked for, and never past
+the one timeout. A language
 changed later, in the configuration or in Home Assistant's profile, keeps the old one drawn until
 the new file is in, then draws once (`_adoptLanguage`). `translations/registry.ts` imports every
 language, for the tests and the gates; the card does not import it.

@@ -104,13 +104,14 @@ function fromFile(code: string): TodoStrings | undefined {
 }
 
 /**
- * The to-do strings in a card language: its own, else its base language's, else English.
+ * The to-do strings in a card language: its own, else English, as the card's own strings fall
+ * back (`getTranslations`). Never another language's: Serbian Latin refused must not read as the
+ * Cyrillic another card loaded.
  *
  * @param language - A card language code, any case
  * @returns The strings
  */
 export function todoStrings(language: string): TodoStrings {
   const code = language.toLowerCase();
-  const base = code.split('-')[0];
-  return TODO_STRINGS[code] ?? fromFile(code) ?? TODO_STRINGS[base] ?? fromFile(base) ?? en;
+  return TODO_STRINGS[code] ?? fromFile(code) ?? en;
 }

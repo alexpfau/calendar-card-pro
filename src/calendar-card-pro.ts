@@ -1856,6 +1856,11 @@ class CalendarCardPro extends LitElement {
   private _releaseFirstPaint?: () => void;
   /** The parts `_firstPaintHold` still waits for. */
   private readonly _firstPaintWaits = new Set<'todos' | 'language'>();
+  /**
+   * When the first hold began plus `FIRST_PAINT_HOLD`: a hold begun again before the first draw,
+   * for a language only a late `hass` named, waits no longer than the first would have.
+   */
+  private _firstPaintDeadline?: number;
   /** The language whose file the card last asked for, so it asks once per language. */
   private _languageAsked = '';
   /** True while the card keeps drawing in its last language until the next one's file is in. */
@@ -4862,11 +4867,18 @@ class CalendarCardPro extends LitElement {
    * @param part - What is waited for
    * @param settles - Settles once that part is in or refused
    */
-  private _holdFirstPaint(part: 'todos' | 'language', settles: Promise<unknown>): void {
+  private _holdFirstPaint(
+    part: 'todos' | 'language',
+    settles: Promise<unknown>,
+    current: () => boolean = () => true,
+  ): void {
     const cap = Constants.TIMING.FIRST_PAINT_HOLD;
     if (cap <= 0 || this.hasUpdated) return;
     if (!this._releaseFirstPaint) {
       if (this._firstPaintHold) return;
+      this._firstPaintDeadline ??= Date.now() + cap;
+      const wait = this._firstPaintDeadline - Date.now();
+      if (wait <= 0) return;
       this._firstPaintHold = new Promise<void>((resolve) => {
         const release = () => {
           clearTimeout(timer);
@@ -4876,13 +4888,14 @@ class CalendarCardPro extends LitElement {
           }
           resolve();
         };
-        const timer = setTimeout(release, cap);
+        const timer = setTimeout(release, wait);
         this._releaseFirstPaint = release;
       });
     }
     const release = this._releaseFirstPaint!;
     this._firstPaintWaits.add(part);
-    const done = () => this._endFirstPaintWait(part, release);
+    // A request the card has since moved on from ends nothing: the part's newer request does.
+    const done = () => current() && this._endFirstPaintWait(part, release);
     void settles.then(done, done);
   }
 
@@ -4902,15 +4915,19 @@ class CalendarCardPro extends LitElement {
    * Asks for the file of the language the card is to draw in, as soon as that language is known:
    * from `language:` in `setConfig`, else from the first `hass`. Its first draw waits for it
    * (`_holdFirstPaint`), and once it is in the card draws again, in it (`_adoptLanguage`). English,
-   * and a language already here, ask for nothing.
+   * and a language already here, ask for nothing, and end a wait for a language asked for before.
    */
   private _askLanguage(): void {
     if (!this.hass && !this.config.language) return;
     const language = this._wantedLanguage();
-    if (CardLanguageFiles.cardLanguageReady(language) || language === this._languageAsked) return;
+    if (language === this._languageAsked) return;
     this._languageAsked = language;
+    if (CardLanguageFiles.cardLanguageReady(language)) {
+      this._endFirstPaintWait('language');
+      return;
+    }
     const load = CardLanguageFiles.loadCardLanguage(language);
-    this._holdFirstPaint('language', load);
+    this._holdFirstPaint('language', load, () => this._languageAsked === language);
     void load.then(() => this.requestUpdate());
   }
 
@@ -4935,10 +4952,11 @@ class CalendarCardPro extends LitElement {
       this._beforeFirstPaint();
       return super.scheduleUpdate();
     }
+    // Asked again once the hold ends: a `hass` set meanwhile can name a language still to load,
+    // which holds the draw for what is left of the same timeout.
     return hold.then(() => {
       if (this._firstPaintHold === hold) this._firstPaintHold = undefined;
-      this._beforeFirstPaint();
-      super.scheduleUpdate();
+      return this.scheduleUpdate();
     });
   }
 
@@ -5779,7 +5797,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Counts every bare update request except a repaint in place (see `_bareUpdateRequests`), and
-   * marks any bare request as pending for `shouldUpdate`.
+   * marks any bare request as pending for `shouldUpdate`. A `hass` set before the first draw asks
+   * for the language's file at once, so a card whose draw already waits, for `todos.js`, waits for
+   * its language under the same hold.
    *
    * Lit calls this from its own constructor, before the counter's initializer has run, hence
    * the `?? 0`.
@@ -5792,6 +5812,7 @@ class CalendarCardPro extends LitElement {
       }
     }
     super.requestUpdate(...args);
+    if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
   }
 
   /**
@@ -7872,6 +7893,7 @@ class CalendarCardPro extends LitElement {
       ? { part: listPart, day: this._monthListDrawn?.day ?? null }
       : null;
 
+    const drawnIn = this._language;
     if (
       this._languagePending ||
       changedProps.has('hass') ||
@@ -7879,7 +7901,10 @@ class CalendarCardPro extends LitElement {
     ) {
       this._adoptLanguage();
     }
-    if (changedProps.has('hass') || changedProps.has('config')) this._loadIntlLocaleData();
+    // Also when a language is taken on an update of its own, once its file is in.
+    if (changedProps.has('hass') || changedProps.has('config') || this._language !== drawnIn) {
+      this._loadIntlLocaleData();
+    }
   }
 
   /**
@@ -7910,6 +7935,8 @@ class CalendarCardPro extends LitElement {
     if (next === this._language) return;
     if (!this.hasUpdated || !this._language || CardLanguageFiles.cardLanguageReady(next)) {
       this._language = next;
+      // A first draw the hold could no longer keep waiting still gets its language once it lands.
+      this._askLanguage();
       return;
     }
     this._languagePending = true;

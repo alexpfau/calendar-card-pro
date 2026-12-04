@@ -125,9 +125,12 @@ dashboard must not draw piecemeal. A file the card asks for resolves only once t
 own work leaves the main thread free, after the card's first paint even from cache, so the card
 holds that paint for it (`_holdFirstPaint`, `FIRST_PAINT_HOLD`), under the one hold and timeout
 `todos.js` already had: a German card appears once, in German. It asks as soon as the language is
-known, from `language:` in `setConfig` or the first `hass`, and a language changed later keeps
-the old one drawn until the new file is in (`_adoptLanguage`). `todos.js` reads its table through
-the kit (`todoLanguage`) and checks its own fingerprint (`todos/strings.ts`). Day.js locales stay
+known, from `language:` in `setConfig` or the first `hass`, even one set while the draw already
+waits for `todos.js`; the hold waits only for the language last asked for, never past its one
+timeout. A language changed later keeps the old one drawn until the new file is in
+(`_adoptLanguage`). `todos.js` reads its table through the kit (`todoLanguage`) and checks its own
+fingerprint (`todos/strings.ts`); a language whose table is missing or refused shows its to-dos in
+English, never in a neighboring language, as the card's own strings do. Day.js locales stay
 in the card: they are small and their loading would need a second rule. Tests hold every
 language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a fresh module
 holds them too); `tests/card-language-files.test.ts` takes German away to test the loading and the
