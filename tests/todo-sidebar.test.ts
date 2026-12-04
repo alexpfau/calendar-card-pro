@@ -2751,6 +2751,29 @@ describe('a sidebar block’s peek', () => {
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: `list:${CHORES}` });
   });
 
+  it('opens Today’s Overdue unfolded from Overdue’s peek, as its heading does (595)', async () => {
+    const at = home();
+    const card = await mount(CARD, at, 1200, {
+      chores: [
+        ...[14, 15, 16, 17, 18, 19].map((day) =>
+          pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+        ),
+        pushed('d1', 'Bins out', { due: '2026-11-20' }),
+      ],
+      shopping: [],
+    });
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 400 });
+    const panel = await peek(card, at, 'overdue');
+    (panel.shadowRoot!.querySelector('.day-panel-add') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    expect($$(card, '.todo-pane-body [data-section="overdue"] .todo-rows .todo-row')).toHaveLength(
+      6,
+    );
+    expect($(card, '.todo-overdue-toggle')!.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('names its block in its header’s heading ink, which the to-do stylesheet mixes', async () => {
     const ink = (panel: HTMLElement) => {
       const root = panel.shadowRoot!;

@@ -2475,6 +2475,24 @@ describe('Today in sections (backlog item 546)', () => {
       expect(overdueTitles(card)).toHaveLength(6);
     });
 
+    it.each([
+      ['timed earlier today, overdue in its period', '2026-11-20T08:30:00Z', 'morning'],
+      ['timed later today', '2026-11-20T18:00:00Z', 'tonight'],
+    ])('starts folded where today holds only a to-do %s', async (_name, due, period) => {
+      const at = home();
+      vi.setSystemTime(new Date('2026-11-20T10:40:00Z'));
+      const card = await onList(CHORES, at);
+      at.fake.push(CHORES, [...OVERDUE, pushed('t1', 'Feed the cat', { due })]);
+      at.fake.push(TASKS, []);
+      await settle([card]);
+      $(card, '.todo-tile[data-at="today"]')!.click();
+      await settle([card]);
+      expect(rowsOf(card, 'anyTime')).toEqual([]);
+      expect(rowsOf(card, period)).toHaveLength(1);
+      expect(overdueTitles(card)).toEqual(['Overdue 11', 'Overdue 12', 'Overdue 13']);
+      expect(toggle(card)!.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('shows a fourth overdue to-do rather than a button for one', async () => {
       const card = await onToday(home(), '2026-11-20T10:40:00Z', [
         ...OVERDUE.slice(0, 4),

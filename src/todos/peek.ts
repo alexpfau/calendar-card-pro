@@ -180,8 +180,12 @@ export interface PeekSpec {
    * @param opener - The row's details button
    */
   openDetails(inner: TodoPopoverSession, opener: Element): void;
-  /** Opens the To-dos view on a destination, where it is reachable; absent where it is not. */
-  route?(destination: string): void;
+  /**
+   * Opens the To-dos view on a destination, where it is reachable; absent where it is not. A
+   * Today-mode section's peek names its section, as its heading in the sidebar does, so the view
+   * opens on the part of the destination it came from.
+   */
+  route?(destination: string, anchor?: string): void;
   /** Called once the peek has closed, however it closed. */
   closed(): void;
 }
@@ -369,7 +373,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       </div>`;
     },
     ...(route && {
-      route: () => route(list ? `list:${list.id}` : sectionRoute(key)),
+      route: () => (list ? route(`list:${list.id}`) : route(sectionRoute(key), key)),
     }),
     closed: () => spec.closed(),
   };

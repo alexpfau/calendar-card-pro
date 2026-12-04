@@ -113,13 +113,14 @@ export interface CalendarParts {
  *
  * @param kit - The card's kit
  * @param sessionOf - A host's session, or undefined for a card that is off the page
- * @param handoff - Opens the To-dos view on a destination, as the overdue peek's name does
+ * @param handoff - Opens the To-dos view on a destination, as the overdue peek's name does, and
+ *   on its Overdue
  * @returns The parts
  */
 export function createCalendar(
   kit: TodoKit,
   sessionOf: (host: TodoHost) => Session | undefined,
-  handoff: (host: TodoHost, destination: string) => void,
+  handoff: (host: TodoHost, destination: string, anchor?: string) => void,
   panelRing: (host: TodoHost) => string | undefined = () => undefined,
 ): CalendarParts {
   const { html, svg, nothing, repeat, directive, Directive } = kit.lit;
@@ -717,7 +718,7 @@ export function createCalendar(
       moving: (opener, pressed) => missed(session, opener, pressed),
       openDetails: (inner, opener) => host.openPopover(inner, opener),
       ...(host.setup().reachable && {
-        route: (destination: string) => handoff(host, destination),
+        route: (destination: string, anchor?: string) => handoff(host, destination, anchor),
       }),
       closed: () => {
         if (entryHolds.get(session) === hold) entryHolds.delete(session);

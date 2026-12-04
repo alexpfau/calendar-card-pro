@@ -975,6 +975,9 @@ export function createView(
             // brought, as a "+N more" line's does; folding moves the button up under the rows it
             // keeps, where it stays in view and focused.
             if (folded && deepActive() === button) focusPaged = sections.overdue[OVERDUE_ROWS]?.key;
+            // Folding plays no leaving rows: their copies would hold the room the scroll reads,
+            // then close it and carry the button out of view.
+            if (!folded) motion.skip();
             overdueFolded = !folded;
             host.requestUpdate();
             if (!folded) requestAnimationFrame(() => button.scrollIntoView?.({ block: 'nearest' }));
