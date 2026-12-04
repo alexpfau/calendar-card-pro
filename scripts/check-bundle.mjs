@@ -22,7 +22,9 @@ import { parse as parseAcorn } from 'acorn';
 import { parseAst } from 'rollup/parseAst';
 
 import {
+  BUILT_IN_CARD_LANGUAGES,
   BUILT_IN_EDITOR_LANGUAGES,
+  cardTableValues,
   editorKeyFingerprint,
   parseEditorTranslation,
   parseEnglishStrings,
@@ -40,12 +42,14 @@ const VARIANTS = {
   'calendar-card-pro.js': {
     editor: 'editor.js',
     languages: 'editor-',
+    cardLanguages: 'calendar-card-pro-',
     todos: 'todos.js',
     label: 'production',
   },
   'calendar-card-pro-dev.js': {
     editor: 'editor-dev.js',
     languages: 'editor-dev-',
+    cardLanguages: 'calendar-card-pro-dev-',
     todos: 'todos-dev.js',
     label: 'dev',
   },
@@ -69,6 +73,23 @@ function languageCodes() {
     .map((file) => file.slice(0, -5))
     .filter((code) => !BUILT_IN_EDITOR_LANGUAGES.includes(code))
     .map((code) => code.toLowerCase())
+    .sort();
+}
+
+const CARD_LANGUAGES_DIR = join(ROOT, 'src', 'translations', 'languages');
+const TODO_LANGUAGES_DIR = join(ROOT, 'src', 'translations', 'todos');
+
+/**
+ * The card languages shipped as files of their own: every card language on disk but the
+ * built-in, as their files spell them.
+ *
+ * @returns Language codes, sorted
+ */
+function cardLanguageCodes() {
+  return readdirSync(CARD_LANGUAGES_DIR)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => file.slice(0, -5))
+    .filter((code) => !BUILT_IN_CARD_LANGUAGES.includes(code))
     .sort();
 }
 
@@ -221,9 +242,12 @@ function editorImportShape(ast) {
       urlLiterals.push(node.arguments[0].value);
     }
 
-    // `new URL(`./editor-${code}.js`, …)` — a language file's URL, as its fixed parts.
-    if (isNewUrl(node) && node.arguments[0]?.type === 'TemplateLiteral') {
-      urlTemplates.push(node.arguments[0].quasis.map((quasi) => quasi.value.cooked).join('*'));
+    // `./editor-${code}.js` — a language file's URL, as its fixed parts. Read wherever it is
+    // written rather than only inside `new URL()`, since it is handed to `siblingFileUrl`, which
+    // the minifier may or may not inline.
+    if (node.type === 'TemplateLiteral') {
+      const fixed = node.quasis.map((quasi) => quasi.value.cooked).join('*');
+      if (/^\.\/[^*]*\*\.js$/.test(fixed)) urlTemplates.push(fixed);
     }
 
     // `new URL(cardUrl).search` — the value being propagated.
@@ -815,17 +839,19 @@ function findVariant(jsFiles) {
   }
 
   const card = cards[0];
-  const { editor, languages: prefix, todos, label } = VARIANTS[card];
+  const { editor, languages: prefix, cardLanguages: cardPrefix, todos, label } = VARIANTS[card];
   const languages = languageCodes().map((code) => `${prefix}${code}.js`);
-  const expected = [card, editor, ...languages, todos];
+  const cardLanguages = cardLanguageCodes().map((code) => `${cardPrefix}${code.toLowerCase()}.js`);
+  const expected = [card, ...cardLanguages, editor, ...languages, todos];
   const unexpected = jsFiles.filter((f) => !expected.includes(f));
 
   // Exactly the card, the matching editor and one file per shipped editor language.
   for (const file of unexpected) {
     error(
       `dist/${file}`,
-      `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos} and ` +
-        `${languages.length} language files named ${prefix}<code>.js. Either a build ` +
+      `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos}, ` +
+        `${cardLanguages.length} card language files named ${cardPrefix}<code>.js and ` +
+        `${languages.length} editor language files named ${prefix}<code>.js. Either a build ` +
         'code-split (which is what reintroduces the ?hacstag= double-evaluation trap) or this ' +
         'ran over a dirty dist/. release.yml attaches dist/*.js, so it would be published',
     );
@@ -836,6 +862,14 @@ function findVariant(jsFiles) {
       'dist/',
       `holds no ${file}, though its translation is on disk. The editor asks for it by URL, so ` +
         'nothing fails until someone opens the editor in that language — and then it is English',
+    );
+  }
+
+  for (const file of cardLanguages.filter((f) => !jsFiles.includes(f))) {
+    error(
+      'dist/',
+      `holds no ${file}, though its translation is on disk. The card asks for it by URL before ` +
+        'it first draws, so a card in that language waits out its hold and then draws in English',
     );
   }
 
@@ -856,7 +890,7 @@ function findVariant(jsFiles) {
     );
   }
 
-  return { card, editor, prefix, languages, todos, label };
+  return { card, editor, prefix, languages, cardPrefix, cardLanguages, todos, label };
 }
 
 /**
@@ -915,6 +949,106 @@ function checkLanguageFile(file, code, english) {
     );
   }
   return values.filter((value) => typeof value === 'string');
+}
+
+/**
+ * The exact shape the build writes a card language file in (`cardLanguageFileSource`).
+ */
+const CARD_LANGUAGE_FILE =
+  /^export default\{v:("[^"\\]*"),k:("[0-9a-f]{8}"),s:(\[[\s\S]*\]),t:("[0-9a-f]{8}"),d:(\[[\s\S]*\])\};\n$/;
+
+/**
+ * Check one card language file against the card and `todos.js` it ships with and the
+ * translations it came from.
+ *
+ * The card reads its table by position and refuses a file whose version or key fingerprint is
+ * not its own, and `todos.js` does the same for the to-do table; either falls back to English. So
+ * each table must hold exactly what its JSON holds, in English's key order, with `null` wherever
+ * the language gives English's own value.
+ *
+ * @param file - File name in `dist/`
+ * @param code - Language code as its JSON files spell it
+ * @returns Every translated string the file holds, for the leak check
+ */
+function checkCardLanguageFile(file, code) {
+  const label = `dist/${file}`;
+  const found = readFileSync(join(DIST, file), 'utf8').match(CARD_LANGUAGE_FILE);
+  if (!found) {
+    error(label, 'is not in the form the build writes, export default{v:…,k:…,s:[…],t:…,d:[…]};');
+    return [];
+  }
+
+  const [version, cardPrint, cardValues, todoPrint, todoValues] = found
+    .slice(1)
+    .map((part) => JSON.parse(part));
+  if (version !== VERSION) {
+    error(
+      label,
+      `is stamped ${version}, but package.json is ${VERSION}. The card refuses a language file ` +
+        'from another version and draws in English',
+    );
+  }
+
+  const strings = [];
+  for (const [what, dir, print, values] of [
+    ['card', CARD_LANGUAGES_DIR, cardPrint, cardValues],
+    ['to-do', TODO_LANGUAGES_DIR, todoPrint, todoValues],
+  ]) {
+    const english = JSON.parse(readFileSync(join(dir, 'en.json'), 'utf8'));
+    const translated = JSON.parse(readFileSync(join(dir, `${code}.json`), 'utf8'));
+    if (print !== editorKeyFingerprint(Object.keys(english))) {
+      error(
+        label,
+        `was built for a different set of ${what} strings than en.json holds now, so it is ` +
+          'refused and the language shows in English',
+      );
+    }
+    const expected = cardTableValues(english, translated, `${code}.json`);
+    if (JSON.stringify(values) !== JSON.stringify(expected)) {
+      error(
+        label,
+        `does not hold exactly the ${what} strings of its ${code}.json in English's key order. ` +
+          'It is read by position, so every string would land in the wrong place',
+      );
+    }
+    strings.push(...values.flatMap((value) => (value === null ? [] : allStrings(value))));
+  }
+  return strings;
+}
+
+/**
+ * Every string in a table value: the string itself, a list's, or a plural set's.
+ *
+ * @param value - A value
+ * @returns Its strings
+ */
+function allStrings(value) {
+  if (typeof value === 'string') return [value];
+  return Object.values(value).filter((each) => typeof each === 'string');
+}
+
+/**
+ * Translated strings found inside a bundle that ships only English: the card and `todos.js`.
+ *
+ * Every other card language costs nothing until a card is drawn in it, which holds only while
+ * neither bundle holds one: importing `translations/registry.ts` where `localize.ts` is meant, or
+ * `translations/todos/registry.ts` where `todos/strings.ts` is, puts every table back on every
+ * dashboard and still passes every other check.
+ *
+ * @param code - The emitted bundle
+ * @param translated - Every card language file's strings
+ * @param english - Every English string, the card's and the to-dos'
+ * @returns How many strings were looked for, and those found
+ */
+function cardTranslationsIn(code, translated, english) {
+  const looked = [
+    ...new Set(
+      translated.filter(
+        (value) => value.length >= 24 && !/["'`\\]/.test(value) && !english.has(value),
+      ),
+    ),
+  ];
+  return { looked: looked.length, found: looked.filter((value) => code.includes(value)) };
 }
 
 /**
@@ -998,8 +1132,9 @@ function dayjsLocalesIn(ast) {
 }
 
 /**
- * The eight transfer sizes `docs/guide/installation.md` quotes: the card, the editor, the
- * largest language file, since a user downloads at most one of those, and the to-do file.
+ * The ten transfer sizes `docs/guide/installation.md` quotes: the card, the largest card
+ * language file, the editor, the largest editor language file, since a user downloads at most one
+ * of each kind, and the to-do file.
  *
  * The page tells someone deciding whether to gzip by hand exactly what they save, so the
  * numbers have to be the numbers this build actually emits. They are prose, and prose does
@@ -1028,19 +1163,25 @@ function dayjsLocalesIn(ast) {
  */
 const DOC_SIZES = {
   path: join(ROOT, 'docs', 'guide', 'installation.md'),
-  files: ['calendar-card-pro.js', 'editor.js', 'the largest language file', 'todos.js'],
+  files: [
+    'calendar-card-pro.js',
+    'the largest card language file',
+    'editor.js',
+    'the largest editor language file',
+    'todos.js',
+  ],
   claims: [
     {
       what: 'uncompressed',
       pattern:
-        /the card transfers at its full\s+size of about\s+(\d+)\s*KB, the editor at\s+(\d+)\s*KB, a language\s+file at up to\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB/,
+        /the card transfers at its full\s+size of about\s+(\d+)\s*KB, its\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB,\s+the\s+editor\s+at\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB/,
       floor: 0,
       measure: (file) => statSync(join(DIST, file)).size,
     },
     {
       what: 'gzipped',
       pattern:
-        /brings the card to\s+about\s+(\d+)\s*KB, the editor to\s+(\d+)\s*KB, a language file to\s+at most\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB/,
+        /brings the card to\s+about\s+(\d+)\s*KB, its\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB,\s+the\s+editor\s+to\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB/,
       floor: 1,
       measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
     },
@@ -1072,7 +1213,10 @@ function checkDocumentedSizes() {
 
   // The page quotes the released files; a dev-only build has nothing to compare against.
   const languages = languageCodes().map((code) => `editor-${code}.js`);
-  const sets = [['calendar-card-pro.js'], ['editor.js'], languages, ['todos.js']];
+  const cardLanguages = cardLanguageCodes().map(
+    (code) => `calendar-card-pro-${code.toLowerCase()}.js`,
+  );
+  const sets = [['calendar-card-pro.js'], cardLanguages, ['editor.js'], languages, ['todos.js']];
   if (!sets.flat().every((file) => existsSync(join(DIST, file)))) return;
 
   let page;
@@ -1089,7 +1233,7 @@ function checkDocumentedSizes() {
     if (!found) {
       error(
         label,
-        `no longer states the ${what} sizes of the card, the editor, a language file and the to-do file in a form this check can read. The ` +
+        `no longer states the ${what} sizes of the card, its language file, the editor, an editor language file and the to-do file in a form this check can read. The ` +
           'sentence moved or was reworded — update the matching pattern in ' +
           'scripts/check-bundle.mjs, because a check that cannot find its subject reports ' +
           'success forever',
@@ -1334,10 +1478,87 @@ function checkEditorLanguageUrls(file, ast, variant) {
 }
 
 /**
- * Run every check.
+ * Check how the card locates its language files, as the editor's are checked: beside the card,
+ * by this build's prefix, with the card's query copied on.
  *
- * @returns Nothing; failures are collected in `errors`
+ * @param file - The card's file name
+ * @param ast - Its parsed module
+ * @param variant - The build variant
  */
+function checkCardLanguageUrls(file, ast, variant) {
+  const { urlTemplates } = editorImportShape(ast);
+  const expected = `./${variant.cardPrefix}*.js`;
+  if (!urlTemplates.includes(expected)) {
+    const named = urlTemplates.filter((v) => v.includes('calendar-card-pro'));
+    error(
+      `dist/${file}`,
+      `never constructs a URL like '${expected.replace(/\*/g, '<code>')}'` +
+        `${named.length ? ` (found ${named.map((v) => `'${v.replace(/\*/g, '<code>')}'`).join(', ')})` : ''}. ` +
+        `This is a ${variant.label} build, so it must name the ${variant.label} card language ` +
+        "files — the replace() entry for 'calendar-card-pro-dev' in rollup.config.mjs is what " +
+        'rewrites it. A mismatch is a card that waits out its hold and then draws in English',
+    );
+    return;
+  }
+
+  // The query is copied where the URL is built: in the function holding the template, or in the
+  // function the template is handed to (`siblingFileUrl`), whether the minifier inlined it or not.
+  // Scoped so, as `checkTodosImport` is, because the editor's and the to-do URL copy a query too.
+  const functions = new Map();
+  walk(ast.body, (node) => {
+    if (node.type === 'FunctionDeclaration' && node.id) functions.set(node.id.name, node);
+    if (
+      node.type === 'VariableDeclarator' &&
+      node.id?.type === 'Identifier' &&
+      /Function/.test(node.init?.type ?? '')
+    ) {
+      functions.set(node.id.name, node.init);
+    }
+  });
+  const copiesQuery = (fn) => {
+    let reads = false;
+    let copies = false;
+    walk(fn, (node) => {
+      if (isMemberNamed(node, 'search') && isNewUrl(node.object)) reads = true;
+      if (node.type === 'AssignmentExpression' && isMemberNamed(node.left, 'search')) copies = true;
+    });
+    return reads && copies;
+  };
+  const isTemplate = (node) =>
+    node?.type === 'TemplateLiteral' &&
+    node.quasis.map((quasi) => quasi.value.cooked).join('*') === expected;
+  const builders = [];
+  const visit = (node, enclosing) => {
+    if (!node || typeof node.type !== 'string') return;
+    const inner = /Function/.test(node.type) ? node : enclosing;
+    if (node.type === 'CallExpression' && node.arguments.some(isTemplate)) {
+      const callee =
+        node.callee.type === 'Identifier' ? functions.get(node.callee.name) : node.callee;
+      builders.push([inner, /Function/.test(callee?.type ?? '') ? callee : null]);
+    } else if (isTemplate(node) && !builders.some(([fn]) => fn === inner)) {
+      builders.push([inner, null]);
+    }
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (Array.isArray(value)) value.forEach((child) => visit(child, inner));
+      else if (value && typeof value.type === 'string') visit(value, inner);
+    }
+  };
+  visit(ast, null);
+  const unbusted = builders.filter(
+    ([fn, callee]) => !(fn && copiesQuery(fn)) && !(callee && copiesQuery(callee)),
+  );
+  if (builders.length === 0 || unbusted.length > 0) {
+    error(
+      `dist/${file}`,
+      `does not copy its own query onto the URL of its language files (${expected.replace(/\*/g, '<code>')}). ` +
+        'HACS serves /hacsfiles/** for a month and appends ?hacstag= to the registered resource ' +
+        'only, so a language file would never be fetched afresh after an update and would be ' +
+        'refused as stale — see cardLanguageFileUrl() in src/translations/card-language-files.ts',
+    );
+  }
+}
+
 /**
  * The card's import of `todos.js`: a URL built beside the card's own, naming this build's to-do
  * file, with the card's query copied onto it in the same function. Scoped to that function rather
@@ -1608,6 +1829,7 @@ function main() {
   const variant = findVariant(jsFiles);
   const english = parseEnglishStrings(readFileSync(STRINGS_TS, 'utf8'), STRINGS_TS);
   const translated = [];
+  const cardTranslated = [];
   const scanWorks = lookbehindScanWorks();
   const syntaxWorks = syntaxCheckWorks();
   let literalsScanned = 0;
@@ -1627,11 +1849,18 @@ function main() {
     }
 
     // A language file is data, checked for its exact content; a partial translation is small.
-    const language = variant?.languages.includes(file);
-    if (language) {
+    const editorLanguage = variant?.languages.includes(file);
+    if (editorLanguage) {
       const lang = file.slice(variant.prefix.length, -'.js'.length);
       translated.push(...checkLanguageFile(file, lang, english.keys));
     }
+    const cardLanguage = variant?.cardLanguages.includes(file);
+    if (cardLanguage) {
+      const lang = file.slice(variant.cardPrefix.length, -'.js'.length);
+      const spelled = cardLanguageCodes().find((code) => code.toLowerCase() === lang);
+      cardTranslated.push(...checkCardLanguageFile(file, spelled));
+    }
+    const language = editorLanguage || cardLanguage;
 
     const bytes = Buffer.byteLength(code);
     if (!language && bytes < STUB_MAX_BYTES) {
@@ -1712,6 +1941,7 @@ function main() {
     if (!variant || file !== variant.card) continue;
 
     checkTodosImport(file, ast, variant);
+    checkCardLanguageUrls(file, ast, variant);
     if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast));
 
     const { urlLiterals, hasImportMetaUrl, propagatesQuery } = editorImportShape(ast);
@@ -1778,6 +2008,42 @@ function main() {
     leakLine = ` None of ${looked} translated strings is inside ${variant.editor}.`;
   }
 
+  // Card and to-do translations bundled back into the card or `todos.js`, which every dashboard
+  // with them would pay for.
+  let cardLeakLine = '';
+  if (variant && variant.cardLanguages.length > 0) {
+    const englishStrings = new Set(
+      [CARD_LANGUAGES_DIR, TODO_LANGUAGES_DIR].flatMap((dir) =>
+        Object.values(JSON.parse(readFileSync(join(dir, 'en.json'), 'utf8'))).flatMap(allStrings),
+      ),
+    );
+    let looked = 0;
+    for (const file of [variant.card, variant.todos].filter((f) => jsFiles.includes(f))) {
+      const result = cardTranslationsIn(
+        readFileSync(join(DIST, file), 'utf8'),
+        cardTranslated,
+        englishStrings,
+      );
+      looked = result.looked;
+      for (const value of result.found.slice(0, 3)) {
+        error(
+          `dist/${file}`,
+          `holds the translated string ${JSON.stringify(value)}. Every card language but English ` +
+            'ships as a file of its own, so a translation here is downloaded by every dashboard. ' +
+            'Look for an import of translations/registry.ts or translations/todos/registry.ts',
+        );
+      }
+    }
+    if (looked === 0) {
+      error(
+        `dist/${variant.card}`,
+        'could not be checked for bundled card translations: no translated string qualified, ' +
+          'so the check proved nothing. See cardTranslationsIn() in scripts/check-bundle.mjs',
+      );
+    }
+    cardLeakLine = ` None of ${looked} translated card and to-do strings is inside ${variant.card} or ${variant.todos}.`;
+  }
+
   // Day.js locales bundled into the editor or a language file. The card is the control: it
   // must hold every locale the card imports, so a shape the build no longer emits fails here
   // rather than passing the editor for the wrong reason.
@@ -1795,7 +2061,9 @@ function main() {
           'scripts/check-bundle.mjs',
       );
     }
-    const editorFiles = [variant.editor, ...variant.languages].filter((file) => asts.has(file));
+    const editorFiles = [variant.editor, ...variant.languages, ...variant.cardLanguages].filter(
+      (file) => asts.has(file),
+    );
     for (const file of editorFiles) {
       const found = dayjsLocalesIn(asts.get(file));
       if (found.length) {
@@ -1810,7 +2078,7 @@ function main() {
       }
     }
     dayjsLine =
-      ` No Day.js locale is inside ${variant.editor} or its ${editorFiles.length - 1} ` +
+      ` No Day.js locale is inside ${variant.editor} or the ${editorFiles.length - 1} ` +
       `language files; the card holds all ${expected.length}.`;
   }
 
@@ -1843,7 +2111,7 @@ function main() {
   console.log(
     `Bundle is intact: ${sizes}. Every file parses as ES${SYNTAX_FLOOR} with no class static ` +
       `block, as Safari 15 does. No lookbehind in ${readInFull} regular expressions read in ` +
-      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${dayjsLine}${renamedLines.join('')}`,
+      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${cardLeakLine}${dayjsLine}${renamedLines.join('')}`,
   );
 }
 

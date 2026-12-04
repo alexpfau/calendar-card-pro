@@ -16,6 +16,8 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
+import { TODO_STRINGS } from '../src/todos/strings';
+import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -233,6 +235,22 @@ describe('to-dos in a calendar layout’s search', () => {
     const eggs = opened.params.source.find('watercress').groups.flatMap((group) => group.hits)[0];
     expect([eggs.row.title, eggs.title]).toEqual(['Eggs', undefined]);
     expect(opened.params.source.find('shopping').total).toBe(0);
+  });
+
+  it('reads its words afresh once the language’s to-do strings arrive, not as it read them before', async () => {
+    // A card that drew before its language file came in reads its to-dos in English until then.
+    delete TODO_STRINGS.de;
+    try {
+      const card = await mount({ ...LIST_CARD, language: 'de' }, home());
+      const opened = await openSearch(card);
+      const completed = () => found(opened, 'clean').map(([label]) => label);
+      expect(completed()).toEqual(['Completed']);
+
+      TODO_STRINGS.de = TODO_LANGUAGE_STRINGS.de;
+      expect(completed()).toEqual([TODO_LANGUAGE_STRINGS.de.completed]);
+    } finally {
+      TODO_STRINGS.de = TODO_LANGUAGE_STRINGS.de;
+    }
   });
 
   it('leaves out a list the filter hides, which hides it from the calendar view', async () => {

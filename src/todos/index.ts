@@ -22,7 +22,7 @@ import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
 import { type Slide, createSlide } from './slide';
 import { createTodoStore } from './store';
-import { todoStrings } from './strings';
+import { todoStrings, useTodoLanguages } from './strings';
 import { todoStyles } from './styles';
 import { countText } from './text';
 import { type ViewSurface, createView } from './view';
@@ -55,6 +55,11 @@ export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
   useIntlLocales(kit.intlLocales);
   useCardTime(kit.formatTime);
+  useTodoLanguages({
+    table: kit.todoLanguage,
+    fingerprint: kit.keyFingerprint,
+    error: (message) => kit.Logger.error(message),
+  });
   const styles = todoStyles(kit.lit.css);
   const attached = new WeakSet<ShadowRoot | Document>();
   const store = createTodoStore(kit.Logger);

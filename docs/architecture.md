@@ -178,18 +178,21 @@ src/
 │   ├── add.ts                    # The add form's to-do half, its mode and its switch
 │   ├── popover.ts                # The popover's to-do sessions: details, editing, adding
 │   ├── text.ts                   # Counts, dues and day names, from `Intl`
-│   ├── strings.ts                # The to-do strings of every card language
+│   ├── strings.ts                # The English to-do strings, and the others read from the card's language file
 │   ├── styles.ts                 # The to-do surfaces' one stylesheet
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── translations/                 # Localization support
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
-│   ├── localize.ts               # Translation functions
+│   ├── localize.ts               # Translation functions, over the languages the card holds now
+│   ├── card-language-files.ts    # Loads a card language's file, with its to-do strings
+│   ├── language-file.ts          # What the card's and the editor's language files share
+│   ├── registry.ts               # Every card language's table, for the tests and the gates
 │   ├── languages/                # Translation files (39 supported languages)
 │   │   ├── en.json               # English translations
 │   │   ├── de.json               # German translations
 │   │   └── ...                   # Other language files
-│   └── todos/                    # To-do strings per card language, shipped in `todos.js`
+│   └── todos/                    # To-do strings per card language, shipped in the card's language files
 └── utils/                        # Utility functions
     ├── events.ts                 # Calendar event fetching, caching and processing
     ├── live-calendars.ts         # Live calendar changes over `calendar/event/subscribe`
@@ -343,10 +346,11 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 
 ## 📦 One Card, Its Editor & Its Languages
 
-The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, the
-editor, `editor.js`, one file per editor language, `editor-de.js` and so on, and the to-do file,
-`todos.js` (each `-dev` suffixed in development builds). The card fetches the editor only when
-someone opens it, which keeps the editor off every dashboard load, the editor fetches only the
+The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, one
+file per card language, `calendar-card-pro-de.js` and so on, the editor, `editor.js`, one file per
+editor language, `editor-de.js` and so on, and the to-do file, `todos.js` (each `-dev` suffixed in
+development builds). The card fetches only the language it is drawn in, and the editor only when
+someone opens it, which keeps the editor off every dashboard load; the editor fetches only the
 language it is drawn in, and only a card with to-do lists fetches `todos.js`.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
@@ -354,7 +358,8 @@ carrying its own cache-busting query onto it, where neither module graph sees it
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given, and the card finds `todos.js` the same way (`utils/todos-loader.ts`).
+was given, and the card finds its language file and `todos.js` the same way
+(`translations/card-language-files.ts`, `utils/todos-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
 
 ### Editor Languages
@@ -374,6 +379,28 @@ answers settles the language anyway, and the editor shows it in English, key by 
 `lookup`. `translations/index.ts` still imports every language, for the tests and the gates; the
 editor does not import it.
 
+### Card Languages
+
+The card holds English, which British English shares. Every other card language is written by the
+build into a file of its own (`emitCardLanguages`), holding two tables, each a fingerprint of its
+English keys and one value per key, `null` where the language gives English's own: the card's
+strings, and the to-do strings. Both families share what a language file is and how it is read
+(`translations/language-file.ts`). The card reads its table and refuses a file from another version
+or for other keys (`card-language-files.ts`); it hands the to-do table to `todos.js` through the
+kit, unread, and `todos.js` checks that table against its own keys (`todos/strings.ts`). A file that
+is missing, stale or never answers leaves the language in English, key by key.
+
+A dashboard must not draw piecemeal, and a file the card asks for resolves only after the card's
+first paint, even from cache, because the dashboard's own work holds the main thread. So the card
+holds that paint until the file is in (`_holdFirstPaint`), under the one hold and timeout that
+`todos.js` uses (`FIRST_PAINT_HOLD`), and appears once, in its language. It asks as soon as it
+knows the language: from `language:` in `setConfig`, else from the first `hass`, even one set
+while the draw already waits; the hold waits only for the language last asked for, and never past
+the one timeout. A language
+changed later, in the configuration or in Home Assistant's profile, keeps the old one drawn until
+the new file is in, then draws once (`_adoptLanguage`). `translations/registry.ts` imports every
+language, for the tests and the gates; the card does not import it.
+
 The event popover and the search panel ship inside the card's file: every HACS user downloads every
 release asset, so a file of their own would spare nobody its bytes.
 
@@ -391,6 +418,8 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   (`todos/intl-locales.ts`, which `tests/intl-fallback.test.ts` holds to the card's own).
   `rollup.config.mjs` › `todosGraph` fails the build if anything outside `src/todos/` and
   `src/translations/todos/` reaches its graph, which is why `todos/icons.ts` copies its icon paths.
+  Its strings other than English arrive the same way, in the card's language file, which the card
+  has loaded before it first draws (`todoLanguage` in the kit).
 - **Version and kit version.** The module exports `VERSION`, the card version it was built with,
   and `KIT_VERSION`, the kit shape it expects. `loadTodos` refuses a module where either differs
   from the card's, rather than warn, since a mismatched kit would draw with another build's Lit. A
@@ -407,13 +436,14 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   Assistant's objects (`OUT_OF_CONTRACT`), so a new option raises nothing. Comments, bodies,
   import order, quote style and the words of a strings file are not part of it either.
 - **One first draw.** A card with lists waits for the file before it first draws, for at most
-  `TODOS_FIRST_PAINT_HOLD` (`scheduleUpdate`), so it appears once: its events, its to-dos from the
+  `FIRST_PAINT_HOLD` (`scheduleUpdate`), the same hold its language file joins, so it appears once: its events, its to-dos from the
   to-do cache, and its sidebar and ◧ where they dock, the dock decided from the width the card has
   then (`_beforeFirstPaint`). Its calendars are asked for at once all the same, not after the
   hold. One hold per first draw: a configuration set again during it keeps it, one that drops its
-  lists ends it, as does removing the card or `todos.js` failing to install. The file evaluates only once the dashboard's work leaves the main
+  lists stops waiting for them, and removing the card ends it, as does `todos.js` failing to
+  install where nothing else is waited for. The file evaluates only once the dashboard's work leaves the main
   thread free, which used to include this card's own first draw, so its lists subscribe before
-  the card draws. A card without lists never waits.
+  the card draws. An English card without lists never waits.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists
   that loaded it shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the
   layouts draw a day's to-dos with, and the stylesheet, adopted into each root that draws them. A
@@ -423,8 +453,8 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   To-dos is reachable, the layout under it and how the sidebar starts, plus the dock's fit),
   `utils/todo-choice.ts` (the choices the card reads itself), `rendering/todo-seam.ts` (the
   interface the layouts call) and `rendering/todo-styles.ts` (the seams' stylesheet,
-  `adoptTodoSeams`). The to-do strings of every card language ship in the file
-  (`todos/strings.ts`).
+  `adoptTodoSeams`). The file holds the English to-do strings; the others ship in the card's
+  language files (`todos/strings.ts`).
 - **Defaults apart.** The to-do options' defaults are `TODO_DEFAULTS` in `todos/config.ts`, never
   `DEFAULT_CONFIG`: merged into every card, they would reorder a YAML holding `todo_lists: []` and
   change what minimizing keeps. `check:docs` reconciles them with the reference as it does
