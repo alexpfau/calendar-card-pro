@@ -56,6 +56,7 @@ import type { LayoutPreviewNote, LayoutPreviewNoteRenderer } from '../config/lay
 import * as Types from '../config/types';
 import { UNLOCALIZED_ADD_EVENT_NAME } from '../interaction/add-event';
 import type { MonthHeadingText } from '../utils/paging';
+import { type SwitchSide, switchSide } from '../utils/switch-motion';
 import * as TextDirection from '../utils/text-direction';
 import type { StartControl, StartPlan } from '../utils/toolbar-fold';
 
@@ -259,7 +260,7 @@ export interface ViewSwitcher {
    * layout, so it has no menu and never collapses.
    */
   fixed?: boolean;
-  onSelect: (view: Types.SwitcherEntry) => void;
+  onSelect: (view: Types.SwitcherEntry, side?: SwitchSide) => void;
 }
 
 /** What the card hands the wrapper for the month heading, drawn whenever the toolbar is. */
@@ -1168,7 +1169,7 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
         .join(' ');
       const onClick = (ev: Event) => {
         ev.stopPropagation();
-        switcher.onSelect(option.view);
+        switcher.onSelect(option.view, switcherSide(ev.currentTarget));
       };
 
       return html`<button
@@ -1189,6 +1190,19 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
       </button>`;
     })}
   </div>`;
+}
+
+/** Whether this press heads toward the left or right segment, never for a menu row. */
+function switcherSide(target: EventTarget | null): SwitchSide | undefined {
+  if (!(target instanceof HTMLElement)) return undefined;
+  const group = target.closest('.view-switcher');
+  const current = group?.querySelector(
+    ':is(.view-switcher-segment, .view-switcher-pill)[aria-pressed="true"]',
+  );
+  return switchSide(
+    current?.closest('.view-switcher > *') ?? null,
+    target.closest('.view-switcher > *'),
+  );
 }
 
 /**
@@ -1260,7 +1274,7 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
   const onClick = (ev: MouseEvent) => {
     ev.stopPropagation();
     if (returns) {
-      if (!switcher.inert) switcher.onSelect(switcher.selected);
+      if (!switcher.inert) switcher.onSelect(switcher.selected, switcherSide(ev.currentTarget));
       return;
     }
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
@@ -1382,7 +1396,7 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
   const layout = switcher.layout ?? (switcher.selected as Types.EffectiveView);
   const onClick = (ev: Event) => {
     ev.stopPropagation();
-    switcher.onSelect('todos');
+    switcher.onSelect('todos', switcherSide(ev.currentTarget));
   };
   return html`<div
     class=${showing ? 'view-switcher split returns' : 'view-switcher split'}

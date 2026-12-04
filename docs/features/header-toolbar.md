@@ -191,6 +191,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 - **The configured `view` is where the card starts.** Each device remembers its own switch in its
   browser, never in the configuration. A change to the card's configuration returns every device
   to `view`, and the [reset button](#resetting-the-card) returns one.
+- **Horizontal buttons give the change a direction.** The new layout slides in from the side of
+  the button you chose. That direction reverses in right-to-left layouts. A choice from the
+  collapsed menu still fades in, and neither transition plays when the system asks for less motion.
 - **The same days, nothing reloaded.** List, Columns and Grid start on the same date, since
   `start_date` is shared, and Month opens the month holding it. `days_to_show` is shared too,
   unless a layout sets its own; see

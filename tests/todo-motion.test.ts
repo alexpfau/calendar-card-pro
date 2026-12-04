@@ -492,8 +492,11 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(played).toEqual([]);
   });
 
-  it('fades in the sidebar’s blocks on a choice of mode, its mode control and head drawn at once (674)', async () => {
-    const card = await mount(home(), { todos: { sidebar: 'open' } });
+  it('slides the sidebar in both directions while its tabs and list picture stay still', async () => {
+    const card = await mount(home(), {
+      todo_lists: [{ entity: CHORES, label: '/local/anna.png' }],
+      todos: { sidebar: 'open' },
+    });
     await vi.advanceTimersByTimeAsync(1_000);
     await settle([card]);
     played.length = 0;
@@ -541,6 +544,9 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(ghost.isConnected).toBe(false);
     expect(arrivals.every((each) => each.canceled)).toBe(true);
     expect(played.some((each) => each.keyframes[0].transform === 'translateX(20px)')).toBe(true);
+    const picture = $(card, '.todo-sb-head img')!;
+    expect(picture).not.toBeNull();
+    expect(played.some((each) => each.target.contains(picture))).toBe(false);
     played[0].finish();
     await settle([card]);
     expect($(card, '[data-switch-exit]')).toBeNull();
@@ -987,13 +993,14 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
     expect(played).toEqual([]);
 
-    // Back from the To-dos view, the new body fades as a whole; the sidebar plays nothing of its own.
+    // Back from the To-dos view, only the switcher's motion plays, not a second sidebar opening.
     await pressFrame(card, '[data-view="todos"]');
     played.length = 0;
     await pressFrame(card, '[data-view="month"]');
     expect(on($(card, '.todo-sidebar'))).toEqual([]);
     expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
-    expect(played.map((each) => each.target.className)).toEqual(['todo-dock']);
+    expect(played.some((each) => each.options.duration === 240)).toBe(true);
+    expect(played.some((each) => each.options.duration === OPEN_MS)).toBe(false);
   });
 
   it('slides the rail with the pane, its title inside it, in the To-dos view', async () => {
@@ -1014,36 +1021,117 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(on($(card, '.todo-pane .toolbar-identity'))).toEqual([]);
   });
 
-  it('fades in the body a switch between the calendar and the To-dos view shows, and a layout', async () => {
+  it('slides between visible layouts and To-dos, mirroring the switcher in RTL', async () => {
     const card = await mount(home());
+    const moves = () =>
+      played
+        .filter((each) => each.options.duration === 240)
+        .map((each) => ({
+          target: each.target,
+          from: shift(each.keyframes[0]),
+        }));
+
     played.length = 0;
     await pressFrame(card, '[data-view="todos"]');
-    // The body alone: its pane, drawn with it, does not fade again inside it.
-    expect(played.map((each) => each.target)).toEqual([$(card, 'ha-card > .todo-view')]);
-    expect(played[0].keyframes[0]).toEqual({
-      opacity: BODY_FROM,
-      transform: `translateY(${BODY_RISE_PX}px)`,
-    });
-    expect(played[0].options.duration).toBe(BODY_MS);
+    const todo = $(card, 'ha-card > .todo-view')!;
+    expect(moves().length).toBeGreaterThan(0);
+    expect(moves().every(({ target, from }) => todo.contains(target) && from > 0)).toBe(true);
+    expect(played.some((each) => each.options.duration === BODY_MS && !each.options.delay)).toBe(
+      false,
+    );
 
-    // A layout other than the one left, picked from the To-dos view: the body fades, not the days.
+    // A layout other than the one left, picked from To-dos: the body moves once, to the left.
     played.length = 0;
     await pressFrame(card, '[data-view="list"]');
-    expect(played.map((each) => each.target)).toEqual([$(card, 'ha-card > .todo-dock')]);
+    const dock = $(card, 'ha-card > .todo-dock')!;
+    expect(moves().length).toBeGreaterThan(0);
+    expect(moves().every(({ target, from }) => dock.contains(target) && from < 0)).toBe(true);
 
-    // A layout switch fades the days in the same way, from the card (backlog item 556).
+    // Between two calendar layouts, only the days move. The list is on Month's right in RTL.
+    $(card, '.view-switcher')!.style.direction = 'rtl';
     played.length = 0;
     await pressFrame(card, '[data-view="month"]');
     const days = $(card, '.content-container');
-    expect(played.map((each) => each.target)).toEqual([days]);
-    expect(played[0].keyframes).toEqual([
-      {
-        transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
-        opacity: Constants.UI.ARRIVAL_OPACITY,
-      },
-      { transform: 'translateY(0)', opacity: 1 },
+    expect(moves()).toEqual([{ target: days, from: -31.2 }]);
+    const exit = played.find((each) => each.options.duration === 100)!;
+    expect(shift(exit.keyframes[1])).toBe(10);
+    const ghost = $(card, '[data-switch-exit]')!;
+    card.remove();
+    expect(ghost.isConnected).toBe(false);
+  });
+
+  it('slides the two visible phone segments but not buried layouts in the menu', async () => {
+    const card = await mount(home());
+    deliverWidth(card, 300);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    const arrival = () => played.filter((each) => each.options.duration === 240);
+    played.length = 0;
+    await pressFrame(card, '.view-switcher.split > [data-view="todos"]');
+    expect(arrival().length).toBeGreaterThan(0);
+    expect(arrival().every((each) => shift(each.keyframes[0]) > 0)).toBe(true);
+
+    played.length = 0;
+    await pressFrame(card, '.view-switcher-pill');
+    expect(arrival().length).toBeGreaterThan(0);
+    expect(arrival().every((each) => shift(each.keyframes[0]) < 0)).toBe(true);
+    expect($(card, '.todo-view')).toBeNull();
+
+    await pressFrame(card, '.view-switcher-pill');
+    played.length = 0;
+    await pressFrame(card, '.layout-menu-row[data-view="list"]');
+    expect(arrival()).toEqual([]);
+    expect(played.map((each) => each.keyframes[0].transform)).toEqual([
+      `translateY(${BODY_RISE_PX}px)`,
     ]);
-    expect(played[0].options.duration).toBe(Constants.TIMING.LAYOUT_FADE);
+  });
+
+  it('slides visible calendar layouts without loading the to-do module', async () => {
+    const loads = vi.mocked(Loader.loadTodos).mock.calls.length;
+    const card = await mount(home(), { todo_lists: [] });
+    played.length = 0;
+    await pressFrame(card, '.view-switcher-segment[data-view="list"]');
+    expect(played.some((each) => shift(each.keyframes[0]) < 0)).toBe(true);
+    expect(vi.mocked(Loader.loadTodos).mock.calls).toHaveLength(loads);
+  });
+
+  it('keeps whole board and lane headers outside the switch animation', async () => {
+    const picture = '/local/anna.png';
+    const card = await mount(
+      home(LISTS, [
+        {
+          summary: 'Library pickup',
+          start: { dateTime: '2026-11-20T13:00:00Z' },
+          end: { dateTime: '2026-11-20T14:00:00Z' },
+        },
+      ]),
+      {
+        entities: [{ entity: ANNA, label: picture }, 'calendar.ben'],
+        todo_lists: [{ entity: CHORES, label: picture, lane: ANNA }],
+        view: 'list',
+        lanes: true,
+      },
+    );
+    const still = (selector: string) => {
+      const fixed = $(card, selector)!;
+      expect(fixed).not.toBeNull();
+      expect(played.some(({ target }) => fixed.contains(target) || target.contains(fixed))).toBe(
+        false,
+      );
+    };
+
+    played.length = 0;
+    await pressFrame(card, '[data-view="column"]');
+    expect($(card, '.lane-header img')).not.toBeNull();
+    expect(played.some((each) => each.options.duration === 240)).toBe(true);
+    still('.lane-header');
+
+    played.length = 0;
+    await pressFrame(card, '[data-view="todos"]');
+    expect($(card, '.todo-card-head img')).not.toBeNull();
+    expect(played.some((each) => each.options.duration === 240)).toBe(true);
+    still('.todo-card-head');
+    still('.todo-board-probes');
   });
 
   it('fades the body in alone on a handoff from the sidebar, never its pane on top', async () => {
