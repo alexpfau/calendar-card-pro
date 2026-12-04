@@ -170,4 +170,66 @@ describe('a time a clock change skips', () => {
       dtstart: `${new Date(gap.at).toISOString().slice(0, 19)}Z`,
     });
   });
+
+  // The start's time is taken as it is left, which moves the end, and the end takes focus before
+  // the step that follows is drawn: the end holds the step of its new time, not of the old one.
+  it('holds the end’s step for the time the start’s move gave it (issue #1123)', async () => {
+    const gap = skipped();
+    const [y, m, d] = gap.date.split('-').map(Number);
+    const hour = Number(gap.time.slice(0, 2));
+    const typed = `${pad(hour)}:47`;
+    const startAt = new Date(y, m - 1, d, hour, 47);
+    expect(startAt.getHours(), `${typed} is skipped`).not.toBe(hour);
+    const endAt = new Date(startAt.getTime() + 3600_000);
+    const el = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+      hass?: Types.Hass;
+      showDialog(params: PopoverParams): void;
+      readonly updateComplete: Promise<boolean>;
+    };
+    el.hass = {
+      states: {},
+      callWS: vi.fn(async () => undefined),
+      localize: () => '',
+    } as unknown as Types.Hass;
+    el.showDialog({
+      mode: 'event',
+      calendarId: 'calendar.ben',
+      entry: {
+        summary: 'Swim',
+        dtstart: localIso(new Date(y, m - 1, d, 12).getTime()),
+        dtend: localIso(new Date(y, m - 1, d, 13).getTime()),
+        uid: 'u-swim',
+      },
+      display: { title: 'Swim', location: '', description: '' },
+      canEdit: true,
+      canDelete: true,
+      calendars: [{ id: 'calendar.ben', name: 'Ben', color: 'rgb(51, 102, 204)' }],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      minuteStep: 5,
+      updated: vi.fn(),
+    } as PopoverParams);
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('button.time')!.click();
+    await el.updateComplete;
+    const [start, end] = root.querySelectorAll<HTMLInputElement>('.time.open input[type="time"]');
+    expect(end.getAttribute('step')).toBe('300');
+    start.dispatchEvent(new Event('focus'));
+    typeTime(start, typed);
+    await el.updateComplete;
+    // Tab: the start is left and the end takes focus, with no draw between.
+    start.dispatchEvent(new Event('blur'));
+    end.dispatchEvent(new Event('focus'));
+    await el.updateComplete;
+    const clock = (at: Date) => `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    expect([start.value, end.value, end.getAttribute('step')]).toEqual([
+      clock(startAt),
+      clock(endAt),
+      '60',
+    ]);
+  });
 });

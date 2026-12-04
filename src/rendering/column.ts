@@ -240,6 +240,7 @@ function renderColumnEvent(
         weatherPlacement: 'row',
         progressPlacement: 'row',
         countdownPlacement: 'text',
+        keepCountdownTogether: true,
         hass,
         links: Presentation.rowLinksOn(config),
         timePosition: Helpers.resolveTimePosition(config.time_position),

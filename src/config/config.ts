@@ -3,6 +3,7 @@
  */
 
 import * as Constants from './constants';
+import { toMinuteStep } from './minute-step';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
@@ -233,6 +234,9 @@ export const DEFAULT_CONFIG: Types.Config = {
   open_links: false,
   allow_event_edit: true,
   allow_event_delete: true,
+  // Five minutes, as `minute-step.ts` › `DEFAULT_MINUTE_STEP`: written out, since `check:docs` reads
+  // this table as text.
+  minute_step: 5,
 
   // The toolbar ships hidden; shown, it draws what anyone looking at a calendar needs: every
   // control on except `reset`, which is for a screen several people share, and `overlay`. Elsewhere
@@ -813,6 +817,7 @@ export function normalizeNumericOptions(config: Types.Config): Types.Config {
   // Any number of pixels above 0; anything else is the shipped width, so a lane always has room.
   config.min_lane_width =
     toValidNumber(config.min_lane_width, Number.MIN_VALUE) ?? DEFAULT_CONFIG.min_lane_width;
+  config.minute_step = toMinuteStep(config.minute_step, DEFAULT_CONFIG.minute_step);
   if (toFontWeightCss(config.today_date_font_weight) === undefined) {
     config.today_date_font_weight = 'default';
   }

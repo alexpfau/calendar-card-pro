@@ -3681,6 +3681,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       );
     }
 
+    /* Keep event text on the ring's title rail when a tint insets both rings and bars. Moving
+       the to-do text back instead would run a larger ring into it. */
+    .day-line .day-table td.event:not(.todo-cell),
+    .day-line .column-events > .event {
+      padding-inline-start: calc(
+        12px + var(--calendar-card-line-width-vertical) +
+          var(--calendar-card-event-accent-bar-inset, 0px)
+      );
+    }
+
     /* A Columns row too narrow for its check draws its ring before its title: there, the same
        ring's center, in the event's font. */
     @container todo-cell (width < 140px) {

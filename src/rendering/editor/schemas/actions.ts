@@ -8,6 +8,7 @@ import {
   CARD_ACTION_VALUES,
   EVENT_DETAILS_ACTION,
 } from '../../../config/constants';
+import { MINUTE_STEPS } from '../../../config/minute-step';
 import { VIEWS } from '../../../config/views';
 import * as Helpers from '../../../utils/helpers';
 import { fullSizeToolbarConfig } from '../full-size';
@@ -220,6 +221,10 @@ const actionsSchema = Helpers.memoizeLast(
           ...(opensDetails ? [bool('allow_event_edit'), bool('allow_event_delete')] : []),
         ]
       : []),
+    // Every time field the card draws steps by it, an event's and a to-do's alike, so a card with
+    // lists alone has it too. Not gated on what opens a form: a day's tap, the toolbar's add button,
+    // an event's details and a to-do's row each open one.
+    select(language, 'minute_step', MINUTE_STEPS),
     // What the card opens full size with, drawn on the Full Size page rather than here: its layout,
     // its days and its toolbar, offered whatever opens it, a tap, a hold or a toolbar button. Every
     // other option of the overlay is YAML's, listed on that page. A card with lists alone opens on

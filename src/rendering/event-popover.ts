@@ -17,6 +17,7 @@ import { state } from 'lit/decorators.js';
 
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
+import { fieldStep } from '../config/minute-step';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
@@ -186,6 +187,12 @@ export class EventPopover extends Shell.PopoverShell {
    * day 31" rather than "last Thursday".
    */
   private _startHeld?: Pick<Model.Draft, 'times' | 'repeat'>;
+  /**
+   * The `step` a time field had as it took focus, which it keeps until it is left (`fieldStep`).
+   * A step changed under Chromium's two-digit entry starts the minutes over: from 19:05, "4" made
+   * 19:04, off the step, and the "7" after it 19:07 rather than 19:47.
+   */
+  private _stepHeld?: { bound: 'start' | 'end'; step: number };
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
   /**
@@ -239,6 +246,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._original = undefined;
     this._timedBefore = undefined;
     this._startHeld = undefined;
+    this._stepHeld = undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -262,6 +270,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (params.todo) {
       this._todo = params.todo;
       this._params = params;
+      this._stepHeld = undefined;
       this._draft = undefined;
       this._original = undefined;
       this._onClosed = params.closed;
@@ -300,6 +309,7 @@ export class EventPopover extends Shell.PopoverShell {
       params.mode === 'event' && params.moved ? Model.moveDraft(draft, params.moved) : draft;
     this._timedBefore = undefined;
     this._startHeld = undefined;
+    this._stepHeld = undefined;
     this._onClosed = params.closed;
     // Nothing is being edited when it opens. A new event opened by mouse or key starts in its
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
@@ -901,6 +911,7 @@ export class EventPopover extends Shell.PopoverShell {
   /** Closes the time's editor with Done, and puts the focus back on the time, as on opening. */
   private _closeTime(): void {
     this._editing = undefined;
+    this._stepHeld = undefined;
     void this.updateComplete.then(() => {
       if (this._editing !== undefined) return;
       this._focusOnPurpose(this.renderRoot.querySelector<HTMLElement>('button.cell.time'));
@@ -992,6 +1003,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _setAllDay(allDay: boolean): void {
     const draft = this._draft;
     if (!draft) return;
+    this._stepHeld = undefined;
     if (allDay && !draft.times.allDay) this._timedBefore = draft.times;
     const before = this._timedBefore;
     this._setTimes(
@@ -1306,6 +1318,7 @@ export class EventPopover extends Shell.PopoverShell {
     const shared = this._params?.shared;
     const draft = this._draft;
     if (!shared || !draft || mode === this._addMode || this._busy || shared.todo.busy) return;
+    this._stepHeld = undefined;
     const carry = shared.todo.carry;
     // The day only where the viewer moved the event since the halves last agreed on it, as the
     // form opened or as To-do last handed it over: each half keeps its own seed otherwise, and a
@@ -1460,9 +1473,35 @@ export class EventPopover extends Shell.PopoverShell {
     const startDateLeft = (): void => {
       this._startHeld = undefined;
     };
+    // The picker's minute column moves by `minute_step`; a time off it steps by single minutes, so
+    // it shows and saves as it is (`fieldStep`). A field keeps the step it took focus with until it
+    // is left (`_stepHeld`).
+    const step = (bound: 'start' | 'end'): number =>
+      this._stepHeld?.bound === bound
+        ? this._stepHeld.step
+        : fieldStep(Times.timeValue(times[bound]), this._params?.minuteStep);
+    // Read from the draft, not the field: a time a clock change skips is taken as the start is
+    // left, which moves the end, and the end takes focus before Lit draws the step that follows.
+    const holdStep = (bound: 'start' | 'end') => (): void => {
+      const draft = this._draft;
+      if (!draft) return;
+      this._stepHeld = {
+        bound,
+        step: fieldStep(Times.timeValue(draft.times[bound]), this._params?.minuteStep),
+      };
+    };
+    const letStepGo = (): void => {
+      this._stepHeld = undefined;
+      this.requestUpdate();
+    };
     const startTimeLeft = (ev: Event): void => {
       startTime(ev);
       this._startHeld = undefined;
+      letStepGo();
+    };
+    const endTimeLeft = (ev: Event): void => {
+      endTime(ev);
+      letStepGo();
     };
     return html`<div class="cell time open" role="group" aria-label=${span}>
       <label class="row">
@@ -1492,9 +1531,13 @@ export class EventPopover extends Shell.PopoverShell {
               ? nothing
               : html`<input
                   type="time"
+                  step=${step('start')}
                   aria-label=${this._t('start')}
                   .value=${Times.timeValue(times.start)}
-                  @focus=${this._holdStart}
+                  @focus=${() => {
+                    this._holdStart();
+                    holdStep('start')();
+                  }}
                   @input=${startTime}
                   @change=${startTime}
                   @blur=${startTimeLeft}
@@ -1517,11 +1560,13 @@ export class EventPopover extends Shell.PopoverShell {
               ? nothing
               : html`<input
                   type="time"
+                  step=${step('end')}
                   aria-label=${this._t('end')}
                   .value=${Times.timeValue(times.end)}
+                  @focus=${holdStep('end')}
                   @input=${endTime}
                   @change=${endTime}
-                  @blur=${endTime}
+                  @blur=${endTimeLeft}
                 />`
           }
         </span>

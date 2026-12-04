@@ -224,7 +224,7 @@ Which events and forecasts the card loads:
 
 Its actions, its toolbar and how it opens full size:
 
-`tap_action` · `hold_action` · `day_tap_action` · `event_tap_action` · `event_hold_action` · `open_links` · `allow_event_edit` · `allow_event_delete` · `toolbar` · `overlay`
+`tap_action` · `hold_action` · `day_tap_action` · `event_tap_action` · `event_hold_action` · `open_links` · `allow_event_edit` · `allow_event_delete` · `minute_step` · `toolbar` · `overlay`
 
 Its title, its colors and how it writes dates and times:
 
@@ -347,8 +347,9 @@ With [`time_position: title`](/features/event-content#time-beside-the-title) the
 
 ::: details When the Countdown Wraps
 
-- In a column too narrow to hold it, the whole phrase wraps as ordinary running text and
-  continues under the time. The middot stays at the end of a line and never starts one.
+- A countdown that fits a line moves under the time as one phrase rather than breaking
+  midway through it. Only a phrase wider than the column wraps between its words.
+  The middot stays at the end of the preceding line and never starts one.
 - The countdown's words are not hyphenated: a word that does not fit at the end of a line moves
   whole to the next one, and only a word wider than the column itself is split.
 - Beside an [all-day pill](/features/event-content#where-the-pill-goes) on the time row, a

@@ -279,8 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(306_000);
-    // The lanes' ledger moved the ceiling last, from 296,000 to 306,000 (backlog item 619):
+    expect(saved).toBeLessThan(308_000);
+    // Grid's time-font separation and Columns' phrase-fitting notes move the ceiling to 308,000.
+    // The lanes' ledger moved it before that, from 296,000 to 306,000 (backlog item 619):
     // feature/v6.2's notes on the band, the lines and the rail each standing in the middle of its
     // gap, on the quiet rule between days, on a date's ground reaching past what stands between two
     // dates while the lanes scroll, and on the lines starting under the band's rule, merged onto

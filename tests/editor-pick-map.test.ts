@@ -353,6 +353,8 @@ describe('Pick From Preview part map', () => {
       '.time ⊃ ha-icon',
       '.time ⊃ span',
       '.time ⊃ span.time-end',
+      '.time-countdown ⊃ span.time-countdown-words',
+      '.time-left ⊃ span.time-countdown-words',
       '.today-indicator-container ⊃ ha-icon.today-indicator.dot',
       '.view-switcher ⊃ span.view-switcher-probe',
       '.view-switcher ⊃ span.view-switcher-probe.view-switcher-page',

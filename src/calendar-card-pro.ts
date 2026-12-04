@@ -1513,6 +1513,7 @@ class CalendarCardPro extends LitElement {
       ...(above && { attach: (close: () => void) => above.opened(close) }),
       language: hass?.locale?.language ?? this._language ?? 'en',
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
+      minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
     };
     this._refuseLiftingTouch();
@@ -7231,6 +7232,7 @@ class CalendarCardPro extends LitElement {
       });
       const compact: GridTitleFit.GridTitleTarget[] = [];
       const centered: GridTitleFit.GridTitleTarget[] = [];
+      const aloneTitles: GridTitleFit.GridTitleTarget[] = [];
       for (const target of titles) {
         if (!GridTitleFit.normalGridTitleFits(target)) {
           compact.push(target);
@@ -7240,12 +7242,12 @@ class CalendarCardPro extends LitElement {
           Array.from(target.disclosure.querySelectorAll<HTMLElement>(selector)),
         );
         const alone = details.every((detail) => detail.getClientRects().length === 0);
-        // The 2px a scrolling labeled or a cut title keeps from the row below it, where no row
-        // is left below it: it would only move the title, and off-center it. Before the centering
-        // measures the title, so a title alone is placed as it was before it had the gap.
-        if (alone) target.block.dataset.gridTitleAlone = '';
+        if (alone) aloneTitles.push(target);
         if (details.length && alone) centered.push(target);
       }
+      // Remove an unused gap before centering, after every block's reads: writing inside the
+      // loop forces the next block to lay out again.
+      for (const target of aloneTitles) target.block.dataset.gridTitleAlone = '';
       GridTitleFit.centerGridTitles(centered);
       GridTitleFit.fitCompactGridTitles(compact);
       const resumed = GridTitleFit.gridTitlesToRemeasure(titles);

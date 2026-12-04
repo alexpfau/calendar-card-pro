@@ -212,8 +212,14 @@ describe('detailsBox', () => {
   ) {
     boxes.set(element, box);
     (element as HTMLElement).style[overflow] = 'hidden';
-    Object.defineProperty(element, 'clientWidth', { value: box.right - box.left });
-    Object.defineProperty(element, 'clientHeight', { value: box.bottom - box.top });
+    Object.defineProperty(element, 'clientWidth', {
+      value: box.right - box.left,
+      configurable: true,
+    });
+    Object.defineProperty(element, 'clientHeight', {
+      value: box.bottom - box.top,
+      configurable: true,
+    });
   }
 
   const TEXT = '<span class="title">Swim lesson</span><span>16:00</span>';
@@ -322,6 +328,134 @@ describe('detailsBox', () => {
       // The page would cut the row in half, were the dialog not above it.
       clips(dialog.parentElement!, { left: 0, top: 0, right: 300, bottom: 220 }, 'overflow');
       expect(detailsBox(element)?.rect).toEqual(ROW);
+    });
+
+    it('clips a fixed panel at its transformed containing block, not the wrappers it escapes', () => {
+      stubLayout();
+      const element = surface(
+        `<div class="page" style="transform: translateZ(0)"><div class="wrapper"><div class="dialog" style="position: fixed"><div class="event">${TEXT}</div></div></div></div>`,
+        '.event',
+        '.event',
+      );
+      clips(element.closest('.page')!, { left: 0, top: 0, right: 460, bottom: 220 }, 'overflow');
+      // This wrapper is inside the containing block, so the fixed panel escapes its overflow.
+      clips(element.closest('.wrapper')!, { left: 0, top: 0, right: 300, bottom: 210 }, 'overflow');
+      expect(detailsBox(element)?.rect).toEqual({ ...ROW, right: 460, bottom: 220 });
+    });
+
+    it.each([false, true])(
+      'keeps top-layer content above a transformed page (nested fixed: %s)',
+      (nested) => {
+        stubLayout();
+        const element = surface(
+          `<div class="page" style="transform: translateZ(0)"><dialog style="position: fixed">${nested ? '<div style="position: fixed">' : ''}<div class="event">${TEXT}</div>${nested ? '</div>' : ''}</dialog></div>`,
+          '.event',
+          '.event',
+        );
+        const dialog = element.closest('dialog')!;
+        // happy-dom does not implement the modal state selector.
+        vi.spyOn(dialog, 'matches').mockImplementation((selector) => selector === ':modal');
+        clips(element.closest('.page')!, { left: 0, top: 0, right: 300, bottom: 220 }, 'overflow');
+        expect(detailsBox(element)?.rect).toEqual(ROW);
+      },
+    );
+
+    it('scales client sizes, border offsets and pinned heights into viewport pixels', () => {
+      stubLayout();
+      const element = surface(
+        `<div class="area"><div class="event">${TEXT}</div></div>`,
+        '.event',
+        '.event',
+      );
+      const area = element.parentElement as HTMLElement;
+      // A 220x180 border box scaled 2x horizontally and 0.5x vertically. Its client box is
+      // 200x160, inset 10px each way; the pinned rows cover 60 local pixels at its top.
+      clips(area, { left: 70, top: 170, right: 510, bottom: 260 }, 'overflow');
+      Object.defineProperties(area, {
+        clientWidth: { value: 200 },
+        clientHeight: { value: 160 },
+        clientLeft: { value: 10 },
+        clientTop: { value: 10 },
+        offsetWidth: { value: 220 },
+        offsetHeight: { value: 180 },
+      });
+      area.style.setProperty('--calendar-card-pinned-head-height', '60px');
+      expect(detailsBox(element)?.rect).toEqual({ ...ROW, right: 490, top: 205 });
+    });
+
+    it.each([1, 1.5, 0.75])(
+      'does not count classic scrollbars as a transform (actual scale: %s)',
+      (scale) => {
+        stubLayout();
+        const element = surface(
+          `<div class="area"><div class="event">${TEXT}</div></div>`,
+          '.event',
+          '.event',
+        );
+        boxes.set(element, { ...ROW, bottom: 400 });
+        const area = element.parentElement as HTMLElement;
+        // Classic 15px scrollbars reduce computed content sizes, not the border box.
+        area.style.cssText =
+          'width: 185px; height: 85px; padding: 10px; border: 2px solid; box-sizing: content-box';
+        clips(
+          area,
+          { left: 100, top: 190, right: 100 + 224 * scale, bottom: 190 + 124 * scale },
+          'overflow',
+        );
+        Object.defineProperties(area, {
+          clientWidth: { value: 205 },
+          clientHeight: { value: 105 },
+          clientLeft: { value: 2 },
+          clientTop: { value: 2 },
+          offsetWidth: { value: 224 },
+          offsetHeight: { value: 124 },
+        });
+        expect(detailsBox(element)?.rect).toEqual({
+          left: 100 + 2 * scale,
+          top: 200,
+          right: 100 + 207 * scale,
+          bottom: 190 + 107 * scale,
+        });
+      },
+    );
+
+    it('does not mistake rounded layout sizes for a scale on an ordinary fractional-width box', () => {
+      stubLayout();
+      const element = surface(
+        `<div class="area"><div class="event">${TEXT}</div></div>`,
+        '.event',
+        '.event',
+      );
+      const area = element.parentElement as HTMLElement;
+      area.style.cssText = 'width: 392.4px; padding: 3px; border: 1px solid; overflow: hidden';
+      // Computed style serializes fewer decimals than getBoundingClientRect.
+      boxes.set(area, { left: 100, top: 190, right: 500.40001, bottom: 250 });
+      Object.defineProperties(area, {
+        clientWidth: { value: 398 },
+        clientHeight: { value: 58 },
+        clientLeft: { value: 1 },
+        clientTop: { value: 1 },
+        offsetWidth: { value: 400 },
+        offsetHeight: { value: 60 },
+      });
+      expect(detailsBox(element)?.rect).toEqual({ ...ROW, left: 101, right: 499 });
+    });
+
+    it('includes clipping wrappers around an assigned slot, then the shadow host', () => {
+      stubLayout();
+      const element = surface(`<div class="event">${TEXT}</div>`, '.event', '.event');
+      const host = element.parentElement!;
+      const shadow = host.attachShadow({ mode: 'open' });
+      shadow.innerHTML = '<div class="clip"><slot></slot></div>';
+      // happy-dom does not assign light-tree children to slots.
+      Object.defineProperty(element, 'assignedSlot', { value: shadow.querySelector('slot') });
+      clips(
+        shadow.querySelector('.clip')!,
+        { left: 0, top: 0, right: 460, bottom: 220 },
+        'overflow',
+      );
+      clips(host, { left: 120, top: 0, right: 600, bottom: 700 }, 'overflow');
+      expect(detailsBox(element)?.rect).toEqual({ ...ROW, left: 120, right: 460, bottom: 220 });
     });
 
     it('leaves nothing to open beside where none of the row is in sight', () => {
