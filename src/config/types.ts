@@ -91,9 +91,13 @@ export interface Config {
    * Set by the card while its lists put to-dos on its days, never written (backlog item 619):
    * whether List and Columns draw the day line there, which decides how far a to-do's ring reaches
    * past an event's accent bar, and so how much later every lane starts
-   * (`ViewConfig.laneStartRoomPx`).
+   * (`ViewConfig.laneStartRoomPx`). `scale` is the largest a to-do's ring is drawn at there, its
+   * linked calendar's `text_scale` (`calendarDayScale`).
    */
-  readonly _todoDays?: { readonly dayLine: Readonly<Record<'list' | 'column', boolean>> };
+  readonly _todoDays?: {
+    readonly dayLine: Readonly<Record<'list' | 'column', boolean>>;
+    readonly scale: number;
+  };
   event_type: EventType;
   language?: string;
 

@@ -77,6 +77,12 @@ export function dayRowsClasses(axis: boolean, line: boolean, tinted: boolean): s
 export const DAY_AXIS_EVENT_SIZE = '--todo-day-event-size';
 
 /**
+ * The custom property a lane takes the largest scale a to-do's ring is drawn at by, where a linked
+ * calendar's `text_scale` is not 1 (`calendarDayScale`).
+ */
+export const DAY_AXIS_RING_SCALE = '--todo-day-ring-scale';
+
+/**
  * The event font size as each keyword computes in a browser whose default size is 16px, which
  * `rem` follows; the relative steps as the ratio browsers take off their size table; the rest as
  * the parent's size, which a CSS-wide keyword and `math` keep for an event's title.

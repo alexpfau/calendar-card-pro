@@ -3747,6 +3747,8 @@ class CalendarCardPro extends LitElement {
       style[DayLine.DAY_AXIS_EVENT_SIZE] = DayLine.eventSizeLength(
         this.effectiveConfig.event_font_size,
       );
+      const ringScale = this.effectiveConfig._todoDays?.scale ?? 1;
+      if (ringScale !== 1) style[DayLine.DAY_AXIS_RING_SCALE] = String(ringScale);
     }
     return {
       style,
@@ -11276,6 +11278,10 @@ class CalendarCardPro extends LitElement {
             list: DayLine.drawsDayLine(config, 'list', todos),
             column: DayLine.drawsDayLine(config, 'column', todos),
           },
+          // A full-size card draws its opener's lists, whatever its own `todo_lists` says.
+          scale: this.overlayFrame?.todos?.lists
+            ? TodoConfig.calendarDayScale(this.overlayFrame.todos.lists, this.config.entities, true)
+            : TodoConfig.calendarDayScale(this.config.todo_lists, this.config.entities),
         },
       });
     }

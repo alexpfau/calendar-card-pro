@@ -1134,6 +1134,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: 2px;
     }
 
+    /* A scrolling List's dates stand over what passes under them, down to the line before the
+       first lane, and a ring keeps 1.5px from that line at the least: its focus outline stays
+       within that, rather than under the dates' ground. */
+    .lane-matrix-scrolls input.todo-ring:focus-visible {
+      outline-width: 1.5px;
+      outline-offset: 0;
+    }
+
     input.todo-ring[aria-disabled='true'] {
       cursor: default;
     }
@@ -3717,32 +3725,89 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* In lanes a ring stands in that place too, and the line before a lane, or before a day of
-       Columns' lanes, is 8px from the bar: the ring would reach within a pixel of it. So on a card
-       whose lists put to-dos on its days, every lane and every day starts later by what a ring
-       reaches past the bar, half a ring (0.575 of the event font, .todo-check) less the bar's own
-       half, or without the line less the 5px its check cell's middle stands past the bar, and the
-       ring keeps the 8px an event keeps. Every lane alike, whether it holds a to-do or not, so the
-       lanes and the titles in them line up, and a page without to-dos moves nothing (backlog item
-       619). The card reads it in the ledger (--calendar-card-lane-start-room). */
-    .todo-days .lane-matrix,
-    .todo-days .column-grid.with-lanes {
+       Columns' lanes, is as far from the bar as the events keep from it: the ring would reach into
+       it, or within a pixel of it. The line stands in the middle of the gap, and the padding keeps
+       an event max((gap - rule) / 2, 8px - (rule - 1px) / 2) from it on either side, the padding
+       counting a line as 1px wide. So a lane's start moves only by what the ring needs beyond that
+       to keep 1.5px from the line: nothing at the default event size in a tinted event, whose bar
+       stands 4px in, or without the day line, and a little over half a pixel in an untinted one. A
+       wider line (the rail before the first lane is 1px where the rule between lanes is none), a
+       larger event font and a larger linked calendar's text_scale (the largest the
+       card draws a to-do at, --todo-day-ring-scale) take their share; Columns' line is the widest
+       of its rules (--todo-day-rule-width). The ring and its title stand left of the events' box,
+       as far as the box's gap leaves them, and a title still starts where an event's does, since
+       both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
+       lanes and the titles in them line up, and a page without to-dos moves nothing (backlog items
+       619 and 699). The card reads it in the ledger (--calendar-card-lane-start-room), and the
+       fits count the same room (ViewConfig.laneStartRoomPx). */
+    .todo-days .lane-matrix {
       --calendar-card-lane-start-room: max(
         0px,
-        calc(0.575 * var(--todo-day-event-size, 14px) - 5px)
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
+            1.5px - max(
+              (
+                  var(--calendar-card-lane-gap) - max(
+                      1px,
+                      var(--calendar-card-lane-separator-width, 1px)
+                    )
+                ) /
+                2,
+              8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+            )
+        )
       );
     }
 
-    .todo-days.day-line .lane-matrix,
+    .todo-days.day-line .lane-matrix {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) *
+            var(--todo-day-ring-scale, 1) - var(--calendar-card-event-accent-bar-inset, 0px) - var(
+              --calendar-card-line-width-vertical
+            ) /
+            2 +
+            1.5px - max(
+              (
+                  var(--calendar-card-lane-gap) - max(
+                      1px,
+                      var(--calendar-card-lane-separator-width, 1px)
+                    )
+                ) /
+                2,
+              8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+            )
+        )
+      );
+    }
+
+    .todo-days .column-grid.with-lanes {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
+            1.5px - max(
+              (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
+              8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
+            )
+        )
+      );
+    }
+
     .todo-days.day-line .column-grid.with-lanes {
       --calendar-card-lane-start-room: max(
         0px,
         calc(
-          0.575 *
-            var(--todo-day-event-size, 14px) - var(
-              --calendar-card-event-accent-bar-inset,
-              0px
-            ) - var(--calendar-card-line-width-vertical) /
-            2
+          0.575 * var(--todo-day-event-size, 14px) *
+            var(--todo-day-ring-scale, 1) - var(--calendar-card-event-accent-bar-inset, 0px) - var(
+              --calendar-card-line-width-vertical
+            ) /
+            2 +
+            1.5px - max(
+              (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
+              8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
+            )
         )
       );
     }

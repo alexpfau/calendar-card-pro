@@ -1416,14 +1416,26 @@ function renderLaneDay(
  * @param config - Card configuration
  * @returns The matrix
  */
+/** Whether a length is written so that arithmetic on it stays valid: not blank, no `var()`. */
+const safeLength = (value: unknown): boolean =>
+  String(value).trim() !== '' && !/var\(/i.test(String(value));
+
 function renderLaneMatrix(
   body: TemplateResult,
   lanes: ListLanes,
   config: Types.Config,
 ): TemplateResult {
-  const narrowest = lanes.scrolls
-    ? `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`
-    : '0';
+  // Where to-dos stand on the days, the track takes the room the to-do stylesheet sets as it is,
+  // whatever length the lane rule is written in. A size or a width that is blank or reads a custom
+  // property has no length the room's arithmetic can rely on, and would drop the tracks with it, so
+  // the fit's pixels stand there.
+  const narrowest = !lanes.scrolls
+    ? '0'
+    : config._todoDays &&
+        safeLength(config.event_font_size) &&
+        safeLength(config.lane_separator_width)
+      ? `calc(${config.min_lane_width}px + var(--calendar-card-lane-start-room, 0px))`
+      : `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`;
 
   return html`<div
     class=${lanes.scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix'}
