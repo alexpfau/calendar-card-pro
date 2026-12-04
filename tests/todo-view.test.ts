@@ -2389,34 +2389,49 @@ describe('the to-do popover', () => {
     }
   });
 
-  it('keeps its list while that list cannot take a to-do, and adds there once it can', async () => {
-    const at = home();
-    const { card, root, enter } = await addForm(at, 'Bins in');
-    const withChores = (state: string) => ({
-      ...at.hass,
-      states: { ...at.hass.states, [CHORES]: { ...at.hass.states[CHORES], state } },
-    });
-    card.hass = withChores('unavailable') as Types.Hass;
-    await settle([card]);
-    enter();
-    await settle([card]);
-    expect(at.fake.calls).toEqual([]);
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    expect(text(select.selectedOptions[0])).toBe('Chores · Unavailable');
-    expect(button(root, 'Add')!.disabled).toBe(true);
+  it.each([false, true])(
+    'keeps its list while that list cannot take a to-do, and adds there once it can (picked: %s)',
+    async (picked) => {
+      const at = home();
+      const { card, root, enter } = await addForm(at, 'Bins in');
+      const select = root.querySelector<HTMLSelectElement>('select')!;
+      if (picked) {
+        for (const list of [SHOPPING, CHORES]) {
+          select.value = list;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          await settle([card]);
+        }
+      }
+      const withChores = (state: string) => ({
+        ...at.hass,
+        states: { ...at.hass.states, [CHORES]: { ...at.hass.states[CHORES], state } },
+      });
+      card.hass = withChores('unavailable') as Types.Hass;
+      await settle([card]);
+      enter();
+      await settle([card]);
+      expect(at.fake.calls).toEqual([]);
+      // happy-dom can report the surviving option as selected after Lit changes the options.
+      // Check what the template selected and the actual add target after recovery.
+      const option = select.querySelector<HTMLOptionElement>('option[selected]');
+      expect(text(option)).toBe('Chores · Unavailable');
+      expect(option?.value).toBe(CHORES);
+      expect(option?.disabled).toBe(true);
+      expect(button(root, 'Add')!.disabled).toBe(true);
 
-    card.hass = withChores('4') as Types.Hass;
-    await settle([card]);
-    enter();
-    await settle([card]);
-    expect(at.fake.calls.map((call) => call.message)).toEqual([
-      expect.objectContaining({
-        service: 'add_item',
-        target: { entity_id: CHORES },
-        service_data: { item: 'Bins in' },
-      }),
-    ]);
-  });
+      card.hass = withChores('4') as Types.Hass;
+      await settle([card]);
+      enter();
+      await settle([card]);
+      expect(at.fake.calls.map((call) => call.message)).toEqual([
+        expect.objectContaining({
+          service: 'add_item',
+          target: { entity_id: CHORES },
+          service_data: { item: 'Bins in' },
+        }),
+      ]);
+    },
+  );
 
   it('keeps the list picker, and focus on it, when the one list left is chosen', async () => {
     const at = home();
