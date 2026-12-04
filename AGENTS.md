@@ -782,7 +782,9 @@ version, and an entry already written never changes. The hash is a reader's, and
 TypeScript plus `tests/helpers/kit-shape.ts`, so it can move with a toolchain change that leaves the
 contract alone. The reader hashes each declaration as a tree of node kinds and names, never as the
 printer's text, so a new printer, quote or line break moves nothing; TypeScript 5.9.3 and 6.0.3 read
-the kit identically. When a Dependabot bump or a change to the helper still moves it:
+the kit identically. The reader also hashes local reference targets and inferred types, keeps
+overloads in declaration order, and reads the members a mapped type selects from an excluded type.
+When a Dependabot bump or a change to the helper still moves it:
 
 ```bash
 node scripts/kit-shape.mjs <base>   # a commit, branch or tag from before the change
@@ -790,9 +792,11 @@ node scripts/kit-shape.mjs <base>   # a commit, branch or tag from before the ch
 
 It reads the base's kit with this tree's reader. The same hash means the toolchain moved and the
 contract did not: **append** the printed hash to the version's entry in `KIT_SHAPES`, never change
-a reading already there. A different one lists the declarations that differ, and that is a new kit
-version instead. Do not use this to wave through a contract change made in the same PR: the base
-is the commit before it, so such a PR reads differently and the script says so.
+a reading already there. Extend the test's pinned history with new readings, leaving its
+existing prefixes intact. A different contract reading from the base lists the declarations that
+differ, and that is a new kit version instead. Do not use this to wave through a contract change
+made in the same PR: the base is the commit before it, so such a PR reads differently and the
+script says so.
 
 ## Branch model
 

@@ -6,7 +6,7 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -15,8 +15,8 @@ import { kitShape } from './helpers/kit-shape';
 const folders: string[] = [];
 afterAll(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
 
-/** The shape of a repository whose kit is `source`, with no other file. */
-function shapeOf(source: string): string {
+/** The shape of a repository whose kit is `source`, with optional files beside it. */
+function shapeOf(source: string, files: Record<string, string> = {}): string {
   const folder = mkdtempSync(join(tmpdir(), 'kit-shape-test-'));
   folders.push(folder);
   mkdirSync(join(folder, 'src/todos'), { recursive: true });
@@ -25,6 +25,11 @@ function shapeOf(source: string): string {
     JSON.stringify({ compilerOptions: { target: 'ES2022', strict: true, types: [] } }),
   );
   writeFileSync(join(folder, 'src/todos/kit.ts'), source);
+  for (const [file, contents] of Object.entries(files)) {
+    const path = join(folder, 'src', file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, contents);
+  }
   return kitShape(folder);
 }
 
@@ -102,5 +107,92 @@ describe('the kit’s shape', () => {
       expect(changed).not.toBe(KIT);
       expect(shapeOf(changed)).not.toBe(shape);
     }
+  });
+
+  it('sees a normalized list member inherited at the seam', () => {
+    const source = `import type { ResolvedTodoList } from '../config/types';
+      export type List = ResolvedTodoList;`;
+    const types = `interface TodoListConfig { show_in_calendar: boolean }
+      export interface ResolvedTodoList extends TodoListConfig { linked?: string }`;
+    const files = (text: string) => ({ 'config/types.ts': text });
+    expect(shapeOf(source, files(types))).not.toBe(
+      shapeOf(source, files(types.replace('show_in_calendar', 'in_calendar'))),
+    );
+  });
+
+  it('sees a picked external member through generic aliases, without pulling in the rest', () => {
+    const source = `import type { Config } from '../config/types';
+      type Select<T, K extends keyof T> = Pick<T, K>;
+      type FromConfig<K extends keyof Config> = Select<Config, K>;
+      export type Options = FromConfig<'color'>;`;
+    const types = `export interface Config { color: string; size: number }`;
+    const files = (text: string) => ({ 'config/types.ts': text });
+    const shape = shapeOf(source, files(types));
+    expect(shapeOf(source, files(types.replace('color: string', 'color: number')))).not.toBe(shape);
+    expect(shapeOf(source, files(types.replace('size: number', 'size: string')))).toBe(shape);
+  });
+
+  it('sees one reference rebound between two declarations it already reads', () => {
+    const files = { 'a.ts': 'export type Value = string;', 'b.ts': 'export type Value = number;' };
+    const source = `import type { Value } from '../a';
+      export type First = import('../a').Value;
+      export type Second = import('../b').Value;
+      export type Target = Value;`;
+    expect(shapeOf(source, files)).not.toBe(
+      shapeOf(source.replace("from '../a'", "from '../b'"), files),
+    );
+  });
+
+  it('sees a function, method or getter’s inferred return type, not its body', () => {
+    for (const member of [
+      'export function read()',
+      'class Box { read()',
+      'class Box { get read()',
+    ]) {
+      const source = `${member} { return 1; }${member.startsWith('class') ? ' }' : ''}`;
+      const shape = shapeOf(source);
+      expect(shapeOf(source.replace('return 1', 'return 2'))).toBe(shape);
+      expect(shapeOf(source.replace('return 1', "return 'a'"))).not.toBe(shape);
+    }
+  });
+
+  it('follows a named type nested inside an inferred return', () => {
+    const source = `import type { Other } from '../other';
+      export function read() { return { item: null as Other | null }; }`;
+    const other = 'export interface Other { name: string }';
+    expect(shapeOf(source, { 'other.ts': other })).not.toBe(
+      shapeOf(source, { 'other.ts': other.replace('string', 'number') }),
+    );
+    expect(shapeOf(source, { 'other.ts': other })).toBe(shapeOf(source, { 'other.ts': other }));
+  });
+
+  it('sees overload order, not the implementation signature', () => {
+    const first = 'export function read(x: string): number;';
+    const second = 'export function read(x: unknown): string;';
+    const impl = 'export function read(x: unknown): string | number { return 1; }';
+    const shape = shapeOf(`${first}\n${second}\n${impl}`);
+    expect(shapeOf(`${second}\n${first}\n${impl}`)).not.toBe(shape);
+    expect(shapeOf(`${first}\n${second}\n${impl.replace('string | number', 'number')}`)).toBe(
+      shape,
+    );
+  });
+
+  it('preserves significant spaces inside a nested template in an inferred type', () => {
+    const source = `/// <reference path="../../input.d.ts" />
+      export const read = raw;`;
+    const input = `type Hold<T extends string> = T & { brand: true };
+      declare const raw: <T extends string>(x: \`a-\${Hold<\`b-\${T}  c\`>}\`) => number;`;
+    expect(shapeOf(source, { '../input.d.ts': input.replace('b-${T}  c', 'b-${T} c') })).not.toBe(
+      shapeOf(source, { '../input.d.ts': input }),
+    );
+  });
+
+  it('preserves a backtick and significant spaces inside a template substitution’s string type', () => {
+    const source = `import { raw } from '../../input'; export const read = raw;`;
+    const input =
+      'export declare const raw: <T extends Record<string, string>>(x: `a-${T["a`  b"]}`) => number;';
+    expect(shapeOf(source, { '../input.d.ts': input.replace('a`  b', 'a` b') })).not.toBe(
+      shapeOf(source, { '../input.d.ts': input }),
+    );
   });
 });
