@@ -204,9 +204,12 @@ export function createColumnEntry(): ColumnEntryParts {
       let found = onDateLine(cell, date, width, rtl, laid, DATE_LINE_FIXED);
       let held = false;
       if (found.place === 'date' && date.querySelector(':scope > .weather')) {
-        // Its width and a gap on either side, clear of the weather and of the next day: which
-        // holds the weather to its track (todo styles), so it truncates there.
-        hold(date, `${Math.ceil(width + 2 * MARK_GAP)}px`);
+        // The fit is measured to the header's edge, but the weather ends inside the date's box.
+        // Count any room outside that box (the lane header's end inset) before padding the date.
+        const box = laid(date.getBoundingClientRect());
+        const inset = rtl ? box.left - cell.left : cell.right - box.right;
+        const room = Math.max(0, Math.ceil(width + 2 * MARK_GAP) - inset);
+        hold(date, `${room}px`);
         found = onDateLine(cell, date, width, rtl, laid);
         held = found.place === 'date';
       }
