@@ -4277,7 +4277,11 @@ export const cardStyles = css`
     vertical-align: baseline;
   }
 
-  .column-events .time-text > .time-countdown > .time-countdown-words {
+  .column-events
+    .event-content:not(.time-beside-title)
+    .time-text
+    > .time-countdown
+    > .time-countdown-words {
     overflow-wrap: anywhere;
   }
 

@@ -1320,7 +1320,15 @@ describe('card stylesheet', () => {
       const words = '.column-events .time-text > .time-countdown > .time-countdown-words';
       expect(declared(words, 'display')).toBe('inline-block');
       expect(declared(words, 'vertical-align')).toBe('baseline');
-      expect(declared(words, 'overflow-wrap')).toBe('anywhere');
+      expect(
+        declared(
+          '.column-events .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words',
+          'overflow-wrap',
+        ),
+      ).toBe('anywhere');
+      expect(declared(words, 'overflow-wrap'), 'the title-side floor stays its longest word').toBe(
+        '',
+      );
       // No nowrap: a phrase wider than the full column still breaks between words.
       expect(declared(words, 'white-space')).toBe('');
     });
@@ -4282,6 +4290,9 @@ describe('the time beside the title', () => {
       display: 'inline-block',
       'vertical-align': 'baseline',
     }),
+    // The below-title exception must not lower the title-side phrase's min-content floor.
+    ['.column-events .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words']:
+      one({ 'overflow-wrap': 'anywhere' }),
     // The countdown alone, with times off.
     [`${TIME} > .time-countdown`]: one({
       'margin-inline': '0',

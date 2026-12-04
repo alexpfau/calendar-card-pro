@@ -26,6 +26,9 @@
  * `tests/editor-switcher-todos.test.ts`. One record was taken later, on purpose: Full-Size
  * Settings with size lines in `overlay:`, which backlog item 608 marks Not in Use on every card;
  * its block at the end of this file says what it differed in on the tree before.
+ * The card-wide Grid gap and Columns phrase fixes (backlog items 684 and 632) update only the
+ * adopted eager stylesheet fingerprint in these records. Their DOM and activity remain exact;
+ * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
