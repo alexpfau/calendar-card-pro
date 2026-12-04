@@ -1016,13 +1016,14 @@ describe('the universe', () => {
     // workspace gained the To-dos page's Offered On (backlog item 464). Then every workspace gained
     // the full-size card's Sidebar Button (backlog item 608). Then every workspace gained the To-dos
     // page's Text & Spacing, its eight (backlog item 605). Then List, Columns and All Layouts
-    // gained Lane Rule Width and Lane Rule Color, the line between two lanes.
+    // gained Lane Rule Width and Lane Rule Color, the line between two lanes. Then every workspace
+    // gained Minute Steps (issue #1123).
     expect(sizes).toEqual({
-      shared: { card: 173, calendar: 38 },
-      list: { card: 204, calendar: 39 },
-      column: { card: 196, calendar: 38 },
-      grid: { card: 193, calendar: 37 },
-      month: { card: 137, calendar: 31 },
+      shared: { card: 174, calendar: 38 },
+      list: { card: 205, calendar: 39 },
+      column: { card: 197, calendar: 38 },
+      grid: { card: 194, calendar: 37 },
+      month: { card: 138, calendar: 31 },
     });
   });
 

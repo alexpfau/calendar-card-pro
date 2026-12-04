@@ -389,6 +389,7 @@ function dueEditor(
                   (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
                         type="time"
+                        step=${parts.session.host.config().minute_step * 60}
                         class=${blank(draft.time)}
                         aria-label=${strings.time}
                         aria-required=${needsTime ? 'true' : nothing}

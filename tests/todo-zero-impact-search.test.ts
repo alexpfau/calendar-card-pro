@@ -8,6 +8,11 @@
  * Sidebar Button, lock or alias (spec §21), and every row it found before, worded as before. A row
  * that differs is a stop, not something to update; never run `vitest -u` on this file.
  *
+ * One later change reaches every card and so this record: Minute Steps (`minute_step`, issue
+ * #1123), which steps the time fields of the event popover as well as a to-do's. Taken again for
+ * it, the record gained one row in each workspace, that setting's, and each workspace's count and
+ * hash with it; every row it held before is unchanged.
+ *
  * Every name is invented.
  */
 

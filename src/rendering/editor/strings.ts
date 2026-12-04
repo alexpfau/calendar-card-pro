@@ -2183,6 +2183,18 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Lets you change an event in its details, on calendars that support it.',
   allow_event_delete: 'Allow Deleting Events',
   'allow_event_delete.helper': "Offers Delete in an event's details, on calendars that support it.",
+  // Every time field the card draws, an event's start and end and a to-do's due time. The picker's
+  // minute column follows it in Chrome, Edge and Firefox on a computer; iOS and Android pickers
+  // show every minute, which the docs say and the helper leaves to them.
+  minute_step: 'Minute Steps',
+  'minute_step.aliases': 'time step',
+  'minute_step.helper':
+    'The minutes a time picker offers when adding or changing events and to-dos. Any minute can still be typed.',
+  'minute_step.option.1.label': '1 minute',
+  'minute_step.option.5.label': '5 minutes',
+  'minute_step.option.10.label': '10 minutes',
+  'minute_step.option.15.label': '15 minutes',
+  'minute_step.option.30.label': '30 minutes',
   refresh_interval: 'Refresh Interval',
   'refresh_interval.helper': 'How long the card keeps its cached events before fetching again.',
   refresh_on_navigate: 'Refresh On Navigation',

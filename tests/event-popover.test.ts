@@ -565,6 +565,54 @@ describe('saving and closing', () => {
     expect(writes()).toEqual([]);
   });
 
+  it.each([
+    [undefined, '300'],
+    [1, '60'],
+    [15, '900'],
+  ])('steps the start and end minutes by minuteStep %s (issue #1123)', async (minuteStep, step) => {
+    const { root, press } = await open({ minuteStep });
+    await press(root.querySelector('button.time')!);
+    const times = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    expect(times.map((each) => each.getAttribute('step'))).toEqual([step, step]);
+  });
+
+  it('shows and saves a time off the step as it is (issue #1123)', async () => {
+    const { el, root, writes, press, type } = await open({
+      minuteStep: 5,
+      entry: { ...SWIM, dtstart: '2026-11-03T18:47:00+00:00', dtend: '2026-11-03T19:47:00+00:00' },
+    });
+    await press(root.querySelector('button.time')!);
+    const times = () =>
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map(
+        (each) => each.value,
+      );
+    expect(times()).toEqual(['18:47', '19:47']);
+    // Another field changed: the times are written as stored, never moved onto a step.
+    await type('textarea.title', 'Swim lesson');
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-03T18:47:00Z',
+      dtend: '2026-11-03T19:47:00Z',
+    });
+  });
+
+  it('takes a time typed off the step as typed (issue #1123)', async () => {
+    const { el, root, writes, press } = await open({ minuteStep: 15 });
+    await press(root.querySelector('button.time')!);
+    const [, endTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    endTime.value = '17:02';
+    endTime.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    endTime.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(endTime.value).toBe('17:02');
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-03T16:00:00Z',
+      dtend: '2026-11-03T17:02:00Z',
+    });
+  });
+
   it('moves the end with the start, keeping the length', async () => {
     const { el, root, writes, press } = await open({});
     await press(root.querySelector('button.time')!);

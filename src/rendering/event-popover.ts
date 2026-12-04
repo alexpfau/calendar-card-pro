@@ -17,6 +17,7 @@ import { state } from 'lit/decorators.js';
 
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
+import { stepSeconds } from '../config/minute-step';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
@@ -1464,6 +1465,8 @@ export class EventPopover extends Shell.PopoverShell {
       startTime(ev);
       this._startHeld = undefined;
     };
+    // The picker's minute column moves by `minute_step`; a time off it shows and saves as it is.
+    const step = stepSeconds(this._params?.minuteStep);
     return html`<div class="cell time open" role="group" aria-label=${span}>
       <label class="row">
         <span class="key">${this._t('allDay')}</span>
@@ -1492,6 +1495,7 @@ export class EventPopover extends Shell.PopoverShell {
               ? nothing
               : html`<input
                   type="time"
+                  step=${step}
                   aria-label=${this._t('start')}
                   .value=${Times.timeValue(times.start)}
                   @focus=${this._holdStart}
@@ -1517,6 +1521,7 @@ export class EventPopover extends Shell.PopoverShell {
               ? nothing
               : html`<input
                   type="time"
+                  step=${step}
                   aria-label=${this._t('end')}
                   .value=${Times.timeValue(times.end)}
                   @input=${endTime}

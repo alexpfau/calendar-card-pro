@@ -39,6 +39,7 @@
   "closed": "[function]",
   "language": "en",
   "hour24": true,
+  "minuteStep": 5,
   "dark": false
 }
 ## popover

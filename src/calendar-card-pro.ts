@@ -1512,6 +1512,7 @@ class CalendarCardPro extends LitElement {
       ...(above && { attach: (close: () => void) => above.opened(close) }),
       language: hass?.locale?.language ?? this._language ?? 'en',
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
+      minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
     };
     this._refuseLiftingTouch();

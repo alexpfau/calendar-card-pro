@@ -25,7 +25,10 @@
  * The editor's switcher line is pinned function by function in
  * `tests/editor-switcher-todos.test.ts`. One record was taken later, on purpose: Full-Size
  * Settings with size lines in `overlay:`, which backlog item 608 marks Not in Use on every card;
- * its block at the end of this file says what it differed in on the tree before.
+ * its block at the end of this file says what it differed in on the tree before. One record was
+ * taken again later: Taps & Refresh gained Minute Steps (`minute_step`, issue #1123), which steps
+ * the event popover's time fields on every card, and the page differs from before in that setting's
+ * row alone, inserted whole after Allow Deleting Events.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

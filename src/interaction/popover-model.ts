@@ -199,6 +199,8 @@ export interface PopoverParams {
   language: string;
   /** Whether times read on a 24-hour clock, as the card's rows read them. */
   hour24: boolean;
+  /** How many minutes a step of the time fields moves (`minute_step`); unset, its default. */
+  minuteStep?: number;
   /** Whether the popover is drawn dark. */
   dark: boolean;
   anchor?: PopoverAnchor;

@@ -635,6 +635,20 @@ describe('sending', () => {
     ]);
   });
 
+  it.each([
+    [{}, '300'],
+    [{ minute_step: 30 }, '1800'],
+  ])('steps Pick a Time…’s minutes by minute_step %j (issue #1123)', async (config, step) => {
+    const at = home();
+    const card = await onList(CHORES, at, config);
+    await open(card);
+    await choose(card, 'date', 'Tomorrow');
+    await choose(card, 'time', 'Pick a Time…');
+    expect($<HTMLInputElement>(card, '.todo-add-time')!.getAttribute('step')).toBe(step);
+    await choose(card, 'date', 'Pick a Date…');
+    expect($<HTMLInputElement>(card, '.todo-add-date')!.hasAttribute('step')).toBe(false);
+  });
+
   it('keeps a time typed key by key in its field until Return, never taking a part of it', async () => {
     const at = home();
     const card = await onList(CHORES, at);

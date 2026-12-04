@@ -1124,6 +1124,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const blank = whole(which, start) ? '' : ' todo-blank';
     return html`<input
       type=${which}
+      step=${which === 'time' ? host.config().minute_step * 60 : nothing}
       class=${`todo-picker todo-add-${which}${blank}`}
       .value=${start}
       aria-label=${label}

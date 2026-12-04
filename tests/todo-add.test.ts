@@ -495,6 +495,40 @@ describe('the add form shared with a to-do', () => {
     );
   });
 
+  it.each([
+    [{}, 5],
+    [{ minute_step: 15 }, 15],
+    [{ minute_step: '1' }, 1],
+    [{ minute_step: 7 }, 5],
+  ])(
+    'steps every time field of the add form by minute_step %j (issue #1123)',
+    async (config, minutes) => {
+      const at = home();
+      const chores = at.hass.states[CHORES];
+      at.hass.states[CHORES] = {
+        ...chores,
+        attributes: { ...chores.attributes, supported_features: 103 },
+      };
+      const card = await mount({ ...LIST_CARD, ...config }, at);
+      await press(card, '[data-view="todos"]');
+      await press(card, '.toolbar-start .add-event-button');
+      expect(requests[requests.length - 1].dialogParams.minuteStep).toBe(minutes);
+      const popover = await shown(card, at);
+      const root = popover.shadowRoot!;
+      modeButton(root, 'Event').click();
+      await settle([popover, card]);
+      await setEventStart(popover, card, '2026-11-25');
+      const steps = () =>
+        [...root.querySelectorAll<HTMLInputElement>('input[type="time"]')].map((each) =>
+          each.getAttribute('step'),
+        );
+      expect(steps()).toEqual([String(minutes * 60), String(minutes * 60)]);
+      modeButton(root, 'To-do').click();
+      await settle([popover, card]);
+      expect(steps()).toEqual([String(minutes * 60)]);
+    },
+  );
+
   it('keeps a due date turned off after the event’s day was carried once', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

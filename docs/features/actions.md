@@ -487,6 +487,28 @@ The one exception is a [private calendar's](/features/core-settings#keeping-a-ca
 
 The card's `language` reaches only the card's own words. Wherever the card uses Home Assistant's, such as Search, Today and Close, they stay in the language of your Home Assistant profile.
 
+### Minute Steps
+
+`minute_step` sets how far the minutes move in the popover's start and end times, and in a [to-do's](/features/todos#adding-from-a-list) due time. Where the browser's time picker follows it, the picker's minute column offers only the minutes on a step, so picking 18:45 takes a few flicks rather than forty-five.
+
+```yaml
+minute_step: 15
+```
+
+| Option        | Type   | Default | Description                                                                       |
+| ------------- | ------ | ------- | --------------------------------------------------------------------------------- |
+| `minute_step` | number | `5`     | Minutes per step of every time field the card draws: `1`, `5`, `10`, `15` or `30` |
+
+- Any minute can still be typed. An event already at 18:47 shows 18:47 and keeps it when you save
+  another change; only a time you change moves.
+- The time pickers of Chrome, Edge and Firefox on a computer follow it, and so do kiosk browsers
+  built on Chrome. In Chrome and Edge the arrow keys move the minutes by a step as well.
+- The time wheels on an iPhone or an iPad, and the pickers on Android, always show every minute,
+  in the browser and in the Home Assistant app alike. So does Safari on a Mac, which has no picker,
+  only the typed field.
+- `1` offers every minute, as the card did before 7.0. Anything other than the five values above
+  reads as `5`.
+
 ### Maps & Locations
 
 When an event you open has a location the card can place, the popover draws a small OpenStreetMap map under it, with a marker on the spot. The map has no option. A location the card cannot place gets a small pin beside it instead. Pressing the map or the pin opens a Google Maps search for the location. A [merged duplicate's](#event-details) location that lists several places gets neither.
@@ -875,4 +897,4 @@ tap_action:
 In compact mode, you'll see at most 4 events total, with work showing at most 2 and holidays showing at most 1.
 In expanded mode after tapping, those caps are all gone: every family, work and holiday event inside `days_to_show` is visible.
 
-Tap, hold, day and event actions, `allow_event_edit`, `allow_event_delete` and `open_links` are listed under [Actions in the configuration reference](/reference/configuration#actions), and the add button under [Header](/reference/configuration#header).
+Tap, hold, day and event actions, `allow_event_edit`, `allow_event_delete`, `minute_step` and `open_links` are listed under [Actions in the configuration reference](/reference/configuration#actions), and the add button under [Header](/reference/configuration#header).

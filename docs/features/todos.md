@@ -653,6 +653,8 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 - **Pick a Date…** and **Pick a Time…** open your browser's own field in the button's place, set to
   the date or time already chosen, so you only change what differs. Without one, the date starts
   at today, and the time at the next full hour still on that day, else the current hour.
+  The time's minutes move in steps of 5, as [`minute_step`](/features/actions#minute-steps) sets,
+  in the browsers whose picker follows it; so does the time in a to-do's details.
 - What you type or pick there counts once you press **Return** or move on, so 09:30 is never taken
   as 09:03 halfway through. **Return** and **Add** also take the field as it opened. Moving on
   without changing it keeps what you had before. Some browsers hand over a pick from their own
