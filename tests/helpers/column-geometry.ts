@@ -124,8 +124,9 @@ export function layOutColumns(): () => void {
       const kept = parseFloat(
         element.closest<HTMLElement>('.column-date-content')!.style.paddingInlineEnd,
       );
-      const room =
-        columnWidth - lineLead - lineEndInset - start - (Number.isFinite(kept) ? kept : 0);
+      // Chromium can round a fractional padding down to a layout unit.
+      const padding = Number.isFinite(kept) ? Math.floor(kept * 64) / 64 : 0;
+      const room = columnWidth - lineLead - lineEndInset - start - padding;
       // An empty one has no size, as a browser draws an empty grid item.
       return along(start, Math.max(0, Math.min(weatherWidth, room)), 25, weatherWidth > 0 ? 20 : 0);
     }

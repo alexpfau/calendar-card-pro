@@ -287,6 +287,16 @@ describe.each([
     expect(entryOf(card)).toMatchObject({ place: 'date', inline: '115px' });
   });
 
+  it('keeps the badge inline when a fractional inset could round the padding down', async () => {
+    setColumnWidth(150);
+    setLineLead(10);
+    setLineEndInset(6.01);
+    setColumnWeatherWidth(60);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, ...WX });
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '116px' });
+  });
+
   it('takes a second line under the date, at its start, where the line leaves it no room', async () => {
     setColumnWidth(100);
     unlayOut = layOutColumns();
