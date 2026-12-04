@@ -10,6 +10,7 @@ import { type TemplateResult, html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 
 import { icon } from './icon';
+import { renderPicture } from '../../picture';
 
 /** Resolves one of the editor's own strings by its literal key. */
 export type Translate = (key: string) => string;
@@ -170,7 +171,7 @@ export function layoutsControl(
               >
                 ${
                   choice.image
-                    ? html`<img class="display-image" src=${choice.image} alt="" />`
+                    ? renderPicture(choice.image, { className: 'display-image', alt: '' })
                     : nothing
                 }
                 <span class="display-text">
