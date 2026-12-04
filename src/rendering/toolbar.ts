@@ -52,6 +52,7 @@ import { CalendarLegend, drawsFilterButton, renderLegendButton, renderLegendChip
 import * as Menu from './menu';
 import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
+import type { LayoutPreviewNote, LayoutPreviewNoteRenderer } from '../config/layout-preview';
 import * as Types from '../config/types';
 import { UNLOCALIZED_ADD_EVENT_NAME } from '../interaction/add-event';
 import type { MonthHeadingText } from '../utils/paging';
@@ -73,6 +74,8 @@ export interface ButtonPress {
 export interface AddEventButton {
   /** Home Assistant's own words for the button, or undefined when it offers none. */
   label: string | undefined;
+  /** Preview explains Add without opening a form. */
+  unavailable?: boolean;
   /**
    * Runs on activation, handed the button, and for a pointer's press where it was and the kind
    * of pointer (`mouse`, `touch`, `pen`); undefined for a key.
@@ -347,6 +350,9 @@ export interface HeaderToolbar {
   legend?: CalendarLegend;
   /** The view switcher, in the middle of the action row. */
   viewSwitcher?: ViewSwitcher;
+  /** The paired editor's read-only preview note and its local actions. */
+  previewNote?: LayoutPreviewNoteRenderer;
+  previewLayout?: LayoutPreviewNote;
   /** `◧`, the to-do sidebar's button, first in the action row. */
   todos?: TodosButton;
   /**
@@ -601,13 +607,14 @@ function pressOf(ev: MouseEvent): ButtonPress | undefined {
 function renderAddEventButton(button: AddEventButton): TemplateResult {
   const onClick = (ev: MouseEvent) => {
     ev.stopPropagation();
-    button.onActivate(ev.currentTarget as HTMLElement, pressOf(ev));
+    if (!button.unavailable) button.onActivate(ev.currentTarget as HTMLElement, pressOf(ev));
   };
 
   return html`<button
     type="button"
     class="toolbar-button add-event-button"
     aria-label=${button.label ?? UNLOCALIZED_ADD_EVENT_NAME}
+    aria-disabled=${button.unavailable ? 'true' : nothing}
     title=${button.label ?? nothing}
     @pointerdown=${stopCardGesture}
     @click=${onClick}
@@ -1764,7 +1771,7 @@ function renderActionRow(
     !toolbar.overlay &&
     !toolbar.close;
 
-  return html`<div class="card-toolbar toolbar-actions">
+  const row = html`<div class="card-toolbar toolbar-actions">
     <div class="toolbar-start">${renderStartGroup(toolbar)}</div>
     ${toolbar.viewSwitcher ? renderViewSwitcher(toolbar.viewSwitcher, labeled) : nothing}
     <div class="toolbar-end">
@@ -1775,6 +1782,11 @@ function renderActionRow(
       ${toolbar.close ? renderCloseButton(toolbar.close) : nothing}
     </div>
   </div>`;
+  if (!toolbar.previewNote) return row;
+  const add = addButtonOf(toolbar);
+  const unavailable = add?.unavailable ? add.label : undefined;
+  if (!toolbar.previewLayout && !unavailable) return row;
+  return html`${row}${toolbar.previewNote(toolbar.previewLayout, unavailable, stopCardGesture)}`;
 }
 
 /**

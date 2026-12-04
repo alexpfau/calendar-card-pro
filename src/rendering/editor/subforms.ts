@@ -117,6 +117,7 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
  * prefixes compose some of their keys, so a prefix alone vouches for them.
  */
 export const REFERENCED_STRINGS: ReadonlyArray<string> = [
+  'layout_preview',
   'overview',
   'more',
   'nav',

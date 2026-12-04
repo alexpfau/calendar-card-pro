@@ -247,11 +247,16 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 
 :::
 
-::: tip Nothing Switches While You Edit
-In the card editor's preview, and on a dashboard in edit mode, a press on the switcher does
-nothing, and its folded button opens no menu. The editor's preview shows the layout whose
-[pages you open](/features/editor#options-for-the-selected-view), so open another layout to see
-it without changing the card; on the dashboard the card shows its configured `view`.
+::: tip Trying Layouts in the Editor
+The visual editor's preview lets you try the configured layout switcher without saving your
+choice. **Reset preview** returns to the configured start, and **Change Starting Layout** takes
+you to the setting. If a temporary Columns or Grid choice cannot show every configured day at the
+preview's width, it shows those days in List instead, since the preview cannot page to them.
+[Layout-specific pages](/features/editor#options-for-the-selected-view) still preview the layout
+you are editing.
+
+On a dashboard in edit mode, the switcher stays inactive and the card shows its configured `view`.
+On a dashboard outside edit mode, Columns and Grid follow their normal width and paging rules.
 :::
 
 ## 🔄 Refreshing the Events

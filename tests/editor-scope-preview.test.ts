@@ -7,9 +7,16 @@
 
 import { describe, expect, it } from 'vitest';
 
+import type { LayoutPreviewControls } from '../src/config/layout-preview';
+import { renderLayoutPreviewNote } from '../src/rendering/editor/views/layout-preview';
 import { ScopePreview } from '../src/rendering/editor/views/scope-preview';
 
-type FakeCard = HTMLElement & { setConfig: (config: unknown) => void; calls: unknown[] };
+type FakeCard = HTMLElement & {
+  setConfig: (config: unknown) => void;
+  calls: unknown[];
+  setLayoutPreviewControls: (controls?: LayoutPreviewControls) => void;
+  controls?: LayoutPreviewControls;
+};
 
 /**
  * A card that records what it is configured with, as Home Assistant's preview holds one.
@@ -20,6 +27,9 @@ function fakeCard(): FakeCard {
   const card = document.createElement('div') as unknown as FakeCard;
   card.calls = [];
   card.setConfig = (config) => card.calls.push(config);
+  card.setLayoutPreviewControls = (controls) => {
+    card.controls = controls;
+  };
   return card;
 }
 
@@ -100,17 +110,22 @@ describe('the preview of the layout being edited', () => {
     const { editor, build, find } = dialog();
     const first = build();
     const preview = new ScopePreview(find, editor);
-    preview.sync({ view: 'column', config: written, authored: written });
+    const controls = { addUnavailable: 'Add unavailable', renderNote: renderLayoutPreviewNote };
+    preview.sync({ view: 'column', config: written, authored: written }, controls);
     expect(first.calls).toEqual([written, { ...written, view: 'column' }]);
+    expect(first.controls).toBe(controls);
 
     // A sections dashboard builds the element around the card anew too, so its parent is gone.
     const second = build();
     await settle();
     expect(second.calls).toEqual([written, { ...written, view: 'column' }]);
+    expect(first.controls).toBeUndefined();
+    expect(second.controls).toBe(controls);
 
     // Released after the rebuild: the new card goes back to the YAML, the old one is gone.
     preview.sync(undefined);
     expect(second.calls[second.calls.length - 1]).toEqual(written);
+    expect(second.controls).toBeUndefined();
     expect(first.calls).toEqual([written, { ...written, view: 'column' }]);
 
     // Released, a rebuild is Home Assistant's alone.
