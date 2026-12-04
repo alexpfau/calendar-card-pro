@@ -98,6 +98,31 @@ interface CardUnderTest extends HTMLElement {
 }
 
 describe('layout trial in the paired editor preview', () => {
+  it('uses the dashboard fit at startup and when explicitly picking Starting Layout', async () => {
+    const raw: Partial<Types.Config> = {
+      view: 'column',
+      column: { min_days_to_show: 2 },
+      toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['column', 'grid'] },
+    };
+    const dashboard = await mount(raw);
+    const preview = await mount(raw, { flag: 'preview' });
+    preview.editMode = true;
+    preview.setLayoutPreviewSwitching(true);
+
+    for (const card of [dashboard, preview]) {
+      await measure(card, 306);
+      expect(drawnView(card), 'initial fit').toBe('list');
+      await press(card, 'grid');
+      expect(drawnView(card)).toBe('grid');
+      await press(card, 'column');
+      expect(drawnView(card), 'picked fit').toBe('column');
+    }
+
+    preview.setConfig({ ...configFor(raw), title: 'Calendar' });
+    await preview.updateComplete;
+    expect(drawnView(preview), 'new configuration').toBe('list');
+  });
+
   it('keeps a temporary choice out of storage and YAML, and resets it with the preview', async () => {
     const raw = configFor({
       toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', 'column'] },

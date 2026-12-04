@@ -2590,10 +2590,6 @@ class CalendarCardPro extends LitElement {
     return this.preview && this.editMode && this._previewSwitching;
   }
 
-  private get _previewStart(): Types.SwitcherEntry {
-    return this._todoSetup.startsOnTodos ? 'todos' : this.config.view;
-  }
-
   private get _previewLayout(): Types.EffectiveView {
     const choice = this._previewChoice;
     return choice && choice !== 'todos' ? choice : this.config.view;
@@ -15160,7 +15156,7 @@ class CalendarCardPro extends LitElement {
    * card is too narrow for stays marked while the list draws in its place, so the switcher never
    * hides a layout and never strands one that fits: a card offering Columns and Month alone still
    * reaches Month on a phone, and comes back to Columns from it. While the card is being edited it
-   * marks `view`, the layout the dashboard opens with; pressing one does nothing.
+   * marks `view` unless the paired editor preview has picked a layout of its own.
    *
    * @returns Switcher description for the wrapper, or undefined for none
    */
@@ -15205,7 +15201,7 @@ class CalendarCardPro extends LitElement {
   private _chooseView(view: Types.SwitcherEntry): void {
     if (this._isBeingEdited) {
       if (this._previewCanSwitch && this._switcherEntries.includes(view)) {
-        this._setPreviewChoice(view === this._previewStart ? undefined : view);
+        this._setPreviewChoice(view);
         return;
       }
       Logger.debug('Not switching views while the card is being edited');
