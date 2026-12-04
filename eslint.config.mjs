@@ -8,6 +8,18 @@ import prettierConfig from 'eslint-config-prettier';
 
 const compat = new FlatCompat();
 
+// Sibling imports (`./x`) come before parent imports (`../x`), each alphabetized. Since
+// eslint-plugin-import-x 4.18 `alphabetize` compares `../x` and `./x` as whole strings and
+// wants parents first, so the pathGroup ranks every parent import just after the sibling
+// group, which keeps the convention the source already follows.
+const PARENT_AFTER_SIBLING = [
+  {
+    pattern: '{../,../../,../../../,../../../../,../../../../../}**',
+    group: 'sibling',
+    position: 'after',
+  },
+];
+
 export default [
   {
     // Tests are linted with the same rules as src. They are devDependency-only and
@@ -40,6 +52,8 @@ export default [
           groups: ['builtin', 'external', 'internal', ['sibling', 'parent'], 'index', 'unknown'],
           'newlines-between': 'always',
           alphabetize: { order: 'asc', caseInsensitive: true },
+          pathGroups: PARENT_AFTER_SIBLING,
+          distinctGroup: false,
         },
       ],
       'prettier/prettier': ['error'],
@@ -98,6 +112,45 @@ export default [
     },
   },
   {
+    // These six files import every parent before any sibling, the reverse of the convention
+    // above. The pathGroup ranks siblings just after the parent group, so alphabetize still
+    // checks them, externals included, without moving an import.
+    files: [
+      'src/rendering/editor/schemas/{actions,content,day-header,entity,events}.ts',
+      'src/rendering/editor/views/quick-setup.ts',
+    ],
+    rules: {
+      'import-x/order': [
+        'warn',
+        {
+          groups: ['builtin', 'external', 'internal', ['sibling', 'parent'], 'index', 'unknown'],
+          'newlines-between': 'always',
+          alphabetize: { order: 'asc', caseInsensitive: true },
+          pathGroups: [{ pattern: './**', group: 'parent', position: 'after' }],
+          distinctGroup: false,
+        },
+      ],
+    },
+  },
+  {
+    // These eight files mix parents and siblings, so no single alphabetical order accepts
+    // them. Group order and blank lines between groups are still checked; the order within
+    // the relative group, and among the externals, is not.
+    files: [
+      'src/rendering/editor/schemas/{card,separators}.ts',
+      'tests/{accent-bar,editor-audit,editor-language-files,event-gap,todos-bundle,view-scope-inert}.test.ts',
+    ],
+    rules: {
+      'import-x/order': [
+        'warn',
+        {
+          groups: ['builtin', 'external', 'internal', ['sibling', 'parent'], 'index', 'unknown'],
+          'newlines-between': 'always',
+        },
+      ],
+    },
+  },
+  {
     // The build/CI tooling. These are plain Node ESM, not TypeScript, so they get the
     // default parser and none of the type-aware rules — but they do gate every PR, and
     // a bug here is invisible to `tsc` and to the test suite. Y22 shipped from this
@@ -131,6 +184,8 @@ export default [
           groups: ['builtin', 'external', 'internal', ['sibling', 'parent'], 'index', 'unknown'],
           'newlines-between': 'always',
           alphabetize: { order: 'asc', caseInsensitive: true },
+          pathGroups: PARENT_AFTER_SIBLING,
+          distinctGroup: false,
         },
       ],
     },
