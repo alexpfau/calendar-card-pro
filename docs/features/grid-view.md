@@ -676,6 +676,8 @@ not fit is left out whole, never cut part way.
   block that starts an overnight event counts from the event's end.
 - A block left showing nothing but its title keeps it centered only while the title nearly
   fills the block; a tall, narrow one keeps it at the top.
+- Larger `time_font_size` values add room between the title and the time. In a tight block
+  that extra spacing gives way before a line of content does.
 - If your theme or `event_font_size` makes a detail row taller than its block, the card hides
   the optional detail rows rather than showing one partly clipped.
 - A countdown's dot stays at the end of the time's line, and the clock icon stays wherever it
