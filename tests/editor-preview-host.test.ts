@@ -41,7 +41,7 @@ const STATES = {
 };
 
 /** What each card the preview built was last configured with. */
-const shown = new WeakMap<Card, unknown>();
+const shown = new WeakMap<Card, unknown[]>();
 
 /**
  * A card as the dialog's preview builds one: configured, then in preview mode.
@@ -54,7 +54,7 @@ function buildCard(config: Raw): Card {
   vi.spyOn(card, 'updateEvents').mockResolvedValue();
   const setConfig = card.setConfig.bind(card);
   card.setConfig = (next: Types.Config) => {
-    shown.set(card, next);
+    shown.set(card, [...(shown.get(card) ?? []), next]);
     setConfig(next);
   };
   card.setConfig(structuredClone(config) as unknown as Types.Config);
@@ -115,7 +115,7 @@ class Dialog {
 
   /** What the card shows now: what it was last configured with. */
   get drawn(): Raw {
-    return shown.get(this.card) as Raw;
+    return shown.get(this.card)!.slice(-1)[0] as Raw;
   }
 
   /** `_handleUIConfigChanged`. */
@@ -351,16 +351,18 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     await quickSetup(dialog);
     for (let i = 0; i < 4; i++) await press(dialog.editor, '[data-quick-setup-next]');
     const card = dialog.card;
+    const before = shown.get(card)!.length;
 
     dialog.editor.shadowRoot!.querySelector<HTMLElement>('[data-quick-setup-apply]')!.click();
     await dialog.editor.updateComplete;
 
-    // The editor lets go of the card before Home Assistant replaces it.
+    // The editor lets go of the card before Home Assistant replaces it, handing it the result.
     expect(dialog.card).toBe(card);
-    expect(shown.get(card)).toMatchObject({ view: 'grid' });
+    expect(shown.get(card)!.slice(before)).toEqual([dialog.yaml]);
+    expect(dialog.yaml).toMatchObject({ view: 'grid' });
   });
 
-  it('draws on the card once it is found, though it was not as Quick Setup opened', async () => {
+  it('draws on the card once it is found, though it was not as Quick Setup or Split opened', async () => {
     const dialog = await open();
     dialog.showCard(false);
     await press(dialog.editor, '[data-quick-setup-open]');
@@ -369,6 +371,32 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
 
     expect(dialog.taken).toEqual([]);
     expect(dialog.drawn).toMatchObject({ view: 'grid' });
+    await press(dialog.editor, '[data-quick-setup-cancel]');
+
+    await goEntry(dialog.editor, keysOf(dialog.editor, 'entry')[1]);
+    dialog.showCard(false);
+    await press(dialog.editor, '[data-focus="split-row"]');
+    dialog.showCard(true);
+    await press(dialog.editor, '[data-focus="split-next"]');
+
+    expect(dialog.taken).toEqual([]);
+    expect(entityCount(dialog.drawn)).toBe(3);
+  });
+
+  it('keeps Quick Setup open when the code editor sends back the card unchanged', async () => {
+    // Saved with only a comment edited, Home Assistant sends the YAML again: the editor's own
+    // write of this card would leave out the removed option, and that is no change of the user's.
+    const old = { ...OPENING, row_spacing: '4px' };
+    const dialog = await open(old);
+    await quickSetup(dialog);
+    await dialog.toggleMode();
+    dialog.editYaml(structuredClone(old));
+    await settle(dialog.editor);
+    await dialog.toggleMode();
+
+    expect(dialog.editor.shadowRoot!.querySelector('[data-quick-setup]')).not.toBeNull();
+    expect(dialog.drawn).toMatchObject({ view: 'grid' });
+    expect(dialog.taken).toEqual([]);
   });
 
   it('closes Quick Setup on an edit in the code editor, even one that matches the editor’s own write', async () => {

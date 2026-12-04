@@ -18,7 +18,9 @@
  * with no `view` hands the card its configuration as it is. Such a preview can change the card's
  * size on a sections dashboard, so the card then tells `hui-card` it was configured anew, as
  * `hui-card` itself does after `setConfig` (`card-updated`), and the section sizes its slot again.
- * A layout previewed keeps the slot the card has on the dashboard, as a switch there does.
+ * A layout previewed keeps the slot the card has on the dashboard, as a switch there does; one
+ * previewed straight after such a preview keeps the slot that sized, until the card is handed
+ * the configuration as written again, which sizes it back (`_resizedAway`).
  *
  * The same pairing grants read-only layout controls to the preview, never to a dashboard or
  * picker tile.
@@ -58,6 +60,8 @@ export class ScopePreview {
   private _watch?: MutationObserver;
   /** The roots watched, the card's own first. */
   private _roots: Node[] = [];
+  /** Whether the card's slot was last sized for a configuration other than the one written. */
+  private _resizedAway = false;
 
   /**
    * @param _find - The preview's card, where it is found
@@ -103,8 +107,9 @@ export class ScopePreview {
     // As written, not as laid under the layout: that may have left out the view switcher.
     if (card?.isConnected && shown !== undefined) {
       card.setConfig?.(this._written ?? shown.authored);
-      if (shown.view === undefined) resized(card);
+      if (this._resizedAway) resized(card);
     }
+    this._resizedAway = false;
     card?.setLayoutPreviewSwitching?.(false);
   }
 
@@ -123,11 +128,14 @@ export class ScopePreview {
     }
     const sameCard = card === this._card;
     if (!sameCard) this._card?.setLayoutPreviewSwitching?.(false);
+    // Home Assistant sized a card it built for the configuration as written.
+    if (!sameCard) this._resizedAway = false;
     const shown = sameCard ? this._shown : undefined;
     if (want === undefined) {
       if (shown !== undefined) {
         card.setConfig(this._written ?? shown.authored);
-        if (shown.view === undefined) resized(card);
+        if (this._resizedAway) resized(card);
+        this._resizedAway = false;
       }
     } else if (
       shown === undefined ||
@@ -139,8 +147,9 @@ export class ScopePreview {
       card.setConfig(
         want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
       );
-      if (want.view === undefined || (shown !== undefined && shown.view === undefined)) {
+      if (want.view === undefined || this._resizedAway) {
         resized(card);
+        this._resizedAway = true;
       }
     }
     card.setLayoutPreviewSwitching?.(this._switching);

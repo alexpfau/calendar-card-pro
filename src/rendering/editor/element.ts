@@ -1634,8 +1634,12 @@ export class CalendarCardProEditor extends LitElement {
     // (`keysFromOutside`). Home Assistant answers each write with what it holds once the write
     // settles (`hui-element-editor.ts` › `_updateConfigElement`), so it sends no echo a later write
     // overtook.
+    // A run that draws on the card sent nothing, so the configuration it opened on, sent again, is
+    // no change, whatever the editor's own minimized write of it would hold.
     const isEcho =
       isPreviewEcho ||
+      Preview.unchangedUnder(session, rawConfig) ||
+      Preview.unchangedUnder(this._split, rawConfig) ||
       (this._lastDispatched !== undefined && Value.equalConfigs(rawConfig, this._lastDispatched));
 
     // Anything else means the YAML changed under Quick Setup, which then has nothing to restore.

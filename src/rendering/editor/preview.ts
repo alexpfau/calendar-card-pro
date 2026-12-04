@@ -56,6 +56,21 @@ export function isPreviewEcho(
 }
 
 /**
+ * Whether a configuration Home Assistant sent is the one a run that draws its previews on the card
+ * opened on: nothing changed, as when the code editor's YAML is saved with only a comment edited.
+ *
+ * @param session - The run, if one is open
+ * @param raw - The configuration Home Assistant sent
+ * @returns True where nothing changed under the run
+ */
+export function unchangedUnder(
+  session: PreviewSession | undefined,
+  raw: Readonly<Record<string, unknown>>,
+): boolean {
+  return session?.onCard === true && equalConfigs(raw, session.opening);
+}
+
+/**
  * Whether a configuration Home Assistant sent changed it under a run that draws its previews on
  * the card, which sends Home Assistant nothing: anything but what the run opened on.
  *
@@ -67,7 +82,7 @@ export function changedUnder(
   session: PreviewSession | undefined,
   raw: Readonly<Record<string, unknown>>,
 ): boolean {
-  return session?.onCard === true && !equalConfigs(raw, session.opening);
+  return session?.onCard === true && !unchangedUnder(session, raw);
 }
 
 /**
